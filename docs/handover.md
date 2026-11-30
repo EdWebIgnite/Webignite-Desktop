@@ -42,8 +42,9 @@ The plan:
 4. Done: expenses with receipts, supplier bills kept here. Still to come: bills and money entries going between the two PCs.
 5. Done (first pass): FNB statement import, matching and learning. Next: try it on a real FNB download, then reports.
 6. Reports for us (profit by month and tax year, cash, debtors and creditors, provisional tax helper), and an accountant's corner for the sister: trial balance, journals, closing a period, Excel exports, and her own login with an accountant role.
-7. Bring in the Xero and QuickBooks history, remove duplicates (both were run at the same time), and check the totals.
-8. Switch Xero off.
+7. To explore before building: know when a client has seen an invoice or quote, as QuickBooks shows "Viewed". QuickBooks marks it Viewed only when the client clicks the invoice link in the mail, not when the mail or the attached PDF is opened, so it needs an online copy. The idea so far: when the invoicing switch is on, the mail carries a "View invoice online" link to a page on the sync server, with a long random code and the invoice encrypted by a key kept after the `#` in the link (the server never holds a readable copy, it only counts views). The app shows "Viewed" with the time on the invoice, the list, the client's page and the chaser. Questions for Eddie before starting: attach the PDF as well or link only (an attached PDF means fewer clicks, so fewer views seen), quotes too (later an Accept button that only tells Eddie, who still marks it accepted), which server (sync.webignite.co.za or the NAS), and whether to add a mail-open pixel as a rough hint (unreliable: Apple Mail loads every picture, Outlook blocks them, Gmail fetches through its own proxy; mail scanners can also click links, so a view may not be a person). A "Pay now" button (Yoco, PayFast or Ozow) on the same page could come later.
+8. Bring in the Xero and QuickBooks history, remove duplicates (both were run at the same time), and check the totals.
+9. Switch Xero off.
 
 Answers Eddie gave:
 - Fields on quotes and invoices: Project for now, more later.
