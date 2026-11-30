@@ -99,6 +99,9 @@ A mail in its own window (`ComposeWindow`) didn't lay itself out again when it g
 
 ## Still open
 
+- Clerkwell (`EdWebIgnite/Clerkwell-Desktop`) is a copy of Webignite being built for PA work, with many changes across the app (Planner, mail and more). When it has moved on, Eddie will compare the two, decide which is the bigger build, and port tools across from there. Until then, keep big changes in Webignite to a minimum so the two don't drift further apart than needed.
+- Mail tracking, to build in whichever app becomes the base: a "Request a read receipt" tick (on by default for quotes and invoices; the client chooses whether to send it, and Gmail ignores it outside company Workspace accounts), and delivery reports from the mail server (Delivered or Not delivered with the reason, shown on the sent mail and the invoice, a failed one as a note; first check that Eddie's mail server supports them). Receipts and reports that come back are filed away and matched to the sent mail.
+
 - Instant push from the sync server: parked by Eddie.
 - Update the sync server for the recent changes: Eddie wants it, not yet. Check what changed since the server last moved, then give exact steps for the NAS.
 - Money entries, receipts and supplier bills stay on the PC they were made on; they don't sync yet.
