@@ -71,7 +71,7 @@
       <Setter Property="Spacing" Value="6" />
     </Style>
     <Style Selector="Grid.mailrow > StackPanel">
-      <Setter Property="Spacing" Value="0" />
+      <Setter Property="Spacing" Value="7" />
     </Style>
     <!-- A row is the sender and the subject, as Thunderbird's; a line of the mail only when picked in the list's menu. -->
     <Style Selector="ListBox.messages TextBlock.preview">
@@ -80,25 +80,26 @@
     <Style Selector="ListBox.messages.previews TextBlock.preview">
       <Setter Property="IsVisible" Value="True" />
     </Style>
-    <!-- The message list: rows edge to edge with a line between, like a mail app. -->
+    <!-- The message list as Thunderbird's cards view: each mail a card with a thin edge and small round corners, a
+         few pixels apart on the page colour; the sender in bold over the subject. The card itself shows hover and the
+         open mail, not the row behind it. -->
     <Style Selector="ListBox.messages">
-      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="Background" Value="{DynamicResource Canvas}" />
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,3" />
     </Style>
     <Style Selector="ListBox.messages ListBoxItem">
       <Setter Property="Padding" Value="0" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Margin" Value="4,0,4,5" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="ListBox.messages ListBoxItem:pointerover /template/ ContentPresenter">
+    <Style Selector="ListBox.messages ListBoxItem /template/ ContentPresenter, ListBox.messages ListBoxItem:pointerover /template/ ContentPresenter, ListBox.messages ListBoxItem:selected /template/ ContentPresenter, ListBox.messages ListBoxItem:selected:pointerover /template/ ContentPresenter, ListBox.messages ListBoxItem:selected:focus-within /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.messages ListBoxItem:pointerover Border.mailcard">
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
-    </Style>
-    <Style Selector="ListBox.messages ListBoxItem:selected /template/ ContentPresenter, ListBox.messages ListBoxItem:selected:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource TableHead}" />
-    </Style>
-    <Style Selector="ListBox.messages ListBoxItem:selected:focus-within /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
     </Style>
     <!-- The open message sits a little above the rows round it. -->
     <Style Selector="ListBox.messages ListBoxItem:selected">
@@ -159,17 +160,19 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Border.mailcard">
-      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="12,9,12,17" />
     </Style>
-    <!-- Unread mail gets a bold left edge as well as the dot, so it stands out down a long list. -->
+    <!-- Unread mail: the dot, and the card's edge in the accent. -->
     <Style Selector="Border.mailcard.unread">
       <Setter Property="BorderBrush" Value="{DynamicResource InvoiceTint}" />
-      <Setter Property="BorderThickness" Value="3,0,0,0" />
-      <Setter Property="Padding" Value="7,4,10,4" />
     </Style>
     <Style Selector="ListBox.messages ListBoxItem:selected Border.mailcard">
       <Setter Property="Background" Value="{DynamicResource TableHead}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource CardShadowRaised}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
     </Style>
     <Style Selector="ListBox.messages ListBoxItem:selected:focus-within Border.mailcard">
       <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
@@ -177,12 +180,13 @@
     <!-- Calm rows: the sender a touch larger than the subject, both in the palette's softer text colour, not pure
          white on the dark looks; unread shows by the dot, the left edge and a bolder sender. -->
     <Style Selector="Grid.mailrow TextBlock.subject">
-      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
-      <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
+      <Setter Property="FontSize" Value="{DynamicResource Text13}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
     <Style Selector="Grid.mailrow TextBlock.who">
       <Setter Property="FontSize" Value="{DynamicResource Text12}" />
-      <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
     <Style Selector="Grid.mailrow.unread TextBlock.who">
       <Setter Property="FontWeight" Value="SemiBold" />
