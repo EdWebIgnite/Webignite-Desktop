@@ -190,7 +190,7 @@
             <Grid ColumnDefinitions="140,12,170,12,*">
               <TextBox Text="{Binding PaymentAmountText}" PlaceholderText="Amount" />
               <c:DateBox Grid.Column="2" SelectedDate="{Binding PaymentDay}" Latest="{x:Static sys:DateTime.Today}" HorizontalAlignment="Stretch" />
-              <TextBox Grid.Column="4" Text="{Binding PaymentNote}" PlaceholderText="Note, e.g. Bank transfer" IsVisible="{Binding IsIssued}" />
+              <TextBox Grid.Column="4" Text="{Binding PaymentNote}" PlaceholderText="Note, e.g. EFT or PayFast" IsVisible="{Binding IsIssued}" />
               <ComboBox Grid.Column="4" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding PaymentAccount}" IsVisible="{Binding !IsIssued}"
                         PlaceholderText="Bank account it went into" HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>

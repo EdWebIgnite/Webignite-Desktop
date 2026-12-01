@@ -126,6 +126,22 @@ public sealed partial class SidebarViewModel : ObservableObject
             IconPages.Add(entry);
     }
 
+    /// <summary>Entries kept off every list for now, whatever the layout says (the personal assistant tools while they're off).</summary>
+    public Func<object, bool> Hides
+    {
+        get => hides;
+        set
+        {
+            hides = value;
+            Apply();
+        }
+    }
+
+    private Func<object, bool> hides = _ => false;
+
+    /// <summary>Builds the lists again, e.g. after something they hide was switched on or off.</summary>
+    public void Refresh() => Apply();
+
     /// <summary>A page's key on the menus.</summary>
     public static string KeyOf(Page page) => page.ToString();
 
@@ -293,6 +309,8 @@ public sealed partial class SidebarViewModel : ObservableObject
         foreach (var key in order)
         {
             var item = byKey[key];
+            if (hides(item))
+                continue;
             if (item is NavGroup heading)
             {
                 group = heading;
@@ -355,7 +373,7 @@ public sealed partial class SidebarViewModel : ObservableObject
     // Planner's own list, built from the Planner pages in the app's order and the links that go with Projects.
     private void BuildPlanner(List<string> order)
     {
-        var pages = order.Select(k => byKey[k]).OfType<Module>().Where(m => m.InPlanner).ToList();
+        var pages = order.Select(k => byKey[k]).OfType<Module>().Where(m => m.InPlanner && !hides(m)).ToList();
         var home = pages.FirstOrDefault(m => m.Key == Page.Home);
         var inbox = pages.FirstOrDefault(m => m.Key == Page.Inbox);
         var projects = pages.FirstOrDefault(m => m.Key == Page.Projects);

@@ -167,7 +167,7 @@
             </Grid>
             <StackPanel>
               <TextBlock Classes="label" Text="Hourly rate" />
-              <TextBox Text="{Binding HourlyRate}" PlaceholderText="e.g. 45, so Time shows what the hours are worth" />
+              <TextBox Text="{Binding HourlyRate}" PlaceholderText="e.g. 650, so Time shows what the hours are worth" />
             </StackPanel>
             <Grid ColumnDefinitions="*,12,*">
               <StackPanel Grid.Column="0">
@@ -535,7 +535,7 @@
                                 </StackPanel>
                                 <StackPanel>
                                   <TextBlock Classes="label" Text="Login address" />
-                                  <TextBox Text="{Binding LoginAddress}" PlaceholderText="e.g. mercerstudio.co.uk/admin" />
+                                  <TextBox Text="{Binding LoginAddress}" PlaceholderText="e.g. karoocoffee.co.za/wp-admin" />
                                 </StackPanel>
                                 <StackPanel>
                                   <TextBlock Classes="label" Text="Username or email" />

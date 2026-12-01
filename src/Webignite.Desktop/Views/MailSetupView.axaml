@@ -31,7 +31,7 @@
         <Grid ColumnDefinitions="*,12,*">
           <StackPanel Grid.Column="0">
             <TextBlock Classes="label" Text="Email address" />
-            <TextBox Text="{Binding Address}" PlaceholderText="e.g. sam@mercerstudio.co.uk" />
+            <TextBox Text="{Binding Address}" PlaceholderText="e.g. eddie@webignite.co.za" />
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Classes="label" Text="Your name as people see it" />

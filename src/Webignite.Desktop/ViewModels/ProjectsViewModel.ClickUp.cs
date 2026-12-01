@@ -38,10 +38,13 @@ public sealed partial class TaskDetail
 public partial class ProjectsViewModel
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVoiceNote))]
+    [NotifyPropertyChangedFor(nameof(HasVoiceNote), nameof(ShowsVoiceNoteLink))]
     public partial VoiceNotePart? VoiceNote { get; private set; }
 
     public bool HasVoiceNote => VoiceNote is not null;
+
+    /// <summary>"Make tasks from a voice note": one of the personal assistant tools, offered while they're switched on and no note is open.</summary>
+    public bool ShowsVoiceNoteLink => !HasVoiceNote && services.Settings.PaTools;
 
     [RelayCommand]
     private void OpenVoiceNote() => VoiceNote ??= new VoiceNotePart(services, () => VoiceNote = null);

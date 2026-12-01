@@ -310,8 +310,8 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Calendar, "Calendar", () => new CalendarViewModel(services), "Calendar", fullBleed: true) { InPlanner = true },
             new Module(Page.Briefs, "Briefs", () => new MeetingBriefsViewModel(services), "Briefs") { InPlanner = true },
             new Module(Page.FindTime, "Find a time", () => new FindTimeViewModel(services), "FindTime") { InPlanner = true },
-            new Module(Page.Trips, "Trips", () => new TripsViewModel(services), "Trips") { InPlanner = true },
-            new Module(Page.Family, "Family", () => new FamilyViewModel(services), "Family") { InPlanner = true },
+            new Module(Page.Trips, "Trips", () => new TripsViewModel(services), "Trips") { InPlanner = true, ForPa = true },
+            new Module(Page.Family, "Family", () => new FamilyViewModel(services), "Family") { InPlanner = true, ForPa = true },
             new Module(Page.Renewals, "Renewals", () => new RenewalsViewModel(services), "Renewals") { InPlanner = true },
             // Tucked away: the work isn't billed by the hour, so Time is off the ribbon, last under More and in search.
             new Module(Page.Time, "Time", () => new TimeViewModel(services), "Time") { InPlanner = true, OffRibbon = true },
@@ -319,7 +319,7 @@ public partial class MainViewModel : ViewModelBase
             Tab(AppArea.Business, "accounts"),
             // The pages behind the tabs across the top: everything in an area as tiles. The tabs open them; they
             // aren't on the menus themselves.
-            new Module(Page.Business, "Accounts", () => new AreaViewModel(services, AppArea.Business), "Money") { IsArea = true },
+            new Module(Page.Business, "Business", () => new AreaViewModel(services, AppArea.Business), "Money") { IsArea = true },
             // Clients and billing is one entry: clients, quotes, invoices, money and what recurs are its tabs, so a
             // client and what they're billed are never in different places. It has no page of its own; opening it
             // opens the tab used last. The five pages are as they were, only not on the menus themselves.
@@ -383,6 +383,14 @@ public partial class MainViewModel : ViewModelBase
             ];
         }
         Sidebar = new SidebarViewModel(services.Settings, [.. nav.Where(item => item is not Module { IsArea: true } and not Module { Under: not null })], ToolCatalogue.OffToStart, Keep) { EditAsked = () => MenuPart.EditMenuCommand.Execute(null) };
+        // The personal assistant tools are left off the menus unless switched on, and follow at once when they are.
+        Sidebar.Hides = item => item is Module { ForPa: true } && !services.Settings.PaTools;
+        services.Settings.PaToolsChanged += () =>
+        {
+            Sidebar.Refresh();
+            DrawerPart.Refresh();
+            MenuPart.FillDock();
+        };
         services.Go.IsOnMenusAsked = Sidebar.IsOnMenus;
         services.Go.ShowOnMenusAction = Sidebar.ShowOnMenus;
         AreaTabs = [.. ToolCatalogue.TabOrder.Select(area => new AreaTab(area, a => GoTo(ToolCatalogue.AreaPage(a)), a => OpenInWindow(this[ToolCatalogue.AreaPage(a)])))];

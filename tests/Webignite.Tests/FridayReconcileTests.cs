@@ -209,7 +209,7 @@ public sealed class FridayReconcileTests
         var (subject, body) = Cards.ChaseAll([.. sam.Spends.Select(s => (new MoneyEntry { Id = s.EntryId, Kind = EntryKind.Expense, Date = s.Date, Amount = s.Amount, Party = s.Party }, Cards.Of(TwoCards, s.CardId)))], sam.Holder, "Jo");
         Assert.Equal("Receipts for 2 card spends", subject);
         Assert.StartsWith("Hi Sam,\n\nCould you send me the receipts for these 2 card spends on the Studio card?", body, StringComparison.Ordinal);
-        Assert.Contains("- Trainline, 24 November, £64.20\n- LNER, 26 November, £42.80\n", body, StringComparison.Ordinal);
+        Assert.Contains("- Trainline, 24 November, R\u00a064.20\n- LNER, 26 November, R\u00a042.80\n", body, StringComparison.Ordinal);
         Assert.EndsWith("Thank you,\nJo", body, StringComparison.Ordinal);
 
         // One spend reads as the single chase does.
@@ -233,19 +233,19 @@ public sealed class FridayReconcileTests
             BudgetsChecked = true,
             Budgets = [new BudgetLine("c2", "Office", "Homes card, Office", 92.40m, 100m), new BudgetLine("c1", "Travel", "Studio card, Travel", 42.80m, 100m)],
         };
-        Assert.Equal("Money in: 1 invoice overdue, £3,850.00; 1 payment came in", FridayLines.MoneyIn(result));
+        Assert.Equal("Money in: 1 invoice overdue, R\u00a03\u00a0850.00; 1 payment came in", FridayLines.MoneyIn(result));
         Assert.Equal("Money in: nothing overdue", FridayLines.MoneyIn(new FridayResult { MoneyChecked = true }));
         var lines = FridayReconcile.SummaryLines(result, TwoCards, Companies);
         Assert.Equal(
         [
-            "Northfield Homes Ltd: £92.40 on 1 spend (Homes card £92.40)",
-            "Mercer Studio Ltd: £61.79 on 2 spends (Studio card £61.79)",
+            "Northfield Homes Ltd: R\u00a092.40 on 1 spend (Homes card R\u00a092.40)",
+            "Mercer Studio Ltd: R\u00a061.79 on 2 spends (Studio card R\u00a061.79)",
             "2 receipts still to get in",
-            "Close to budget: Homes card, Office, £92.40 of £100.00",
+            "Close to budget: Homes card, Office, R\u00a092.40 of R\u00a0100.00",
         ], lines);
 
         var (_, body) = Briefs.Weekly(new BriefFacts { Today = Friday }, "Jo", new DateOnly(2026, 11, 30), lines);
-        Assert.Contains("5. Card spends this week\n- Northfield Homes Ltd: £92.40 on 1 spend", body, StringComparison.Ordinal);
+        Assert.Contains("5. Card spends this week\n- Northfield Homes Ltd: R\u00a092.40 on 1 spend", body, StringComparison.Ordinal);
         Assert.Contains("6. Waiting on others", body, StringComparison.Ordinal);
         Assert.Contains("7. Anything else", body, StringComparison.Ordinal);
         var (_, plain) = Briefs.Weekly(new BriefFacts { Today = Friday }, "Jo", new DateOnly(2026, 11, 30));

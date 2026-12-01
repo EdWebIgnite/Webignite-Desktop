@@ -113,7 +113,7 @@ public sealed partial class CompanyBillingEdit : ObservableObject
             Keep(c => c with { VatRate = rate });
         }
         else
-            Message = "Type the VAT rate as a number, e.g. 20.";
+            Message = "Type the VAT rate as a number, e.g. 15.";
     }
 
     private void Keep(Func<Company, Company> change)

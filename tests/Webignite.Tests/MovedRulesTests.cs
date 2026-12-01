@@ -167,7 +167,7 @@ public sealed class MovedRulesTests
 
     [Fact]
     public void Chart_labels_are_short() =>
-        Assert.Equal(["£0", "£800", "£1.5k", "£12k", "£1.2m"], ShortAmounts.Select(ChartScale.Short));
+        Assert.Equal(["R 0", "R 800", "R 1.5k", "R 12k", "R 1.2m"], ShortAmounts.Select(ChartScale.Short));
 
     [Fact]
     public void Chart_labels_in_rand_keep_the_space() =>

@@ -18,7 +18,7 @@ public sealed class BriefDraftTests
         Assert.Contains("Approve the invoice for Pipeline Partners LLP", daily, StringComparison.Ordinal);
 
         var (_, weekly) = Briefs.Weekly(facts, "Eddie", BriefDrafts.NextCall(facts.Today));
-        Assert.Contains("Owed to us: £", weekly, StringComparison.Ordinal);
+        Assert.Contains("Owed to us: R\u00a0", weekly, StringComparison.Ordinal);
         Assert.Contains("5. Waiting on others", weekly, StringComparison.Ordinal);
     });
 

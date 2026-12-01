@@ -41,7 +41,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
 
     public string Placeholder => Match.Value switch
     {
-        RuleMatch.Domain => "e.g. northfieldhomes.co.uk",
+        RuleMatch.Domain => "e.g. fnb.co.za",
         RuleMatch.Sender => "e.g. accounts@",
         RuleMatch.Subject => "e.g. Proof of payment",
         _ => "e.g. accounts@webignite.co.za",

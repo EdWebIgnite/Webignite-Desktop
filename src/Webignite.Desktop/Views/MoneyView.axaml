@@ -34,7 +34,7 @@
         <Button Classes="tab" Classes.on="{Binding IsMonth}" Content="Month" Command="{Binding ShowMonthCommand}" ToolTip.Tip="What came in and went out in a month, and the bills to pay" />
         <Button Classes="tab" Classes.on="{Binding IsReports}" Content="Reports" Command="{Binding ShowReportsCommand}" ToolTip.Tip="The tax year, month by month, clients and costs" />
         <Button Classes="tab" Classes.on="{Binding IsExpected}" Content="Expected" Command="{Binding ShowExpectedCommand}" ToolTip.Tip="Money you think is coming, typed by hand. Only on this PC" />
-        <Button Classes="tab" Classes.on="{Binding IsCards}" Content="Cards" Command="{Binding ShowCardsCommand}" ToolTip.Tip="Cards, budgets, the 24 hour receipt clock and spends on the wrong company" />
+        <Button Classes="tab" Classes.on="{Binding IsCards}" Content="Cards" Command="{Binding ShowCardsCommand}" IsVisible="{Binding ShowsCards}" ToolTip.Tip="Cards, budgets, the 24 hour receipt clock and spends on the wrong company" />
       </StackPanel>
     </c:TabRow>
 
@@ -73,7 +73,7 @@
       <StackPanel Spacing="10">
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="quiet" Content="Bring in a statement" Click="PickStatement" IsVisible="{Binding !ShowingBank}" VerticalAlignment="Top"
-                  ToolTip.Tip="An OFX or CSV statement downloaded from internet banking, e.g. your bank's Download transactions" />
+                  ToolTip.Tip="An OFX or CSV statement downloaded from internet banking, e.g. FNB's Download transactions" />
           <StackPanel Spacing="4">
             <TextBlock Classes="label" Text="Bank statement" />
             <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !ShowingBank}"
@@ -294,7 +294,7 @@
           <Grid ColumnDefinitions="140,8,*" RowDefinitions="Auto,8,Auto,8,Auto,Auto" Margin="20,0,20,12" c:FormKeys.Enter="{Binding AddExpenseCommand}">
             <c:DateBox Grid.Row="0" Grid.Column="0" SelectedDate="{Binding OutDate}" HorizontalAlignment="Stretch" />
             <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding OutAmount}" PlaceholderText="Amount, e.g. 349.99" />
-            <TextBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding OutTo}" PlaceholderText="Paid to, e.g. Ryman" />
+            <TextBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding OutTo}" PlaceholderText="Paid to, e.g. Takealot" />
             <DockPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3">
               <Button DockPanel.Dock="Right" Classes="primary" Content="Add" Command="{Binding AddExpenseCommand}" Margin="8,0,0,0" />
               <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding PickOutReceiptCommand}" Margin="8,0,0,0" IsVisible="{Binding !HasOutReceipt}"
@@ -387,7 +387,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Grid ColumnDefinitions="*,8,130,8,Auto,12,200,8,Auto" Margin="20,12,20,8">
-          <TextBox Grid.Column="0" Text="{Binding RecName}" PlaceholderText="What it is, e.g. Microsoft 365" />
+          <TextBox Grid.Column="0" Text="{Binding RecName}" PlaceholderText="What it is, e.g. xneelo server" />
           <TextBox Grid.Column="2" Text="{Binding RecAmount}" PlaceholderText="Amount" />
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
             <TextBox Text="{Binding RecDay}" Width="48" ToolTip.Tip="Day of the month. 31 means the last day." />

@@ -201,6 +201,11 @@ void Save(string name)
     frame?.Save(file, new PngBitmapEncoderOptions());
     Console.WriteLine("Saved " + name);
 }
+// The personal assistant tools are off in a new install, so Trips and Family aren't in Planner's list; this run
+// switches them on to draw their screens too.
+Check("The personal assistant tools start switched off, Trips and Family off the menus",
+    !services.Settings.PaTools && !vm.Sidebar.PlannerItems.OfType<Module>().Any(m => m.Key is Page.Trips or Page.Family));
+services.Settings.PaTools = true;
 
 // The corners and room that the cards and list rows on screen have, each kind once: what a style changes. Only
 // what can be seen (a hidden part takes its styles when it is next shown), and not how many or which, as a list
@@ -247,14 +252,14 @@ Save("overview-start");
         && vm.Sidebar.OnMenus().OfType<Module>().Where(m => !m.InPlanner).Select(m => m.Key).Order().SequenceEqual(
             new[] { Page.Overview, Page.Mail, Page.Billing, Page.Files, Page.Notes, Page.Settings }.Order()));
     Check("Five tabs across the top, the one for the page on screen lit",
-        vm.AreaTabs.Select(t => t.Title).SequenceEqual(["Mail", "Planner", "Accounts", "Computer", "Tools"]) && vm.AreaTabs.Single(t => t.IsOn).Area == AppArea.Planner);
+        vm.AreaTabs.Select(t => t.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools"]) && vm.AreaTabs.Single(t => t.IsOn).Area == AppArea.Planner);
     Check("The areas' own pages are opened by the tabs only: never on the menus, nor among what can be put there",
         !vm.Sidebar.OnMenus().OfType<Module>().Any(m => m.IsArea) && !vm.Sidebar.CanTakeOff(vm[Page.Business]) && !vm.Sidebar.IsOnMenus("Tools"));
     Save("areas-start");
     vm.AreaTabs[2].PickCommand.Execute(null);
     var business = (AreaViewModel)vm[Page.Business].Main.Page;
     Dispatcher.UIThread.RunJobs();
-    Check("Accounts lists its pages under Clients, the ones on the menu shown as pinned, and Contacts is with Mail instead",
+    Check("Business lists its pages under Clients, the ones on the menu shown as pinned, and Contacts is with Mail instead",
         business.Groups.Select(g => g.Heading).SequenceEqual(["Clients"])
         && business.Groups[0].Tiles.Single(t => t.Title == "Clients and billing").IsPinned && business.Groups[0].Tiles.All(t => t.Title != "Contacts")
         && ToolCatalogue.AreaOf(Page.Contacts, inPlanner: false) == AppArea.Mail);
@@ -3392,7 +3397,7 @@ Save("invoice-sum");
         && !window.GetVisualDescendants().OfType<MenuBarView>().Single().GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Text == "Menu"));
     vm.MenuPart.ToggleMenuCommand.Execute(null);
     Check("The menu lists the ribbon's tabs in their order, named as the tabs are, then Settings",
-        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Mail", "Planner", "Accounts", "Computer", "Tools", "Webignite"])
+        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"])
         && vm.MenuPart.MenuColumns.Single(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "Home")
         && vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Count(e => e.IsCurrent) == 1);
     Check("The menu says how things stand beside its pages", vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Any(e => e.HasFigure));
@@ -3483,8 +3488,8 @@ Save("invoice-sum");
         Dispatcher.UIThread.RunJobs();
         var titles = vm.MenuPart.MenuColumns.Select(c => c.Title).ToList();
         Check("Each tab is in the menu, with everything its ribbon has",
-            titles.SequenceEqual(["Mail", "Planner", "Accounts", "Computer", "Tools", "Webignite"])
-            && vm.MenuPart.MenuColumns.First(c => c.Title == "Accounts").Entries.Any(e => e.PageKey == "Billing")
+            titles.SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"])
+            && vm.MenuPart.MenuColumns.First(c => c.Title == "Business").Entries.Any(e => e.PageKey == "Billing")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Mail").Entries.Any(e => e.PageKey == "Contacts")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "MyPages"));
         var plannerHead = vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Heading;
@@ -3626,9 +3631,9 @@ Save("invoice-sum");
     Save("menu-edit");
     vm.MenuPart.DoneEditingMenuCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    // Studio is still on the menus under Accounts, so its heading stays.
+    // Studio is still on the menus under Business, so its heading stays.
     Check("Done goes back to the menu as it is used, and the menus no longer list what was taken off",
-        vm.MenuPart.IsMenuOpen && vm.MenuPart.IsMenuBrowsing && vm.Sidebar.Items.Count == before - 2 && vm.MenuPart.MenuColumns.Any(c => c.Title == "Accounts") && !vm.Sidebar.Items.Contains(notes) && !vm.Sidebar.Items.Contains(billingEntry)
+        vm.MenuPart.IsMenuOpen && vm.MenuPart.IsMenuBrowsing && vm.Sidebar.Items.Count == before - 2 && vm.MenuPart.MenuColumns.Any(c => c.Title == "Business") && !vm.Sidebar.Items.Contains(notes) && !vm.Sidebar.Items.Contains(billingEntry)
         && !vm.Sidebar.OnMenus().Contains(notes) && !vm.Sidebar.OnMenus().Contains(billingEntry));
     vm.MenuPart.CloseMenuCommand.Execute(null);
     Check("A page taken off is still there to open, by search or a link", vm.Modules.Contains(billingEntry));
@@ -6655,7 +6660,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         demoOverview.DiaryPart.Editor!.CancelCommand.Execute(null);
     }
     // The ribbon under the tabs, as Word has one: the pages and tools of the tab whose page is on screen.
-    Check("Accounts's ribbon has the five billing pages first, then the rest",
+    Check("Business's ribbon has the five billing pages first, then the rest",
         demoVm.DrawerPart.For(AppArea.Business).Select(i => i.Title).Take(5).SequenceEqual(["Clients", "Quotes", "Invoices", "Money", "Recurring"]));
     demoVm.GoTo(Page.Overview);
     Dispatcher.UIThread.RunJobs();

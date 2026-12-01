@@ -33,7 +33,7 @@ public sealed class PlannerPicksBPageTests
 
         var row = Assert.Single(page.Due);
         Assert.Equal("Renews in 5 days", row.DueWords);
-        Assert.Contains("£54.85", row.Detail, StringComparison.Ordinal);
+        Assert.Contains("R\u00a054.85", row.Detail, StringComparison.Ordinal);
 
         row.RenewedCommand.Execute(null);
         var moved = Assert.Single(app.Store.ListRenewals());

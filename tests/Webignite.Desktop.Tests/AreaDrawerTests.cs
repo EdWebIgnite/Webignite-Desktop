@@ -14,6 +14,9 @@ public sealed class AreaDrawerTests
 
         Assert.Equal(["Clients", "Quotes", "Invoices", "Money", "Recurring", "Studio"], Titles(AppArea.Business));
         // Time is tucked away: off the ribbon, still under More.
+        Assert.Equal(["Overview", "My day", "Projects", "Lists", "Calendar", "Briefs", "Find a time", "Renewals", "Templates", "My pages"], Titles(AppArea.Planner));
+        // Trips and Family are personal assistant tools: on the ribbon only once they're switched on.
+        app.Services.Settings.PaTools = true;
         Assert.Equal(["Overview", "My day", "Projects", "Lists", "Calendar", "Briefs", "Find a time", "Trips", "Family", "Renewals", "Templates", "My pages"], Titles(AppArea.Planner));
         Assert.Equal(["Mail", "Contacts"], Titles(AppArea.Mail));
         Assert.Contains("Calculator", Titles(AppArea.Computer));

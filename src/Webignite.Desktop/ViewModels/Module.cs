@@ -42,6 +42,9 @@ public sealed partial class Module : ObservableObject
     /// <summary>A Planner page left off the ribbon (Time, as the work isn't billed by the hour): still under More and in search.</summary>
     public bool OffRibbon { get; init; }
 
+    /// <summary>One of the personal assistant tools (Trips, Family): on the menus only while they're switched on in Settings.</summary>
+    public bool ForPa { get; init; }
+
     /// <summary>
     /// An area's page of tiles (Business, Computer, Tools). The tab across the top opens it; it is never on the
     /// sidebar, the open menu or the dock.

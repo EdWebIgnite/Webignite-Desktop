@@ -17,7 +17,7 @@ public sealed class AreaTabsTests
         using var app = new TestApp();
         var main = new MainViewModel(app.Services);
 
-        Assert.Equal(["Mail", "Planner", "Accounts", "Computer", "Tools"], main.AreaTabs.Select(t => t.Title));
+        Assert.Equal(["Mail", "Planner", "Business", "Computer", "Tools"], main.AreaTabs.Select(t => t.Title));
         Assert.Equal([Page.Mail, Page.Overview, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnMenus(main));
         // Tools has nothing on the menus to start with (its tools are pinned from its page), so its heading waits too.
         Assert.Equal(["mail", "planner", "accounts", "computer", "end"], main.Sidebar.OnMenus().OfType<NavGroup>().Select(g => g.Key));
@@ -193,7 +193,7 @@ public sealed class AreaTabsTests
         main.MenuPart.ToggleMenuCommand.Execute(null);
 
         var columns = main.MenuPart.MenuColumns;
-        Assert.Equal(["Mail", "Planner", "Accounts", "Computer", "Tools", "Webignite"], columns.Select(c => c.Title));
+        Assert.Equal(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"], columns.Select(c => c.Title));
         foreach (var area in ToolCatalogue.TabOrder)
         {
             var column = columns.Single(c => c.Title == ToolCatalogue.AreaTitle(area));

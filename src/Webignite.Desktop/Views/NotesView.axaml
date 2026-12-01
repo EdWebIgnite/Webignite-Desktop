@@ -260,7 +260,7 @@
               <Button Classes="link" Content="Remove link" Click="RemoveLinkClicked" />
               <Button Classes="link" Content="Cancel" Click="CancelLinkClicked" />
             </StackPanel>
-            <TextBox x:Name="LinkBox" PlaceholderText="www.example.co.uk or an email address" />
+            <TextBox x:Name="LinkBox" PlaceholderText="www.example.co.za or an email address" />
           </DockPanel>
         </StackPanel>
 

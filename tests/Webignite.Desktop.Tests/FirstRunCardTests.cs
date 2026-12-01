@@ -13,6 +13,10 @@ public sealed class FirstRunCardTests
         MainFirstRunPart.OfferAtStart = true;
         try
         {
+            // It belongs to the personal assistant tools: off, it isn't offered.
+            part.OfferIfNew();
+            Assert.False(part.Showing);
+            app.Services.Settings.PaTools = true;
             part.OfferIfNew();
             Assert.True(part.Showing);
             part.MyName = "Jo Ndlovu";

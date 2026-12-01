@@ -21,7 +21,7 @@
         <Grid ColumnDefinitions="2*,12,*,12,*">
           <StackPanel Grid.Column="0">
             <TextBlock Classes="label" Text="What are you working on?" />
-            <TextBox Text="{Binding Note}" PlaceholderText="e.g. Receipts for Mercer Studio, or booking travel" />
+            <TextBox Text="{Binding Note}" PlaceholderText="e.g. Homepage layout, or Bookkeeping" />
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Classes="label" Text="Client" />

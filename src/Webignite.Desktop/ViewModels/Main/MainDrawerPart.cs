@@ -121,6 +121,13 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
             item.IsCurrent = item.Page is { } p && p == page;
     }
 
+    /// <summary>The ribbon made again for the tab it shows, e.g. after the personal assistant tools were switched on or off.</summary>
+    public void Refresh()
+    {
+        if (RibbonArea is { } area)
+            RibbonItems = For(area);
+    }
+
     /// <summary>What a tab's drawer holds, in the order the area's own page lists it.</summary>
     public IReadOnlyList<DrawerItem> For(AppArea area)
     {
@@ -139,7 +146,7 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
                 // a new project, then the person's own pages.
                 Page("Overview", "Overview", Desktop.Page.Overview);
                 // Its Inbox holds what others do on shared projects, so it waits until there is someone to share with.
-                foreach (var module in main.Modules.Where(m => m.InPlanner && !m.OffRibbon && (m.Key != Desktop.Page.Inbox || services.MaySync)))
+                foreach (var module in main.Modules.Where(m => m.InPlanner && !m.OffRibbon && (m.Key != Desktop.Page.Inbox || services.MaySync) && (!m.ForPa || services.Settings.PaTools)))
                     Page(module.Title, module.Icon, module.Key);
                 items.Add(new DrawerItem("Templates", "Clipboard", services.Go.NewProject, Close));
                 Page("My pages", "Tiles", Desktop.Page.MyPages);

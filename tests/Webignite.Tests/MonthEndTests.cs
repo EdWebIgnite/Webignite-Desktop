@@ -164,10 +164,10 @@ public sealed class MonthEndTests
         var pack = new MonthPack { Name = "Mercer Studio Ltd", Folder = "/p", Spends = 3, Total = 74.29m, Cards = cards, Categories = categories, Receipts = 1, Missing = 1 };
         var (title, subtitle, sections) = MonthEnd.Summary(pack, November, spends, Cards, [], ["Capital on Tap Nov.csv"], new DateOnly(2026, 12, 1));
         Assert.Equal("Mercer Studio Ltd: month-end for November 2026", title);
-        Assert.Equal("3 card spends, £74.29. 1 receipt in, 1 missing. Made by Webignite on 1 December 2026.", subtitle);
+        Assert.Equal("3 card spends, R\u00a074.29. 1 receipt in, 1 missing. Made by Webignite on 1 December 2026.", subtitle);
         Assert.Equal(["Totals per card", "Totals per category", "Receipts missing", "Personal spends", "Card statements"], sections.Select(s => s.Heading));
-        Assert.Equal(["LNER, York, 30 November, £42.80"], sections[2].Lines);
-        Assert.Equal(["Boots, 12 November, £12.50", "Total to pay back: £12.50"], sections[3].Lines);
+        Assert.Equal(["LNER, York, 30 November, R\u00a042.80"], sections[2].Lines);
+        Assert.Equal(["Boots, 12 November, R\u00a012.50", "Total to pay back: R\u00a012.50"], sections[3].Lines);
     }
 
     [Fact]
@@ -183,8 +183,8 @@ public sealed class MonthEndTests
         Assert.Equal("Mercer Studio Ltd: receipts and statements for November 2026", subject);
         Assert.Equal(
             "Hi Hannah,\n\nThe month-end pack for Mercer Studio Ltd for November 2026 is ready.\n\n"
-            + "- 3 card spends, £74.29: Capital on Tap £74.29\n- 1 receipt in, 1 still missing, which I'm chasing:\n  - LNER, 30 November, £42.80\n"
-            + "- 1 supplier bill and 0 card statements\n- 1 personal spend to be paid back, £12.50 (on the personal spending sheet)\n\n"
+            + "- 3 card spends, R\u00a074.29: Capital on Tap R\u00a074.29\n- 1 receipt in, 1 still missing, which I'm chasing:\n  - LNER, 30 November, R\u00a042.80\n"
+            + "- 1 supplier bill and 0 card statements\n- 1 personal spend to be paid back, R\u00a012.50 (on the personal spending sheet)\n\n"
             + "Attached are the summary (PDF), the spends sheet (CSV) and the receipts and bills in one zip file.\n\nThank you,\nEddie", body);
 
         var big = MonthEnd.AccountantMail(pack with { Zip = null, TooBigToAttach = true, Bytes = 23_400_000 }, November, [], null, "Eddie").Body;

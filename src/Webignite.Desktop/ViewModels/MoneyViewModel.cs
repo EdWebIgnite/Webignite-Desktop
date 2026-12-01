@@ -53,6 +53,9 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     private CardsViewModel? cards;
 
     /// <summary>The Cards tab, built the first time it is asked for.</summary>
+    /// <summary>The Cards tab is one of the personal assistant tools, shown only while they're switched on in Settings.</summary>
+    public bool ShowsCards => services.Settings.PaTools;
+
     public CardsViewModel? CardsTab => IsCards ? cards ??= new CardsViewModel(services) : null;
 
     partial void OnIsCardsChanged(bool value)

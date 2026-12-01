@@ -154,6 +154,18 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public bool IsPlacesDock => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Dock;
     public bool IsPlacesBoth => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Both;
     public bool IsPlacesSide => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Side;
+
+    /// <summary>The personal assistant tools on the menus and in Settings (Trips, Family, cards, ClickUp, voice notes, demo data).</summary>
+    public bool PaTools
+    {
+        get => services.Settings.PaTools;
+        set
+        {
+            services.Settings.PaTools = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShownSections));
+        }
+    }
     public bool ShowsDock => Webignite.Core.Layout.MenuPlacesRules.ShowsDock(services.Settings.Appearance.Places);
 
     [RelayCommand]

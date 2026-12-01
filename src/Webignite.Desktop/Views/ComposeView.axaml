@@ -452,7 +452,7 @@
               <Button Classes="link" Content="Cancel" Click="CancelLinkClicked" />
             </StackPanel>
             <TextBlock DockPanel.Dock="Left" Classes="muted" Text="Link to" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <TextBox x:Name="LinkBox" Text="{Binding LinkAddress}" PlaceholderText="www.example.co.uk or an email address" />
+            <TextBox x:Name="LinkBox" Text="{Binding LinkAddress}" PlaceholderText="www.example.co.za or an email address" />
           </DockPanel>
         </Border>
       </StackPanel>

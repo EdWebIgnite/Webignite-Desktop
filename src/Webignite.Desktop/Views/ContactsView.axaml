@@ -237,7 +237,7 @@
                   </StackPanel>
                   <StackPanel Grid.Column="2">
                     <TextBlock Classes="label" Text="Assistant's email" />
-                    <TextBox Text="{Binding EditAssistantEmail}" PlaceholderText="name@company.co.uk" />
+                    <TextBox Text="{Binding EditAssistantEmail}" PlaceholderText="name@company.co.za" />
                   </StackPanel>
                   <StackPanel Grid.Column="4">
                     <TextBlock Classes="label" Text="Assistant's phone" />

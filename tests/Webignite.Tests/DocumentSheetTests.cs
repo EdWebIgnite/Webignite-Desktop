@@ -51,7 +51,7 @@ public class DocumentSheetTests
         Assert.Null(sheet.Rows[1].Amount);
         Assert.Equal([new SheetTotal("Total", Money.Show(2500), true)], sheet.Totals);
         Assert.Equal(["FNB", "Account 123"], sheet.Bank);
-        Assert.Null(sheet.PayLink); // in pounds: PayFast takes Rand only
+        Assert.NotNull(sheet.PayLink); // in Rand, the app's own currency: PayFast takes it
     }
 
     [Fact]

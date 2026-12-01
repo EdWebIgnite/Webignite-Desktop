@@ -45,7 +45,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
     public string PrepareDocument(
         [Description("quote or invoice.")] string kind,
         [Description("The customer's name as it is in Xero, e.g. Karoo Coffee Roasters.")] string customer,
-        [Description("The lines. Each has a short item name (Xero's Item column, e.g. WordPress setup), a description of what's included, and for priced lines a quantity and unit_price in the app's currency. A line with no price is a heading or note.")] DraftLineInput[] lines,
+        [Description("The lines. Each has a short item name (Xero's Item column, e.g. WordPress setup), a description of what's included, and for priced lines a quantity and unit_price in Rand. A line with no price is a heading or note.")] DraftLineInput[] lines,
         [Description("The customer's email address, if known. Leave out to use the one saved on the client in Webignite.")] string? customer_email = null,
         [Description("Reference shown on the document, e.g. Website November.")] string? reference = null,
         [Description("The project it's for, e.g. the end client's site on white-label work. Printed on the document.")] string? project = null,

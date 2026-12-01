@@ -18,7 +18,8 @@ public sealed partial class MainFirstRunPart(AppServices services) : ObservableO
 
     public void OfferIfNew()
     {
-        if (OfferAtStart && !services.IsDemo && !services.Settings.FirstRunDone && DemoLoader.IsEmpty(services))
+        // It asks who you work for, so it is one of the personal assistant tools; Webignite starts with its own welcome.
+        if (OfferAtStart && services.Settings.PaTools && !services.IsDemo && !services.Settings.FirstRunDone && DemoLoader.IsEmpty(services))
             Show();
     }
 

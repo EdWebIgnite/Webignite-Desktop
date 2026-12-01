@@ -19,7 +19,7 @@ public class XeroPayloadTests
 
         Assert.Equal("Exclusive", (string?)p["LineAmountTypes"]);
         Assert.Equal("OUTPUT2", (string?)p["LineItems"]!.AsArray()[0]!["TaxType"]);
-        Assert.Equal(1200m, doc.Total);
+        Assert.Equal(1150m, doc.Total);
     }
 
     [Fact]

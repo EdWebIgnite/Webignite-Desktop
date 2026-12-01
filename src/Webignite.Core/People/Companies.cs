@@ -19,8 +19,8 @@ public sealed record Company(string Id, string Name, string Colour)
     /// <summary>Whether it is VAT registered, so its quotes and invoices carry VAT at <see cref="VatRate"/>.</summary>
     public bool VatRegistered { get; init; }
 
-    /// <summary>The VAT rate in percent, e.g. 20.</summary>
-    public decimal VatRate { get; init; } = 20m;
+    /// <summary>The VAT rate in percent: 15, South Africa's, unless changed.</summary>
+    public decimal VatRate { get; init; } = 15m;
 
     /// <summary>Its VAT number, printed on its quotes and invoices.</summary>
     public string? VatNumber { get; init; }

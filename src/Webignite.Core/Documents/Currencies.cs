@@ -6,22 +6,22 @@ namespace Webignite.Core.Documents;
 public sealed record CurrencyInfo(string Code, string Name, string Symbol, bool SpaceGrouping);
 
 /// <summary>
-/// The currencies amounts can be shown in. Pounds, euros and dollars are written £1,234.56; Rand the South
-/// African way, R 1 234.56, with non-breaking spaces so an amount never breaks over two lines.
+/// The currencies amounts can be shown in. Rand the South African way, R 1 234.56, with non-breaking spaces so an
+/// amount never breaks over two lines; pounds, euros and dollars are written £1,234.56. Rand unless Settings says otherwise.
 /// </summary>
 public static class Currencies
 {
-    public const string Default = "GBP";
+    public const string Default = "ZAR";
 
     public static IReadOnlyList<CurrencyInfo> All { get; } =
     [
+        new("ZAR", "Rand (R)", "R", true),
         new("GBP", "Pounds (£)", "£", false),
         new("EUR", "Euros (€)", "€", false),
         new("USD", "US dollars ($)", "$", false),
-        new("ZAR", "Rand (R)", "R", true),
     ];
 
-    /// <summary>The currency with this code, or pounds for one the app doesn't know.</summary>
+    /// <summary>The currency with this code, or Rand for one the app doesn't know.</summary>
     public static CurrencyInfo Of(string? code) =>
         All.FirstOrDefault(c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase)) ?? All[0];
 

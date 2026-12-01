@@ -86,7 +86,7 @@ public static class ToolCatalogue
     public static string AreaTitle(AppArea area) => area switch
     {
         AppArea.Mail => "Mail",
-        AppArea.Business => "Accounts",
+        AppArea.Business => "Business",
         AppArea.Planner => "Planner",
         AppArea.Computer => "Computer",
         _ => "Tools",

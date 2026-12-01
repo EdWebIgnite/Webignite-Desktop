@@ -748,7 +748,7 @@
                        IsVisible="{Binding IsMyDay}" PointerPressed="PlanDayClicked"
                        ToolTip.Tip="Times in the day's free time for the tasks due soon, to look over before they go in the diary" />
             <TextBlock Text="Make tasks from a voice note" Foreground="{DynamicResource PrimaryText}" Cursor="Hand" FontSize="{DynamicResource Text12}"
-                       IsVisible="{Binding !HasVoiceNote}" PointerPressed="VoiceNoteClicked"
+                       IsVisible="{Binding ShowsVoiceNoteLink}" PointerPressed="VoiceNoteClicked"
                        ToolTip.Tip="A recording written out on this PC, or the words a phone wrote out, split into one task each" />
           </StackPanel>
           <ContentControl Content="{Binding PlanDay}" />
@@ -1190,7 +1190,7 @@
                 </ItemsControl>
                 <Border Classes="description" Padding="12" IsVisible="{Binding OverviewPart.IsAddingLink}">
                   <StackPanel Spacing="8">
-                    <TextBox x:Name="LinkUrlBox" Text="{Binding OverviewPart.NewLinkUrl}" PlaceholderText="Web address, e.g. northfieldhomes.co.uk/plans" KeyDown="LinkKey" />
+                    <TextBox x:Name="LinkUrlBox" Text="{Binding OverviewPart.NewLinkUrl}" PlaceholderText="Web address, e.g. staging.bosveld.co.za" KeyDown="LinkKey" />
                     <TextBox Text="{Binding OverviewPart.NewLinkTitle}" PlaceholderText="Name (optional), e.g. Staging site" KeyDown="LinkKey" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <Button Classes="primary" Content="Add link" Command="{Binding OverviewPart.AddLinkCommand}" />
@@ -1908,7 +1908,7 @@
 
           <DockPanel Margin="0,8,0,0" IsVisible="{Binding IsList}">
             <Button DockPanel.Dock="Right" Classes="quiet" Content="Add heading" Command="{Binding AddHeadingCommand}" Margin="8,0,0,0" />
-            <TextBox x:Name="NewHeadingBox" Text="{Binding NewHeadingName}" PlaceholderText="New heading, e.g. Book, Pack, Travel" KeyDown="AddHeadingKey" />
+            <TextBox x:Name="NewHeadingBox" Text="{Binding NewHeadingName}" PlaceholderText="New heading, e.g. Design, Build, Launch" KeyDown="AddHeadingKey" />
           </DockPanel>
         </StackPanel>
       </Panel>

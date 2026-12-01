@@ -246,6 +246,23 @@ public sealed class AppSettings(LocalStore store)
     /// one saved by default gets the new look; picking Plain in Settings after that keeps it.
     /// </summary>
     /// <summary>
+    /// The personal assistant tools: Trips, Family, cards with budgets, ClickUp and voice notes, made for running
+    /// someone else's admin. Off unless switched on in Settings, Look and feel.
+    /// </summary>
+    public bool PaTools
+    {
+        get => store.GetSetting<bool?>("pa-tools") ?? false;
+        set
+        {
+            store.SetSetting("pa-tools", value);
+            PaToolsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The personal assistant tools were switched on or off; the menus follow at once.</summary>
+    public event Action? PaToolsChanged;
+
+    /// <summary>
     /// The menu's places came in Dec 2026 (side menu, tabs across the top, dock, or tabs and dock). A PC that had the
     /// sidebar keeps it as the side menu, and one that had the dock keeps the dock; asked once.
     /// </summary>

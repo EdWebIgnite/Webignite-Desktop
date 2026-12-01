@@ -37,6 +37,12 @@ public partial class SettingsViewModel
         new("help", "If something goes wrong"),
     ];
 
+    /// <summary>The sections that belong to the personal assistant tools: listed only while they're switched on.</summary>
+    public static IReadOnlyList<string> PaSections { get; } = ["clickup", "demo"];
+
+    /// <summary>The side menu as it shows now: the personal assistant tools' sections only while they're switched on.</summary>
+    public IReadOnlyList<Section> ShownSections => [.. Sections.Where(s => services.Settings.PaTools || !PaSections.Contains(s.Key))];
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowAccount),
         nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]

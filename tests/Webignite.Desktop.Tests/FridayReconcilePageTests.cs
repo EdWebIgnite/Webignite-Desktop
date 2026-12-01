@@ -159,7 +159,7 @@ public sealed class FridayReconcilePageTests
         Assert.Equal(2, opened.Count);
         Assert.StartsWith("Agenda for", opened[1].Subject, StringComparison.Ordinal);
         Assert.Contains("Card spends this week", opened[1].Body, StringComparison.Ordinal);
-        Assert.Contains("Mercer Sales Systems Ltd: £", opened[1].Body, StringComparison.Ordinal);
+        Assert.Contains("Mercer Sales Systems Ltd: R\u00a0", opened[1].Body, StringComparison.Ordinal);
 
         // An overdue invoice's chase needs Xero to read it first; the demo has none, so nothing opens.
         card.Money.ToggleCommand.Execute(null);
