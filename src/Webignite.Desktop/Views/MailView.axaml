@@ -768,6 +768,9 @@
               </DockPanel>
               <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Margin="10,0,0,0" Text="{Binding Date}" VerticalAlignment="Center" />
+                <!-- Replies go to another address than the sender's: a small mark here, said in full on the reply. -->
+                <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Alert}" Size="13" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Foreground="{DynamicResource Important}" IsVisible="{Binding HasRepliesElsewhere}" ToolTip.Tip="{Binding RepliesElsewhere}" />
                 <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Categories}" IsVisible="{Binding HasCategories}" VerticalAlignment="Center" Margin="8,0,0,0">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
