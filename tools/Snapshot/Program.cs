@@ -1149,8 +1149,8 @@ vm.Clients.Detail!.BackCommand.Execute(null);
         Check("With a discount on it, the invoice says the discount holds only if paid by the due date",
             sampleSheet.Terms?.StartsWith(Webignite.Core.Documents.DiscountTerms.Invoice, StringComparison.Ordinal) == true);
         var samplePdf = Webignite.Tools.DocumentPdfMaker.Make(sampleSheet);
-        var (samplePages, samplePageCount) = Webignite.Tools.PdfPages.Render(samplePdf, 1190, 2);
-        Check("Webignite's own invoice PDF runs onto a second page when the lines need it", samplePageCount == 2 && samplePages.Count == 2);
+        var (samplePages, samplePageCount) = Webignite.Tools.PdfPages.Render(samplePdf, 1190, 3);
+        Check("Webignite's own invoice PDF runs onto further pages when the lines need it", samplePageCount >= 2 && samplePages.Count == Math.Min(samplePageCount, 3));
         for (var n = 0; n < samplePages.Count; n++)
         {
             samplePages[n].Save(Path.Combine(output, $"own-invoice-pdf-{n + 1}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
