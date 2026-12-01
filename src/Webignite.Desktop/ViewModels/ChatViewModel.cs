@@ -58,6 +58,9 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
 
     public string PartnerLine => services.Chat.PartnerLine;
 
+    /// <summary>Hovering the line: which Webignite their PC is on and when this PC last synced.</summary>
+    public string PartnerTip => services.Chat.PartnerTip(services.Sync.State.LastSynced);
+
     /// <summary>
     /// Said across the top when sync has stopped on this PC: until it is put right nothing written here goes out and
     /// nothing comes in, and what it says about my partner is only as of when it stopped. Null while all is well.
@@ -78,6 +81,7 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
         OnPropertyChanged(nameof(PartnerStatusText));
         OnPropertyChanged(nameof(PartnerName));
         OnPropertyChanged(nameof(PartnerLine));
+        OnPropertyChanged(nameof(PartnerTip));
         OnPropertyChanged(nameof(SyncTroubleLine));
         OnPropertyChanged(nameof(HasSyncTrouble));
         OnPropertyChanged(nameof(Title));

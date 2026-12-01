@@ -116,12 +116,20 @@ public static partial class MailTidy
 
         string[] boxOnly = ["background", "background-color", "padding", "display", "height", "line-height", "width", "min-width", "max-width", "border", "border-radius", "box-sizing", "margin"];
         var cell = new List<string> { "background-color:" + colour };
-        cell.Add("padding:" + (padding ?? (height >= 24 ? "0 20px" : "10px 20px")));
+        // A set height becomes room above and below the words rather than a fixed box, so words that wrap onto a
+        // second line (a long button in a narrow pane) make the button taller instead of being cut off.
+        if (height >= 24)
+        {
+            var around = Math.Max(6, Math.Round((height.Value - 22) / 2)).ToString(CultureInfo.InvariantCulture);
+            var sides = padding?.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } given ? given.Length > 1 ? given[1] : given[0] : "20px";
+            cell.Add($"padding:{around}px {sides}");
+        }
+        else
+            cell.Add("padding:" + (padding ?? "10px 20px"));
         cell.AddRange(parts.Where(d => d.Name.StartsWith("padding-", StringComparison.Ordinal) || d.Name is "border" or "border-radius").Select(d => d.Name + ":" + d.Value));
         var text = string.Join(";", parts.Where(d => !boxOnly.Contains(d.Name) && !d.Name.StartsWith("padding-", StringComparison.Ordinal) && !d.Name.StartsWith("margin-", StringComparison.Ordinal))
             .Select(d => d.Name + ":" + d.Value));
-        var size = (height >= 24 ? $" height=\"{Math.Round(height.Value).ToString(CultureInfo.InvariantCulture)}\"" : "")
-            + (PixelsOf(Value("width")) is >= 24 and var width ? $" width=\"{Math.Round(width).ToString(CultureInfo.InvariantCulture)}\"" : "");
+        var size = PixelsOf(Value("width")) is >= 24 and var width ? $" width=\"{Math.Round(width).ToString(CultureInfo.InvariantCulture)}\"" : "";
         var rest = StyleAttribute().Replace(attributes, "").TrimEnd();
         return $"<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\"{size} style=\"{string.Join(";", cell).Replace("\"", "'", StringComparison.Ordinal)}\">"
             + $"<a{rest}{(text.Length > 0 ? " style=\"" + text.Replace("\"", "'", StringComparison.Ordinal) + "\"" : "")}>{link.Groups["inner"].Value}</a></td></tr></table>";

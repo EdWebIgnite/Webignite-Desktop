@@ -125,7 +125,11 @@ public sealed class AppServices : IDisposable
     private ChatService? chat;
 
     /// <summary>Chat between the two of you; messages go with the sync.</summary>
-    public ChatService Chat => chat ??= new ChatService(Store) { LastActive = IdleClock.LastActive };
+    public ChatService Chat => chat ??= new ChatService(Store) { LastActive = IdleClock.LastActive, AppVersion = AppVersion() };
+
+    // "0.2.384" from the version the release was built with; a test build says none.
+    private static string? AppVersion() =>
+        typeof(AppServices).Assembly.GetName().Version is { } v && (v.Major > 0 || v.Minor > 0) ? $"{v.Major}.{v.Minor}.{v.Build}" : null;
 
     /// <summary>The chat was read on this PC, so the sidebar's unread count can be updated.</summary>
     public Action? ChatRead { get; set; }

@@ -81,8 +81,15 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
 
     /// <summary>My status as it goes to the other PC with this sync; null when the team isn't set up yet.</summary>
     public Presence? Mine() => MyId is { } me
-        ? new Presence(me, Chosen, clock.GetUtcNow(), LastActive(), ReadUpTo == DateTimeOffset.MinValue ? null : ReadUpTo)
+        ? new Presence(me, Chosen, clock.GetUtcNow(), LastActive(), ReadUpTo == DateTimeOffset.MinValue ? null : ReadUpTo, AppVersion)
         : null;
+
+    /// <summary>This PC's Webignite version, sent with my status so my partner can see it (e.g. "0.2.384").</summary>
+    public string? AppVersion { get; init; }
+
+    /// <summary>The tip on my partner's line: their Webignite version and when this PC last synced.</summary>
+    public string PartnerTip(DateTimeOffset? mySync) =>
+        PresenceRules.Tip(Partner, mySync, clock.GetUtcNow(), TimeZoneInfo.Local, System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>My partner's status as their PC last sent it; null before anything has come.</summary>
     public Presence? Partner => Team.Partner is { } partner ? Seen().GetValueOrDefault(partner.Id) : null;

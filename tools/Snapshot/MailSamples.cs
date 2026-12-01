@@ -60,5 +60,13 @@ div.WordSection1 {page:WordSection1;}
 <p>Or pay it straight away:</p>
 <a href="https://example.com/q" style="background:#4a0072;color:#ffffff;padding:12px 24px;text-decoration:none;display:inline-block">Pay now</a>
 <p><b>Webignite (Pty) Ltd</b><br>10 Apricot, 20 Glen Ave</p></div>
+<div style="max-width:420px;margin:0 auto;font-family:Arial,sans-serif;font-size:15px;color:#393a3d">
+<p>Long words on a button, which have to wrap onto two lines:</p>
+<a href="https://example.com/a" style="background-color:#1d2b4f;color:#ffffff;display:block;height:44px;line-height:44px;padding:0 24px;text-decoration:none;border-radius:4px;font-weight:bold;font-size:18px">Yes please, connect me to other South African businesses</a>
+<p>A mail builder's button (MJML):</p>
+<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:separate;line-height:100%;"><tr><td align="center" bgcolor="#1d2b4f" role="presentation" style="border:none;border-radius:6px;cursor:auto;mso-padding-alt:14px 24px;background:#1d2b4f;" valign="middle"><a href="https://example.com/b" style="display:inline-block;background:#1d2b4f;color:#ffffff;font-family:Arial,sans-serif;font-size:18px;font-weight:bold;line-height:120%;margin:0;text-decoration:none;text-transform:none;padding:14px 24px;mso-padding-alt:0px;border-radius:6px;" target="_blank">Yes please, connect me to other South African businesses</a></td></tr></table>
+<p>A cell with a set height:</p>
+<table border="0" cellpadding="0" cellspacing="0" width="100%"><tr><td align="center" bgcolor="#1d2b4f" height="44" style="border-radius:4px"><a href="https://example.com/c" style="color:#ffffff;display:block;line-height:44px;font-size:18px;font-weight:bold;text-decoration:none">Yes please, connect me to other South African businesses</a></td></tr></table>
+</div>
 """"";
 }
