@@ -17,19 +17,31 @@ public static class Statementing
         // A statement goes from the company the customer is billed by: the one on their latest quote or invoice.
         var companyId = services.Documents.List().Where(d => string.Equals(d.Document.Customer.Name, customer, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(d => d.Updated).Select(d => d.Document.CompanyId).FirstOrDefault(id => id is not null);
-        if (services.XeroSendingFor(companyId) is not { } sending)
-            return ("Connect Xero in Settings first.", true);
         if (services.Drafts.InvoiceMailboxFor(companyId) is not { } mailbox)
             return (MailDrafts.NoInvoiceMailbox, true);
         var today = DateOnly.FromDateTime(DateTime.Today);
+        // What is owed on invoices made final in Webignite comes from here; what is owed in Xero, from Xero when it's
+        // connected. Both go on one statement.
+        var own = Statements.OwnLines(customer, services.Documents.List());
+        var sending = services.XeroSendingFor(companyId);
+        if (sending is null && own.Count == 0)
+            return ("Connect Xero in Settings first.", true);
         try
         {
             var contactId = Statements.ContactIdFor(customer, services.Documents.List(), services.Clients.List());
-            var ready = await sending.PrepareStatementAsync(customer, contactId);
+            var client = services.Clients.Find(customer);
+            var fromXero = sending is null ? null : await sending.PrepareStatementAsync(customer, contactId);
+            var ready = new
+            {
+                Lines = (IReadOnlyList<StatementLine>)[.. own, .. fromXero?.Lines ?? []],
+                ContactName = fromXero?.ContactName ?? client?.Called ?? customer,
+                FirstName = fromXero?.FirstName ?? (client?.ContactPerson is { Length: > 0 } person ? PlannerPicks.FirstName(person) : null),
+                Email = fromXero?.Email ?? ClientMail.First(client?.Email),
+            };
             if (ready.Lines.Count == 0)
             {
                 services.Settings.StatementsSent = Statements.MarkSent(services.Settings.StatementsSent, customer, today);
-                return ($"Xero says {ready.ContactName} owes nothing, so there's no statement to send.", false);
+                return ($"{ready.ContactName} owes nothing, so there's no statement to send.", false);
             }
 
             var values = new DocumentEmailValues
@@ -47,7 +59,7 @@ public static class Statementing
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.Statement, values);
             var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(customer, MailFor.Statements) ?? ready.Email, filled.Subject, filled.Body)
             {
-                NoAddress = $"Xero has no email address for {ready.ContactName}. Type it in To.",
+                NoAddress = $"No email address is saved for {ready.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
                 AfterSent = _ =>
                 {

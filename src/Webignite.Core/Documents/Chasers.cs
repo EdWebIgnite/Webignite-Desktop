@@ -11,7 +11,8 @@ public sealed record ChaseItem(StoredDocument Stored, ChaseKind Kind, int Days, 
 
 /// <summary>
 /// When to chase. A quote emailed from Webignite gets one follow-up after a week if nothing came of it.
-/// An overdue invoice gets a reminder, then another each week, until Xero says it's paid.
+/// An overdue invoice gets a reminder, then another each week, until it's paid: in Xero, or as recorded here for one
+/// made final in Webignite.
 /// Nothing is sent by itself: Eddie is shown the drafted mail and sends it.
 /// </summary>
 public static class Chasers
@@ -22,7 +23,7 @@ public static class Chasers
     public static IReadOnlyList<ChaseItem> Find(IEnumerable<StoredDocument> documents, DateOnly today)
     {
         var items = new List<ChaseItem>();
-        foreach (var stored in documents.Where(d => d.Settled is null && d.Xero.Id is not null))
+        foreach (var stored in documents.Where(d => d.Settled is null && (d.Xero.Id is not null || d.Own is { Voided: null })))
         {
             var doc = stored.Document;
             if (doc.Kind == DocumentKind.Quote)

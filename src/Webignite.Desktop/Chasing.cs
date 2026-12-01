@@ -15,6 +15,8 @@ public static class Chasing
     /// </summary>
     public static async Task<(string? Message, bool Problem)> DraftAsync(AppServices services, StoredDocument stored)
     {
+        if (stored.Own is not null && stored.Xero.Id is null)
+            return await DraftOwnAsync(services, services.Documents.Get(stored.Id) ?? stored);
         if (services.XeroSendingFor(stored.Document.CompanyId) is not { } sending)
             return ("Connect Xero in Settings first.", true);
         if (services.Drafts.InvoiceMailboxFor(stored.Document.CompanyId) is not { } mailbox)
@@ -46,6 +48,64 @@ public static class Chasing
         }
         catch (Exception e) when (e is XeroException or HttpRequestException or IOException or TaskCanceledException or InvalidOperationException)
         {
+            return ("Couldn't get it ready: " + e.Message, true);
+        }
+    }
+
+    /// <summary>
+    /// A reminder or follow-up for one made final in Webignite: its own PDF (what is still due after payments and
+    /// credit notes recorded here), the reminder or follow-up wording from Settings, from the invoices mailbox.
+    /// </summary>
+    private static async Task<(string? Message, bool Problem)> DraftOwnAsync(AppServices services, StoredDocument stored)
+    {
+        var companyId = stored.Document.CompanyId;
+        if (stored.Settled is { } settled)
+            return ($"{OwnInvoicing.NumberOf(stored) ?? "It"} is {(settled.As is { } how ? Settlements.Word(how) : "settled")}, so there's nothing to chase.", false);
+        if (services.Drafts.InvoiceMailboxFor(companyId) is not { } mailbox)
+            return (MailDrafts.NoInvoiceMailbox, true);
+        try
+        {
+            var kind = stored.Document.Kind;
+            var client = services.Clients.Find(stored.Document.Customer.Name);
+            var brand = services.Settings.BrandFor(companyId);
+            var sheet = DocumentSheets.Build(stored, brand, client, services.CompanyOf(companyId)?.VatNumber);
+            var bytes = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
+            var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
+            var values = new DocumentEmailValues
+            {
+                Kind = kind,
+                ContactName = client?.Called ?? stored.Document.Customer.Name,
+                FirstName = client?.ContactPerson is { Length: > 0 } person ? PlannerPicks.FirstName(person) : null,
+                Number = OwnInvoicing.NumberOf(stored) ?? "",
+                Total = stored.Document.Total ?? 0,
+                AmountDue = kind == DocumentKind.Invoice ? OwnInvoicing.Due(stored) : null,
+                DueOrExpiryDate = stored.Document.DueOrExpiryDate,
+                Reference = stored.Document.Reference,
+                OnlineLink = sheet.PayLink,
+                TradingName = services.SenderName(companyId),
+            };
+            var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.ChaserFor(kind), values);
+            var id = stored.Id;
+            var opened = services.Drafts.Open(new MailDraft(mailbox,
+                services.Contacts.AddressFor(stored.Document.Customer.Name, kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Statements) ?? ClientMail.First(client?.Email) ?? stored.Document.Customer.Email,
+                filled.Subject, filled.Body)
+            {
+                Attachments = [pdf],
+                NoAddress = $"No email address is saved for {values.ContactName}. Type it in To.",
+                Unfilled = filled.Unfilled,
+                Note = ViewModels.DocumentEditorViewModel.BrandedNote,
+                Layout = () => DocumentMailLayout.Build(values, brand, brand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address),
+                AfterSent = _ =>
+                {
+                    services.Documents.TickOffChasing(id, DateTimeOffset.Now);
+                    return Task.CompletedTask;
+                },
+            });
+            return opened ? (null, false) : (MailDrafts.AnotherOpen, true);
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            Webignite.Data.AppLog.Write("Getting a reminder ready for a quote or invoice made here", e);
             return ("Couldn't get it ready: " + e.Message, true);
         }
     }
