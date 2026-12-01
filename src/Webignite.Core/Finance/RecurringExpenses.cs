@@ -27,7 +27,8 @@ public static class RecurringExpenses
                     continue;
                 due.Add(new MoneyEntry
                 {
-                    Id = MoneyEntry.NewId(),
+                    // Made from its key, so the same month's cost is one entry however often it is worked out.
+                    Id = "rec-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..24],
                     Kind = EntryKind.Expense,
                     Date = date,
                     Amount = item.Amount,

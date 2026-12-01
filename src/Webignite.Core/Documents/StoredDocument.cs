@@ -115,6 +115,19 @@ public sealed record StoredDocument
     public DateTimeOffset Updated { get; init; }
 
     public static string NewId() => Guid.CreateVersion7().ToString("N");
+
+
+    /// <summary>
+
+    /// The id of a draft the app makes by itself (a retainer's month, a renewal), made from what it is for, so both PCs
+
+    /// making it come to the same draft rather than two.
+
+    /// </summary>
+
+    public static string IdFor(string key) =>
+
+        "auto-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..24];
 }
 
 /// <summary>A file attached to a quote or invoice in Xero.</summary>

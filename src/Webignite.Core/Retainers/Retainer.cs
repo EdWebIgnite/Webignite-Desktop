@@ -25,6 +25,9 @@ public sealed record Retainer
     public bool Paused { get; init; }
     public DateTimeOffset Created { get; init; }
 
+    /// <summary>When it was last changed on either PC, so the two PCs keep the later change when they sync.</summary>
+    public DateTimeOffset Changed { get; init; }
+
     /// <summary>The Xero repeating invoice it was made from, so it isn't brought over twice.</summary>
     public string? FromXeroRepeating { get; init; }
 

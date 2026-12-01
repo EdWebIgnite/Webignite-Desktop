@@ -38,6 +38,9 @@ public sealed record SupplierBill
 
     public DateTimeOffset Created { get; init; }
 
+    /// <summary>When it was last changed on either PC, so the two PCs keep the later change when they sync.</summary>
+    public DateTimeOffset Changed { get; init; }
+
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 

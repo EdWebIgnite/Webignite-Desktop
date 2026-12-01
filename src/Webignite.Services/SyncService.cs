@@ -231,7 +231,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                     return TakeInAttachmentPart(record.Id, json, fingerprint, sent);
                 case SyncKinds.Setting:
                     return TakeInSetting(record.Id, json, fingerprint, owner, sent);
-                case SyncKinds.Document or SyncKinds.Client or SyncKinds.Contact:
+                case SyncKinds.Document or SyncKinds.Client or SyncKinds.Contact or SyncKinds.Entry or SyncKinds.Bill or SyncKinds.Retainer:
                     return TakeInShared(record.Kind, record.Id, json, fingerprint, sent);
                 case SyncKinds.Team:
                     if (record.Id != TeamId || JsonSerializer.Deserialize<TeamRecord>(json, RecordLock.Json) is not { } team)

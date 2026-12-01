@@ -83,6 +83,50 @@ public sealed class FinanceSyncTests : IDisposable
     };
 
     [Fact]
+    public async Task Money_bills_and_retainers_made_on_one_pc_show_on_the_other_and_a_deletion_follows()
+    {
+        var (owner, member) = await TwoPcs();
+        var spend = owner.Store.SaveEntry(new Webignite.Core.Finance.MoneyEntry
+            { Id = Webignite.Core.Finance.MoneyEntry.NewId(), Kind = Webignite.Core.Finance.EntryKind.Expense, Date = Samples.Today, Amount = 349.99m, Party = "Adobe" });
+        var bill = owner.Store.SaveSupplierBill(new Webignite.Core.Finance.SupplierBill
+            { Id = "bill1", Supplier = "xneelo", Total = 1899m, Date = Samples.Today });
+        var retainer = owner.Store.SaveRetainer(new Webignite.Core.Retainers.Retainer
+            { Id = "ret1", ClientName = "Fynbos Physio", Title = "SEO", Starts = Samples.Today.AddMonths(1), Lines = [Samples.Priced("SEO", 1, 2500m)] });
+        await Sync(owner);
+        await Sync(member);
+
+        Assert.Equal(349.99m, member.Store.GetEntry(spend.Id)!.Amount);
+        Assert.Equal("xneelo", member.Store.GetSupplierBill(bill.Id)!.Supplier);
+        Assert.Equal("Fynbos Physio", member.Store.GetRetainer(retainer.Id)!.ClientName);
+
+        // Jaco changes the spend; Eddie deletes the bill. Both reach the other PC.
+        member.Store.SaveEntry(member.Store.GetEntry(spend.Id)! with { Category = "Software" });
+        owner.Store.DeleteSupplierBill(bill.Id);
+        await Sync(member);
+        await Sync(owner);
+        await Sync(member);
+        Assert.Equal("Software", owner.Store.GetEntry(spend.Id)!.Category);
+        Assert.Null(member.Store.GetSupplierBill(bill.Id));
+    }
+
+    [Fact]
+    public async Task A_retainer_s_month_drafted_on_both_pcs_is_one_invoice()
+    {
+        var (owner, member) = await TwoPcs();
+        owner.Store.SaveRetainer(new Webignite.Core.Retainers.Retainer
+            { Id = "ret2", ClientName = "Karoo Coffee Roasters", Title = "Hosting", Starts = Samples.Today.AddDays(-Samples.Today.Day + 1), Lines = [Samples.Priced("Hosting", 1, 450m)] });
+        await Sync(owner);
+        await Sync(member);
+        Assert.Equal(1, owner.Store.DraftRetainerInvoices(Samples.Settings, Samples.Today));
+        Assert.Equal(1, member.Store.DraftRetainerInvoices(Samples.Settings, Samples.Today));
+        await Sync(owner);
+        await Sync(member);
+        await Sync(owner);
+        Assert.Single(owner.Store.List(DocumentKind.Invoice));
+        Assert.Single(member.Store.List(DocumentKind.Invoice));
+    }
+
+    [Fact]
     public async Task A_quote_client_and_contact_made_on_one_pc_show_on_the_other()
     {
         var (owner, member) = await TwoPcs();

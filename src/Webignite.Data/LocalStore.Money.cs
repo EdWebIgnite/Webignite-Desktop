@@ -8,7 +8,17 @@ public sealed partial class LocalStore
     private const string EntryContext = "entry:";
     private const string RecurringContext = "recurring:";
 
+    /// <summary>Saves an entry changed on this PC: it is stamped, so the change wins when the PCs sync.</summary>
     public MoneyEntry SaveEntry(MoneyEntry entry)
+    {
+        MarkStillHere("entry", entry.Id);
+        return PutEntry(entry with { Changed = clock.GetUtcNow() });
+    }
+
+    /// <summary>An entry as it came from the other PC, keeping its time.</summary>
+    public MoneyEntry PutEntryAsSynced(MoneyEntry entry) => PutEntry(entry);
+
+    private MoneyEntry PutEntry(MoneyEntry entry)
     {
         Run("""
             INSERT INTO entries (id, kind, date, recurring_key, payload) VALUES ($id, $kind, $date, $key, $payload)
@@ -19,11 +29,23 @@ public sealed partial class LocalStore
         return entry;
     }
 
-    /// <summary>Removes an entry. One added by a monthly expense keeps a marker so it isn't added again.</summary>
-    public void DeleteEntry(string id) => Run("""
+    /// <summary>Removes an entry, on the other PC too. One added by a monthly expense keeps a marker so it isn't added again.</summary>
+    public void DeleteEntry(string id)
+    {
+        RemoveEntry(id);
+        MarkGone("entry", id);
+    }
+
+    private void RemoveEntry(string id) => Run("""
         UPDATE entries SET deleted = 1, payload = x'' WHERE id = $id AND recurring_key IS NOT NULL;
         DELETE FROM entries WHERE id = $id AND recurring_key IS NULL;
         """, ("$id", id));
+
+    /// <summary>Every entry, for the other PC.</summary>
+    public IReadOnlyList<MoneyEntry> ListAllEntries() => ReadAll<MoneyEntry>(EntryContext, "SELECT id, payload FROM entries WHERE deleted = 0");
+
+    public MoneyEntry? GetEntry(string id) =>
+        ReadAll<MoneyEntry>(EntryContext, "SELECT id, payload FROM entries WHERE deleted = 0 AND id = $id", ("$id", id)).FirstOrDefault();
 
     /// <summary>Entries dated from one day to another, both included, oldest first.</summary>
     public IReadOnlyList<MoneyEntry> ListEntries(DateOnly from, DateOnly to) =>

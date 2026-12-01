@@ -7,11 +7,23 @@ public sealed partial class LocalStore
 {
     private const string BillContext = "bill:";
 
-    public SupplierBill SaveSupplierBill(SupplierBill bill) => Put("supplier_bills", BillContext, bill.Id, bill);
+    /// <summary>Saves a bill changed on this PC, stamped so the change wins when the PCs sync.</summary>
+    public SupplierBill SaveSupplierBill(SupplierBill bill)
+    {
+        MarkStillHere("bill", bill.Id);
+        return Put("supplier_bills", BillContext, bill.Id, bill with { Changed = clock.GetUtcNow() });
+    }
+
+    /// <summary>A bill as it came from the other PC, keeping its time.</summary>
+    public SupplierBill PutSupplierBillAsSynced(SupplierBill bill) => Put("supplier_bills", BillContext, bill.Id, bill);
 
     public SupplierBill? GetSupplierBill(string id) => Find<SupplierBill>("supplier_bills", BillContext, id);
 
-    public void DeleteSupplierBill(string id) => Remove("supplier_bills", id);
+    public void DeleteSupplierBill(string id)
+    {
+        Remove("supplier_bills", id);
+        MarkGone("bill", id);
+    }
 
     public IReadOnlyList<SupplierBill> ListSupplierBills() => ReadAll<SupplierBill>(BillContext, "SELECT id, payload FROM supplier_bills");
 
