@@ -47,7 +47,7 @@
         <!-- Background work, e.g. checking mail -->
         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Work.IsWorking}" VerticalAlignment="Center" Margin="0,0,6,0">
           <c:Spinner Size="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
-          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Work.Text}" VerticalAlignment="Center" />
+          <TextBlock x:Name="WorkWord" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Work.Text}" VerticalAlignment="Center" />
         </StackPanel>
         <Button Classes="primary" Padding="12,6" IsVisible="{Binding Updates.IsReady}" Command="{Binding Updates.RestartCommand}"
                 Content="{Binding Updates.ReadyVersion, StringFormat='Update to {0}: restart'}" />
@@ -58,26 +58,26 @@
           </StackPanel>
         </Button>
         <!-- What the sidebar held besides its pages: My pages, notifications, Settings, and More with every page. -->
-        <Button Classes="barbutton" ToolTip.Tip="Your own pages">
+        <Button Classes="barbutton" ToolTip.Tip="My pages: your own pages">
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight" Opened="MyPagesOpened" />
           </Button.Flyout>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Data="{StaticResource Icon.Tiles}" Size="15" VerticalAlignment="Center" />
-            <TextBlock Text="My pages" VerticalAlignment="Center" />
+            <TextBlock x:Name="MyPagesWord" Text="My pages" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Classes="barbutton" Command="{Binding Search.ShowCommand}">
+        <Button x:Name="SearchButton" Classes="barbutton" Command="{Binding Search.ShowCommand}" ToolTip.Tip="Search (Ctrl+K)">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Data="{StaticResource Icon.Search}" Size="15" VerticalAlignment="Center" />
-            <TextBlock Text="Search" VerticalAlignment="Center" />
-            <TextBlock Text="Ctrl+K" FontSize="{DynamicResource Text11}" Opacity="0.7" VerticalAlignment="Center" />
+            <TextBlock x:Name="SearchWord" Text="Search" VerticalAlignment="Center" />
+            <TextBlock x:Name="SearchKeys" Text="Ctrl+K" FontSize="{DynamicResource Text11}" Opacity="0.7" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Classes="barbutton" Command="{Binding OpenChatCommand}" ToolTip.Tip="{Binding ChatPartnerTip}">
+        <Button x:Name="ChatButton" Classes="barbutton" Command="{Binding OpenChatCommand}" ToolTip.Tip="{Binding ChatPartnerTip}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Data="{StaticResource Icon.Chat}" Size="15" VerticalAlignment="Center" />
-            <TextBlock Text="Chat" VerticalAlignment="Center" />
+            <TextBlock x:Name="ChatWord" Text="Chat" VerticalAlignment="Center" />
             <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding ChatPartnerShown, Converter={x:Static c:PresenceColours.Brush}}" />
             <Border Classes="count" IsVisible="{Binding HasChatUnread}" VerticalAlignment="Center">
               <TextBlock Text="{Binding ChatUnread}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
@@ -102,6 +102,17 @@
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight">
               <StackPanel Spacing="8" Width="240">
+                <!-- Only when the window is too narrow for their own buttons. -->
+                <Button x:Name="SearchInMore" Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding Search.ShowCommand}" Content="Search (Ctrl+K)" IsVisible="False" />
+                <Button x:Name="ChatInMore" Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding OpenChatCommand}" IsVisible="False">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="Chat" VerticalAlignment="Center" />
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding ChatPartnerShown, Converter={x:Static c:PresenceColours.Brush}}" />
+                    <Border Classes="count" IsVisible="{Binding HasChatUnread}" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding ChatUnread}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+                    </Border>
+                  </StackPanel>
+                </Button>
                 <Button Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding MenuPart.ToggleMenuCommand}" Content="Every page, tool and project (Ctrl+M)" />
                 <Button Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding OpenSettingsCommand}" Content="Settings" />
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" TextWrapping="Wrap"

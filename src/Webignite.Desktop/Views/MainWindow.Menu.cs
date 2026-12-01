@@ -25,7 +25,10 @@ public partial class MainWindow
     private void ShowMenuParts(MainViewModel main)
     {
         if (MenuBarHost.Content is not MenuBarView)
+        {
             MenuBarHost.Content = new MenuBarView();
+            TopRow.Squeeze = SqueezeTop;
+        }
         if (main.MenuPart.IsDockMenu != DockHost.Content is DockView)
         {
             if (DockHost.Content is DockView old)
@@ -38,6 +41,15 @@ public partial class MainWindow
         PlaceDock(main);
         if (main.MenuPart.IsMenuOpen && MenuHost.Content is null)
             MenuHost.Content = new MenuOverlayView();
+    }
+
+    // The top row as the window narrows: 1, the buttons on the right lose their words; 2, the area tabs are icons
+    // too; 3, Search and Chat go into the ... menu. Nothing is ever drawn over anything else.
+    private void SqueezeTop(int step)
+    {
+        if (MenuBarHost.Content is MenuBarView bar)
+            bar.Squeeze(step);
+        Areas.Compact = step >= 2;
     }
 
     private void DockSized(object? sender, Avalonia.Controls.SizeChangedEventArgs e)
