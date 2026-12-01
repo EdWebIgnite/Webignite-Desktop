@@ -67,6 +67,15 @@ public sealed class TaskTests : IDisposable
     }
 
     [Fact]
+    public void The_same_invoice_here_twice_gets_one_to_do()
+    {
+        var doc = Samples.NewInvoice() with { Date = Today.AddDays(-20), DueOrExpiryDate = Today.AddDays(-13) };
+        var first = Stored(doc, DocumentStatus.InXero, Now.AddDays(-20), "INV-1055").WithXero(x => x with { Id = "a" });
+        var second = first with { Id = "copy" };
+        Assert.Single(AutomaticTasks.Suggest([first, second], new HashSet<string>(), new TaskSettings(), Today, Now));
+    }
+
+    [Fact]
     public void Invoice_not_yet_due_gets_nothing()
     {
         var invoice = Stored(Samples.NewInvoice(), DocumentStatus.InXero, Now, "INV-0102");
