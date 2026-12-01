@@ -170,10 +170,11 @@ public sealed class PanelGrid : Grid
             splitter.DragCompleted += (_, _) => ReportWidths();
             splitters.Add(splitter);
             Children.Add(splitter);
-            // A small handle on the divider minimises the pane to its left.
-            if (Panels is { } owner && owner.CanHide(visible[i]))
+            // A small handle on the divider folds away the side pane beside it (the one on its left, unless that
+            // is the page's main pane), so the pane goes to a strip at its own edge.
+            if (Panels is { } owner && owner.HandleFor(visible[i], visible[i + 1]) is var folds && owner.CanHide(folds))
             {
-                var handle = Handle(owner, visible[i]);
+                var handle = Handle(owner, folds, toRight: folds == visible[i + 1]);
                 SetColumn(handle, ColumnDefinitions.Count - 1);
                 rails.Add(handle);
                 Children.Add(handle);
@@ -231,12 +232,12 @@ public sealed class PanelGrid : Grid
     }
 
     // The minimise handle: a small tab half over the divider, in the middle of its height.
-    private static Button Handle(ViewModels.PanelsViewModel panels, string pane)
+    private static Button Handle(ViewModels.PanelsViewModel panels, string pane, bool toRight)
     {
         var handle = new Button
         {
             Classes = { "panehandle" },
-            Content = new Icon { Data = Geometry("Icon.ChevronLeft"), Size = 12 },
+            Content = new Icon { Data = Geometry(toRight ? "Icon.ChevronRight" : "Icon.ChevronLeft"), Size = 12 },
             ZIndex = 11,
         };
         ToolTip.SetTip(handle, $"Minimise {panels.TitleOf(pane)}");

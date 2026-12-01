@@ -105,7 +105,7 @@ public partial class MoneyViewModel
             var first = Projection.FirstMonth(Today);
             incomeData = (services.Documents.List(DocumentKind.Invoice),
                 services.Store.ListEntries(first, first.AddMonths(Projection.MonthCount).AddDays(-1)),
-                services.Store.ListRetainers(), services.Store.ListRenewals(), services.Store.DraftsMade().Keys.ToHashSet());
+                services.Store.ListRetainers(), [], services.Store.DraftsMade().Keys.ToHashSet());
         }
         var (documents, entries, retainers, renewals, drafted) = incomeData.Value;
 
@@ -127,8 +127,8 @@ public partial class MoneyViewModel
         var current = months.First(m => m.IsCurrent);
         var name = current.Month.ToString("MMMM", CultureInfo.CurrentCulture);
         IncomeSummary = current.Expected is { } expected
-            ? $"{name}: {Money.Rand(current.CameIn)} of {Money.Rand(expected)} in so far."
-            : $"{name}: {Money.Rand(current.CameIn)} in so far. Nothing typed in as expected yet.";
+            ? $"{name}: {Money.Show(current.CameIn)} of {Money.Show(expected)} in so far."
+            : $"{name}: {Money.Show(current.CameIn)} in so far. Nothing typed in as expected yet.";
 
         // What makes up the auto figure for the month shown at the top of the page.
         ExpectedItems.Clear();
@@ -200,8 +200,8 @@ public partial class IncomeMonthRow : ViewModelBase
     {
         IsCurrent = month.IsCurrent;
         IsFuture = month.IsFuture;
-        Expected = month.Expected is { } e ? Money.Rand(e) : "Not set";
-        CameIn = month.IsFuture ? "" : Money.Rand(month.CameIn);
+        Expected = month.Expected is { } e ? Money.Show(e) : "Not set";
+        CameIn = month.IsFuture ? "" : Money.Show(month.CameIn);
         IsShort = month.IsShort;
         Gap = month.GapText;
     }
@@ -211,5 +211,5 @@ public sealed class ExpectedItemRow(ExpectedItem item)
 {
     public string Date => item.Date.ToString("d MMM", CultureInfo.CurrentCulture);
     public string What => item.What;
-    public string Amount => Money.Rand(item.Amount);
+    public string Amount => Money.Show(item.Amount);
 }

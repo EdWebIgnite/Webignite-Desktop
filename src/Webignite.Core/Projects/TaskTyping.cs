@@ -1,0 +1,253 @@
+using System.Globalization;
+using Webignite.Core.Tools;
+
+namespace Webignite.Core.Projects;
+
+/// <summary>What one line typed in the add box says: the task, and when, who and where, if it said so.</summary>
+public sealed record TypedTask
+{
+    public required string Title { get; init; }
+    public DateOnly? Due { get; init; }
+    public TimeOnly? DueTime { get; init; }
+
+    /// <summary>Who it is given to, by id, when an @name matched a teammate (you or your partner).</summary>
+    public string? AssignedTo { get; init; }
+
+    /// <summary>Who it is done for, when an @name matched one of the people you work for.</summary>
+    public string? For { get; init; }
+
+    /// <summary>The company, when a #name matched one and no project.</summary>
+    public string? CompanyId { get; init; }
+
+    /// <summary>The project, by id, when a #name matched one.</summary>
+    public string? ProjectId { get; init; }
+
+    public TaskPriority Priority { get; init; }
+
+    /// <summary>#words and @names that matched no project or person, kept as tags so nothing typed is lost.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}
+
+/// <summary>
+/// The one add box: "Call the school Friday @Sam #Family" is a task called "Call the school", due Friday, for Sam,
+/// in the Family project. Understood anywhere in the line: today, tomorrow, a weekday (the next one), "next week"
+/// (Monday), "in 3 days", "4 Dec", what a mail's due words say ("by the 12th", "end of the month", EOD; <see cref="Tasks.DueFromText"/>), a time ("at 3pm", "15:00"), @someone, #project, and ! or !high, !low. Words are
+/// matched in English whatever the PC's region, as they are typed in English.
+/// </summary>
+public static class TaskTyping
+{
+    private static readonly string[] Weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    private static readonly string[] Months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+    public static TypedTask Read(string typed, DateOnly today, IReadOnlyList<(string Id, string Name)> people, IReadOnlyList<(string Id, string Name)> projects,
+        IReadOnlyList<(string Id, string Name)>? principals = null, IReadOnlyList<(string Id, string Name)>? companies = null)
+    {
+        principals ??= [];
+        companies ??= [];
+        var words = typed.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var kept = new List<string>();
+        DateOnly? due = null;
+        TimeOnly? time = null;
+        string? person = null, project = null, forWhom = null, company = null;
+        var priority = TaskPriority.Normal;
+        var tags = new List<string>();
+
+        for (var i = 0; i < words.Count; i++)
+        {
+            var word = words[i];
+            var lower = word.ToLowerInvariant().TrimEnd(',', '.');
+            var next = i + 1 < words.Count ? words[i + 1].ToLowerInvariant().TrimEnd(',', '.') : null;
+
+            if (word.Length > 1 && word[0] == '@')
+            {
+                var name = word[1..].TrimEnd(',', '.');
+                // The people you work for first ("@Sam": for Sam); then a teammate ("@me": given to you).
+                if (forWhom is null && Match(name, principals) is { } principal)
+                    forWhom = principal;
+                else if (person is null && Match(name, people) is { } id)
+                    person = id;
+                else
+                    tags.Add(name);
+                continue;
+            }
+            if (word.Length > 1 && word[0] == '#')
+            {
+                var name = word[1..].TrimEnd(',', '.');
+                // A project first; then a company ("#Northfield": for Northfield Homes).
+                if (project is null && Match(name, projects) is { } id)
+                    project = id;
+                else if (company is null && Match(name, companies) is { } companyId)
+                    company = companyId;
+                else
+                    tags.Add(name);
+                continue;
+            }
+            if (lower is "!" or "!!" or "!high" or "!urgent")
+            {
+                priority = TaskPriority.High;
+                continue;
+            }
+            if (lower == "!low")
+            {
+                priority = TaskPriority.Low;
+                continue;
+            }
+            if (due is null && lower is "today" or "tonight")
+            {
+                due = today;
+                continue;
+            }
+            if (due is null && lower is "tomorrow" or "tmrw")
+            {
+                due = today.AddDays(1);
+                continue;
+            }
+            if (due is null && lower == "next" && next == "week")
+            {
+                due = NextWeekday(today, DayOfWeek.Monday);
+                i++;
+                continue;
+            }
+            if (due is null && Weekday(lower) is { } weekday)
+            {
+                // "on Friday": the "on" goes too.
+                if (kept.Count > 0 && kept[^1].Equals("on", StringComparison.OrdinalIgnoreCase))
+                    kept.RemoveAt(kept.Count - 1);
+                due = NextWeekday(today, weekday);
+                continue;
+            }
+            if (due is null && lower == "in" && next is not null && i + 2 < words.Count
+                && int.TryParse(next, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count is > 0 and < 400)
+            {
+                var unit = words[i + 2].ToLowerInvariant().TrimEnd(',', '.');
+                DateOnly? at = unit switch
+                {
+                    "day" or "days" => today.AddDays(count),
+                    "week" or "weeks" => today.AddDays(7 * count),
+                    "month" or "months" => today.AddMonths(count),
+                    _ => null,
+                };
+                if (at is not null)
+                {
+                    due = at;
+                    i += 2;
+                    continue;
+                }
+            }
+            if (due is null && DayAndMonth(lower, next, today) is { } dated)
+            {
+                if (kept.Count > 0 && kept[^1].Equals("on", StringComparison.OrdinalIgnoreCase))
+                    kept.RemoveAt(kept.Count - 1);
+                due = dated;
+                i++;
+                continue;
+            }
+            if (time is null && lower == "at" && next is not null && QuickCapture.Time(next) is { } atTime && LooksLikeTime(next))
+            {
+                time = atTime;
+                i++;
+                continue;
+            }
+            if (time is null && LooksLikeTime(lower) && (lower.Contains(':') || lower.EndsWith("am", StringComparison.Ordinal) || lower.EndsWith("pm", StringComparison.Ordinal))
+                && QuickCapture.Time(lower) is { } plainTime)
+            {
+                time = plainTime;
+                continue;
+            }
+            kept.Add(word);
+        }
+
+        // Phrases the words above don't cover ("by the 12th", "end of the month", "EOD", "within 2 days") are read as a
+        // mail's are, and taken out of the title. Dates in figures are left alone, as the order isn't known here.
+        var title = string.Join(' ', kept);
+        if (due is null && Tasks.DueFromText.Find(title, today, dayFirst: null) is { } phrase)
+        {
+            due = phrase.Due;
+            title = Tasks.DueFromText.Without(title, phrase);
+        }
+        // A time with no day is today's.
+        if (time is not null && due is null)
+            due = today;
+        return new TypedTask
+        {
+            Title = title,
+            Due = due,
+            DueTime = time,
+            AssignedTo = person,
+            For = forWhom,
+            CompanyId = company,
+            ProjectId = project,
+            Priority = priority,
+            Tags = tags,
+        };
+    }
+
+    // "Sam" matches Sam Mercer; "Family" or "family" matches Family; "MercerStudio" matches Mercer Studio.
+    private static string? Match(string typed, IReadOnlyList<(string Id, string Name)> choices)
+    {
+        if (typed.Length == 0)
+            return null;
+        string Flat(string s) => new([.. s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant)]);
+        var flat = Flat(typed);
+        if (flat.Length == 0)
+            return null;
+        var whole = choices.Where(c => Flat(c.Name) == flat).ToList();
+        if (whole.Count == 1)
+            return whole[0].Id;
+        var first = choices.Where(c => c.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is { } w && Flat(w) == flat).ToList();
+        if (first.Count == 1)
+            return first[0].Id;
+        var starts = choices.Where(c => Flat(c.Name).StartsWith(flat, StringComparison.Ordinal)).ToList();
+        return starts.Count == 1 && flat.Length >= 3 ? starts[0].Id : null;
+    }
+
+    private static DayOfWeek? Weekday(string word)
+    {
+        if (word.Length < 3)
+            return null;
+        for (var d = 0; d < 7; d++)
+            if (Weekdays[d].StartsWith(word, StringComparison.Ordinal) && (word.Length >= 3) && (word.Length == Weekdays[d].Length || word.Length <= 4))
+                return (DayOfWeek)d;
+        return null;
+    }
+
+    /// <summary>The next such weekday after today: "Friday" on a Friday is next week's.</summary>
+    public static DateOnly NextWeekday(DateOnly today, DayOfWeek day)
+    {
+        var ahead = ((int)day - (int)today.DayOfWeek + 7) % 7;
+        return today.AddDays(ahead == 0 ? 7 : ahead);
+    }
+
+    // "4 dec" or "dec 4" (this year, or next once it has passed).
+    private static DateOnly? DayAndMonth(string word, string? next, DateOnly today)
+    {
+        if (next is null)
+            return null;
+        int? Month(string s) => s.Length >= 3 && Array.FindIndex(Months, m => s.StartsWith(m, StringComparison.Ordinal)) is var m and >= 0 ? m + 1 : null;
+        int? Day(string s)
+        {
+            var digits = s.TrimEnd('s', 't', 'n', 'd', 'r', 'h');
+            return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var d) && d is >= 1 and <= 31 ? d : null;
+        }
+        var (day, month) = (Day(word), Month(next)) is ({ } d1, { } m1) ? (d1, m1) : (Day(next), Month(word)) is ({ } d2, { } m2) ? (d2, m2) : (0, 0);
+        if (day == 0 || day > DateTime.DaysInMonth(today.Year, month))
+            return null;
+        var date = new DateOnly(today.Year, month, day);
+        return date < today ? date.AddYears(1) : date;
+    }
+
+    /// <summary>
+    /// The title for a task in no project, which keeps only a title and a day: a time and the #words and @names that
+    /// matched nothing stay in the words, so nothing typed is lost.
+    /// </summary>
+    public static string TitleWithoutProject(TypedTask task)
+    {
+        var extras = new List<string>();
+        if (task.DueTime is { } time)
+            extras.Add("at " + time.ToString("HH:mm", CultureInfo.InvariantCulture));
+        extras.AddRange(task.Tags.Select(t => "#" + t));
+        return extras.Count == 0 ? task.Title : task.Title + " " + string.Join(' ', extras);
+    }
+
+    private static bool LooksLikeTime(string word) => word.Length > 0 && char.IsDigit(word[0]);
+}

@@ -10,6 +10,7 @@
        the window was too bright to look at all day. -->
   <Style Selector="Window.look-airy Border.card">
     <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     <Setter Property="CornerRadius" Value="14" />
     <Setter Property="Padding" Value="26" />
   </Style>
@@ -47,6 +48,14 @@
   <Style Selector="Window.look-airy TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />
+  </Style>
+  <!-- The colour picker's row is narrow: its boxes keep Airy's soft fill and corners with less room inside. -->
+  <Style Selector="Window.look-airy c|SimpleColourPicker TextBox">
+    <Setter Property="Padding" Value="4,5" />
+    <Setter Property="MinHeight" Value="32" />
+  </Style>
+  <Style Selector="Window.look-airy c|SimpleColourPicker ComboBox">
+    <Setter Property="MinHeight" Value="32" />
   </Style>
   <Style Selector="Window.look-airy TextBox.inline">
     <Setter Property="MinHeight" Value="32" />
@@ -118,40 +127,6 @@
     <Setter Property="Height" Value="42" />
   </Style>
 
-  <!-- Sidebar: taller rows and more air between the groups. -->
-  <Style Selector="Window.look-airy ListBox.nav ListBoxItem">
-    <Setter Property="Padding" Value="12,9" />
-    <Setter Property="Margin" Value="0,1" />
-    <Setter Property="CornerRadius" Value="9" />
-  </Style>
-  <Style Selector="Window.look-airy ListBox.nav.icons ListBoxItem">
-    <Setter Property="Padding" Value="0,12" />
-  </Style>
-  <Style Selector="Window.look-airy ListBox.nav ListBoxItem.heading">
-    <Setter Property="Padding" Value="12,22,12,6" />
-    <Setter Property="Margin" Value="0" />
-  </Style>
-  <Style Selector="Window.look-airy ListBox.nav ListBoxItem.gap">
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="Height" Value="18" />
-  </Style>
-  <Style Selector="Window.look-airy Button.navsearch">
-    <Setter Property="CornerRadius" Value="9" />
-  </Style>
-  <Style Selector="Window.look-airy c|Icon.navicon">
-    <Setter Property="Opacity" Value="0.6" />
-  </Style>
-  <Style Selector="Window.look-airy ListBox.nav ListBoxItem:selected c|Icon.navicon">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <Style Selector="Window.look-airy ListBox.nav ListBoxItem:selected">
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
-  <Style Selector="Window.look-airy ListBox.nav ListBoxItem.heading:selected">
-    <Setter Property="FontWeight" Value="Normal" />
-  </Style>
-
   <!-- Folding rows (a client's page): each heading has more room. -->
   <Style Selector="Window.look-airy Button.foldhead">
     <Setter Property="Padding" Value="4,19,24,19" />
@@ -195,5 +170,15 @@
   </Style>
   <Style Selector="Window.look-airy Border.poptab">
     <Setter Property="CornerRadius" Value="10,10,0,0" />
+  </Style>
+
+  <!-- Tabs inside a page (Styles/Tabs.axaml): more room round the words, rounder cards. -->
+  <Style Selector="Window.look-airy c|TabRow.tabs-card Button.tab">
+    <Setter Property="Padding" Value="14,9,14,10" />
+    <Setter Property="CornerRadius" Value="8,8,0,0" />
+  </Style>
+  <Style Selector="Window.look-airy c|TabRow.tabs-line Button.tab">
+    <Setter Property="Padding" Value="0,9,0,9" />
+    <Setter Property="Margin" Value="0,0,36,-1" />
   </Style>
 </Styles>

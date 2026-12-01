@@ -61,7 +61,7 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
     private void CancelSnoozePick() => PickingSnooze = false;
 
     /// <summary>Moves the mail to the Snoozed folder of its mailbox, making the folder the first time.</summary>
-    private async Task SnoozeUntil(DateTimeOffset until, IReadOnlyList<MailSummary> mail)
+    internal async Task SnoozeUntil(DateTimeOffset until, IReadOnlyList<MailSummary> mail)
     {
         var withId = mail.Where(m => !string.IsNullOrWhiteSpace(m.MessageId)).ToList();
         var skipped = mail.Count - withId.Count;
@@ -72,8 +72,9 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
             var ok = await page.Run(async () =>
             {
                 var folder = services.Store.ListMailFolders(account.Id).FirstOrDefault(Snooze.IsSnoozeFolder)
-                    ?? await services.Mail.CreateFolderAsync(account, null, Snooze.FolderName);
-                await services.Mail.MoveAsync(account, list, folder.Path);
+                    ?? (services.IsDemo ? new MailFolder { AccountId = account.Id, Path = Snooze.FolderName, Name = Snooze.FolderName }
+                        : await services.Mail.CreateFolderAsync(account, null, Snooze.FolderName));
+                await page.MoveMailAsync(account, list, folder.Path);
             }, quiet: true);
             if (!ok)
                 continue;

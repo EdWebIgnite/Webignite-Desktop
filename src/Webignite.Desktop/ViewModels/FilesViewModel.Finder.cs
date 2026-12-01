@@ -23,7 +23,9 @@ public sealed partial class FilesViewModel
     private int searchLooked;
 
     /// <summary>What is typed in the search box. A folder is searched with everything below it; a tag or Recents by name.</summary>
-    [ObservableProperty] public partial string SearchText { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearching))]
+    public partial string SearchText { get; set; } = "";
 
     /// <summary>Also look for the words inside PDFs, Word documents and text files. Slower, so it is a choice.</summary>
     [ObservableProperty] public partial bool SearchInside { get; set; }
@@ -34,6 +36,8 @@ public sealed partial class FilesViewModel
     {
         if (!loaded)
             return;
+        if (IsSearching)
+            IsSearchOpen = true;
         searchSoon.Stop();
         if (!IsSearching)
         {
@@ -190,6 +194,7 @@ public sealed partial class FilesViewModel
     public void PickChanged()
     {
         PickedChanged?.Invoke();
+        PickStateChanged();
         UpdateStatus();
         // After the keys waiting now, so holding an arrow key doesn't draw every file on the way.
         if (ShowDetails && !detailsPending)
@@ -457,7 +462,9 @@ public sealed partial class FileColumnRow(FileEntry entry, bool onPath, FilesVie
     public string Name => entry.Name;
     public bool IsFolder => entry.IsFolder;
     public bool IsOnPath => onPath;
-    public string Icon => entry.IsFolder ? "Folder" : FileKinds.IsPicture(entry.Name) ? "Picture" : "Quotes";
+    public string Icon => FileIcons.For(entry.Name, entry.IsFolder).Icon;
+    public string ToneBrush => FileIcons.Brush(FileIcons.For(entry.Name, entry.IsFolder).Tone);
+    public string? FillBrush => entry.IsFolder ? "FolderIcon" : null;
 
     /// <summary>A folder opens to the right of it; a file opens its folder with the file picked.</summary>
     [RelayCommand]

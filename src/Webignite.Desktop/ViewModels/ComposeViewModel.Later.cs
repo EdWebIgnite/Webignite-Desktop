@@ -14,6 +14,18 @@ public partial class ComposeViewModel
     [ObservableProperty] public partial DateTime? SendDay { get; set; }
     [ObservableProperty] public partial int SendHour { get; set; } = 8;
 
+    /// <summary>"Nudge me if no reply in 3 days": once sent, the mail waits for a reply (<see cref="Unanswered"/>) whatever it says.</summary>
+    [ObservableProperty] public partial bool NudgeMe { get; set; }
+
+    public static string NudgeLabel => $"Nudge me if no reply in {Unanswered.DefaultDays} days";
+
+    // Called once the mail has gone, with the Message-ID it went with.
+    private void RememberNudge(string? messageId)
+    {
+        if (NudgeMe && messageId is { Length: > 0 })
+            services.Settings.Waiting = Unanswered.Nudge(services.Settings.Waiting, messageId, Unanswered.DefaultDays, DateTimeOffset.Now);
+    }
+
     public IReadOnlyList<(string Label, DateTimeOffset When)> SendLaterChoices() => SendLater.Choices(DateTimeOffset.Now);
 
     public void StartPickSendTime()

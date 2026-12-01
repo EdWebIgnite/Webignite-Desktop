@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:html="using:TheArtOfDev.HtmlRenderer.Avalonia"
+             x:Class="Webignite.Desktop.Views.MailFocusView"
+             x:DataType="vm:MailFocusPart"
+             Focusable="True"
+             Background="{DynamicResource Surface}">
+  <UserControl.Styles>
+    <!-- The big actions under the mail: these styles stay inside the Focus screen. -->
+    <Style Selector="Button.bigaction">
+      <Setter Property="Padding" Value="18,10" />
+      <Setter Property="MinWidth" Value="120" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.keyhint">
+      <Setter Property="FontSize" Value="{DynamicResource Text11}" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <!-- How many are left, and the way back. -->
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,12">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="Leave (Esc)" Command="{Binding LeaveCommand}" ToolTip.Tip="Back to Mail, this mail still open" />
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <c:Icon Data="{StaticResource Icon.MailOpen}" Size="18" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+          <TextBlock Classes="h2" Text="{Binding Progress}" VerticalAlignment="Center" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="One mail at a time" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- What to do with it, big and clear, each with its key. -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14" IsVisible="{Binding HasMail}">
+      <StackPanel Spacing="10">
+        <WrapPanel ItemSpacing="10" LineSpacing="10" HorizontalAlignment="Center">
+          <StackPanel Spacing="3">
+            <Button Classes="primary bigaction" Content="Reply" Command="{Binding ReplyCommand}" ToolTip.Tip="Write a reply; the next mail comes up once it is sent or closed" />
+            <TextBlock Classes="keyhint" Text="R" />
+          </StackPanel>
+          <StackPanel Spacing="3">
+            <Button Classes="quiet bigaction" Content="Make a task" Command="{Binding MakeTaskCommand}" ToolTip.Tip="A task in My tasks, due when the mail asks" />
+            <TextBlock Classes="keyhint" Text="T" />
+          </StackPanel>
+          <StackPanel Spacing="3">
+            <Button Classes="quiet bigaction" Content="Delegate" Command="{Binding DelegateCommand}" ToolTip.Tip="Forward it with a short note to someone in Contacts, opened for you to send" />
+            <TextBlock Classes="keyhint" Text="D" />
+          </StackPanel>
+          <StackPanel Spacing="3">
+            <Button Classes="quiet bigaction" Content="Snooze" Command="{Binding SnoozeCommand}" ToolTip.Tip="Out of the way until later" />
+            <TextBlock Classes="keyhint" Text="S" />
+          </StackPanel>
+          <StackPanel Spacing="3">
+            <Button Classes="quiet bigaction" Content="Archive" Command="{Binding ArchiveCommand}" ToolTip.Tip="Filed in Archive, with Undo" />
+            <TextBlock Classes="keyhint" Text="E" />
+          </StackPanel>
+          <StackPanel Spacing="3">
+            <Button Classes="quiet bigaction" Content="Skip" Command="{Binding SkipCommand}" ToolTip.Tip="Leave it for now and see the next" />
+            <TextBlock Classes="keyhint" Text="J or Space" />
+          </StackPanel>
+        </WrapPanel>
+
+        <!-- Delegate: who to pass it to, and a short note. -->
+        <Border Classes="card" Padding="14,10" IsVisible="{Binding DelegateOpen}" MaxWidth="720">
+          <StackPanel Spacing="8">
+            <TextBlock FontWeight="SemiBold" Text="Pass it on" />
+            <Grid ColumnDefinitions="220,10,*">
+              <ComboBox ItemsSource="{Binding DelegatePeople}" SelectedItem="{Binding DelegateTo}" PlaceholderText="Who to" HorizontalAlignment="Stretch" />
+              <TextBox Grid.Column="2" Text="{Binding DelegateNote}" PlaceholderText="A short note, e.g. Could you book this for Sam?" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button Classes="primary" Content="Open the forward" Command="{Binding SendDelegateCommand}" ToolTip.Tip="Opens it in Mail for you to check and send" />
+              <Button Classes="link" Content="Cancel" Command="{Binding CancelDelegateCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Snooze: the quick times. -->
+        <ItemsControl ItemsSource="{Binding SnoozeChoices}" IsVisible="{Binding SnoozeOpen}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FocusSnoozeChoice">
+              <Button Classes="quiet" Content="{Binding Label}" Command="{Binding PickCommand}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Message}" HorizontalAlignment="Center"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <!-- The task just made: its due date, read from the mail, to change. -->
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" IsVisible="{Binding TaskPart.HasAdded}">
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding TaskPart.Added}" VerticalAlignment="Center" />
+          <c:DateBox SelectedDate="{Binding TaskPart.Due}" PlaceholderText="Due" Width="150" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Panel>
+      <c:EmptyState IsVisible="{Binding IsDone}" Icon="{StaticResource Icon.Check}" Title="{Binding Progress}" Text="{Binding DoneText}" />
+      <!-- The mail itself, filling the page. -->
+      <Panel IsVisible="{Binding HasMail}">
+      <DockPanel DataContext="{Binding Reader}" x:DataType="vm:MailReaderViewModel" MaxWidth="980">
+        <StackPanel DockPanel.Dock="Top" Margin="24,16,24,8" Spacing="6">
+          <TextBlock Classes="readersubject" Text="{Binding Subject}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Margin="12,0,0,0" Text="{Binding Date}" VerticalAlignment="Center" />
+            <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding From}">
+              <Run Text="{Binding FromName}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding FromAddress}" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Text12}" />
+            </TextBlock>
+          </DockPanel>
+          <ContentControl Content="{Binding NotesCard}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Classes="card" Padding="12,8">
+                  <DockPanel>
+                    <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Contacts}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                    <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding}" VerticalAlignment="Center" />
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+        </StackPanel>
+        <Grid>
+          <TextBlock Classes="muted" Margin="24" Text="Opening…" IsVisible="{Binding IsLoading}" />
+          <Border Background="{DynamicResource Paper}" CornerRadius="6" Margin="16,4,16,12" Padding="16,10">
+            <html:HtmlPanel x:Name="Body" Text="{Binding Html}" Background="{DynamicResource Paper}" />
+          </Border>
+        </Grid>
+      </DockPanel>
+      </Panel>
+    </Panel>
+  </DockPanel>
+</UserControl>

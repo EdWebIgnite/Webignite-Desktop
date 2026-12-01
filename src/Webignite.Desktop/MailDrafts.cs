@@ -17,6 +17,9 @@ public sealed record MailDraft(MailAccount From, string? To, string Subject, str
     /// <summary>Anything else worth saying above the mail.</summary>
     public string? Note { get; init; }
 
+    /// <summary>The Message-ID of the mail this answers or follows up, so it joins that conversation (a chase).</summary>
+    public string? InReplyTo { get; init; }
+
     /// <summary>Runs once the mail has gone, given who it went to, e.g. to tell Xero.</summary>
     public Func<IReadOnlyList<MailPerson>, Task>? AfterSent { get; init; }
 
@@ -48,6 +51,14 @@ public sealed class MailDrafts(AppServices services)
     /// <summary>The mailbox invoices, quotes, reminders and statements go from.</summary>
     public MailAccount? InvoiceMailbox => MailAccounts.ForInvoices(services.Store.ListMailAccounts());
 
+    /// <summary>The mailbox a company's quotes and invoices go from: its own when set and still there, else the invoices one.</summary>
+    public MailAccount? InvoiceMailboxFor(string? companyId)
+    {
+        var accounts = services.Store.ListMailAccounts();
+        return services.CompanyOf(companyId)?.MailboxId is { } id && accounts.FirstOrDefault(a => a.Id == id) is { } own
+            ? own : MailAccounts.ForInvoices(accounts);
+    }
+
     /// <summary>The mailbox everyday mail goes from.</summary>
     public MailAccount? EverydayMailbox => MailAccounts.ForEveryday(services.Store.ListMailAccounts());
 
@@ -72,6 +83,8 @@ public sealed class MailDrafts(AppServices services)
             Subject = draft.Subject,
             Body = draft.Body,
             Attachments = draft.Attachments,
+            InReplyTo = draft.InReplyTo,
+            References = draft.InReplyTo is { Length: > 0 } answered ? [answered] : [],
         };
         var beforeSend = draft.Layout is not { } layout ? draft.BeforeSend : async m =>
         {

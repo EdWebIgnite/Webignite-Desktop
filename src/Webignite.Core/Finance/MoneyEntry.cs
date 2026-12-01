@@ -22,6 +22,24 @@ public sealed record MoneyEntry
     /// <summary>Who paid (a client) or who was paid (a supplier).</summary>
     public string? Party { get; init; }
 
+    /// <summary>
+    /// The bank's or card's own text for this line, exactly as the statement had it, kept when a bank rule or the
+    /// person gave <see cref="Party"/> another name at import. Null when it is the same as <see cref="Party"/> (and for
+    /// entries typed in, or kept before this was added): <see cref="AsOnStatement"/> then reads the party.
+    /// </summary>
+    public string? Original { get; init; }
+
+    /// <summary>The bank's or card's own text: <see cref="Original"/> when kept, else <see cref="Party"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? AsOnStatement => OriginalOr(Original, Party);
+
+    /// <summary>The original text to keep beside a name: null when there is none, or it says the same as the name.</summary>
+    public static string? OriginalFor(string? original, string? party) =>
+        string.IsNullOrWhiteSpace(original) || string.Equals(original.Trim(), party?.Trim(), StringComparison.Ordinal) ? null : original.Trim();
+
+    /// <summary>The kept original text, else the name: what a line read on the statement.</summary>
+    public static string? OriginalOr(string? original, string? party) => string.IsNullOrWhiteSpace(original) ? party : original;
+
     public string? Category { get; init; }
     public string? Note { get; init; }
 
@@ -42,6 +60,12 @@ public sealed record MoneyEntry
 
     /// <summary>The slip, invoice or photo that shows what was paid, kept in the receipts folder (<see cref="Receipts"/>).</summary>
     public EntryReceipt? Receipt { get; init; }
+
+    /// <summary>The company (<see cref="People.Company"/>) it belongs to; null when no companies are set up.</summary>
+    public string? CompanyId { get; init; }
+
+    /// <summary>The card it went on (<see cref="Card"/>), for a spend brought in from a card statement.</summary>
+    public string? CardId { get; init; }
 
     public DateTimeOffset Created { get; init; }
 
@@ -89,6 +113,7 @@ public static class ExpenseCategories
         "Travel",
         "Bank fees",
         "Tax",
+        "Personal",
         "Other",
     ];
 }

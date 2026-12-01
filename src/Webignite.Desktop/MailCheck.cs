@@ -18,6 +18,9 @@ public sealed class MailCheck(AppServices services)
     /// </summary>
     public async Task<IReadOnlyList<string>?> RunAsync()
     {
+        // The demo's mailbox is made up and its mail is already here.
+        if (services.IsDemo)
+            return [];
         if (running)
             return null;
         running = true;
@@ -66,6 +69,8 @@ public sealed class MailCheck(AppServices services)
     /// <summary>Sends mail whose time has come. A draft that has gone from Drafts is dropped with a note.</summary>
     private async Task SendScheduled(IReadOnlyList<MailAccount> accounts)
     {
+        if (services.IsDemo)
+            return;
         var due = SendLater.Due(services.Settings.SendLater.Scheduled, DateTimeOffset.Now);
         foreach (var item in due)
         {

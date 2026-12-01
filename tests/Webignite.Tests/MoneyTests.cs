@@ -12,12 +12,20 @@ public class MoneyTests
             Money.Cents(decimal.Parse(input, System.Globalization.CultureInfo.InvariantCulture)));
 
     [Fact]
-    public void Rand_uses_spaces_for_thousands() =>
-        Assert.Equal("R 12 345.60", Money.Rand(12345.6m));
+    public void Pounds_use_commas_for_thousands() =>
+        Assert.Equal("£12,345.60", Money.Show(12345.6m));
 
     [Fact]
-    public void Rand_shows_negative_amounts() =>
-        Assert.Equal("-R 50.00", Money.Rand(-50m));
+    public void Rand_uses_spaces_for_thousands() =>
+        Assert.Equal("R\u00a012\u00a0345.60", Currencies.Format(12345.6m, "ZAR"));
+
+    [Fact]
+    public void Negative_amounts_put_the_minus_first() =>
+        Assert.Equal("-£50.00", Money.Show(-50m));
+
+    [Fact]
+    public void A_currency_the_app_doesnt_know_shows_as_pounds() =>
+        Assert.Equal("£5.00", Currencies.Format(5m, "XYZ"));
 
     [Theory]
     [InlineData("R1 250", "1250")]

@@ -61,7 +61,7 @@ public static class DocumentImport
     /// What the file would bring in. <paramref name="kind"/> is what the rows are when the file doesn't say (a Type
     /// column, or a Quote number or Invoice number heading); null when the file must say.
     /// </summary>
-    public static DocumentImportPlan Plan(string csv, DocumentKind? kind, IEnumerable<StoredDocument> existing, DateTimeOffset now, string currency = "ZAR")
+    public static DocumentImportPlan Plan(string csv, DocumentKind? kind, IEnumerable<StoredDocument> existing, DateTimeOffset now, string currency = Currencies.Default)
     {
         var rows = Csv.Read(csv);
         if (rows.Count < 2)

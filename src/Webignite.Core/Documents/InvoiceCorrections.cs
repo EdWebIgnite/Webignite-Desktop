@@ -21,6 +21,9 @@ public static class InvoiceCorrections
 
     public static string VoidLabel(StoredDocument s) => IsXeroDraft(s) ? "Delete the draft in Xero" : "Void in Xero";
 
+    /// <summary>The button in the question that does it: the explicit yes voiding needs (or deleting a draft).</summary>
+    public static string VoidYes(StoredDocument s) => IsXeroDraft(s) ? "Yes, delete it in Xero" : "Yes, void it in Xero";
+
     public static string VoidQuestion(StoredDocument s) => IsXeroDraft(s)
         ? $"Delete draft {s.Xero.Number} in Xero? It goes from Xero and can't be brought back."
         : $"Void {s.Xero.Number} in Xero? It stays in Xero marked void, no longer owed, and can't be undone. The customer isn't told; let them know yourself if they had it.";
@@ -36,7 +39,7 @@ public static class InvoiceCorrections
     public static string? CheckAmount(StoredDocument s, decimal? amount) =>
         amount is null ? null
         : amount <= 0 ? "Type an amount above R 0, or leave it empty to credit all of it."
-        : amount > Creditable(s) ? $"That's more than the {Money.Rand(Creditable(s))} left to credit."
+        : amount > Creditable(s) ? $"That's more than the {Money.Show(Creditable(s))} left to credit."
         : null;
 
     /// <summary>The whole invoice is credited when no amount is given or the amount is all that's left.</summary>
@@ -46,7 +49,7 @@ public static class InvoiceCorrections
     /// <summary>One line for each credit note, for the invoice's page.</summary>
     public static IReadOnlyList<string> Describe(StoredDocument s, TimeZoneInfo zone) =>
         s.CreditNotes.Select(c =>
-            $"Credit note {c.Number ?? "(no number yet)"} for {Money.Rand(c.Amount)}, drafted in Xero on "
+            $"Credit note {c.Number ?? "(no number yet)"} for {Money.Show(c.Amount)}, drafted in Xero on "
             + TimeZoneInfo.ConvertTime(c.Drafted, zone).ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)
             + ". Approve it in Xero and allocate it to this invoice.").ToList();
 }

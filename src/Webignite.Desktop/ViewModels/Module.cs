@@ -39,6 +39,9 @@ public sealed partial class Module : ObservableObject
     /// </summary>
     public bool InPlanner { get; init; }
 
+    /// <summary>A Planner page left off the ribbon (Time, as the work isn't billed by the hour): still under More and in search.</summary>
+    public bool OffRibbon { get; init; }
+
     /// <summary>
     /// An area's page of tiles (Business, Computer, Tools). The tab across the top opens it; it is never on the
     /// sidebar, the open menu or the dock.

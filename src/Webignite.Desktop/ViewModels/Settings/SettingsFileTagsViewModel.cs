@@ -93,6 +93,17 @@ public sealed partial class FileTagRow(FileTag tag, SettingsFileTagsViewModel ow
 
     internal void Recolour(string colour) => owner.ChangeFileTag(this, tag.Name, colour);
 
+    /// <summary>The tag's colour as kept: one of the colours offered, or a colour of your own as #RRGGBB.</summary>
+    public string Colour => tag.Colour;
+
+    /// <summary>A colour of your own, from the colour picker beside the ones offered.</summary>
+    [RelayCommand]
+    private void PickOwnColour(string colour)
+    {
+        if (MailCategories.Usable(colour) is { } usable && usable != tag.Colour)
+            Recolour(usable);
+    }
+
     [RelayCommand]
     private void Remove() => owner.RemoveFileTag(this);
 }

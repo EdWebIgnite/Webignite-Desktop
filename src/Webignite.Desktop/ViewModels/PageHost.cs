@@ -65,8 +65,14 @@ public sealed partial class PageHost(Module module, Func<ViewModelBase> build) :
     /// <summary>Most pages scroll inside a centred column; Mail fills the window with its own panes.</summary>
     public bool Scrolls => !FullBleed;
 
-    /// <summary>How wide the page may grow: as wide as the window, or a reading width for forms.</summary>
-    public double MaxContentWidth => Module.ReadingWidth ? 1040 : double.PositiveInfinity;
+    /// <summary>
+    /// How wide the page may grow: a reading width for forms, otherwise a wide column. On a big screen a page
+    /// stretched edge to edge leaves its buttons far from the boxes they go with, so it stays centred instead.
+    /// </summary>
+    public double MaxContentWidth => Module.ReadingWidth ? ReadingWidth : WideWidth;
+
+    public const double ReadingWidth = 1040;
+    public const double WideWidth = 1440;
 
     // Each page is handed to only one of the two hosts, so its view is never built twice.
     public ViewModelBase? ScrollingPage => FullBleed ? null : Page;

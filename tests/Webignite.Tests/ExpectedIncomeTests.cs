@@ -85,7 +85,7 @@ public class NeedsYouAndNotesTests
     {
         var followUp = new Webignite.Core.Overview.SummaryLine("QU-1020 for Eedria was emailed 7 days ago with no answer yet.", Webignite.Core.Overview.SummaryTarget.Renewals) { Key = "chase:q1:FollowUp" };
         var later = followUp with { Text = "QU-1020 for Eedria was emailed 30 days ago with no answer yet." };
-        var problem = new Webignite.Core.Overview.SummaryLine("karoocoffee.co.za is down.", Webignite.Core.Overview.SummaryTarget.SiteCheck, Problem: true) { Key = "site:karoocoffee.co.za:down" };
+        var problem = new Webignite.Core.Overview.SummaryLine("The daily backup hasn't run for more than two days.", Webignite.Core.Overview.SummaryTarget.Settings, Problem: true) { Key = "backups:late" };
 
         var dismissed = Webignite.Core.Overview.MorningSummary.Dismiss(new Dictionary<string, DateOnly>(), followUp, Today);
         dismissed = Webignite.Core.Overview.MorningSummary.Dismiss(dismissed, problem, Today);

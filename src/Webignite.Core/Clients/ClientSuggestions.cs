@@ -68,7 +68,7 @@ public static class ClientSuggestions
         Add(Address, "Address", client.Address, suggestion.Address);
         Add(Notes, "Notes", client.Notes, suggestion.Notes);
         if (suggestion.HourlyRate is { } rate && rate != client.HourlyRate)
-            changes.Add(new ClientChange(HourlyRate, "Hourly rate", client.HourlyRate is { } was ? Money.Rand(was) : "", Money.Rand(rate)));
+            changes.Add(new ClientChange(HourlyRate, "Hourly rate", client.HourlyRate is { } was ? Money.Show(was) : "", Money.Show(rate)));
         return changes;
     }
 

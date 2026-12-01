@@ -50,6 +50,18 @@ public sealed class ContactTests : IDisposable
     }
 
     [Fact]
+    public void A_name_or_address_typed_elsewhere_finds_its_one_person()
+    {
+        var hannah = Someone("Hannah Lowe", "hannah@northfield.co.uk");
+        var people = new[] { hannah, Someone("Sam Mercer"), Someone("Alex Mercer"), Someone("Alex Mercer") };
+        Assert.Same(hannah, ContactRules.Named(people, " hannah lowe "));
+        Assert.Same(hannah, ContactRules.Named(people, "HANNAH@northfield.co.uk"));
+        Assert.Null(ContactRules.Named(people, "Alex Mercer"));
+        Assert.Null(ContactRules.Named(people, "Hannah"));
+        Assert.Null(ContactRules.Named(people, ""));
+    }
+
+    [Fact]
     public void Search_finds_a_person_by_any_detail_and_their_client()
     {
         var thandi = Someone("Thandi Mokoena", "thandi@karoocoffee.co.za", "082 555 0100") with { Role = "Owner", Groups = ["Hosting clients"] };

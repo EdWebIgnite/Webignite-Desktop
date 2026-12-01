@@ -15,6 +15,8 @@ internal sealed class Program
         // A second start hands over to the copy already running (and what it was asked to open) and stops here.
         if (OperatingSystem.IsWindows() && !SingleCopy.Claim(args))
             return;
+        App.StartTour = args.Contains(App.TourSwitch, StringComparer.OrdinalIgnoreCase);
+        App.CleanTour = args.Contains("--clean", StringComparer.OrdinalIgnoreCase);
         App.StartPicture = Webignite.Core.Files.PictureAssociation.PictureFrom(args, File.Exists);
         WatchForCrashes();
         try

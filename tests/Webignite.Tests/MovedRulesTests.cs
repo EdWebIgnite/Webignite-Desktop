@@ -44,10 +44,10 @@ public sealed class MovedRulesTests
     public void A_month_on_the_income_chart_says_how_it_went()
     {
         var month = new DateOnly(2026, 10, 1);
-        Assert.Equal($"{Money.Rand(200m)} short", new ProjectionMonth(month, 1000m, 800m, IsPast: true, IsCurrent: false).GapText);
+        Assert.Equal($"{Money.Show(200m)} short", new ProjectionMonth(month, 1000m, 800m, IsPast: true, IsCurrent: false).GapText);
         Assert.True(new ProjectionMonth(month, 1000m, 800m, IsPast: true, IsCurrent: false).IsShort);
-        Assert.Equal($"{Money.Rand(200m)} to come", new ProjectionMonth(month, 1000m, 800m, IsPast: false, IsCurrent: true).GapText);
-        Assert.Equal($"{Money.Rand(100m)} more", new ProjectionMonth(month, 1000m, 1100m, IsPast: true, IsCurrent: false).GapText);
+        Assert.Equal($"{Money.Show(200m)} to come", new ProjectionMonth(month, 1000m, 800m, IsPast: false, IsCurrent: true).GapText);
+        Assert.Equal($"{Money.Show(100m)} more", new ProjectionMonth(month, 1000m, 1100m, IsPast: true, IsCurrent: false).GapText);
         Assert.Equal("On target", new ProjectionMonth(month, 1000m, 1000m, IsPast: true, IsCurrent: false).GapText);
         Assert.Equal("", new ProjectionMonth(month, 1000m, 0m, IsPast: false, IsCurrent: false).GapText);
         Assert.Equal("", new ProjectionMonth(month, null, 500m, IsPast: true, IsCurrent: false).GapText);
@@ -95,7 +95,7 @@ public sealed class MovedRulesTests
     public void The_monthly_average_leaves_out_this_month_and_empty_months()
     {
         MonthTotals[] months = [new(2026, 9, 1000m, 0), new(2026, 10, 0, 0), new(2026, 11, 3000m, 0)];
-        Assert.Equal($"On average {Money.Rand(1000m)} a month came in over the last 1 full month.", Ledger.AverageReceived(months));
+        Assert.Equal($"On average {Money.Show(1000m)} a month came in over the last 1 full month.", Ledger.AverageReceived(months));
         Assert.Equal("", Ledger.AverageReceived([new MonthTotals(2026, 11, 500m, 0)]));
     }
 
@@ -167,7 +167,11 @@ public sealed class MovedRulesTests
 
     [Fact]
     public void Chart_labels_are_short() =>
-        Assert.Equal(["R 0", "R 800", "R 1.5k", "R 12k", "R 1.2m"], ShortAmounts.Select(ChartScale.Short));
+        Assert.Equal(["£0", "£800", "£1.5k", "£12k", "£1.2m"], ShortAmounts.Select(ChartScale.Short));
+
+    [Fact]
+    public void Chart_labels_in_rand_keep_the_space() =>
+        Assert.Equal(["R 0", "R 800", "R 1.5k", "R 12k", "R 1.2m"], ShortAmounts.Select(a => Currencies.Short(a, "ZAR")));
 
     [Theory]
     [InlineData("9", 9, 0)]

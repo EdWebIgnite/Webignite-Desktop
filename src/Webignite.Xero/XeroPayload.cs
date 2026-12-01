@@ -82,8 +82,8 @@ public static class XeroPayload
         ["Status"] = XeroStatuses.Draft,
         ["CurrencyCode"] = doc.Currency,
         ["LineItems"] = lines,
-        // Xero spells this differently for quotes and invoices.
-        ["LineAmountTypes"] = quote ? "NOTAX" : "NoTax",
+        // Xero spells this differently for quotes and invoices. A VAT registered company's prices are before VAT.
+        ["LineAmountTypes"] = doc.VatRate is null ? (quote ? "NOTAX" : "NoTax") : (quote ? "EXCLUSIVE" : "Exclusive"),
         // Project and the other printed fields of Eddie's own go after the reference, as Xero makes the PDF that is mailed.
         ["Reference"] = DocumentFields.XeroReference(doc),
     };

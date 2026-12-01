@@ -106,7 +106,7 @@
                    Fill="{Binding PartnerShown, Converter={x:Static c:PresenceColours.Brush}}" />
         </Panel>
         <StackPanel VerticalAlignment="Center" Spacing="1">
-          <TextBlock Text="{Binding PartnerName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding PartnerName}" FontWeight="SemiBold" FontSize="{DynamicResource Text14}" TextTrimming="CharacterEllipsis" />
           <TextBlock Text="{Binding PartnerLine}" Classes="muted" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
       </DockPanel>

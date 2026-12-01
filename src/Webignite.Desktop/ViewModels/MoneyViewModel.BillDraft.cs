@@ -73,7 +73,7 @@ public partial class MoneyViewModel
                 // Not readable as a PDF: the boxes stay empty to fill in.
             }
             IReadOnlyList<string> suppliers = [];
-            if (services.XeroApi is { } api && !OwnBills)
+            if (services.XeroApiFor(Companies.CompanyId) is { } api && !OwnBills)
             {
                 suppliers = [.. (await api.ContactsAsync()).Where(c => c.Active).Select(c => c.Name)];
                 if (ExpenseAccounts.Count == 0)
@@ -143,7 +143,7 @@ public partial class MoneyViewModel
             SayBill("Pick the expense account it goes to.", problem: true);
             return;
         }
-        if (services.XeroApi is not { } api)
+        if (services.XeroApiFor(Companies.CompanyId) is not { } api)
         {
             SayBill("Connect Xero in Settings first.", problem: true);
             return;
@@ -166,7 +166,7 @@ public partial class MoneyViewModel
                     billPdf = null;
                     await services.XeroBills.RunAsync();
                     RefreshBills();
-                    BillsRead = done.Problem ?? $"Bill from {bill.Supplier} for {Money.Rand(bill.Total!.Value)} is a draft in Xero. Approve it there.";
+                    BillsRead = done.Problem ?? $"Bill from {bill.Supplier} for {Money.Show(bill.Total!.Value)} is a draft in Xero. Approve it there.";
                     break;
             }
         }
@@ -186,7 +186,7 @@ public partial class MoneyViewModel
         var bill = new SupplierBill
         {
             Id = SupplierBill.NewId(), Supplier = draft.Supplier, Number = draft.Number, Date = draft.Date!.Value, Due = draft.Due,
-            Total = draft.Total!.Value, Category = BillCategory, Description = draft.Description, Created = DateTimeOffset.UtcNow,
+            Total = draft.Total!.Value, Category = BillCategory, Description = draft.Description, CompanyId = Companies.CompanyId, Created = DateTimeOffset.UtcNow,
         };
         if (SupplierBills.Check(bill) is { } problem)
         {
@@ -209,7 +209,7 @@ public partial class MoneyViewModel
         billPdf = null;
         billPdfName = null;
         RefreshOwnBills();
-        BillsRead = $"Bill from {bill.Supplier} for {Money.Rand(bill.Total)} kept. Mark it paid when you've paid it.";
+        BillsRead = $"Bill from {bill.Supplier} for {Money.Show(bill.Total)} kept. Mark it paid when you've paid it.";
     }
 
     private void SayBill(string text, bool problem)

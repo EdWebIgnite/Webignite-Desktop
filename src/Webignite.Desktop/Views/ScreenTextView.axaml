@@ -8,6 +8,8 @@
                Text="The screen freezes. Drag over the words you want (in a picture, a video, a PDF that won't let you select) and they are copied as text. Windows reads them on this PC; nothing is sent anywhere." />
     <DockPanel>
       <Button DockPanel.Dock="Left" Margin="0,0,12,0" Classes="primary" Content="Pick an area" Command="{Binding ReadScreenCommand}" IsEnabled="{Binding CanReadScreen}" />
+      <Button DockPanel.Dock="Right" Classes="link" FontSize="{DynamicResource Text12}" Content="Set up in Settings" Command="{Binding OpenSettingsCommand}"
+              VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="Choose the shortcut in Settings, Screenshots" />
       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ScreenTextHint}" VerticalAlignment="Center" TextWrapping="Wrap" />
     </DockPanel>
     <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Reading text off the screen needs Windows." IsVisible="{Binding !CanReadScreen}" />

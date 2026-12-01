@@ -12,11 +12,8 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     private ColoursToolViewModel? colours;
     private QrToolViewModel? qr;
     private ImagesToolViewModel? images;
-    private WebHelpersToolViewModel? webHelpers;
-    private DnsToolViewModel? dns;
     private PageCaptureToolViewModel? pageCapture;
     private BrowserToolViewModel? browser;
-    private RulerToolViewModel? ruler;
     private SnippetsToolViewModel? snippets;
     private ScreenTextToolViewModel? screenText;
     private CompareToolViewModel? compare;
@@ -29,13 +26,10 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     public ColoursToolViewModel Colours => colours ??= new(services);
     public QrToolViewModel Qr => qr ??= new();
     public ImagesToolViewModel Images => images ??= new(services);
-    public WebHelpersToolViewModel WebHelpers => webHelpers ??= new();
-    public DnsToolViewModel Dns => dns ??= new(services);
     public PageCaptureToolViewModel PageCapture => pageCapture ??= new(services);
 
     /// <summary>The Browser: tabs, the web tools as its extensions, and the device viewer.</summary>
     public BrowserToolViewModel Browser => browser ??= new(services);
-    public RulerToolViewModel Ruler => ruler ??= new(services);
     public SnippetsToolViewModel Snippets => snippets ??= new(services);
     public ScreenTextToolViewModel ScreenText => screenText ??= new(services);
     public CompareToolViewModel Compare => compare ??= new();
@@ -50,11 +44,8 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
         ToolKind.Passwords => Passwords,
         ToolKind.Colours => Colours,
         ToolKind.Qr => Qr,
-        ToolKind.WebHelpers => WebHelpers,
-        ToolKind.Dns => Dns,
         ToolKind.PageCapture => PageCapture,
         ToolKind.Browser => Browser,
-        ToolKind.Ruler => Ruler,
         ToolKind.Snippets => Snippets,
         ToolKind.ScreenText => ScreenText,
         ToolKind.Compare => Compare,

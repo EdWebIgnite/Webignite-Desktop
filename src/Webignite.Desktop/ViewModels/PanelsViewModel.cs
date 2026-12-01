@@ -15,9 +15,10 @@ public sealed partial class PanelsViewModel : ObservableObject
     private readonly string[] keys;
 
     /// <summary>Any pane can be hidden, so long as one stays on screen; a hidden one leaves a strip to bring it back.</summary>
-    public PanelsViewModel(AppSettings settings, string page, IReadOnlyList<(string Key, string Title)> panes)
+    public PanelsViewModel(AppSettings settings, string page, IReadOnlyList<(string Key, string Title)> panes, string? main = null)
     {
         this.settings = settings;
+        Main = main;
         this.page = page;
         keys = panes.Select(p => p.Key).ToArray();
         Layout = Panels.Reconcile(settings.PanelLayout(page), keys);
@@ -25,6 +26,12 @@ public sealed partial class PanelsViewModel : ObservableObject
     }
 
     [ObservableProperty] public partial PanelLayout Layout { get; private set; }
+
+    /// <summary>The pane the page is about (My day itself, the open project): a divider's handle folds the pane beside it instead.</summary>
+    public string? Main { get; }
+
+    /// <summary>The pane the handle on the divider between two showing panes folds away.</summary>
+    public string HandleFor(string left, string right) => Panels.HandleFor(left, right, Main);
 
     public IReadOnlyList<PaneViewModel> Panes { get; }
 

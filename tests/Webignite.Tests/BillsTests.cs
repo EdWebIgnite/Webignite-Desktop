@@ -33,7 +33,7 @@ public sealed class BillsTests : IDisposable
         Assert.Equal(1899m, Bills.Overdue(bills, Today));
         Assert.Equal(3049m, Bills.DueWithin(bills, Today, 7));
         Assert.Equal(["xneelo", "Adobe", "Takealot", "Printer"], Bills.InOrder(bills).Select(b => b.Supplier));
-        Assert.Equal($"{Money.Rand(3398.99m)} owed on 3 bills, {Money.Rand(1899m)} overdue, 1 waiting to be approved in Xero.", Bills.Summary(bills, Today));
+        Assert.Equal($"{Money.Show(3398.99m)} owed on 3 bills, {Money.Show(1899m)} overdue, 1 waiting to be approved in Xero.", Bills.Summary(bills, Today));
         Assert.Equal("No bills to pay in Xero.", Bills.Summary([], Today));
     }
 

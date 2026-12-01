@@ -17,12 +17,6 @@ public static class ChartScale
         return 10 * power;
     }
 
-    /// <summary>R 12k, R 1.5k, R 800.</summary>
-    public static string Short(decimal amount) => amount switch
-    {
-        0 => "R 0",
-        >= 1_000_000 => $"R {(amount / 1_000_000).ToString("0.#", CultureInfo.InvariantCulture)}m",
-        >= 1000 => $"R {(amount / 1000).ToString("0.#", CultureInfo.InvariantCulture)}k",
-        _ => $"R {amount.ToString("0", CultureInfo.InvariantCulture)}",
-    };
+    /// <summary>A short amount in the app's currency for a chart's axis: £12k, £1.5k, £800.</summary>
+    public static string Short(decimal amount) => Webignite.Core.Documents.Currencies.Short(amount, Webignite.Core.Documents.Money.Currency);
 }

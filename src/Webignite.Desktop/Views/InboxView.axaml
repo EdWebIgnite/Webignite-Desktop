@@ -3,7 +3,8 @@
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.InboxView"
-             x:DataType="vm:InboxViewModel">
+             x:DataType="vm:InboxViewModel"
+             ClipToBounds="False">
   <UserControl.Styles>
     <!-- Unread, as Asana's: a dot on the left and the words in full strength. -->
     <Style Selector="Ellipse.unread">
@@ -22,13 +23,15 @@
         <TextBlock Classes="muted" Text="{Binding Summary}" />
       </StackPanel>
     </DockPanel>
-    <StackPanel Orientation="Horizontal" Spacing="4">
-      <Button Classes="feedtab" Classes.on="{Binding ShowsActivity}" Content="Activity" Command="{Binding ShowActivityCommand}" />
-      <Button Classes="feedtab" Classes.on="{Binding ShowsArchive}" Content="Archive" Command="{Binding ShowArchiveCommand}" />
-    </StackPanel>
+    <c:TabRow Classes="tabs-card">
+      <StackPanel Orientation="Horizontal">
+        <Button Classes="tab" Classes.on="{Binding ShowsActivity}" Content="Activity" Command="{Binding ShowActivityCommand}" />
+        <Button Classes="tab" Classes.on="{Binding ShowsArchive}" Content="Archive" Command="{Binding ShowArchiveCommand}" />
+      </StackPanel>
+    </c:TabRow>
 
     <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Inbox}" Title="Nothing here"
-                  Text="When your partner gives you a task, mentions you, comments on or changes a task you follow, or likes something of yours, it shows here." />
+                  Text="When someone you share projects with gives you a task, mentions you, or changes a task you follow, it shows here. While nothing is shared, this stays empty; My day has what is yours." />
 
     <ItemsControl ItemsSource="{Binding Rows}">
       <ItemsControl.DataTemplates>

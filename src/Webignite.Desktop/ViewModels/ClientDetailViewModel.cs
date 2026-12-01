@@ -104,7 +104,6 @@ public partial class ClientDetailViewModel : ViewModelBase
 
     public bool HasOwed => Owed.Length > 0;
     public bool HasProblems => Problems.Count > 0;
-    [ObservableProperty] public partial bool ConfirmingDelete { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddTaskCommand))]
@@ -195,7 +194,7 @@ public partial class ClientDetailViewModel : ViewModelBase
         foreach (var problem in problems)
             Problems.Add(problem);
         if (!rateOk)
-            Problems.Add("The hourly rate doesn't look right. Type it in Rand, e.g. 650, or leave it empty.");
+            Problems.Add("The hourly rate doesn't look right. Type it as a number, e.g. 45, or leave it empty.");
         OnPropertyChanged(nameof(HasProblems));
         if (saved is null)
         {
@@ -246,15 +245,9 @@ public partial class ClientDetailViewModel : ViewModelBase
     internal string ClientId => client.Id;
 
     [RelayCommand]
-    private void AskDelete() => ConfirmingDelete = true;
-
-    [RelayCommand]
-    private void CancelDelete() => ConfirmingDelete = false;
-
-    [RelayCommand]
     private void Delete()
     {
-        // Only the client page goes. Quotes, invoices and to-dos stay as they are. It asked first (AskDelete),
+        // Only the client page goes. Quotes, invoices and to-dos stay as they are. It asked first, in a flyout on the button,
         // and Undo still brings it back.
         var gone = client;
         var logins = services.Clients.Delete(gone.Id);
@@ -292,10 +285,25 @@ public partial class ClientDetailViewModel : ViewModelBase
 
     private bool CanAddTask() => !string.IsNullOrWhiteSpace(NewTask) && !isNew;
 
+    /// <summary>Set by the view: puts the cursor in the add-task box.</summary>
+    public Action? TaskBoxWanted { get; set; }
+
+    /// <summary>Asked for before the view was there to take it; the view takes it when it arrives.</summary>
+    public bool WantsTaskBox { get; set; }
+
+    /// <summary>New task for them (the clients list's right-click): Tasks opened out, the cursor in its add box.</summary>
+    public void StartTask()
+    {
+        if (!Sections.IsOpen("todo"))
+            Sections.Toggle("todo");
+        WantsTaskBox = true;
+        TaskBoxWanted?.Invoke();
+    }
+
     [RelayCommand(CanExecute = nameof(CanAddTask))]
     private void AddTask()
     {
-        services.Store.SaveTask(new TaskItem
+        var made = services.Store.SaveTask(new TaskItem
         {
             Id = TaskItem.NewId(),
             Title = NewTask.Trim(),
@@ -303,13 +311,44 @@ public partial class ClientDetailViewModel : ViewModelBase
             Created = DateTimeOffset.UtcNow,
         });
         NewTask = "";
-        Refresh();
+        TasksChanged();
+        services.OfferUndo($"Added {made.Title}", () =>
+        {
+            services.Store.DeleteTask(made.Id);
+            TasksChanged();
+        });
     }
+
+    private void TasksChanged()
+    {
+        Refresh();
+        services.AreasChanged?.Invoke(["todos"]);
+    }
+
+    /// <summary>
+    /// A task's title clicked: the quote or invoice it is about opens here; any other to-do opens My day, where
+    /// to-dos are listed and changed.
+    /// </summary>
+    public void OpenTask(TaskItem task)
+    {
+        if (task.DocumentId is { } id && services.Documents.Get(id) is { } stored)
+            Editor = new DocumentEditorViewModel(stored, services, CloseEditor);
+        else
+            services.Go.MyTasks();
+    }
+
+    /// <summary>Something coming up clicked: the diary at its day.</summary>
+    public void OpenEvent(CalendarEvent ev) => services.Go.Diary(ev.Date);
 
     public void Finish(TaskItem task)
     {
         services.Store.ChangeTask(task.Id, t => t with { Done = true, DoneAt = DateTimeOffset.UtcNow });
-        Refresh();
+        TasksChanged();
+        services.OfferUndo($"Ticked off {task.Title}", () =>
+        {
+            services.Store.ChangeTask(task.Id, t => t with { Done = false, DoneAt = null });
+            TasksChanged();
+        });
     }
 
     private int mailRead; // counts up per read, so an older read finishing late is dropped
@@ -382,8 +421,8 @@ public partial class ClientDetailViewModel : ViewModelBase
             foreach (var task in summary.OpenTasks)
                 Tasks.Add(new ClientTaskViewModel(task, this));
             foreach (var ev in summary.UpcomingEvents)
-                Events.Add(new ClientEventViewModel(ev));
-            Owed = summary.Owed == 0 ? "" : $"{Money.Rand(summary.Owed)} invoiced and not yet marked paid";
+                Events.Add(new ClientEventViewModel(ev, this));
+            Owed = summary.Owed == 0 ? "" : $"{Money.Show(summary.Owed)} invoiced and not yet marked paid";
             LoadMoney(summary.Documents);
         }
         else
@@ -407,11 +446,17 @@ public partial class ClientTaskViewModel(TaskItem task, ClientDetailViewModel ow
 
     [RelayCommand]
     private void Finish() => owner.Finish(task);
+
+    [RelayCommand]
+    private void Open() => owner.OpenTask(task);
 }
 
-public sealed class ClientEventViewModel(CalendarEvent ev)
+public sealed partial class ClientEventViewModel(CalendarEvent ev, ClientDetailViewModel owner)
 {
     public string Title => ev.Title;
+
+    [RelayCommand]
+    private void Open() => owner.OpenEvent(ev);
     public string When => ev.Start is { } start ? $"{ev.Date:ddd d MMM}, {start:HH\\:mm}" : ev.Date.ToString("ddd d MMM");
 }
 

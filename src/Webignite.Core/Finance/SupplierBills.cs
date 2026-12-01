@@ -24,6 +24,9 @@ public sealed record SupplierBill
 
     public string Description { get; init; } = "";
 
+    /// <summary>The company (<see cref="People.Company"/>) it belongs to; null when no companies are set up.</summary>
+    public string? CompanyId { get; init; }
+
     /// <summary>The bill itself (the supplier's PDF or a photo), kept in the receipts folder under the bill's id.</summary>
     public EntryReceipt? Receipt { get; init; }
 
@@ -64,9 +67,9 @@ public static class SupplierBills
         var owed = bills.Where(IsOwed).ToList();
         if (owed.Count == 0)
             return "No bills to pay.";
-        var line = $"{Money.Rand(Owed(owed))} owed on {owed.Count} {(owed.Count == 1 ? "bill" : "bills")}";
+        var line = $"{Money.Show(Owed(owed))} owed on {owed.Count} {(owed.Count == 1 ? "bill" : "bills")}";
         var late = Money.Cents(owed.Where(b => IsOverdue(b, today)).Sum(b => b.Total));
-        return late > 0 ? $"{line}, {Money.Rand(late)} overdue." : line + ".";
+        return late > 0 ? $"{line}, {Money.Show(late)} overdue." : line + ".";
     }
 
     /// <summary>
@@ -80,7 +83,7 @@ public static class SupplierBills
         var expense = new MoneyEntry
         {
             Id = MoneyEntry.NewId(), Kind = EntryKind.Expense, Date = day, Amount = bill.Total, Party = bill.Supplier,
-            Category = bill.Category, Note = bill.Number is { } n ? $"Bill {n}" : null, BillId = bill.Id, Receipt = bill.Receipt, Created = now,
+            Category = bill.Category, Note = bill.Number is { } n ? $"Bill {n}" : null, BillId = bill.Id, Receipt = bill.Receipt, CompanyId = bill.CompanyId, Created = now,
         };
         return (bill with { Paid = day, PaidEntryId = expense.Id }, expense);
     }

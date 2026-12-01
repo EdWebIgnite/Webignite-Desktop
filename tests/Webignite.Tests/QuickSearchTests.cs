@@ -1,6 +1,5 @@
 using Webignite.Core.Clients;
 using Webignite.Core.Mail;
-using Webignite.Core.Renewals;
 using Webignite.Core.Search;
 using Webignite.Core.Tasks;
 
@@ -28,7 +27,6 @@ public sealed class QuickSearchTests
             new TaskItem { Id = "t1", Title = "Send Bosveld the sitemap", Created = DateTimeOffset.UnixEpoch },
             new TaskItem { Id = "t2", Title = "Old coffee task", Done = true, Created = DateTimeOffset.UnixEpoch },
         ],
-        Renewals = [new Renewal { Id = "r1", Name = "karoocoffee.co.za", ClientName = "Karoo Coffee Roasters", RenewsOn = new DateOnly(2026, 11, 13) }],
     };
 
     [Fact]
@@ -37,7 +35,6 @@ public sealed class QuickSearchTests
         var kinds = QuickSearch.Find("karoo", Sources).Select(h => h.Kind).ToList();
         Assert.Contains(HitKind.Client, kinds);
         Assert.Contains(HitKind.Invoice, kinds);
-        Assert.Contains(HitKind.Renewal, kinds);
     }
 
     [Fact]
@@ -142,6 +139,26 @@ public sealed class QuickSearchTests
         var inside = Assert.Single(QuickSearch.Find("retaining wall", sources));
         Assert.Equal("brief.txt", inside.Title);
         Assert.Contains("retaining wall", inside.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Pages_tools_and_settings_sections_are_found_by_name()
+    {
+        var sources = Sources with
+        {
+            Places =
+            [
+                new SearchPlace("page:Trips", "Trips", "Travel plans day by day."),
+                new SearchPlace("tool:Calculator", "Calculator", "Quick sums."),
+                new SearchPlace("page:Trips", "Trips", "The same page twice."),
+                new SearchPlace("setting:backups", "Backups", "", IsSetting: true),
+            ],
+        };
+        var trips = Assert.Single(QuickSearch.Find("trips", sources));
+        Assert.Equal((HitKind.Page, "page:Trips", "Page"), (trips.Kind, trips.Place!.Key, trips.KindLabel));
+        var backups = Assert.Single(QuickSearch.Find("backups", sources));
+        Assert.Equal((HitKind.Setting, "setting:backups", "Settings"), (backups.Kind, backups.Place!.Key, backups.KindLabel));
+        Assert.Equal("Calculator", Assert.Single(QuickSearch.Find("sums", sources)).Title);
     }
 
     [Fact]

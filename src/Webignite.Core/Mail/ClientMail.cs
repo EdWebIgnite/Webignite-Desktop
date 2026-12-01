@@ -54,6 +54,16 @@ public sealed class ClientMail
     /// such as a Xero contact. Null when there is none.
     /// </summary>
     public static string? First(string? addresses) => Recipients.Parse(addresses).People is [var first, ..] ? first.Address : null;
+    /// <summary>
+    /// What to search Mail for to find a client's mail: their own domain when they have one (so everyone there is
+    /// found), else their first address, else their name.
+    /// </summary>
+    public static string SearchFor(Client client)
+    {
+        var mail = new ClientMail(client);
+        return mail.domains.FirstOrDefault() ?? First(client.Email) ?? client.Name;
+    }
+
     public IReadOnlyCollection<string> Domains => domains;
     public bool IsEmpty => addresses.Count == 0 && domains.Count == 0;
 

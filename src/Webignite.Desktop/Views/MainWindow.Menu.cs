@@ -2,9 +2,8 @@ using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Views;
 
-// The menus that aren't the sidebar are made only while they are the one picked, so starting on the sidebar (as
-// most do) builds none of them: the bar along the top and the dock when their menu is picked, the open menu the
-// first time it is opened. Going back to the sidebar lets all three go.
+// The bar along the top is made with the window; the dock only while it is picked in Settings, and the open menu the
+// first time it is opened.
 public partial class MainWindow
 {
     private void FollowMenu(MainViewModel main)
@@ -12,7 +11,7 @@ public partial class MainWindow
         // The menu and the dock say for themselves when their kind, the open menu or the dock's place changes.
         main.MenuPart.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(MainMenuPart.HasMenuBar) or nameof(MainMenuPart.IsDockMenu) or nameof(MainMenuPart.IsMenuOpen))
+            if (e.PropertyName is nameof(MainMenuPart.IsDockMenu) or nameof(MainMenuPart.IsMenuOpen))
                 ShowMenuParts(main);
         };
         main.DockBarPart.PropertyChanged += (_, e) =>
@@ -25,8 +24,8 @@ public partial class MainWindow
 
     private void ShowMenuParts(MainViewModel main)
     {
-        if (main.MenuPart.HasMenuBar != MenuBarHost.Content is MenuBarView)
-            MenuBarHost.Content = main.MenuPart.HasMenuBar ? new MenuBarView() : null;
+        if (MenuBarHost.Content is not MenuBarView)
+            MenuBarHost.Content = new MenuBarView();
         if (main.MenuPart.IsDockMenu != DockHost.Content is DockView)
         {
             if (DockHost.Content is DockView old)
@@ -39,9 +38,6 @@ public partial class MainWindow
         PlaceDock(main);
         if (main.MenuPart.IsMenuOpen && MenuHost.Content is null)
             MenuHost.Content = new MenuOverlayView();
-        // With the sidebar, the menu is only ever opened to choose what is on it, and let go when that is done.
-        else if (main.MenuPart.IsSidebarMenu && !main.MenuPart.IsMenuOpen && MenuHost.Content is not null)
-            MenuHost.Content = null;
     }
 
     private void DockSized(object? sender, Avalonia.Controls.SizeChangedEventArgs e)

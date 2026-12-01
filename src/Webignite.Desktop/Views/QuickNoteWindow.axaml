@@ -10,7 +10,7 @@
       <Border DockPanel.Dock="Right" Classes="segments" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal">
           <Button x:Name="AsNote" Classes="segment on" Content="Note" Click="NoteClicked" ToolTip.Tip="Ctrl+1" />
-          <Button x:Name="AsTodo" Classes="segment" Content="To-do" Click="TodoClicked" ToolTip.Tip="Ctrl+2" />
+          <Button x:Name="AsTodo" Classes="segment" Content="Task" Click="TodoClicked" ToolTip.Tip="Ctrl+2" />
           <Button x:Name="AsEvent" Classes="segment" Content="Event" Click="EventClicked" ToolTip.Tip="Ctrl+3" />
         </StackPanel>
       </Border>

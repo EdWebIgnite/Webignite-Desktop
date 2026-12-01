@@ -14,7 +14,10 @@ public sealed record DocumentRow(StoredDocument Stored, DateOnly Today)
     public bool CanDelete => Approvals.CanDelete(Stored);
     public bool HasNumber => OwnInvoicing.NumberOf(Stored) is { Length: > 0 };
     public string Date => Stored.Document.Date?.ToString("d MMM yyyy") ?? "";
-    public string Total => Money.Rand(Stored.Document.Total ?? 0);
+    public string Total => Money.Show(Stored.Document.Total ?? 0, Stored.Document.Currency);
+
+    /// <summary>Which company it is from, while the list shows them all; null otherwise, so nothing is built for it.</summary>
+    public CompanyBadge? Badge { get; init; }
 
     /// <summary>The quiet second line: reference, and when it was paid or is due.</summary>
     public string Detail => DocumentHeadline.Detail(Stored, Today);
@@ -32,7 +35,16 @@ public sealed record DocumentRow(StoredDocument Stored, DateOnly Today)
     public bool IsOverdue => Receivables.IsOverdue(Stored, Today);
 
     /// <summary>What's still owed, for part-paid invoices.</summary>
-    public string? Owing => Stored.Xero.AmountPaid > 0 && Receivables.Outstanding(Stored) > 0 ? Money.Rand(Receivables.Outstanding(Stored)) + " still owed" : null;
+    public string? Owing => Stored.Xero.AmountPaid > 0 && Receivables.Outstanding(Stored) > 0 ? Money.Show(Receivables.Outstanding(Stored)) + " still owed" : null;
 
     public bool IsInXero => Stored.Status is DocumentStatus.InXero or DocumentStatus.Issued;
+
+    /// <summary>The customer is one of the clients, so the menu can open them and mail them; set by the list.</summary>
+    public bool HasClient { get; init; }
+
+    /// <summary>An overdue invoice in Xero: the menu offers a reminder to draft.</summary>
+    public bool CanChase => !IsQuote && InXero && IsOverdue;
+
+    /// <summary>An invoice with money still owed that a payment can be recorded against (only from Record payment).</summary>
+    public bool CanRecordPayment => !IsQuote && (InvoicePayments.CanRecord(Stored) || OwnInvoicing.CanRecord(Stored));
 }

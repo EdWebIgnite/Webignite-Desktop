@@ -53,7 +53,7 @@ public partial class DocumentEditorViewModel
 
     /// <summary>Why the Create button can't be used yet, or empty when it can.</summary>
     public string XeroHint =>
-        services.XeroApi is null ? "Connect Xero in Settings first."
+        services.XeroApiFor(CompanyIdNow) is null ? "Connect Xero in Settings first."
         : services.Settings.Xero.AccountCode is null ? "Pick the sales account in Settings first."
         : !IsReady ? "Finish the document first."
         : "";
@@ -128,19 +128,19 @@ public partial class DocumentEditorViewModel
     [RelayCommand]
     private async Task UpdateInXero()
     {
-        if (!CanUpdate || services.XeroDrafts is not { } drafts || services.Settings.Xero.AccountCode is not { } account)
+        if (!CanUpdate || services.XeroDraftsFor(CompanyIdNow) is not { } drafts || services.Settings.Xero.AccountCode is not { } account)
             return;
         Save();
         if (!IsChangingInXero)
             return;
-        var target = new XeroTarget(account, BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         await Run(() => drafts.UpdateAsync(stored!, target, ClientEmail(CustomerName)));
     }
 
     [RelayCommand]
     private async Task CheckXero()
     {
-        if (stored is null || services.XeroDrafts is not { } drafts)
+        if (stored is null || services.XeroDraftsFor(CompanyIdNow) is not { } drafts)
         {
             ShowXero("Connect Xero in Settings first.", problem: true);
             return;
@@ -152,7 +152,7 @@ public partial class DocumentEditorViewModel
     [RelayCommand]
     private void StartOver()
     {
-        if (stored is null || services.XeroDrafts is not { } drafts)
+        if (stored is null || services.XeroDraftsFor(CompanyIdNow) is not { } drafts)
             return;
         stored = drafts.StartOver(stored);
         ShowXero("", problem: false);
@@ -167,7 +167,7 @@ public partial class DocumentEditorViewModel
 
     private async Task Create(string? contactId, bool createContact)
     {
-        if (!CanCreate || services.XeroDrafts is not { } drafts || services.Settings.Xero.AccountCode is not { } account)
+        if (!CanCreate || services.XeroDraftsFor(CompanyIdNow) is not { } drafts || services.Settings.Xero.AccountCode is not { } account)
             return;
         if (createContact && ClientToCheck() is { } check)
         {
@@ -177,7 +177,7 @@ public partial class DocumentEditorViewModel
         Save();
         if (!IsEditable)
             return; // It went to Xero from another page meanwhile; Save said so.
-        var target = new XeroTarget(account, BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         var email = ClientEmail(CustomerName);
         await Run(() => drafts.CreateAsync(stored!, target, contactId, createContact, email));
     }
@@ -224,7 +224,7 @@ public partial class DocumentEditorViewModel
 
     private async Task AskForContact(ContactMatch match)
     {
-        if (services.XeroApi is { } api)
+        if (services.XeroApiFor(CompanyIdNow) is { } api)
             xeroContacts = await api.ContactsAsync();
         var name = CustomerName.Trim();
         switch (match)
@@ -289,7 +289,7 @@ public partial class DocumentEditorViewModel
         {
             nameof(CanDelete), nameof(XeroState), nameof(IsEditable), nameof(IsVerified), nameof(XeroHint), nameof(CanCreate), nameof(ShowCreate), nameof(ShowCheck),
             nameof(IsChangingInXero), nameof(CanUpdate), nameof(CanChangeDraft), nameof(CanType), nameof(CanPickDates), nameof(CanDecideQuote), nameof(Links), nameof(HasLinks),
-            nameof(CanVoid), nameof(VoidLabel), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditNotesText), nameof(HasCreditNotes),
+            nameof(CanVoid), nameof(VoidLabel), nameof(VoidYes), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditNotesText), nameof(CreditNoteRows), nameof(HasCreditNotes),
             nameof(CanRecordPayment), nameof(PaymentHint), nameof(CanAttach), nameof(AttachmentsText), nameof(HasAttachments),
             nameof(ShowStartOver), nameof(HasXeroLink), nameof(XeroStatus), nameof(HasXeroStatus), nameof(XeroStatusIsProblem),
         })
@@ -364,14 +364,14 @@ public partial class DocumentEditorViewModel
 
     private async Task PrepareEmail()
     {
-        if (stored is null || services.XeroSending is not { } sending)
+        if (stored is null || services.XeroSendingFor(CompanyIdNow) is not { } sending)
         {
             ShowXero("Connect Xero in Settings first.", problem: true);
             return;
         }
         // The editor may have been open on another page while this changed (emailed, approved, paid).
         stored = services.Documents.Get(stored.Id) ?? stored;
-        if (services.Drafts.InvoiceMailbox is not { } mailbox)
+        if (services.Drafts.InvoiceMailboxFor(CompanyIdNow) is not { } mailbox)
         {
             ShowXero(MailDrafts.NoInvoiceMailbox, problem: true);
             return;
@@ -381,7 +381,7 @@ public partial class DocumentEditorViewModel
         ShowXero(Kind == DocumentKind.Invoice && stored.Delivery.Approved is null ? "Approving in Xero and fetching the PDF…" : "Fetching the PDF from Xero…", problem: false);
         try
         {
-            var ready = await sending.PrepareAsync(stored, services.Settings.Xero.TenantName ?? "Webignite", brandingThemeId: services.Settings.Xero.BrandingThemeId);
+            var ready = await sending.PrepareAsync(stored, services.SenderName(CompanyIdNow), brandingThemeId: services.Settings.Xero.BrandingThemeId);
             stored = ready.Stored;
             var pdf = await services.Drafts.AttachAsync(ready.PdfName, ready.Pdf);
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(Kind), ready.Values);
@@ -404,7 +404,7 @@ public partial class DocumentEditorViewModel
                 // The branded layout, with the quote's expiry as it is once marked sent.
                 Layout = () => DocumentMailLayout.Build(
                     ready.Values with { DueOrExpiryDate = services.Documents.Get(stamped.Id)?.Document.DueOrExpiryDate ?? ready.Values.DueOrExpiryDate },
-                    services.Settings.MailBrand, AcceptTo(mailbox)),
+                    services.Settings.BrandFor(CompanyIdNow), AcceptTo(mailbox)),
             });
             ShowXero(opened ? "" : MailDrafts.AnotherOpen, problem: !opened);
         }
@@ -439,7 +439,7 @@ public partial class DocumentEditorViewModel
 
     /// <summary>Where a quote's Accept this quote button replies: the email in the layout's footer, else this mailbox.</summary>
     private string AcceptTo(Webignite.Core.Mail.MailAccount mailbox) =>
-        services.Settings.MailBrand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address;
+        services.Settings.BrandFor(CompanyIdNow).Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address;
 
     private void RefreshEmail()
     {
@@ -491,7 +491,7 @@ public partial class DocumentEditorViewModel
                 _ => accepted ? "Marked accepted. Use Make invoice when it's time to bill it." : "Marked declined, so it isn't followed up.");
             return;
         }
-        if (stored is null || services.XeroSending is not { } sending)
+        if (stored is null || services.XeroSendingFor(CompanyIdNow) is not { } sending)
         {
             ShowXero("Connect Xero in Settings first.", problem: true);
             return;

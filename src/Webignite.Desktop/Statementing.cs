@@ -14,9 +14,12 @@ public static class Statementing
     /// </summary>
     public static async Task<(string? Message, bool Problem)> DraftAsync(AppServices services, string customer)
     {
-        if (services.XeroSending is not { } sending)
+        // A statement goes from the company the customer is billed by: the one on their latest quote or invoice.
+        var companyId = services.Documents.List().Where(d => string.Equals(d.Document.Customer.Name, customer, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(d => d.Updated).Select(d => d.Document.CompanyId).FirstOrDefault(id => id is not null);
+        if (services.XeroSendingFor(companyId) is not { } sending)
             return ("Connect Xero in Settings first.", true);
-        if (services.Drafts.InvoiceMailbox is not { } mailbox)
+        if (services.Drafts.InvoiceMailboxFor(companyId) is not { } mailbox)
             return (MailDrafts.NoInvoiceMailbox, true);
         var today = DateOnly.FromDateTime(DateTime.Today);
         try
@@ -39,7 +42,7 @@ public static class Statementing
                 AmountDue = Statements.TotalDue(ready.Lines),
                 StatementLines = Statements.Lines(ready.Lines, today),
                 StatementDate = today,
-                TradingName = services.Settings.Xero.TenantName ?? "Webignite",
+                TradingName = services.SenderName(companyId),
             };
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.Statement, values);
             var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(customer, MailFor.Statements) ?? ready.Email, filled.Subject, filled.Body)

@@ -41,12 +41,10 @@ public static class MyWork
     }
 
     /// <summary>The line under My tasks' heading.</summary>
-    public static string Summary(int tasks, int todos) => (tasks, todos) switch
+    public static string Summary(int tasks, int todos) => (tasks + todos) switch
     {
-        (0, 0) => "Nothing on your plate right now.",
-        (_, 0) => $"{Count(tasks, "task")} given to you, across your projects.",
-        (0, _) => $"{Count(todos, "to-do")} of your own.",
-        _ => $"{Count(tasks, "task")} given to you, and {Count(todos, "to-do")} of your own.",
+        0 => "Nothing on your plate right now.",
+        var all => $"{Count(all, "task")} to do, soonest first.",
     };
 
     private static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";

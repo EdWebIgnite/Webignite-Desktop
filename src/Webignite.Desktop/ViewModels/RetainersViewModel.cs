@@ -11,33 +11,10 @@ namespace Webignite.Desktop.ViewModels;
 /// <summary>The Retainers module: clients billed the same every month, with the invoice drafted for you.</summary>
 public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWork
 {
-    public bool HoldsWork => Editor is not null || renewals?.HoldsWork == true;
+    public bool HoldsWork => Editor is not null;
 
-    /// <summary>Showing domains and hosting (the old page of that name) in place of the retainers.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRetainers), nameof(Renewals))]
-    public partial bool IsRenewals { get; set; }
-
-    public bool IsRetainers => !IsRenewals;
-
-    private RenewalsViewModel? renewals;
-
-    /// <summary>Domains and hosting, built the first time they are asked for.</summary>
-    public RenewalsViewModel? Renewals => IsRenewals ? renewals ??= new RenewalsViewModel(services) : null;
-
-    partial void OnIsRenewalsChanged(bool value)
-    {
-        if (value)
-            renewals?.Refresh();
-        else
-            Refresh();
-    }
-
-    [RelayCommand]
-    private void ShowRetainers() => IsRenewals = false;
-
-    [RelayCommand]
-    private void ShowRenewals() => IsRenewals = true;
+    /// <summary>Always the retainers: Domains and hosting, once a second tab here, is gone from Webignite.</summary>
+    public bool IsRetainers => true;
 
     private readonly AppServices services;
 
@@ -89,6 +66,15 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
         Refresh();
     }
 
+    /// <summary>The retainer's client, when they are one of the clients.</summary>
+    public Webignite.Core.Clients.Client? ClientOf(Retainer retainer) => services.Clients.Find(retainer.ClientName);
+
+    public void OpenClient(Retainer retainer)
+    {
+        if (ClientOf(retainer) is { } client)
+            services.Go.Client(client);
+    }
+
     public void Stop(Retainer retainer)
     {
         services.Store.DeleteRetainer(retainer.Id);
@@ -103,8 +89,6 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     public void Refresh()
     {
-        if (IsRenewals)
-            renewals?.Refresh();
         var retainers = services.Store.ListRetainers();
         var runs = services.Store.DraftsMade();
         var drafted = runs.Keys.ToHashSet();
@@ -114,7 +98,7 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
         var running = retainers.Count(r => !r.Paused);
         Summary = retainers.Count == 0
             ? "Set up a client who pays the same every month, and the invoice is drafted on its day for you to check and send."
-            : $"{Money.Rand(RetainerSchedule.MonthlyTotal(retainers, Today))} a month from {running} running retainer{(running == 1 ? "" : "s")}. Invoices are drafted on their day and wait under Invoices.";
+            : $"{Money.Show(RetainerSchedule.MonthlyTotal(retainers, Today))} a month from {running} running retainer{(running == 1 ? "" : "s")}. Invoices are drafted on their day and wait under Invoices.";
         OnPropertyChanged(nameof(IsEmpty));
     }
 }
@@ -123,7 +107,7 @@ public partial class RetainerRowViewModel(Retainer retainer, DateOnly? next, Ret
 {
     public string Client => retainer.ClientName;
     public string Title => retainer.Title;
-    public string Amount => Money.Rand(retainer.MonthlyAmount);
+    public string Amount => Money.Show(retainer.MonthlyAmount);
     public bool IsPaused => retainer.Paused;
     public string Schedule => retainer.Paused
         ? "Paused"
@@ -137,6 +121,12 @@ public partial class RetainerRowViewModel(Retainer retainer, DateOnly? next, Ret
 
     [RelayCommand]
     private void TogglePause() => owner.SetPaused(retainer, !retainer.Paused);
+
+    /// <summary>Open the client on its menu; shown only when the retainer's client is one of the clients.</summary>
+    public bool HasClient { get; } = owner.ClientOf(retainer) is not null;
+
+    [RelayCommand]
+    private void OpenClient() => owner.OpenClient(retainer);
 
     [RelayCommand]
     private void Stop() => owner.Stop(retainer);
@@ -240,7 +230,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         if (StartChoices is null)
             return;
         var retainer = Build();
-        Total = $"{Money.Rand(retainer.MonthlyAmount)} a month";
+        Total = $"{Money.Show(retainer.MonthlyAmount)} a month";
         var next = RetainerSchedule.NextDate(retainer, draftsMade, Today);
         Preview = next is { } date && RetainerSchedule.Check(retainer).Count == 0
             ? $"Next draft dated {date:d MMM yyyy}, reference \"{RetainerSchedule.InvoiceFor(retainer, date, documentSettings).Reference}\"."

@@ -59,4 +59,31 @@ public sealed class SettingsSectionsTests
         Assert.Null(settings.MailBrand.BrandLogo);
         settings.Dispose();
     });
+
+    [Fact]
+    public void The_side_menu_lists_the_sections_in_their_order()
+    {
+        Assert.Equal(
+        [
+            "Your organisation", "People and companies", "Mail", "Email wording", "Quotes and invoices", "Shops", "Diaries and hours", "Files", "Notes",
+            "Screenshots and screen tools", "Reminders and sweeps", "Shortcuts", "Look and feel", "Colours", "Xero", "ClickUp", "Claude and ChatGPT",
+            "Account and sync", "Backups", "Demo data", "If something goes wrong",
+        ], SettingsViewModel.Sections.Select(s => s.Title));
+        Assert.Equal(SettingsViewModel.Sections.Count, SettingsViewModel.Sections.Select(s => s.Key).Distinct().Count());
+    }
+
+    [Fact]
+    public Task Account_and_sync_can_be_opened_by_its_key() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var settings = new SettingsViewModel(app.Services);
+
+        settings.Open("account");
+
+        Assert.True(settings.ShowAccount);
+        Assert.Equal("Account and sync", settings.Current.Title);
+        settings.Open("no such section");
+        Assert.Equal("organisation", settings.Current.Key);
+        settings.Dispose();
+    });
 }

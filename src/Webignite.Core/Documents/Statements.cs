@@ -45,7 +45,7 @@ public static class Statements
                 parts.Add(reference);
             var late = line.Due is { } due && due < today ? $", {Days(today.DayNumber - due.DayNumber)} overdue"
                 : line.Due is { } d ? $", due {d.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : "";
-            text.Add($"- {string.Join(", ", parts)}: {Money.Rand(line.AmountDue)}{late}");
+            text.Add($"- {string.Join(", ", parts)}: {Money.Show(line.AmountDue)}{late}");
         }
         return string.Join("\n", text);
     }

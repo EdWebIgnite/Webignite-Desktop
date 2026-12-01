@@ -7,7 +7,8 @@
              xmlns:sys="using:System"
              x:Class="Webignite.Desktop.Views.DocumentEditorView"
              x:DataType="vm:DocumentEditorViewModel"
-             x:Name="Root">
+             x:Name="Root"
+             ClipToBounds="False">
   <StackPanel Spacing="18">
     <DockPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
@@ -38,6 +39,14 @@
       </StackPanel>
     </DockPanel>
 
+    <!-- Which company it is from: its currency, VAT, numbering, Xero organisation, branding and mailbox follow. -->
+    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasCompanies}" IsEnabled="{Binding CanType}">
+      <TextBlock Classes="label" Text="From" VerticalAlignment="Center" Margin="0" />
+      <c:CategoryDot Colour="{Binding CompanyColour}" Size="10" VerticalAlignment="Center" />
+      <ComboBox ItemsSource="{Binding CompanyChoices}" SelectedItem="{Binding Company}" MinWidth="220" DisplayMemberBinding="{Binding Label}" />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding CompanyNote}" VerticalAlignment="Center" />
+    </StackPanel>
+
     <!-- Customer and dates -->
     <Border Classes="card" IsEnabled="{Binding CanType}">
       <Grid ColumnDefinitions="2*,16,*,16,*,16,*,16,*" RowDefinitions="Auto,Auto">
@@ -49,6 +58,8 @@
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding CustomerHint}" VerticalAlignment="Center" />
             <Button Classes="link" Padding="0" FontSize="{DynamicResource Text12}" Content="Save as a client" Command="{Binding SaveAsClientCommand}"
                     IsVisible="{Binding CanSaveAsClient}" />
+            <Button Classes="link" Padding="0" FontSize="{DynamicResource Text12}" Content="Open the client" Command="{Binding OpenClientCommand}"
+                    IsVisible="{Binding IsKnownClient}" />
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column="2">
@@ -101,7 +112,8 @@
                     PlaceholderText="Add from price list" IsVisible="{Binding HasPriceList}" />
           <Button Classes="link" Content="Save these lines to the price list" Command="{Binding StartSavePackageCommand}"
                   IsVisible="{Binding !SavingPackage}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding SavingPackage}">
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding SavingPackage}"
+                      c:FormKeys.Enter="{Binding SavePackageCommand}" c:FormKeys.Escape="{Binding CancelSavePackageCommand}">
             <TextBox Text="{Binding PackageName}" Width="220" PlaceholderText="Name, e.g. Website, 6 pages" />
             <Button Classes="primary" Content="Save" Command="{Binding SavePackageCommand}" />
             <Button Classes="link" Content="Cancel" Command="{Binding CancelSavePackageCommand}" />
@@ -160,7 +172,7 @@
                     IsVisible="{Binding OfferNewContact}" IsEnabled="{Binding !XeroBusy}" />
           </StackPanel>
         </Border>
-        <Border Classes="pending" IsVisible="{Binding ConfirmingApprove}">
+        <Border Classes="pending" IsVisible="{Binding ConfirmingApprove}" c:FormKeys.Escape="{Binding CancelApproveCommand}">
           <StackPanel Spacing="8">
             <TextBlock FontWeight="SemiBold" Text="Approve it in Xero?" />
             <TextBlock TextWrapping="Wrap" Text="{Binding ApproveQuestion}" />
@@ -170,24 +182,15 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <Border Classes="pending" IsVisible="{Binding ConfirmingVoid}">
-          <StackPanel Spacing="8">
-            <TextBlock FontWeight="SemiBold" Text="{Binding VoidLabel}" />
-            <TextBlock TextWrapping="Wrap" Text="{Binding VoidQuestion}" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="quiet" Content="{Binding VoidLabel}" Command="{Binding ConfirmVoidCommand}" />
-              <Button Classes="quiet" Content="Keep it" Command="{Binding CancelVoidCommand}" />
-            </StackPanel>
-          </StackPanel>
-        </Border>
-        <Border Classes="pending" IsVisible="{Binding RecordingPayment}">
+        <Border Classes="pending" IsVisible="{Binding RecordingPayment}"
+                c:FormKeys.Enter="{Binding RecordPaymentCommand}" c:FormKeys.Escape="{Binding CancelPaymentCommand}">
           <StackPanel Spacing="8">
             <TextBlock FontWeight="SemiBold" Text="{Binding PaymentTitle}" />
             <TextBlock TextWrapping="Wrap" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding PaymentHint}" />
             <Grid ColumnDefinitions="140,12,170,12,*">
-              <TextBox Text="{Binding PaymentAmountText}" PlaceholderText="Amount (R)" />
+              <TextBox Text="{Binding PaymentAmountText}" PlaceholderText="Amount" />
               <c:DateBox Grid.Column="2" SelectedDate="{Binding PaymentDay}" Latest="{x:Static sys:DateTime.Today}" HorizontalAlignment="Stretch" />
-              <TextBox Grid.Column="4" Text="{Binding PaymentNote}" PlaceholderText="Note, e.g. EFT or PayFast" IsVisible="{Binding IsIssued}" />
+              <TextBox Grid.Column="4" Text="{Binding PaymentNote}" PlaceholderText="Note, e.g. Bank transfer" IsVisible="{Binding IsIssued}" />
               <ComboBox Grid.Column="4" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding PaymentAccount}" IsVisible="{Binding !IsIssued}"
                         PlaceholderText="Bank account it went into" HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
@@ -203,12 +206,13 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <Border Classes="pending" IsVisible="{Binding Crediting}">
+        <Border Classes="pending" IsVisible="{Binding Crediting}"
+                c:FormKeys.Enter="{Binding DraftCreditCommand}" c:FormKeys.Escape="{Binding CancelCreditCommand}">
           <StackPanel Spacing="8">
             <TextBlock FontWeight="SemiBold" Text="{Binding CreditTitle}" />
             <TextBlock TextWrapping="Wrap" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding CreditHint}" />
             <Grid ColumnDefinitions="140,12,*">
-              <TextBox Text="{Binding CreditAmountText}" PlaceholderText="Amount (R)" />
+              <TextBox Text="{Binding CreditAmountText}" PlaceholderText="Amount" />
               <TextBox Grid.Column="2" Text="{Binding CreditReason}" PlaceholderText="Reason, e.g. Hosting cancelled for December" />
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -224,10 +228,15 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <ItemsControl ItemsSource="{Binding CreditNotesText}" IsVisible="{Binding HasCreditNotes}">
+        <ItemsControl ItemsSource="{Binding CreditNoteRows}" IsVisible="{Binding HasCreditNotes}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding}" Margin="0,2" />
+            <DataTemplate x:DataType="vm:DocumentEditorViewModel+CreditNoteRow">
+              <Panel Margin="0,2">
+                <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenCommand}" IsVisible="{Binding InXero}" ToolTip.Tip="Open the credit note in Xero">
+                  <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Text}" />
+                </Button>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Text}" IsVisible="{Binding NotInXero}" />
+              </Panel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -268,15 +277,19 @@
           </DockPanel>
           <DockPanel IsEnabled="{Binding CanType}">
             <TextBlock Classes="muted" Text="Discount" VerticalAlignment="Center" />
-            <TextBox Text="{Binding DiscountText}" PlaceholderText="10% or R" Width="110" HorizontalAlignment="Right" HorizontalContentAlignment="Right"
-                     ToolTip.Tip="A discount on the whole quote or invoice: type 10% or an amount in Rand. It shows as a discount line before the total." />
+            <TextBox Text="{Binding DiscountText}" PlaceholderText="10% or 50" Width="110" HorizontalAlignment="Right" HorizontalContentAlignment="Right"
+                     ToolTip.Tip="A discount on the whole quote or invoice: type 10% or an amount. It shows as a discount line before the total." />
           </DockPanel>
           <TextBlock Classes="amount muted" Text="{Binding DiscountShown}" IsVisible="{Binding HasDiscount}" HorizontalAlignment="Right" Margin="0,-6,0,0"
                      ToolTip.Tip="{Binding DiscountLabel}" />
+          <DockPanel IsVisible="{Binding HasVat}">
+            <TextBlock Classes="muted" Text="{Binding VatLabel}" />
+            <TextBlock Classes="amount" Text="{Binding Vat}" />
+          </DockPanel>
           <Border Height="1" Background="{DynamicResource Line}" />
           <DockPanel>
             <TextBlock FontWeight="SemiBold" Text="Total" />
-            <TextBlock Classes="amount" FontSize="20" FontWeight="SemiBold" Text="{Binding Total}" />
+            <TextBlock Classes="amount" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" Text="{Binding Total}" />
           </DockPanel>
           <!-- Made final here (Settings, Quotes and invoices): numbered and mailed with Webignite's own PDF. -->
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,6,0,0"
@@ -311,7 +324,7 @@
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding EmailedText}" IsVisible="{Binding HasEmailedText}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="See as PDF" Command="{Binding SeePdfCommand}"
-                  ToolTip.Tip="Webignite's own PDF of this, with your logo, banking details and PayFast link. Nothing is sent." />
+                  ToolTip.Tip="Webignite's own PDF of this, with your logo and banking details. Nothing is sent." />
           <Grid ColumnDefinitions="*,8,*" IsVisible="{Binding CanDecideQuote}">
             <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Content="Client accepted" Command="{Binding AcceptQuoteCommand}"
@@ -327,7 +340,9 @@
                   Content="{Binding CreditStartText}" Command="{Binding StartCreditCommand}" IsVisible="{Binding CanCredit}"
                   ToolTip.Tip="A credit note against this invoice, taking its amount off what is owed." />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                  Content="{Binding VoidLabel}" Command="{Binding StartVoidCommand}" IsVisible="{Binding CanVoid}" />
+                  Content="{Binding VoidLabel}" IsVisible="{Binding CanVoid}" Name="VoidButton"
+                  c:ConfirmFlyout.Question="{Binding VoidQuestion}" c:ConfirmFlyout.Yes="{Binding VoidYes}"
+                  c:ConfirmFlyout.Command="{Binding ConfirmVoidCommand}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}"
                   ToolTip.Tip="It has not gone to Xero, so it is only deleted here. A note lets you put it back." />

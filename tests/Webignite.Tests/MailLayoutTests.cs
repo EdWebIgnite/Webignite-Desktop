@@ -30,7 +30,7 @@ public sealed class MailLayoutTests
         var layout = DocumentMailLayout.Build(Invoice(), Brand, "accounts@example.co.za");
         Assert.Contains("cid:" + DocumentMailLayout.LogoId, layout.Html, StringComparison.Ordinal);
         Assert.Contains("DUE 17 NOVEMBER 2026", layout.Html, StringComparison.Ordinal);
-        Assert.Contains(Money.Rand(2075m), System.Net.WebUtility.HtmlDecode(layout.Html), StringComparison.Ordinal);
+        Assert.Contains(Money.Show(2075m), System.Net.WebUtility.HtmlDecode(layout.Html), StringComparison.Ordinal);
         Assert.Contains("href=\"https://in.xero.com/abc\"", layout.Html, StringComparison.Ordinal);
         Assert.Contains("View and pay online", layout.Html, StringComparison.Ordinal);
         Assert.Contains("Account number: 000000", layout.Html, StringComparison.Ordinal);

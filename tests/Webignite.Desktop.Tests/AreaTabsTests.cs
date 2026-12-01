@@ -4,22 +4,23 @@ using Webignite.Desktop.ViewModels;
 namespace Webignite.Desktop.Tests;
 
 /// <summary>
-/// The app in five areas: tabs across the top, a page of tiles for Business, Computer and Tools, and the sidebar as
-/// the shortlist of what is pinned.
+/// The app in five areas: tabs across the top, a page of tiles for Business, Computer and Tools, and the menus as
+/// the shortlist of what is pinned, grouped by the tabs.
 /// </summary>
 public sealed class AreaTabsTests
 {
-    private static List<Page> OnSidebar(MainViewModel main) => [.. main.Sidebar.OnMenus().OfType<Module>().Where(m => !m.InPlanner).Select(m => m.Key)];
+    private static List<Page> OnMenus(MainViewModel main) => [.. main.Sidebar.OnMenus().OfType<Module>().Where(m => !m.InPlanner).Select(m => m.Key)];
 
     [Fact]
-    public Task There_are_five_tabs_and_the_sidebar_is_a_shortlist() => Ui.Run(() =>
+    public Task There_are_five_tabs_and_the_menus_are_a_shortlist_in_the_tabs_order() => Ui.Run(() =>
     {
         using var app = new TestApp();
-        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Menu = MenuKind.Sidebar };
         var main = new MainViewModel(app.Services);
 
-        Assert.Equal(["Mail", "Business", "Planner", "Computer", "Tools"], main.AreaTabs.Select(t => t.Title));
-        Assert.Equal([Page.Overview, Page.Mail, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnSidebar(main));
+        Assert.Equal(["Mail", "Planner", "Accounts", "Computer", "Tools"], main.AreaTabs.Select(t => t.Title));
+        Assert.Equal([Page.Mail, Page.Overview, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnMenus(main));
+        // Tools has nothing on the menus to start with (its tools are pinned from its page), so its heading waits too.
+        Assert.Equal(["mail", "planner", "accounts", "computer", "end"], main.Sidebar.OnMenus().OfType<NavGroup>().Select(g => g.Key));
         Assert.Contains(main.Sidebar.OnMenus(), item => item is SectionLink);
         Assert.Empty(main.Sidebar.OnMenus().OfType<ToolLink>());
     });
@@ -36,13 +37,11 @@ public sealed class AreaTabsTests
 
         main.AreaTabs.Single(t => t.Area == AppArea.Planner).PickCommand.Execute(null);
         Assert.Equal(Page.Home, main.Selected.Key);
-        Assert.True(main.Sidebar.IsPlanner);
         main.Selected = main[Page.Calendar];
         Assert.Equal(AppArea.Planner, main.AreaTabs.Single(t => t.IsOn).Area);
 
         main.Selected = main[Page.Invoices];
         Assert.Equal(AppArea.Business, main.AreaTabs.Single(t => t.IsOn).Area);
-        Assert.False(main.Sidebar.IsPlanner);
 
         main.Selected = main[Page.Settings];
         Assert.DoesNotContain(main.AreaTabs, t => t.IsOn);
@@ -93,7 +92,7 @@ public sealed class AreaTabsTests
     {
         using var app = new TestApp();
         var main = new MainViewModel(app.Services);
-        Assert.DoesNotContain(Page.MyPages, OnSidebar(main));
+        Assert.DoesNotContain(Page.MyPages, OnMenus(main));
 
         main.Selected = main[Page.MyPages];
         var pages = (MyPagesViewModel)main.Current.Page;
@@ -101,7 +100,7 @@ public sealed class AreaTabsTests
         pages.EditName = "Monday";
         pages.Keep();
 
-        Assert.Contains(Page.MyPages, OnSidebar(main));
+        Assert.Contains(Page.MyPages, OnMenus(main));
         Assert.Contains(main.Sidebar.Items.OfType<MyPageLink>(), link => link.Title == "Monday");
     });
 
@@ -112,7 +111,7 @@ public sealed class AreaTabsTests
         app.Services.Settings.MyPages = [new MyPage { Id = "p1", Name = "Monday" }];
         var main = new MainViewModel(app.Services);
 
-        Assert.Contains(Page.MyPages, OnSidebar(main));
+        Assert.Contains(Page.MyPages, OnMenus(main));
         Assert.Contains(main.Sidebar.Items.OfType<MyPageLink>(), link => link.Title == "Monday");
     });
 
@@ -121,25 +120,26 @@ public sealed class AreaTabsTests
     {
         using var app = new TestApp();
         Assert.Equal(MenuKind.Dock, app.Services.Settings.Appearance.Menu);
+        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Places = MenuPlaces.Both };
         var main = new MainViewModel(app.Services);
 
         Assert.Equal(DockPages.Usual, main.MenuPart.Dock.Select(e => e.PageKey));
-        Assert.Equal([Page.Overview, Page.Mail, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnSidebar(main));
+        Assert.Equal([Page.Mail, Page.Overview, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnMenus(main));
     });
 
     [Fact]
     public Task Someone_who_uses_the_dock_keeps_what_is_on_it() => Ui.Run(() =>
     {
         using var app = new TestApp();
-        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Menu = MenuKind.Dock, Dock = ["Overview", "Studio", DockKeys.Tool("Calculator")] };
+        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Menu = MenuKind.Dock, Dock = ["Overview", "Contacts", DockKeys.Tool("Calculator")] };
         var main = new MainViewModel(app.Services);
 
-        Assert.Contains(Page.Studio, OnSidebar(main));
+        Assert.Contains(Page.Contacts, OnMenus(main));
         Assert.Equal(ToolKind.Calculator, main.Sidebar.OnMenus().OfType<ToolLink>().Single().Kind);
-        Assert.DoesNotContain(Page.Contacts, OnSidebar(main));
+        Assert.DoesNotContain(Page.Time, OnMenus(main));
 
         main.Selected = main[Page.Business];
-        Assert.Equal("3 of these are pinned to the menu.", ((AreaViewModel)main.Current.Page).Summary);
+        Assert.Equal("1 of these is pinned to the menu.", ((AreaViewModel)main.Current.Page).Summary); // Overview is under Planner, Contacts under Mail
     });
 
     [Fact]
@@ -160,11 +160,57 @@ public sealed class AreaTabsTests
     public Task A_PC_that_had_the_Menu_button_opens_with_the_dock() => Ui.Run(() =>
     {
         using var app = new TestApp();
-        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Menu = MenuKind.Button };
+        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Menu = MenuKind.Button, Places = MenuPlaces.Both };
 
         Assert.Equal(MenuKind.Dock, app.Services.Settings.Appearance.Menu);
         var main = new MainViewModel(app.Services);
         Assert.True(main.MenuPart.IsDockMenu);
-        Assert.True(main.MenuPart.HasMenuBar);
+    });
+
+    [Fact]
+    public Task Contacts_is_on_the_Mail_tab_only_and_keeps_the_ribbon_there() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var main = new MainViewModel(app.Services);
+
+        Assert.Contains(main.DrawerPart.For(AppArea.Mail), item => item.Page == Page.Contacts);
+        Assert.DoesNotContain(main.DrawerPart.For(AppArea.Business), item => item.Page == Page.Contacts);
+        main.Selected = main[Page.Mail];
+        main.Selected = main[Page.Contacts];
+        Assert.Equal(AppArea.Mail, main.DrawerPart.RibbonArea);
+        Assert.Equal(AppArea.Mail, main.AreaTabs.Single(t => t.IsOn).Area);
+    });
+
+    [Fact]
+    public Task The_menu_behind_More_has_a_column_for_each_tab_with_what_its_ribbon_has() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Places = MenuPlaces.Both };
+        var main = new MainViewModel(app.Services);
+        foreach (var entry in ToolCatalogue.All)
+            main.Sidebar.ShowOnMenus(entry.MenuKey, true);
+
+        main.MenuPart.ToggleMenuCommand.Execute(null);
+
+        var columns = main.MenuPart.MenuColumns;
+        Assert.Equal(["Mail", "Planner", "Accounts", "Computer", "Tools", "Webignite"], columns.Select(c => c.Title));
+        foreach (var area in ToolCatalogue.TabOrder)
+        {
+            var column = columns.Single(c => c.Title == ToolCatalogue.AreaTitle(area));
+            var ribbon = main.DrawerPart.For(area).Where(i => i.Title != "Templates").Select(i => i.Title).ToList();
+            var listed = column.Entries.Where(e => !e.IsLink).Select(e => e.Title).ToList();
+            // Accounts has one entry on the menus (Clients and billing); its ribbon shows that entry's five tabs.
+            if (area == AppArea.Business)
+                Assert.Equal(["Clients and billing"], listed);
+            else if (area == AppArea.Planner)
+            {
+                // Time is tucked away: under More, but off the ribbon.
+                Assert.Contains("Time", listed);
+                Assert.Equal(ribbon, listed.Where(t => t != "Time"));
+            }
+            else
+                Assert.Equal(ribbon, listed);
+        }
+        Assert.Contains(columns.Single(c => c.Title == "Planner").Entries, e => e.Item is ProjectLink { Kind: ProjectLinkKind.Templates });
     });
 }

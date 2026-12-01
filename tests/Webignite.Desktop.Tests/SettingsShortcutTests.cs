@@ -18,11 +18,11 @@ public sealed class SettingsShortcutTests
         };
         var settings = new SettingsViewModel(app.Services);
 
-        settings.SetShortcut(GlobalShortcut.Ruler, "Ctrl+Alt+P");
+        settings.SetShortcut(GlobalShortcut.ColourPicker, "Ctrl+Alt+P");
 
-        Assert.Equal("Ctrl+Alt+P", app.Services.Settings.Screenshots.RulerShortcut);
-        Assert.Equal("Ctrl+Alt+P", settings.RulerShortcut);
-        Assert.Equal([GlobalShortcut.Ruler], asked);
+        Assert.Equal("Ctrl+Alt+P", app.Services.Settings.Screenshots.ColourShortcut);
+        Assert.Equal("Ctrl+Alt+P", settings.ColourShortcut);
+        Assert.Equal([GlobalShortcut.ColourPicker], asked);
         Assert.False(settings.ShortcutProblem);
         Assert.Contains("Ctrl+Alt+P", settings.ShortcutMessage, StringComparison.Ordinal);
         // The others are where they were.
@@ -36,11 +36,11 @@ public sealed class SettingsShortcutTests
         using var app = new TestApp();
         var settings = new SettingsViewModel(app.Services);
 
-        settings.SetShortcut(GlobalShortcut.Ruler, ScreenshotSettings.DefaultShortcut);
+        settings.SetShortcut(GlobalShortcut.ColourPicker, ScreenshotSettings.DefaultShortcut);
 
         Assert.True(settings.ShortcutProblem);
-        Assert.Equal("That's the screenshot shortcut already. Pick other keys for the screen ruler.", settings.ShortcutMessage);
-        Assert.Equal(ScreenshotSettings.DefaultRulerShortcut, app.Services.Settings.Screenshots.RulerShortcut);
+        Assert.Equal("That's the screenshot shortcut already. Pick other keys for the colour picker.", settings.ShortcutMessage);
+        Assert.Equal(ScreenshotSettings.DefaultColourShortcut, app.Services.Settings.Screenshots.ColourShortcut);
 
         // The quick note's keys are kept with the notes, and still can't be taken.
         settings.SetShortcut(GlobalShortcut.Screenshot, Webignite.Core.Notes.NoteSettings.DefaultShortcut);
@@ -120,7 +120,6 @@ public sealed class SettingsShortcutTests
         GlobalShortcut.Recording => settings.RecordShortcut,
         GlobalShortcut.QuickNote => settings.QuickNoteShortcut,
         GlobalShortcut.ColourPicker => settings.ColourShortcut,
-        GlobalShortcut.Ruler => settings.RulerShortcut,
         GlobalShortcut.Snippets => settings.SnippetShortcut,
         GlobalShortcut.ScreenText => settings.TextShortcut,
         _ => throw new ArgumentOutOfRangeException(nameof(which), which, null),

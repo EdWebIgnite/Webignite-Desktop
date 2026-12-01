@@ -24,7 +24,7 @@ public static class ClientFacts
         Add("Website", client.Website);
         Add("Address", client.Address);
         if (client.HourlyRate is { } rate)
-            Add("Hourly rate", Money.Rand(rate));
+            Add("Hourly rate", Money.Show(rate));
         if (client.Direct)
             Add("Works with us", "Directly, not through another studio");
         return facts;

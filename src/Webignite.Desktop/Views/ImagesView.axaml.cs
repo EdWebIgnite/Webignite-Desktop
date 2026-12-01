@@ -10,7 +10,7 @@ using Webignite.Desktop.Files;
 
 namespace Webignite.Desktop.Views;
 
-/// <summary>Website images: choose or drop photos, and smaller copies go in a web folder beside them.</summary>
+/// <summary>Smaller pictures: choose or drop photos, and smaller copies go in a web folder beside them.</summary>
 public partial class ImagesView : UserControl
 {
     public ImagesView()

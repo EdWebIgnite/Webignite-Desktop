@@ -39,7 +39,7 @@ public static class Ledger
     {
         var full = months.Take(months.Count - 1).Where(m => m.Received > 0 || m.Expenses > 0).ToList();
         return full.Count == 0 ? ""
-            : $"On average {Webignite.Core.Documents.Money.Rand(full.Average(m => m.Received))} a month came in over the last {Wording.Count(full.Count, "full month")}.";
+            : $"On average {Webignite.Core.Documents.Money.Show(full.Average(m => m.Received))} a month came in over the last {Wording.Count(full.Count, "full month")}.";
     }
 
     public static decimal Sum(IEnumerable<MoneyEntry> entries, EntryKind kind) =>

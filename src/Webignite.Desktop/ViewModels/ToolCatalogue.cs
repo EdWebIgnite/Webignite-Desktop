@@ -1,6 +1,10 @@
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The areas of the app, as the tabs across the top of the window.</summary>
+/// <summary>
+/// The areas of the app, a tab each across the top. Business is shown as Accounts; the names here are the ones
+/// saved, so they stay. The tabs' order is <see cref="ToolCatalogue.TabOrder"/>.
+/// </summary>
 public enum AppArea
 {
     Mail,
@@ -35,20 +39,20 @@ public static class ToolCatalogue
     private const string Clients = "Clients";
     private const string Kept = "Files and notes";
     private const string Small = "Small tools";
-    private const string Sites = "Websites";
+    private const string Sites = "Web pages";
     private const string Brand = "Pictures and brand";
 
     public static IReadOnlyList<AppEntry> All { get; } =
     [
         new("Mail", "Mail", AppArea.Mail, "Mail", "Every mailbox in one place.", Page: Page.Mail, Starts: true),
 
-        new("Overview", "Overview", AppArea.Business, Day, "What needs you today: money in, what's owed and what's late.", Page: Page.Overview, Starts: true),
+        new("Overview", "Overview", AppArea.Planner, Day, "What needs you today: diary problems, receipts to get in and decisions waiting.", Page: Page.Overview, Starts: true),
         new("Planner", "Planner", AppArea.Planner, "Planner", "Projects, tasks, your calendar, diary and time.", Section: "planner", Starts: true),
-        new("All my pages", "Tiles", AppArea.Business, Day, "Pages you put together yourself from widgets.", Page: Page.MyPages),
-        new("Contacts", "Contacts", AppArea.Business, Clients, "The people you deal with, linked to their clients.", Page: Page.Contacts),
+        new("My pages", "Tiles", AppArea.Planner, Day, "Pages you put together yourself from widgets.", Page: Page.MyPages),
+        // A PA's contacts go with mail: they are on the Mail tab, beside Mail.
+        new("Contacts", "Contacts", AppArea.Mail, "Mail", "The people you deal with, linked to their clients.", Page: Page.Contacts),
         new("Clients and billing", "Clients", AppArea.Business, Clients, "Clients, their quotes and invoices, money and what recurs, on tabs.",
             Page: Page.Billing, Starts: true),
-        new("Studio", "Studio", AppArea.Business, Clients, "How the work links up, from first quote to paid.", Page: Page.Studio),
 
         new("Files", "Folder", AppArea.Computer, Kept, "Your folders and client files, with tags and quick look.", Page: Page.Files, Starts: true),
         new("Notes", "Notes", AppArea.Computer, Kept, "Notebooks, checklists and notes about clients and projects.", Page: Page.Notes, Starts: true),
@@ -59,35 +63,43 @@ public static class ToolCatalogue
         new("Password generator", "Key", AppArea.Computer, Small, "Word or random passwords, made on this PC and never saved.", ToolKind.Passwords),
         new("Text snippets", "Snippets", AppArea.Computer, Small, "Bits of text you type often, ready to paste.", ToolKind.Snippets),
         new("Text from the screen", "ScreenText", AppArea.Computer, Small, "Copy the words out of a picture or any part of the screen.", ToolKind.ScreenText),
-        new("Screen ruler", "Ruler", AppArea.Computer, Small, "Measure anything on screen in pixels.", ToolKind.Ruler),
+        new("Mark-up", "Markup", AppArea.Computer, Small, "Draw and write on a screenshot to show someone what you mean.", Page: Page.Markup),
 
-        new("Site check", "SiteCheck", AppArea.Tools, Sites, "Check that client websites are up and their certificates are in date.", Page: Page.SiteCheck),
-        new("Site crawler", "Crawler", AppArea.Tools, Sites, "Go through a whole site for broken links and missing titles.", Page: Page.Crawler),
-        new("Mark-up", "Markup", AppArea.Tools, Sites, "Draw and write on a screenshot to show a client what you mean.", Page: Page.Markup),
         new("Browser and phone preview", "Browser", AppArea.Tools, Sites, "See a page at phone, tablet and desktop sizes.", ToolKind.Browser),
         new("Page to PDF or picture", "PageCapture", AppArea.Tools, Sites, "Save a whole web page as a PDF or a picture.", ToolKind.PageCapture),
-        new("DNS records", "Dns", AppArea.Tools, Sites, "Look up where a domain points and who handles its mail.", ToolKind.Dns),
-        new("Web helpers", "Code", AppArea.Tools, Sites, "Placeholder pictures, px to rem and other small helpers.", ToolKind.WebHelpers),
         new("QR code", "Qr", AppArea.Tools, Sites, "A QR code for a link, a Wi-Fi network or a phone number.", ToolKind.Qr),
-        new("Website images", "Picture", AppArea.Tools, Brand, "Shrink and convert pictures so pages load fast.", ToolKind.Images),
+        new("Smaller pictures", "Picture", AppArea.Tools, Brand, "Make smaller copies of pictures, or change their format.", ToolKind.Images),
         new("Logos and brand sheet", "Logos", AppArea.Tools, Brand, "A logo pack, favicons and a brand sheet from one file.", ToolKind.Logos),
         new("Social images", "Social", AppArea.Tools, Brand, "Pictures cut to the right size for each social network.", ToolKind.Social),
         new("Colours", "Palette", AppArea.Tools, Brand, "Pick a colour from the screen and get its codes, shades and what goes with it.", ToolKind.Colours),
     ];
 
+    /// <summary>The tabs across the top, in order: Mail, Planner, Accounts, Computer, Tools.</summary>
+    public static readonly IReadOnlyList<AppArea> TabOrder = [AppArea.Mail, AppArea.Planner, AppArea.Business, AppArea.Computer, AppArea.Tools];
+
     public static string AreaTitle(AppArea area) => area switch
     {
         AppArea.Mail => "Mail",
-        AppArea.Business => "Business",
+        AppArea.Business => "Accounts",
         AppArea.Planner => "Planner",
         AppArea.Computer => "Computer",
         _ => "Tools",
     };
 
+    /// <summary>The palette brush an area's icons are drawn in: "AreaMail", "AreaPlanner", "AreaAccounts", "AreaComputer", "AreaTools".</summary>
+    public static string AreaTint(AppArea area) => area switch
+    {
+        AppArea.Mail => "AreaMail",
+        AppArea.Planner => "AreaPlanner",
+        AppArea.Business => "AreaAccounts",
+        AppArea.Computer => "AreaComputer",
+        _ => "AreaTools",
+    };
+
     public static string AreaIcon(AppArea area) => area switch
     {
         AppArea.Mail => "Mail",
-        AppArea.Business => "Overview",
+        AppArea.Business => "Money",
         AppArea.Planner => "Planner",
         AppArea.Computer => "Folder",
         _ => "Tools",

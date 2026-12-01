@@ -55,8 +55,9 @@ public class PlannerHomeWidgetsTests
             Task("Logo", "a", who: "jaco", isDone: true),
         };
         Assert.Equal(["Sign-off", "Launch"], PlannerHome.Milestones([site, seo, done], tasks, 5).Select(t => t.Title));
-        Assert.Equal((2, 1), PlannerHome.Load([site, seo, done], tasks, "me", today));
-        Assert.Equal((0, 0), PlannerHome.Load([site, seo, done], tasks, "jaco", today));
+        // The two milestones nobody was given are mine too, but never my partner's.
+        Assert.Equal((4, 1), PlannerHome.Load([site, seo, done], tasks, "me", today));
+        Assert.Equal((0, 0), PlannerHome.Load([site, seo, done], tasks, "jaco", today, isMe: false));
     }
 
     [Fact]

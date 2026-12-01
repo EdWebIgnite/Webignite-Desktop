@@ -12,13 +12,30 @@ public enum Page
     Clients, Contacts, Files, Retainers, Renewals,
     Quotes, Invoices, Money, Reports,
     Home, Projects, Notes, Calendar, Planner, Time, MyPages,
-    SiteCheck, Crawler, Markup, Pdf,
+    Markup, Pdf,
     Business, Computer, Tools,
     Billing,
     Settings,
     Inbox,
     Diary,
-    Studio,
+    Trips,
+    Family,
+    Lists,
+    Briefs,
+    FindTime,
+}
+
+/// <summary>
+/// What Find a time opens with: the people worked for to include (by id), others by name and address, what the meeting
+/// is about and how long, and the mail it answers when it came from a request for time.
+/// </summary>
+public sealed record FindTimeStart
+{
+    public IReadOnlyList<string> PeopleIds { get; init; } = [];
+    public IReadOnlyList<MailPerson> Others { get; init; } = [];
+    public string? Title { get; init; }
+    public int? Minutes { get; init; }
+    public MailSummary? ReplyTo { get; init; }
 }
 
 /// <summary>
@@ -51,7 +68,6 @@ public sealed class Navigator
     internal Action<string?, string?>? OpenPersonAction { get; set; }
     internal Action<string>? OpenProjectTaskAction { get; set; }
     internal Action<DateOnly>? OpenDiaryAction { get; set; }
-    internal Action<string>? SiteCheckAction { get; set; }
     internal Action<string>? OpenProjectAction { get; set; }
     internal Action<string>? OpenProjectMessagesAction { get; set; }
     internal Action? MyTasksAction { get; set; }
@@ -171,10 +187,104 @@ public sealed class Navigator
     public void Person(string id) => OpenPersonAction?.Invoke(id, null);
 
     /// <summary>Opens Site check on a domain or web address and looks the domain over.</summary>
-    public void SiteCheck(string address) => SiteCheckAction?.Invoke(address);
 
     /// <summary>Opens the diary at a day.</summary>
     public void Diary(DateOnly day) => OpenDiaryAction?.Invoke(day);
+
+    internal Action<string>? OpenBriefAction { get; set; }
+
+    /// <summary>Opens Meeting briefs on a meeting's brief.</summary>
+    public void Brief(string eventId) => OpenBriefAction?.Invoke(eventId);
+
+    internal Action<FindTimeStart>? FindTimeAction { get; set; }
+
+    /// <summary>Opens Find a time with these people (and the request it answers) filled in.</summary>
+    public void FindTime(FindTimeStart start) => FindTimeAction?.Invoke(start);
+
+    internal Action<string>? OpenPersonListAction { get; set; }
+
+    /// <summary>Opens Lists on one person's list, by their id.</summary>
+    public void PersonList(string personId) => OpenPersonListAction?.Invoke(personId);
+
+    internal Action? PlayTourAction { get; set; }
+
+    /// <summary>Plays the showcase tour over the main window (demo data only).</summary>
+    public void PlayTour() => PlayTourAction?.Invoke();
+
+    internal Action<string>? OpenTripAction { get; set; }
+
+    /// <summary>Opens a trip on the Trips page.</summary>
+    public void Trip(string id) => OpenTripAction?.Invoke(id);
+
+    internal Action? OpenCardsAction { get; set; }
+
+    /// <summary>Opens Money on its Cards tab: the cards, budgets and receipts to get in.</summary>
+    public void Cards() => OpenCardsAction?.Invoke();
+
+    internal Action<string>? MailSearchAction { get; set; }
+
+    /// <summary>Opens Mail with a search typed in: a supplier's name, a client's address or domain.</summary>
+    public void MailSearch(string text) => MailSearchAction?.Invoke(text);
+
+    internal Action<Client, DocumentKind>? NewDocumentForAction { get; set; }
+
+    /// <summary>Opens a client's page with a new quote or invoice for them started, a draft until it is sent.</summary>
+    public void NewDocumentFor(Client client, DocumentKind kind) => NewDocumentForAction?.Invoke(client, kind);
+
+    internal Action<string>? ReadPictureTextAction { get; set; }
+
+    /// <summary>Reads the words in a picture file and shows them in Text from the screen, copied (Windows only).</summary>
+    public void ReadPictureText(string path) => ReadPictureTextAction?.Invoke(path);
+
+    internal Action<DateOnly>? OpenMoneyMonthAction { get; set; }
+
+    /// <summary>Opens Money on a month.</summary>
+    public void MoneyMonth(DateOnly month) => OpenMoneyMonthAction?.Invoke(month);
+
+    /// <summary>
+    /// Opens what one of the sweep's finds is about: the trip, the task, the diary at that day, the cards (a budget,
+    /// a receipt, a spend on the wrong company), the invoices or Family.
+    /// </summary>
+    public void Alert(Webignite.Core.Alerts.SweepAlert alert)
+    {
+        var link = Webignite.Core.Alerts.Sweeps.Link(alert);
+        switch (alert.Kind)
+        {
+            case Webignite.Core.Alerts.AlertKind.Trip or Webignite.Core.Alerts.AlertKind.Passport when link.Id is { } trip:
+                Trip(trip);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Renewal:
+                To(Page.Renewals);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Task or Webignite.Core.Alerts.AlertKind.Waiting when link.Id is { } task:
+                ProjectTask(task);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Diary when link.Day is { } day:
+                Diary(day);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Budget or Webignite.Core.Alerts.AlertKind.WrongCompany or Webignite.Core.Alerts.AlertKind.Receipt:
+                Cards();
+                break;
+            case Webignite.Core.Alerts.AlertKind.Invoice:
+                To(Page.Invoices);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Family:
+                To(Page.Family);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Birthday when link.Id is { } person:
+                Person(person);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Trip:
+                To(Page.Trips);
+                break;
+            case Webignite.Core.Alerts.AlertKind.Diary:
+                To(Page.Calendar);
+                break;
+            default:
+                To(Page.Projects);
+                break;
+        }
+    }
 
     /// <summary>Opens a task on the Projects page, beside its project.</summary>
     public void ProjectTask(string id) => OpenProjectTaskAction?.Invoke(id);
@@ -263,7 +373,6 @@ public sealed class Navigator
         SummaryTarget.Renewals => Page.Renewals,
         SummaryTarget.Money => Page.Money,
         SummaryTarget.Clients => Page.Clients,
-        SummaryTarget.SiteCheck => Page.SiteCheck,
         _ => Page.Settings,
     };
 }

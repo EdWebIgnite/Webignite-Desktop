@@ -43,7 +43,7 @@ public partial class MainWindow
             {
                 (DataContext as MainViewModel)?.RefreshPlanning();
                 var due = todo.Due is { } day ? ", due " + Webignite.Core.Wording.Day(day, DateOnly.FromDateTime(DateTime.Today)) : "";
-                ShowNote("To-do added", $"{todo.Title}{due}. Click to see your to-dos.", () =>
+                ShowNote("Task added", $"{todo.Title}{due}. Click to see your tasks.", () =>
                 {
                     services.Go.MyTasks();
                     Activate();

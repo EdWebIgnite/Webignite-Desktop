@@ -71,8 +71,8 @@ public sealed record ProjectionMonth(DateOnly Month, decimal? Expected, decimal 
 
     /// <summary>"R 1 200.00 short", "R 800.00 to come", "R 300.00 more" or "On target". Empty with nothing expected, or ahead.</summary>
     public string GapText => Expected is not > 0 || IsFuture ? ""
-        : Gap > 0 ? (IsPast ? $"{Money.Rand(Gap)} short" : $"{Money.Rand(Gap)} to come")
-        : Gap < 0 ? $"{Money.Rand(-Gap)} more"
+        : Gap > 0 ? (IsPast ? $"{Money.Show(Gap)} short" : $"{Money.Show(Gap)} to come")
+        : Gap < 0 ? $"{Money.Show(-Gap)} more"
         : "On target";
 }
 

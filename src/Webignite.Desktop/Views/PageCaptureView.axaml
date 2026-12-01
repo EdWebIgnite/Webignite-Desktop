@@ -24,7 +24,7 @@
     <DockPanel DockPanel.Dock="Top">
       <Button DockPanel.Dock="Right" Classes="primary" Content="Open" Margin="8,0,0,0" IsDefault="True"
               Command="{Binding OpenCapturePageCommand}" />
-      <TextBox x:Name="AddressBox" Text="{Binding CaptureAddress}" PlaceholderText="karoocoffee.co.za" />
+      <TextBox x:Name="AddressBox" Text="{Binding CaptureAddress}" PlaceholderText="example.co.uk" />
     </DockPanel>
 
     <!-- What the page is, or what went wrong, with what was last saved -->

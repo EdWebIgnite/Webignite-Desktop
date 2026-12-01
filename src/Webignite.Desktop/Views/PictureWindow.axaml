@@ -27,7 +27,7 @@
                 <MenuItem Header="Flip left to right" Command="{Binding FlipAcrossCommand}" InputGesture="F" />
                 <MenuItem Header="Flip top to bottom" Command="{Binding FlipUpDownCommand}" InputGesture="Shift+F" />
                 <Separator />
-                <MenuItem Header="Shrink for a website" Command="{Binding ShrinkForWebCommand}" />
+                <MenuItem Header="Make a smaller copy" Command="{Binding ShrinkForWebCommand}" />
                 <MenuItem Header="Make a WebP copy" Command="{Binding ConvertToCommand}" CommandParameter="WebP" />
                 <MenuItem Header="Make a PNG copy" Command="{Binding ConvertToCommand}" CommandParameter="Png" />
                 <MenuItem Header="Make a JPG copy" Command="{Binding ConvertToCommand}" CommandParameter="Jpeg" />

@@ -56,7 +56,7 @@ public sealed class XeroDraftTests
     public void Duplicates_and_our_own_draft_are_found_by_customer_date_and_total()
     {
         var doc = Samples.Completed(Samples.NewInvoice());
-        var same = new XeroExisting("x1", "INV-0110", "k1", doc.Date, "ZAR", 450m, "DRAFT");
+        var same = new XeroExisting("x1", "INV-0110", "k1", doc.Date, "GBP", 450m, "DRAFT");
         Assert.NotNull(XeroRules.Duplicate(doc, "k1", [same], []));
         Assert.Null(XeroRules.Duplicate(doc, "k1", [same with { Status = "VOIDED" }], []));
         Assert.Null(XeroRules.Duplicate(doc, "k1", [same with { Total = 451m }], []));

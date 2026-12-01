@@ -66,7 +66,7 @@ public static class MailRules
         if (string.IsNullOrWhiteSpace(rule.Text))
             problems.Add(rule.Match switch
             {
-                RuleMatch.Domain => "Type the domain, e.g. fnb.co.za.",
+                RuleMatch.Domain => "Type the domain, e.g. northfieldhomes.co.uk.",
                 RuleMatch.Subject => "Type the words to look for in the subject.",
                 _ => "Type the address or part of it.",
             });

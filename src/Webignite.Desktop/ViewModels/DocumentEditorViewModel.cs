@@ -27,6 +27,9 @@ public partial class DocumentEditorViewModel : ViewModelBase
         documentSettings = services.Settings.Documents;
         Lines.CollectionChanged += (_, _) => MarkFirstLine();
         LoadFields(new Document { Kind = kind, Origin = DocumentOrigin.New, Customer = new Customer { Name = "" }, Lines = [] });
+        loading = true;
+        ShowCompany(null);
+        loading = false;
         Lines.Add(NewRow());
         Recalculate();
         changed = false;
@@ -48,6 +51,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
         Notes = doc.Notes ?? "";
         NumberText = doc.Number ?? "";
         DiscountText = DocumentDiscount.Show(doc);
+        ShowCompany(doc.CompanyId);
         LoadFields(doc);
         ShowDates(doc);
         dueFollows = false;
@@ -242,7 +246,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
             SaveState = "Add a customer or a line first.";
             return;
         }
-        var sheet = DocumentSheets.Build(current, services.Settings.MailBrand, services.Clients.Find(current.Document.Customer.Name));
+        var sheet = DocumentSheets.Build(current, services.Settings.BrandFor(CompanyIdNow), services.Clients.Find(current.Document.Customer.Name), services.CompanyOf(current.Document.CompanyId)?.VatNumber);
         try
         {
             var pdf = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
@@ -303,7 +307,8 @@ public partial class DocumentEditorViewModel : ViewModelBase
     public Document Build()
     {
         var discount = DocumentDiscount.Read(DiscountText);
-        return DocumentDefaults.Complete(new Document
+        var company = PickedCompany;
+        var doc = DocumentDefaults.Complete(new Document
         {
             Kind = Kind,
             Number = string.IsNullOrWhiteSpace(NumberText) ? null : NumberText.Trim(),
@@ -318,7 +323,10 @@ public partial class DocumentEditorViewModel : ViewModelBase
             DueOrExpiryDate = Day(DueValue) ?? stored?.Document.DueOrExpiryDate,
             Lines = Lines.Select(row => row.ToLine()).OfType<Line>().ToList(),
             Fields = TypedFields(),
-        }, documentSettings, DateOnly.FromDateTime(DateTime.Today));
+            CompanyId = stored?.Document.CompanyId,
+        }, documentSettings, DateOnly.FromDateTime(DateTime.Today), company);
+        // One brought in keeps its figures; it still says which company it is from.
+        return company is not null && doc.CompanyId != company.Id ? doc with { CompanyId = company.Id } : doc;
     }
 
     private LineRowViewModel NewRow() => new(Recalculate);
@@ -331,10 +339,12 @@ public partial class DocumentEditorViewModel : ViewModelBase
         var doc = Build();
         if (DateValue is null && doc.Date is not null)
             ShowDates(doc);
-        Subtotal = Money.Rand(doc.Subtotal ?? 0);
-        DiscountShown = doc.Discount() is > 0 and var off ? "− " + Money.Rand(off) : "";
+        Subtotal = Money.Show(doc.Subtotal ?? 0, doc.Currency);
+        DiscountShown = doc.Discount() is > 0 and var off ? "− " + Money.Show(off, doc.Currency) : "";
         DiscountLabel = DocumentDiscount.Label(doc);
-        Total = Money.Rand(doc.Total ?? 0);
+        Vat = doc.VatRate is not null || doc.TaxTotal is > 0 ? Money.Show(doc.TaxTotal ?? 0, doc.Currency) : "";
+        VatLabel = doc.VatRate is { } rate ? $"VAT {rate:0.##}%" : "VAT";
+        Total = Money.Show(doc.Total ?? 0, doc.Currency);
         DateText = doc.Date?.ToString("d MMM yyyy") ?? "";
         DueText = doc.DueOrExpiryDate?.ToString("d MMM yyyy") ?? "";
         if (!SaveState.StartsWith("Saved ", StringComparison.Ordinal))

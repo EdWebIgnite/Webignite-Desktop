@@ -45,9 +45,9 @@ public class MyWorkTests
     public void The_summary_counts_both()
     {
         Assert.Equal("Nothing on your plate right now.", MyWork.Summary(0, 0));
-        Assert.Equal("1 task given to you, across your projects.", MyWork.Summary(1, 0));
-        Assert.Equal("2 to-dos of your own.", MyWork.Summary(0, 2));
-        Assert.Equal("3 tasks given to you, and 1 to-do of your own.", MyWork.Summary(3, 1));
+        Assert.Equal("1 task to do, soonest first.", MyWork.Summary(1, 0));
+        Assert.Equal("2 tasks to do, soonest first.", MyWork.Summary(0, 2));
+        Assert.Equal("4 tasks to do, soonest first.", MyWork.Summary(3, 1));
     }
 
     [Fact]

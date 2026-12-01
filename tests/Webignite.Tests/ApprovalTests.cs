@@ -39,7 +39,7 @@ public sealed class ApprovalTests : IDisposable
         // The totals follow the new lines and the discount.
         Assert.Equal(7950m, stored.Document.Subtotal);
         Assert.Equal(7155m, stored.Document.Total);
-        Assert.Equal(Money.Rand(7155m), changed.Total);
+        Assert.Equal(Money.Show(7155m), changed.Total);
         // What was left out stays as it was, and so does who it is for.
         Assert.Equal("Website", stored.Document.Reference);
         Assert.Equal("Valid for 30 days.", stored.Document.Notes);
@@ -218,7 +218,7 @@ public sealed class ApprovalTests : IDisposable
             [new("Website hosting, November", 1, 450m), new("Content updates (hours)", 3.5m, 650m), new("Thank you!")],
             DocumentSource.ChatGpt, reference: "Website November");
 
-        Assert.Equal(Money.Rand(2725m), prepared.Total);
+        Assert.Equal(Money.Show(2725m), prepared.Total);
         Assert.Empty(prepared.StillNeeded);
         Assert.Contains("To approve", prepared.Message);
         var stored = store.Get(prepared.Id)!;
@@ -233,7 +233,7 @@ public sealed class ApprovalTests : IDisposable
 
         var listed = Assert.Single(documents.List("invoices", "karoo"));
         Assert.Equal("waiting for Eddie under To approve, not in Xero yet", listed.Status);
-        Assert.Contains("Content updates (hours): 3.5 x " + Money.Rand(650m), listed.Lines);
+        Assert.Contains("Content updates (hours): 3.5 x " + Money.Show(650m), listed.Lines);
     }
 
     [Theory]

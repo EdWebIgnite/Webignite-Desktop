@@ -18,7 +18,6 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
 
     public Func<Task>? CheckMail { get; init; }
     public Func<Task>? CheckPayments { get; init; }
-    public Func<Task>? CheckSites { get; init; }
     public Func<Task>? CheckXeroClients { get; init; }
     public Func<Task>? CheckXeroDocuments { get; init; }
     public Func<Task>? CheckXeroBills { get; init; }
@@ -121,9 +120,6 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
         // Bills still to pay are read from Xero every few hours too.
         if (CheckXeroBills is not null && services.XeroApi is not null && services.XeroBills.Due(now))
             CheckXeroBills().Forget("Reading bills from Xero");
-        // Client websites are visited every 15 minutes.
-        if (CheckSites is not null && services.SiteWatch.Due(now))
-            CheckSites().Forget("Checking client websites");
         // Chat and your status sync every minute while signed in, the rest every 15 minutes; a sync still running is left to finish.
         if (SyncProjects is not null && services.MaySync)
             SyncProjects().Forget("Syncing shared projects");
@@ -134,6 +130,47 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
             services.BackUpAsync().Forget("Backing up");
             // And repeating tasks ticked off earlier come back onto the lists when their day arrives.
             services.Projects.BringBackRepeating();
+        }
+        // The sweep: at the times chosen, and a look for anything urgent every few minutes.
+        // A sweep that fails is logged and tried again next minute.
+        // The diaries given a Google calendar are read every 15 minutes.
+        services.GoogleDiaries.Tick(now);
+        // Tasks assigned in ClickUp come into the Planner every 15 minutes.
+        services.ClickUp.Tick(now);
+        try
+        {
+            services.Sweep.Tick(now);
+        }
+        catch (Exception problem) when (problem is not OutOfMemoryException)
+        {
+            Webignite.Data.AppLog.Write("Sweeping for what needs doing", problem);
+        }
+        // The morning sweep, once a day at its time (or the first minute after it that the app is open).
+        try
+        {
+            services.MorningSweep.Tick(now);
+        }
+        catch (Exception problem) when (problem is not OutOfMemoryException)
+        {
+            Webignite.Data.AppLog.Write("Starting the morning sweep", problem);
+        }
+        // The Friday reconcile, once a week at its day and time (or the first start after it that day or the next working day).
+        try
+        {
+            services.FridayReconcile.Tick(now);
+        }
+        catch (Exception problem) when (problem is not OutOfMemoryException)
+        {
+            Webignite.Data.AppLog.Write("Starting the Friday reconcile", problem);
+        }
+        // The month-end, once a month on its day (or the first start after it that month), for the month just ended.
+        try
+        {
+            services.MonthEnd.Tick(now);
+        }
+        catch (Exception problem) when (problem is not OutOfMemoryException)
+        {
+            Webignite.Data.AppLog.Write("Starting the month-end", problem);
         }
         // Lists kept unlocked for quick reading are let go once nothing has asked for them for a few minutes.
         services.Store.LetGoOfUnused(TimeSpan.FromMinutes(3));

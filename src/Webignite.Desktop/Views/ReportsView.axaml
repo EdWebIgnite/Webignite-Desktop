@@ -3,7 +3,8 @@
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.ReportsView"
-             x:DataType="vm:ReportsViewModel">
+             x:DataType="vm:ReportsViewModel"
+             ClipToBounds="False">
   <StackPanel Spacing="18">
     <!-- Shown inside Money, under its Reports tab, which has the heading. -->
     <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Reports}" Title="Nothing to report yet"
@@ -33,7 +34,7 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card" Padding="0">
+      <Border Classes="card titled" Padding="0" c:Table.Columns="110,=244,*>110,*>110,*>110" c:Table.Key="reports-months">
         <StackPanel>
           <DockPanel Margin="20,16,20,10">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -48,28 +49,28 @@
             </StackPanel>
             <TextBlock Classes="h2" Text="Month by month" />
           </DockPanel>
-          <Border Classes="stickyhead" Padding="20,0">
-            <Grid ColumnDefinitions="80,240,*,*,*">
-              <TextBlock Grid.Column="0" Classes="label" Text="Month" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2" Classes="label" Text="Received" Margin="8,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Classes="label" Text="Expenses" Margin="8,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="4" Classes="label" Text="Left over" Margin="8,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-            </Grid>
+          <Border Classes="tablehead">
+            <c:TableHead>
+              <TextBlock Grid.Column="0" Text="Month" />
+              <TextBlock Grid.Column="2" Text="Received" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="Expenses" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="Left over" HorizontalAlignment="Right" />
+            </c:TableHead>
           </Border>
           <ItemsControl ItemsSource="{Binding Months}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MonthRowViewModel">
-                <Border Classes="taskrow" Padding="20,6">
-                  <Grid ColumnDefinitions="80,240,*,*,*">
-                    <TextBlock Grid.Column="0" Text="{Binding Month}" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                <Border Classes="trow" Cursor="Hand" PointerPressed="MonthPressed" ToolTip.Tip="Open this month">
+                  <c:TableRow>
+                    <TextBlock Grid.Column="0" Text="{Binding Month}" />
+                    <StackPanel Grid.Column="1" Spacing="3">
                       <Border Height="7" CornerRadius="2" HorizontalAlignment="Left" Width="{Binding ReceivedBar}" Background="{DynamicResource InvoiceTint}" />
                       <Border Height="7" CornerRadius="2" HorizontalAlignment="Left" Width="{Binding ExpensesBar}" Background="{DynamicResource Line2}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Received}" Margin="8,0" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="3" Classes="amount" Text="{Binding Expenses}" Margin="8,0" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="4" Classes="amount" Classes.short="{Binding IsShort}" Text="{Binding LeftOver}" Margin="8,0,0,0" VerticalAlignment="Center" />
-                  </Grid>
+                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Received}" />
+                    <TextBlock Grid.Column="3" Classes="amount" Text="{Binding Expenses}" />
+                    <TextBlock Grid.Column="4" Classes="amount" Classes.short="{Binding IsShort}" Text="{Binding LeftOver}" />
+                  </c:TableRow>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

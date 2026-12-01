@@ -94,6 +94,28 @@ public sealed partial class HouseRulesTests
     }
 
     [Fact]
+    public void Every_palette_has_the_same_names()
+    {
+        static SortedSet<string> Names(string file) =>
+            new(PaletteKey().Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value), StringComparer.Ordinal);
+        var palettes = Files("Palette*.axaml").ToList();
+        var plain = palettes.Single(f => Path.GetFileName(f) == "Palette.axaml");
+        var names = Names(plain);
+        Assert.Contains("Canvas", names);
+        Assert.Contains(palettes, f => Path.GetFileName(f) == "Palette.Light.Webignite.axaml");
+        Assert.Contains(palettes, f => Path.GetFileName(f) == "Palette.Dark.Webignite.axaml");
+        var found = palettes
+            .Select(f => (File: Path.GetFileName(f), Missing: names.Except(Names(f)).ToList(), Extra: Names(f).Except(names).ToList()))
+            .Where(p => p.Missing.Count > 0 || p.Extra.Count > 0)
+            .Select(p => $"{p.File}: missing {string.Join(", ", p.Missing)}; extra {string.Join(", ", p.Extra)}")
+            .ToList();
+        None(found, "Every palette has the same names as Styles/Palette.axaml, so a look never falls back to another's colour.");
+    }
+
+    [GeneratedRegex("x:Key=\"([^\"]+)\"")]
+    private static partial Regex PaletteKey();
+
+    [Fact]
     public void Colours_come_only_from_the_palettes()
     {
         None(Lines(Files("*.axaml"), TypedColour(), f => Path.GetFileName(f).StartsWith("Palette", StringComparison.Ordinal)),

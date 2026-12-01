@@ -56,9 +56,9 @@ public static class PlannerHome
     /// <summary>When a task was ticked off: when its done field last changed, or when it last changed at all.</summary>
     public static DateTimeOffset DoneAt(ProjectTask task) => task.Fields.TryGetValue("done", out var stamp) ? stamp.At : task.Changed.At;
 
-    /// <summary>Tasks given to me and ticked off since a moment, the most recent first.</summary>
+    /// <summary>Tasks given to me or to nobody and ticked off since a moment, the most recent first.</summary>
     public static IReadOnlyList<ProjectTask> Completed(IEnumerable<ProjectTask> tasks, string meId, DateTimeOffset since) =>
-        [.. tasks.Where(t => t.Deleted is null && t.Done && t.AssignedTo == meId && DoneAt(t) >= since).OrderByDescending(DoneAt)];
+        [.. tasks.Where(t => t.Deleted is null && t.Done && ProjectRules.IsMine(t, meId) && DoneAt(t) >= since).OrderByDescending(DoneAt)];
 
     /// <summary>
     /// The start of this week, for "tasks completed this week": Monday, or <paramref name="firstDay"/> (screens
@@ -157,11 +157,12 @@ public static class PlannerHome
 
     /// <summary>
     /// What's on someone's plate: their open tasks and how many are late, counted as My tasks counts them, so
-    /// tasks in projects that are done or deleted are left out.
+    /// tasks in projects that are done or deleted are left out. Tasks given to nobody are on my plate
+    /// (<paramref name="isMe"/>), never on someone else's.
     /// </summary>
-    public static (int Open, int Late) Load(IEnumerable<Project> projects, IEnumerable<ProjectTask> tasks, string personId, DateOnly today)
+    public static (int Open, int Late) Load(IEnumerable<Project> projects, IEnumerable<ProjectTask> tasks, string personId, DateOnly today, bool isMe = true)
     {
-        var open = ProjectRules.Mine(tasks, projects, personId);
+        var open = ProjectRules.Mine(tasks, projects, personId).Where(t => isMe || t.AssignedTo == personId).ToList();
         return (open.Count, open.Count(t => t.Due < today));
     }
 

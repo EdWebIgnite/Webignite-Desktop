@@ -5,6 +5,7 @@ using Webignite.Core.Backups;
 using Webignite.Data;
 using Webignite.Mail;
 using Webignite.Services;
+using Webignite.Services.Google;
 using Webignite.Xero.Auth;
 
 using Webignite.Core.Documents;
@@ -20,6 +21,16 @@ public sealed class AppServices : IDisposable
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
     private XeroSession? xero;
 
+    /// <summary>
+    /// Services over the demo's own data folder. Secrets and the Xero sign-in are kept in memory only, so nothing
+    /// saved on this PC for the real data (mailbox passwords, Xero, the backup password) is ever read.
+    /// </summary>
+    public static AppServices ForDemo(LocalStore store) =>
+        new(store) { IsDemo = true, Secrets = new MemorySecretStore(), TokenStore = new MemoryTokenStore() };
+
+    /// <summary>Running on demo data: nothing connects to anything real, and a banner says so.</summary>
+    public bool IsDemo { get; init; }
+
     public AppServices(LocalStore store)
     {
         Store = store;
@@ -33,7 +44,6 @@ public sealed class AppServices : IDisposable
         XeroClients = new XeroClientWatch(store, () => XeroApi);
         XeroDocuments = new XeroDocumentWatch(store, () => XeroApi);
         XeroBills = new XeroBillWatch(store, () => XeroApi);
-        SiteWatch = new UptimeWatch(store.ListClients, () => Settings.Uptime, s => Settings.Uptime = s);
     }
 
     /// <summary>Reads payments from Xero every half hour.</summary>
@@ -48,31 +58,12 @@ public sealed class AppServices : IDisposable
     /// <summary>The bills in Xero still to approve or pay, read every few hours.</summary>
     public XeroBillWatch XeroBills { get; }
 
-    /// <summary>Visits watched websites every 15 minutes.</summary>
-    public UptimeWatch SiteWatch { get; }
-
-    /// <summary>Domain, certificate and speed checks for the Site check page.</summary>
-    public SiteChecker SiteChecker { get; init; } = SiteChecker.Default;
-
-    /// <summary>Walks a website for the Site crawler page.</summary>
-    public SiteCrawler Crawler { get; init; } = SiteCrawler.Default;
-
     /// <summary>
     /// A browser for a web tool's window, or null where there is none (anything but Windows). Each call makes a new
     /// one; the tool that asked disposes it when its window closes. Nothing of it exists until a tool asks.
     /// </summary>
     public Func<Web.IWebEngine?> NewBrowser { get; init; } = () =>
         OperatingSystem.IsWindows() ? new Web.WebView2Engine(Path.Combine(Webignite.Data.DataPaths.Root(), "browser")) : null;
-
-    /// <summary>
-    /// A browser nobody sees, for reading pages that scripts build, or null where there is none. Each call makes
-    /// a new one; whoever asked disposes it when the job is done.
-    /// </summary>
-    public Func<Web.IPageReader?> NewPageReader { get; init; } = () =>
-        OperatingSystem.IsWindows() ? new Web.WebView2Reader(Path.Combine(Webignite.Data.DataPaths.Root(), "browser")) : null;
-
-    /// <summary>DNS lookups for the DNS records tool.</summary>
-    public DnsClient Dns { get; init; } = DnsClient.Default;
 
     public LocalStore Store { get; }
 
@@ -90,7 +81,22 @@ public sealed class AppServices : IDisposable
     public ContactService Contacts { get; }
 
     /// <summary>Projects, headings and tasks, stamped with who changed them (<see cref="Me"/>) and when.</summary>
-    public ProjectService Projects => projects ??= new ProjectService(Store, () => Me().Id);
+    public ProjectService Projects => projects ??= WithUndo(new ProjectService(Store, () => Me().Id));
+
+    // A task ticked off, dated, given to someone or moved can be undone, from the note or with Ctrl+Z.
+    private ProjectService WithUndo(ProjectService service)
+    {
+        service.Undoable += (before, after) =>
+        {
+            OfferUndo(
+                Webignite.Core.Projects.TaskUndo.Describe(before, after, DateOnly.FromDateTime(DateTime.Today), id => Team().NameOf(id)),
+                () => service.UndoChange(before, after));
+            // A ClickUp task ticked off here: a note offers to tick it off there too; nothing changes in ClickUp otherwise.
+            if (!before.Done && after.Done && after.ClickUpId is not null)
+                ClickUp.OfferClose(after);
+        };
+        return service;
+    }
 
     /// <summary>Signing in to the Webignite sync server; made the first time Settings, Account and sync needs it.</summary>
     public AccountClient Account => account ??= new AccountClient(Store, Secrets);
@@ -133,7 +139,7 @@ public sealed class AppServices : IDisposable
     private SyncService? sync;
 
     /// <summary>Signed in to a sync server on this PC; looked at without making the account client when there's none set up.</summary>
-    public bool MaySync => (account is not null || Store.GetSetting<AccountSettings>("account") is { ServerAddress.Length: > 0 }) && Account.IsSignedIn;
+    public bool MaySync => !IsDemo && (account is not null || Store.GetSetting<AccountSettings>("account") is { ServerAddress.Length: > 0 }) && Account.IsSignedIn;
 
     /// <summary>Set by the main window: tells the pages that are open which parts changed, e.g. projects after a sync.</summary>
     public Action<IReadOnlyList<string>>? AreasChanged { get; set; }
@@ -331,8 +337,27 @@ public sealed class AppServices : IDisposable
     /// <summary>Background jobs, shown with a spinner in the sidebar.</summary>
     public WorkInProgress Work { get; } = new();
 
+    /// <summary>The sweep: what needs doing, checked at the times chosen and told in notes (<see cref="SweepWatch"/>).</summary>
+    public SweepWatch Sweep => sweep ??= new SweepWatch(this);
+    private SweepWatch? sweep;
+
+    /// <summary>The morning sweep: once a day it sorts the inboxes, finds mail gone quiet, checks the diaries and matches receipts (<see cref="MorningSweeper"/>).</summary>
+    public MorningSweeper MorningSweep => morningSweep ??= new MorningSweeper(this);
+    private MorningSweeper? morningSweep;
+
+    /// <summary>The Friday reconcile: once a week it goes over the card spends, receipts, budgets and money in (<see cref="FridayReconciler"/>).</summary>
+    public FridayReconciler FridayReconcile => fridayReconcile ??= new FridayReconciler(this);
+    private FridayReconciler? fridayReconcile;
+
+    /// <summary>The month-end: once a month each company's pack, what is still missing and the accountant's mail (<see cref="MonthEndRunner"/>).</summary>
+    public MonthEndRunner MonthEnd => monthEnd ??= new MonthEndRunner(this);
+    private MonthEndRunner? monthEnd;
+
     /// <summary>Set by the main window: shows a note in the corner. The action runs when the note is clicked.</summary>
     public Action<string, string, Action?>? ShowNote { get; set; }
+
+    /// <summary>Opens the first-run card again to change your name, who you work for and your hours; set by the main window's model.</summary>
+    public Action? ChangeDiarySetup { get; set; }
 
     /// <summary>Set by the main window: shows a mail being written in a window of its own. False when it stays in the Mail page (switched off, or no window to show it).</summary>
     public Func<ViewModels.ComposeViewModel, bool>? ShowComposer { get; set; }
@@ -398,7 +423,24 @@ public sealed class AppServices : IDisposable
 
     public event Action? RepliesChanged;
 
-    public void OfferUndo(string what, Action putBack) => ShowNote?.Invoke(what, "Click here to undo.", putBack);
+    /// <summary>The changes that can still be undone, for Ctrl+Z.</summary>
+    public Webignite.Core.UndoJournal Undo { get; } = new();
+
+    /// <summary>Offers to undo a change: a note to click, and Ctrl+Z (newest first). Either undoes it once.</summary>
+    public void OfferUndo(string what, Action putBack)
+    {
+        var entry = Undo.Add(what, putBack);
+        ShowNote?.Invoke(what, "Click here to undo.", () => Undo.Undo(entry));
+    }
+
+    /// <summary>Ctrl+Z away from a box: undoes the newest change and says what it was. False when there was nothing.</summary>
+    public bool UndoLast()
+    {
+        if (Undo.UndoLast() is not { } what)
+            return false;
+        ShowNote?.Invoke("Undone", what + ".", null);
+        return true;
+    }
 
     // Backups
 
@@ -435,6 +477,8 @@ public sealed class AppServices : IDisposable
     /// <summary>Backs up, saying what happened, so "Backed up." is only shown when a backup was made.</summary>
     public async Task<BackupOutcome> TryBackUpAsync(bool now = false)
     {
+        if (IsDemo)
+            return new(false, Skipped: "Demo data isn't backed up.");
         if (backingUp)
             return new(false, Skipped: "A backup is already running. It finishes in a moment.");
         if (Secrets.Read(BackupPasswordName) is not { Length: > 0 } password)
@@ -575,24 +619,77 @@ public sealed class AppServices : IDisposable
     /// <summary>What Xero is reached through. The app's own connection unless a test stands in for Xero.</summary>
     public HttpClient XeroHttp { get; init; } = Http;
 
+    /// <summary>What a calendar link the person gave (a school's term dates) is read through. The app's own connection unless a test stands in.</summary>
+    public HttpClient WebHttp { get; init; } = Http;
+
     public XeroSession? Xero =>
         xero ??= Settings.Xero.ClientId is { Length: > 0 } id ? new XeroSession(new XeroOptions { ClientId = id }, XeroHttp, TokenStore) : null;
 
+    /// <summary>Where the Google app's secret is kept (Credential Manager on Windows), under the name typed with its id.</summary>
+    public const string GoogleSecretName = "google-client-secret";
+
+    /// <summary>Google Calendar for the diaries, once Webignite's Google app is typed in Settings; null in the demo or before.</summary>
+    public GoogleCalendarSession? Google =>
+        IsDemo ? null
+        : google ??= Settings.Google.ClientId is { Length: > 0 } id && Secrets.Read(GoogleSecretName) is { Length: > 0 } secret
+            ? new GoogleCalendarSession(id, secret, XeroHttp, new SecretTokenStore(Secrets, "google-sign-in")) : null;
+    private GoogleCalendarSession? google;
+
+    /// <summary>Lets go of the Google session, after its app details change or it is disconnected.</summary>
+    public void ForgetGoogle()
+    {
+        google?.Dispose();
+        google = null;
+    }
+
+    /// <summary>What Claude and ChatGPT prepared, to Confirm or Decline (<see cref="AssistantProposals"/>).</summary>
+    public AssistantProposals Proposals => proposals ??= new AssistantProposals(this);
+    private AssistantProposals? proposals;
+
+    /// <summary>ClickUp both ways (<see cref="ClickUpSync"/>).</summary>
+    public ClickUpSync ClickUp => clickUp ??= new ClickUpSync(this);
+    private ClickUpSync? clickUp;
+
+    /// <summary>The diaries read from Google, and changes clicked written back (<see cref="GoogleDiaries"/>).</summary>
+    public GoogleDiaries GoogleDiaries => googleDiaries ??= new GoogleDiaries(this);
+    private GoogleDiaries? googleDiaries;
+
     /// <summary>Xero's accounting API for the connected organisation, or null when Xero isn't connected.</summary>
-    public Webignite.Xero.XeroApi? XeroApi =>
-        Xero is { HasSavedSignIn: true } session && Settings.Xero.TenantId is { Length: > 0 } tenant ? new Webignite.Xero.XeroApi(session, XeroHttp, tenant) : null;
+    public Webignite.Xero.XeroApi? XeroApi => XeroApiFor(null);
+
+    /// <summary>A company set up in Settings, People and companies, by its id; null for none or one not found.</summary>
+    public Webignite.Core.People.Company? CompanyOf(string? id) => CompanyBilling.Of(Settings.Companies, id);
+
+    /// <summary>
+    /// Xero's API for a company's own organisation (<see cref="Webignite.Core.People.Company.XeroTenantId"/>), or the
+    /// one connected in Settings when it has none. One sign-in reaches every organisation it was given.
+    /// </summary>
+    public Webignite.Xero.XeroApi? XeroApiFor(string? companyId) =>
+        !IsDemo && Xero is { HasSavedSignIn: true } session && (CompanyOf(companyId)?.XeroTenantId ?? Settings.Xero.TenantId) is { Length: > 0 } tenant
+            ? new Webignite.Xero.XeroApi(session, XeroHttp, tenant) : null;
 
     /// <summary>Creates Xero drafts, saving each step to this PC as it goes.</summary>
-    public Webignite.Xero.XeroDrafts? XeroDrafts =>
-        XeroApi is { } api
+    public Webignite.Xero.XeroDrafts? XeroDrafts => XeroDraftsFor(null);
+
+    /// <summary>Creates Xero drafts in a company's own organisation.</summary>
+    public Webignite.Xero.XeroDrafts? XeroDraftsFor(string? companyId) =>
+        XeroApiFor(companyId) is { } api
             ? new Webignite.Xero.XeroDrafts(api, Documents.Put,
                 // Only Webignite's own count as already linked; one brought in from Xero is still a duplicate to warn about.
                 () => Documents.List().Where(d => d.Document.Origin != DocumentOrigin.Xero).Select(d => d.Xero.Id).OfType<string>().ToHashSet())
             : null;
 
     /// <summary>Approves, fetches Xero's PDF and marks documents sent, for emailing from Webignite's own mailbox.</summary>
-    public Webignite.Xero.XeroCorrections? XeroCorrections => XeroApi is { } api ? new Webignite.Xero.XeroCorrections(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
-    public Webignite.Xero.XeroSending? XeroSending => XeroApi is { } api ? new Webignite.Xero.XeroSending(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
+    public Webignite.Xero.XeroCorrections? XeroCorrections => XeroCorrectionsFor(null);
+    public Webignite.Xero.XeroCorrections? XeroCorrectionsFor(string? companyId) =>
+        XeroApiFor(companyId) is { } api ? new Webignite.Xero.XeroCorrections(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
+    public Webignite.Xero.XeroSending? XeroSending => XeroSendingFor(null);
+    public Webignite.Xero.XeroSending? XeroSendingFor(string? companyId) =>
+        XeroApiFor(companyId) is { } api ? new Webignite.Xero.XeroSending(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
+
+    /// <summary>The name a company's mails and PDFs go out under: its Xero organisation's, else the connected one's.</summary>
+    public string SenderName(string? companyId) =>
+        CompanyOf(companyId) is { } company ? company.XeroTenantName ?? company.Name : Settings.Xero.TenantName ?? "Webignite";
 
     // The PC
 
@@ -609,7 +706,7 @@ public sealed class AppServices : IDisposable
             CatchUpNow();
     }
 
-    /// <summary>The same, straight away: after a retainer, renewal or monthly cost was added or changed.</summary>
+    /// <summary>The same, straight away: after a retainer or monthly cost was added or changed.</summary>
     public void CatchUpNow()
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -617,7 +714,6 @@ public sealed class AppServices : IDisposable
         var documents = Settings.Documents;
         Store.DraftRetainerInvoices(documents, today);
         Store.AddRecurringExpenses(today);
-        Store.RaiseRenewals(documents, today);
         Projects.MergeClientProjects(Clients.List());
     }
 

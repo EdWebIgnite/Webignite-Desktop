@@ -55,7 +55,7 @@ public static class DocumentMailLayout
     public static MailLayout Build(DocumentEmailValues values, MailBrand brand, string? acceptTo)
     {
         var quote = values.Kind == DocumentKind.Quote;
-        var amount = Money.Rand(quote ? values.Total : values.AmountDue ?? values.Total);
+        var amount = Money.Show(quote ? values.Total : values.AmountDue ?? values.Total);
         var date = values.DueOrExpiryDate?.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
         var heading = date is null ? (quote ? "QUOTE" : "INVOICE") : (quote ? "VALID UNTIL " : "DUE ") + date.ToUpperInvariant();
         var (buttonText, buttonLink) = quote

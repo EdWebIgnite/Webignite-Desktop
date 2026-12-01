@@ -41,7 +41,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
 
     public string Placeholder => Match.Value switch
     {
-        RuleMatch.Domain => "e.g. fnb.co.za",
+        RuleMatch.Domain => "e.g. northfieldhomes.co.uk",
         RuleMatch.Sender => "e.g. accounts@",
         RuleMatch.Subject => "e.g. Proof of payment",
         _ => "e.g. accounts@webignite.co.za",
@@ -148,7 +148,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
     {
         if (owner.RulesPart.RulesTarget is not { } target)
             return;
-        Message = $"Running the rules on {target}...";
+        Message = $"Running the rules on {target}…";
         var changed = await owner.RulesPart.RunRulesNow();
         owner.Reload();
         Message = changed switch

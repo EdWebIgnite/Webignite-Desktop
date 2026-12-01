@@ -5,9 +5,10 @@
              xmlns:cc="using:Webignite.Core.Clients"
              x:Class="Webignite.Desktop.Views.ClientDetailView"
              x:DataType="vm:ClientDetailViewModel"
-             x:Name="Root">
+             x:Name="Root"
+             ClipToBounds="False">
   <Panel>
-    <ContentControl Content="{Binding Editor}" IsVisible="{Binding !IsShowingClient}" c:Entrance.OnContent="True" />
+    <ContentControl Content="{Binding Editor}" IsVisible="{Binding !IsShowingClient}" ClipToBounds="False" c:Entrance.OnContent="True" />
 
     <StackPanel Spacing="18" IsVisible="{Binding IsShowingClient}" c:Entrance.OnShow="True">
       <DockPanel>
@@ -16,7 +17,7 @@
           <Button Classes="quiet" Command="{Binding WriteMailCommand}" IsVisible="{Binding CanWriteMail}" ToolTip.Tip="A new mail to them">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <c:Icon Data="{StaticResource Icon.Mail}" Size="16" VerticalAlignment="Center" />
-              <TextBlock Text="Write to them" />
+              <TextBlock Text="Write a mail" />
             </StackPanel>
           </Button>
           <Button Classes="quiet" Content="Draft statement" Command="{Binding DraftStatementCommand}" IsVisible="{Binding HasOwed}"
@@ -138,7 +139,8 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding EditingDetails}">
+        <Border Classes="card" VerticalAlignment="Top" IsVisible="{Binding EditingDetails}"
+                c:FormKeys.Enter="{Binding SaveCommand}" c:FormKeys.Escape="{Binding CancelEditCommand}">
           <StackPanel Spacing="12">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <c:Icon Classes="cardicon" Data="{StaticResource Icon.Clients}" />
@@ -164,8 +166,8 @@
               </StackPanel>
             </Grid>
             <StackPanel>
-              <TextBlock Classes="label" Text="Hourly rate (R)" />
-              <TextBox Text="{Binding HourlyRate}" PlaceholderText="e.g. 650, so Time shows what the hours are worth" />
+              <TextBlock Classes="label" Text="Hourly rate" />
+              <TextBox Text="{Binding HourlyRate}" PlaceholderText="e.g. 45, so Time shows what the hours are worth" />
             </StackPanel>
             <Grid ColumnDefinitions="*,12,*">
               <StackPanel Grid.Column="0">
@@ -199,12 +201,9 @@
 
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsSaved}">
-                <Button Classes="link" Content="Delete client" Command="{Binding AskDeleteCommand}" IsVisible="{Binding !ConfirmingDelete}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ConfirmingDelete}">
-                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Quotes and invoices stay." VerticalAlignment="Center" />
-                  <Button Classes="quiet" Content="Delete" Command="{Binding DeleteCommand}" />
-                  <Button Classes="link" Content="Keep" Command="{Binding CancelDeleteCommand}" />
-                </StackPanel>
+                <Button Classes="link" Content="Remove client"
+                        c:ConfirmFlyout.Question="Remove this client?" c:ConfirmFlyout.Detail="Quotes and invoices stay, and Undo brings the client back."
+                        c:ConfirmFlyout.Yes="Yes, remove the client" c:ConfirmFlyout.Command="{Binding DeleteCommand}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button Classes="quiet" Content="Save" Command="{Binding SaveCommand}" />
@@ -221,7 +220,7 @@
              what's open and the order are remembered for every client. -->
         <Border x:Name="SectionsCard" Grid.Column="2" Classes="card" Padding="0" VerticalAlignment="Top">
           <c:FoldList Sections="{Binding Sections}">
-            <c:FoldSection Key="todo" Title="To-do and coming up" Icon="{StaticResource Icon.Todo}" Summary="{Binding TodoSummary}" Attention="{Binding TodoAttention}">
+            <c:FoldSection Key="todo" Title="Tasks and coming up" Icon="{StaticResource Icon.Todo}" Summary="{Binding TodoSummary}" Attention="{Binding TodoAttention}">
               <StackPanel Spacing="10">
                               <ItemsControl ItemsSource="{Binding Tasks}">
                                 <ItemsControl.ItemTemplate>
@@ -231,25 +230,36 @@
                                         <Button DockPanel.Dock="Right" Classes="link" Content="Done" Command="{Binding FinishCommand}" />
                                         <TextBlock DockPanel.Dock="Right" Classes="label" Classes.overdue="{Binding IsOverdue}" Text="{Binding DueText}"
                                                    VerticalAlignment="Center" Margin="8,0" />
-                                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <Button Classes="link" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Center" Command="{Binding OpenCommand}"
+                                                ToolTip.Tip="Open it">
+                                          <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Foreground="{DynamicResource Text}" />
+                                        </Button>
                                       </DockPanel>
                                     </Border>
                                   </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
+                              <TextBlock Classes="muted" Text="Nothing to do for them." IsVisible="{Binding !HasTasks}" />
                               <DockPanel>
                                 <Button DockPanel.Dock="Right" Classes="quiet" Content="Add" Command="{Binding AddTaskCommand}" Margin="8,0,0,0" />
-                                <TextBox Text="{Binding NewTask}" PlaceholderText="Something to do for this client" />
+                                <TextBox x:Name="NewTaskBox" Text="{Binding NewTask}" PlaceholderText="Something to do for this client">
+                                  <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding AddTaskCommand}" />
+                                  </TextBox.KeyBindings>
+                                </TextBox>
                               </DockPanel>
                 <StackPanel Spacing="4" IsVisible="{Binding HasEvents}">
                   <TextBlock Classes="label" Text="Coming up" />
                   <ItemsControl ItemsSource="{Binding Events}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:ClientEventViewModel">
-                        <DockPanel Margin="0,4">
-                          <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding When}" />
-                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
+                        <Button Classes="link" Padding="0" Margin="0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                Command="{Binding OpenCommand}" ToolTip.Tip="Open the diary at that day">
+                          <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding When}" />
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text}" />
+                          </DockPanel>
+                        </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -284,7 +294,7 @@
             </c:FoldSection>
             <c:FoldSection Key="mail" Title="Mail" Icon="{StaticResource Icon.Mail}" Summary="{Binding MailSummary}">
               <StackPanel Spacing="10">
-                <Button Classes="quiet" Content="Write to them" Command="{Binding WriteMailCommand}" IsVisible="{Binding CanWriteMail}"  HorizontalAlignment="Left" />
+                <Button Classes="quiet" Content="Write a mail" Command="{Binding WriteMailCommand}" IsVisible="{Binding CanWriteMail}"  HorizontalAlignment="Left" />
                               <TextBlock Classes="muted" Text="{Binding MailEmptyText}" TextWrapping="Wrap" IsVisible="{Binding !HasMail}" />
                               <ItemsControl ItemsSource="{Binding Mail}">
                                 <ItemsControl.ItemTemplate>
@@ -488,7 +498,7 @@
                                       <DockPanel>
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
                                           <Button Classes="link" Content="Change" Padding="6,2" Command="{Binding EditCommand}" />
-                                          <Button Classes="link" Padding="6,2" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete this login. Undo brings it back.">
+                                          <Button Classes="link" Padding="6,2" Command="{Binding DeleteCommand}" ToolTip.Tip="Take it off, with Undo">
                                             <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
                                           </Button>
                                         </StackPanel>
@@ -515,7 +525,8 @@
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <Border Classes="pending" IsVisible="{Binding EditingLogin}">
+                            <Border Classes="pending" IsVisible="{Binding EditingLogin}"
+                                    c:FormKeys.Enter="{Binding SaveLoginCommand}" c:FormKeys.Escape="{Binding CancelLoginCommand}">
                               <StackPanel Spacing="10">
                                 <TextBlock FontWeight="SemiBold" Text="{Binding LoginFormTitle}" />
                                 <StackPanel>
@@ -524,7 +535,7 @@
                                 </StackPanel>
                                 <StackPanel>
                                   <TextBlock Classes="label" Text="Login address" />
-                                  <TextBox Text="{Binding LoginAddress}" PlaceholderText="e.g. karoocoffee.co.za/wp-admin" />
+                                  <TextBox Text="{Binding LoginAddress}" PlaceholderText="e.g. mercerstudio.co.uk/admin" />
                                 </StackPanel>
                                 <StackPanel>
                                   <TextBlock Classes="label" Text="Username or email" />
@@ -625,7 +636,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ClientNoteRow">
                       <DockPanel Margin="0,6,0,0">
-                        <Button DockPanel.Dock="Right" Classes="link" Padding="6,0" VerticalAlignment="Top" Command="{Binding RemoveCommand}" ToolTip.Tip="Delete this note">
+                        <Button DockPanel.Dock="Right" Classes="link" Padding="6,0" VerticalAlignment="Top" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove this note">
                           <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
                         </Button>
                         <TextBlock DockPanel.Dock="Top" Classes="label" Text="{Binding Day}" />

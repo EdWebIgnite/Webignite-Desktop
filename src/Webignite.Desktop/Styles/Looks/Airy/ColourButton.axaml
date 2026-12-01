@@ -1,0 +1,11 @@
+<!--
+  Airy's colour button (Styles/ColourButton.axaml): rounder, filled softly, no line. Shape only.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Window.look-airy Button.colourbutton">
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+  </Style>
+</Styles>

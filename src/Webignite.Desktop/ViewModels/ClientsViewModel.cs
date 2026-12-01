@@ -186,11 +186,11 @@ public sealed partial class ClientRow(ClientSummary summary) : ViewModelBase
     public string Name => Client.Called;
     public string Contact => string.Join("  ·  ", new[] { Client.Called == Client.Name ? null : Client.Name, Client.ContactPerson, Client.Email, Client.Phone }.Where(s => !string.IsNullOrWhiteSpace(s)));
     public bool HasContact => Contact.Length > 0;
-    public string Owed => Summary.Owed == 0 ? "" : Money.Rand(Summary.Owed);
+    public string Owed => Summary.Owed == 0 ? "" : Money.Show(Summary.Owed);
 
     /// <summary>Some of what this client owes is past its due date: the row gets the bold edge.</summary>
     public bool HasOverdue => Summary.Documents.Any(d => Receivables.IsOverdue(d, DateOnly.FromDateTime(DateTime.Today)));
-    public string? OverdueTip => HasOverdue ? Money.Rand(Receivables.Overdue(Summary.Documents, DateOnly.FromDateTime(DateTime.Today))) + " of it is overdue" : null;
+    public string? OverdueTip => HasOverdue ? Money.Show(Receivables.Overdue(Summary.Documents, DateOnly.FromDateTime(DateTime.Today))) + " of it is overdue" : null;
     public string Work
     {
         get
@@ -202,7 +202,7 @@ public sealed partial class ClientRow(ClientSummary summary) : ViewModelBase
                 parts.Add(waiting.NewClient ? $"added by {waiting.Who}, to check" : $"changes from {waiting.Who} to check");
             if (quotes > 0) parts.Add(quotes == 1 ? "1 quote" : $"{quotes} quotes");
             if (invoices > 0) parts.Add(invoices == 1 ? "1 invoice" : $"{invoices} invoices");
-            if (Summary.OpenTasks.Count > 0) parts.Add(Summary.OpenTasks.Count == 1 ? "1 to-do" : $"{Summary.OpenTasks.Count} to-dos");
+            if (Summary.OpenTasks.Count > 0) parts.Add(Summary.OpenTasks.Count == 1 ? "1 task" : $"{Summary.OpenTasks.Count} tasks");
             if (Onboarding.InProgress(Client)) parts.Add("new site: " + Onboarding.Progress(Client));
             return parts.Count == 0 ? "Nothing yet" : string.Join(", ", parts);
         }

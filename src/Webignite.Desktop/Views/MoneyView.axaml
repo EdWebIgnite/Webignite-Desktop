@@ -5,7 +5,8 @@
              xmlns:fin="using:Webignite.Core.Finance"
              xmlns:xero="using:Webignite.Core.Xero"
              x:Class="Webignite.Desktop.Views.MoneyView"
-             x:DataType="vm:MoneyViewModel">
+             x:DataType="vm:MoneyViewModel"
+             ClipToBounds="False">
   <UserControl.Styles>
     <!-- Rows in this page's cards start where the card's heading and boxes do. -->
     <Style Selector="Border.taskrow">
@@ -15,6 +16,8 @@
   <StackPanel Spacing="18">
     <DockPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding IsMonth}">
+        <ComboBox ItemsSource="{Binding Companies.Choices}" SelectedItem="{Binding Companies.Picked}" DisplayMemberBinding="{Binding Label}"
+                  MinWidth="190" IsVisible="{Binding Companies.IsShown}" ToolTip.Tip="Show one company's money, or all of it" Margin="0,0,8,0" />
         <Button Classes="quiet" Content="This month" Command="{Binding ThisMonthCommand}" IsVisible="{Binding !IsThisMonth}" />
         <Button Classes="quiet" Content="‹" Command="{Binding PreviousMonthCommand}" ToolTip.Tip="Previous month" />
         <TextBlock Text="{Binding MonthTitle}" FontWeight="SemiBold" MinWidth="130" TextAlignment="Center" VerticalAlignment="Center" />
@@ -26,14 +29,18 @@
       </StackPanel>
     </DockPanel>
 
-    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,-6,0,0">
-      <Button Classes="viewtab" Classes.on="{Binding IsMonth}" Content="Month" Command="{Binding ShowMonthCommand}" ToolTip.Tip="What came in and went out in a month, and the bills to pay" />
-      <Button Classes="viewtab" Classes.on="{Binding IsReports}" Content="Reports" Command="{Binding ShowReportsCommand}" ToolTip.Tip="The tax year, month by month, clients and costs" />
-      <Button Classes="viewtab" Classes.on="{Binding IsExpected}" Content="Expected" Command="{Binding ShowExpectedCommand}" ToolTip.Tip="Money you think is coming, typed by hand. Only on this PC" />
-    </StackPanel>
+    <c:TabRow Classes="tabs-card" Margin="0,-6,0,0">
+      <StackPanel Orientation="Horizontal">
+        <Button Classes="tab" Classes.on="{Binding IsMonth}" Content="Month" Command="{Binding ShowMonthCommand}" ToolTip.Tip="What came in and went out in a month, and the bills to pay" />
+        <Button Classes="tab" Classes.on="{Binding IsReports}" Content="Reports" Command="{Binding ShowReportsCommand}" ToolTip.Tip="The tax year, month by month, clients and costs" />
+        <Button Classes="tab" Classes.on="{Binding IsExpected}" Content="Expected" Command="{Binding ShowExpectedCommand}" ToolTip.Tip="Money you think is coming, typed by hand. Only on this PC" />
+        <Button Classes="tab" Classes.on="{Binding IsCards}" Content="Cards" Command="{Binding ShowCardsCommand}" ToolTip.Tip="Cards, budgets, the 24 hour receipt clock and spends on the wrong company" />
+      </StackPanel>
+    </c:TabRow>
 
-    <ContentControl Content="{Binding Reports}" IsVisible="{Binding IsReports}" />
-    <ContentControl Content="{Binding Expected}" IsVisible="{Binding IsExpected}" />
+    <ContentControl Content="{Binding Reports}" IsVisible="{Binding IsReports}" ClipToBounds="False" />
+    <ContentControl Content="{Binding Expected}" IsVisible="{Binding IsExpected}" ClipToBounds="False" />
+    <ContentControl Content="{Binding CardsTab}" IsVisible="{Binding IsCards}" ClipToBounds="False" />
 
     <StackPanel Spacing="18" IsVisible="{Binding IsMonth}">
 
@@ -66,7 +73,7 @@
       <StackPanel Spacing="10">
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="quiet" Content="Bring in a statement" Click="PickStatement" IsVisible="{Binding !ShowingBank}" VerticalAlignment="Top"
-                  ToolTip.Tip="An OFX or CSV statement downloaded from internet banking, e.g. FNB's Download transactions" />
+                  ToolTip.Tip="An OFX or CSV statement downloaded from internet banking, e.g. your bank's Download transactions" />
           <StackPanel Spacing="4">
             <TextBlock Classes="label" Text="Bank statement" />
             <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !ShowingBank}"
@@ -103,7 +110,7 @@
     </Border>
 
     <!-- Bills to pay, from Xero -->
-    <Border Classes="card">
+    <Border Classes="card titled">
       <StackPanel Spacing="10">
         <DockPanel>
           <!-- Kept in Webignite: added by hand or from the supplier's PDF, and marked paid here. -->
@@ -158,7 +165,7 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <TextBlock Grid.Row="3" Grid.Column="4" Classes="label" Text="AMOUNT (R)" />
+              <TextBlock Grid.Row="3" Grid.Column="4" Classes="label" Text="AMOUNT" />
               <TextBox Grid.Row="4" Grid.Column="4" Text="{Binding BillTotal}" />
             </Grid>
             <TextBlock TextWrapping="Wrap" FontSize="{DynamicResource Text12}" Text="{Binding BillMessage}" Classes.problem="{Binding BillMessageIsProblem}"
@@ -184,44 +191,43 @@
                        Text="It's owed until you mark it paid, which adds it to the month's expenses with the bill as its receipt." />
           </StackPanel>
         </Border>
-        <ItemsControl ItemsSource="{Binding OwnBillRows}" IsVisible="{Binding OwnBills}">
+        <ItemsControl ItemsSource="{Binding OwnBillRows}" IsVisible="{Binding OwnBills}" c:Table.Columns="*>160,=44,130,=130" Margin="-20,0">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:OwnBillRowViewModel">
-              <Border Classes="taskrow">
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <Button Classes="link" Padding="4,0" Command="{Binding OpenCommand}" IsVisible="{Binding HasFile}" ToolTip.Tip="Open the bill">
-                      <c:Icon Data="{StaticResource Icon.Paperclip}" Size="14" />
-                    </Button>
-                    <TextBlock Classes="amount" Text="{Binding Amount}" Classes.problem="{Binding IsOverdue}" VerticalAlignment="Center" Margin="8,0" />
+              <Border Classes="trow" ContextRequested="RowMenu">
+                <c:TableRow>
+                  <StackPanel Grid.Column="0" Spacing="2">
+                    <TextBlock Text="{Binding Supplier}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Details}" Classes.problem="{Binding IsOverdue}" TextTrimming="CharacterEllipsis" />
+                    <ContentControl Content="{Binding Badge}" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="link" Padding="4,0" Command="{Binding OpenCommand}" IsVisible="{Binding HasFile}" ToolTip.Tip="Open the bill" HorizontalAlignment="Right">
+                    <c:Icon Data="{StaticResource Icon.Paperclip}" Size="14" />
+                  </Button>
+                  <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" Classes.problem="{Binding IsOverdue}" />
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
                     <Button Classes="quiet" Content="Paid" Command="{Binding PayCommand}" IsVisible="{Binding IsOwed}"
                             ToolTip.Tip="Mark it paid today. It goes into this month's expenses." />
                     <Button Classes="link" Padding="6,0" Command="{Binding DeleteCommand}" IsVisible="{Binding IsOwed}" ToolTip.Tip="Remove this bill">
                       <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
                     </Button>
                   </StackPanel>
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding Supplier}" FontWeight="SemiBold" />
-                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Details}" Classes.problem="{Binding IsOverdue}" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                </DockPanel>
+                </c:TableRow>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <ItemsControl ItemsSource="{Binding BillRows}" IsVisible="{Binding HasBills}">
+        <ItemsControl ItemsSource="{Binding BillRows}" IsVisible="{Binding HasBills}" c:Table.Columns="*>160,130" Margin="-20,0">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:BillRowViewModel">
-              <Button Classes="cell" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding OpenCommand}"
-                      ToolTip.Tip="Open the bill in Xero">
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Classes="amount" Text="{Binding Amount}" VerticalAlignment="Center"
-                             Classes.problem="{Binding IsOverdue}" />
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding Supplier}" FontWeight="SemiBold" />
-                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Details}" Classes.problem="{Binding IsOverdue}" />
+              <Button Classes="trow" Command="{Binding OpenCommand}" ToolTip.Tip="Open the bill in Xero" ContextRequested="RowMenu">
+                <c:TableRow>
+                  <StackPanel Grid.Column="0" Spacing="2">
+                    <TextBlock Text="{Binding Supplier}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Details}" Classes.problem="{Binding IsOverdue}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                </DockPanel>
+                  <TextBlock Grid.Column="1" Classes="amount" Text="{Binding Amount}" Classes.problem="{Binding IsOverdue}" />
+                </c:TableRow>
               </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -232,10 +238,10 @@
 
     <Grid ColumnDefinitions="*,24,*">
       <!-- Received -->
-      <Border Grid.Column="0" Classes="card" Padding="0" VerticalAlignment="Top">
+      <Border Grid.Column="0" Classes="card titled" Padding="0" VerticalAlignment="Top">
         <StackPanel>
           <TextBlock Classes="h2" Text="Money received" Margin="20,16,20,12" />
-          <Grid ColumnDefinitions="140,8,*" RowDefinitions="Auto,8,Auto,8,Auto" Margin="20,0,20,12">
+          <Grid ColumnDefinitions="140,8,*" RowDefinitions="Auto,8,Auto,8,Auto" Margin="20,0,20,12" c:FormKeys.Enter="{Binding AddReceivedCommand}">
             <c:DateBox Grid.Row="0" Grid.Column="0" SelectedDate="{Binding InDate}" HorizontalAlignment="Stretch" />
             <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding InAmount}" PlaceholderText="Amount, e.g. 2800" />
             <AutoCompleteBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding InFrom}" ItemsSource="{Binding ClientNames}"
@@ -247,36 +253,48 @@
           </Grid>
           <TextBlock Classes="label problem" Text="{Binding InMessage}" Margin="20,0,20,8" IsVisible="{Binding InMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="muted" Text="Nothing received this month yet." Margin="20,4,20,16" IsVisible="{Binding !HasReceived}" />
-          <ItemsControl ItemsSource="{Binding ReceivedRows}" Margin="0,0,0,8">
+          <StackPanel c:Table.Columns="80>64,*>120,120>90,=44" c:Table.Key="money-received" IsVisible="{Binding HasReceived}" Margin="0,0,0,8">
+          <Border Classes="tablehead">
+            <c:TableHead>
+              <TextBlock Grid.Column="0" Text="Date" />
+              <TextBlock Grid.Column="1" Text="From" />
+              <TextBlock Grid.Column="2" Text="Amount" HorizontalAlignment="Right" />
+            </c:TableHead>
+          </Border>
+          <ItemsControl ItemsSource="{Binding ReceivedRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:EntryRowViewModel">
-                <Border Classes="taskrow" Classes.leaving="{Binding IsLeaving}">
-                  <Grid ColumnDefinitions="56,*,Auto,32">
-                    <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Date}" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                <Border Classes="trow" Classes.leaving="{Binding IsLeaving}" ContextRequested="RowMenu">
+                  <c:TableRow>
+                    <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Date}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" Spacing="1">
                       <TextBlock Text="{Binding Party}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Raw}" IsVisible="{Binding Raw, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="As the bank wrote it" />
                       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis" />
+                      <ContentControl Content="{Binding Badge}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" VerticalAlignment="Center" Margin="8,0" />
-                    <Button Grid.Column="3" Classes="link" ToolTip.Tip="Remove" Command="{Binding DeleteCommand}">
+                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" />
+                    <Button Grid.Column="3" Classes="link" ToolTip.Tip="Remove" Command="{Binding DeleteCommand}" HorizontalAlignment="Right">
                       <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
                     </Button>
-                  </Grid>
+                  </c:TableRow>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          </StackPanel>
         </StackPanel>
       </Border>
 
       <!-- Expenses -->
-      <Border Grid.Column="2" Classes="card" Padding="0" VerticalAlignment="Top">
+      <Border Grid.Column="2" Classes="card titled" Padding="0" VerticalAlignment="Top">
         <StackPanel>
           <TextBlock Classes="h2" Text="Expenses" Margin="20,16,20,12" />
-          <Grid ColumnDefinitions="140,8,*" RowDefinitions="Auto,8,Auto,8,Auto,Auto" Margin="20,0,20,12">
+          <Grid ColumnDefinitions="140,8,*" RowDefinitions="Auto,8,Auto,8,Auto,Auto" Margin="20,0,20,12" c:FormKeys.Enter="{Binding AddExpenseCommand}">
             <c:DateBox Grid.Row="0" Grid.Column="0" SelectedDate="{Binding OutDate}" HorizontalAlignment="Stretch" />
             <TextBox Grid.Row="0" Grid.Column="2" Text="{Binding OutAmount}" PlaceholderText="Amount, e.g. 349.99" />
-            <TextBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding OutTo}" PlaceholderText="Paid to, e.g. Takealot" />
+            <TextBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Text="{Binding OutTo}" PlaceholderText="Paid to, e.g. Ryman" />
             <DockPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3">
               <Button DockPanel.Dock="Right" Classes="primary" Content="Add" Command="{Binding AddExpenseCommand}" Margin="8,0,0,0" />
               <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding PickOutReceiptCommand}" Margin="8,0,0,0" IsVisible="{Binding !HasOutReceipt}"
@@ -299,65 +317,77 @@
           <TextBlock Classes="label problem" Text="{Binding OutMessage}" Margin="20,0,20,8" IsVisible="{Binding OutMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="muted" Text="No expenses this month yet." Margin="20,4,20,16" IsVisible="{Binding !HasExpenses}" />
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding MissingReceipts}" Margin="20,0,20,8" IsVisible="{Binding HasMissingReceipts}" TextWrapping="Wrap" />
-          <ItemsControl ItemsSource="{Binding ExpenseRows}" Margin="0,0,0,8">
+          <StackPanel c:Table.Columns="80>64,*>120,=110,120>90,=44" c:Table.Key="money-expenses" IsVisible="{Binding HasExpenses}" Margin="0,0,0,8">
+          <Border Classes="tablehead">
+            <c:TableHead>
+              <TextBlock Grid.Column="0" Text="Date" />
+              <TextBlock Grid.Column="1" Text="Paid to" />
+              <TextBlock Grid.Column="3" Text="Amount" HorizontalAlignment="Right" />
+            </c:TableHead>
+          </Border>
+          <ItemsControl ItemsSource="{Binding ExpenseRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:EntryRowViewModel">
-                <Border Classes="taskrow" Classes.leaving="{Binding IsLeaving}">
-                  <Grid ColumnDefinitions="56,*,Auto,32">
-                    <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Date}" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                <Border Classes="trow" Classes.leaving="{Binding IsLeaving}" ContextRequested="RowMenu">
+                  <c:TableRow>
+                    <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Date}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" Spacing="1">
                       <TextBlock Text="{Binding Party}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Raw}" IsVisible="{Binding Raw, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="As the bank wrote it" />
                       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis" />
+                      <ContentControl Content="{Binding Badge}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
-                      <Button Classes="link" Padding="4,0" Command="{Binding OpenReceiptCommand}" IsVisible="{Binding HasReceipt}" ToolTip.Tip="{Binding ReceiptTip}">
+                    <Panel Grid.Column="2" HorizontalAlignment="Right">
+                      <Button Classes="link" Padding="4,0" Command="{Binding OpenReceiptCommand}" IsVisible="{Binding HasReceipt}" ToolTip.Tip="{Binding ReceiptTip}" HorizontalAlignment="Right">
                         <c:Icon Data="{StaticResource Icon.Paperclip}" Size="14" />
                       </Button>
                       <Button Classes="link" Padding="4,0" Content="Add receipt" FontSize="{DynamicResource Text12}" Command="{Binding AddReceiptCommand}"
-                              IsVisible="{Binding NeedsReceipt}" ToolTip.Tip="Keep the slip, invoice or a photo of it with this expense" />
-                      <TextBlock Classes="amount" Text="{Binding Amount}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    </StackPanel>
-                    <Button Grid.Column="3" Classes="link" ToolTip.Tip="Remove" Command="{Binding DeleteCommand}">
+                              IsVisible="{Binding NeedsReceipt}" ToolTip.Tip="Keep the slip, invoice or a photo of it with this expense" HorizontalAlignment="Right" />
+                    </Panel>
+                    <TextBlock Grid.Column="3" Classes="amount" Text="{Binding Amount}" />
+                    <Button Grid.Column="4" Classes="link" ToolTip.Tip="Remove" Command="{Binding DeleteCommand}" HorizontalAlignment="Right">
                       <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
                     </Button>
-                  </Grid>
+                  </c:TableRow>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>
 
     <!-- Monthly expenses -->
-    <Border Classes="card" Padding="0">
+    <Border Classes="card titled" Padding="0">
       <StackPanel>
         <StackPanel Margin="20,16,20,12" Spacing="4">
           <TextBlock Classes="h2" Text="Monthly expenses" />
           <TextBlock Classes="muted" Text="{Binding RecurringSummary}" TextWrapping="Wrap" />
         </StackPanel>
-        <ItemsControl ItemsSource="{Binding RecurringRows}">
+        <ItemsControl ItemsSource="{Binding RecurringRows}" c:Table.Columns="*>160,130,=150">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:RecurringRowViewModel">
-              <Border Classes="taskrow">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" Classes.muted="{Binding IsPaused}" />
-                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" />
+              <Border Classes="trow">
+                <c:TableRow>
+                  <StackPanel Grid.Column="0" Spacing="1">
+                    <TextBlock Text="{Binding Name}" Classes.muted="{Binding IsPaused}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <TextBlock Grid.Column="1" Classes="amount" Classes.muted="{Binding IsPaused}" Text="{Binding Amount}" VerticalAlignment="Center" Margin="8,0,16,0" />
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Grid.Column="1" Classes="amount" Classes.muted="{Binding IsPaused}" Text="{Binding Amount}" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
                     <!-- Stop goes at once; the note in the corner undoes it. -->
                     <Button Classes="link" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
                     <Button Classes="link" Content="Stop" Command="{Binding StopCommand}" ToolTip.Tip="Stops it. Past months stay. You can undo it for a few seconds." />
                   </StackPanel>
-                </Grid>
+                </c:TableRow>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Grid ColumnDefinitions="*,8,130,8,Auto,12,200,8,Auto" Margin="20,12,20,8">
-          <TextBox Grid.Column="0" Text="{Binding RecName}" PlaceholderText="What it is, e.g. xneelo server" />
+          <TextBox Grid.Column="0" Text="{Binding RecName}" PlaceholderText="What it is, e.g. Microsoft 365" />
           <TextBox Grid.Column="2" Text="{Binding RecAmount}" PlaceholderText="Amount" />
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
             <TextBox Text="{Binding RecDay}" Width="48" ToolTip.Tip="Day of the month. 31 means the last day." />
@@ -383,7 +413,7 @@
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem Header="Expected amounts">
                   <MenuItem Header="Work them out" ToggleType="Radio" IsChecked="{Binding IsAuto, Mode=OneWay}" Command="{Binding UseAutoCommand}"
-                            ToolTip.Tip="Invoices due each month, plus retainers and charged renewals still to be invoiced." />
+                            ToolTip.Tip="Invoices due each month, plus retainers still to be invoiced." />
                   <MenuItem Header="Type them in" ToggleType="Radio" IsChecked="{Binding IsManual, Mode=OneWay}" Command="{Binding UseManualCommand}"
                             ToolTip.Tip="Type what you expect each month in the table below." />
                 </MenuItem>
@@ -426,41 +456,33 @@
     </Border>
 
     <Grid ColumnDefinitions="3*,24,2*">
-      <Border Grid.Column="0" Classes="card" Padding="0" VerticalAlignment="Top">
+      <Border Grid.Column="0" Classes="card titled" Padding="0" VerticalAlignment="Top" c:Table.Columns="130>90,*>100,*>100,1.2*>110" c:Table.Key="money-income">
         <StackPanel>
           <TextBlock Classes="h2" Text="Month by month" Margin="20,16,20,10" />
-          <!-- Each column has a faint line on its left and the same padding in the heading and the rows, so a figure
-               sits under its heading and the last column doesn't drift off on a wide window. -->
-          <Border Classes="stickyhead">
-            <Grid ColumnDefinitions="130,*,*,1.2*">
-              <TextBlock Grid.Column="0" Classes="label" Text="Month" Margin="20,0,12,0" VerticalAlignment="Center" />
-              <Border Grid.Column="1" Classes="colline"><TextBlock Classes="label" Text="Expected" HorizontalAlignment="Right" VerticalAlignment="Center" /></Border>
-              <Border Grid.Column="2" Classes="colline"><TextBlock Classes="label" Text="Came in" HorizontalAlignment="Right" VerticalAlignment="Center" /></Border>
-              <Border Grid.Column="3" Classes="colline"><TextBlock Classes="label" Text="Difference" HorizontalAlignment="Right" VerticalAlignment="Center" /></Border>
-            </Grid>
+          <Border Classes="tablehead">
+            <c:TableHead>
+              <TextBlock Grid.Column="0" Text="Month" />
+              <TextBlock Grid.Column="1" Text="Expected" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="Came in" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="Difference" HorizontalAlignment="Right" />
+            </c:TableHead>
           </Border>
           <ItemsControl ItemsSource="{Binding IncomeRows}" Margin="0,0,0,8">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:IncomeMonthRow">
-                <Border Classes="taskrow" Padding="0" MinHeight="38">
-                  <Grid ColumnDefinitions="130,*,*,1.2*">
+                <Border Classes="trow">
+                  <c:TableRow>
                     <TextBlock Grid.Column="0" Text="{Binding Title}" FontWeight="{Binding IsCurrent, Converter={x:Static vm:MoneyViewModel.BoldIf}}"
-                               Classes.muted="{Binding IsFuture}" Margin="20,0,12,0" VerticalAlignment="Center" />
-                    <Border Grid.Column="1" Classes="colline">
-                      <Panel>
-                        <TextBlock Classes="amount" Text="{Binding Expected}" IsVisible="{Binding IsAuto}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        <TextBox Text="{Binding ManualText}" IsVisible="{Binding IsManual}" PlaceholderText="Amount"
-                                 HorizontalAlignment="Right" Width="120" TextAlignment="Right" Padding="8,2" MinHeight="26" VerticalAlignment="Center" />
-                      </Panel>
-                    </Border>
-                    <Border Grid.Column="2" Classes="colline">
-                      <TextBlock Classes="amount" Text="{Binding CameIn}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    </Border>
-                    <Border Grid.Column="3" Classes="colline">
-                      <TextBlock Classes="muted" Classes.short="{Binding IsShort}" FontSize="{DynamicResource Text12}" Text="{Binding Gap}"
-                                 HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </Border>
-                  </Grid>
+                               Classes.muted="{Binding IsFuture}" TextTrimming="CharacterEllipsis" />
+                    <Panel Grid.Column="1">
+                      <TextBlock Classes="amount" Text="{Binding Expected}" IsVisible="{Binding IsAuto}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBox Text="{Binding ManualText}" IsVisible="{Binding IsManual}" PlaceholderText="Amount"
+                               HorizontalAlignment="Right" Width="120" TextAlignment="Right" Padding="8,2" MinHeight="26" VerticalAlignment="Center" />
+                    </Panel>
+                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding CameIn}" />
+                    <TextBlock Grid.Column="3" Classes="muted" Classes.short="{Binding IsShort}" FontSize="{DynamicResource Text12}" Text="{Binding Gap}"
+                               TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                  </c:TableRow>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -468,21 +490,21 @@
         </StackPanel>
       </Border>
 
-      <Border Grid.Column="2" Classes="card" Padding="0" VerticalAlignment="Top">
+      <Border Grid.Column="2" Classes="card titled" Padding="0" VerticalAlignment="Top">
         <StackPanel>
           <StackPanel Margin="20,16,20,10" Spacing="4">
             <TextBlock Classes="h2" Text="{Binding ExpectedTitle}" />
             <TextBlock Classes="muted" Text="{Binding ExpectedNote}" TextWrapping="Wrap" />
           </StackPanel>
-          <ItemsControl ItemsSource="{Binding ExpectedItems}" Margin="0,0,0,8" IsVisible="{Binding HasExpectedItems}">
+          <ItemsControl ItemsSource="{Binding ExpectedItems}" Margin="0,0,0,8" IsVisible="{Binding HasExpectedItems}" c:Table.Columns="80>64,*>100,120>90">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ExpectedItemRow">
-                <Border Classes="taskrow">
-                  <Grid ColumnDefinitions="56,*,Auto">
-                    <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Date}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding What}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                  </Grid>
+                <Border Classes="trow">
+                  <c:TableRow>
+                    <TextBlock Grid.Column="0" Classes="muted" Text="{Binding Date}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" />
+                  </c:TableRow>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -493,4 +515,13 @@
 
     </StackPanel>
   </StackPanel>
+  <UserControl.DataTemplates>
+      <!-- Which company a quote, invoice, bill or entry is from, made only while a billing page shows every company. -->
+      <DataTemplate DataType="vm:CompanyBadge">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <c:CategoryDot Colour="{Binding Colour}" Size="7" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text11}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </DataTemplate>
+  </UserControl.DataTemplates>
 </UserControl>

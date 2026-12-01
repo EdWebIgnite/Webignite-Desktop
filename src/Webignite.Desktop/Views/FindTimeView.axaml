@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.FindTimeView"
+             x:DataType="vm:FindTimeViewModel">
+  <StackPanel Spacing="16" MaxWidth="1040" HorizontalAlignment="Left">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="Find a time" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Times free in every diary picked, inside the working day and clear of travel, to offer by mail. Nothing is booked until they answer and you click Book this." />
+    </StackPanel>
+
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ReplyLine}" TextWrapping="Wrap"
+                   IsVisible="{Binding ReplyLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+          <TextBlock Text="Whose diaries" VerticalAlignment="Center" />
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding People}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FindPersonRow">
+                <CheckBox IsChecked="{Binding IsPicked}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <c:CategoryDot Colour="{Binding Colour}" Size="8" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </CheckBox>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Grid.Row="1" Text="Also invite" VerticalAlignment="Center" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Others}" PlaceholderText="Names from Contacts or addresses, with commas between"
+                   ToolTip.Tip="The mail goes to them; their diaries aren't looked in" />
+          <TextBlock Grid.Row="2" Text="What for" VerticalAlignment="Center" />
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Title}" PlaceholderText="e.g. Plot 6 snagging walk-round" />
+          <TextBlock Grid.Row="3" Text="How long" VerticalAlignment="Center" />
+          <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{x:Static vm:FindTimeViewModel.Lengths}" SelectedItem="{Binding Length}" DisplayMemberBinding="{Binding Label}" MinWidth="160" />
+          <TextBlock Grid.Row="4" Text="Between" VerticalAlignment="Center" />
+          <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <c:DateBox SelectedDate="{Binding From}" PlaceholderText="From" MinWidth="150" />
+            <TextBlock Classes="muted" Text="and" VerticalAlignment="Center" />
+            <c:DateBox SelectedDate="{Binding To}" PlaceholderText="To" MinWidth="150" />
+            <Button Classes="primary" Content="Find times" Command="{Binding FindCommand}" Margin="8,0,0,0" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
+               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+    <Border Classes="card" IsVisible="{Binding HasOptions}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Times to offer" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ZoneLine}" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding Options}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FindOptionRow">
+              <CheckBox IsChecked="{Binding IsPicked}" Margin="0,2">
+                <TextBlock><Run Text="{Binding Day}" FontWeight="SemiBold" /><Run Text="    " /><Run Text="{Binding Times}" /></TextBlock>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="primary" Content="Draft the mail" Command="{Binding DraftMailCommand}" HorizontalAlignment="Left"
+                ToolTip.Tip="Would any of these suit? with the ticked times, opened in Mail to check and send" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding HasOffers}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Times offered" />
+        <ItemsControl ItemsSource="{Binding Offers}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="14" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FindOfferRow">
+              <StackPanel Spacing="4">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="link" Content="Forget" Command="{Binding ForgetCommand}" ToolTip.Tip="Take it off this list" />
+                  <TextBlock FontWeight="SemiBold" TextWrapping="Wrap"><Run Text="{Binding Title}" /><Run Text=", to " FontWeight="Normal" /><Run Text="{Binding To}" FontWeight="Normal" /></TextBlock>
+                </DockPanel>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="link" Content="Read it" Command="{Binding OpenAnswerCommand}" IsVisible="{Binding HasAnswer}" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Answer}" TextWrapping="Wrap" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Times}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FindOfferTimeRow">
+                      <DockPanel Margin="0,2">
+                        <Panel DockPanel.Dock="Right" IsVisible="{Binding CanBook}">
+                          <Button Classes="primary" Content="Book this" Command="{Binding BookCommand}" IsVisible="{Binding Picked}"
+                                  ToolTip.Tip="The time they picked: puts it in the diary and invites everyone. A note lets you take it out again." />
+                          <Button Classes="quiet" Content="Book this" Command="{Binding BookCommand}" IsVisible="{Binding !Picked}"
+                                  ToolTip.Tip="Puts it in the diary and invites everyone. A note lets you take it out again." />
+                        </Panel>
+                        <TextBlock Text="{Binding Text}" FontWeight="{Binding Picked, Converter={x:Static vm:MoneyViewModel.BoldIf}}" VerticalAlignment="Center" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

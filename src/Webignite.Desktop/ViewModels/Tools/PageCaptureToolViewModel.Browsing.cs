@@ -41,14 +41,6 @@ public sealed partial class PageCaptureToolViewModel
             await open.DevToolsAsync("Page.reload", "{}");
     }
 
-    /// <summary>Looks the site on screen over in Site check: its domain, certificate, mail set-up.</summary>
-    [RelayCommand]
-    private void CheckThisSite()
-    {
-        if ((capturePage ?? Browsing.Destination(CaptureAddress)) is { } address)
-            services.Go.SiteCheck(address.Host);
-    }
-
     /// <summary>Freezes the screen to pick a colour off the page; its code is copied.</summary>
     [RelayCommand]
     private void PickPageColour() => services.Go.PickColour();

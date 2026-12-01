@@ -7,34 +7,49 @@ public partial class SettingsViewModel
 {
     public sealed record Section(string Key, string Title);
 
+    /// <summary>
+    /// The sections in the order the side menu lists them: who you are and work for first, then the day-to-day work
+    /// (mail, documents, diaries, files, notes, the screen tools), then how the app behaves and looks, what it
+    /// connects to, and last the safety nets.
+    /// </summary>
     public static IReadOnlyList<Section> Sections { get; } =
     [
-        new("xero", "Xero"),
-        new("backups", "Backups"),
-        new("look", "Look and feel"),
-        new("mail", "Mail"),
-        new("files", "Files"),
-        new("screenshots", "Screenshots"),
-        new("notes", "Notes"),
-        new("reminders", "Reminders"),
-        new("shortcuts", "Shortcuts"),
         new("organisation", "Your organisation"),
-        new("account", "Account and sync"),
-        new("assistants", "Claude and ChatGPT"),
+        new("people", "People and companies"),
+        new("mail", "Mail"),
         new("emails", "Email wording"),
         new("documents", "Quotes and invoices"),
+        new("shops", "Shops"),
+        new("diaries", "Diaries and hours"),
+        new("files", "Files"),
+        new("notes", "Notes"),
+        new("screenshots", "Screenshots and screen tools"),
+        new("reminders", "Reminders and sweeps"),
+        new("shortcuts", "Shortcuts"),
+        new("look", "Look and feel"),
+        new("colours", "Colours"),
+        new("xero", "Xero"),
+        new("clickup", "ClickUp"),
+        new("assistants", "Claude and ChatGPT"),
+        new("account", "Account and sync"),
+        new("backups", "Backups"),
+        new("demo", "Demo data"),
         new("help", "If something goes wrong"),
     ];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowAccount),
-        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowHelp))]
+        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]
     public partial Section Current { get; set; } = Sections[0];
 
     /// <summary>Opens a section by its key, e.g. from a "Connect Xero in Settings first" note.</summary>
     public void Open(string key) => Current = Sections.FirstOrDefault(s => s.Key == key) ?? Sections[0];
 
     public bool ShowXero => Current.Key == "xero";
+    public bool ShowClickUp => Current.Key == "clickup";
+
+    /// <summary>ClickUp both ways, made the first time its section shows.</summary>
+    public SettingsClickUpViewModel ClickUp => field ??= new SettingsClickUpViewModel(services);
     public bool ShowBackups => Current.Key == "backups";
     public bool ShowLook => Current.Key == "look";
     public bool ShowMail => Current.Key == "mail";
@@ -43,6 +58,15 @@ public partial class SettingsViewModel
     public bool ShowNotes => Current.Key == "notes";
     public bool ShowShortcuts => Current.Key == "shortcuts";
     public bool ShowReminders => Current.Key == "reminders";
+
+    /// <summary>The morning sweep's card under Reminders and sweeps, made the first time its section shows.</summary>
+    public SettingsMorningSweepViewModel MorningSweep => field ??= new SettingsMorningSweepViewModel(services);
+
+    /// <summary>The Friday reconcile's card under Reminders and sweeps, made the first time its section shows.</summary>
+    public SettingsFridayReconcileViewModel FridayReconcile => field ??= new SettingsFridayReconcileViewModel(services);
+
+    /// <summary>The month-end's card under Reminders and sweeps, made the first time its section shows.</summary>
+    public SettingsMonthEndViewModel MonthEnd => field ??= new SettingsMonthEndViewModel(services, () => Open("people"));
 
     /// <summary>Whether tasks and events with a time are announced a little before.</summary>
     public bool RemindersOn
@@ -97,6 +121,63 @@ public partial class SettingsViewModel
             services.ShowWindowsNote?.Invoke(title, text, null);
     }
 
+    /// <summary>Whether the sweep runs at the times chosen and tells what needs doing.</summary>
+    public bool SweepOn
+    {
+        get => services.Settings.Sweep.On;
+        set
+        {
+            services.Settings.Sweep = services.Settings.Sweep with { On = value };
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SweepNext));
+        }
+    }
+
+    /// <summary>Whether it keeps quiet outside the working day (Diaries and hours).</summary>
+    public bool SweepQuiet
+    {
+        get => services.Settings.Sweep.QuietOutsideHours;
+        set
+        {
+            services.Settings.Sweep = services.Settings.Sweep with { QuietOutsideHours = value };
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>The sweep's times as typed, "07:00, 12:00, 16:00". Saved when they can all be read.</summary>
+    public string SweepTimes
+    {
+        get => field ??= Webignite.Core.Alerts.Sweeps.ShowTimes(services.Settings.Sweep.Times);
+        set
+        {
+            field = value;
+            if (Webignite.Core.Alerts.Sweeps.ReadTimes(value) is { Count: > 0 } times)
+            {
+                services.Settings.Sweep = services.Settings.Sweep with { Times = times };
+                SweepMessage = "";
+            }
+            else
+                SweepMessage = "Type times such as 07:00, 12:00, 16:00.";
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SweepNext));
+        }
+    }
+
+    /// <summary>"Next sweep at 16:00", or why there is none.</summary>
+    public string SweepNext => Webignite.Core.Alerts.Sweeps.Next(services.Settings.Sweep, DateTimeOffset.Now) is { } next
+        ? $"Next sweep {(next.Date == DateTime.Today ? "at" : "tomorrow at")} {next:HH:mm}."
+        : "The sweep is off.";
+
+    [ObservableProperty] public partial string SweepMessage { get; set; } = "";
+
+    /// <summary>Sweeps now and tells what it finds, even outside the working day.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void SweepNow()
+    {
+        var found = services.Sweep.Run(DateTimeOffset.Now, sweeping: true, tellEvenIfQuiet: true);
+        SweepMessage = found.Count == 0 ? "Swept: nothing needs doing." : $"Swept: {Webignite.Core.Wording.Count(found.Count, "thing", "things")} to see to, on Overview.";
+    }
+
     /// <summary>Every keyboard shortcut with a search box, as F1 shows it. Filled only while its section is open.</summary>
     public ShortcutsPart Shortcuts => field ??= new ShortcutsPart(
         () => MainViewModel.AllShortcuts(services.Settings.Screenshots, services.Settings.Notes.QuickShortcut));
@@ -117,5 +198,31 @@ public partial class SettingsViewModel
     public bool ShowAssistants => Current.Key == "assistants";
     public bool ShowEmails => Current.Key == "emails";
     public bool ShowDocuments => Current.Key == "documents";
+    public bool ShowDemo => Current.Key == "demo";
+    public bool ShowDiaries => Current.Key == "diaries";
+    public bool ShowPeople => Current.Key == "people";
+
+    /// <summary>"Sam, Alex and Family. Your hours today: 11:00 to 15:00 UK (13:00 to 17:00 SAST)."</summary>
+    public string DiariesSummary
+    {
+        get
+        {
+            var diaries = services.Settings.Diaries;
+            var names = diaries.Calendars.Select(c => c.Name).ToList();
+            var who = names.Count switch
+            {
+                0 => "No diaries yet.",
+                1 => names[0] + ".",
+                _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1] + ".",
+            };
+            return $"You are {services.Me().Name}. Diaries: {who} Your hours: {Webignite.Core.Calendar.Diaries.WorkingHours(DateOnly.FromDateTime(DateTime.Today), diaries)}.";
+        }
+    }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void ChangeDiaries() => services.ChangeDiarySetup?.Invoke();
+
+    /// <summary>Google Calendar for the diaries, made the first time Diaries and hours shows it.</summary>
+    public SettingsGoogleViewModel Google => field ??= new SettingsGoogleViewModel(services);
     public bool ShowHelp => Current.Key == "help";
 }

@@ -6,7 +6,8 @@
              xmlns:layout="using:Webignite.Core.Layout"
              x:Class="Webignite.Desktop.Views.MyPagesView"
              x:DataType="vm:MyPagesViewModel"
-             x:Name="Root">
+             x:Name="Root"
+             ClipToBounds="False">
   <UserControl.Styles>
     <!-- Each widget sits at its own cell on the grid. -->
     <Style Selector="ItemsControl.widgets > ContentPresenter" x:DataType="vm:WidgetViewModel">
@@ -17,7 +18,8 @@
     </Style>
     <Style Selector="Border.widget">
       <Setter Property="Background" Value="{DynamicResource Surface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="ClipToBounds" Value="True" />
@@ -173,7 +175,7 @@
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="primary" Content="Start" Command="{Binding StartCommand}" IsVisible="{Binding !Timer.IsRunning}" />
           <Button Classes="quiet" DockPanel.Dock="Right" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding Timer.IsRunning}" />
-          <TextBlock Text="{Binding Timer.Clock}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Timer.Clock}" FontSize="{DynamicResource Text22}" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Timer.RunningFor}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Timer.IsRunning}" />
         <TextBox Text="{Binding Note}" PlaceholderText="What are you working on?" IsVisible="{Binding !Timer.IsRunning}" />
@@ -189,7 +191,7 @@
         <DockPanel IsVisible="{Binding !IsMissing}">
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
             <Button Classes="quiet" Content="Open client" Command="{Binding OpenCommand}" />
-            <Button Classes="quiet" Content="Write" Command="{Binding WriteCommand}" ToolTip.Tip="A new mail to them" />
+            <Button Classes="quiet" Content="Write a mail" Command="{Binding WriteCommand}" />
           </StackPanel>
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="3">
@@ -234,7 +236,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="14" Margin="0,8,0,0">
           <Button Classes="link" Content="{Binding OpenText}" Command="{Binding OpenMailCommand}" Padding="0" />
-          <Button Classes="link" Content="Write to them" Command="{Binding WriteCommand}" Padding="0" IsVisible="{Binding CanWrite}" />
+          <Button Classes="link" Content="Write a mail" Command="{Binding WriteCommand}" Padding="0" IsVisible="{Binding CanWrite}" />
         </StackPanel>
         <Panel>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" />
@@ -327,14 +329,14 @@
           <TextBlock Text="···" />
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="FillForMenus">
-              <MenuItem Header="All my pages" Command="{Binding ShowListCommand}" />
+              <MenuItem Header="My pages" Command="{Binding ShowListCommand}" />
               <MenuItem Header="New page" Command="{Binding NewPageCommand}" />
               <Separator />
               <!-- Filled as the menu opens, with the clients and the running projects. -->
               <MenuItem Header="This page is for a client" Tag="client" />
               <MenuItem Header="This page is for a project" Tag="project" />
               <Separator />
-              <MenuItem Header="Delete this page" Command="{Binding DeletePageCommand}" />
+              <MenuItem Header="Remove this page" Command="{Binding DeletePageCommand}" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>
@@ -347,12 +349,12 @@
       </Button>
       <StackPanel IsVisible="{Binding IsList}" Spacing="2">
         <TextBlock Classes="h1" Text="My pages" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Pages you put together yourself, from the parts of the app you use most. Each one shows in the sidebar." />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Pages you put together yourself, from the parts of the app you use most. Each one is listed under My pages on the bar along the top." />
       </StackPanel>
       <Panel IsVisible="{Binding IsPage}">
         <Panel IsVisible="{Binding IsOwnPage}">
           <!-- The page's name is its heading and can be typed over at any time, not only while arranging. -->
-          <TextBox x:Name="PageName" Classes="inline" Text="{Binding EditName}" FontSize="22" FontWeight="SemiBold" MinWidth="160" MaxWidth="560" HorizontalAlignment="Left"
+          <TextBox x:Name="PageName" Classes="inline" Text="{Binding EditName}" FontSize="{DynamicResource Text22}" FontWeight="SemiBold" MinWidth="160" MaxWidth="560" HorizontalAlignment="Left"
                    Margin="-8,0,0,0" PlaceholderText="Name this page" KeyDown="PageNameKey" ToolTip.Tip="Click to rename this page" />
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ForText}" IsVisible="{Binding HasFor}" VerticalAlignment="Bottom" Margin="0,36,0,0"
                      ToolTip.Tip="The client and project this page is for. Change it from the ··· menu." />
@@ -362,7 +364,7 @@
       </Panel>
     </DockPanel>
 
-    <!-- All my pages -->
+    <!-- My pages: the list -->
     <c:EmptyState IsVisible="{Binding NoPages}" Icon="{StaticResource Icon.Tiles}" Title="No pages yet"
                   Text="Make a page and put on it what you want to see together: My tasks, a project, Today, a note, the calculator, a client." />
     <ItemsControl ItemsSource="{Binding Cards}" IsVisible="{Binding IsList}">
@@ -384,7 +386,7 @@
     <!-- The page on screen -->
     <c:EmptyState IsVisible="{Binding IsEmptyPage}" Icon="{StaticResource Icon.Tiles}" Title="An empty page"
                   Text="Click Add widget to put something on it. Then drag widgets by their heading and size them from their corner." />
-    <ItemsControl x:Name="Board" Classes="widgets" ItemsSource="{Binding Widgets}" IsVisible="{Binding IsPage}">
+    <ItemsControl x:Name="Board" Classes="widgets" ItemsSource="{Binding Widgets}" IsVisible="{Binding IsPage}" ClipToBounds="False">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
           <c:WidgetGrid ExtraRows="{Binding #Root.((vm:MyPagesViewModel)DataContext).ExtraRows}" />
@@ -422,7 +424,7 @@
                     </Button>
                     <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Grip}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"
                             VerticalAlignment="Center" IsVisible="{Binding #Root.((vm:MyPagesViewModel)DataContext).IsEditing}" />
-                    <TextBlock Classes="h2" FontSize="14" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Classes="h2" FontSize="{DynamicResource Text14}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </DockPanel>
                 </c:TintedPart>
                 <ContentControl Content="{Binding Body}" Margin="16,0,16,14" IsHitTestVisible="{Binding !#Root.((vm:MyPagesViewModel)DataContext).IsEditing}" />

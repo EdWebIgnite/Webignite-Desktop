@@ -21,7 +21,7 @@ public sealed record BankStatement(IReadOnlyList<BankLine> Lines, string? Proble
 
 /// <summary>
 /// Reads a bank statement downloaded from internet banking: OFX (Money and Quicken format, which FNB and the other
-/// banks offer) or CSV. A CSV is read by its heading row, wherever it is (FNB puts account details above it and a
+/// banks offer) or CSV, card exports such as Capital on Tap's included. A CSV is read by its heading row, wherever it is (FNB puts account details above it and a
 /// number at the start of each row), finding the date, amount and description columns by name. Dates and amounts
 /// are read the way banks write them, not by this PC's region.
 /// </summary>
@@ -63,8 +63,11 @@ public static partial class BankStatements
         var debitAt = head.IndexOf("debit");
         var creditAt = head.IndexOf("credit");
         var balanceAt = head.IndexOf("balance");
-        var descriptionAt = head.Select((h, i) => (h, i)).Where(x => x.h.StartsWith("description", StringComparison.Ordinal) || x.h is "reference" or "details" or "narrative")
+        var descriptionAt = head.Select((h, i) => (h, i)).Where(x => x.h.StartsWith("description", StringComparison.Ordinal) || x.h is "reference" or "details" or "narrative"
+                || x.h.StartsWith("merchant", StringComparison.Ordinal) || x.h is "payee")
             .Select(x => x.i).ToList();
+        // Card exports (Capital on Tap among them) write spends as positive amounts with a type beside them.
+        var typeAt = head.FindIndex(h => h is "type" or "transaction type" or "debit/credit");
         var lines = new List<BankLine>();
         // Rows before the heading's own record number (FNB starts each row with one) are other details.
         var recordType = rows[headAt].Count > 0 && rows[headAt][0].Length > 0 && rows[headAt][0].All(char.IsDigit) ? rows[headAt][0] : null;
@@ -78,6 +81,10 @@ public static partial class BankStatements
                 : (Money.Parse(Cell(row, creditAt)) ?? 0) - Math.Abs(Money.Parse(Cell(row, debitAt)) ?? 0);
             if (amount is not { } value || value == 0)
                 continue;
+            if (amountAt >= 0 && typeAt >= 0 && value > 0 && Cell(row, typeAt) is { } type
+                && (type.Contains("debit", StringComparison.OrdinalIgnoreCase) || type.Contains("purchase", StringComparison.OrdinalIgnoreCase)
+                    || type.Contains("spend", StringComparison.OrdinalIgnoreCase) || type.Contains("fee", StringComparison.OrdinalIgnoreCase)))
+                value = -value;
             var description = Tidy(string.Join(" ", descriptionAt.Select(i => Cell(row, i)).Where(s => !string.IsNullOrWhiteSpace(s))));
             lines.Add(new BankLine(date, value, description, KeyOf(date, value, description, Cell(row, balanceAt))));
         }

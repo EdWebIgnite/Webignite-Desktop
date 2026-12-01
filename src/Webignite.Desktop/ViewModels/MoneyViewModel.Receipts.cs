@@ -67,7 +67,7 @@ public partial class MoneyViewModel
     internal void OpenReceipt(MoneyEntry entry)
     {
         if (services.Receipts.PathOf(entry) is { } path)
-            services.Go.ShowFile(path);
+            FileOpening.Open(services, path, entry.Receipt?.FileName ?? "The receipt");
         else
             services.ShowNote?.Invoke("Receipt not found", $"{entry.Receipt?.FileName} isn't in the receipts folder on this PC.", null);
     }

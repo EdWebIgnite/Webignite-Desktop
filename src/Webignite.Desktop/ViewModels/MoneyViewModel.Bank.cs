@@ -102,7 +102,7 @@ public sealed partial class BankLineRowViewModel : ObservableObject
 
     public string Date => Line.Date.ToString("d MMM");
     public string Description => Line.Description.Length > 0 ? Line.Description : "(no description)";
-    public string Amount => (Line.IsIn ? "" : "-") + Money.Rand(Math.Abs(Line.Amount));
+    public string Amount => (Line.IsIn ? "" : "-") + Money.Show(Math.Abs(Line.Amount));
     public string What => Match.Kind switch
     {
         BankMatchKind.Invoice => (Match.Sure ? "" : "Maybe ") + Match.Label,

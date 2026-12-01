@@ -47,6 +47,20 @@ public partial class DocumentEditorViewModel
     {
         OnPropertyChanged(nameof(CustomerHint));
         OnPropertyChanged(nameof(CanSaveAsClient));
+        OnPropertyChanged(nameof(IsKnownClient));
+    }
+
+    /// <summary>The customer is one of the clients, so Open the client shows under it.</summary>
+    public bool IsKnownClient => !string.IsNullOrWhiteSpace(CustomerName) && services.Clients.Find(CustomerName) is not null;
+
+    /// <summary>Opens the customer's client page. What was typed here is kept first.</summary>
+    [RelayCommand]
+    private void OpenClient()
+    {
+        if (string.IsNullOrWhiteSpace(CustomerName) || services.Clients.Find(CustomerName) is not { } client)
+            return;
+        Keep();
+        services.Go.Client(client);
     }
 
     // The date and the due (or expiry) date, as picked. The due date follows the date until it's picked itself.

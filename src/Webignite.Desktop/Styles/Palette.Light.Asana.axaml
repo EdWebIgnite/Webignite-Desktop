@@ -47,12 +47,17 @@
   <SolidColorBrush x:Key="Primary" Color="#4075CF" />
   <SolidColorBrush x:Key="PrimaryHover" Color="#2C60B8" />
   <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+  <!-- The accent as words and small icons (a like, a pinned tool, a link-like line): the same as Primary, except in
+       Webignite dark, where Smart Blue words would vanish on graphite, so a light tint of it is used. -->
+  <SolidColorBrush x:Key="PrimaryText" Color="#4075CF" />
 
   <SolidColorBrush x:Key="Attention" Color="#BE241E" />
   <SolidColorBrush x:Key="AttentionSoft" Color="#FFEBE8" />
   <SolidColorBrush x:Key="AttentionLine" Color="#FF998B" />
   <SolidColorBrush x:Key="InvoiceTint" Color="#2C60B8" />
   <SolidColorBrush x:Key="InvoiceSoft" Color="#EFF4FD" />
+  <!-- Invoice words, on InvoiceSoft or the page: the same as InvoiceTint, except where that would not read. -->
+  <SolidColorBrush x:Key="InvoiceText" Color="#2C60B8" />
   <SolidColorBrush x:Key="QuoteTint" Color="#805BEE" />
   <SolidColorBrush x:Key="QuoteSoft" Color="#F3F3FF" />
   <SolidColorBrush x:Key="Ok" Color="#398548" />
@@ -123,4 +128,78 @@
   <SolidColorBrush x:Key="NotificationCardInformationBackgroundBrush" Color="#4075CF" />
   <SolidColorBrush x:Key="NotificationCardBackgroundBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="NotificationCardForegroundBrush" Color="#050505" />
+
+  <!-- One colour per area of the app, for its tab's icon and the icons in its ribbon (Nord's Frost and Aurora, deepened to read on a light page). -->
+  <SolidColorBrush x:Key="AreaMail" Color="#4C6E99" />
+  <SolidColorBrush x:Key="AreaPlanner" Color="#3E8A8A" />
+  <SolidColorBrush x:Key="AreaAccounts" Color="#B07F25" />
+  <SolidColorBrush x:Key="AreaComputer" Color="#8B6A87" />
+  <SolidColorBrush x:Key="AreaTools" Color="#4C566A" />
+
+  <!-- Calendar: the grid's faint lines, the weekday band, the numbers of days outside the month, and today's soft
+       warm fill (its line along the top is Primary). -->
+  <SolidColorBrush x:Key="CalendarLine" Color="#EEEEEE" />
+  <SolidColorBrush x:Key="CalendarHead" Color="#F8F8F8" />
+  <SolidColorBrush x:Key="CalendarOtherDay" Color="#A3A3A3" />
+  <SolidColorBrush x:Key="CalendarToday" Color="#FFF8D8" />
+  <BoxShadows x:Key="CalendarTodayLine">inset 0 2 0 0 #4075CF</BoxShadows>
+  <!-- Shadows: soft depth, as ActiveCollab's cards float on the page. Faint is a small control under the mouse, Low a
+       small control that is picked or raised (a ribbon icon, a top tab, a top bar button), Card every card and panel on a page, Lift a card
+       under the mouse and things that float. CardLine is the card's own edge: a hairline here, as the shadow parts
+       card from page; the whole line in dark looks, where shadows barely show. -->
+  <BoxShadows x:Key="ShadowFaint">0 1 2 0 #1F767676</BoxShadows>
+  <BoxShadows x:Key="ShadowLow">0 1 2 0 #29767676, 0 2 6 0 #1F767676</BoxShadows>
+  <BoxShadows x:Key="ShadowCard">0 1 3 0 #1F767676, 0 4 16 0 #26767676</BoxShadows>
+  <BoxShadows x:Key="ShadowLift">0 2 6 0 #24767676, 0 10 28 0 #3D767676</BoxShadows>
+  <SolidColorBrush x:Key="CardLine" Color="#EAEAEA" />
+  <!-- Board: the Projects board. Each column a card on the page, a step lighter in the dark looks; the task cards
+       in it with a hairline and a very soft shadow, a little stronger under the pointer. -->
+  <SolidColorBrush x:Key="BoardColumn" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="BoardColumnLine" Color="#E6E6E6" />
+  <SolidColorBrush x:Key="BoardCard" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="BoardCardLine" Color="#E6E6E6" />
+  <BoxShadows x:Key="BoardCardShadow">0 1 2 0 #0F767676</BoxShadows>
+  <BoxShadows x:Key="BoardCardShadowHover">0 1 2 0 #0F767676, 0 3 8 0 #1F767676</BoxShadows>
+  <!-- Files, in the look of the Files app: the band its tabs sit on, the tint the side list and the status line sit
+       on, the cards the toolbar and the list sit on (a step lighter than the tint in the dark looks), their hairline,
+       the soft fills under the mouse and on what is picked, the accent bar and outline, and the colours of the icons
+       by kind of file (never red or green, which mean problem and done). -->
+  <SolidColorBrush x:Key="FilesBand" Color="#E9E9E9" />
+  <SolidColorBrush x:Key="FilesTint" Color="#F3F3F3" />
+  <SolidColorBrush x:Key="FilesCard" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="FilesCardLine" Color="#E4E4E4" />
+  <SolidColorBrush x:Key="FilesHover" Color="#F6F6F6" />
+  <SolidColorBrush x:Key="FilesSideHover" Color="#E7E7E7" />
+  <SolidColorBrush x:Key="FilesSelected" Color="#EAF1FD" />
+  <SolidColorBrush x:Key="FilesAccent" Color="#4075CF" />
+  <SolidColorBrush x:Key="FolderIcon" Color="#F5C451" />
+  <SolidColorBrush x:Key="FolderIconLine" Color="#D29A22" />
+  <SolidColorBrush x:Key="FileIconPicture" Color="#8A5CB8" />
+  <SolidColorBrush x:Key="FileIconDoc" Color="#4075CF" />
+  <SolidColorBrush x:Key="FileIconPdf" Color="#D2691E" />
+  <SolidColorBrush x:Key="FileIconSheet" Color="#18808A" />
+  <SolidColorBrush x:Key="FileIconSlides" Color="#C2780F" />
+  <SolidColorBrush x:Key="FileIconMedia" Color="#A8508F" />
+  <SolidColorBrush x:Key="FileIconArchive" Color="#7E6B52" />
+  <SolidColorBrush x:Key="FileIconCode" Color="#636363" />
+  <!-- Flyouts: the surface of menus, flyouts and tooltips (Styles/Flyouts.axaml), raised a step above the cards as
+       WinUI 3's are; the see-through tint laid over Windows 11's frosted glass when it is granted; the hairline round
+       them; a menu line under the mouse and pressed; and their deep, soft shadow. -->
+  <SolidColorBrush x:Key="FlyoutSurface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="FlyoutAcrylicTint" Color="#E0FFFFFF" />
+  <SolidColorBrush x:Key="FlyoutLine" Color="#1F1E1E1E" />
+  <SolidColorBrush x:Key="FlyoutItemHover" Color="#0F1E1E1E" />
+  <SolidColorBrush x:Key="FlyoutItemPressed" Color="#181E1E1E" />
+  <BoxShadows x:Key="FlyoutShadow">0 8 16 0 #331E1E1E, 0 0 2 0 #1A1E1E1E</BoxShadows>
+  <BoxShadows x:Key="ToolTipShadow">0 2 6 0 #1F1E1E1E</BoxShadows>
+  <!-- The same two for the submenus Fluent draws itself. -->
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#1F1E1E1E" />
+  <!-- Colour picker: the thumbs' white ring, a faint edge round it and its soft shadow, and the checks seen
+       through a see-through colour (Controls/ColourPickerParts.cs). -->
+  <SolidColorBrush x:Key="PickerThumb" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="PickerThumbEdge" Color="#2E000000" />
+  <SolidColorBrush x:Key="PickerCheckerLight" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="PickerCheckerDark" Color="#DCE0E3" />
+  <BoxShadows x:Key="PickerShadow">0 1 4 0 #47000000</BoxShadows>
 </ResourceDictionary>

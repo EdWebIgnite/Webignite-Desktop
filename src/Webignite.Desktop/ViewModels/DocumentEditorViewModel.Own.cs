@@ -27,7 +27,7 @@ public partial class DocumentEditorViewModel
             ? $"It gets the next quote number ({NextNumberShown}), then the mail opens with the PDF attached. Nothing is sent until you press Send."
             : $"It gets the next invoice number ({NextNumberShown}) and counts as owed, then the mail opens with the PDF attached. Nothing is sent until you press Send.";
 
-    private string NextNumberShown => OwnInvoicing.NextNumber(Kind, services.Documents.List(Kind).Where(d => d.Id != stored?.Id), services.Settings.Documents.NextNumberFor(Kind));
+    private string NextNumberShown => CompanyBilling.NextNumber(Kind, services.Documents.List(Kind).Where(d => d.Id != stored?.Id), PickedCompany, documentSettings.NextNumberFor(Kind));
 
     public bool CanIssue => ShowIssue && IsReady && !XeroBusy;
 
@@ -57,7 +57,7 @@ public partial class DocumentEditorViewModel
         if (stored is null)
             return Task.CompletedTask;
         var all = services.Documents.List(Kind);
-        var issued = services.Documents.Change(stored.Id, s => OwnInvoicing.Issue(s, all, DateTimeOffset.Now, services.Settings.Documents.NextNumberFor(Kind)));
+        var issued = services.Documents.Change(stored.Id, s => CompanyBilling.Issue(s, all, DateTimeOffset.Now, PickedCompany, documentSettings.NextNumberFor(Kind)));
         if (issued is not { Status: DocumentStatus.Issued })
         {
             ShowXero("It couldn't be made final: it may have gone to Xero from another page meanwhile.", problem: true);
@@ -81,7 +81,7 @@ public partial class DocumentEditorViewModel
         if (stored is null)
             return;
         stored = services.Documents.Get(stored.Id) ?? stored;
-        if (services.Drafts.InvoiceMailbox is not { } mailbox)
+        if (services.Drafts.InvoiceMailboxFor(CompanyIdNow) is not { } mailbox)
         {
             ShowXero(MailDrafts.NoInvoiceMailbox, problem: true);
             return;
@@ -90,8 +90,8 @@ public partial class DocumentEditorViewModel
         try
         {
             var client = services.Clients.Find(stored.Document.Customer.Name);
-            var brand = services.Settings.MailBrand;
-            var sheet = DocumentSheets.Build(stored, brand, client);
+            var brand = services.Settings.BrandFor(CompanyIdNow);
+            var sheet = DocumentSheets.Build(stored, brand, client, services.CompanyOf(stored.Document.CompanyId)?.VatNumber);
             var bytes = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
             var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
             var values = new DocumentEmailValues
@@ -180,11 +180,12 @@ public partial class DocumentEditorViewModel
             Party = recorded.Document.Customer.Name,
             Note = recorded.Own!.Number + (string.IsNullOrWhiteSpace(note) ? "" : ", " + note.Trim()),
             DocumentId = recorded.Id,
+            CompanyId = recorded.Document.CompanyId,
             Created = DateTimeOffset.Now,
         });
         ShowXero(recorded.Settled?.As == Settlement.Paid
-            ? $"{Money.Rand(amount!.Value)} recorded. {recorded.Own!.Number} is paid."
-            : $"{Money.Rand(amount!.Value)} recorded. {Money.Rand(OwnInvoicing.Due(recorded))} is still owed.", problem: false);
+            ? $"{Money.Show(amount!.Value)} recorded. {recorded.Own!.Number} is paid."
+            : $"{Money.Show(amount!.Value)} recorded. {Money.Show(OwnInvoicing.Due(recorded))} is still owed.", problem: false);
         AfterOwnChange();
     }
 
@@ -212,8 +213,8 @@ public partial class DocumentEditorViewModel
         RefreshEmail();
         foreach (var name in new[] { nameof(IsIssued), nameof(ShowIssue), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
             nameof(CanRecordPayment), nameof(PaymentHint), nameof(PaymentTitle), nameof(IsEditable), nameof(CanType), nameof(CanPickDates), nameof(ShowCreate),
-            nameof(CanVoid), nameof(VoidLabel), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditButtonText), nameof(CreditTitle), nameof(CreditStartText), nameof(CreditNotesText),
-            nameof(HasCreditNotes), nameof(CanDecideQuote) })
+            nameof(CanVoid), nameof(VoidLabel), nameof(VoidYes), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditButtonText), nameof(CreditTitle), nameof(CreditStartText), nameof(CreditNotesText),
+            nameof(CreditNoteRows), nameof(HasCreditNotes), nameof(CanDecideQuote) })
             OnPropertyChanged(name);
     }
 }

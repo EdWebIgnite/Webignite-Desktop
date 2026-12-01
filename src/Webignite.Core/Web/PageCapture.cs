@@ -55,7 +55,34 @@ public static class PageCapture
     public const int Tallest = 16000;
 
     /// <summary>What was typed as a web address, with https:// added when left off. Null when it isn't one.</summary>
-    public static Uri? Address(string? typed) => SiteCrawl.Start(typed);
+    public static Uri? Address(string? typed)
+    {
+        var text = (typed ?? "").Trim();
+        if (text.Length == 0 || text.Contains(' '))
+            return null;
+        if (!text.Contains("://", StringComparison.Ordinal))
+            text = "https://" + text;
+        return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && Domains.Of(uri.Host) is not null
+            ? (uri.Fragment.Length == 0 ? uri : new UriBuilder(uri) { Fragment = "" }.Uri) : null;
+    }
+
+    /// <summary>The usual words for an answer's number.</summary>
+    public static string StatusWords(int status) => status switch
+    {
+        0 => "no answer",
+        200 => "fine",
+        301 or 308 => "moved for good",
+        302 or 303 or 307 => "moved for now",
+        401 => "needs a sign-in",
+        403 => "not allowed",
+        404 => "not found",
+        410 => "gone",
+        429 => "too many requests",
+        >= 500 => "server error",
+        >= 400 => "refused",
+        >= 300 => "moved",
+        _ => "fine",
+    };
 
     /// <summary>How tall the picture is: the screen's height, or the whole page down to the tallest allowed.</summary>
     public static (int Height, bool Cut) Height(ShotWidth screen, double pageHeight, bool wholePage)
@@ -120,7 +147,7 @@ public static class PageCapture
     public static string Problem(int status, string browserSaid)
     {
         if (status >= 400)
-            return $"The site answered {status.ToString(CultureInfo.InvariantCulture)} ({SiteCrawl.StatusWords(status)}).";
+            return $"The site answered {status.ToString(CultureInfo.InvariantCulture)} ({StatusWords(status)}).";
         return browserSaid switch
         {
             "HostNameNotResolved" => "There is no site at that address. Check the spelling.",

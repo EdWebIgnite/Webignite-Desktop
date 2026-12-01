@@ -164,9 +164,6 @@
           <Button Classes="ext" Command="{Binding Page.MarkUpPageCommand}" ToolTip.Tip="Open a picture of this page in Mark-up to draw on">
             <c:Icon Data="{StaticResource Icon.Markup}" Size="16" />
           </Button>
-          <Button Classes="ext" Command="{Binding Page.CheckThisSiteCommand}" ToolTip.Tip="Look this site over in Site check">
-            <c:Icon Data="{StaticResource Icon.SiteCheck}" Size="16" />
-          </Button>
           <Button Classes="ext" Command="{Binding Page.PickPageColourCommand}" ToolTip.Tip="Pick a colour off the page">
             <c:Icon Data="{StaticResource Icon.Pipette}" Size="16" />
           </Button>

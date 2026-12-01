@@ -49,7 +49,7 @@ public static class SetupGuide
             "Projects and tasks you share. Use List, Board, Timeline or Calendar, give tasks to each other, and type @ in a comment to tell the other person. Inbox shows what's new for you.",
             "Projects"),
         new("chat", "Chat",
-            "The Chat button at the bottom of the sidebar opens a small window for messages, files and screenshots between the two of you. Paste a screenshot with Ctrl+V.",
+            "The Chat button on the bar along the top opens a small window for messages, files and screenshots between the two of you. Paste a screenshot with Ctrl+V.",
             "Overview"),
         new("search", "Find anything",
             "Press Ctrl+K to find a client, quote, invoice, task, note or file by name. Press F1 for the other shortcuts.",

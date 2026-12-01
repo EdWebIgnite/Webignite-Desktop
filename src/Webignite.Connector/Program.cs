@@ -19,6 +19,7 @@ builder.Services.AddSingleton(sp => new AssistantDocuments(sp.GetRequiredService
 builder.Services.AddSingleton(sp => new AssistantTasks(sp.GetRequiredService<LocalStore>()));
 builder.Services.AddSingleton(sp => new AssistantPlanner(sp.GetRequiredService<LocalStore>()));
 builder.Services.AddSingleton(sp => new AssistantBusiness(sp.GetRequiredService<LocalStore>()));
+builder.Services.AddSingleton(sp => new AssistantPa(sp.GetRequiredService<LocalStore>()));
 builder.Services.AddSingleton(sp => new AssistantTools(sp.GetRequiredService<LocalStore>(), sp.GetRequiredService<MailService>()));
 
 builder.Services
@@ -32,6 +33,7 @@ builder.Services
     .WithTools<DocumentTools>()
     .WithTools<TaskTools>()
     .WithTools<PlannerTools>()
-    .WithTools<BusinessTools>();
+    .WithTools<BusinessTools>()
+    .WithTools<PaTools>();
 
 await builder.Build().RunAsync();

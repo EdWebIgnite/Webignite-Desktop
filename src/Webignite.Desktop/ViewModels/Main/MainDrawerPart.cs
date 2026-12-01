@@ -1,0 +1,166 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Webignite.Desktop.ViewModels;
+
+/// <summary>A page or tool in a tab's drawer: an icon over a short name.</summary>
+public sealed partial class DrawerItem(string title, string icon, Action open, Action close, Action? popOut = null) : ObservableObject
+{
+    /// <summary>The page it opens, to mark it in the ribbon while it is on screen; null for a tool or Templates.</summary>
+    public Desktop.Page? Page { get; init; }
+
+    /// <summary>Its page is the one on screen.</summary>
+    [ObservableProperty] public partial bool IsCurrent { get; set; }
+
+    /// <summary>The middle button: the page in a window of its own. A tool has a window of its own already.</summary>
+    public void PopOut()
+    {
+        close();
+        (popOut ?? open)();
+    }
+
+    public string Title { get; } = title;
+    public string Icon { get; } = icon;
+
+    [RelayCommand]
+    private void Open()
+    {
+        close();
+        open();
+    }
+}
+
+/// <summary>
+/// The drawers under the tabs across the top. Resting the pointer on a tab opens a small drawer of that area's
+/// pages and tools, each an icon with a short name; clicking the tab itself still opens the whole area. This is the
+/// way round the app in place of a side tray. What a drawer holds is made when it opens.
+/// </summary>
+public sealed partial class MainDrawerPart(MainViewModel main, AppServices services) : ObservableObject
+{
+    /// <summary>The tab whose drawer is open, or null when none is.</summary>
+    [ObservableProperty] public partial AppArea? Area { get; private set; }
+
+    /// <summary>What the open drawer holds.</summary>
+    [ObservableProperty] public partial IReadOnlyList<DrawerItem> Items { get; private set; } = [];
+
+    public bool IsOpen => Area is not null;
+
+    partial void OnAreaChanged(AppArea? value) => OnPropertyChanged(nameof(IsOpen));
+
+    /// <summary>Opens a tab's drawer. An area with one page only has no drawer: its tab is enough.</summary>
+    public void Show(AppArea area)
+    {
+        var items = For(area);
+        if (items.Count < 2)
+        {
+            Close();
+            return;
+        }
+        Items = items;
+        Area = area;
+    }
+
+    public void Close()
+    {
+        Area = null;
+        Items = [];
+    }
+
+    // The ribbon, as Word has one: under the tabs, the pages and tools of the tab whose page is on screen, the page
+    // itself marked. It follows the page; a page that belongs to no tab (Settings) leaves it as it was.
+
+    /// <summary>The tab whose pages the ribbon shows.</summary>
+    [ObservableProperty] public partial AppArea? RibbonArea { get; private set; }
+
+    /// <summary>Which area the ribbon shows, for its icons' colour: one is true at a time.</summary>
+    public bool RibbonIsMail => RibbonArea == AppArea.Mail;
+    public bool RibbonIsPlanner => RibbonArea == AppArea.Planner;
+    public bool RibbonIsAccounts => RibbonArea == AppArea.Business;
+    public bool RibbonIsComputer => RibbonArea == AppArea.Computer;
+    public bool RibbonIsTools => RibbonArea == AppArea.Tools;
+
+    partial void OnRibbonAreaChanged(AppArea? value)
+    {
+        foreach (var name in new[] { nameof(RibbonIsMail), nameof(RibbonIsPlanner), nameof(RibbonIsAccounts), nameof(RibbonIsComputer), nameof(RibbonIsTools) })
+            OnPropertyChanged(name);
+    }
+
+    /// <summary>What the ribbon shows, made when its tab changes.</summary>
+    [ObservableProperty] public partial IReadOnlyList<DrawerItem> RibbonItems { get; private set; } = [];
+
+    /// <summary>The ribbon folded away (Ctrl+F1, or the arrow at its end), kept for next time.</summary>
+    public bool RibbonFolded
+    {
+        get => services.Settings.Appearance.RibbonFolded;
+        set
+        {
+            if (value == RibbonFolded)
+                return;
+            services.Settings.Appearance = services.Settings.Appearance with { RibbonFolded = value };
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowsRibbon));
+        }
+    }
+
+    public bool ShowsRibbon => !RibbonFolded && RibbonItems.Count > 0;
+
+    partial void OnRibbonItemsChanged(IReadOnlyList<DrawerItem> value) => OnPropertyChanged(nameof(ShowsRibbon));
+
+    [RelayCommand]
+    private void ToggleRibbon() => RibbonFolded = !RibbonFolded;
+
+    /// <summary>The page on screen changed: the ribbon shows its tab's pages, with it marked.</summary>
+    public void Follow(AppArea? area, Desktop.Page? page)
+    {
+        if (area is { } shown && shown != RibbonArea)
+        {
+            RibbonArea = shown;
+            RibbonItems = For(shown);
+        }
+        foreach (var item in RibbonItems)
+            item.IsCurrent = item.Page is { } p && p == page;
+    }
+
+    /// <summary>What a tab's drawer holds, in the order the area's own page lists it.</summary>
+    public IReadOnlyList<DrawerItem> For(AppArea area)
+    {
+        var items = new List<DrawerItem>();
+        void Page(string title, string icon, Desktop.Page page) => items.Add(new DrawerItem(title, icon, () => services.Go.To(page), Close, () => main.OpenInWindow(main[page])) { Page = page });
+        void Tool(string title, string icon, ToolKind kind) => items.Add(new DrawerItem(title, icon, () => services.Go.Tool(kind), Close));
+
+        switch (area)
+        {
+            case AppArea.Mail:
+                Page("Mail", "Mail", Desktop.Page.Mail);
+                Page("Contacts", "Contacts", Desktop.Page.Contacts);
+                break;
+            case AppArea.Planner:
+                // The day first (Overview), the Planner's own pages as its menu lists them, the template gallery for
+                // a new project, then the person's own pages.
+                Page("Overview", "Overview", Desktop.Page.Overview);
+                // Its Inbox holds what others do on shared projects, so it waits until there is someone to share with.
+                foreach (var module in main.Modules.Where(m => m.InPlanner && !m.OffRibbon && (m.Key != Desktop.Page.Inbox || services.MaySync)))
+                    Page(module.Title, module.Icon, module.Key);
+                items.Add(new DrawerItem("Templates", "Clipboard", services.Go.NewProject, Close));
+                Page("My pages", "Tiles", Desktop.Page.MyPages);
+                break;
+            case AppArea.Business:
+                // Accounts: Clients and billing is five pages in one, each with its own place, as they're used most.
+                foreach (var tab in main.BillingTabs)
+                    Page(tab.Module.Title, tab.Module.Icon, tab.Module.Key);
+                foreach (var entry in ToolCatalogue.All.Where(e => e.Area == AppArea.Business && e.Page is { } p && p != Desktop.Page.Billing))
+                    Page(entry.Title, entry.Icon, entry.Page!.Value);
+                break;
+            default:
+                foreach (var entry in ToolCatalogue.All.Where(e => e.Area == area))
+                {
+                    if (entry.Kind is { } kind)
+                        Tool(entry.Title, entry.Icon, kind);
+                    else if (entry.Page is { } page)
+                        Page(entry.Title, entry.Icon, page);
+                }
+                break;
+        }
+        return items;
+    }
+}

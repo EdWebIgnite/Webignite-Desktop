@@ -20,14 +20,14 @@ public sealed class TrendTests
         var today = new DateOnly(2026, 11, 3);
         MoneyEntry[] entries = [In(new(2026, 11, 2), 4000m), In(new(2026, 10, 2), 1200m), In(new(2026, 10, 20), 9000m), Out(new(2026, 11, 1), 500m)];
         Assert.Equal(4000m, Trends.ReceivedThisMonth(entries, today));
-        Assert.Equal($"{Money.Rand(2800m)} more than by 3 Oct.", Trends.AgainstLastMonth(entries, today));
+        Assert.Equal($"{Money.Show(2800m)} more than by 3 Oct.", Trends.AgainstLastMonth(entries, today));
     }
 
     [Fact]
     public void Less_and_the_same_read_plainly_and_nothing_either_time_says_nothing()
     {
         var today = new DateOnly(2026, 11, 3);
-        Assert.Equal($"{Money.Rand(500m)} less than by 3 Oct.", Trends.AgainstLastMonth([In(new(2026, 11, 1), 700m), In(new(2026, 10, 1), 1200m)], today));
+        Assert.Equal($"{Money.Show(500m)} less than by 3 Oct.", Trends.AgainstLastMonth([In(new(2026, 11, 1), 700m), In(new(2026, 10, 1), 1200m)], today));
         Assert.Equal("The same as by 3 Oct.", Trends.AgainstLastMonth([In(new(2026, 11, 1), 700m), In(new(2026, 10, 1), 700m)], today));
         Assert.Null(Trends.AgainstLastMonth([Out(new(2026, 11, 1), 700m)], today));
     }
@@ -37,7 +37,7 @@ public sealed class TrendTests
     {
         // 31 March against February, which ends on the 28th in 2027.
         var text = Trends.AgainstLastMonth([In(new(2027, 2, 28), 1000m)], new DateOnly(2027, 3, 31));
-        Assert.Equal($"{Money.Rand(1000m)} less than by 28 Feb.", text);
+        Assert.Equal($"{Money.Show(1000m)} less than by 28 Feb.", text);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class TrendTests
             In(new(2025, 4, 1), 8000m), In(new(2025, 11, 15), 9000m),   // last tax year; November is after the same date
             In(new(2025, 2, 20), 99000m),                               // the tax year before
         ];
-        Assert.Equal($"{Money.Rand(7000m)} more than by this date last tax year.", Trends.AgainstLastTaxYear(entries, Today));
+        Assert.Equal($"{Money.Show(7000m)} more than by this date last tax year.", Trends.AgainstLastTaxYear(entries, Today));
     }
 
     [Fact]

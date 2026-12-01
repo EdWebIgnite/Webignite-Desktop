@@ -8,7 +8,8 @@ public sealed class BuiltInTemplatesTests
     [Fact]
     public void Every_template_is_whole_and_files_its_tasks_under_its_own_headings()
     {
-        Assert.Equal(11, BuiltInTemplates.All.Count);
+        Assert.Equal(16, BuiltInTemplates.All.Count);
+        Assert.Equal(BuiltInTemplates.Assistant, BuiltInTemplates.Categories[0]); // an assistant's routines first
         Assert.Equal(BuiltInTemplates.All.Count, BuiltInTemplates.All.Select(t => t.Id).Distinct().Count());
         foreach (var template in BuiltInTemplates.All)
         {
@@ -35,7 +36,7 @@ public sealed class BuiltInTemplatesTests
         Assert.Equal(start.AddDays(2), kickOff.Due);
         Assert.Contains(tasks, t => t.ParentId is not null);
         Assert.All(tasks, t => Assert.False(t.Done));
-        Assert.Equal(["Design", "Marketing", "Operations & PMO"], BuiltInTemplates.Categories.Where(c => c is "Design" or "Marketing" or "Operations & PMO").Order());
+        Assert.Equal(["Design", "Marketing", "Operations"], BuiltInTemplates.Categories.Where(c => c is "Design" or "Marketing" or "Operations").Order());
         Assert.Equal(4, BuiltInTemplates.In(BuiltInTemplates.Operations).Count);
     }
 }

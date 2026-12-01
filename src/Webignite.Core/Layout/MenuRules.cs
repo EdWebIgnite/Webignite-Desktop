@@ -9,7 +9,10 @@ namespace Webignite.Core.Layout;
 /// <summary>How the app's pages are reached: the sidebar, or a dock along the bottom.</summary>
 public enum MenuKind
 {
-    /// <summary>The list down the left, as the app has always had.</summary>
+    /// <summary>
+    /// The list down the left. No longer offered: Webignite has no side tray, so the tabs across the top (with their
+    /// drawers) and the dock are the way round. A PC that saved it still reads its settings and gets the dock.
+    /// </summary>
     Sidebar,
 
     /// <summary>
@@ -25,10 +28,30 @@ public enum MenuKind
 public static class MenuKinds
 {
     /// <summary>
-    /// The menu to show for what was saved: the sidebar or the dock. The Menu button is gone, and the dock is the
-    /// nearest to it: the page keeps the whole width and More opens the same menu the button did.
+    /// The menu to show for what was saved: always the dock. The Menu button and the sidebar are gone; the dock
+    /// keeps the page the whole width, and More opens every page, as the button did.
     /// </summary>
-    public static MenuKind Offered(MenuKind saved) => saved == MenuKind.Button ? MenuKind.Dock : saved;
+    public static MenuKind Offered(MenuKind saved) => MenuKind.Dock;
+}
+
+/// <summary>Where the way round the app sits: the tabs across the top, the dock along the bottom, or both.</summary>
+public enum MenuPlaces
+{
+    /// <summary>The tabs across the top only, with their drawers; the dock is off. The start for everyone.</summary>
+    Top,
+
+    /// <summary>The dock along the bottom only; the tabs across the top are hidden.</summary>
+    Dock,
+
+    /// <summary>The tabs across the top and the dock along the bottom.</summary>
+    Both,
+}
+
+public static class MenuPlacesRules
+{
+    public static bool ShowsTabs(MenuPlaces places) => places != MenuPlaces.Dock;
+
+    public static bool ShowsDock(MenuPlaces places) => places != MenuPlaces.Top;
 }
 
 /// <summary>The few words beside a page in the menu saying how things stand there, and whether something is late.</summary>
@@ -129,7 +152,7 @@ public static class MenuFigures
     // Whole rands, as there is little room: "R 6 825".
     private static string Whole(decimal amount)
     {
-        var rand = Money.Rand(Math.Round(amount, 0, MidpointRounding.AwayFromZero));
+        var rand = Money.Show(Math.Round(amount, 0, MidpointRounding.AwayFromZero));
         var cents = rand.LastIndexOf('.');
         return cents < 0 ? rand : rand[..cents];
     }
@@ -221,8 +244,14 @@ public sealed record BarLayout(IReadOnlyList<BarWidget> Left, IReadOnlyList<BarW
 /// <summary>What sits beside the dock. The person adds, moves and takes off their own.</summary>
 public static class DockBar
 {
-    /// <summary>What a new install shows: the day and the timer on the left, chat and the time on the right.</summary>
-    public static readonly BarLayout Usual = new([BarWidget.Today, BarWidget.Timer], [BarWidget.Chat, BarWidget.Clock]);
+    /// <summary>What a new install shows: the day on the left, chat and the time on the right.</summary>
+    public static readonly BarLayout Usual = new([BarWidget.Today], [BarWidget.Chat, BarWidget.Clock]);
+
+    /// <summary>
+    /// Tucked away and never on the bar: the timer, as the work isn't billed by the hour (Time is still under More and
+    /// in search, with what it kept). A bar saved with it shows without it.
+    /// </summary>
+    public static bool IsTucked(BarWidget widget) => widget == BarWidget.Timer;
 
     /// <summary>What each is called where the person picks them.</summary>
     public static string Name(BarWidget widget) => widget switch
@@ -247,13 +276,13 @@ public static class DockBar
         var seen = new HashSet<BarWidget>();
         List<BarWidget> Read(IReadOnlyList<string>? saved) =>
             [.. (saved ?? []).Select(name => Enum.TryParse<BarWidget>(name, out var widget) && Enum.IsDefined(widget) ? widget : (BarWidget?)null)
-                .Where(widget => widget is not null && seen.Add(widget.Value)).Select(widget => widget!.Value)];
+                .Where(widget => widget is not null && !IsTucked(widget.Value) && seen.Add(widget.Value)).Select(widget => widget!.Value)];
         var onLeft = Read(left);
         return new(onLeft, Read(right));
     }
 
     /// <summary>What isn't on the bar yet, in the order of <see cref="BarWidget"/>.</summary>
-    public static IReadOnlyList<BarWidget> Available(BarLayout bar) => [.. Enum.GetValues<BarWidget>().Except(bar.All)];
+    public static IReadOnlyList<BarWidget> Available(BarLayout bar) => [.. Enum.GetValues<BarWidget>().Except(bar.All).Where(w => !IsTucked(w))];
 
     /// <summary>Adds one at the end of a side. One already on the bar moves to that side.</summary>
     public static BarLayout Add(BarLayout bar, BarWidget widget, BarSide side)

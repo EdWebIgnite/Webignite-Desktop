@@ -112,28 +112,41 @@
   <!-- A figure at the top of a list that is also a button: it shows the rows behind it (Quotes and Invoices). -->
   <Style Selector="Button.tile">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="18,14" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Cursor" Value="Hand" />
+    <!-- A button clips to its edge, which would cut off the shadow its inside draws. -->
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <!-- It sits on the page as a card does, and lifts under the mouse (Styles/Motion.axaml moves it). -->
+  <Style Selector="Button.tile /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" />
   </Style>
   <Style Selector="Button.tile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Selection}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
   </Style>
   <Style Selector="Button.tile.on /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
   </Style>
+  <!-- Every card and panel on a page: white on the soft page, held up by a soft, wide shadow, as ActiveCollab's.
+       The edge is only a hairline in the light looks (CardLine), as the shadow does the parting; dark looks keep the
+       whole line. A card you can click adds lift, and rises a little under the mouse (Styles/Motion.axaml). -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="20" />
-    <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" />
+  </Style>
+  <Style Selector="Border.card.lift:pointerover">
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
   </Style>
   <!-- A table's column titles, pinned while the rows scroll under them (Controls/Sticky.cs).
        Each table sets only its own Padding, to line the titles up with its rows. -->
@@ -168,16 +181,69 @@
   <!-- The areas across the top of the window: a row of tabs, the open one filled -->
   <Style Selector="Border.areabar">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Padding" Value="16,6,12,0" />
+  </Style>
+  <!-- The ribbon under the tabs, as Word's: each page or tool an icon over its name; the page on screen marked. -->
+  <!-- A band a step darker than the tabs' row, the lit tab in the same colour so it joins it, with a soft shadow
+       under it: the ribbon reads as the level below the tabs. Its icons take the area's own colour. -->
+  <Style Selector="Border.ribbon">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="Padding" Value="12,6,12,6" />
+    <Setter Property="BoxShadow" Value="{DynamicResource HeadShadow}" />
+    <Setter Property="ZIndex" Value="2" />
+  </Style>
+  <Style Selector="Border.ribbon.mail Button.ribbonitem c|Icon"><Setter Property="Foreground" Value="{DynamicResource AreaMail}" /></Style>
+  <Style Selector="Border.ribbon.planner Button.ribbonitem c|Icon"><Setter Property="Foreground" Value="{DynamicResource AreaPlanner}" /></Style>
+  <Style Selector="Border.ribbon.accounts Button.ribbonitem c|Icon"><Setter Property="Foreground" Value="{DynamicResource AreaAccounts}" /></Style>
+  <Style Selector="Border.ribbon.computer Button.ribbonitem c|Icon"><Setter Property="Foreground" Value="{DynamicResource AreaComputer}" /></Style>
+  <Style Selector="Border.ribbon.tools Button.ribbonitem c|Icon"><Setter Property="Foreground" Value="{DynamicResource AreaTools}" /></Style>
+  <Style Selector="Button.ribbonitem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="MinWidth" Value="64" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <!-- Under the mouse an icon rises a touch; the page on screen sits up off the band on a soft shadow. -->
+  <Style Selector="Button.ribbonitem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowFaint}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="Button.ribbonitem.on /template/ ContentPresenter, Button.ribbonitem.on:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowLow}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnPicked}" />
+  </Style>
+  <Style Selector="TextBlock.ribbonname">
+    <Setter Property="FontSize" Value="{DynamicResource Text11}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="90" />
+  </Style>
+  <Style Selector="Button.ribbonfold">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
   </Style>
   <Style Selector="c|AreaBar">
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     <Setter Property="OnForeground" Value="{DynamicResource Text}" />
     <Setter Property="OnBackground" Value="{DynamicResource Surface2}" />
   </Style>
-  <!-- A view tab under a page's heading (a project's List and Board), as Asana's: words, the open one underlined -->
+  <!-- The areas across the top: the lit tab sits up off the row on a small soft shadow. Tabs inside a page stay flat. -->
+  <Style Selector="Border.areabar c|AreaBar">
+    <Setter Property="OnShadow" Value="{DynamicResource ShadowLow}" />
+    <Setter Property="HoverShadow" Value="{DynamicResource ShadowFaint}" />
+  </Style>
+  <!-- Calendar's Month, Week and Diary: words, the open one underlined. Other tabs in a page use Styles/Tabs.axaml. -->
   <Style Selector="Button.viewtab">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0,0,0,2" />
@@ -212,26 +278,9 @@
   <Style Selector="c|Icon.starred">
     <Setter Property="Foreground" Value="{DynamicResource CategoryYellow}" />
   </Style>
-  <!-- Small tabs as Asana's (Comments / All activity, Activity / Archive): the one showing is filled in. -->
-  <Style Selector="Button.feedtab">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="10,5" />
-    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
-  <Style Selector="Button.feedtab.on">
-    <Setter Property="Background" Value="{DynamicResource Picked}" />
-    <Setter Property="Foreground" Value="{DynamicResource OnPicked}" />
-  </Style>
-  <Style Selector="Button.feedtab.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Picked}" />
-    <Setter Property="Foreground" Value="{DynamicResource OnPicked}" />
-  </Style>
   <!-- A like I gave, as Asana's: the thumbs-up in the primary colour. -->
   <Style Selector="c|Icon.liked">
-    <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
   </Style>
   <!-- A handle to drag something taller or shorter (Calendar's month, Planner's days): a short bar, darker on hover. -->
   <Style Selector="Border.sizegrip">
@@ -276,16 +325,6 @@
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Padding" Value="12,10" />
-  </Style>
-  <Style Selector="Button.navsearch">
-    <Setter Property="Background" Value="{DynamicResource NavHover}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="10,7" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-  </Style>
-  <Style Selector="Button.navsearch:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
   </Style>
   <Style Selector="Border.badge">
     <Setter Property="Background" Value="{DynamicResource NavText}" />
@@ -473,6 +512,42 @@
     <Setter Property="Background" Value="{DynamicResource Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
   </Style>
+  <!-- The colour picker (Controls/SimpleColourPicker.cs): its code, opacity and format boxes are the usual ones,
+       a little shorter, as in the row under Semi's SimpleColorPicker. -->
+  <Style Selector="c|SimpleColourPicker TextBox, c|SimpleColourPicker ComboBox">
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="FontSize" Value="{DynamicResource Text13}" />
+  </Style>
+  <Style Selector="c|SimpleColourPicker TextBox">
+    <Setter Property="Padding" Value="4,4,6,4" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
+  <Style Selector="c|SimpleColourPicker ComboBox">
+    <Setter Property="Padding" Value="10,4,0,4" />
+  </Style>
+  <Style Selector="c|SimpleColourPicker CheckBox">
+    <Setter Property="FontSize" Value="{DynamicResource Text13}" />
+  </Style>
+  <!-- A recent colour under the picker: a round dot, ringed when it is the colour now. -->
+  <Style Selector="c|SimpleColourPicker Button.pickerdot, c|ColourChoices Button.pickerdot">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="c|SimpleColourPicker Button.pickerdot:pointerover /template/ ContentPresenter#PART_ContentPresenter, c|ColourChoices Button.pickerdot:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+  </Style>
+  <Style Selector="c|SimpleColourPicker Button.pickerdot.on, c|ColourChoices Button.pickerdot.on">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="c|SimpleColourPicker Button.pickerdot.on:pointerover /template/ ContentPresenter#PART_ContentPresenter, c|ColourChoices Button.pickerdot.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+  </Style>
   <!-- A day in the date box's month: a round button; today has a ring, the day picked is filled. -->
   <Style Selector="Button.calday">
     <Setter Property="Background" Value="Transparent" />
@@ -499,6 +574,19 @@
   <Style Selector="Button.calday:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <!-- The week, in the calendar's card: each day's head, and its hours below, parted by faint lines; today warm. -->
+  <Style Selector="Border.weekday, Border.weekhours">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CalendarLine}" />
+    <Setter Property="BorderThickness" Value="0,0,1,1" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.weekhours">
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+  </Style>
+  <Style Selector="Border.weekday.today, Border.weekhours.today">
+    <Setter Property="Background" Value="{DynamicResource CalendarToday}" />
   </Style>
   <Style Selector="Button.calday.today">
     <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
@@ -785,7 +873,7 @@
   </Style>
   <Style Selector="Button.gallerycard">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="16,14" />
@@ -793,10 +881,15 @@
     <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="MinHeight" Value="96" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="Button.gallerycard /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" />
   </Style>
   <Style Selector="Button.gallerycard:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Surface2}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
   </Style>
   <!-- A task's six dots show under the mouse, as in Asana: the whole row or card can be dragged (Controls/DragReorder.cs). -->
   <Style Selector="Border.taskrow > Grid > Border.grip, Border.card > Grid > Border.grip">
@@ -825,6 +918,8 @@
 
   <!-- Empty pages: a quiet icon in a soft circle, a heading, one line, and the button that adds the first one. -->
   <Style Selector="c|EmptyState">
+    <!-- Its card's shadow reaches past its edge: Avalonia clips a templated control to its own edge unless told not to. -->
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Classes="card" Padding="32,40">
@@ -881,7 +976,7 @@
   </Style>
 
   <!-- A row on its way out can't be clicked again. -->
-  <Style Selector="Border.taskrow.leaving">
+  <Style Selector="Border.taskrow.leaving, Border.trow.leaving">
     <Setter Property="IsHitTestVisible" Value="False" />
   </Style>
 
@@ -907,22 +1002,6 @@
   </Style>
   <Style Selector="ListBox.sections ListBoxItem:selected:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
-  </Style>
-
-  <!-- The strip a hidden pane leaves where it was: its name, standing up; a click brings it back. -->
-  <!-- A minimised pane's chip under its page in the sidebar. -->
-  <Style Selector="Button.panechip">
-    <Setter Property="Padding" Value="8,3" />
-    <Setter Property="Margin" Value="0,0,0,3" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource NavHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Cursor" Value="Hand" />
-  </Style>
-  <Style Selector="Button.panechip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
-    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
   </Style>
 
   <!-- The minimise tab on a divider between panes. -->
@@ -1053,79 +1132,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
   </Style>
 
-  <!-- Sidebar -->
-  <Style Selector="ListBox.nav">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem">
-    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
-    <Setter Property="Padding" Value="12,6" />
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="CornerRadius" Value="6" />
-  </Style>
-  <!-- The sidebar folded to icons: square items, the icon in the middle. -->
-  <Style Selector="ListBox.nav.icons ListBoxItem">
-    <Setter Property="Padding" Value="0,10" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem.heading">
-    <Setter Property="Padding" Value="12,12,12,4" />
-    <Setter Property="Cursor" Value="Hand" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem.heading:pointerover c|Icon.fold">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <Style Selector="c|Icon.fold">
-    <Setter Property="Opacity" Value="0.5" />
-  </Style>
-  <!-- The button that tucks the sidebar away, and the one on the thin strip that brings it back. -->
-  <Style Selector="Button.navtoggle">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="6" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Foreground" Value="{DynamicResource NavMuted}" />
-  </Style>
-  <Style Selector="Button.navtoggle:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource NavHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
-  </Style>
-  <!-- A heading with no words is just a little space, e.g. above Settings. -->
-  <Style Selector="ListBox.nav ListBoxItem.gap">
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="Height" Value="12" />
-    <Setter Property="Cursor" Value="Arrow" />
-  </Style>
-  <Style Selector="c|Icon.navicon">
-    <Setter Property="Opacity" Value="0.75" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem:selected c|Icon.navicon">
-    <Setter Property="Opacity" Value="1" />
-  </Style>
-  <!-- A project in the sidebar's Projects group: a small dot where a page has its icon. -->
-  <Style Selector="Ellipse.projectdot">
-    <Setter Property="Fill" Value="{DynamicResource NavMuted}" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem:selected Ellipse.projectdot">
-    <Setter Property="Fill" Value="{DynamicResource NavText}" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource NavHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
-    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
-  </Style>
-  <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
-  </Style>
-  <!-- Group headings: clicking one folds its pages up or opens them out. They never look selected or lit up.
-       Last on purpose: Avalonia gives later styles the say, so these must come after the hover and selected rules. -->
-  <Style Selector="ListBox.nav ListBoxItem.heading:pointerover /template/ ContentPresenter, ListBox.nav ListBoxItem.heading:selected /template/ ContentPresenter, ListBox.nav ListBoxItem.gap:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-
   <!-- Files: the side list of places, the address bar, the column headings, and the list in its three views. -->
   <Style Selector="Button.place">
     <Setter Property="Background" Value="Transparent" />
@@ -1149,11 +1155,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
     <Setter Property="Padding" Value="6,3" />
     <Setter Property="Cursor" Value="Hand" />
-  </Style>
-  <Style Selector="Button.sorthead">
-    <Setter Property="Padding" Value="0,8" />
-    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="ListBox.files ListBoxItem">
     <Setter Property="Padding" Value="8,0" />
@@ -1186,8 +1187,10 @@
   <Style Selector="Panel.cut">
     <Setter Property="Opacity" Value="0.5" />
   </Style>
+  <!-- A folder in Files: filled yellow, as Windows draws folders. -->
   <Style Selector="c|Icon.folder">
-    <Setter Property="Foreground" Value="{DynamicResource CategoryYellow}" />
+    <Setter Property="Foreground" Value="{DynamicResource FolderIconLine}" />
+    <Setter Property="Fill" Value="{DynamicResource FolderIcon}" />
   </Style>
   <!-- A colour to pick, e.g. a tag's in Settings: ringed when it is the one in use. -->
   <Style Selector="Border.swatch">

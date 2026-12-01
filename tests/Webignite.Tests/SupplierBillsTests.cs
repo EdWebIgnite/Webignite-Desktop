@@ -18,7 +18,7 @@ public sealed class SupplierBillsTests
     public void Bills_owed_and_overdue_are_summed_in_one_line()
     {
         var bills = new[] { Bill("xneelo", 1899m, Today.AddDays(-3)), Bill("Adobe", 1150m, Today.AddDays(5)) };
-        Assert.Equal("R 3 049.00 owed on 2 bills, R 1 899.00 overdue.", SupplierBills.Summary(bills, Today));
+        Assert.Equal("£3,049.00 owed on 2 bills, £1,899.00 overdue.", SupplierBills.Summary(bills, Today));
         Assert.Equal("No bills to pay.", SupplierBills.Summary([], Today));
         Assert.Equal(["xneelo", "Adobe"], SupplierBills.InOrder(bills.Reverse()).Select(b => b.Supplier));
     }

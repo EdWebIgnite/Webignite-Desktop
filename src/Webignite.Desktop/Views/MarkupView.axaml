@@ -4,7 +4,26 @@
              xmlns:c="using:Webignite.Desktop.Controls"
              xmlns:clients="using:Webignite.Core.Clients"
              x:Class="Webignite.Desktop.Views.MarkupView"
-             x:DataType="vm:MarkupViewModel">
+             x:DataType="vm:MarkupViewModel"
+             ClipToBounds="False">
+  <UserControl.Styles>
+    <!-- A small round button around a colour dot; the one in use has a ring. -->
+    <Style Selector="Button.pendot">
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.pendot.on">
+      <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.pendot:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="18">
     <DockPanel>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
@@ -13,7 +32,7 @@
         <Button x:Name="RecordButton" Classes="quiet" Content="Record the screen" Click="RecordScreen"
                 ToolTip.Tip="Pick a part of the screen to record as an MP4, with your microphone. Your recording shortcut starts and stops it from any program." />
         <Button Classes="quiet" Content="Paste" Click="PasteImage" ToolTip.Tip="Ctrl+V. Paste a screenshot you've already copied" />
-        <Button Classes="quiet" Content="Open an image" Click="OpenImage" />
+        <Button Classes="quiet" Content="Open an image…" Click="OpenImage" />
       </StackPanel>
       <StackPanel Spacing="4">
         <TextBlock Classes="h1" Text="Mark-up" />
@@ -83,7 +102,9 @@
     </Panel>
 
     <Grid ColumnDefinitions="*,18,300" IsVisible="{Binding ShowsPicture}">
-      <Border Grid.Column="0" Classes="card" Padding="8" Height="620">
+      <!-- As tall as the column beside it, at least 620, from the top: a fixed height in a taller row sat in the
+           middle of it, leaving a gap above the picture. -->
+      <Border Grid.Column="0" Classes="card" Padding="8" MinHeight="620" VerticalAlignment="Stretch">
         <Panel>
           <c:MarkupCanvas x:Name="Canvas" Image="{Binding Image}" Marks="{Binding Marks}" Tool="{Binding Tool}" Pen="{Binding Pen}" />
           <!-- The Text tool: words typed where the picture was clicked. Enter keeps them, Esc drops them. -->
@@ -92,8 +113,9 @@
           </Canvas>
           <StackPanel IsVisible="{Binding !HasImage}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" MaxWidth="420">
             <TextBlock Classes="h2" Text="No screenshot yet" HorizontalAlignment="Center" />
-            <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
-                       Text="Click Take a screenshot, or press your shortcut (Ctrl+Alt+S unless you changed it in Settings) from any program. You can also paste a picture or drop an image file on this box." />
+            <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding EmptyHint}" />
+            <Button Classes="link" Content="Set up in Settings" Command="{Binding OpenShortcutSettingsCommand}" HorizontalAlignment="Center"
+                    ToolTip.Tip="Choose the screenshot shortcut in Settings, Screenshots" />
           </StackPanel>
         </Panel>
       </Border>
@@ -109,16 +131,30 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <ListBox ItemsSource="{Binding Pens}" SelectedItem="{Binding ChosenPen}">
-              <ListBox.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
-              </ListBox.ItemsPanel>
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:PenChoice">
-                  <Border Width="26" Height="26" CornerRadius="13" Background="{Binding Brush}" ToolTip.Tip="{Binding Label}" />
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+            <!-- The pen's colour: the one in use, the recent ones as small dots, and the colour picker for any other
+                 (with a code box, a pastel switch and the recent ones), made when it opens (MarkupView.axaml.cs). -->
+            <TextBlock Classes="label" Text="COLOUR" Margin="0,4,0,0" />
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
+              <Border Width="26" Height="26" CornerRadius="13" Background="{Binding PenBrush}" BorderBrush="{DynamicResource Line2}" BorderThickness="1"
+                      ToolTip.Tip="{Binding PenHex, StringFormat='In use: {0}'}" />
+              <Border Width="1" Height="20" Background="{DynamicResource Line}" Margin="2,0" VerticalAlignment="Center" />
+              <ItemsControl ItemsSource="{Binding Recent}" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PenChoice">
+                    <Button Classes="pendot" Classes.on="{Binding IsOn}" Command="{Binding PickCommand}" ToolTip.Tip="{Binding Label}">
+                      <Border Width="16" Height="16" CornerRadius="8" Background="{Binding Brush}" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button x:Name="PickerButton" Classes="pendot" Click="OpenPicker" ToolTip.Tip="Any colour: the colour picker, a colour code, or pastels" VerticalAlignment="Center"
+                      AutomationProperties.Name="Any colour">
+                <c:ColourSwatch Rainbow="True" Width="18" Height="18" Corner="9" />
+              </Button>
+            </WrapPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Classes="quiet" Content="Undo" Command="{Binding UndoCommand}" />
               <Button Classes="link" Content="Clear all" Command="{Binding ClearMarksCommand}" />

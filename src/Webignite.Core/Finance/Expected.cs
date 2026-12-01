@@ -71,7 +71,7 @@ public static class ExpectedRules
         if (string.IsNullOrWhiteSpace(item.Who) && string.IsNullOrWhiteSpace(item.What))
             return "Say who it is from or what it is for.";
         if (item.Amount <= 0)
-            return "Type the amount in Rand, e.g. 12500.";
+            return "Type the amount, e.g. 12500.";
         return null;
     }
 

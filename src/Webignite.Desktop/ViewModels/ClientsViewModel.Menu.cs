@@ -37,6 +37,18 @@ public partial class ClientsViewModel
         Detail?.NewInvoiceCommand.Execute(null);
     }
 
+    /// <summary>Their mail: Mail searched for their own domain, or their address (<see cref="ClientMail.SearchFor"/>).</summary>
+    [RelayCommand]
+    private void MailOf(ClientRow row) => services.Go.MailSearch(ClientMail.SearchFor(row.Client));
+
+    /// <summary>New task for them: their page, with the cursor in its add-task box.</summary>
+    [RelayCommand]
+    private void NewTaskFor(ClientRow row)
+    {
+        Open(row);
+        Detail?.StartTask();
+    }
+
     [RelayCommand]
     private void NotesFor(ClientRow row) => services.Go.ClientNotes(row.Client.Id, row.Client.Name);
 

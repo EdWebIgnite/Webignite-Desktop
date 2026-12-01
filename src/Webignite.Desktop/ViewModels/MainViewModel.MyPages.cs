@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 namespace Webignite.Desktop.ViewModels;
 
-// The sidebar's My pages group: each page the person made, by name, and an entry to make a new one. The entry for
+// My pages on the menus: each page the person made, by name, and an entry to make a new one. The entry for
 // the page on screen is the one marked.
 public partial class MainViewModel
 {
@@ -14,13 +14,13 @@ public partial class MainViewModel
     private int? myPagesListed;
 
     /// <summary>
-    /// Lists the person's pages under My pages in the sidebar, keeping the entries already there: first the pages
+    /// Lists the person's pages under My pages on the menus, keeping the entries already there: first the pages
     /// for no client or project, then each client and project that has pages, as a heading with its pages under it.
     /// </summary>
     private void ListMyPages()
     {
         var pages = services.Settings.MyPages;
-        // A page the person has just made goes on the sidebar, even when All my pages was left on its area's page.
+        // A page the person has just made goes on the menus, even when My pages was left on its area's page.
         if (myPagesListed is { } before && pages.Count > before)
             Sidebar.ShowOnMenus(SidebarViewModel.KeyOf(Page.MyPages), true);
         myPagesListed = pages.Count;
@@ -67,7 +67,7 @@ public partial class MainViewModel
             services.Go.Project(group.Id!);
     }
 
-    /// <summary>The sidebar entry for the page of the person's own on screen, if there is one.</summary>
+    /// <summary>The menu entry for the page of the person's own on screen, if there is one.</summary>
     private MyPageLink? ShownMyPageLink()
     {
         if (Selected?.Key != Page.MyPages || Current?.Page is not MyPagesViewModel { Showing: { } showing })
@@ -76,16 +76,7 @@ public partial class MainViewModel
         return link is not null && Sidebar.Items.Contains(link) ? link : null;
     }
 
-    private void OpenMyPageLink(MyPageLink link)
-    {
-        Selected = this[Page.MyPages];
-        if (Current.Page is not MyPagesViewModel pages)
-            return;
-        if (link.Id is null)
-            pages.NewPage();
-        else
-            pages.OpenPage(link.Id);
-    }
+    private void OpenMyPageLink(MyPageLink link) => OpenMyPage(link.Id);
 
     /// <summary>Follows which page the My pages page on screen shows, to mark its entry.</summary>
     private void WatchMyPages(PageHost host)
@@ -102,4 +93,34 @@ public partial class MainViewModel
         if (e.PropertyName == nameof(MyPagesViewModel.Showing))
             OnPropertyChanged(nameof(SelectedNav));
     }
+}
+
+// My pages on the bar along the top, now there is no sidebar: each page the person made, then New page and My
+// pages. Made each time it opens, so it is as the pages are now.
+public partial class MainViewModel
+{
+    public IReadOnlyList<DrawerItem> MyPagesItems()
+    {
+        var items = new List<DrawerItem>();
+        foreach (var page in services.Settings.MyPages)
+            items.Add(new DrawerItem(page.Name, "Tiles", () => OpenMyPage(page.Id), () => { }));
+        items.Add(new DrawerItem("New page", "Plus", () => OpenMyPage(null), () => { }));
+        items.Add(new DrawerItem("My pages", "Tiles", () => GoTo(Page.MyPages), () => { }, () => OpenInWindow(this[Page.MyPages])));
+        return items;
+    }
+
+    /// <summary>Opens one of the person's pages, or a new one when the id is null.</summary>
+    public void OpenMyPage(string? id)
+    {
+        Selected = this[Page.MyPages];
+        if (Current.Page is not MyPagesViewModel pages)
+            return;
+        if (id is null)
+            pages.NewPage();
+        else
+            pages.OpenPage(id);
+    }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenSettings() => GoTo(Page.Settings);
 }

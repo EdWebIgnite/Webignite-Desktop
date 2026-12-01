@@ -19,7 +19,13 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     {
         this.services = services;
         Approvals = new ApprovalsViewModel(services);
+        DiaryPart = new OverviewDiaryPart(services, () => { });
         services.RepliesChanged += Refresh;
+        services.Sweep.Changed += ShowSweep;
+        services.MorningSweep.Changed += ShowSweep;
+        services.FridayReconcile.Changed += ShowSweep;
+        services.MonthEnd.Changed += ShowSweep;
+        services.Contacts.Changed += ShowTouch;
         // The person's own widgets are only built when there are some, so a plain Overview starts as light as before.
         if (services.Settings.OverviewBoard is { Widgets.Count: > 0 })
             Board = new MyPagesViewModel(services, home: true);
@@ -29,6 +35,11 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     public void Dispose()
     {
         services.RepliesChanged -= Refresh;
+        services.Sweep.Changed -= ShowSweep;
+        services.MorningSweep.Changed -= ShowSweep;
+        services.FridayReconcile.Changed -= ShowSweep;
+        services.MonthEnd.Changed -= ShowSweep;
+        services.Contacts.Changed -= ShowTouch;
         Board?.Keep();
         Board?.Dispose();
     }
@@ -42,7 +53,37 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     private Webignite.Core.Layout.OverviewParts Parts => services.Settings.OverviewParts;
 
     public bool ShowFigures => Parts.Figures;
-    public bool ShowNeedsYou => Parts.NeedsYou && HasSummary;
+
+    /// <summary>The diaries on this page: the days ahead, and adding or changing an appointment.</summary>
+    public OverviewDiaryPart DiaryPart { get; }
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial Webignite.Core.Overview.HeadlineCard DiaryCard { get; private set; } = new("0", "", false);
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial Webignite.Core.Overview.HeadlineCard ReceiptsCard { get; private set; } = new("0", "", false);
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial Webignite.Core.Overview.HeadlineCard DecisionsCard { get; private set; } = new("0", "", false);
+
+    internal Navigator Go => services.Go;
+
+    /// <summary>A click on one of the sweep's finds: opens where it lives.</summary>
+    public void OpenAlert(Webignite.Core.Alerts.SweepAlert alert) => services.Go.Alert(alert);
+
+    /// <summary>A double-click on one of Today's items: opens what it is about, or the diary at today.</summary>
+    public void OpenAgenda(AgendaItemViewModel item) => AgendaLinks.Open(services, item.Item);
+
+    [RelayCommand]
+    private void OpenCalendar() => services.Go.To(Page.Calendar);
+
+    [RelayCommand]
+    private void OpenMoney() => services.Go.To(Page.Money);
+
+    [RelayCommand]
+    private void OpenMail() => services.Go.To(Page.Mail);
+    /// <summary>The Needs you card shows while it is switched on, with a line saying so when nothing needs you.</summary>
+    public bool ShowNeedsYou => Parts.NeedsYou;
     public bool ShowToday => Parts.Today;
     public bool FiguresOn => Parts.Figures;
     public bool NeedsYouOn => Parts.NeedsYou;
@@ -183,11 +224,146 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     /// <summary>What is waiting to be approved or emailed: a card at the top, there only while something waits.</summary>
     public ApprovalsViewModel Approvals { get; }
 
+    /// <summary>Requests for time in the inbox (the Wants time group), each with the answer the matrix gives.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasRequests))]
+    public partial IReadOnlyList<MeetingRequestRow> Requests { get; private set; } = [];
+
+    public bool HasRequests => Requests.Count > 0;
+
+    public const int RequestsShown = 4;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial string RequestsMessage { get; private set; } = "";
+
+    internal void Draft(Webignite.Core.Mail.MeetingAsk ask, Webignite.Core.Mail.MeetingAnswer answer) =>
+        RequestsMessage = MailTriage.DraftReply(services, ask, answer) ?? "The reply is open in Mail. Nothing goes until you press Send.";
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial string BriefMessage { get; private set; } = "";
+
+    /// <summary>What Claude and ChatGPT prepared, each to Confirm or Decline.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasProposals))]
+    public partial IReadOnlyList<ProposalWaitingRow> Proposals { get; private set; } = [];
+
+    public bool HasProposals => Proposals.Count > 0;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial string ProposalsMessage { get; private set; } = "";
+
+    internal async Task Confirm(Webignite.Core.Assistants.AssistantProposal proposal)
+    {
+        ProposalsMessage = await services.Proposals.ConfirmAsync(proposal) ?? "";
+        Refresh();
+    }
+
+    internal void Decline(Webignite.Core.Assistants.AssistantProposal proposal)
+    {
+        services.Proposals.Decline(proposal, Refresh);
+        Refresh();
+    }
+
+    /// <summary>Today's summary, drafted in Mail from what is in the app: done today, tomorrow, decisions.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void DraftSummary() =>
+        BriefMessage = BriefDrafts.Open(services, Webignite.Core.Overview.Briefs.Daily(BriefDrafts.Facts(services), services.Me().Name),
+            "Today's summary, written from what is in Webignite. Read it through and add anything it can't know.") ?? "Today's summary is open in Mail.";
+
+    /// <summary>The agenda for the next weekly call (Monday), drafted in Mail.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void DraftAgenda()
+    {
+        var facts = BriefDrafts.Facts(services);
+        BriefMessage = BriefDrafts.Open(services, Webignite.Core.Overview.Briefs.Weekly(facts, services.Me().Name, BriefDrafts.NextCall(facts.Today)),
+            "The agenda for the weekly call, written from what is in Webignite. Add anything else to talk about.") ?? "The weekly agenda is open in Mail.";
+    }
+
+    /// <summary>What the sweep found, the first few (urgent first); empty when nothing needs doing.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasSweep))]
+    public partial IReadOnlyList<Webignite.Core.Alerts.SweepAlert> SweepRows { get; private set; } = [];
+
+    public bool HasSweep => SweepRows.Count > 0;
+
+    /// <summary>"Swept at 12:00. 2 more not shown."</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial string SweepLine { get; private set; } = "";
+
+    /// <summary>How many of the sweep's finds are listed.</summary>
+    public const int SweepShown = 5;
+
+    /// <summary>"Your morning: Sorted 23 mails…", one line from today's morning sweep, opening My day; empty when it hasn't run today.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasMorning))]
+    public partial string MorningLine { get; private set; } = "";
+
+    public bool HasMorning => MorningLine.Length > 0;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenMorning() => services.Go.MyTasks();
+
+    /// <summary>"Your Friday reconcile: 34 spends this week…", one line from the week's reconcile, opening My day; empty when it isn't showing.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasFriday))]
+    public partial string FridayLine { get; private set; } = "";
+
+    public bool HasFriday => FridayLine.Length > 0;
+
+    /// <summary>"Your month-end for November: Packs ready…", one line from the month-end, opening My day; empty when it isn't showing.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasMonthEnd))]
+    public partial string MonthEndLine { get; private set; } = "";
+
+    public bool HasMonthEnd => MonthEndLine.Length > 0;
+
+    private void ShowSweep()
+    {
+        var monthEnd = services.Settings.MonthEndResult;
+        MonthEndLine = MonthEndRunner.Shows(monthEnd)
+            ? $"Your month-end for {monthEnd.Month.ToString("MMMM", System.Globalization.CultureInfo.CurrentCulture)}: "
+                + string.Join(". ", Webignite.Core.Alerts.MonthEndLines.All(monthEnd, services.Settings.Cards, services.Settings.Companies).Take(3)) + "." : "";
+        var friday = services.Settings.Friday;
+        FridayLine = FridayReconciler.Shows(friday, DateOnly.FromDateTime(DateTime.Today))
+            ? "Your Friday reconcile: " + string.Join(". ", Webignite.Core.Alerts.FridayLines.All(friday, services.Settings.Cards).Take(4)) + "." : "";
+        var morning = services.Settings.Morning;
+        var lines = Webignite.Core.Alerts.MorningLines.All(morning);
+        MorningLine = morning.Day == DateOnly.FromDateTime(DateTime.Today) && !morning.Dismissed && lines.Count > 0
+            ? "Your morning: " + string.Join(". ", lines) + "." : "";
+        var found = services.Settings.SweepFound;
+        SweepRows = [.. found.Alerts.Take(SweepShown)];
+        var more = found.Alerts.Count - SweepRows.Count;
+        SweepLine = (found.At.Ticks > 0 ? $"Swept at {found.At.ToLocalTime():HH:mm}." : "Not swept yet today.")
+            + (more > 0 ? $" {more} more not shown." : "");
+    }
+
+    /// <summary>Haven't been in touch, made only when someone is due (<see cref="KeepInTouch"/>); null otherwise.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    public partial OverviewTouchCard? TouchCard { get; private set; }
+
+    private void ShowTouch()
+    {
+        var due = KeepInTouch.Find(services, DateOnly.FromDateTime(DateTime.Today));
+        TouchCard = due.Count == 0 ? null : new OverviewTouchCard(services, due, ShowTouch);
+    }
+
     public void Refresh()
     {
         Board?.Refresh();
+        ShowSweep();
+        ShowTouch();
+        Requests = [.. MailTriage.Requests(services, RequestsShown).Select(a => new MeetingRequestRow(a, this))];
+        Proposals = [.. services.Proposals.Waiting.OrderBy(p => p.Created).Take(8).Select(p => new ProposalWaitingRow(p, this))];
         Approvals.Refresh();
         var today = DateOnly.FromDateTime(DateTime.Today);
+        // The assistant's headline cards: the diaries, receipts still to get in, and what waits on a decision.
+        DiaryPart.Refresh();
+        DiaryCard = Webignite.Core.Overview.AssistantCards.Diary(DiaryPart.Flags, OverviewDiaryPart.DaysChecked);
+        ReceiptsCard = Webignite.Core.Overview.AssistantCards.Receipts(
+            services.Store.ListEntries(today.AddDays(-Webignite.Core.Overview.AssistantCards.ReceiptDays), today), DateTimeOffset.Now);
+        DecisionsCard = Webignite.Core.Overview.AssistantCards.DecisionKeyword(services.Settings.MailCategories) is { } decision
+            ? Webignite.Core.Overview.AssistantCards.Decisions(Summaries.Inbox(services, 300), decision)
+            : new Webignite.Core.Overview.HeadlineCard("0", "Add a mail group for decisions (Mail, Categories) to count them here.", false);
         services.Store.RaiseAutomaticTasks(services.Settings.Tasks, today);
         var tasks = services.Store.ListTasks();
         var documents = services.Documents.List();
@@ -195,21 +371,21 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         // Overview hears of a change through RepliesChanged, so the list needs nothing more from the item cleared.
         TodayRows.Set(TodayList.Items(services, () => { }));
         var overdueTasks = tasks.Count(t => TaskGroups.Of(t, today) == TaskGroup.Overdue);
-        OverdueText = overdueTasks switch { 0 => "", 1 => "1 overdue to-do", _ => $"{overdueTasks} overdue to-dos" };
+        OverdueText = overdueTasks switch { 0 => "", 1 => "1 overdue task", _ => $"{overdueTasks} overdue tasks" };
 
-        Owed = Money.Rand(Receivables.Owed(documents));
-        Overdue = Money.Rand(Receivables.Overdue(documents, today));
-        QuotesOut = Money.Rand(Receivables.QuotesOut(documents, today));
+        Owed = Money.Show(Receivables.Owed(documents));
+        Overdue = Money.Show(Receivables.Overdue(documents, today));
+        QuotesOut = Money.Show(Receivables.QuotesOut(documents, today));
         OwedLine = OverviewCards.Owed(documents);
         OverdueLine = OverviewCards.Overdue(documents, today);
         QuotesLine = OverviewCards.QuotesOut(documents, today);
         var bills = services.XeroBills.State;
         BillsLine = bills.Read is null ? ""
-            : Bills.DueWithin(bills.Open, today, 7) is > 0 and var soon ? $"You owe {Money.Rand(soon)} in bills due this week. " + Bills.Summary(bills.Open, today)
+            : Bills.DueWithin(bills.Open, today, 7) is > 0 and var soon ? $"You owe {Money.Show(soon)} in bills due this week. " + Bills.Summary(bills.Open, today)
             : Bills.Summary(bills.Open, today);
 
         var entries = services.Store.ListEntries(Dates.MonthStart(today).AddMonths(-5), today);
-        CameIn = Money.Rand(Trends.ReceivedThisMonth(entries, today));
+        CameIn = Money.Show(Trends.ReceivedThisMonth(entries, today));
         CameInLine = Trends.AgainstLastMonth(entries, today) ?? "Add money received under Money to see it here.";
         CameInTrend = Trends.ReceivedByMonth(entries, today).Select(m => (double)m).ToList();
         PaymentsText = services.Payments.LastRun is { } checkedAt
@@ -272,7 +448,6 @@ public sealed partial class SummaryLineViewModel(SummaryLine line, AppServices s
         SummaryTarget.Renewals => "Renewals",
         SummaryTarget.Money => "Money",
         SummaryTarget.Clients => line.Client is null ? "Clients" : "Open client",
-        SummaryTarget.SiteCheck => "Site check",
         _ => "Settings",
     };
 
@@ -303,4 +478,48 @@ public sealed partial class SummaryLineViewModel(SummaryLine line, AppServices s
             Busy = false;
         }
     }
+}
+
+/// <summary>A request for time on Overview: who, what, the answer the matrix gives and why, and a draft for each answer.</summary>
+public sealed partial class MeetingRequestRow(Webignite.Core.Mail.MeetingAsk ask, OverviewViewModel owner)
+{
+    public string From => ask.Mail.From?.Name is { Length: > 0 } name ? name : ask.Mail.From?.Address ?? "Someone";
+    public string Subject => ask.Mail.Subject;
+    public string Answer => Webignite.Core.Mail.MeetingRequests.Label(ask.Answer);
+    public string Why => ask.Why + ".";
+    public bool IsAccept => ask.Answer == Webignite.Core.Mail.MeetingAnswer.Accept;
+    public bool IsSuggest => ask.Answer == Webignite.Core.Mail.MeetingAnswer.SuggestTime;
+    public bool IsDelegate => ask.Answer == Webignite.Core.Mail.MeetingAnswer.Delegate;
+    public bool IsDecline => ask.Answer == Webignite.Core.Mail.MeetingAnswer.Decline;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Draft(string answer) => owner.Draft(ask, Enum.Parse<Webignite.Core.Mail.MeetingAnswer>(answer));
+
+    /// <summary>Opens the request in Mail, to read it in full.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Open() => owner.Go.Mail(ask.Mail);
+
+    /// <summary>More times than the reply offers: Find a time with the sender and the request filled in, answered as a reply.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void FindTime() => owner.Go.FindTime(new FindTimeStart
+    {
+        Others = ask.Mail.From is { } from ? [from] : [],
+        Title = System.Text.RegularExpressions.Regex.Replace(ask.Mail.Subject, @"^\s*(re|fwd?)\s*:\s*", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+        ReplyTo = ask.Mail,
+    });
+}
+
+/// <summary>Something Claude or ChatGPT prepared, on Overview: what, why, who, and Confirm or Decline.</summary>
+public sealed partial class ProposalWaitingRow(Webignite.Core.Assistants.AssistantProposal proposal, OverviewViewModel owner)
+{
+    public string Title => proposal.Title;
+    public string Detail => $"{proposal.From}" + (proposal.Why is { } why ? ": " + why : "")
+        + (proposal.Kind is Webignite.Core.Assistants.ProposalKind.Reply or Webignite.Core.Assistants.ProposalKind.Summary or Webignite.Core.Assistants.ProposalKind.Chase
+            ? ". Confirm opens it in Mail to read and send." : ".");
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private Task Confirm() => owner.Confirm(proposal);
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Decline() => owner.Decline(proposal);
 }

@@ -55,8 +55,8 @@ public static class Trends
         var difference = now - then;
         return difference switch
         {
-            > 0 => $"{Money.Rand(difference)} more than {when}.",
-            < 0 => $"{Money.Rand(-difference)} less than {when}.",
+            > 0 => $"{Money.Show(difference)} more than {when}.",
+            < 0 => $"{Money.Show(-difference)} less than {when}.",
             _ => $"The same as {when}.",
         };
     }

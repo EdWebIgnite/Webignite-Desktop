@@ -31,7 +31,7 @@ public sealed class InvoiceEmailTests
         var filled = DocumentEmail.Fill(new EmailTemplates().Invoice, Karoo);
         Assert.Equal("Invoice INV-0111 from Webignite for Karoo Coffee Roasters", filled.Subject);
         Assert.StartsWith("Hi Thandi,", filled.Body);
-        Assert.Contains("for " + Money.Rand(2725m) + ".", filled.Body);
+        Assert.Contains("for " + Money.Show(2725m) + ".", filled.Body);
         Assert.Contains("due on 7 November 2026", filled.Body);
         Assert.Contains("https://in.xero.com/abc", filled.Body);
         Assert.DoesNotContain("[", filled.Body);

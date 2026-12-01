@@ -47,7 +47,7 @@ public sealed class CalendarTests : IDisposable
 
         var items = Agenda.Build(Today, Today.AddDays(6), events, tasks, [invoice, draft]);
 
-        Assert.Equal(["Coffee with Sam", "Site visit", "Send sitemap", "INV-0107 due (Karoo Coffee Roasters), R 450.00"],
+        Assert.Equal(["Coffee with Sam", "Site visit", "Send sitemap", "INV-0107 due (Karoo Coffee Roasters), £450.00"],
             items.Select(i => i.Title));
     }
 

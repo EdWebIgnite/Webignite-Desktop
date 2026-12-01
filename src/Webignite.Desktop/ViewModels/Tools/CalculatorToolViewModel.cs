@@ -31,7 +31,7 @@ public sealed partial class CalculatorToolViewModel(AppServices services) : View
     {
         var result = Calculator.Evaluate(value);
         Answer = result.Value;
-        AnswerText = result.Value is { } v ? "= " + Money.Rand(v) : "";
+        AnswerText = result.Value is { } v ? "= " + Money.Show(v) : "";
         CalcMessage = "";
         CalcProblem = false;
     }
@@ -84,5 +84,5 @@ public sealed partial class CalculatorToolViewModel(AppServices services) : View
 
 public sealed record CalcTapeRow(string Sum, decimal Answer)
 {
-    public string AnswerText => Money.Rand(Answer);
+    public string AnswerText => Money.Show(Answer);
 }

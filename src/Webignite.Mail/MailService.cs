@@ -254,12 +254,16 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             return true;
         }, cancel);
 
-    /// <summary>Moves mail from one mailbox to another of its folders.</summary>
-    public async Task MoveAsync(MailAccount account, IReadOnlyList<MailSummary> mail, string target, CancellationToken cancel = default)
+    /// <summary>
+    /// Moves mail from one mailbox to another of its folders. Returns where each went, with the number the server
+    /// gave it there, so Undo can put it back; mail the server didn't say is left out.
+    /// </summary>
+    public async Task<IReadOnlyList<MailMoved>> MoveAsync(MailAccount account, IReadOnlyList<MailSummary> mail, string target, CancellationToken cancel = default)
     {
         var moving = mail.Where(m => m.Folder != target).ToList();
         if (moving.Count == 0)
-            return;
+            return [];
+        var newUids = new Dictionary<(string Folder, uint Uid), uint>();
         await WithImap(account, async imap =>
         {
             var destination = await imap.GetFolderAsync(target, cancel);
@@ -269,46 +273,64 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                 await folder.OpenAsync(FolderAccess.ReadWrite, cancel);
                 try
                 {
-                    await folder.MoveToAsync(Uids(group), destination, cancel);
+                    var map = await folder.MoveToAsync(Uids(group), destination, cancel);
+                    for (var i = 0; i < Math.Min(map.Source.Count, map.Destination.Count); i++)
+                        newUids[(group.Key, map.Source[i].Id)] = map.Destination[i].Id;
                 }
                 finally
                 {
                     await folder.CloseAsync(true, cancel);
                 }
             }
+            // A server that doesn't say the new numbers: the mail is found in the folder by its Message-ID.
+            var unknown = moving.Where(m => !newUids.ContainsKey((m.Folder, m.Uid)) && !string.IsNullOrEmpty(m.MessageId)).ToList();
+            if (unknown.Count > 0)
+            {
+                await destination.OpenAsync(FolderAccess.ReadOnly, cancel);
+                try
+                {
+                    foreach (var m in unknown)
+                        if (await destination.SearchAsync(SearchQuery.HeaderContains("Message-ID", m.MessageId!), cancel) is { Count: > 0 } found)
+                            newUids[(m.Folder, m.Uid)] = found.Max(u => u.Id);
+                }
+                finally
+                {
+                    await destination.CloseAsync(false, cancel);
+                }
+            }
             return true;
         }, cancel);
         foreach (var group in moving.GroupBy(m => m.Folder))
             store.DeleteMailMessages(account.Id, group.Key, group.Select(m => m.Uid).ToList());
+        return MailMoves.Moved(moving, target, newUids);
     }
 
     /// <summary>
     /// Files mail in the mailbox's Archive folder, making one under Inbox if the mailbox has none yet.
-    /// Returns the folder's name.
+    /// Returns where each went, for Undo.
     /// </summary>
-    public async Task<string> ArchiveAsync(MailAccount account, IReadOnlyList<MailSummary> mail, CancellationToken cancel = default)
+    public async Task<IReadOnlyList<MailMoved>> ArchiveAsync(MailAccount account, IReadOnlyList<MailSummary> mail, CancellationToken cancel = default)
     {
         var archive = FolderNames.Archive(store.ListMailFolders(account.Id)) ?? await CreateFolderAsync(account, null, "Archive", cancel);
-        await MoveAsync(account, mail.Where(m => m.Folder != archive.Path).ToList(), archive.Path, cancel);
-        return archive.Name;
+        return await MoveAsync(account, mail.Where(m => m.Folder != archive.Path).ToList(), archive.Path, cancel);
     }
 
     /// <summary>
     /// Mail from one mailbox goes to its Trash, making a Trash folder first if the mailbox has none Webignite
     /// knows of. Only mail already in Trash is removed for good, so nothing outside Trash is ever expunged.
+    /// Returns where the mail sent to Trash went, for Undo.
     /// </summary>
-    public async Task DeleteAsync(MailAccount account, IReadOnlyList<MailSummary> mail, CancellationToken cancel = default)
+    public async Task<IReadOnlyList<MailMoved>> DeleteAsync(MailAccount account, IReadOnlyList<MailSummary> mail, CancellationToken cancel = default)
     {
         var trash = store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Trash)
             ?? await CreateFolderAsync(account, null, "Trash", cancel);
         if (trash.Role != FolderRole.Trash)
             throw new MailException("This mailbox has no Trash folder Webignite can use, so nothing was deleted.");
         var toTrash = mail.Where(m => m.Folder != trash.Path).ToList();
-        if (toTrash.Count > 0)
-            await MoveAsync(account, toTrash, trash.Path, cancel);
+        IReadOnlyList<MailMoved> trashed = toTrash.Count > 0 ? await MoveAsync(account, toTrash, trash.Path, cancel) : [];
         var forGood = mail.Except(toTrash).ToList();
         if (forGood.Count == 0)
-            return;
+            return trashed;
         await WithImap(account, async imap =>
         {
             foreach (var group in forGood.GroupBy(m => m.Folder))
@@ -328,6 +350,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }, cancel);
         foreach (var group in forGood.GroupBy(m => m.Folder))
             store.DeleteMailMessages(account.Id, group.Key, group.Select(m => m.Uid).ToList());
+        return trashed;
     }
 
     /// <summary>

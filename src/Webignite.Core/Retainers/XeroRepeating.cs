@@ -77,5 +77,5 @@ public static class XeroRepeating
 
     public static string Made(Retainer retainer) =>
         $"{retainer.Title} for {retainer.ClientName} is a retainer now, paused. Stop the repeating invoice in Xero, "
-        + $"then Resume it here, so {retainer.ClientName} isn't billed twice. It's {Money.Rand(retainer.MonthlyAmount)} a month.";
+        + $"then Resume it here, so {retainer.ClientName} isn't billed twice. It's {Money.Show(retainer.MonthlyAmount)} a month.";
 }

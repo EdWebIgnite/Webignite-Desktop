@@ -25,6 +25,8 @@ public partial class ProjectsView : FullBleedView
     {
         InitializeComponent();
         Looks.Attach(this, "Projects");
+        AddHandler(DragDrop.DragOverEvent, MatrixDraggedOver);
+        AddHandler(DragDrop.DropEvent, MatrixDropped);
         // Tasks drag by any part of their row or card; headings by their name, in the list or as board columns.
         var tasks = new DragRules
         {
@@ -677,7 +679,7 @@ public partial class ProjectsView : FullBleedView
             var edit = new MenuItem { Header = "Edit", Command = row.EditCommand };
             edit.Click += (_, _) => CommentBox.Focus();
             items.Add(edit);
-            items.Add(new MenuItem { Header = "Delete", Command = row.DeleteCommand });
+            items.Add(new MenuItem { Header = "Remove", Command = row.DeleteCommand });
         }
         new ContextMenu { ItemsSource = items }.Open(sender as Control);
         e.Handled = true;
@@ -762,25 +764,21 @@ public partial class ProjectsView : FullBleedView
         flyout.Items.Add(remove);
     }
 
-    // Right-click on a task: move it to another heading, or delete it.
+    // Right-click on a task, wherever it shows (the list, the board, the calendar, My day, the matrix): when it's due,
+    // the diary, ClickUp, its client and who it waits on (TaskMenus), then moving it under another heading, a
+    // milestone, and Remove.
     private void TaskMenu(object? sender, ContextRequestedEventArgs e)
     {
-        if (Projects is not { } projects || (sender as Control)?.DataContext is not TaskRow row)
+        if (Projects is not { } projects || (sender as Control)?.DataContext is not TaskRow row || App.Services is not { } services)
             return;
-        var move = new MenuItem { Header = "Move to" };
-        foreach (var section in projects.Sections.Where(s => s != row.Section))
-        {
-            var item = new MenuItem { Header = section.IsHeading ? section.Name : "Not under a heading" };
-            item.Click += (_, _) => projects.MoveTo(row, section);
-            move.Items.Add(item);
-        }
-        move.IsEnabled = move.Items.Count > 0;
-        var milestone = new MenuItem { Header = row.IsMilestone ? "Make it a task again" : "Mark as milestone" };
-        milestone.Click += (_, _) => projects.OverviewPart.SetMilestone(row, !row.IsMilestone);
-        var delete = new MenuItem { Header = "Delete the task" };
-        delete.Click += (_, _) => row.DeleteCommand.Execute(null);
-        new ContextMenu { ItemsSource = new object[] { move, milestone, new Separator(), delete } }.Open(sender as Control);
-        e.Handled = true;
+        var lines = new List<MenuLine>(TaskMenus.For(services, services.Projects.GetTask(row.Task.Id) ?? row.Task)) { MenuLine.Separator };
+        if (row.Section is not null)
+            lines.Add(MenuLine.Sub("Move to", [.. projects.Sections.Where(s => s != row.Section)
+                .Select(section => new MenuLine(section.IsHeading ? section.Name : "Not under a heading", () => projects.MoveTo(row, section)))], "No other heading"));
+        lines.Add(new(row.IsMilestone ? "Make it a task again" : "Mark as milestone", () => projects.OverviewPart.SetMilestone(row, !row.IsMilestone)));
+        lines.Add(MenuLine.Separator);
+        lines.Add(new("Remove the task", () => row.DeleteCommand.Execute(null)));
+        e.Handled = Menus.Show(sender as Control, lines);
     }
 
     // The calendar day a task lands on: the day itself, or the day of the task it's dropped on.
@@ -1036,7 +1034,7 @@ public partial class ProjectsView : FullBleedView
         move.IsEnabled = move.Items.Count > 0;
         var about = new MenuItem { Header = "Open what it's about", IsEnabled = row.HasAbout };
         about.Click += (_, _) => row.OpenAboutCommand.Execute(null);
-        var delete = new MenuItem { Header = "Remove the to-do" };
+        var delete = new MenuItem { Header = "Remove the task" };
         delete.Click += (_, _) => row.DeleteCommand.Execute(null);
         new ContextMenu { ItemsSource = new object[] { due, move, about, new Separator(), delete } }.Open(sender as Control);
         e.Handled = true;
@@ -1100,4 +1098,129 @@ public partial class ProjectsView : FullBleedView
             }
         }
     }
+
+    // The matrix: a click on a card opens the task; dragging it to another box changes its priority.
+    private static readonly DataFormat<string> MatrixDrag = DataFormat.CreateInProcessFormat<string>("webignite-matrix-task");
+    private PointerPressedEventArgs? matrixPressed;
+    private Point matrixPressedAt;
+    private TaskRow? matrixDragging;
+
+    private void MatrixCardPressed(object? sender, PointerPressedEventArgs e)
+    {
+        matrixPressed = null;
+        if ((sender as Control)?.DataContext is not TaskRow row || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        matrixDragging = row;
+        matrixPressed = e;
+        matrixPressedAt = e.GetPosition(this);
+        e.Handled = true;
+    }
+
+    private void MatrixCardMoved(object? sender, PointerEventArgs e) => DragMatrixCard(e).Forget("Moving a task in the matrix");
+
+    private async Task DragMatrixCard(PointerEventArgs e)
+    {
+        if (matrixPressed is not { } start || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        var moved = e.GetPosition(this) - matrixPressedAt;
+        if (Math.Abs(moved.X) < 6 && Math.Abs(moved.Y) < 6)
+            return;
+        matrixPressed = null;
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(MatrixDrag, "task"));
+        await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Move);
+        matrixDragging = null;
+    }
+
+    private void MatrixCardReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        // Pressed and let go without dragging: open it.
+        if (matrixPressed is not null && (sender as Control)?.DataContext is TaskRow row && Projects is { } projects)
+            projects.OpenTaskCommand.Execute(row);
+        matrixPressed = null;
+    }
+
+    private void MatrixDraggedOver(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(MatrixDrag))
+            return;
+        e.DragEffects = MatrixBoxAt(e) is not null ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void MatrixDropped(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(MatrixDrag) || matrixDragging is not { } row || MatrixBoxAt(e) is not { } box || Projects is not { } projects)
+            return;
+        e.Handled = true;
+        projects.MoveToBox(row.Task, box.Box);
+        matrixDragging = null;
+    }
+
+    private static MatrixBoxRow? MatrixBoxAt(DragEventArgs e) =>
+        (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("matrixbox"))?.DataContext as MatrixBoxRow;
+
+    /// <summary>Picks a voice note recording (WAV) in the app's own explorer and writes it out on this PC.</summary>
+    private void PickVoiceRecording(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if ((sender as Avalonia.Controls.Control)?.DataContext is VoiceNotePart voice)
+            PickVoice(voice).Forget("Writing out a voice note", tell: true);
+    }
+
+    private async Task PickVoice(VoiceNotePart voice)
+    {
+        var picked = await Webignite.Desktop.Files.Picker.Files(this, "Pick the voice note", ["*.wav"], kindName: "Recordings (WAV)");
+        if (picked.Count > 0)
+            await voice.ReadRecordingAsync(picked[0]);
+    }
+
+    private void PlanDayClicked(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (DataContext is ProjectsViewModel page)
+            page.OpenPlanDayCommand.Execute(null);
+    }
+
+    private void VoiceNoteClicked(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (DataContext is ProjectsViewModel page)
+            page.OpenVoiceNoteCommand.Execute(null);
+    }
+
+    // One of today's meetings on My day: opens the diary at its day.
+    private void MeetingPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is MyDayMeeting meeting && DataContext is ProjectsViewModel page && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            e.Handled = true;
+            page.OpenMeeting(meeting);
+        }
+    }
+
+    // A task waited on, on My day: its title opens the task.
+    private void WaitingPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is WaitingRow row && DataContext is ProjectsViewModel page && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            e.Handled = true;
+            page.OpenTaskById(row.Task.Id);
+        }
+    }
+
+    // The project's colour and icon pop-up: its "any colour" button is made as it opens and let go as it closes.
+    private static Panel? AnyColourHolder(object? sender) =>
+        (sender as Flyout)?.Content is Control content
+            ? Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(content).OfType<Panel>().FirstOrDefault(p => p.Name == "ProjectAnyColour")
+            : null;
+
+    private void ProjectLookOpening(object? sender, EventArgs e)
+    {
+        if (AnyColourHolder(sender) is not { } holder || DataContext is not ProjectsViewModel page)
+            return;
+        holder.Children.Clear();
+        var button = new ColourButton { Code = page.EditColourCode, ShowAlpha = false, ShowText = false, PickCommand = page.PickColourCommand };
+        ToolTip.SetTip(button, "Any colour");
+        holder.Children.Add(button);
+    }
+
+    private void ProjectLookClosed(object? sender, EventArgs e) => AnyColourHolder(sender)?.Children.Clear();
 }

@@ -3,7 +3,8 @@ namespace Webignite.Core.Documents;
 /// <summary>Defaults applied to new documents.</summary>
 public sealed record DocumentSettings
 {
-    public string Currency { get; init; } = "ZAR";
+    /// <summary>The currency new documents are in and amounts are shown in (<see cref="Currencies"/>), until each company has its own.</summary>
+    public string Currency { get; init; } = Currencies.Default;
     public int InvoiceDueDays { get; init; } = 7;
     public int QuoteExpiryDays { get; init; } = 30;
 

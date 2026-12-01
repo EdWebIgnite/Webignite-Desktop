@@ -1,6 +1,5 @@
 using Webignite.Core.Clients;
 using Webignite.Core.Mail;
-using Webignite.Core.Tasks;
 using Webignite.Mail;
 
 namespace Webignite.Desktop.ViewModels;
@@ -40,7 +39,7 @@ public partial class MailViewModel
                 services.Go.WriteMail([new MailPerson(from.Name, from.Address)]);
                 return Task.CompletedTask;
             }) { Icon = "Send" };
-            yield return new("Copy their address", () => CopyText?.Invoke(from.Address) ?? Task.CompletedTask);
+            yield return new("Copy email address", () => CopyText?.Invoke(from.Address) ?? Task.CompletedTask);
             var client = ClientMail.For(services.Clients.List(), from.Address);
             yield return client is not null
                 ? new($"Open {client.Name}", () =>
@@ -53,6 +52,12 @@ public partial class MailViewModel
                     AddClientFrom(from, who);
                     return Task.CompletedTask;
                 }) { Icon = "Clients" };
+            if (client is not null)
+                yield return new($"New quote for {client.Name}", () =>
+                {
+                    services.Go.NewDocumentFor(client, Webignite.Core.Documents.DocumentKind.Quote);
+                    return Task.CompletedTask;
+                }) { Icon = "Quotes" };
             var person = ContactRules.WithEmail(services.Contacts.List(), from.Address);
             yield return person is not null
                 ? new($"Open {person.Name} in Contacts", () =>
@@ -73,7 +78,7 @@ public partial class MailViewModel
                 services.NoReplyNeeded(mail);
                 return Task.CompletedTask;
             }) { Icon = "Check" };
-        yield return new("Make a to-do of it", () =>
+        yield return new("Make a task of it", () =>
         {
             MakeTodo(mail);
             return Task.CompletedTask;
@@ -85,7 +90,47 @@ public partial class MailViewModel
                 AddToProject(mail, p);
                 return Task.CompletedTask;
             }))] };
+        yield return new("Make a trip leg from this mail") { Icon = "Plane", Items = TripMenu(mail) };
+        if (OpenReader(mail) is { CanOfferMeeting: true } reader)
+            yield return new("Add to the diary…", () =>
+            {
+                reader.OfferMeetingCommand.Execute(null);
+                return Task.CompletedTask;
+            }) { Icon = "Calendar" };
         yield return new("Save as a file…", () => SaveAsFile(mail)) { Icon = "Download" };
+    }
+
+    internal MailReaderViewModel? OpenReaderOf(MailSummary mail) => OpenReader(mail);
+
+    /// <summary>The reader, when it has this mail open.</summary>
+    private MailReaderViewModel? OpenReader(MailSummary mail) =>
+        Reader is { } reader && reader.Summary.AccountId == mail.AccountId && reader.Summary.Folder == mail.Folder && reader.Summary.Uid == mail.Uid ? reader : null;
+
+    // The trips coming up, then a new trip, each making a leg read from the mail (Trips.FromBooking) to check on Trips.
+    private List<MailMenuItem> TripMenu(MailSummary mail)
+    {
+        var items = Webignite.Core.Travel.Trips.Upcoming(services.Settings.Trips, DateOnly.FromDateTime(DateTime.Today))
+            .Select(trip => new MailMenuItem(trip.Name, () =>
+            {
+                MakeLeg(mail, trip.Id);
+                return Task.CompletedTask;
+            }))
+            .ToList();
+        if (items.Count > 0)
+            items.Add(MailMenuItem.Separator);
+        items.Add(new("A new trip", () =>
+        {
+            MakeLeg(mail, null);
+            return Task.CompletedTask;
+        }));
+        return items;
+    }
+
+    private void MakeLeg(MailSummary mail, string? tripId)
+    {
+        var leg = Webignite.Core.Travel.Trips.FromBooking(string.IsNullOrWhiteSpace(mail.Subject) ? "Booking" : mail.Subject, OpenReader(mail)?.BodyText ?? "",
+            mail.From is { } from ? (string.IsNullOrWhiteSpace(from.Name) ? from.Address : from.Name) : null, DateOnly.FromDateTime(mail.Date.LocalDateTime));
+        TripLegs.AddLeg(services, tripId, leg with { MailId = mail.MessageId });
     }
 
     // The sender as a new person, with their client when their address or website is a client's, opened to check.
@@ -104,34 +149,10 @@ public partial class MailViewModel
             services.Go.Client(saved);
     }
 
-    // A task in a project, named after the mail and linked to it, given to me; the note opens it.
-    private void AddToProject(MailSummary mail, Webignite.Core.Projects.Project project)
-    {
-        var client = ClientMail.For(services.Clients.List(), mail.From?.Address);
-        var (saved, problems) = services.Projects.AddTask(Webignite.Core.Projects.ProjectRules.FromMail(mail, project.Id, services.Me().Id, client?.Id));
-        if (saved is null)
-        {
-            services.ShowNote?.Invoke("Couldn't add it", string.Join(" ", problems), null);
-            return;
-        }
-        services.ShowNote?.Invoke($"Added to {project.Name}", saved.Title, () => services.Go.ProjectTask(saved.Id));
-    }
+    // A task in a project, or a to-do in My tasks, due when the mail asks (MailTaskPart); the note offers Undo.
+    private void AddToProject(MailSummary mail, Webignite.Core.Projects.Project project) => TaskPart.AddToProject(mail, project);
 
-    // A to-do to deal with the mail, naming who it's from and their client when known.
-    private void MakeTodo(MailSummary mail)
-    {
-        var client = ClientMail.For(services.Clients.List(), mail.From?.Address);
-        var subject = string.IsNullOrWhiteSpace(mail.Subject) ? "(no subject)" : mail.Subject;
-        services.Store.SaveTask(new TaskItem
-        {
-            Id = Guid.NewGuid().ToString("N"),
-            Title = $"Deal with mail: {subject}",
-            Notes = $"From {mail.From?.Display ?? "someone"}, {mail.Date.ToLocalTime():d MMM yyyy HH:mm}.",
-            Customer = client?.Name,
-            Created = DateTimeOffset.UtcNow,
-        });
-        services.ShowNote?.Invoke("Added to My tasks", subject, () => services.Go.MyTasks());
-    }
+    internal void MakeTodo(MailSummary mail) => TaskPart.MakeTodo(mail);
 
     // The whole mail as an .eml file, which Outlook and other mail programs open.
     private async Task SaveAsFile(MailSummary mail)

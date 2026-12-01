@@ -6,9 +6,10 @@ using Webignite.Core.Layout;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
-/// The sidebar: tuck it away or bring it back, fold each group of pages up to its heading, and move
-/// pages and groups up or down. <see cref="Items"/> is what the list shows; pages in a folded group are
-/// left out of it. How it was left is saved straight away.
+/// What is on the menus (the open menu behind More and the dock) and in what order: the groups, which are the
+/// ribbon's tabs, the pages and tools under each, what has been taken off and what was pinned from an area's page.
+/// It began as the side tray's list, which is gone; the saved setting keeps its old name ("sidebar"). How it was left
+/// is saved straight away.
 /// </summary>
 public sealed partial class SidebarViewModel : ObservableObject
 {
@@ -39,7 +40,6 @@ public sealed partial class SidebarViewModel : ObservableObject
             layout = tucked;
             settings.Sidebar = layout;
         }
-        ShowMode(layout.Mode);
         foreach (var item in all)
         {
             switch (item)
@@ -88,78 +88,18 @@ public sealed partial class SidebarViewModel : ObservableObject
         _ => throw new ArgumentException("Not a sidebar entry", nameof(item)),
     };
 
-    /// <summary>True when the sidebar is tucked away to a thin strip. Ctrl+B or the button at the top switches it.</summary>
-    [ObservableProperty] public partial bool IsHidden { get; private set; }
-
-    /// <summary>True when the sidebar is folded to a strip of page icons, names on hover.</summary>
-    [ObservableProperty] public partial bool IsIcons { get; private set; }
-
-    /// <summary>True when the sidebar shows the names of the pages.</summary>
-    [ObservableProperty] public partial bool IsFull { get; private set; } = true;
-
-    /// <summary>What the button at the top does next, for its tip.</summary>
-    public string ToggleTip => IsFull ? "Fold the sidebar to icons (Ctrl+B)" : IsIcons ? "Tuck the sidebar away (Ctrl+B)" : "Show the sidebar (Ctrl+B)";
-
-    /// <summary>
-    /// The icon strip: pages outside a group as their own icons, and each group as one icon whose pages open beside
-    /// it on hover, so the strip stays short. A group with only one page shows that page instead.
-    /// </summary>
-    public ObservableCollection<object> IconPages { get; } = [];
-
-    private void ShowMode(SidebarMode mode)
-    {
-        IsHidden = mode == SidebarMode.Hidden;
-        IsIcons = mode == SidebarMode.Icons;
-        IsFull = mode == SidebarMode.Open;
-        OnPropertyChanged(nameof(ToggleTip));
-    }
-
-    /// <summary>What the main list shows now: headings, and the pages of groups that are open.</summary>
+    /// <summary>Headings, and the pages of groups that are open, with the links beside each page.</summary>
     public ObservableCollection<object> Items { get; }
 
     /// <summary>
-    /// The Planner sidebar: a way back, Home, My tasks and Projects, each running project under Work, and the
-    /// planning pages (To-do, Calendar, Week, Time). It takes the main list's place while a Planner page is open.
+    /// Planner's own list: My day and Inbox, Projects with each running project under Work, and the planning pages
+    /// (Calendar, Time, Trips, Family) under Plan. The menu's Planner column and the dock's Planner list show it.
     /// </summary>
     public ObservableCollection<object> PlannerItems { get; }
 
-    /// <summary>The list on screen: Planner's while in that section, the main one otherwise.</summary>
-    public ObservableCollection<object> Shown => IsPlanner ? PlannerItems : Items;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Shown))]
-    public partial bool IsPlanner { get; private set; }
-
-    public SidebarBack PlannerBack { get; } = new("Planner");
-    public NavHeading WorkHeading { get; } = new("WORK", "New project");
+    private readonly NavHeading workHeading = new("WORK");
     private readonly NavHeading planHeading = new("PLAN");
     private readonly NavHeading plannerGap = new("");
-    private List<object> mainIcons = [];
-    private List<object> plannerIcons = [];
-
-    /// <summary>Shows the Planner sidebar; a Planner page opening calls it.</summary>
-    public void EnterPlanner()
-    {
-        IsPlanner = true;
-        ShowIcons();
-    }
-
-    /// <summary>Back to the main sidebar: the back arrow, or another page opening.</summary>
-    public void LeavePlanner()
-    {
-        IsPlanner = false;
-        ShowIcons();
-    }
-
-    private void ShowIcons()
-    {
-        var icons = IsPlanner ? plannerIcons : mainIcons;
-        if (IconPages.SequenceEqual(icons))
-            return;
-        IconPages.Clear();
-        foreach (var entry in icons)
-            IconPages.Add(entry);
-    }
 
     /// <summary>Every page in the order the sidebar has them, folded or not. Ctrl+1 to Ctrl+9 count down this.</summary>
     public List<Module> Pages { get; }
@@ -173,9 +113,6 @@ public sealed partial class SidebarViewModel : ObservableObject
         links[page] = (above, below);
         Apply();
     }
-
-    [RelayCommand]
-    public void Toggle() => Change(Sidebar.Toggle(layout));
 
     /// <summary>The app's own order, every group open.</summary>
     [RelayCommand]
@@ -270,7 +207,6 @@ public sealed partial class SidebarViewModel : ObservableObject
             return;
         layout = changed;
         settings.Sidebar = layout;
-        ShowMode(layout.Mode);
         Apply();
         LayoutChanged?.Invoke();
     }
@@ -280,8 +216,6 @@ public sealed partial class SidebarViewModel : ObservableObject
         // Only what is on the menus: entries taken off are left out, and a group left with nothing goes with them.
         var order = Sidebar.Shown(layout, defaults);
         var wanted = new List<object>();
-        var icons = new List<object>();
-        var entries = new Dictionary<NavGroup, List<GroupEntry>>();
         Pages.Clear();
         NavGroup? group = null;
         foreach (var key in order)
@@ -301,7 +235,6 @@ public sealed partial class SidebarViewModel : ObservableObject
             else if (item is SectionLink section)
             {
                 section.Group = group;
-                Strip(icons, entries, group, section, new GroupEntry(section.Title, section.Icon, section));
                 if (group is null || !group.CanFold || group.IsOpen)
                     wanted.Add(section);
             }
@@ -309,9 +242,6 @@ public sealed partial class SidebarViewModel : ObservableObject
             {
                 module.Group = group;
                 Pages.Add(module);
-                var (aboveLinks, belowLinks) = links.GetValueOrDefault(module.Key, ([], []));
-                Strip(icons, entries, group, module, new GroupEntry(module.Title, module.Icon, module),
-                    [.. aboveLinks.Concat(belowLinks).Select(l => new GroupEntry(l.Title, l.Icon, l))]);
                 if (group is null || !group.CanFold || group.IsOpen)
                 {
                     var (above, below) = links.GetValueOrDefault(module.Key, ([], []));
@@ -323,15 +253,12 @@ public sealed partial class SidebarViewModel : ObservableObject
             else if (item is ToolLink tool)
             {
                 tool.Group = group;
-                Strip(icons, entries, group, tool, new GroupEntry(tool.Title, tool.Icon, tool));
                 if (group is null || !group.CanFold || group.IsOpen)
                     wanted.Add(tool);
             }
         }
         Rebuild(Items, wanted);
-        mainIcons = FoldGroups(icons, entries);
         BuildPlanner(order);
-        ShowIcons();
         foreach (var item in byKey.Values)
         {
             if (item is Module module)
@@ -345,53 +272,7 @@ public sealed partial class SidebarViewModel : ObservableObject
         }
     }
 
-    // An entry for the icon strip: in a group, it goes in the group's list and the group's icon holds its place.
-    private static void Strip(List<object> icons, Dictionary<NavGroup, List<GroupEntry>> entries, NavGroup? group, object item,
-        GroupEntry entry, IReadOnlyList<GroupEntry>? extra = null)
-    {
-        if (group is not { CanFold: true })
-        {
-            icons.Add(item);
-            return;
-        }
-        if (!entries.TryGetValue(group, out var list))
-        {
-            entries[group] = list = [];
-            icons.Add(group);
-        }
-        list.Add(entry);
-        list.AddRange(extra ?? []);
-    }
-
-    // Each group's list filled in; a group holding a single page shows that page's own icon instead.
-    private static List<object> FoldGroups(List<object> icons, Dictionary<NavGroup, List<GroupEntry>> entries)
-    {
-        var strip = new List<object>();
-        foreach (var icon in icons)
-        {
-            if (icon is not NavGroup group)
-            {
-                strip.Add(icon);
-                continue;
-            }
-            var list = entries[group];
-            if (list.Count == 1)
-            {
-                strip.Add(list[0].Target);
-                continue;
-            }
-            if (!group.Entries.SequenceEqual(list))
-            {
-                group.Entries.Clear();
-                foreach (var entry in list)
-                    group.Entries.Add(entry);
-            }
-            strip.Add(group);
-        }
-        return strip;
-    }
-
-    // The Planner sidebar, built from the Planner pages in the app's order and the links that go with Projects.
+    // Planner's own list, built from the Planner pages in the app's order and the links that go with Projects.
     private void BuildPlanner(List<string> order)
     {
         var pages = order.Select(k => byKey[k]).OfType<Module>().Where(m => m.InPlanner).ToList();
@@ -399,7 +280,7 @@ public sealed partial class SidebarViewModel : ObservableObject
         var inbox = pages.FirstOrDefault(m => m.Key == Page.Inbox);
         var projects = pages.FirstOrDefault(m => m.Key == Page.Projects);
         var (above, below) = links.GetValueOrDefault(Page.Projects, ([], []));
-        var wanted = new List<object> { PlannerBack };
+        var wanted = new List<object>();
         if (home is not null)
             wanted.Add(home);
         // Inbox sits with Home at the top, as Asana's.
@@ -409,12 +290,11 @@ public sealed partial class SidebarViewModel : ObservableObject
         wanted.AddRange(above);
         if (projects is not null)
             wanted.Add(projects);
-        wanted.Add(WorkHeading);
+        wanted.Add(workHeading);
         wanted.AddRange(below);
         wanted.Add(planHeading);
         wanted.AddRange(pages.Where(m => m != home && m != inbox && m != projects));
         Rebuild(PlannerItems, wanted);
-        plannerIcons = [PlannerBack, .. pages];
     }
 
     // Change a list in place so the ListBox keeps its scroll and the page stays selected.

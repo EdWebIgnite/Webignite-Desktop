@@ -9,7 +9,7 @@ using Webignite.Core.Web;
 namespace Webignite.Core.Overview;
 
 /// <summary>Which page a summary line opens.</summary>
-public enum SummaryTarget { Invoices, Approvals, Mail, Renewals, Money, Settings, Chase, Statement, Clients, SiteCheck }
+public enum SummaryTarget { Invoices, Approvals, Mail, Renewals, Money, Settings, Chase, Statement, Clients }
 
 /// <summary>One line of the morning summary. A problem shows in red; the rest are plain.</summary>
 public sealed record SummaryLine(string Text, SummaryTarget Target, bool Problem = false, MailSummary? Mail = null, ChaseItem? Chase = null, string? Customer = null, Client? Client = null)
@@ -44,8 +44,6 @@ public sealed record SummaryInput
     public IReadOnlyList<Client> Clients { get; init; } = [];
     public IReadOnlyCollection<string> OwnAddresses { get; init; } = [];
     public IReadOnlyDictionary<string, DateOnly> StatementsSent { get; init; } = new Dictionary<string, DateOnly>();
-    /// <summary>Watched websites, with what the last visits found.</summary>
-    public IReadOnlyList<WatchedSite> Sites { get; init; } = [];
     public bool BackupsOn { get; init; } = true;
     public bool BackupOverdue { get; init; }
 
@@ -89,22 +87,11 @@ public static class MorningSummary
         else if (input.BackupOverdue)
             lines.Add(new("The daily backup hasn't run for more than two days. Check Settings.", SummaryTarget.Settings, Problem: true) { Key = "backups:late" });
 
-        foreach (var site in input.Sites.Where(Uptime.IsDown).OrderBy(s => s.DownSince))
-        {
-            var since = DateOnly.FromDateTime((site.DownSince ?? site.Last!.At).ToLocalTime().DateTime);
-            lines.Add(new(since == today
-                    ? $"{site.Domain} is down. It stopped answering at {(site.DownSince ?? site.Last!.At).ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}."
-                    : $"{site.Domain} has been down since {Day(since, today)}.",
-                SummaryTarget.SiteCheck, Problem: true) { Key = $"site:{site.Domain}:down" });
-        }
-        foreach (var site in input.Sites.Where(s => !Uptime.IsDown(s) && Uptime.CertificateProblem(s, today)))
-            lines.Add(new($"{site.Domain}: {Uptime.Certificate(site, today)}", SummaryTarget.SiteCheck, Problem: true) { Key = $"site:{site.Domain}:certificate" });
-
         var chases = Chasers.Find(input.Documents, today);
         var reminders = chases.Where(c => c.Kind == ChaseKind.Reminder).ToList();
         foreach (var chase in reminders.Take(MaxChaseLines))
         {
-            var text = $"{chase.Number} for {chase.Customer} is {Days(chase.Days)} overdue ({Money.Rand(Receivables.Outstanding(chase.Stored))}{(chase.Stored.Xero.AmountPaid > 0 ? " still owed" : "")}).";
+            var text = $"{chase.Number} for {chase.Customer} is {Days(chase.Days)} overdue ({Money.Show(Receivables.Outstanding(chase.Stored))}{(chase.Stored.Xero.AmountPaid > 0 ? " still owed" : "")}).";
             lines.Add(chase.Due
                 ? new(text, SummaryTarget.Chase, Problem: true, Chase: chase)
                 : new($"{text} Reminder sent {Day(DateOnly.FromDateTime(chase.Stored.Delivery.Chased!.Value.ToLocalTime().DateTime), today)}.",
@@ -138,7 +125,7 @@ public static class MorningSummary
         {
             var due = Statements.Due(input.Documents, input.StatementsSent, today);
             foreach (var (customer, open) in due.Take(MaxChaseLines))
-                lines.Add(new($"{customer} has {Money.Rand(open)} open. Send this month's statement.", SummaryTarget.Statement, Customer: customer)
+                lines.Add(new($"{customer} has {Money.Show(open)} open. Send this month's statement.", SummaryTarget.Statement, Customer: customer)
                     { Key = $"statement:{customer.ToLowerInvariant()}:{today:yyyy-MM}" });
             if (due.Count > MaxChaseLines)
                 lines.Add(new($"{due.Count - MaxChaseLines} more clients are due a statement. Open a client to draft theirs.", SummaryTarget.Clients));
@@ -161,7 +148,7 @@ public static class MorningSummary
 
         var received = Trends.ReceivedThisMonth(input.Entries, today);
         if (received > 0)
-            lines.Add(new($"{Money.Rand(received)} has come in so far in {today.ToString("MMMM", CultureInfo.InvariantCulture)}.", SummaryTarget.Money)
+            lines.Add(new($"{Money.Show(received)} has come in so far in {today.ToString("MMMM", CultureInfo.InvariantCulture)}.", SummaryTarget.Money)
                 { Key = $"received:{today:yyyy-MM}" });
 
         return [.. lines.Where(line => !IsDismissed(input.Dismissed, line, today))];

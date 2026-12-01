@@ -3,22 +3,30 @@
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.MenuBarView"
-             x:DataType="vm:MainViewModel">
+             x:DataType="vm:MainViewModel"
+             ClipToBounds="False">
   <UserControl.Styles>
+    <!-- Sits at the right end of the tabs' row, as Word's search and share sit by its tabs. -->
     <Style Selector="Border.menubar">
-      <Setter Property="Background" Value="{DynamicResource Surface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-      <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0,0,0,4" />
     </Style>
+    <!-- Raised a little off the row on a small soft shadow, as the lit tab beside them is. -->
     <Style Selector="Button.barbutton">
-      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
+      <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-      <Setter Property="Padding" Value="11,6" />
+      <Setter Property="Padding" Value="10,5" />
       <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <Style Selector="Button.barbutton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BoxShadow" Value="{DynamicResource ShadowLow}" />
     </Style>
     <Style Selector="Button.barbutton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource TableHead}" />
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
       <Setter Property="Foreground" Value="{DynamicResource Ink}" />
     </Style>
     <!-- A count on a light surface, as the sidebar's badge is on a dark one. -->
@@ -35,8 +43,7 @@
   </UserControl.Styles>
   <Border Classes="menubar">
     <DockPanel>
-      <TextBlock DockPanel.Dock="Left" Text="Webignite" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" Margin="0,0,14,0" />
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
         <!-- Background work, e.g. checking mail -->
         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Work.IsWorking}" VerticalAlignment="Center" Margin="0,0,6,0">
           <c:Spinner Size="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
@@ -48,6 +55,16 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Data="{StaticResource Icon.Time}" Size="15" VerticalAlignment="Center" />
             <TextBlock Text="{Binding Timer.Clock}" FontFeatures="+tnum" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <!-- What the sidebar held besides its pages: My pages, notifications, Settings, and More with every page. -->
+        <Button Classes="barbutton" ToolTip.Tip="Your own pages">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight" Opened="MyPagesOpened" />
+          </Button.Flyout>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:Icon Data="{StaticResource Icon.Tiles}" Size="15" VerticalAlignment="Center" />
+            <TextBlock Text="My pages" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
         <Button Classes="barbutton" Command="{Binding Search.ShowCommand}">
@@ -67,8 +84,45 @@
             </Border>
           </StackPanel>
         </Button>
+        <Button Classes="barbutton" ToolTip.Tip="{Binding NotificationsTip}">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight" Opened="NotificationsOpened" />
+          </Button.Flyout>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:Icon Data="{StaticResource Icon.Bell}" Size="15" VerticalAlignment="Center" />
+            <Border Classes="count" IsVisible="{Binding HasUnseenNotifications}" VerticalAlignment="Center">
+              <TextBlock Text="{Binding UnseenNotifications}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+            </Border>
+          </StackPanel>
+        </Button>
+        <Button Classes="barbutton" Command="{Binding OpenSettingsCommand}" ToolTip.Tip="Settings">
+          <c:Icon Data="{StaticResource Icon.Settings}" Size="15" VerticalAlignment="Center" />
+        </Button>
+        <Button Classes="barbutton" ToolTip.Tip="Every page and tool, and the version">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Spacing="8" Width="240">
+                <Button Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding MenuPart.ToggleMenuCommand}" Content="Every page, tool and project (Ctrl+M)" />
+                <Button Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding OpenSettingsCommand}" Content="Settings" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" TextWrapping="Wrap"
+                           Text="{Binding Updates.VersionText, StringFormat='{}{0} · Data stays on this PC'}" />
+                <Button Classes="link" FontSize="{DynamicResource Text11}" Padding="0" HorizontalAlignment="Left"
+                        Content="Check for updates" Command="{Binding Updates.CheckNowCommand}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="Updates.CanUpdate" />
+                      <Binding Path="!Updates.IsReady" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                </Button>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" TextWrapping="Wrap" Text="{Binding Updates.CheckNote}"
+                           IsVisible="{Binding Updates.CheckNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+          <c:Icon Data="{StaticResource Icon.More}" Size="15" VerticalAlignment="Center" />
+        </Button>
       </StackPanel>
-      <TextBlock Classes="muted" Text="{Binding Current.Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
     </DockPanel>
   </Border>
 </UserControl>

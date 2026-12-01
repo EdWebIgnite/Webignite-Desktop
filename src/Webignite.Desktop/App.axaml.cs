@@ -32,12 +32,26 @@ public partial class App : Application
         {
             if (Services is null)
             {
-                ApplyRestoredBackup();
-                Services = new AppServices(LocalStore.OpenDefault());
+                if (StartTour)
+                {
+                    Services = TourDemo();
+                }
+                else
+                {
+                    ApplyRestoredBackup();
+                    // Demo data has a folder of its own and never reads what is saved for the real data.
+                    Services = DataPaths.IsDemo() ? AppServices.ForDemo(LocalStore.OpenDefault()) : new AppServices(LocalStore.OpenDefault());
+                }
+                DemoLoader.LoadIfEmpty(Services, DateOnly.FromDateTime(DateTime.Today));
             }
+            // Amounts show in the currency picked in Settings, Quotes and invoices.
+            Webignite.Core.Documents.Money.Currency = Services.Settings.Documents.Currency;
             // Cards the person coloured are painted as they come on screen, and a right-click on a card colours it.
             Controls.TileColours.Watch();
-            MainWelcomePart.AskToSignInAtStart = true;
+            Services.Settings.MoveToWebigniteLook();
+            Services.Settings.MoveToWebigniteDark();
+            // The first time on real data, a short card asks who you are and who you work for.
+            ViewModels.MainFirstRunPart.OfferAtStart = true;
             var main = new MainViewModel(Services);
             var window = new MainWindow { DataContext = main };
             main.WatchMail();
@@ -48,12 +62,16 @@ public partial class App : Application
                 // Started from a picture in Explorer: show it. Later starts hand theirs over here.
                 if (StartPicture is { } picture)
                     services.Go.Picture(picture);
+                // Started with --tour: the tour plays after a 3, 2, 1, so recording can start first.
+                if (StartTour)
+                    window.PlayTour(services, main, Showcase.TourClock.Real, countdown: true);
                 SingleCopy.Listen(opening => OpenedAgain(window, services, opening));
             };
             desktop.Exit += (_, _) =>
             {
                 SingleCopy.Release();
                 Services.Dispose();
+                ForgetTourDemo();
                 // The database is closed now, so the new copy of the app can swap in a restored backup.
                 if (RestartAfterExit && Environment.ProcessPath is { } exe)
                     System.Diagnostics.Process.Start(exe);
@@ -65,12 +83,56 @@ public partial class App : Application
     /// <summary>A picture the app was started with, e.g. double-clicked in Explorer, shown once the window is up.</summary>
     public static string? StartPicture { get; set; }
 
-    // Webignite started again while running: come to the front, and show the picture it was opened with.
+    /// <summary>The command-line switch that plays the showcase tour.</summary>
+    public const string TourSwitch = "--tour";
+
+    /// <summary>Started with --tour: a fresh demo, kept only for this run, with the tour played over it.</summary>
+    public static bool StartTour { get; set; }
+
+    /// <summary>Started with --tour --clean: the tour's keys aren't shown, for a clean recording.</summary>
+    public static bool CleanTour { get; set; }
+
+    private static string? tourFolder;
+
+    // The tour's own demo, loaded today in a throwaway folder, so its dates are always fresh and nothing the
+    // person keeps (their data, or the demo they switched on in Settings) is touched.
+    private static AppServices TourDemo()
+    {
+        tourFolder = Path.Combine(Path.GetTempPath(), "Webignite tour", Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(tourFolder);
+        Environment.SetEnvironmentVariable(DataPaths.EnvironmentVariable, tourFolder);
+        var key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        var services = AppServices.ForDemo(new LocalStore(Path.Combine(tourFolder, "tour.db"), new Vault(key)));
+        services.Settings.TourShowsKeys = !CleanTour;
+        return services;
+    }
+
+    private static void ForgetTourDemo()
+    {
+        if (tourFolder is null)
+            return;
+        try
+        {
+            Directory.Delete(tourFolder, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // It's in the temp folder, which Windows tidies anyway.
+        }
+    }
+
+    // Webignite started again while running: come to the front, and show the picture it was opened with, or play
+    // the tour when started with --tour.
     private static void OpenedAgain(MainWindow window, AppServices services, string opening)
     {
         if (window.WindowState == Avalonia.Controls.WindowState.Minimized)
             window.WindowState = Avalonia.Controls.WindowState.Normal;
         window.Activate();
+        if (opening == TourSwitch && window.DataContext is MainViewModel main)
+        {
+            window.PlayTour(services, main, Showcase.TourClock.Real, countdown: true);
+            return;
+        }
         if (Webignite.Core.Files.PictureAssociation.PictureFrom([opening], File.Exists) is { } picture)
             services.Go.Picture(picture);
     }

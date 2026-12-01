@@ -20,13 +20,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        // Before the ListBox sees the press, so clicking a heading folds its group instead of selecting it.
-        Nav.AddHandler(PointerPressedEvent, NavPressed, RoutingStrategies.Tunnel);
-        PlannerNav.AddHandler(PointerPressedEvent, NavPressed, RoutingStrategies.Tunnel);
-        DragNav(Nav, planner: false);
-        DragNav(PlannerNav, planner: true);
-        // A task dragged out of a project's list can be dropped on another project here.
-        DropZones.Add(new DropZone(PlannerNav, MainViewModel.TakesTask, (item, target) => (DataContext as MainViewModel)?.DropTask(item, target)));
         // Made before the window's template is applied, so it can put itself in the window's top layer.
         notes = new WindowNotificationManager(this) { Position = NotificationPosition.BottomRight, MaxItems = 3 };
     }
@@ -45,6 +38,14 @@ public partial class MainWindow : Window
         wired = main;
         WirePopOuts(main);
         WireSplit(main);
+        // The first-run card is made when it shows and let go when it closes.
+        void FirstRun() => FirstRunHost.Content = main.FirstRunPart.Showing ? new FirstRunView { DataContext = main.FirstRunPart } : null;
+        main.FirstRunPart.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainFirstRunPart.Showing))
+                FirstRun();
+        };
+        FirstRun();
         main.WindowIsActive = () => IsActive && WindowState != WindowState.Minimized;
         main.FlashTaskbar = Flash;
         main.PropertyChanged += (_, args) =>
@@ -75,6 +76,8 @@ public partial class MainWindow : Window
             Restore(services.Settings.Window, main);
             ApplyAppearance(services.Settings.Appearance);
             services.Settings.AppearanceChanged += ApplyAppearance;
+            AreaColours.Apply(services.Settings.ColourCoding);
+            services.Settings.ColoursChanged += () => AreaColours.Apply(services.Settings.ColourCoding);
             FollowMenu(main);
             WireScreenshots(main, services);
             WireRecording(main, services);
@@ -82,11 +85,11 @@ public partial class MainWindow : Window
             WireTools(services);
             WireCompose(services);
             WireColourPicker(services);
-            WireRuler(services);
             WireScreenText(services);
             WireShortcuts(services);
             WirePictures(services);
             WireChat(services, main);
+            WireTour(services, main);
         }
     }
 
@@ -236,75 +239,6 @@ public partial class MainWindow : Window
         FullHost.PageTransition = FadeRise.For(motion);
     }
 
-    // Group headings in the sidebar can't be picked or reached with the arrow keys; a click folds the group.
-    private void PrepareNavItem(object? sender, ContainerPreparedEventArgs e)
-    {
-        if (e.Container is not ListBoxItem item || DataContext is not MainViewModel main)
-            return;
-        var entry = (sender as ListBox)?.Items[e.Index];
-        var heading = entry is NavGroup or NavHeading;
-        item.Classes.Set("heading", heading);
-        item.Classes.Set("gap", entry is NavGroup { CanFold: false } or NavHeading { IsGap: true });
-        item.Classes.Set("back", entry is SidebarBack);
-        item.Focusable = !heading;
-    }
-
-    // A heading folds its group. A page with Ctrl held, or with the middle button, opens in a new tab.
-    private void NavPressed(object? sender, PointerPressedEventArgs e)
-    {
-        var point = e.GetCurrentPoint(this).Properties;
-        var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext;
-        if (item is Module module && DataContext is MainViewModel main
-            && (point.IsMiddleButtonPressed || (point.IsLeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control))))
-        {
-            main.OpenInNewTab(module);
-            e.Handled = true;
-            return;
-        }
-    }
-
-    // Every entry can be dragged to a new place; a click (a press without a drag) picks it, or folds a group.
-    // In Planner's sidebar, Home and Projects stay where they are; the pages under Plan and the projects move.
-    private void DragNav(ListBox list, bool planner)
-    {
-        bool Fixed(object item) => planner && item is Module { Key: Page.Home or Page.Projects };
-        DragReorder.Attach(list, new DragRules
-        {
-            CanDrag = item => DataContext is MainViewModel main && !Fixed(item) && (main.Sidebar.CanDrag(item) || item is ProjectLink { Kind: ProjectLinkKind.Project }),
-            CanDrop = (item, target, below) => DataContext is MainViewModel main && !Fixed(target)
-                && (item is ProjectLink ? main.CanMoveProject(item, target, below) : main.Sidebar.CanMoveTo(item, target, below)),
-            Drop = (item, target, below) =>
-            {
-                if (DataContext is not MainViewModel main)
-                    return;
-                if (item is ProjectLink)
-                    main.MoveProject(item, target, below);
-                else
-                    main.Sidebar.MoveTo(item, target, below);
-            },
-            Label = item => item switch
-            {
-                Module m => m.Title,
-                ProjectLink l => l.Title,
-                NavGroup g => g.Title,
-                ToolLink t => t.Title,
-                SectionLink section => section.Title,
-                _ => "",
-            },
-            Click = item =>
-            {
-                if (item is NavGroup group)
-                    group.Toggle();
-                // The entry already picked, clicked again (Planner after its back arrow, Projects while a project is
-                // open): the list sees no change, so it's picked again here.
-                else if (Equals(list.SelectedItem, item) && DataContext is MainViewModel main)
-                    main.SelectedNav = item;
-                else
-                    list.SelectedItem = item;
-            },
-        });
-    }
-
     // Picking a tab shows it. While a tab's page is being swapped the strip briefly has nothing picked; that is ignored.
     private void TabPicked(object? sender, SelectionChangedEventArgs e)
     {
@@ -377,19 +311,20 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        // Shortcuts that writing uses as well: bold and a link come first. The window's key bindings take a key
-        // before the page sees it, so these two are taken here instead, only once nothing on the page wanted them.
+        // A shortcut that writing uses as well: a link comes first. The window's key bindings take a key before the
+        // page sees it, so this one is taken here instead, only once nothing on the page wanted it.
         if (!e.Handled && e.KeyModifiers == KeyModifiers.Control && DataContext is MainViewModel keys)
         {
-            if (e.Key == Key.B)
-            {
-                keys.Sidebar.ToggleCommand.Execute(null);
-                e.Handled = true;
-                return;
-            }
             if (e.Key == Key.K)
             {
                 keys.Search.ShowCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            // Ctrl+Z that no box or page took (a box undoes its own typing; Files and Mark-up their own changes):
+            // the newest change made anywhere, as the note offered.
+            if (e.Key == Key.Z && FocusManager?.GetFocusedElement() is not TextBox && keys.UndoLast())
+            {
                 e.Handled = true;
                 return;
             }
@@ -418,15 +353,6 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
-    }
-
-    // The bell's list is opening: read the kept notes, and nothing in it counts as new any more.
-    // The list itself is made the first time it is opened, so it costs nothing as the app starts.
-    private void NotificationsOpened(object? sender, EventArgs e)
-    {
-        if (sender is Flyout { Content: null } flyout)
-            flyout.Content = new NotificationsList { DataContext = DataContext };
-        (DataContext as MainViewModel)?.NotificationsSeen();
     }
 
     private void ShowNote(string title, string text, Action? onClick)
@@ -484,30 +410,4 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool FlashWindowEx(ref FlashInfo info);
-
-    private FlyoutBase? groupList;
-
-    // A group's icon on the folded sidebar: its pages open in a list beside it. Only one list is open at a time.
-    private void ShowGroupList(object? sender, Avalonia.Input.PointerEventArgs e) => ShowGroupList(sender);
-
-    private void ShowGroupList(object? sender, Avalonia.Input.TappedEventArgs e) => ShowGroupList(sender);
-
-    private void ShowGroupList(object? sender)
-    {
-        if (sender is not Control icon || FlyoutBase.GetAttachedFlyout(icon) is not { } list || list.IsOpen)
-            return;
-        if (groupList != list)
-            groupList?.Hide();
-        groupList = list;
-        list.ShowAt(icon);
-    }
-
-    // A page, tool or link picked in a group's list opens as if picked in the sidebar.
-    private void OpenGroupEntry(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is not Control { DataContext: GroupEntry entry } || DataContext is not MainViewModel main)
-            return;
-        groupList?.Hide();
-        main.SelectedNav = entry.Target;
-    }
 }

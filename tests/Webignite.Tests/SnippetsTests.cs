@@ -75,7 +75,7 @@ public class SnippetsTests
         var shots = new ScreenshotSettings();
         var (keys, _) = Hotkey.Parse(shots.SnippetShortcut);
         Assert.Equal("Ctrl+Alt+T", shots.SnippetShortcut);
-        Assert.Equal(GlobalShortcut.Snippets, GlobalShortcuts.TakenBy(keys!, shots, "Ctrl+Alt+N", GlobalShortcut.Ruler));
+        Assert.Equal(GlobalShortcut.Snippets, GlobalShortcuts.TakenBy(keys!, shots, "Ctrl+Alt+N", GlobalShortcut.ColourPicker));
         Assert.Null(GlobalShortcuts.TakenBy(keys!, shots, "Ctrl+Alt+N", GlobalShortcut.Snippets));
     }
 }

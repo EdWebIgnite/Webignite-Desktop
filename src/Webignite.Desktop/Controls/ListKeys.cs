@@ -7,7 +7,7 @@ using Avalonia.VisualTree;
 namespace Webignite.Desktop.Controls;
 
 /// <summary>
-/// Arrow keys on a list of rows: Down and Up move between the rows (Button.row) inside the element this is set
+/// Arrow keys on a list of rows: Down and Up move between the rows (Button.row, or a table's Button.trow) inside the element this is set
 /// on, Enter opens the row, as a button does. From the search box above the list, Down goes to the first row.
 /// Set <c>c:ListKeys.IsEnabled="True"</c> on the panel that holds the search box and the list.
 /// </summary>
@@ -38,11 +38,11 @@ public static class ListKeys
         // Only from a row or a one-line box such as the search. Everything else (a dropdown, a date, a box of
         // several lines, a menu) keeps its own Up and Down.
         var fromBox = focused is TextBox { AcceptsReturn: false };
-        var fromRow = focused is not null && focused.GetSelfAndVisualAncestors().OfType<Button>().Any(b => b.Classes.Contains("row"));
+        var fromRow = focused is not null && focused.GetSelfAndVisualAncestors().OfType<Button>().Any(IsRow);
         if (!fromBox && !fromRow)
             return;
         var rows = root.GetVisualDescendants().OfType<Button>()
-            .Where(b => b.Classes.Contains("row") && b.IsEffectivelyVisible && b.IsEffectivelyEnabled)
+            .Where(b => IsRow(b) && b.IsEffectivelyVisible && b.IsEffectivelyEnabled)
             .ToList();
         if (rows.Count == 0)
             return;
@@ -56,4 +56,6 @@ public static class ListKeys
         rows[next].BringIntoView();
         e.Handled = true;
     }
+
+    private static bool IsRow(Button button) => button.Classes.Contains("row") || button.Classes.Contains("trow");
 }

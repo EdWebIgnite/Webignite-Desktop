@@ -579,7 +579,10 @@ public sealed class AssistantBusiness
         "hosting" => RenewalKind.Hosting,
         "ssl" or "certificate" => RenewalKind.Ssl,
         "other" => RenewalKind.Other,
-        _ => throw new ArgumentException("kind is domain, hosting, ssl or other."),
+        var word when RenewalRules.PlannerKinds.Where(k => RenewalRules.KindLabel(k).Equals(word, StringComparison.OrdinalIgnoreCase)
+            || k.ToString().Equals(word.Replace(" ", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase))
+            .Select(k => (RenewalKind?)k).FirstOrDefault() is { } kind => kind,
+        _ => throw new ArgumentException("kind is domain, hosting, ssl, mot, car insurance, home insurance, travel insurance, passport, driving licence, tv licence, contract, membership, subscription, warranty or other."),
     };
 
     // Finding things

@@ -4,130 +4,88 @@
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.RenewalsView"
              x:DataType="vm:RenewalsViewModel">
-  <UserControl.Resources>
-    <DataTemplate x:Key="RenewalRow" x:DataType="vm:RenewalRowViewModel">
-      <Border Classes="taskrow" Padding="20,12,12,12">
-        <Border.ContextMenu>
-          <ContextMenu>
-            <MenuItem Header="Renewed" Command="{Binding RenewedCommand}" IsVisible="{Binding !IsFine}" />
-            <MenuItem Header="Change" Command="{Binding ChangeCommand}" />
-            <Separator />
-            <MenuItem Header="Remove" Command="{Binding AskRemoveCommand}" />
-          </ContextMenu>
-        </Border.ContextMenu>
-        <Grid ColumnDefinitions="*,210,230">
-          <StackPanel Grid.Column="0" Spacing="2">
-            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" />
-          </StackPanel>
-          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-            <TextBlock Text="{Binding When}" Classes.short="{Binding IsOverdue}" />
-            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Amounts}" />
-          </StackPanel>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
-            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding !ConfirmingRemove}">
-              <Button Classes="quiet" Content="Renewed" Command="{Binding RenewedCommand}" IsVisible="{Binding !IsFine}"
-                      ToolTip.Tip="Moves it to the next date and adds the cost to expenses." />
-              <Button Classes="link" Content="Change" Command="{Binding ChangeCommand}" />
-              <Button Classes="link" Content="Remove" Command="{Binding AskRemoveCommand}" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding ConfirmingRemove}">
-              <Button Classes="quiet" Content="Remove it" Command="{Binding RemoveCommand}" />
-              <Button Classes="link" Content="Keep" Command="{Binding CancelRemoveCommand}" />
-            </StackPanel>
-          </StackPanel>
-        </Grid>
-      </Border>
+  <UserControl.DataTemplates>
+    <!-- One renewal: whose and what, when and how soon, the details, then its buttons. -->
+    <DataTemplate DataType="vm:RenewalRow">
+      <DockPanel Margin="0,5" Background="Transparent" ContextRequested="RowMenu">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
+          <Button Classes="quiet" Content="{Binding RenewedLabel}" Command="{Binding RenewedCommand}" ToolTip.Tip="Renewed: on to its next date, with Undo" />
+          <Button Classes="quiet" Content="Make a task" Command="{Binding MakeTaskCommand}" ToolTip.Tip="A to-do to sort it, due a week before" />
+          <Button Classes="quiet" Content="Put in diary" Command="{Binding PutInDiaryCommand}" ToolTip.Tip="An all-day entry on the day, in their diary" />
+          <Button Classes="link" Padding="6,2" Click="AddFile" ToolTip.Tip="Keep a file with it: the policy or the certificate">
+            <c:Icon Data="{StaticResource Icon.Paperclip}" Size="12" />
+          </Button>
+          <Button Classes="link" Padding="6,2" Command="{Binding EditCommand}" ToolTip.Tip="Change it">
+            <c:Icon Data="{StaticResource Icon.Rename}" Size="12" />
+          </Button>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Left" Width="150" Spacing="1" VerticalAlignment="Top">
+          <TextBlock Text="{Binding When}" />
+          <TextBlock FontSize="{DynamicResource Text12}" Classes="muted" Classes.problem="{Binding Late}" Text="{Binding DueWords}" />
+        </StackPanel>
+        <StackPanel Spacing="1">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Notes}" TextWrapping="Wrap" IsVisible="{Binding HasNotes}" />
+          <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Button Classes="link" Padding="0" FontSize="{DynamicResource Text12}" Content="{Binding}"
+                        Command="{Binding $parent[ItemsControl].((vm:RenewalRow)DataContext).OpenFileCommand}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </DockPanel>
     </DataTemplate>
-  </UserControl.Resources>
+  </UserControl.DataTemplates>
 
   <StackPanel Spacing="18">
-    <DockPanel>
-      <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding NewCommand}" VerticalAlignment="Center" ToolTip.Tip="Add a domain or hosting (Ctrl+N)">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:Icon Data="{StaticResource Icon.Plus}" Size="16" VerticalAlignment="Center" />
-            <TextBlock Text="Add domain or hosting" />
-          </StackPanel>
-        </Button>
-      <!-- Shown inside Recurring, under its Domains and hosting tab, which has the heading. -->
-      <Panel />
-    </DockPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="Renewals" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="What expires or renews for Sam, Alex, the family and the companies: MOT, insurance, passports, licences, contracts, memberships, subscriptions and warranties. Reminders come 30 and 7 days before (a passport six months before, as many countries want six months left), on Overview and in the sweep." />
+    </StackPanel>
+    <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-    <Border Classes="ready" IsVisible="{Binding HasMessage}">
-      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-    </Border>
-
-    <Border Classes="card" IsVisible="{Binding ShowForm}">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="h2" Text="{Binding FormTitle}" />
-        <Grid ColumnDefinitions="2*,12,*,12,2*,12,*">
-          <StackPanel Grid.Column="0">
-            <TextBlock Classes="label" Text="Domain or name" />
-            <TextBox Text="{Binding FormName}" PlaceholderText="e.g. karoocoffee.co.za" />
-          </StackPanel>
-          <StackPanel Grid.Column="2">
-            <TextBlock Classes="label" Text="Type" />
-            <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding FormKind}" HorizontalAlignment="Stretch" />
-          </StackPanel>
-          <StackPanel Grid.Column="4">
-            <TextBlock Classes="label" Text="Client" />
-            <AutoCompleteBox Text="{Binding FormClient}" ItemsSource="{Binding ClientNames}" FilterMode="ContainsOrdinal" PlaceholderText="Empty if it's Webignite's own" />
-          </StackPanel>
-          <StackPanel Grid.Column="6">
-            <TextBlock Classes="label" Text="Renewed with" />
-            <TextBox Text="{Binding FormProvider}" PlaceholderText="e.g. xneelo" />
-          </StackPanel>
-        </Grid>
-        <Grid ColumnDefinitions="*,12,*,12,*,12,*,12,*">
-          <StackPanel Grid.Column="0">
-            <TextBlock Classes="label" Text="Next renewal" />
-            <c:DateBox SelectedDate="{Binding FormDate}" HorizontalAlignment="Stretch" />
-          </StackPanel>
-          <StackPanel Grid.Column="2">
-            <TextBlock Classes="label" Text="Renews" />
-            <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding FormPeriod}" HorizontalAlignment="Stretch" />
-          </StackPanel>
-          <StackPanel Grid.Column="4">
-            <TextBlock Classes="label" Text="It costs us" />
-            <TextBox Text="{Binding FormCost}" PlaceholderText="Optional" />
-          </StackPanel>
-          <StackPanel Grid.Column="6">
-            <TextBlock Classes="label" Text="Charge the client" />
-            <TextBox Text="{Binding FormPrice}" PlaceholderText="Optional" />
-          </StackPanel>
-          <StackPanel Grid.Column="8">
-            <TextBlock Classes="label" Text="Remind days before" />
-            <TextBox Text="{Binding FormRemind}" />
-          </StackPanel>
-        </Grid>
-        <StackPanel>
-          <TextBlock Classes="label" Text="Notes" />
-          <TextBox Text="{Binding FormNotes}" PlaceholderText="Sign-in hints (no passwords), DNS details, anything to remember" />
-        </StackPanel>
-        <TextBlock Classes="label problem" Text="{Binding FormMessage}" IsVisible="{Binding HasFormMessage}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="primary" Content="Save" Command="{Binding SaveFormCommand}" />
-          <Button Classes="quiet" Content="Cancel" Command="{Binding CancelFormCommand}" />
-        </StackPanel>
+    <Border Classes="card" IsVisible="{Binding HasDue}" BorderBrush="{DynamicResource AttentionLine}" Background="{DynamicResource AttentionSoft}">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="h2" Text="Coming up" />
+        <ItemsControl ItemsSource="{Binding Due}" />
       </StackPanel>
     </Border>
 
-    <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Domains}" Title="No domains or hosting yet"
-                  Text="Add your clients' domains and hosting, and Webignite's own. You get a to-do before each one renews."
-                  ActionText="Add domain or hosting" Command="{Binding NewCommand}" />
+    <Border Classes="card">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="h2" Text="Later" />
+        <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Renewals}" Title="Nothing further off"
+                      Text="Add the car's MOT, the insurance, passports and the rest below, and each is reminded before its date." />
+        <ItemsControl ItemsSource="{Binding All}" />
+      </StackPanel>
+    </Border>
 
-    <StackPanel Spacing="8" IsVisible="{Binding HasSoon}">
-      <TextBlock Classes="section" Text="Renew soon" />
-      <Border Classes="card" Padding="0">
-        <ItemsControl ItemsSource="{Binding Soon}" ItemTemplate="{StaticResource RenewalRow}" />
-      </Border>
-    </StackPanel>
-
-    <StackPanel Spacing="8" IsVisible="{Binding HasLater}">
-      <TextBlock Classes="section" Text="Later" />
-      <Border Classes="card" Padding="0">
-        <ItemsControl ItemsSource="{Binding Later}" ItemTemplate="{StaticResource RenewalRow}" />
-      </Border>
-    </StackPanel>
+    <Border Classes="card" c:FormKeys.Enter="{Binding SaveCommand}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="{Binding FormTitle}" />
+        <Grid ColumnDefinitions="*,8,*,8,*,8,*" RowDefinitions="Auto,8,Auto,8,Auto">
+          <ComboBox ItemsSource="{x:Static vm:RenewalsViewModel.Kinds}" SelectedItem="{Binding Kind}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+          <TextBox Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Name}" PlaceholderText="What, e.g. Car insurance (the Volvo)" />
+          <ComboBox Grid.Column="6" ItemsSource="{Binding ForChoices}" SelectedItem="{Binding For}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" ToolTip.Tip="Who or which company it is for" />
+          <c:DateBox Grid.Row="2" SelectedDate="{Binding Date}" PlaceholderText="Renews or expires on" HorizontalAlignment="Stretch" />
+          <ComboBox Grid.Row="2" Grid.Column="2" ItemsSource="{x:Static vm:RenewalsViewModel.Repeats}" SelectedItem="{Binding Repeat}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+          <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding Cost}" PlaceholderText="Cost, e.g. 420" />
+          <TextBox Grid.Row="2" Grid.Column="6" Text="{Binding Provider}" PlaceholderText="With, e.g. Direct Line" />
+          <DockPanel Grid.Row="4">
+            <TextBlock DockPanel.Dock="Left" Classes="muted" FontSize="{DynamicResource Text12}" Text="Remind, days before" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox Text="{Binding RemindDays}" PlaceholderText="e.g. 30, 7" ToolTip.Tip="Each a reminder of its own, in days before" />
+          </DockPanel>
+          <TextBox Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="5" Text="{Binding Notes}" PlaceholderText="Notes, e.g. policy number is on the PDF" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" />
+          <Button Classes="quiet" Content="Cancel" Command="{Binding ClearCommand}" IsVisible="{Binding IsEditing}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>

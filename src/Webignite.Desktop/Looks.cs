@@ -16,7 +16,9 @@ public enum LookStyle
     Airy,
 }
 
-/// <summary>The sidebar in the palette's own dark colours, or in the page's light ones.</summary>
+/// <summary>
+/// The side tray's tone, from when there was one. Nothing uses it now; it stays so a saved look still reads.
+/// </summary>
 public enum SidebarTone
 {
     Dark,
@@ -39,11 +41,12 @@ public static class Looks
 
     private static readonly string[] SwappedKeys = ["Nav", "NavHover", "NavSelected", "NavText", "NavMuted"];
 
-    // The small text sizes of Styles/Sizes.axaml, by name, and what Airy makes them: a size up, as small grey
-    // text is what tires the eyes.
+    // The text sizes of Styles/Sizes.axaml, by name, and what Airy makes them: a size up, as small grey text is what
+    // tires the eyes, and the larger ones a size up with them so headings and figures keep their place above it.
     private static readonly (string Key, double Airy)[] Sizes =
     [
         ("Text10", 11), ("Text10x5", 11.5), ("Text11", 12), ("Text11x5", 12.5), ("Text12", 13), ("Text12x5", 13.5), ("Text13", 14),
+        ("Text14", 15), ("Text15", 16), ("Text16", 17), ("Text17", 18), ("Text18", 19), ("Text20", 21), ("Text22", 23), ("Text24", 25), ("Text30", 31), ("Text44", 45),
     ];
 
     // Pages that asked for their part of the style, and the windows that are open, held weakly so each is still
@@ -55,7 +58,7 @@ public static class Looks
 
     public static LookStyle Style { get; private set; }
 
-    /// <summary>Call after <see cref="Palettes.Apply"/>: the sidebar's tone is worked out from the palette in use.</summary>
+    /// <summary>Call after <see cref="Palettes.Apply"/>: the dock's colours are worked out from the palette in use.</summary>
     public static void Apply(AppearanceSettings settings)
     {
         if (Application.Current is not { } app)
@@ -83,6 +86,19 @@ public static class Looks
         const string file = "/Styles/DockPop.axaml";
         if (!content.Styles.OfType<StyleInclude>().Any(s => s.Source?.OriginalString.EndsWith(file, StringComparison.Ordinal) == true))
             content.Styles.Add(new StyleInclude((Uri?)null) { Source = new Uri("avares://Webignite" + file) });
+    }
+
+    /// <summary>
+    /// Gives a table (Controls/Table.cs) the table look (Styles/Tables.axaml), and the style in use's part of it.
+    /// Kept on the table rather than the app: there, every row and heading class was tried on each Button and Border
+    /// in the app, tables or not, and each carried a record of every one of them.
+    /// </summary>
+    public static void Table(StyledElement table)
+    {
+        const string file = "/Styles/Tables.axaml";
+        if (!table.Styles.OfType<StyleInclude>().Any(s => s.Source?.OriginalString.EndsWith(file, StringComparison.Ordinal) == true))
+            table.Styles.Insert(0, new StyleInclude((Uri?)null) { Source = new Uri("avares://Webignite" + file) });
+        Attach(table, "Tables");
     }
 
     /// <summary>A page asks for its part of the style in use, and of any picked while it is open.</summary>
@@ -127,11 +143,11 @@ public static class Looks
 
     private static void ApplyColours(Application app, AppearanceSettings settings)
     {
+        // Colours a light side tray once laid over the palette's own, cleared in case a look from then is still set.
         foreach (var key in SwappedKeys)
             app.Resources.Remove(key);
-        // The dock's own colours, read while the palette's sidebar colours are still its own: a dark dock is the
-        // palette's sidebar colour and stays so beside a light sidebar; a light dock is paper, which is white in
-        // every look, so it stands out on a dark page. Its body is glass: let through a little, so the page under a
+        // The dock's own colours: a dark dock is the palette's dark "Nav" colour; a light dock is paper, which is
+        // white in every look, so it stands out on a dark page. Its body is glass: let through a little, so the page under a
         // floating dock shows faintly.
         var light = settings.DockTone == DockTone.Light;
         var body = Find(light ? "Paper" : "Nav");
@@ -147,15 +163,6 @@ public static class Looks
                 app.Resources[key] = airy;
             else
                 app.Resources.Remove(key);
-        }
-        if (settings.Sidebar == SidebarTone.Light)
-        {
-            // A light sidebar is the white of the cards, beside the page's soft grey.
-            Set("Nav", Find("Surface"));
-            Set("NavHover", Find("TableHead"));
-            Set("NavSelected", Find("Line"));
-            Set("NavText", Find("Ink"));
-            Set("NavMuted", Find("Muted"));
         }
 
         IBrush? Find(string key) => app.TryGetResource(key, app.ActualThemeVariant, out var found) ? found as IBrush : null;

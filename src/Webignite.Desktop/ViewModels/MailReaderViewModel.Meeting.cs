@@ -38,6 +38,9 @@ public partial class MailReaderViewModel
 
     private string bodyText = "";
 
+    /// <summary>The open mail's words as plain text, for reading a booking or a date out of it.</summary>
+    internal string BodyText => bodyText;
+
     private static string When(DateOnly day, TimeOnly? time) =>
         day.ToString("dddd, d MMMM", CultureInfo.CurrentCulture) + (time is { } t ? " at " + t.ToString("HH:mm", CultureInfo.InvariantCulture) : "");
 
@@ -113,6 +116,7 @@ public partial class MailReaderViewModel
             End = end,
             Location = meeting.Location,
             JoinLink = link,
+            TimeZone = meeting.TimeZone,
             MailId = MeetingKey,
             Customer = ClientMail.For(services.Clients.List(), Summary.From?.Address)?.Name,
         });

@@ -17,14 +17,14 @@ public sealed class MarkupCanvas : Control
     public static readonly StyledProperty<Bitmap?> ImageProperty = AvaloniaProperty.Register<MarkupCanvas, Bitmap?>(nameof(Image));
     public static readonly StyledProperty<IReadOnlyList<Mark>> MarksProperty = AvaloniaProperty.Register<MarkupCanvas, IReadOnlyList<Mark>>(nameof(Marks), []);
     public static readonly StyledProperty<MarkKind> ToolProperty = AvaloniaProperty.Register<MarkupCanvas, MarkKind>(nameof(Tool), MarkKind.Pin);
-    public static readonly StyledProperty<MarkColour> PenProperty = AvaloniaProperty.Register<MarkupCanvas, MarkColour>(nameof(Pen), MarkColour.Red);
+    public static readonly StyledProperty<Rgb> PenProperty = AvaloniaProperty.Register<MarkupCanvas, Rgb>(nameof(Pen), MarkColour.Red);
 
     static MarkupCanvas() => AffectsRender<MarkupCanvas>(ImageProperty, MarksProperty);
 
     public Bitmap? Image { get => GetValue(ImageProperty); set => SetValue(ImageProperty, value); }
     public IReadOnlyList<Mark> Marks { get => GetValue(MarksProperty); set => SetValue(MarksProperty, value); }
     public MarkKind Tool { get => GetValue(ToolProperty); set => SetValue(ToolProperty, value); }
-    public MarkColour Pen { get => GetValue(PenProperty); set => SetValue(PenProperty, value); }
+    public Rgb Pen { get => GetValue(PenProperty); set => SetValue(PenProperty, value); }
 
     /// <summary>Called with each finished mark; the owner decides whether to keep it.</summary>
     public Action<Mark>? MarkDrawn { get; set; }
@@ -54,7 +54,8 @@ public sealed class MarkupCanvas : Control
         var w = image.PixelSize.Width;
         var h = image.PixelSize.Height;
         var scale = Math.Min(1, Math.Min(Bounds.Width / w, Bounds.Height / h));
-        return (scale, new Point((Bounds.Width - w * scale) / 2, (Bounds.Height - h * scale) / 2));
+        // Centred across, but from the top: in the middle of a tall box it left a band of nothing above the picture.
+        return (scale, new Point((Bounds.Width - w * scale) / 2, 0));
     }
 
     private MarkPoint ToImage(Point p)
@@ -142,7 +143,7 @@ public sealed class MarkupCanvas : Control
                     context.DrawEllipse(new SolidColorBrush(colour), new Pen(new SolidColorBrush(Colour("MarkOutline")), stroke / 2), centre, radius, radius);
                     var text = new FormattedText(mark.Number.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                         new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Bold), radius * 1.15,
-                        new SolidColorBrush(Colour(mark.Colour == MarkColour.Yellow ? "MarkOnYellow" : "MarkOutline")));
+                        new SolidColorBrush(Colour(MarkColour.WantsDarkText(mark.Colour) ? "MarkOnYellow" : "MarkOutline")));
                     context.DrawText(text, new Point(centre.X - text.Width / 2, centre.Y - text.Height / 2));
                     break;
                 case MarkKind.Arrow when p.Count > 1:
@@ -220,8 +221,8 @@ public sealed class MarkupCanvas : Control
         return bytes;
     });
 
-    public static Color ColourOf(MarkColour colour) =>
-        Colour(colour switch { MarkColour.Yellow => "MarkYellow", MarkColour.Blue => "MarkBlue", _ => "MarkRed" });
+    /// <summary>A mark's colour: the one the person picked.</summary>
+    public static Color ColourOf(Rgb colour) => Color.FromRgb(colour.R, colour.G, colour.B);
 
     // A colour from the palette.
     private static Color Colour(string key) =>

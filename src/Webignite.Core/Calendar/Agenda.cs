@@ -21,6 +21,15 @@ public enum AgendaKind
 /// <summary>One thing on a day: an event, a task, or a date from a quote or invoice.</summary>
 public sealed record AgendaItem(DateOnly Date, AgendaKind Kind, string Title, TimeOnly? Time, string SourceId, bool Done = false)
 {
+    /// <summary>When an event ends, for the week's hours; null for anything without an end.</summary>
+    public TimeOnly? End { get; init; }
+
+    /// <summary>For an entry: the diary it is in (<see cref="DiaryCalendar.Key"/>), for colouring its chip.</summary>
+    public string? Calendar { get; init; }
+
+    /// <summary>For an entry: the kind guessed from it before its diary is known (<see cref="Layout.EventKinds.Guess"/>).</summary>
+    public Layout.EventKind EventKind { get; init; }
+
     /// <summary>Timed items first in time order, then all-day items.</summary>
     public (int, TimeOnly, AgendaKind) SortKey => (Time is null ? 1 : 0, Time ?? TimeOnly.MinValue, Kind);
 }
@@ -36,7 +45,7 @@ public static class Agenda
         bool InRange(DateOnly date) => date >= from && date <= to;
 
         foreach (var e in events.Where(e => InRange(e.Date)))
-            items.Add(new AgendaItem(e.Date, AgendaKind.Event, e.Title, e.Start, e.Id));
+            items.Add(new AgendaItem(e.Date, AgendaKind.Event, e.Title, e.Start, e.Id) { End = e.End, Calendar = e.Calendar, EventKind = Layout.EventKinds.Guess(e) });
 
         foreach (var t in tasks.Where(t => t.Due is { } due && InRange(due)))
             items.Add(new AgendaItem(t.Due!.Value, AgendaKind.Task, t.Title, null, t.Id, t.Done));
@@ -49,7 +58,7 @@ public static class Agenda
             var customer = string.IsNullOrWhiteSpace(doc.Customer.Name) ? "" : $" ({doc.Customer.Name})";
             items.Add(doc.Kind == DocumentKind.Quote
                 ? new AgendaItem(doc.DueOrExpiryDate!.Value, AgendaKind.QuoteExpires, $"{name} expires{customer}", null, d.Id)
-                : new AgendaItem(doc.DueOrExpiryDate!.Value, AgendaKind.InvoiceDue, $"{name} due{customer}, {Money.Rand(Receivables.Outstanding(d) is > 0 and var left ? left : doc.Total ?? 0)}", null, d.Id));
+                : new AgendaItem(doc.DueOrExpiryDate!.Value, AgendaKind.InvoiceDue, $"{name} due{customer}, {Money.Show(Receivables.Outstanding(d) is > 0 and var left ? left : doc.Total ?? 0)}", null, d.Id));
         }
 
         return items.OrderBy(i => i.Date).ThenBy(i => i.SortKey).ToList();

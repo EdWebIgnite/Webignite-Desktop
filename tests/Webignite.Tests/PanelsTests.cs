@@ -111,4 +111,14 @@ public sealed class PanelsTests
         // No room at all: each at its narrowest.
         Assert.Equal([Panels.MinWidth, Panels.MinWidth], Panels.Fit(wanted, 400));
     }
+
+    [Fact]
+    public void The_divider_handle_folds_the_side_pane_never_the_main_one()
+    {
+        // My day: the task pane folds back to the right, the project list to the left.
+        Assert.Equal("task", Panels.HandleFor("project", "task", "project"));
+        Assert.Equal("list", Panels.HandleFor("list", "project", "project"));
+        // No main pane named: the pane on the left, as before.
+        Assert.Equal("messages", Panels.HandleFor("messages", "reader", null));
+    }
 }

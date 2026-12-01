@@ -76,7 +76,7 @@ public sealed class PaymentTests
         Assert.Equal(400m, payment!.Amount);
         Assert.True(payment.PaidInFull);
         Assert.Equal("Karoo Coffee Roasters paid INV-1", payment.Title);
-        Assert.Equal("R 400.00 came in. Nothing more is owed on it.", payment.Text);
+        Assert.Equal("£400.00 came in. Nothing more is owed on it.", payment.Text);
         Assert.NotNull(paid!.Settled);
     }
 
@@ -86,7 +86,7 @@ public sealed class PaymentTests
         var first = Receivables.Apply(Invoice("1", 1000m, -5), new XeroStanding("AUTHORISED", 1000m, 0m, null), Now).Changed!;
         var (_, payment) = Receivables.Apply(first, new XeroStanding("AUTHORISED", 750m, 250m, null), Now.AddHours(1));
         Assert.False(payment!.PaidInFull);
-        Assert.Equal("R 250.00 came in for INV-1. R 750.00 is still owed.", payment.Text);
+        Assert.Equal("£250.00 came in for INV-1. £750.00 is still owed.", payment.Text);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class PaymentTests
         var paid = Receivables.Apply(Invoice("2", 500m, -5), new XeroStanding("PAID", 0m, 500m, Today), Now).Changed!;
 
         var tasks = AutomaticTasks.Suggest([part, paid], new HashSet<string>(), new TaskSettings(), Today, Now);
-        Assert.Equal(["Chase overdue INV-1 for Karoo Coffee Roasters, R 400.00"], tasks.Select(t => t.Title));
+        Assert.Equal(["Chase overdue INV-1 for Karoo Coffee Roasters, £400.00"], tasks.Select(t => t.Title));
         Assert.Equal(["INV-1"], Chasers.Find([part, paid], Today).Select(c => c.Number));
         Assert.Single(Agenda.Build(Today.AddDays(-5), Today.AddDays(-5), [], [], [part, paid]));
     }

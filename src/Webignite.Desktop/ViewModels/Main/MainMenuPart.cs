@@ -5,21 +5,18 @@ using Webignite.Core.Layout;
 
 namespace Webignite.Desktop.ViewModels;
 
-// The other way to reach pages besides the sidebar (Settings, Look and feel, Menu): a dock of the pages used most
-// along the bottom, with the rest behind More, which opens the whole menu over the page. The menu lists what the
-// sidebar lists, in the person's own order, and picks through SelectedNav as the sidebar does, so a page, a tool, a
-// project or one of My pages opens the same way from either.
+// The way round the app besides the tabs and their ribbon: a dock of the pages used most along the bottom (Settings,
+// Look and feel, Menu), and More, which opens the whole menu over the page. The menu lists the ribbon's tabs in their
+// order, each with its pages and tools under the tab's name, and picks through SelectedNav, so a page, a tool, a
+// project or one of My pages opens the same way from any of them.
 public sealed partial class MainMenuPart(AppServices services, MainViewModel main) : ViewModelBase
 {
-    /// <summary>Planner as a group for the dock. It has no heading in the sidebar, so it is made here.</summary>
-    private static readonly NavGroup PlannerGroup = new("planner", "PLANNER") { Icon = "Home" };
-
     public MenuKind Menu => services.Settings.Appearance.Menu;
-    public bool IsSidebarMenu => Menu == MenuKind.Sidebar;
-    public bool IsDockMenu => Menu == MenuKind.Dock;
+    /// <summary>The dock is along the bottom: it is off unless the person chose it in Settings.</summary>
+    public bool IsDockMenu => Menu == MenuKind.Dock && MenuPlacesRules.ShowsDock(services.Settings.Appearance.Places);
 
-    /// <summary>Without the sidebar, a bar along the top holds what the sidebar's top and foot held: search, chat, the timer.</summary>
-    public bool HasMenuBar => !IsSidebarMenu;
+    /// <summary>The tabs across the top are showing: hidden only when the person chose the dock alone.</summary>
+    public bool HasTopTabs => !IsDockMenu || MenuPlacesRules.ShowsTabs(services.Settings.Appearance.Places);
 
     /// <summary>The whole menu is open over the page.</summary>
     [ObservableProperty] public partial bool IsMenuOpen { get; set; }
@@ -43,7 +40,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         if (lastKind is { } was && was != Menu)
             IsMenuOpen = false;
         lastKind = Menu;
-        foreach (var name in new[] { nameof(Menu), nameof(IsSidebarMenu), nameof(IsDockMenu), nameof(HasMenuBar) })
+        foreach (var name in new[] { nameof(Menu), nameof(IsDockMenu), nameof(HasTopTabs) })
             OnPropertyChanged(name);
         FillDock();
         main.DockBarPart.FillBar();
@@ -52,8 +49,6 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
     [RelayCommand]
     private void ToggleMenu()
     {
-        if (IsSidebarMenu)
-            return;
         if (!IsMenuOpen)
             FillMenu();
         IsMenuOpen = !IsMenuOpen;
@@ -94,15 +89,12 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         IsMenuOpen = true;
     }
 
-    /// <summary>Done: back to the menu as it is used, or closed when it was only opened to edit (from the sidebar).</summary>
+    /// <summary>Done: back to the menu as it is used.</summary>
     [RelayCommand]
     private void DoneEditingMenu()
     {
         IsMenuEditing = false;
-        if (IsSidebarMenu)
-            IsMenuOpen = false;
-        else
-            FillMenu();
+        FillMenu();
     }
 
     [RelayCommand]
@@ -193,7 +185,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         var changed = change(now, key);
         // Planner as a group takes the place of Planner's own button, which only opened its Home: one Planner, not two.
         var home = Page.Home.ToString();
-        if (key == DockKeys.Group(PlannerGroup.Key) && !now.Contains(key) && now.Contains(home))
+        if (key == DockKeys.Group(MainViewModel.PlannerKey) && !now.Contains(key) && now.Contains(home))
             changed = [.. now.Select(k => k == home ? key : k)];
         services.Settings.Appearance = services.Settings.Appearance with { Dock = changed };
         FillDock();
@@ -208,7 +200,6 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         .. main.Modules.Where(m => !m.IsArea && m.Under is null && !main.Sidebar.IsOff(m)).Select(m => m.Key.ToString()),
         .. main.Sidebar.OnMenus().OfType<ToolLink>().Select(t => DockKeys.Tool(t.Kind.ToString())),
         .. main.Sidebar.OnMenus().OfType<NavGroup>().Where(g => g.CanFold).Select(g => DockKeys.Group(g.Key)),
-        DockKeys.Group(PlannerGroup.Key),
     ]);
 
     /// <summary>Makes the dock's entries; called when the menu kind, what is on the dock or the page on screen changes.</summary>
@@ -231,16 +222,11 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
             }
             else if (DockKeys.AsGroup(key) is { } groupKey)
             {
-                // A whole group: a click opens a short list of what is in it, just above the dock.
-                // Planner isn't a heading in the sidebar: its pages are what the sidebar shows once Planner is opened.
-                var isPlanner = groupKey == PlannerGroup.Key;
-                var group = isPlanner ? PlannerGroup : onMenus.OfType<NavGroup>().First(g => g.Key == groupKey);
-                // Planner's list is Planner's own menu, as its sidebar has it: Home and Inbox, the projects under
-                // Work, then the planning pages under Plan.
-                var inside = isPlanner
-                    ? main.Sidebar.PlannerItems.Select(PlannerEntry).OfType<MenuEntry>().ToList()
-                    : main.Sidebar.Unfolded().SkipWhile(i => !ReferenceEquals(i, group)).Skip(1).TakeWhile(i => i is not NavGroup)
-                        .Select(i => Plain(i, keys)).OfType<MenuEntry>().ToList();
+                // A whole tab: a click opens a short list of what is in it, just above the dock, as its ribbon has it.
+                // Planner's holds its own list: My day and Inbox, the projects under Work, the planning pages under Plan.
+                var group = onMenus.OfType<NavGroup>().First(g => g.Key == groupKey);
+                var inside = InGroup(group, editing: false)
+                    .Select(i => i is NavHeading or Module { InPlanner: true } ? PlannerEntry(i) : Plain(i, keys)).OfType<MenuEntry>().ToList();
                 Dock.Add(new MenuEntry(group, group.Name, group.Icon)
                 {
                     PageKey = key, OnDock = true, CanTakeOff = canTakeOff, Inside = inside, IsCurrent = inside.Any(e => e.IsCurrent),
@@ -250,7 +236,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
             {
                 var module = main.Modules.First(m => m.Key.ToString() == key);
                 // A page with pages of its own under it opens a short list of them above the dock, as a group does:
-                // Planner's button lists Planner's whole menu (its Home first), and a page such as All my pages
+                // Planner's button lists Planner's whole menu (its Home first), and a page such as My pages
                 // lists itself and what the menu shows under it.
                 var under = module.Key == Page.Home
                     ? main.Sidebar.PlannerItems.Select(PlannerEntry).OfType<MenuEntry>().ToList()
@@ -270,7 +256,33 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         }
     }
 
-    // The page itself and the links the menu shows straight under it (the person's own pages under All my pages);
+    /// <summary>
+    /// What a tab's group holds on the menus, in order. Planner's own list (Home, Inbox, Projects with its projects,
+    /// the planning pages) takes the place of the Planner entry and of Planner's pages, so each is listed once.
+    /// </summary>
+    private IEnumerable<object> InGroup(NavGroup group, bool editing)
+    {
+        var planned = false;
+        var items = (editing ? main.Sidebar.OnMenus() : main.Sidebar.Unfolded())
+            .SkipWhile(i => !ReferenceEquals(i, group)).Skip(1).TakeWhile(i => i is not NavGroup);
+        foreach (var item in items)
+        {
+            if (item is SectionLink or Module { InPlanner: true })
+            {
+                if (planned)
+                    continue;
+                planned = true;
+                // Inbox holds what others do on shared projects, so, as on the ribbon, it waits until there is someone to share with.
+                foreach (var entry in main.Sidebar.PlannerItems)
+                    if ((entry is Module module && (module.Key != Page.Inbox || services.MaySync)) || (!editing && entry is SubLink or NavHeading { IsGap: false }))
+                        yield return entry;
+                continue;
+            }
+            yield return item;
+        }
+    }
+
+    // The page itself and the links the menu shows straight under it (the person's own pages under My pages);
     // empty when it has none, and then its button simply opens it.
     private List<MenuEntry> UnderOnMenu(Module module, IReadOnlyList<string> dock)
     {
@@ -325,7 +337,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
             Today = today,
             Documents = services.Documents.List(),
             UnreadMail = main[Page.Mail].Badge,
-            Renewals = services.Store.ListRenewals(),
+            Renewals = [],
             Retainers = services.Store.ListRetainers(),
             Drafted = services.Store.DraftsMade().Keys.ToHashSet(),
             ReceivedThisMonth = Webignite.Core.Finance.Ledger.Sum(services.Store.ListEntries(Webignite.Core.Dates.MonthStart(today), today), Webignite.Core.Finance.EntryKind.Received),
@@ -334,53 +346,27 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         var dock = DockNow();
         MenuColumns.Clear();
         var folded = services.Settings.Appearance.MenuFolded ?? [];
-        var column = Column("Start", "start");
-        // Every group shows, whether it is folded in the sidebar or not: there is nowhere to unfold one here. While
-        // editing, only what can be taken off or moved is listed, so not the links that come and go with a page.
-        foreach (var item in IsMenuEditing ? main.Sidebar.OnMenus() : main.Sidebar.Unfolded())
+        // A column for each of the ribbon's tabs, named as the tab is, holding what its ribbon holds, then Settings.
+        // While editing, only what can be taken off or moved is listed, so not the links that come and go with a page.
+        foreach (var group in main.Sidebar.OnMenus().OfType<NavGroup>())
         {
-            if (item is NavGroup group)
+            // The space above Settings has no name; what follows it is about the app itself.
+            var column = group.CanFold ? Column(group.Name, group.Key) : new MenuColumn(AboutTheApp);
+            // A tab can go on the dock whole, where it opens a short list of what is in it.
+            if (group.CanFold && IsDockMenu && !IsMenuEditing)
             {
-                Keep(column);
-                // The space above Settings has no name; what follows it is about the app itself.
-                column = group.CanFold ? Column(group.Name, group.Key) : new MenuColumn(AboutTheApp);
-                // A named group can go on the dock whole, where it opens a short list of what is in it.
-                if (group.CanFold && IsDockMenu && !IsMenuEditing)
+                var groupKey = DockKeys.Group(group.Key);
+                column.Heading = new MenuEntry(group, group.Name, group.Icon)
                 {
-                    var groupKey = DockKeys.Group(group.Key);
-                    column.Heading = new MenuEntry(group, group.Name, group.Icon)
-                    {
-                        PageKey = groupKey, OnDock = dock.Contains(groupKey),
-                        CanAdd = DockPages.CanAdd(dock, groupKey), CanTakeOff = DockPages.CanRemove(dock, groupKey),
-                    };
-                }
-                continue;
+                    PageKey = groupKey, OnDock = dock.Contains(groupKey),
+                    CanAdd = DockPages.CanAdd(dock, groupKey), CanTakeOff = DockPages.CanRemove(dock, groupKey),
+                };
             }
-            // Planner's own pages have a column of their own, below.
-            if (item is not Module { InPlanner: true } && Entry(item) is { } entry)
-                column.Entries.Add(entry);
+            foreach (var item in InGroup(group, IsMenuEditing))
+                if (item is not NavHeading && Entry(item) is { } entry)
+                    column.Entries.Add(entry);
+            Keep(column);
         }
-        Keep(column);
-        // Planner's own pages and projects, which the sidebar shows in place of the main list.
-        var planner = Column("Planner", PlannerGroup.Key);
-        // Planner can go on the dock whole as well, opening a short list of its pages.
-        if (IsDockMenu && !IsMenuEditing)
-        {
-            var plannerKey = DockKeys.Group(PlannerGroup.Key);
-            planner.Heading = new MenuEntry(PlannerGroup, PlannerGroup.Name, PlannerGroup.Icon)
-            {
-                PageKey = plannerKey, OnDock = dock.Contains(plannerKey),
-                CanAdd = DockPages.CanAdd(dock, plannerKey), CanTakeOff = DockPages.CanRemove(dock, plannerKey),
-            };
-        }
-        foreach (var item in main.Sidebar.PlannerItems)
-            if (item is Module || (item is SubLink && !IsMenuEditing))
-                if (Entry(item) is { } entry)
-                    planner.Entries.Add(entry);
-        Keep(planner);
-        // Settings comes last, after everything the person works in.
-        if (MenuColumns.FirstOrDefault(c => c.Title == AboutTheApp) is { } about)
-            MenuColumns.Move(MenuColumns.IndexOf(about), MenuColumns.Count - 1);
         // What has been taken off, waiting to be put back.
         MenuAvailable.Clear();
         if (IsMenuEditing)

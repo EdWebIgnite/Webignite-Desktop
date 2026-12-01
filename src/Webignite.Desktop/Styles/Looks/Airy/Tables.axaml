@@ -1,0 +1,27 @@
+<!--
+  Airy's tables (Styles/Tables.axaml): a paler, taller heading band and roomier rows. Shape only.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Webignite.Desktop.Controls">
+  <Style Selector="Window.look-airy Border.tablehead">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="MinHeight" Value="46" />
+  </Style>
+  <Style Selector="Window.look-airy c|TableHead">
+    <Setter Property="MinHeight" Value="46" />
+    <Setter Property="Padding" Value="8,0" />
+  </Style>
+  <Style Selector="Window.look-airy c|TableRow">
+    <Setter Property="Padding" Value="8,9" />
+  </Style>
+  <Style Selector="Window.look-airy c|TableRow.lines">
+    <Setter Property="Padding" Value="8,5" />
+  </Style>
+  <Style Selector="Window.look-airy Button.trow">
+    <Setter Property="MinHeight" Value="50" />
+  </Style>
+  <Style Selector="Window.look-airy Border.trow">
+    <Setter Property="MinHeight" Value="50" />
+  </Style>
+</Styles>

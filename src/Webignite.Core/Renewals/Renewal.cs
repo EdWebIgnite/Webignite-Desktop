@@ -12,6 +12,19 @@ public enum RenewalKind
     Hosting,
     Ssl,
     Other,
+
+    // The household and the companies' own: what expires or renews for the people worked for.
+    Mot,
+    CarInsurance,
+    HomeInsurance,
+    TravelInsurance,
+    Passport,
+    DrivingLicence,
+    TvLicence,
+    Contract,
+    Membership,
+    Subscription,
+    Warranty,
 }
 
 /// <summary>A domain, hosting plan, certificate or anything else that has to be renewed on a date.</summary>
@@ -45,6 +58,24 @@ public sealed record Renewal
     public string? Notes { get; init; }
     public DateTimeOffset Created { get; init; }
 
+    /// <summary>Who it is for: a person worked for or the family (<see cref="Projects.Principal"/> id); null with <see cref="CompanyId"/> for a company's.</summary>
+    public string? For { get; init; }
+
+    /// <summary>The company it belongs to, for a company's contract, insurance or subscription.</summary>
+    public string? CompanyId { get; init; }
+
+    /// <summary>
+    /// How many days before to be reminded, each a reminder of its own (30 and 7 unless changed; a passport six
+    /// months). Null for the usual ones for its kind (<see cref="RenewalRules.ReminderDays"/>).
+    /// </summary>
+    public IReadOnlyList<int>? RemindDays { get; init; }
+
+    /// <summary>Files kept with it: the policy PDF, the certificate.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+
+    /// <summary>What made it, when it follows something kept elsewhere: "passport:{profile id}" for a travel profile's passport.</summary>
+    public string? Source { get; init; }
+
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 
@@ -62,8 +93,196 @@ public static class RenewalRules
         RenewalKind.Domain => "Domain",
         RenewalKind.Hosting => "Hosting",
         RenewalKind.Ssl => "SSL certificate",
+        RenewalKind.Mot => "MOT",
+        RenewalKind.CarInsurance => "Car insurance",
+        RenewalKind.HomeInsurance => "Home insurance",
+        RenewalKind.TravelInsurance => "Travel insurance",
+        RenewalKind.Passport => "Passport",
+        RenewalKind.DrivingLicence => "Driving licence",
+        RenewalKind.TvLicence => "TV licence",
+        RenewalKind.Contract => "Contract",
+        RenewalKind.Membership => "Membership",
+        RenewalKind.Subscription => "Subscription",
+        RenewalKind.Warranty => "Warranty",
         _ => "Renewal",
     };
+
+    /// <summary>The kinds the Planner's Renewals page offers, in the order it lists them: the household's and the companies', not the website ones.</summary>
+    public static IReadOnlyList<RenewalKind> PlannerKinds { get; } =
+    [
+        RenewalKind.Mot, RenewalKind.CarInsurance, RenewalKind.HomeInsurance, RenewalKind.TravelInsurance, RenewalKind.Passport,
+        RenewalKind.DrivingLicence, RenewalKind.TvLicence, RenewalKind.Contract, RenewalKind.Membership, RenewalKind.Subscription,
+        RenewalKind.Warranty, RenewalKind.Other,
+    ];
+
+    /// <summary>The website kinds Webignite kept (domains, hosting, certificates), which the Planner's page leaves out.</summary>
+    public static bool IsWebsite(RenewalKind kind) => kind is RenewalKind.Domain or RenewalKind.Hosting or RenewalKind.Ssl;
+
+    /// <summary>
+    /// How many months a kind usually runs before it renews: a year for most, ten years for a passport and a driving
+    /// licence's photocard, a month for a subscription, and 0 (once only) for a warranty or a contract.
+    /// </summary>
+    public static int UsualMonths(RenewalKind kind) => kind switch
+    {
+        RenewalKind.Passport or RenewalKind.DrivingLicence => 120,
+        RenewalKind.Subscription => 1,
+        RenewalKind.Warranty or RenewalKind.Contract => 0,
+        _ => 12,
+    };
+
+    /// <summary>Many countries want six months left on a passport, so a passport is first reminded this many days before.</summary>
+    public const int PassportDays = 183;
+
+    /// <summary>
+    /// The days before when it is reminded, furthest first: as chosen, else six months for a passport, else 30 and 7
+    /// days for the household's kinds; the website kinds keep their one <see cref="Renewal.RemindDaysBefore"/>.
+    /// </summary>
+    public static IReadOnlyList<int> ReminderDays(Renewal renewal) =>
+        [.. (renewal.RemindDays is { Count: > 0 } chosen ? chosen
+            : renewal.Kind == RenewalKind.Passport ? [PassportDays, 30]
+            : IsWebsite(renewal.Kind) ? [renewal.RemindDaysBefore]
+            : [30, 7]).Where(d => d >= 0).Distinct().OrderDescending()];
+
+    /// <summary>"Every year", "Every 10 years", "Every month", "Once".</summary>
+    public static string Repeats(int months) => months switch
+    {
+        <= 0 => "Once",
+        1 => "Every month",
+        12 => "Every year",
+        _ when months % 12 == 0 => $"Every {months / 12} years",
+        _ => $"Every {months} months",
+    };
+
+    /// <summary>The choices for how often it repeats.</summary>
+    public static IReadOnlyList<int> RepeatChoices { get; } = [12, 1, 3, 6, 24, 36, 60, 120, 0];
+
+    /// <summary>A reminder that is due now: the renewal, how many days are left (less than 0 once passed) and the reminder it is.</summary>
+    public sealed record Due(Renewal Renewal, int DaysLeft, int Step)
+    {
+        /// <summary>Stays the same until the next reminder, so each reminder is told once: "renewal:{id}:{date}:{days before}".</summary>
+        public string Key => string.Create(CultureInfo.InvariantCulture, $"renewal:{Renewal.Id}:{Renewal.RenewsOn:yyyy-MM-dd}:{(DaysLeft < 0 ? "late" : Step.ToString(CultureInfo.InvariantCulture))}");
+
+        public bool Late => DaysLeft < 0;
+    }
+
+    /// <summary>
+    /// The household and company renewals with a reminder due today, soonest first: inside the furthest reminder
+    /// window, the reminder being the nearest one already reached (so 30 days, then 7 days, each told once), and those
+    /// gone past their date. Website kinds are left to Webignite's own rules.
+    /// </summary>
+    public static IReadOnlyList<Due> RemindersDue(IEnumerable<Renewal> renewals, DateOnly today)
+    {
+        var due = new List<Due>();
+        foreach (var renewal in renewals.Where(r => !IsWebsite(r.Kind)))
+        {
+            var left = renewal.RenewsOn.DayNumber - today.DayNumber;
+            var reached = ReminderDays(renewal).Where(d => left <= d).ToList();
+            if (reached.Count > 0)
+                due.Add(new Due(renewal, left, reached.Min()));
+            else if (left < 0)
+                due.Add(new Due(renewal, left, 0));
+        }
+        return [.. due.OrderBy(d => d.DaysLeft)];
+    }
+
+    /// <summary>Who or what it is for, as the page and the sweep say it: "Sam's car insurance", "Northfield Homes Ltd: Contract".</summary>
+    public static string Title(Renewal renewal, string? whoName)
+    {
+        var name = renewal.Name.Trim();
+        if (string.IsNullOrEmpty(whoName) || name.StartsWith(whoName, StringComparison.CurrentCultureIgnoreCase))
+            return name;
+        return whoName + "'s " + (name.Length > 0 && !(name.Length > 1 && char.IsUpper(name[1])) ? char.ToLowerInvariant(name[0]) + name[1..] : name);
+    }
+
+    /// <summary>"Renews in 7 days", "Expires today", "Expired 3 days ago", worded for the kind (a passport or warranty expires).</summary>
+    public static string DueWords(Renewal renewal, DateOnly today)
+    {
+        var left = renewal.RenewsOn.DayNumber - today.DayNumber;
+        var verb = Expires(renewal.Kind) ? "Expires" : "Renews";
+        var past = Expires(renewal.Kind) ? "Expired" : "Was due";
+        return left switch
+        {
+            < 0 => $"{past} {Wording.Ago(-left)}",
+            0 => verb + " today",
+            1 => verb + " tomorrow",
+            _ => $"{verb} in {Wording.Days(left)}",
+        };
+    }
+
+    /// <summary>Whether the kind runs out (a passport, a warranty, a licence) rather than renewing by itself.</summary>
+    public static bool Expires(RenewalKind kind) => kind is RenewalKind.Passport or RenewalKind.DrivingLicence or RenewalKind.Warranty or RenewalKind.Contract;
+
+    /// <summary>
+    /// Renewed: on to the next date, a period on from the date it was due (not from today, so a late renewal keeps its
+    /// day). One that happens once stays where it is.
+    /// </summary>
+    public static Renewal Next(Renewal renewal) =>
+        renewal.PeriodMonths > 0 ? renewal with { RenewsOn = renewal.RenewsOn.AddMonths(renewal.PeriodMonths) } : renewal;
+
+    /// <summary>
+    /// A to-do to sort it: due a week before (today when that has passed), for whoever it is for, and kept by a key
+    /// so the same renewal isn't made a task twice for one date.
+    /// </summary>
+    public static TaskItem MakeTask(Renewal renewal, string? whoName, DateOnly today, DateTimeOffset now)
+    {
+        var due = renewal.RenewsOn.AddDays(-7);
+        var title = Title(renewal, whoName);
+        return new TaskItem
+        {
+            Id = TaskItem.NewId(),
+            Title = (Expires(renewal.Kind) ? "Renew " : "Sort the renewal of ") + (title != renewal.Name.Trim() || title.Length < 2 || char.IsUpper(title[1]) ? title : char.ToLowerInvariant(title[0]) + title[1..]),
+            Notes = string.Join(" ", new[]
+            {
+                $"{DueWords(renewal, today)}, on {renewal.RenewsOn.ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture)}.",
+                renewal.Provider is { Length: > 0 } p ? $"With {p.Trim()}." : null,
+                renewal.Notes,
+            }.Where(t => !string.IsNullOrWhiteSpace(t))),
+            Due = due < today ? today : due,
+            For = renewal.For,
+            AutoKey = TaskKey(renewal),
+            Created = now,
+        };
+    }
+
+    /// <summary>An all-day diary entry on the date it renews or expires, in the diary given.</summary>
+    public static Calendar.CalendarEvent ToEvent(Renewal renewal, string? whoName, string? diary) => new()
+    {
+        Id = string.Create(CultureInfo.InvariantCulture, $"ren-{renewal.Id}-{renewal.RenewsOn:yyyyMMdd}"),
+        Title = (Expires(renewal.Kind) ? "Expires: " : "Renews: ") + Title(renewal, whoName),
+        Date = renewal.RenewsOn,
+        Notes = string.Join(", ", new[] { renewal.Provider, renewal.Notes }.Where(t => !string.IsNullOrWhiteSpace(t))) is { Length: > 0 } notes ? notes : null,
+        Calendar = diary,
+    };
+
+    /// <summary>What's wrong before a household or company renewal can be kept; empty when it's fine.</summary>
+    public static IReadOnlyList<string> CheckPlanner(Renewal renewal)
+    {
+        var problems = new List<string>();
+        if (string.IsNullOrWhiteSpace(renewal.Name))
+            problems.Add("Say what it is, like Car insurance.");
+        if (renewal.PeriodMonths is < 0 or > 120)
+            problems.Add("Choose how often it repeats.");
+        if (renewal.Cost < 0)
+            problems.Add("The cost can't be less than nothing.");
+        if (renewal.RemindDays is { } days && days.Any(d => d is < 0 or > 400))
+            problems.Add("Remind between 0 and 400 days before.");
+        return problems;
+    }
+
+    /// <summary>Days before as typed, "30, 7" or "183"; null when one can't be read.</summary>
+    public static IReadOnlyList<int>? ReadDays(string typed)
+    {
+        var days = new List<int>();
+        foreach (var part in typed.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!int.TryParse(part.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var day))
+                return null;
+            days.Add(day);
+        }
+        return [.. days.Distinct().OrderDescending()];
+    }
+
+    public static string ShowDays(IEnumerable<int> days) => string.Join(", ", days.Select(d => d.ToString(CultureInfo.InvariantCulture)));
 
     public static RenewalState State(Renewal renewal, DateOnly today) =>
         renewal.RenewsOn < today ? RenewalState.Overdue

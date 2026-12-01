@@ -3,9 +3,10 @@
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.RetainersView"
-             x:DataType="vm:RetainersViewModel">
+             x:DataType="vm:RetainersViewModel"
+             ClipToBounds="False">
   <Panel>
-    <ContentControl Content="{Binding Editor}" IsVisible="{Binding !IsListing}" c:Entrance.OnContent="True" />
+    <ContentControl Content="{Binding Editor}" IsVisible="{Binding !IsListing}" ClipToBounds="False" c:Entrance.OnContent="True" />
 
     <StackPanel Spacing="18" IsVisible="{Binding IsListing}">
       <DockPanel>
@@ -21,17 +22,8 @@
         <StackPanel Spacing="4">
           <TextBlock Classes="h1" Text="Recurring" />
           <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" IsVisible="{Binding IsRetainers}" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" IsVisible="{Binding IsRenewals}"
-                     Text="A to-do appears before each renewal. If the client pays for it, the renewal invoice is drafted at the same time for you to check." />
         </StackPanel>
       </DockPanel>
-
-      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,-6,0,0">
-        <Button Classes="viewtab" Classes.on="{Binding IsRetainers}" Content="Retainers" Command="{Binding ShowRetainersCommand}" ToolTip.Tip="Work billed every month" />
-        <Button Classes="viewtab" Classes.on="{Binding IsRenewals}" Content="Domains and hosting" Command="{Binding ShowRenewalsCommand}" ToolTip.Tip="What renews, and when" />
-      </StackPanel>
-
-      <ContentControl Content="{Binding Renewals}" IsVisible="{Binding IsRenewals}" />
 
       <StackPanel Spacing="18" IsVisible="{Binding IsRetainers}">
 
@@ -73,20 +65,28 @@
                     Text="Set up a monthly fee once, and the invoice is drafted on this PC each month for you to check and send."
                     ActionText="New retainer" Command="{Binding NewCommand}" />
 
-      <Border Classes="card" Padding="0" IsVisible="{Binding !IsEmpty}">
+      <Border Classes="card" Padding="0" IsVisible="{Binding !IsEmpty}" c:Table.Columns="*>200,130>90,=210" c:Table.Key="retainers">
+        <StackPanel>
+        <Border Classes="tablehead">
+          <c:TableHead>
+            <TextBlock Grid.Column="0" Text="Client and work" />
+            <TextBlock Grid.Column="1" Text="Amount" HorizontalAlignment="Right" />
+          </c:TableHead>
+        </Border>
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:RetainerRowViewModel">
-              <Border Classes="taskrow" Padding="20,12,12,12">
+              <Border Classes="trow">
                 <Border.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="Change" Command="{Binding EditCommand}" />
+                    <MenuItem Header="Open the client" Command="{Binding OpenClientCommand}" IsVisible="{Binding HasClient}" />
                     <MenuItem Header="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
                     <Separator />
                     <MenuItem Header="Stop" Command="{Binding StopCommand}" />
                   </ContextMenu>
                 </Border.ContextMenu>
-                <Grid ColumnDefinitions="*,Auto,Auto">
+                <c:TableRow>
                   <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12">
                     <c:Monogram Text="{Binding Client}" Size="34" VerticalAlignment="Top" Margin="0,2,0,0" Classes.dim="{Binding IsPaused}" />
                     <StackPanel Spacing="2">
@@ -95,18 +95,19 @@
                       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Schedule}" />
                     </StackPanel>
                   </StackPanel>
-                  <TextBlock Grid.Column="1" Classes="amount" Classes.muted="{Binding IsPaused}" Text="{Binding Amount}" VerticalAlignment="Center" Margin="8,0,16,0" />
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Grid.Column="1" Classes="amount" Classes.muted="{Binding IsPaused}" Text="{Binding Amount}" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
                     <!-- Stop goes at once; the note in the corner undoes it. -->
                     <Button Classes="link" Content="Change" Command="{Binding EditCommand}" />
                     <Button Classes="link" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
                     <Button Classes="link" Content="Stop" Command="{Binding StopCommand}" ToolTip.Tip="Stops it. Drafted invoices stay. You can undo it for a few seconds." />
                   </StackPanel>
-                </Grid>
+                </c:TableRow>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </StackPanel>
       </Border>
       </StackPanel>
     </StackPanel>

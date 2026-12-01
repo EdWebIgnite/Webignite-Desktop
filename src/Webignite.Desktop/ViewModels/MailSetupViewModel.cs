@@ -33,7 +33,6 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     [ObservableProperty] public partial string Message { get; set; } = "";
     [ObservableProperty] public partial bool MessageIsProblem { get; set; }
     [ObservableProperty] public partial bool IsChecking { get; set; }
-    [ObservableProperty] public partial bool ConfirmingRemove { get; set; }
 
     /// <summary>The signature picture, if one is chosen.</summary>
     [ObservableProperty]
@@ -120,7 +119,6 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         SendsInvoices = false;
         AssistantsMayRead = true;
         ShowServers = false;
-        ConfirmingRemove = false;
         Refresh();
     }
 
@@ -144,7 +142,6 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         ShowServers = false;
         Message = services.Mail.HasPassword(account) ? "" : "The password isn't saved on this PC yet.";
         MessageIsProblem = Message.Length > 0;
-        ConfirmingRemove = false;
         Refresh();
     }
 
@@ -236,21 +233,21 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         done(true);
     }
 
+    // With no mailbox yet there is nothing to go back to (the button is hidden), so Esc leaves the form as it is.
     [RelayCommand]
     private void Cancel()
     {
+        if (!CanCancel)
+            return;
         Password = "";
         IsOpen = false;
         done(false);
     }
 
-    [RelayCommand]
-    private void AskRemove() => ConfirmingRemove = true;
-
-    [RelayCommand]
-    private void KeepIt() => ConfirmingRemove = false;
-
-    /// <summary>Removes the mailbox and its copy from this PC. The mail on the server is not touched.</summary>
+    /// <summary>
+    /// Removes the mailbox and its copy from this PC, after the yes in the flyout on "Remove this mailbox"
+    /// (Controls/ConfirmFlyout). The mail on the server is not touched.
+    /// </summary>
     [RelayCommand]
     private async Task Remove()
     {

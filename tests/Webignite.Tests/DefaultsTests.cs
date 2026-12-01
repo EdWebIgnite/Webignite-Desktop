@@ -9,7 +9,7 @@ public class DefaultsTests
 
         Assert.Equal(Samples.Today, doc.Date);
         Assert.Equal(Samples.Today.AddDays(7), doc.DueOrExpiryDate);
-        Assert.Equal("ZAR", doc.Currency);
+        Assert.Equal("GBP", doc.Currency);
         Assert.Equal(999.50m, doc.Subtotal);
         Assert.Equal(0m, doc.TaxTotal);
         Assert.Equal(999.50m, doc.Total);

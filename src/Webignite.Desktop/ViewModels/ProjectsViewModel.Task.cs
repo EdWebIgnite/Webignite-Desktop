@@ -166,6 +166,8 @@ public sealed partial class TaskDetail : ObservableObject
         this.services = services;
         Task = task;
         People = page.People;
+        ForChoices = page.ForChoices;
+        CompanyChoices = page.CompanyChoices;
         Clients = page.ClientChoices;
         Reload();
     }
@@ -173,6 +175,8 @@ public sealed partial class TaskDetail : ObservableObject
     public ProjectTask Task { get; private set; }
 
     public IReadOnlyList<Choice<string?>> People { get; }
+    public IReadOnlyList<Choice<string?>> ForChoices { get; }
+    public IReadOnlyList<Choice<string?>> CompanyChoices { get; }
     public IReadOnlyList<Choice<Client?>> Clients { get; }
     public IReadOnlyList<Choice<string?>> Headings { get; private set; } = [];
     public IReadOnlyList<Choice<StoredDocument?>> Documents { get; private set; } = [];
@@ -202,6 +206,14 @@ public sealed partial class TaskDetail : ObservableObject
     public string ProjectName => page.OpenProjectName;
 
     [ObservableProperty] public partial Choice<string?>? AssignedTo { get; set; }
+
+    /// <summary>Who it is done for, and its company.</summary>
+    [ObservableProperty] public partial Choice<string?>? For { get; set; }
+    [ObservableProperty] public partial Choice<string?>? Company { get; set; }
+
+    /// <summary>Who it waits on outside, and since when; giving a name starts it today.</summary>
+    [ObservableProperty] public partial string WaitingFor { get; set; } = "";
+    [ObservableProperty] public partial DateTime? WaitingSince { get; set; }
     [ObservableProperty] public partial DateTime? Start { get; set; }
     [ObservableProperty] public partial DateTime? Due { get; set; }
     [ObservableProperty] public partial Choice<string?>? Heading { get; private set; }
@@ -212,6 +224,12 @@ public sealed partial class TaskDetail : ObservableObject
     [ObservableProperty] public partial string NewSubtask { get; set; } = "";
     [ObservableProperty] public partial string MailSearch { get; set; } = "";
     [ObservableProperty] public partial Choice<TaskPriority>? Priority { get; set; }
+
+    /// <summary>How long it should take, for Plan my day; the first choice is none (half an hour is used).</summary>
+    [ObservableProperty] public partial Choice<int?>? Minutes { get; set; }
+
+    public static IReadOnlyList<Choice<int?>> MinuteChoices { get; } =
+        [new("Not said", null), new("15 min", 15), new("30 min", 30), new("45 min", 45), new("1 hour", 60), new("1½ hours", 90), new("2 hours", 120), new("3 hours", 180)];
     [ObservableProperty] public partial Choice<TaskRepeat>? Repeat { get; set; }
 
     public IReadOnlyList<Choice<TaskRepeat>> Repeats => ProjectsViewModel.Repeats;
@@ -337,9 +355,14 @@ public sealed partial class TaskDetail : ObservableObject
         Description = ProjectRules.Description(Task);
         DescriptionRevision = 0;
         AssignedTo = People.FirstOrDefault(p => p.Value == Task.AssignedTo) ?? People.FirstOrDefault();
+        For = ForChoices.FirstOrDefault(p => p.Value == Task.For) ?? ForChoices.FirstOrDefault();
+        Company = CompanyChoices.FirstOrDefault(c => c.Value == Task.CompanyId) ?? CompanyChoices.FirstOrDefault();
+        WaitingFor = Task.WaitingFor ?? "";
+        WaitingSince = Task.WaitingSince?.ToDateTime(TimeOnly.MinValue);
         Start = Task.Start?.ToDateTime(TimeOnly.MinValue);
         Due = Task.Due?.ToDateTime(TimeOnly.MinValue);
         Priority = ProjectsViewModel.Priorities.First(p => p.Value == Task.Priority);
+        Minutes = MinuteChoices.FirstOrDefault(m => m.Value == Task.Minutes) ?? (Task.Minutes is { } m ? new Choice<int?>($"{m} min", m) : MinuteChoices[0]);
         Repeat = ProjectsViewModel.Repeats.First(r => r.Value == Task.Repeat);
         RepeatEvery = ProjectRules.Every(Task.RepeatEvery);
         RepeatByWeekday = Task.RepeatOn is not null;
@@ -486,6 +509,12 @@ public sealed partial class TaskDetail : ObservableObject
             Change(t => t with { Priority = picked.Value });
     }
 
+    partial void OnMinutesChanged(Choice<int?>? value)
+    {
+        if (value is { } picked)
+            Change(t => t with { Minutes = picked.Value });
+    }
+
     private void ShowOtherTags()
     {
         var mine = ProjectRules.Tags(TagsText, page.ProjectTags);
@@ -531,6 +560,59 @@ public sealed partial class TaskDetail : ObservableObject
         OnPropertyChanged(nameof(HasAssignee));
         Change(t => t with { AssignedTo = value?.Value });
     }
+    partial void OnWaitingForChanged(string value)
+    {
+        var who = value.Trim();
+        WaitingContact = ContactRules.Named(services.Contacts.List(), who);
+        Change(t => t with
+        {
+            WaitingFor = who.Length > 0 ? who : null,
+            WaitingSince = who.Length == 0 ? null : t.WaitingSince ?? DateOnly.FromDateTime(DateTime.Today),
+        });
+        if (!loading)
+            WaitingSince = who.Length == 0 ? null : (Task.WaitingSince ?? DateOnly.FromDateTime(DateTime.Today)).ToDateTime(TimeOnly.MinValue);
+    }
+
+    partial void OnWaitingSinceChanged(DateTime? value)
+    {
+        if (WaitingFor.Trim().Length > 0)
+            Change(t => t with { WaitingSince = value is { } d ? DateOnly.FromDateTime(d) : DateOnly.FromDateTime(DateTime.Today) });
+    }
+
+    partial void OnForChanged(Choice<string?>? value)
+    {
+        Change(t => t with { For = value?.Value });
+        ForContact = value?.Value is null ? null : ContactRules.Named(services.Contacts.List(), value.Label);
+    }
+
+    /// <summary>The person in Contacts the task is for, when one has that name: the For field's Open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasForContact))]
+    public partial Person? ForContact { get; private set; }
+
+    public bool HasForContact => ForContact is not null;
+
+    /// <summary>The person in Contacts it waits on, when one has that name or address: the Waiting for field's Open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWaitingContact))]
+    public partial Person? WaitingContact { get; private set; }
+
+    public bool HasWaitingContact => WaitingContact is not null;
+
+    [RelayCommand]
+    private void OpenForContact()
+    {
+        if (ForContact is { } person)
+            services.Go.Person(person.Id);
+    }
+
+    [RelayCommand]
+    private void OpenWaitingContact()
+    {
+        if (WaitingContact is { } person)
+            services.Go.Person(person.Id);
+    }
+    partial void OnCompanyChanged(Choice<string?>? value) => Change(t => t with { CompanyId = value?.Value });
     partial void OnStartChanged(DateTime? value) => Change(t => t with { Start = value is { } d ? DateOnly.FromDateTime(d) : null });
     partial void OnDueChanged(DateTime? value)
     {

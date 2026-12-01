@@ -49,11 +49,11 @@ public sealed class ShortcutListTests
     [Fact]
     public void The_ones_from_any_program_show_the_keys_picked_in_Settings_and_not_those_turned_off()
     {
-        var shots = new ScreenshotSettings { Shortcut = "Ctrl+Shift+F9", RulerShortcut = "" };
+        var shots = new ScreenshotSettings { Shortcut = "Ctrl+Shift+F9", ColourShortcut = "" };
         var any = MainViewModel.AllShortcuts(shots, "Ctrl+Alt+N").Where(s => s.Group == ShortcutList.AnyProgram).ToList();
 
         Assert.Contains(any, s => s.Keys == "Ctrl+Shift+F9" && s.What.StartsWith("Take a screenshot", StringComparison.Ordinal));
-        Assert.DoesNotContain(any, s => s.What.StartsWith("Measure", StringComparison.Ordinal));
+        Assert.DoesNotContain(any, s => s.What.StartsWith("Pick a colour", StringComparison.Ordinal));
         Assert.Equal(GlobalShortcuts.All.Count - 1, any.Count);
     }
 

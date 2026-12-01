@@ -12,6 +12,30 @@
     <Setter Property="Padding" Value="8,10,8,8" />
     <Setter Property="BoxShadow" Value="{DynamicResource OverlayShadow}" />
   </Style>
+  <!-- A tab's drawer under the tabs across the top: the same card, its pages side by side, each an icon on a
+       small tile over a short name. -->
+  <Style Selector="Button.drawerentry">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="Width" Value="92" />
+    <Setter Property="Padding" Value="4,8,4,6" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.drawerentry:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="Button.drawerentry Border.grouptile">
+    <Setter Property="Margin" Value="0,0,0,6" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.drawername">
+    <Setter Property="FontSize" Value="{DynamicResource Text11}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxLines" Value="2" />
+  </Style>
   <Style Selector="TextBlock.grouptitle">
     <Setter Property="FontSize" Value="15" />
     <Setter Property="FontWeight" Value="SemiBold" />

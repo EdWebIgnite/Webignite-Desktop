@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Webignite.Core;
 using Webignite.Core.Projects;
 using Webignite.Core.Tasks;
 
@@ -17,14 +18,23 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
 
     private bool CanAddTodo() => NewTodo.Trim().Length > 0;
 
-    /// <summary>A to-do of my own, in no project, from the box at the top of My tasks.</summary>
+    /// <summary>
+    /// The one add box (<see cref="TaskTyping"/>): "Call the school Friday @Sam #Family" is a task due Friday, for
+    /// Sam, in the Family project. With no project it is a task of my own in none. What was understood is said in a
+    /// note that offers Undo.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanAddTodo))]
     private void AddTodo()
     {
-        services.Store.SaveTask(new TaskItem { Id = TaskItem.NewId(), Title = NewTodo.Trim(), Created = DateTimeOffset.UtcNow });
-        NewTodo = "";
+        var (added, problem) = TypedTasks.Add(services, NewTodo, null, page.ShowMyTasks);
+        MyMessage = problem ?? "";
+        if (added)
+            NewTodo = "";
         page.ShowMyTasks();
     }
+
+    private static string Added(string title, DateOnly? due, DateOnly today, string? project) =>
+        $"Added {title}" + (due is { } d ? $", due {Wording.Day(d, today)}" : "") + (project is null ? "" : $", in {project}");
 
     internal IReadOnlyList<TaskItem> MyTodos()
     {
@@ -113,8 +123,18 @@ public sealed partial class TodoRow : ObservableObject
     public string Title => Todo.Title;
 
     /// <summary>The line under its name: "To-do", with the client it's about.</summary>
-    public string About => string.IsNullOrWhiteSpace(Todo.Customer) ? "To-do" : $"To-do · {Todo.Customer}";
+    public string About => string.IsNullOrWhiteSpace(Todo.Customer) ? "No project" : $"No project · {Todo.Customer}";
     public bool IsAutomatic => Todo.Source == TaskSource.Auto;
+
+    /// <summary>Who it is for and its company, as on a project task.</summary>
+    public string ForName => page.PrincipalOf(Todo.For)?.Name ?? "";
+    public string ForColour => page.PrincipalOf(Todo.For)?.Colour ?? "grey";
+    public bool HasFor => page.PrincipalOf(Todo.For) is not null;
+    public string CompanyName => page.CompanyOf(Todo.CompanyId)?.Name ?? "";
+    public string CompanyColour => page.CompanyOf(Todo.CompanyId)?.Colour ?? "grey";
+    public bool HasCompany => page.CompanyOf(Todo.CompanyId) is not null;
+
+    public WhoMarks? Who => WhoMarks.For(page.PrincipalOf(Todo.For), page.CompanyOf(Todo.CompanyId));
 
     public string DueText => Todo.Due is { } due ? ProjectRules.DueLabel(due, DateOnly.FromDateTime(DateTime.Today)) : "Due date";
     public bool HasDue => Todo.Due is not null;

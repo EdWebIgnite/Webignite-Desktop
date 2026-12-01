@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.CardsView"
+             x:DataType="vm:CardsViewModel"
+             ClipToBounds="False">
+  <!-- Shown inside Money, under its Cards tab, which has the heading. -->
+  <StackPanel Spacing="18">
+    <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+    <!-- The receipt clock: every card spend has 24 hours to get its receipt. -->
+    <Border Classes="card titled">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Receipts to get in" />
+        <TextBlock Classes="muted" Text="{Binding ReceiptsLine}" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding Receipts}" c:Table.Columns="*>200,160>90,=150" Margin="-20,0,-20,-20">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReceiptRow">
+              <Border Classes="trow" ContextRequested="ReceiptMenu">
+                <c:TableRow>
+                  <StackPanel Grid.Column="0" Spacing="1">
+                    <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding Clock}" Classes.problem="{Binding Late}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                  <Button Grid.Column="2" Classes="quiet" Content="Draft a chase" Command="{Binding ChaseCommand}" HorizontalAlignment="Right"
+                          ToolTip.Tip="A short mail to the card holder asking for it, opened in Mail for you to send" />
+                </c:TableRow>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- Spends that look like the other company's. -->
+    <Border Classes="card titled" IsVisible="{Binding HasWrong}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="On the wrong company?" />
+        <ItemsControl ItemsSource="{Binding Wrong}" c:Table.Columns="*>200,=120" Margin="-20,0,-20,-20">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WrongCompanyRow">
+              <Border Classes="trow">
+                <c:TableRow>
+                  <StackPanel Grid.Column="0" Spacing="1">
+                    <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Why}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="quiet" Content="Move it" Command="{Binding MoveCommand}" HorizontalAlignment="Right" ToolTip.Tip="Puts it on the other company, with Undo" />
+                </c:TableRow>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- Budgets this month, per card and category. -->
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Budgets this month" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasBudgets}" Text="No budgets yet. Add one below for a card and a category." />
+        <ItemsControl ItemsSource="{Binding Budgets}" IsVisible="{Binding HasBudgets}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BudgetRow">
+              <DockPanel Margin="0,4">
+                <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove the budget">
+                  <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                </Button>
+                <StackPanel Spacing="4">
+                  <!-- The name shows the spends that make up the total, under the bar; built only once asked for. -->
+                  <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding ToggleSpendsCommand}" ToolTip.Tip="{Binding SpendsTip}">
+                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" />
+                  </Button>
+                  <ProgressBar Minimum="0" Maximum="1" Value="{Binding Share}" Height="6" MinWidth="0" Classes.over="{Binding Over}" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Classes.problem="{Binding Over}" Text="{Binding Spent}" />
+                  <ItemsControl ItemsSource="{Binding Spends}" Margin="12,2,0,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding}" Margin="0,1" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal" Spacing="8" c:FormKeys.Enter="{Binding AddBudgetCommand}">
+          <ComboBox ItemsSource="{Binding CardChoices}" SelectedItem="{Binding BudgetCard}" DisplayMemberBinding="{Binding Label}" MinWidth="200" />
+          <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding BudgetCategory}" MinWidth="180" />
+          <TextBox Text="{Binding BudgetAmount}" Width="100" PlaceholderText="A month" />
+          <Button Classes="quiet" Content="Add budget" Command="{Binding AddBudgetCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The cards, statements and the personal spending sheet. -->
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Cards" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasCards}" Text="No cards yet. Add the cards you pay with below." />
+        <ItemsControl ItemsSource="{Binding Cards}" IsVisible="{Binding HasCards}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CardRow">
+              <DockPanel Margin="0,4">
+                <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it off, with Undo">
+                  <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                </Button>
+                <c:CategoryDot DockPanel.Dock="Left" Colour="{Binding Colour}" Size="10" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding Name}" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="*,8,*,8,*,8,Auto,8,Auto" c:FormKeys.Enter="{Binding AddCardCommand}">
+          <TextBox Text="{Binding NewName}" PlaceholderText="Card, e.g. Capital on Tap" />
+          <ComboBox Grid.Column="2" ItemsSource="{Binding CompanyChoices}" SelectedItem="{Binding NewCompany}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+          <TextBox Grid.Column="4" Text="{Binding NewHolder}" PlaceholderText="Holder" />
+          <TextBox Grid.Column="6" Text="{Binding NewHolderEmail}" PlaceholderText="Their address" Width="200" />
+          <Button Grid.Column="8" Classes="quiet" Content="Add card" Command="{Binding AddCardCommand}" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+          <ComboBox ItemsSource="{Binding CardChoices}" SelectedItem="{Binding StatementCard}" DisplayMemberBinding="{Binding Label}" MinWidth="200"
+                    ToolTip.Tip="The card the statement is for" />
+          <Button Classes="quiet" Content="Bring in a card statement" Click="PickStatement" ToolTip.Tip="A CSV or OFX from Capital on Tap or the bank. Each spend lands on that card and its company." />
+          <Button Classes="quiet" Content="Personal spending sheet" Click="SaveSheet" ToolTip.Tip="This month's spends marked Personal, as a spreadsheet with the total to pay back" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

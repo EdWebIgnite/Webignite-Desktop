@@ -77,7 +77,7 @@ public sealed class OwnInvoicingEditorTests
     {
         using var app = new TestApp();
         var editor = await IssuedEditor(app, DocumentKind.Invoice);
-        editor.StartVoidCommand.Execute(null);
+        Assert.Equal("Yes, void it", editor.VoidYes);
         await editor.ConfirmVoidCommand.ExecuteAsync(null);
         Assert.Equal(Settlement.Voided, app.Services.Documents.List(DocumentKind.Invoice).Single().Settled?.As);
     });

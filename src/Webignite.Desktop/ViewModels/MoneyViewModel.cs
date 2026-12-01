@@ -29,17 +29,44 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         Month = Dates.MonthStart(Today);
         OutCategory = ExpenseCategories.All[0];
         RecCategory = ExpenseCategories.All[0];
+        Companies = new CompanySwitch(services, Refresh);
         Refresh();
     }
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>All companies or one: the month, the bills and what is added follow it.</summary>
+    public CompanySwitch Companies { get; }
 
     /// <summary>Showing the reports (the tax year, month by month, clients and costs) in place of the month.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMonth), nameof(Reports), nameof(Blurb))]
     public partial bool IsReports { get; set; }
 
-    public bool IsMonth => !IsReports && !IsExpected;
+    public bool IsMonth => !IsReports && !IsExpected && !IsCards;
+
+    /// <summary>Showing the Cards tab: cards, budgets, receipts due and spends that look like the other company's.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMonth), nameof(CardsTab), nameof(Blurb))]
+    public partial bool IsCards { get; set; }
+
+    private CardsViewModel? cards;
+
+    /// <summary>The Cards tab, built the first time it is asked for.</summary>
+    public CardsViewModel? CardsTab => IsCards ? cards ??= new CardsViewModel(services) : null;
+
+    partial void OnIsCardsChanged(bool value)
+    {
+        if (value)
+        {
+            SaveTyped();
+            IsReports = IsExpected = false;
+            cards?.Refresh();
+        }
+    }
+
+    [RelayCommand]
+    private void ShowCards() => IsCards = true;
 
     /// <summary>Showing the Expected tab: money that may come in, typed by hand and kept on this PC.</summary>
     [ObservableProperty]
@@ -56,7 +83,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         if (value)
         {
             SaveTyped();
-            IsReports = false;
+            IsReports = IsCards = false;
             expected?.Refresh();
         }
     }
@@ -67,9 +94,10 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     private ReportsViewModel? reports;
 
     /// <summary>The reports, built the first time they are asked for.</summary>
-    public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services) : null;
+    public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services, OpenMonth) : null;
 
-    public string Blurb => IsExpected ? "What you think is coming, typed by hand. Only on this PC."
+    public string Blurb => IsCards ? "The cards, their budgets this month, receipts still to get in and spends on the wrong company."
+        : IsExpected ? "What you think is coming, typed by hand. Only on this PC."
         : IsReports
         ? "Worked out from what you enter under Month."
         : "Money in and out this month, and the bills you owe.";
@@ -79,13 +107,13 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         if (value)
         {
             SaveTyped();
-            IsExpected = false;
+            IsExpected = IsCards = false;
             reports?.Refresh();
         }
     }
 
     [RelayCommand]
-    private void ShowMonth() => IsReports = IsExpected = false;
+    private void ShowMonth() => IsReports = IsExpected = IsCards = false;
 
     [RelayCommand]
     private void ShowReports() => IsReports = true;
@@ -143,6 +171,13 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     [RelayCommand]
     private void ThisMonth() => ShowMonth(Dates.MonthStart(Today));
 
+    /// <summary>Shows a month under the Month tab, e.g. one clicked in the reports.</summary>
+    public void OpenMonth(DateOnly month)
+    {
+        ShowMonth();
+        ShowMonth(Dates.MonthStart(month));
+    }
+
     private void ShowMonth(DateOnly month)
     {
         Month = month;
@@ -160,6 +195,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
             Amount = Money.Parse(InAmount) ?? 0,
             Party = Blank(InFrom),
             Note = Blank(InNote),
+            CompanyId = Companies.CompanyId,
             Created = DateTimeOffset.UtcNow,
         };
         if (Problem(entry) is { } problem)
@@ -183,6 +219,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
             Amount = Money.Parse(OutAmount) ?? 0,
             Party = Blank(OutTo),
             Category = OutCategory,
+            CompanyId = Companies.CompanyId,
             Created = DateTimeOffset.UtcNow,
         };
         if (Problem(entry) is { } problem)
@@ -232,11 +269,39 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     {
         services.Store.DeleteEntry(entry.Id);
         Refresh();
-        services.OfferUndo($"Removed {Money.Rand(entry.Amount)}{(entry.Party is { } p ? " " + (entry.Kind == EntryKind.Received ? "from " : "to ") + p : "")}", () =>
+        services.OfferUndo($"Removed {Money.Show(entry.Amount)}{(entry.Party is { } p ? " " + (entry.Kind == EntryKind.Received ? "from " : "to ") + p : "")}", () =>
         {
             services.Store.SaveEntry(entry);
             Refresh();
         });
+    }
+
+    /// <summary>
+    /// A received payment's or an expense's right-click menu: the invoice or bill it came from, the client, its
+    /// receipt, the other company, Remove.
+    /// </summary>
+    public IReadOnlyList<MenuLine> EntryMenu(MoneyEntry entry)
+    {
+        var lines = new List<MenuLine>();
+        if (entry.DocumentId is { } documentId && services.Documents.Get(documentId) is { } invoice)
+            lines.Add(new("Open the invoice", () => services.Go.Document(services.Documents.Get(invoice.Id) ?? invoice)));
+        if (entry.BillId is { } billId && services.Store.ListSupplierBills().FirstOrDefault(b => b.Id == billId) is { } bill)
+            lines.Add(new("Open the bill", () => OpenBill(bill)));
+        if (entry.Kind == EntryKind.Received && services.Clients.Find(entry.Party) is { } client)
+            lines.Add(new($"Open {client.Name}", () => services.Go.Client(client)));
+        if (entry.Kind == EntryKind.Expense)
+        {
+            if (entry.Receipt is not null)
+                lines.Add(new("Open the receipt", () => OpenReceipt(entry)));
+            else if (entry.BillId is null)
+                lines.Add(new("Add receipt…", () => AddReceipt(entry).Forget("Adding a receipt", tell: true)));
+            lines.AddRange(ShopEditing.MenuLines(services, entry.Party, Refresh, AskShopName));
+        }
+        lines.Add(MenuLine.Separator);
+        lines.AddRange(MoneyMenus.MoveLines(services, entry, Refresh));
+        lines.Add(MenuLine.Separator);
+        lines.Add(new("Remove", () => Delete(entry)));
+        return lines;
     }
 
     public void SetPaused(RecurringExpense recurring, bool paused)
@@ -268,20 +333,21 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         if (IsExpected)
             expected?.Refresh();
         services.CatchUp();
-        var entries = services.Store.ListEntries(Month, Month.AddMonths(1).AddDays(-1));
+        var entries = services.Store.ListEntries(Month, Month.AddMonths(1).AddDays(-1)).Where(e => Companies.Passes(e.CompanyId)).ToList();
+        ShopList = services.Settings.Shops;
 
         ReceivedRows.Clear();
         foreach (var e in entries.Where(e => e.Kind == EntryKind.Received).OrderByDescending(e => e.Date))
-            ReceivedRows.Add(new EntryRowViewModel(e, this));
+            ReceivedRows.Add(new EntryRowViewModel(e, this) { Badge = Companies.Badge(e.CompanyId) });
         ExpenseRows.Clear();
         foreach (var e in entries.Where(e => e.Kind == EntryKind.Expense).OrderByDescending(e => e.Date))
-            ExpenseRows.Add(new EntryRowViewModel(e, this));
+            ExpenseRows.Add(new EntryRowViewModel(e, this) { Badge = Companies.Badge(e.CompanyId) });
 
         MissingReceipts = Receipts.MissingLine(entries);
         var totals = Ledger.Months(entries, Month, 1)[0];
-        Received = Money.Rand(totals.Received);
-        Expenses = Money.Rand(totals.Expenses);
-        LeftOver = Money.Rand(totals.LeftOver);
+        Received = Money.Show(totals.Received);
+        Expenses = Money.Show(totals.Expenses);
+        LeftOver = Money.Show(totals.LeftOver);
         IsShort = totals.LeftOver < 0;
 
         var recurring = services.Store.ListRecurring();
@@ -291,7 +357,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         var monthly = RecurringExpenses.MonthlyTotal(recurring, Today);
         RecurringSummary = recurring.Count == 0
             ? "Set up anything you pay every month once, and it is added to your expenses on its day."
-            : $"{Money.Rand(monthly)} a month. Each one is added to your expenses on its day.";
+            : $"{Money.Show(monthly)} a month. Each one is added to your expenses on its day.";
 
         ClientNames = ClientPicker.Names(services.Clients.List());
         OnPropertyChanged(nameof(ClientNames));
@@ -311,15 +377,27 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
 public partial class EntryRowViewModel(MoneyEntry entry, MoneyViewModel owner) : ViewModelBase
 {
     public string Date => entry.Date.ToString("d MMM");
-    public string Party => entry.Party ?? (entry.Kind == EntryKind.Received ? "Not said" : "");
+    public string Party => entry.Kind == EntryKind.Expense ? Shops.Show(entry.Party, owner.ShopList) : entry.Party ?? "Not said";
+
+    /// <summary>
+    /// The bank's own text under the name, when something else is shown: a spend at one of the named shops (Settings,
+    /// Shops), or any line renamed at import (the statement's text kept as <see cref="MoneyEntry.Original"/>).
+    /// </summary>
+    public string? Raw => entry.Kind == EntryKind.Expense ? Shops.Raw(entry, owner.ShopList) : MoneyEntry.OriginalFor(entry.Original, entry.Party);
     public string Detail => string.Join("  ·  ", new[] { entry.Category, entry.Note, entry.RecurringKey is null ? null : "Monthly" }
         .Where(s => !string.IsNullOrWhiteSpace(s)));
     public bool HasDetail => Detail.Length > 0;
-    public string Amount => Money.Rand(entry.Amount);
+    public string Amount => Money.Show(entry.Amount);
+
+    /// <summary>Which company it belongs to, while the page shows them all.</summary>
+    public CompanyBadge? Badge { get; init; }
 
     public bool HasReceipt => entry.Receipt is not null;
     public bool NeedsReceipt => Receipts.IsMissing(entry);
     public string ReceiptTip => entry.Receipt is { } receipt ? $"Open the receipt, {receipt.FileName}" : "";
+
+    /// <summary>Its right-click menu, made when asked for.</summary>
+    public IReadOnlyList<MenuLine> Menu() => owner.EntryMenu(entry);
 
     [RelayCommand]
     private void OpenReceipt() => owner.OpenReceipt(entry);
@@ -341,7 +419,7 @@ public partial class RecurringRowViewModel(RecurringExpense recurring, MoneyView
     public string Detail => recurring.Paused
         ? "Paused"
         : $"On the {Wording.DayOfMonth(recurring.DayOfMonth)} of the month" + (recurring.Category is { } c ? $"  ·  {c}" : "");
-    public string Amount => Money.Rand(recurring.Amount);
+    public string Amount => Money.Show(recurring.Amount);
     public string PauseLabel => recurring.Paused ? "Resume" : "Pause";
     public bool IsPaused => recurring.Paused;
 

@@ -1,0 +1,128 @@
+<!--
+  Tables (Controls/Table.cs): a quiet heading band with the column titles in a medium weight, a thin divider
+  between titles that is also the grip for dragging a column wider, and under it rows with no lines down, one
+  hairline between them, the text in the middle of a tall row, a faint fill under the pointer and a soft one on
+  the row that is open. Shape only: every colour is a palette name.
+
+  A table is built as:
+    <Border Classes="card" Padding="0" c:Table.Columns="150,*,130,=28" c:Table.Key="invoices">
+      <StackPanel>
+        <Border Classes="tablehead"><c:TableHead> titles with Grid.Column </c:TableHead></Border>
+        <ItemsControl> (VirtualizingStackPanel) rows: <Button Classes="trow"><c:TableRow> cells </c:TableRow></Button>
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Webignite.Desktop.Controls">
+
+  <!-- The heading band, pinned while the rows scroll under it (Controls/Sticky.cs). -->
+  <Style Selector="Border.tablehead">
+    <Setter Property="c:Sticky.IsEnabled" Value="True" />
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+    <Setter Property="MinHeight" Value="40" />
+  </Style>
+  <Style Selector="Border.tablehead:stuck">
+    <Setter Property="BoxShadow" Value="{DynamicResource HeadShadow}" />
+  </Style>
+  <Style Selector="c|TableHead">
+    <!-- Filled, so the pointer finds the dividers between the titles. -->
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="DividerBrush" Value="{DynamicResource Line2}" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="MinHeight" Value="40" />
+  </Style>
+  <Style Selector="c|TableHead > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource Text12x5}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <!-- A title that sorts the rows when clicked, with a small arrow beside it while it is the one they're sorted by. -->
+  <Style Selector="Button.sorthead">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FontSize" Value="{DynamicResource Text12x5}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
+  <Style Selector="Button.sorthead:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.sorthead:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="Button.sorthead c|Icon">
+    <Setter Property="Size" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The cells of a row: the sides line up with the heading's titles. -->
+  <Style Selector="c|TableRow">
+    <Setter Property="Padding" Value="4,6" />
+  </Style>
+
+  <!-- Rows of boxes to type in (a quote's lines): closer together, the boxes' own edges are the lines. -->
+  <Style Selector="c|TableRow.lines">
+    <Setter Property="Padding" Value="4,4" />
+  </Style>
+
+  <!-- A table in a card with a title and boxes above it, 20 in: the first and last cells line up with them. -->
+  <Style Selector="Border.titled c|TableRow">
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector="Border.titled c|TableHead">
+    <Setter Property="Padding" Value="8,0" />
+  </Style>
+
+  <!-- A row: one hairline above it (so the first is the line under the heading), tall, no lines down. -->
+  <Style Selector="Button.trow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="42" />
+  </Style>
+  <Style Selector="Border.trow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="42" />
+  </Style>
+  <Style Selector="Button.trow">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.trow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Border.trow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+  </Style>
+  <Style Selector="Button.trow:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <!-- The row whose item is open beside the list, as the client open in the right-hand pane. -->
+  <Style Selector="Button.trow.open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
+  </Style>
+  <Style Selector="Border.trow.open">
+    <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
+  </Style>
+  <Style Selector="Button.trow:pointerover c|Icon.chevron, Border.trow:pointerover c|Icon.chevron">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <!-- A row that adds up the ones above it: a firmer line and the figures in a medium weight. -->
+  <Style Selector="Border.trow.total">
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+  </Style>
+  <Style Selector="Border.trow.total TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+</Styles>

@@ -5,7 +5,28 @@ namespace Webignite.Core.Tools;
 
 public enum MarkKind { Pin, Arrow, Box, Highlight, Pen, Text, Blur }
 
-public enum MarkColour { Red, Yellow, Blue }
+/// <summary>
+/// The pen colours for marks. Any colour can be picked (a colour the person chooses, as with mail categories); these
+/// three are the ones a new install starts with, the same as the palette's mark-up pens.
+/// </summary>
+public static class MarkColour
+{
+    public static readonly Rgb Red = new(0xE0, 0x31, 0x31);
+    public static readonly Rgb Yellow = new(0xFC, 0xC4, 0x19);
+    public static readonly Rgb Blue = new(0x19, 0x71, 0xC2);
+
+    /// <summary>The colours to start with, before any have been picked.</summary>
+    public static IReadOnlyList<string> Starting => [Red.Hex, Yellow.Hex, Blue.Hex];
+
+    /// <summary>How many recent colours sit beside the colour picker.</summary>
+    public const int RecentShown = 8;
+
+    /// <summary>A number on a pin in this colour: dark on a light colour (yellow), white on the rest.</summary>
+    public static bool WantsDarkText(Rgb colour) => Colours.Contrast(colour, new Rgb(255, 255, 255)) < 2.2;
+
+    /// <summary>The recent colours with this one first, as they are kept (hex), at most <see cref="Colours.RecentKept"/>.</summary>
+    public static IReadOnlyList<string> Remember(IReadOnlyList<string> recent, Rgb colour) => Colours.Remember(recent, colour.Hex);
+}
 
 /// <summary>A point on the screenshot, in the image's own pixels so marks stay put at any zoom.</summary>
 public readonly record struct MarkPoint(double X, double Y);
@@ -14,7 +35,7 @@ public readonly record struct MarkPoint(double X, double Y);
 /// One mark drawn on a screenshot. Pins are numbered and carry the comment that goes in the mail; a text mark
 /// carries its words in <see cref="Comment"/>; a blur hides what is under it for good in the saved picture.
 /// </summary>
-public sealed record Mark(MarkKind Kind, MarkColour Colour, IReadOnlyList<MarkPoint> Points)
+public sealed record Mark(MarkKind Kind, Rgb Colour, IReadOnlyList<MarkPoint> Points)
 {
     public int Number { get; init; }
     public string Comment { get; init; } = "";

@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.ShopsSettingsView"
+             x:DataType="vm:SettingsShopsViewModel">
+  <!-- Inside Settings' Shops card: the shops named with their spellings as chips, then look-alikes to group. -->
+  <StackPanel Spacing="12">
+    <TextBlock Classes="h2" Text="Shops" />
+    <TextBlock Classes="muted" TextWrapping="Wrap"
+               Text="Banks spell one shop many ways: PRET A MANGER 123 LONDON, PRET*A*MANGER LDN. Give the shop a name and its spellings, and every one counts as that shop for categories, receipts and the other company check. A * stands for anything, and a web address such as pret.co.uk also matches receipts mailed from it. Spends always keep the bank's own text, shown under the name." />
+
+    <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasShops}"
+               Text="No shops named yet. Add one below, or right-click a card spend in Money and pick This is the same shop as." />
+    <ItemsControl ItemsSource="{Binding Shops}" IsVisible="{Binding HasShops}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ShopEditRow">
+          <DockPanel Margin="0,0,0,10">
+            <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Top" Margin="12,0,0,0"
+                    ToolTip.Tip="Take the shop off, with Undo. Its spends show the bank's text again." />
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Matches}" VerticalAlignment="Center" />
+              </StackPanel>
+              <WrapPanel Orientation="Horizontal">
+                <ItemsControl ItemsSource="{Binding Spellings}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ShopChip">
+                      <Border Classes="pill" Margin="0,0,6,6" Padding="8,1,2,1">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                          <TextBlock Text="{Binding Text}" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" />
+                          <Button Classes="link" Padding="4,2" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding Tip}" VerticalAlignment="Center">
+                            <c:Icon Data="{StaticResource Icon.Close}" Size="9" />
+                          </Button>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Text="{Binding NewSpelling}" Width="200" Margin="0,0,0,6" PlaceholderText="Add a spelling, then Enter"
+                         c:FormKeys.Enter="{Binding AddSpellingCommand}" ToolTip.Tip="As the bank or receipt writes it, e.g. PRET*A*MANGER or pret.co.uk" />
+              </WrapPanel>
+            </StackPanel>
+          </DockPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Grid ColumnDefinitions="*,8,*,8,Auto" c:FormKeys.Enter="{Binding AddShopCommand}">
+      <TextBox Text="{Binding NewName}" PlaceholderText="Shop's name, e.g. Pret A Manger" />
+      <TextBox Grid.Column="2" Text="{Binding NewSpelling}" PlaceholderText="A spelling, e.g. PRET*A*MANGER" />
+      <Button Grid.Column="4" Classes="quiet" Content="Add shop" Command="{Binding AddShopCommand}" />
+    </Grid>
+    <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+    <StackPanel Spacing="8" IsVisible="{Binding HasIdeas}" Margin="0,8,0,0">
+      <TextBlock Classes="label" Text="LOOK LIKE ONE SHOP" />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                 Text="Spends of the last year whose bank text looks alike and isn't one of your shops yet." />
+      <ItemsControl ItemsSource="{Binding Ideas}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ShopIdeaRow">
+            <DockPanel Margin="0,0,0,6">
+              <Button DockPanel.Dock="Right" Classes="quiet" Content="Group these as" Command="{Binding GroupCommand}" Margin="8,0,0,0" VerticalAlignment="Center"
+                      ToolTip.Tip="Makes one shop with this name, each text one of its spellings, with Undo" />
+              <TextBox DockPanel.Dock="Right" Text="{Binding Name}" Width="180" VerticalAlignment="Center" c:FormKeys.Enter="{Binding GroupCommand}" />
+              <TextBlock Text="{Binding Spellings}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.PersonListsView"
+             x:DataType="vm:PersonListsViewModel">
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="Lists" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Everything each person you work for has asked for, and where it stands: their tasks, their mail still to act on, their diary asks and what is waiting on them." />
+    </StackPanel>
+
+    <c:EmptyState IsVisible="{Binding NoPeople}" Icon="{StaticResource Icon.Contacts}" Title="Nobody to list yet"
+                  Text="Add the people you work for in Settings, People and companies, and give their tasks a For." />
+    <Button Classes="quiet" Content="Open People and companies" Command="{Binding OpenPeopleSettingsCommand}" IsVisible="{Binding NoPeople}" HorizontalAlignment="Left" />
+
+    <StackPanel Spacing="12" IsVisible="{Binding HasPeople}">
+      <c:TabRow Classes="tabs-line">
+        <ItemsControl ItemsSource="{Binding People}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PersonTabRow">
+              <Button Classes="tab" Classes.on="{Binding IsOn}" Command="{Binding PickCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:CategoryDot Colour="{Binding Colour}" Size="8" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </c:TabRow>
+
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="quiet" Content="Add to Monday's agenda" Command="{Binding DraftAgendaCommand}"
+                  ToolTip.Tip="The weekly call's agenda with a section for each person's list, opened in Mail to check and send" />
+          <Button Classes="primary" Content="Draft the update" Command="{Binding DraftUpdateCommand}"
+                  ToolTip.Tip="A short mail to them: done this week, in hand, waiting on, need from you. Nothing goes until you click Send." />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="h2" Text="{Binding Heading}" />
+          <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+      <ItemsControl ItemsSource="{Binding Sections}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PersonSectionRow">
+            <Border Classes="card" Padding="16,12">
+              <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="h2" Text="{Binding Heading}" VerticalAlignment="Center" />
+                  <TextBlock Classes="muted" Text="{Binding Count}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Empty}" IsVisible="{Binding IsEmpty}" />
+                <ItemsControl ItemsSource="{Binding Lines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PersonLineRow">
+                      <Grid ColumnDefinitions="64,*" Margin="0,3">
+                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Kind}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenCommand}" ToolTip.Tip="Open it">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" Classes.problem="{Binding Late}" FontSize="{DynamicResource Text12}" Text="{Binding Standing}" TextWrapping="Wrap" />
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

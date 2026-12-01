@@ -136,6 +136,9 @@ public static class MyPages
     /// <summary>A kind of widget the app no longer has: not offered, and left out of pages saved with one.</summary>
     public static bool IsGone(WidgetKind kind) => kind == WidgetKind.Clipboard;
 
+    /// <summary>A kind tucked away: not offered for a new widget (the timer, as the work isn't billed by the hour); one already on a page stays.</summary>
+    public static bool IsTucked(WidgetKind kind) => kind == WidgetKind.Timer;
+
     public static bool NeedsTarget(WidgetKind kind) => kind is WidgetKind.Project or WidgetKind.Client or WidgetKind.ClientMail;
 
     /// <summary>The size a widget starts at, in fine columns and rows.</summary>
@@ -543,15 +546,7 @@ public static class WidgetLooks
     public const double LeastContrast = 4.5;
 
     /// <summary>A colour as it is kept: a category colour's name, or a code as #RRGGBB. Null for anything else.</summary>
-    public static string? Known(string? colour)
-    {
-        var text = (colour ?? "").Trim();
-        if (Colours.Contains(text))
-            return text;
-        // Only codes count here: "red" or "rgb(…)" typed in the box would be a guess at what was meant.
-        var code = text.TrimStart('#');
-        return code.Length is 3 or 6 && code.All(Uri.IsHexDigit) && Webignite.Core.Tools.Colours.Parse("#" + code) is { } rgb ? rgb.Hex : null;
-    }
+    public static string? Known(string? colour) => Webignite.Core.Mail.MailCategories.Usable(colour);
 
     /// <summary>The colour of a kept code; null for a name, which the palette of the look on screen gives.</summary>
     public static Webignite.Core.Tools.Rgb? Code(string? colour) =>

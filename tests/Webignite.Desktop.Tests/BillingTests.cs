@@ -99,7 +99,7 @@ public sealed class BillingTests
     {
         using var app = new TestApp();
         // A dock saved before, with the pages that are now tabs on it.
-        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Menu = MenuKind.Dock, Dock = ["Overview", "Invoices", "Quotes", "Clients", "Money"] };
+        app.Services.Settings.Appearance = app.Services.Settings.Appearance with { Menu = MenuKind.Dock, Places = MenuPlaces.Both, Dock = ["Overview", "Invoices", "Quotes", "Clients", "Money"] };
         var main = new MainViewModel(app.Services);
 
         Assert.Equal(["Overview", "Billing"], main.MenuPart.Dock.Select(e => e.PageKey));

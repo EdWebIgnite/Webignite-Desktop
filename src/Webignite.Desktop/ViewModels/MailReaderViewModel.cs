@@ -84,6 +84,36 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     public string FromName => Summary.From is { } f && !string.IsNullOrWhiteSpace(f.Name) ? f.Name! : Summary.From?.Address ?? "";
     public string FromAddress => Summary.From is { Name.Length: > 0, Address: var a } ? a : "";
 
+    private (SenderChip? Client, SenderChip? Person)? chips;
+
+    private (SenderChip? Client, SenderChip? Person) Chips => chips ??= MakeChips();
+
+    private (SenderChip?, SenderChip?) MakeChips()
+    {
+        var address = Summary.From?.Address;
+        if (string.IsNullOrWhiteSpace(address))
+            return (null, null);
+        var client = Webignite.Core.Mail.ClientMail.For(services.Clients.List(), address);
+        var person = Webignite.Core.Clients.ContactRules.WithEmail(services.Contacts.List(), address);
+        return (client is null ? null : new SenderChip(client.Name, $"Open {client.Name}", () => services.Go.Client(client)),
+            person is null ? null : new SenderChip(person.Name, $"Open {person.Name} in Contacts", () => services.Go.Person(person.Id)));
+    }
+
+    /// <summary>The sender's client, as a small chip beside their name that opens the client; null when they aren't one.</summary>
+    public SenderChip? ClientChip => Chips.Client;
+
+    /// <summary>The sender in Contacts, as a small chip that opens them; null when they aren't in Contacts.</summary>
+    public SenderChip? PersonChip => Chips.Person;
+
+    /// <summary>What to remember about the sender, from their notes in Contacts ("Notes on Sam: Takes coffee black"); null when none.</summary>
+    public string? NotesHint => notesHint ??= Webignite.Core.Clients.ContactRules.WithEmail(services.Contacts.List(), Summary.From?.Address) is { } person
+        ? Webignite.Core.Clients.PeopleNotes.Hint(person) ?? "" : "";
+
+    /// <summary>The hint to show, null when there is none so nothing is built.</summary>
+    public string? NotesCard => NotesHint is { Length: > 0 } hint ? hint : null;
+
+    private string? notesHint;
+
     /// <summary>The client the sender belongs to, whose folder an attachment can be saved in.</summary>
     internal string? ClientFolder()
     {
@@ -192,6 +222,19 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
         if (mime is not null)
             owner.Compose(MailComposer.Forward(mime, account), source: mime);
     }
+
+    /// <summary>Forwards the mail to one person with a short note on top, opened to check and send (Focus's Delegate). False when it can't open.</summary>
+    internal bool ForwardTo(MailPerson to, string note) =>
+        mime is not null && owner.Compose(MailComposer.Forward(mime, account) with { To = [to], Body = note }, source: mime);
+
+    /// <summary>The task just made from a mail, with its due date to change.</summary>
+    public MailTaskPart TaskPart => owner.TaskPart;
+
+    /// <summary>The page's summary of the conversation, for the panel above the mail.</summary>
+    public MailSummaryPart SummaryPart => owner.SummaryPart;
+
+    /// <summary>A conversation long enough to be worth a summary (three mails or more).</summary>
+    public bool CanSummarise => ThreadSummaries.WorthIt(Thread.Count);
 
     [RelayCommand]
     private void EditDraft()
@@ -346,6 +389,34 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
             reader.Services.Go.Pdf(Name, buffer.ToArray());
     }
 
+    private (string Name, byte[] Data)? Bytes()
+    {
+        using var buffer = new MemoryStream();
+        return reader.Copy(attachment, buffer) ? (Name, buffer.ToArray()) : null;
+    }
+
+    /// <summary>
+    /// The attachment's right-click menu, made when asked for: show or open it, save it, and keep it as the receipt
+    /// for a card spend from around the mail's day (<see cref="ReceiptKeeping"/>).
+    /// </summary>
+    public IReadOnlyList<MenuLine> Menu()
+    {
+        var lines = new List<MenuLine>();
+        if (CanPreview)
+            lines.Add(new("Show it here", () => PreviewCommand.Execute(null)));
+        lines.Add(new("Open in its program", Open));
+        if (IsPdf)
+            lines.Add(new("Open in the PDF tools", OpenInPdfTools));
+        lines.Add(MenuLine.Separator);
+        lines.Add(new("Save to Downloads", Save));
+        lines.Add(new("Save as…", () => SaveAsCommand.Execute(null)));
+        if (CanSaveToClient)
+            lines.Add(new("Save in the client's folder", SaveToClient));
+        lines.Add(MenuLine.Separator);
+        lines.Add(ReceiptKeeping.Menu(reader.Services, DateOnly.FromDateTime(reader.Summary.Date.LocalDateTime), Bytes));
+        return lines;
+    }
+
     /// <summary>PDFs and pictures open inside the app; everything else in another program.</summary>
     public PreviewKind PreviewKind => AttachmentPreview.Kind(attachment.FileName, attachment.ContentType, attachment.Size);
     public bool CanPreview => PreviewKind != PreviewKind.None;
@@ -427,4 +498,14 @@ public sealed partial class ThreadLineViewModel(MailSummary mail, bool isOpen, F
 
     [RelayCommand]
     private Task Open() => isOpen ? Task.CompletedTask : open();
+}
+
+/// <summary>A small chip beside the sender in the reader: their client, or them in Contacts. Click to open it.</summary>
+public sealed partial class SenderChip(string label, string tip, Action open)
+{
+    public string Label => label;
+    public string Tip => tip;
+
+    [RelayCommand]
+    private void Open() => open();
 }

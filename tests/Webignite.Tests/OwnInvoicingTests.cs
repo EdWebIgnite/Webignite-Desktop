@@ -46,7 +46,7 @@ public sealed class OwnInvoicingTests
         var issued = OwnInvoicing.Issue(Draft(1000m), [], Now)!;
         var part = OwnInvoicing.Record(issued, 400m, Samples.Today, "EFT", Now)!;
         Assert.Equal((600m, "Part paid"), (OwnInvoicing.Due(part), Receivables.StatusText(part, Samples.Today)));
-        Assert.Equal("That's more than the R 600.00 still owed.", OwnInvoicing.Check(part, 700m, Samples.Today, Samples.Today)!.Replace(' ', ' '));
+        Assert.Equal("That's more than the £600.00 still owed.", OwnInvoicing.Check(part, 700m, Samples.Today, Samples.Today)!.Replace(' ', ' '));
         Assert.Null(OwnInvoicing.Record(part, 700m, Samples.Today, null, Now));
 
         var paid = OwnInvoicing.Record(part, 600m, Samples.Today, null, Now)!;

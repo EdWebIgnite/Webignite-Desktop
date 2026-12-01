@@ -46,7 +46,7 @@ public sealed class CategoryDot : Border
         binding = null;
         // A colour picked by its code (a widget's pastel) is that colour; a name is looked up in the palette.
         if (Webignite.Core.Layout.WidgetLooks.Code(Colour) is { } code)
-            Background = new SolidColorBrush(Color.FromRgb(code.R, code.G, code.B));
+            Background = ColourBrushes.Shared(Color.FromRgb(code.R, code.G, code.B));
         else
             binding = Bind(BackgroundProperty, this.GetResourceObservable(ResourceKey(Colour)));
     }

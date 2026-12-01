@@ -6,478 +6,911 @@
              xmlns:filesops="using:Webignite.Desktop.Files"
              x:Class="Webignite.Desktop.Views.FilesView"
              x:DataType="vm:FilesViewModel">
+  <!-- The look of the Files app (files-community/Files): the tabs on a band, then everything on a soft tint, the
+       toolbar and the files each on a rounded card of their own, the side list straight on the tint. -->
+  <UserControl.Styles>
+    <!-- Tabs: rounded at the top; the one on screen is the tint's colour and joins the row under it. -->
+    <Style Selector="Border.ftabs">
+      <Setter Property="Background" Value="{DynamicResource FilesBand}" />
+      <Setter Property="Padding" Value="8,6,8,0" />
+    </Style>
+    <Style Selector="Border.ftab">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="12,0,6,0" />
+      <Setter Property="CornerRadius" Value="8,8,0,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="Width" Value="200" />
+    </Style>
+    <Style Selector="Border.ftab:pointerover">
+      <Setter Property="Background" Value="{DynamicResource FilesSideHover}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Border.ftab.on, Border.ftab.on:pointerover">
+      <Setter Property="Background" Value="{DynamicResource FilesTint}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Border.ftab.on TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.tabgap">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource FilesCardLine}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Plain icon buttons: no edge, a soft fill under the mouse, greyed when they can't be used. -->
+    <Style Selector="Button.fbtn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="MinWidth" Value="36" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="9,0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.fbtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.fbtn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesSelected}" />
+    </Style>
+    <Style Selector="Button.fbtn:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.fbtn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.fbtn.on /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesSelected}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <!-- On the tint (the row with Back and Forward), the fill under the mouse is the tint's own. -->
+    <Style Selector="Button.fbtn.ontint:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesSideHover}" />
+    </Style>
+    <Style Selector="Button.fbtn.small">
+      <Setter Property="MinWidth" Value="30" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="6,0" />
+    </Style>
+    <Style Selector="Border.fdivider">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Margin" Value="4,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource FilesCardLine}" />
+    </Style>
+
+    <!-- The toolbar and the files: each a rounded card with a hairline, on the tint. -->
+    <Style Selector="Border.fcard">
+      <Setter Property="Background" Value="{DynamicResource FilesCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FilesCardLine}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <!-- The address: one wide rounded bar, the house at its start, the magnifier at its end. -->
+    <Style Selector="Border.faddress">
+      <Setter Property="Background" Value="{DynamicResource FilesCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FilesCardLine}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="3,0" />
+    </Style>
+    <Style Selector="Border.faddress:focus-within">
+      <Setter Property="BorderBrush" Value="{DynamicResource FilesAccent}" />
+    </Style>
+    <Style Selector="Button.fcrumb">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.fcrumb:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="TextBox.fbox, TextBox.fbox:pointerover, TextBox.fbox:focus">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.fbox /template/ Border#PART_BorderElement, TextBox.fbox:pointerover /template/ Border#PART_BorderElement, TextBox.fbox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <!-- The side list: small muted headings that fold, rows 32 high; the place you're in is a card-coloured pill
+         with a short accent bar on its left. -->
+    <Style Selector="Button.fhead">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="12,0,10,0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.fhead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesSideHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.fplace">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.fplace:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesSideHover}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.fplace.on /template/ ContentPresenter#PART_ContentPresenter, Button.fplace.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FilesCardLine}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Border.accentbar">
+      <Setter Property="Width" Value="3" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Background" Value="{DynamicResource FilesAccent}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- A favourite's pin shows under the mouse, and takes it off the list. -->
+    <Style Selector="Button.unpin">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.fplace:pointerover Button.unpin">
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="IsHitTestVisible" Value="True" />
+    </Style>
+
+    <!-- The files: rows about 32 high with rounded fills inside the card; in the thumbnails view the one picked is
+         outlined in the accent colour, as in the Files app. -->
+    <Style Selector="ListBox.filelist">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="6" />
+    </Style>
+    <Style Selector="ListBox.filelist ListBoxItem">
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="ListBox.filelist ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesHover}" />
+    </Style>
+    <Style Selector="ListBox.filelist ListBoxItem:selected /template/ ContentPresenter, ListBox.filelist ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesSelected}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="ListBox.filelist.thumbs">
+      <Setter Property="Padding" Value="10" />
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox.filelist.thumbs ListBoxItem">
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="Margin" Value="2" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="ListBox.filelist.thumbs ListBoxItem /template/ ContentPresenter">
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.filelist.thumbs ListBoxItem:selected /template/ ContentPresenter, ListBox.filelist.thumbs ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource FilesAccent}" />
+    </Style>
+    <Style Selector="ListBox.filelist.columns">
+      <Setter Property="Width" Value="300" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.fthumb">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.fpreview">
+      <Setter Property="Background" Value="{DynamicResource FilesTint}" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+
+    <!-- Column headings: quiet, just muted words over a hairline; the sorted one has a small arrow. -->
+    <Style Selector="Border.fheads">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Margin" Value="6,0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource FilesCardLine}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Button.fsort">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Height" Value="31" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.fsort:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.fcolumn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Button.fcolumn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesHover}" />
+    </Style>
+    <Style Selector="Button.fcolumn.on /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FilesSelected}" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.Resources>
     <!-- A tag's dot, as in Finder. -->
     <DataTemplate x:Key="TagDot" x:DataType="files:FileTag">
-      <c:CategoryDot Colour="{Binding Colour}" Size="9" />
+      <c:CategoryDot Colour="{Binding Colour}" Size="8" />
+    </DataTemplate>
+    <!-- A tag in the Tags column: its dot and name. -->
+    <DataTemplate x:Key="TagChip" x:DataType="files:FileTag">
+      <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,10,0">
+        <c:CategoryDot Colour="{Binding Colour}" Size="8" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Name}" Classes="muted" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" />
+      </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
-  <c:PanelGrid Layout="{Binding Panels.Layout}" Panels="{Binding Panels}" Resized="PaneResized">
-    <!-- Side list: client folders, the usual folders, every drive -->
-    <Border c:PanelGrid.Pane="places" c:PanelGrid.DefaultWidth="220" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
-      <ScrollViewer>
-        <ItemsControl ItemsSource="{Binding Places}" Margin="10,16">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:FilePlaceGroup">
-              <StackPanel Margin="0,0,0,14" Spacing="2">
-                <TextBlock Text="{Binding Title}" Classes="label caps" Margin="10,0,0,4" />
-                <ItemsControl ItemsSource="{Binding Places}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:FilePlace">
-                      <Button Classes="place" Command="{Binding GoCommand}" ToolTip.Tip="{Binding Path}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                              ContextRequested="PlaceMenu">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                          <Panel Width="16" VerticalAlignment="Center">
-                            <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" IsVisible="{Binding !HasColour}" />
-                            <c:CategoryDot Colour="{Binding Colour}" Size="10" IsVisible="{Binding HasColour}" HorizontalAlignment="Center" />
-                          </Panel>
-                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="150" VerticalAlignment="Center" />
-                        </StackPanel>
+
+  <DockPanel Background="{DynamicResource FilesTint}">
+    <!-- Tabs, as File Explorer and the Files app have them: each its own place with its own Back and Forward
+         (FilesViewModel.Tabs.cs). The tab on screen joins the row under it; + opens a new one; a middle click on a
+         tab closes it. -->
+    <Border DockPanel.Dock="Top" Classes="ftabs">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal">
+          <ItemsControl x:Name="FolderTabStrip" ItemsSource="{Binding FolderTabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FolderTabRow">
+                <StackPanel Orientation="Horizontal">
+                  <Border Classes="ftab" Classes.on="{Binding IsCurrent}" ToolTip.Tip="{Binding Tip}"
+                          PointerPressed="FolderTabPressed" PointerReleased="FolderTabReleased">
+                    <Border.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="New tab" InputGesture="Ctrl+T" Command="{Binding NewCommand}" />
+                        <MenuItem Header="Duplicate tab" Command="{Binding DuplicateCommand}" />
+                        <Separator />
+                        <MenuItem Header="Close tab" InputGesture="Ctrl+W" Command="{Binding CloseCommand}" IsEnabled="{Binding Owner.CanCloseFolderTab}" />
+                        <MenuItem Header="Close other tabs" Command="{Binding CloseOthersCommand}" IsEnabled="{Binding Owner.CanCloseFolderTab}" />
+                        <MenuItem Header="Close tabs to the right" Command="{Binding CloseToTheRightCommand}" IsEnabled="{Binding Owner.CanCloseFolderTab}" />
+                      </ContextMenu>
+                    </Border.ContextMenu>
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Classes="tabclose" Margin="6,0,0,0" Command="{Binding CloseCommand}" VerticalAlignment="Center"
+                              IsVisible="{Binding Owner.CanCloseFolderTab}" ToolTip.Tip="Close tab (Ctrl+W)">
+                        <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
                       </Button>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                      <c:Icon Data="{StaticResource Icon.Folder}" Size="15" Margin="0,0,9,0" VerticalAlignment="Center" Classes="folder" />
+                      <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="{DynamicResource Text12x5}" />
+                    </DockPanel>
+                  </Border>
+                  <Border Classes="tabgap" IsVisible="{Binding !IsCurrent}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="tabplus" Command="{Binding NewFolderTabCommand}" ToolTip.Tip="New tab (Ctrl+T)" VerticalAlignment="Center" Margin="6,0,0,2">
+            <c:Icon Data="{StaticResource Icon.Plus}" Size="15" />
+          </Button>
+        </StackPanel>
       </ScrollViewer>
     </Border>
 
-    <DockPanel c:PanelGrid.Pane="files" c:PanelGrid.DefaultWidth="640">
-      <!-- Back, forward, up, the address bar, and how the folder is shown -->
-      <Border DockPanel.Dock="Top" Padding="14,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+    <!-- Back, forward, up and refresh as plain icons, then the address bar with the search inside its end. -->
+    <DockPanel DockPanel.Dock="Top" Margin="8,6,10,6">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0">
+        <Button Classes="fbtn ontint" Command="{Binding BackCommand}" ToolTip.Tip="Back (Alt+Left)"><c:Icon Data="{StaticResource Icon.Back}" Size="16" /></Button>
+        <Button Classes="fbtn ontint" Command="{Binding ForwardCommand}" ToolTip.Tip="Forward (Alt+Right)"><c:Icon Data="{StaticResource Icon.Forward}" Size="16" /></Button>
+        <Button Classes="fbtn ontint" Command="{Binding UpCommand}" ToolTip.Tip="Up a folder (Alt+Up)"><c:Icon Data="{StaticResource Icon.Up}" Size="16" /></Button>
+        <Button Classes="fbtn ontint" Click="RefreshClicked" ToolTip.Tip="Refresh (F5)"><c:Icon Data="{StaticResource Icon.Reload}" Size="15" /></Button>
+      </StackPanel>
+      <Border Classes="faddress">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="2" Margin="0,0,10,0">
-            <Button Classes="quiet format icon" Command="{Binding BackCommand}" ToolTip.Tip="Back (Alt+Left)"><c:Icon Data="{StaticResource Icon.Back}" Size="16" /></Button>
-            <Button Classes="quiet format icon" Command="{Binding ForwardCommand}" ToolTip.Tip="Forward (Alt+Right)"><c:Icon Data="{StaticResource Icon.Forward}" Size="16" /></Button>
-            <Button Classes="quiet format icon" Command="{Binding UpCommand}" ToolTip.Tip="Up a folder (Alt+Up)"><c:Icon Data="{StaticResource Icon.Up}" Size="16" /></Button>
+          <!-- The magnifier opens the search in place of the address; the cross puts the address back. -->
+          <Panel DockPanel.Dock="Right">
+            <Button Classes="fbtn small" Command="{Binding OpenSearchCommand}" IsVisible="{Binding !IsSearchOpen}" Click="SearchOpened"
+                    ToolTip.Tip="Search here and below (Ctrl+F)">
+              <c:Icon Data="{StaticResource Icon.Search}" Size="15" />
+            </Button>
+            <Button Classes="fbtn small" Click="SearchClosed" IsVisible="{Binding IsSearchOpen}" ToolTip.Tip="Stop searching (Esc)">
+              <c:Icon Data="{StaticResource Icon.Close}" Size="13" />
+            </Button>
+          </Panel>
+          <Border DockPanel.Dock="Right" Classes="tabgap" Margin="4,0" />
+          <Panel>
+            <DockPanel IsVisible="{Binding !IsSearchOpen}">
+              <Button DockPanel.Dock="Left" Classes="fbtn small" Command="{Binding GoHomeCommand}" ToolTip.Tip="Where Files starts: the client folders">
+                <c:Icon Data="{StaticResource Icon.Home}" Size="15" c:PaletteBrush.Stroke="FilesAccent" />
+              </Button>
+              <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.ChevronRight}" Size="12" VerticalAlignment="Center" Opacity="0.5" Margin="2,0" />
+              <!-- The address: each folder on the way, clickable; click the empty part to type a path. -->
+              <Panel>
+                <DockPanel IsVisible="{Binding !EditingAddress}" Background="Transparent" PointerPressed="AddressPressed" Cursor="Ibeam">
+                  <ScrollViewer x:Name="CrumbScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding Crumbs}" VerticalAlignment="Center">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FileCrumb">
+                          <StackPanel Orientation="Horizontal">
+                            <Button Classes="fcrumb" Content="{Binding Name}" Command="{Binding GoCommand}" PointerReleased="CrumbReleased" />
+                            <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" VerticalAlignment="Center" Opacity="0.5" Margin="2,0" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </DockPanel>
+                <TextBox x:Name="AddressBox" Classes="fbox" Text="{Binding AddressText}" IsVisible="{Binding EditingAddress}" Padding="4,0"
+                         KeyDown="AddressKeys" LostFocus="AddressLost" />
+              </Panel>
+            </DockPanel>
+            <TextBox x:Name="SearchBox" Classes="fbox" Text="{Binding SearchText}" IsVisible="{Binding IsSearchOpen}" Padding="4,0"
+                     PlaceholderText="Search here and below" KeyDown="SearchKeys" LostFocus="SearchLost">
+              <TextBox.InnerLeftContent>
+                <c:Icon Data="{StaticResource Icon.Search}" Size="14" Margin="8,0,2,0" Opacity="0.6" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+          </Panel>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <c:PanelGrid Layout="{Binding Panels.Layout}" Panels="{Binding Panels}" Resized="PaneResized">
+      <!-- Side list, straight on the tint: client folders, favourites, tags, the usual folders, every drive. Each
+           heading folds, and stays folded next time; Settings at the foot. -->
+      <DockPanel c:PanelGrid.Pane="places" c:PanelGrid.DefaultWidth="230">
+        <Button DockPanel.Dock="Bottom" Classes="fplace" Command="{Binding OpenSettingsCommand}" Margin="8,4,8,10" ToolTip.Tip="Settings for Files: client folders and tags">
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,0" VerticalAlignment="Center">
+            <c:Icon Data="{StaticResource Icon.Settings}" Size="16" VerticalAlignment="Center" />
+            <TextBlock Text="Settings" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Classes="search" Width="240" Margin="10,0,0,0" Text="{Binding SearchText}"
-                   PlaceholderText="Search here and below (Ctrl+F)" KeyDown="SearchKeys" VerticalContentAlignment="Center">
-            <TextBox.InnerLeftContent>
-              <c:Icon Data="{StaticResource Icon.Search}" Size="14" Margin="8,0,0,0" Opacity="0.6" />
-            </TextBox.InnerLeftContent>
-          </TextBox>
-          <!-- The address: each folder on the way, clickable; click the empty part to type a path. -->
-          <Border Classes="address">
-            <Panel>
-              <DockPanel IsVisible="{Binding !EditingAddress}" Background="Transparent" PointerPressed="AddressPressed">
-                <ScrollViewer x:Name="CrumbScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" VerticalAlignment="Center">
-                  <ItemsControl ItemsSource="{Binding Crumbs}" VerticalAlignment="Center">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
+        </Button>
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Places}" Margin="8,2,8,8">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FilePlaceGroup">
+                <StackPanel Margin="0,0,0,6">
+                  <Button Classes="fhead" Command="{Binding ToggleCommand}" ToolTip.Tip="Fold or open">
+                    <DockPanel>
+                      <Panel DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" IsVisible="{Binding IsOpen}" />
+                        <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding !IsOpen}" />
+                      </Panel>
+                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </Button>
+                  <ItemsControl ItemsSource="{Binding Places}" IsVisible="{Binding IsOpen}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:FileCrumb">
-                        <StackPanel Orientation="Horizontal">
-                          <Button Classes="link crumb" Content="{Binding Name}" Command="{Binding GoCommand}" PointerReleased="CrumbReleased" />
-                          <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" VerticalAlignment="Center" Opacity="0.5" />
-                        </StackPanel>
+                      <DataTemplate x:DataType="vm:FilePlace">
+                        <Button Classes="fplace" Classes.on="{Binding IsCurrent}" Command="{Binding GoCommand}" ToolTip.Tip="{Binding Path}" ContextRequested="PlaceMenu">
+                          <Panel>
+                            <Border Classes="accentbar" IsVisible="{Binding IsCurrent}" Margin="-1,0,0,0" />
+                            <DockPanel Margin="12,0,4,0">
+                              <Button DockPanel.Dock="Right" Classes="fbtn small unpin" Command="{Binding RemoveFavouriteCommand}" IsVisible="{Binding IsFavourite}"
+                                      MinWidth="24" Height="22" Padding="4,0" ToolTip.Tip="Remove from Favourites">
+                                <c:Icon Data="{StaticResource Icon.Pin}" Size="13" />
+                              </Button>
+                              <Panel DockPanel.Dock="Left" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0">
+                                <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" IsVisible="{Binding ShowsLineIcon}"
+                                        c:PaletteBrush.Stroke="{Binding Tone}" c:PaletteBrush.Fill="{Binding FillTone}" />
+                                <Image Source="{Binding ShellIcon}" Width="16" Height="16" IsVisible="{Binding HasShellIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                <c:CategoryDot Colour="{Binding Colour}" Size="10" IsVisible="{Binding HasColour}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              </Panel>
+                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                          </Panel>
+                        </Button>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </ScrollViewer>
-              </DockPanel>
-              <TextBox x:Name="AddressBox" Text="{Binding AddressText}" IsVisible="{Binding EditingAddress}" BorderThickness="0" Padding="8,5"
-                       KeyDown="AddressKeys" LostFocus="AddressLost" />
-            </Panel>
-          </Border>
-        </DockPanel>
-      </Border>
-
-      <!-- What to do here and how the folder is shown; the details pane on the right -->
-      <Border DockPanel.Dock="Top" Padding="14,6" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-            <CheckBox Content="Words inside files" IsChecked="{Binding SearchInside}" IsVisible="{Binding IsSearching}" VerticalAlignment="Center"
-                      ToolTip.Tip="Also look inside PDFs, Word documents and text files. Slower." />
-            <Button Classes="quiet format icon" Classes.on="{Binding ShowDetails}" Command="{Binding ToggleDetailsCommand}" ToolTip.Tip="Details pane: preview, size and dates">
-              <c:Icon Data="{StaticResource Icon.PanelRight}" Size="16" />
-            </Button>
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="2">
-            <Button Classes="quiet format icon" Command="{Binding NewFolderCommand}" ToolTip.Tip="New folder (Ctrl+Shift+N)" IsVisible="{Binding !IsGathered}"><c:Icon Data="{StaticResource Icon.FolderPlus}" Size="16" /></Button>
-            <Button Classes="quiet format icon" Command="{Binding UndoCommand}" ToolTip.Tip="{Binding UndoText}"><c:Icon Data="{StaticResource Icon.Undo}" Size="16" /></Button>
-            <Border Width="1" Background="{DynamicResource Line}" Margin="6,4" />
-            <Button Classes="quiet format icon" Classes.on="{Binding IsThumbnails}" Command="{Binding ShowAsCommand}" CommandParameter="{x:Static files:FileView.Thumbnails}" ToolTip.Tip="Thumbnails"><c:Icon Data="{StaticResource Icon.Tiles}" Size="16" /></Button>
-            <Button Classes="quiet format icon" Classes.on="{Binding IsList}" Command="{Binding ShowAsCommand}" CommandParameter="{x:Static files:FileView.List}" ToolTip.Tip="List"><c:Icon Data="{StaticResource Icon.Bullets}" Size="16" /></Button>
-            <Button Classes="quiet format icon" Classes.on="{Binding IsDetails}" Command="{Binding ShowAsCommand}" CommandParameter="{x:Static files:FileView.Details}" ToolTip.Tip="Details"><c:Icon Data="{StaticResource Icon.Table}" Size="16" /></Button>
-            <Button Classes="quiet format icon" Classes.on="{Binding IsColumns}" Command="{Binding ShowAsCommand}" CommandParameter="{x:Static files:FileView.Columns}" ToolTip.Tip="Columns, for deep folders"><c:Icon Data="{StaticResource Icon.Columns}" Size="16" /></Button>
-            <Button Classes="quiet format" Classes.on="{Binding IsFiltered}" ToolTip.Tip="Show only files with a tag" IsVisible="{Binding !IsTagView}">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <c:CategoryDot Colour="{Binding FilterTag.Colour, FallbackValue={x:Null}}" Size="8" IsVisible="{Binding IsFiltered}" />
-                <TextBlock Text="{Binding TagFilterText}" MaxWidth="110" TextTrimming="CharacterEllipsis" />
-                <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" />
-              </StackPanel>
-              <Button.Flyout>
-                <c:FreshMenu Placement="BottomEdgeAlignedLeft" Filling="TagFilterOpening" />
-              </Button.Flyout>
-            </Button>
-            <Button Classes="quiet format" Classes.on="{Binding IsShowFiltered}" ToolTip.Tip="Show only one kind of file, or files from a time">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <TextBlock Text="{Binding FilterLabel}" MaxWidth="170" TextTrimming="CharacterEllipsis" />
-                <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" />
-              </StackPanel>
-              <Button.Flyout>
-                <c:FreshMenu Placement="BottomEdgeAlignedLeft" Filling="ShowFilterOpening" />
-              </Button.Flyout>
-            </Button>
-            <Button Classes="quiet format" Classes.on="{Binding ShowingSpace}" Command="{Binding ToggleSpaceCommand}" ToolTip.Tip="What's taking space: folder sizes, biggest first">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <c:Icon Data="{StaticResource Icon.Reports}" Size="14" VerticalAlignment="Center" />
-                <TextBlock Text="Space" />
-              </StackPanel>
-            </Button>
-            <Button Classes="quiet format" ToolTip.Tip="Group by">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <TextBlock Text="Group" />
-                <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" />
-              </StackPanel>
-              <Button.Flyout>
-                <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                  <MenuItem Header="Not grouped" Command="{Binding GroupByCommand}" CommandParameter="{x:Static files:FileGrouping.None}" />
-                  <MenuItem Header="By kind" Command="{Binding GroupByCommand}" CommandParameter="{x:Static files:FileGrouping.Kind}" />
-                  <MenuItem Header="By date" Command="{Binding GroupByCommand}" CommandParameter="{x:Static files:FileGrouping.Date}" />
-                  <MenuItem Header="By tag" Command="{Binding GroupByCommand}" CommandParameter="{x:Static files:FileGrouping.Tag}" />
-                </MenuFlyout>
-              </Button.Flyout>
-            </Button>
-            <Slider Width="90" Minimum="64" Maximum="256" Value="{Binding ThumbnailSize}" IsVisible="{Binding IsThumbnails}" VerticalAlignment="Center"
-                    ToolTip.Tip="Thumbnail size" Margin="6,0,0,0" />
-          </StackPanel>
-        </DockPanel>
-      </Border>
-
-      <!-- Big copies and moves under way, from any Files tab: how far, and Pause or Stop. -->
-      <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding CopyJobs}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="filesops:CopyJob">
-            <Border Padding="16,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Background="{DynamicResource Surface}">
-              <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
-                  <Button Classes="quiet" Content="Pause" Command="{Binding PauseCommand}" IsVisible="{Binding !IsPaused}" />
-                  <Button Classes="quiet" Content="Carry on" Command="{Binding ResumeCommand}" IsVisible="{Binding IsPaused}" />
-                  <Button Classes="quiet" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsActive}" />
-                  <Button Classes="quiet format icon" Command="{Binding DismissCommand}" IsVisible="{Binding IsOver}" ToolTip.Tip="Put this away">
-                    <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
-                  </Button>
                 </StackPanel>
-                <StackPanel Spacing="4">
-                  <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis" />
-                  <ProgressBar Value="{Binding Fraction}" Minimum="0" Maximum="1" Height="4" MinHeight="4" IsVisible="{Binding IsActive}" />
-                  <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-              </DockPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
 
-      <!-- What's here, and anything to say about the last thing done -->
-      <Border DockPanel.Dock="Bottom" Padding="16,6" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-        <DockPanel>
+      <DockPanel c:PanelGrid.Pane="files" c:PanelGrid.DefaultWidth="640" Margin="0,0,10,0">
+        <!-- The toolbar card: New, then what can be done to what is picked, then how the folder is shown. -->
+        <Border DockPanel.Dock="Top" Classes="fcard" Padding="5,5" Margin="0,0,0,6">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+              <CheckBox Content="Words inside files" IsChecked="{Binding SearchInside}" IsVisible="{Binding IsSearching}" VerticalAlignment="Center" Margin="0,0,8,0"
+                        ToolTip.Tip="Also look inside PDFs, Word documents and text files. Slower." />
+              <Slider Width="90" Height="32" MinHeight="0" Minimum="64" Maximum="256" Value="{Binding ThumbnailSize}" IsVisible="{Binding IsThumbnails}" VerticalAlignment="Center"
+                      ToolTip.Tip="Thumbnail size" Margin="0,-6,8,-6" />
+              <!-- Tags: only the files with one tag. -->
+              <Button Classes="fbtn" Classes.on="{Binding IsFiltered}" ToolTip.Tip="{Binding TagFilterText, StringFormat='Tags: {0}'}" IsVisible="{Binding !IsTagView}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <Panel VerticalAlignment="Center">
+                    <c:Icon Data="{StaticResource Icon.Tag}" Size="16" IsVisible="{Binding !IsFiltered}" />
+                    <c:CategoryDot Colour="{Binding FilterTag.Colour, FallbackValue={x:Null}}" Size="10" IsVisible="{Binding IsFiltered}" />
+                  </Panel>
+                  <TextBlock Text="{Binding TagFilterText}" MaxWidth="90" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding IsFiltered}" />
+                  <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="11" VerticalAlignment="Center" Opacity="0.7" />
+                </StackPanel>
+                <Button.Flyout>
+                  <c:FreshMenu Placement="BottomEdgeAlignedRight" Filling="TagFilterOpening" />
+                </Button.Flyout>
+              </Button>
+              <!-- Show: one kind of file, or files from a time. -->
+              <Button Classes="fbtn" Classes.on="{Binding IsShowFiltered}" ToolTip.Tip="{Binding FilterLabel, StringFormat='Show: {0}'}">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <c:Icon Data="{StaticResource Icon.Filter}" Size="16" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding FilterLabel}" MaxWidth="120" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding IsShowFiltered}" />
+                  <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="11" VerticalAlignment="Center" Opacity="0.7" />
+                </StackPanel>
+                <Button.Flyout>
+                  <c:FreshMenu Placement="BottomEdgeAlignedRight" Filling="ShowFilterOpening" />
+                </Button.Flyout>
+              </Button>
+              <Button Classes="fbtn" ToolTip.Tip="Sort by">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <c:Icon Data="{StaticResource Icon.Sort}" Size="16" VerticalAlignment="Center" />
+                  <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="11" VerticalAlignment="Center" Opacity="0.7" />
+                </StackPanel>
+                <Button.Flyout>
+                  <c:FreshMenu Placement="BottomEdgeAlignedRight" Filling="SortOpening" />
+                </Button.Flyout>
+              </Button>
+              <Button Classes="fbtn" Classes.on="{Binding IsGrouped}" ToolTip.Tip="Group by">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <c:Icon Data="{StaticResource Icon.Group}" Size="16" VerticalAlignment="Center" />
+                  <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="11" VerticalAlignment="Center" Opacity="0.7" />
+                </StackPanel>
+                <Button.Flyout>
+                  <c:FreshMenu Placement="BottomEdgeAlignedRight" Filling="GroupOpening" />
+                </Button.Flyout>
+              </Button>
+              <Button Classes="fbtn" ToolTip.Tip="Layout: details, list, thumbnails or columns">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <c:Icon Data="{Binding ViewIcon, Converter={x:Static c:IconConverter.Instance}}" Size="16" VerticalAlignment="Center" />
+                  <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="11" VerticalAlignment="Center" Opacity="0.7" />
+                </StackPanel>
+                <Button.Flyout>
+                  <c:FreshMenu Placement="BottomEdgeAlignedRight" Filling="LayoutOpening" />
+                </Button.Flyout>
+              </Button>
+              <Border Classes="fdivider" />
+              <Button Classes="fbtn" Classes.on="{Binding ShowingSpace}" Command="{Binding ToggleSpaceCommand}" ToolTip.Tip="What's taking space: folder sizes, biggest first">
+                <c:Icon Data="{StaticResource Icon.Reports}" Size="16" />
+              </Button>
+              <Button Classes="fbtn" Classes.on="{Binding ShowDetails}" Command="{Binding ToggleDetailsCommand}" ToolTip.Tip="Details pane: preview, size and dates">
+                <c:Icon Data="{StaticResource Icon.PanelRight}" Size="16" />
+              </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes="fbtn" IsVisible="{Binding !IsGathered}" ToolTip.Tip="New folder or tab">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon Data="{StaticResource Icon.CirclePlus}" Size="16" VerticalAlignment="Center" />
+                  <TextBlock Text="New" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button.Flyout>
+                  <c:FreshMenu Placement="BottomEdgeAlignedLeft" Filling="NewOpening" />
+                </Button.Flyout>
+              </Button>
+              <Border Classes="fdivider" IsVisible="{Binding !IsGathered}" />
+              <Button Classes="fbtn" Click="CutClicked" IsEnabled="{Binding HasPick}" ToolTip.Tip="Cut (Ctrl+X)"><c:Icon Data="{StaticResource Icon.Cut}" Size="16" /></Button>
+              <Button Classes="fbtn" Click="CopyClicked" IsEnabled="{Binding HasPick}" ToolTip.Tip="Copy (Ctrl+C)"><c:Icon Data="{StaticResource Icon.Copy}" Size="16" /></Button>
+              <Button Classes="fbtn" Click="PasteClicked" IsVisible="{Binding !IsGathered}" ToolTip.Tip="Paste (Ctrl+V)"><c:Icon Data="{StaticResource Icon.Clipboard}" Size="16" /></Button>
+              <Button Classes="fbtn" Click="RenameClicked" IsEnabled="{Binding HasPick}" ToolTip.Tip="Rename (F2)"><c:Icon Data="{StaticResource Icon.Rename}" Size="16" /></Button>
+              <Button Classes="fbtn" Click="MailClicked" IsEnabled="{Binding HasPick}" ToolTip.Tip="Mail it: put the picked files in a new mail"><c:Icon Data="{StaticResource Icon.Mail}" Size="16" /></Button>
+              <Button Classes="fbtn" Command="{Binding DeleteCommand}" IsEnabled="{Binding HasPick}" ToolTip.Tip="Delete: to the Recycle Bin (Delete)"><c:Icon Data="{StaticResource Icon.Trash}" Size="16" /></Button>
+              <Button Classes="fbtn" Command="{Binding PropertiesCommand}" IsEnabled="{Binding CanShowProperties}" ToolTip.Tip="Properties (Alt+Enter)"><c:Icon Data="{StaticResource Icon.Wrench}" Size="16" /></Button>
+              <Border Classes="fdivider" />
+              <Button Classes="fbtn" Command="{Binding UndoCommand}" ToolTip.Tip="{Binding UndoText}"><c:Icon Data="{StaticResource Icon.Undo}" Size="16" /></Button>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- What's here, and anything to say about the last thing done: under the card, on the tint. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="12,5,4,7">
           <TextBlock DockPanel.Dock="Left" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding StatusText}" VerticalAlignment="Center" />
           <TextBlock Classes="muted" Classes.problem="{Binding MessageIsProblem}" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextTrimming="CharacterEllipsis"
                      HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
         </DockPanel>
-      </Border>
 
-      <Panel>
-        <DockPanel IsVisible="{Binding !IsPreviewing}">
-          <!-- The details pane: a preview, then size, dates, picture size or PDF pages, tags. -->
-          <Border DockPanel.Dock="Right" Width="290" IsVisible="{Binding ShowDetails}" Background="{DynamicResource Surface}"
-                  BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
-            <ScrollViewer>
-              <Panel Margin="16">
-                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Pick a file or folder to see its details. Space shows it bigger."
-                           IsVisible="{Binding !HasDetails}" />
-                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding PickSummary.Text, FallbackValue=''}" IsVisible="{Binding HasPickSummary}" Background="{DynamicResource Surface}" />
-                <StackPanel Spacing="12" IsVisible="{Binding HasDetails}">
-                  <Border Classes="thumb" Height="190">
-                    <Panel>
-                      <c:Icon Data="{Binding Details.Icon, Converter={x:Static c:IconConverter.Instance}, FallbackValue={x:Null}}" Size="44"
-                              Classes.folder="{Binding Details.IsFolder, FallbackValue=False}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Details.ShowsIcon, FallbackValue=False}" />
-                      <TextBlock Classes="muted" Text="Opening…" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Details.IsLoading, FallbackValue=False}" />
-                      <ItemsControl ItemsSource="{Binding Details.Pictures, FallbackValue={x:Null}}" IsVisible="{Binding Details.HasPictures, FallbackValue=False}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="Bitmap">
-                            <Image Source="{Binding}" Stretch="Uniform" MaxHeight="190" />
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <TextBlock Text="{Binding Details.Text, FallbackValue=''}" IsVisible="{Binding Details.HasText, FallbackValue=False}" TextWrapping="Wrap"
-                                 FontSize="{DynamicResource Text11}" Margin="10" TextTrimming="CharacterEllipsis" />
-                    </Panel>
-                  </Border>
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding Details.Name, FallbackValue=''}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Classes="muted" Text="{Binding Details.KindText, FallbackValue=''}" />
+        <!-- Big copies and moves under way, from any Files tab: how far, and Pause or Stop. -->
+        <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding CopyJobs}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="filesops:CopyJob">
+              <Border Classes="fcard" Padding="14,8" Margin="0,6,0,0">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button Classes="quiet" Content="Pause" Command="{Binding PauseCommand}" IsVisible="{Binding !IsPaused}" />
+                    <Button Classes="quiet" Content="Carry on" Command="{Binding ResumeCommand}" IsVisible="{Binding IsPaused}" />
+                    <Button Classes="quiet" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsActive}" />
+                    <Button Classes="fbtn" Command="{Binding DismissCommand}" IsVisible="{Binding IsOver}" ToolTip.Tip="Put this away">
+                      <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                    </Button>
                   </StackPanel>
-                  <TextBlock Classes="muted" FontStyle="Italic" TextWrapping="Wrap" Text="{Binding Details.Snippet, FallbackValue=''}"
-                             IsVisible="{Binding Details.HasSnippet, FallbackValue=False}" />
-                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" Classes="facts">
-                    <TextBlock Grid.Row="0" Classes="muted" Text="Size" />
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Details.SizeText, FallbackValue=''}" />
-                    <TextBlock Grid.Row="1" Classes="muted" Text="Holds" IsVisible="{Binding Details.HasMeasure, FallbackValue=False}" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Details.Measure, FallbackValue=''}" IsVisible="{Binding Details.HasMeasure, FallbackValue=False}" />
-                    <TextBlock Grid.Row="2" Classes="muted" Text="Made" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Details.CreatedText, FallbackValue=''}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="3" Classes="muted" Text="Changed" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Details.ModifiedText, FallbackValue=''}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="4" Classes="muted" Text="Tags" IsVisible="{Binding Details.HasTags, FallbackValue=False}" />
-                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Details.TagText, FallbackValue=''}" IsVisible="{Binding Details.HasTags, FallbackValue=False}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="5" Classes="muted" Text="In" />
-                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Details.Where, FallbackValue=''}" TextWrapping="Wrap" />
-                  </Grid>
-                </StackPanel>
-              </Panel>
-            </ScrollViewer>
-          </Border>
-          <!-- Column headings for the details view: click to sort, again for the other way round. -->
-          <Border DockPanel.Dock="Top" Classes="stickyhead" Padding="16,0,24,0" IsVisible="{Binding IsDetails}">
-            <!-- Columns from the right, so Name takes what is left; Kind and Tags step aside when the list is narrow. -->
-            <DockPanel>
-              <Button DockPanel.Dock="Right" Width="80" Classes="link sorthead" Content="Size" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Size}" HorizontalContentAlignment="Right" />
-              <TextBlock DockPanel.Dock="Right" Width="150" Classes="label" Text="Tags" FontSize="{DynamicResource Text12}" FontWeight="SemiBold" VerticalAlignment="Center" Padding="6,0" IsVisible="{Binding !IsNarrow}" />
-              <Button DockPanel.Dock="Right" Width="140" Classes="link sorthead" Content="{Binding KindHeading}" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Kind}" IsVisible="{Binding !IsNarrow}" />
-              <Button DockPanel.Dock="Right" Width="160" Classes="link sorthead" Content="Date changed" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Modified}" />
-              <Button Classes="link sorthead" Content="Name" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Name}" />
-            </DockPanel>
-          </Border>
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis" />
+                    <ProgressBar Value="{Binding Fraction}" Minimum="0" Maximum="1" Height="4" MinHeight="4" IsVisible="{Binding IsActive}" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- The files card. -->
+        <Border Classes="fcard" ClipToBounds="True">
           <Panel>
-            <c:EmptyState Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="0,60,0,0" />
-            <!-- Column view: the folders on the way, then this folder's list; the other views use the list alone. -->
-            <ScrollViewer x:Name="ColumnsScroller" HorizontalScrollBarVisibility="{Binding ColumnsScroll}" VerticalScrollBarVisibility="Disabled">
-            <DockPanel>
-            <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Columns}" IsVisible="{Binding IsColumns}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FileColumnViewModel">
-                  <Border Width="230" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
-                    <ScrollViewer>
-                      <ItemsControl ItemsSource="{Binding Rows}" Margin="6">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:FileColumnRow">
-                            <Button Classes="columnrow" Classes.on="{Binding IsOnPath}" Command="{Binding GoCommand}"
-                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                              <DockPanel>
-                                <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.ChevronRight}" Size="12" Opacity="0.5" IsVisible="{Binding IsFolder}" VerticalAlignment="Center" />
-                                <c:Icon DockPanel.Dock="Left" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="15" Classes.folder="{Binding IsFolder}"
-                                        Margin="0,0,8,0" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                              </DockPanel>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </ScrollViewer>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <ListBox x:Name="FileList" Classes="files" Classes.thumbs="{Binding IsThumbnails}" Classes.columns="{Binding IsColumns}" ItemsSource="{Binding Items}" SelectionMode="Multiple"
-                     Background="Transparent" DragDrop.AllowDrop="True" Padding="8,6"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-              <ListBox.DataTemplates>
-                <DataTemplate DataType="vm:FileHeaderRow">
-                  <DockPanel Margin="8,12,8,4" MinWidth="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static c:Widths.LessMargin}}">
-                    <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding CountText}" />
-                    <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" />
-                  </DockPanel>
-                </DataTemplate>
-                <DataTemplate DataType="vm:FileRowViewModel">
-                  <Panel Classes.cut="{Binding IsCut}">
-                    <!-- Details -->
-                    <DockPanel IsVisible="{Binding Owner.IsDetails}" Height="30" ToolTip.Tip="{Binding Tip}">
-                      <TextBlock DockPanel.Dock="Right" Width="80" Classes="muted" Text="{Binding SizeText}" VerticalAlignment="Center" TextAlignment="Right" />
-                      <DockPanel DockPanel.Dock="Right" Width="150" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip.Tip="{Binding TagText}" IsVisible="{Binding !Owner.IsNarrow}">
-                        <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagDot}" VerticalAlignment="Center" Margin="0,0,6,0" IsVisible="{Binding HasTags}">
-                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                        <TextBlock Classes="muted" Text="{Binding TagText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      </DockPanel>
-                      <Panel DockPanel.Dock="Right" Width="134" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding !Owner.IsNarrow}">
-                        <TextBlock Classes="muted" Text="{Binding KindText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Entry.Path}" IsVisible="{Binding !HasSpace}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasSpace}">
-                          <Border Classes="spacebar" Width="{Binding SpaceBar}" Height="8" VerticalAlignment="Center" />
-                          <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding SpaceText}" VerticalAlignment="Center" />
-                        </StackPanel>
-                      </Panel>
-                      <TextBlock DockPanel.Dock="Right" Width="154" Classes="muted" Text="{Binding ModifiedText}" VerticalAlignment="Center" Margin="6,0,0,0" />
-                      <c:Icon DockPanel.Dock="Left" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" Classes.folder="{Binding IsFolder}" Margin="0,0,10,0" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsRenaming}" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <!-- List -->
-                    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Owner.IsListLike}" Height="26" ToolTip.Tip="{Binding Tip}">
-                      <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" Classes.folder="{Binding IsFolder}" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Name}" IsVisible="{Binding !IsRenaming}" VerticalAlignment="Center" />
-                      <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagDot}" VerticalAlignment="Center" ToolTip.Tip="{Binding TagText}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                      </ItemsControl>
-                    </StackPanel>
-                    <!-- Thumbnails -->
-                    <StackPanel IsVisible="{Binding Owner.IsThumbnails}" Width="{Binding Owner.ThumbnailSize}" Spacing="6" Margin="4">
-                      <Border Height="{Binding Owner.ThumbnailSize}" Classes="thumb">
+            <DockPanel IsVisible="{Binding !IsPreviewing}">
+              <!-- The details pane: a preview, then size, dates, picture size or PDF pages, tags. -->
+              <Border DockPanel.Dock="Right" Width="290" IsVisible="{Binding ShowDetails}" BorderBrush="{DynamicResource FilesCardLine}" BorderThickness="1,0,0,0">
+                <ScrollViewer>
+                  <Panel Margin="16">
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Pick a file or folder to see its details. Space shows it bigger."
+                               IsVisible="{Binding !HasDetails}" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding PickSummary.Text, FallbackValue=''}" IsVisible="{Binding HasPickSummary}" Background="{DynamicResource FilesCard}" />
+                    <StackPanel Spacing="12" IsVisible="{Binding HasDetails}">
+                      <Border Classes="fpreview" Height="190">
                         <Panel>
-                          <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="36" Classes.folder="{Binding IsFolder}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasThumbnail}" />
-                          <Image Source="{Binding Thumbnail}" Stretch="Uniform" IsVisible="{Binding HasThumbnail}" />
+                          <c:Icon Data="{Binding Details.Icon, Converter={x:Static c:IconConverter.Instance}, FallbackValue={x:Null}}" Size="56" StrokeWidth="1.2"
+                                  c:PaletteBrush.Stroke="{Binding Details.ToneBrush, FallbackValue={x:Null}}" c:PaletteBrush.Fill="{Binding Details.FillBrush, FallbackValue={x:Null}}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Details.ShowsIcon, FallbackValue=False}" />
+                          <TextBlock Classes="muted" Text="Opening…" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Details.IsLoading, FallbackValue=False}" />
+                          <ItemsControl ItemsSource="{Binding Details.Pictures, FallbackValue={x:Null}}" IsVisible="{Binding Details.HasPictures, FallbackValue=False}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="Bitmap">
+                                <Image Source="{Binding}" Stretch="Uniform" MaxHeight="190" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding Details.Text, FallbackValue=''}" IsVisible="{Binding Details.HasText, FallbackValue=False}" TextWrapping="Wrap"
+                                     FontSize="{DynamicResource Text11}" Margin="10" TextTrimming="CharacterEllipsis" />
                         </Panel>
                       </Border>
-                      <TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                 FontSize="{DynamicResource Text12}" IsVisible="{Binding !IsRenaming}" />
-                      <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagDot}" HorizontalAlignment="Center" IsVisible="{Binding HasTags}" ToolTip.Tip="{Binding TagText}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                      </ItemsControl>
-                    </StackPanel>
-                    <!-- Renaming, in any view -->
-                    <StackPanel IsVisible="{Binding IsRenaming}" VerticalAlignment="Center" Margin="26,0,0,0">
-                      <TextBox Classes="rename" Text="{Binding RenameText}" MinWidth="220" KeyDown="RenameKeys" LostFocus="RenameLost" />
-                      <TextBlock Classes="problem" FontSize="{DynamicResource Text11}" Text="{Binding RenameProblem}" IsVisible="{Binding RenameProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Details.Name, FallbackValue=''}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Classes="muted" Text="{Binding Details.KindText, FallbackValue=''}" />
+                      </StackPanel>
+                      <TextBlock Classes="muted" FontStyle="Italic" TextWrapping="Wrap" Text="{Binding Details.Snippet, FallbackValue=''}"
+                                 IsVisible="{Binding Details.HasSnippet, FallbackValue=False}" />
+                      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" Classes="facts">
+                        <TextBlock Grid.Row="0" Classes="muted" Text="Size" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Details.SizeText, FallbackValue=''}" />
+                        <TextBlock Grid.Row="1" Classes="muted" Text="Holds" IsVisible="{Binding Details.HasMeasure, FallbackValue=False}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Details.Measure, FallbackValue=''}" IsVisible="{Binding Details.HasMeasure, FallbackValue=False}" />
+                        <TextBlock Grid.Row="2" Classes="muted" Text="Made" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Details.CreatedText, FallbackValue=''}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="3" Classes="muted" Text="Changed" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Details.ModifiedText, FallbackValue=''}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="4" Classes="muted" Text="Tags" IsVisible="{Binding Details.HasTags, FallbackValue=False}" />
+                        <ItemsControl Grid.Row="4" Grid.Column="1" ItemsSource="{Binding Details.Tags, FallbackValue={x:Null}}" ItemTemplate="{StaticResource TagChip}"
+                                      IsVisible="{Binding Details.HasTags, FallbackValue=False}" Margin="0,0,0,6">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Grid.Row="5" Classes="muted" Text="In" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Details.Where, FallbackValue=''}" TextWrapping="Wrap" />
+                      </Grid>
                     </StackPanel>
                   </Panel>
-                </DataTemplate>
-              </ListBox.DataTemplates>
-            </ListBox>
-            </DockPanel>
-            </ScrollViewer>
-
-            <!-- Quick Look: Space shows the file big over the list; Space or Esc closes it, arrows go through the folder. -->
-            <Border IsVisible="{Binding IsQuickLooking}" Background="{DynamicResource Scrim}" PointerPressed="QuickLookBackdrop">
-              <Border Background="{DynamicResource Surface}" CornerRadius="10" BoxShadow="{DynamicResource OverlayShadow}" Margin="36,20" MaxWidth="1100"
-                      PointerPressed="QuickLookCard">
+                </ScrollViewer>
+              </Border>
+              <!-- Column headings for the details view: quiet, click to sort, again for the other way round. -->
+              <Border DockPanel.Dock="Top" Classes="fheads" Padding="10,0,24,0" IsVisible="{Binding IsDetails}">
+                <!-- Columns from the right, so Name takes what is left; Kind and Tags step aside when the list is narrow. -->
                 <DockPanel>
-                  <Border DockPanel.Dock="Top" Padding="18,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                    <DockPanel>
-                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                        <Button Classes="quiet" Content="Open" Command="{Binding OpenLookedCommand}" ToolTip.Tip="Open it in its usual program (Enter)" />
-                        <Button Classes="quiet format icon" Command="{Binding CloseQuickLookCommand}" ToolTip.Tip="Close (Space or Esc)">
-                          <c:Icon Data="{StaticResource Icon.Close}" Size="14" />
-                        </Button>
-                      </StackPanel>
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock FontWeight="SemiBold" Text="{Binding QuickLook.Name, FallbackValue=''}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis">
-                          <Run Text="{Binding QuickLook.KindText, FallbackValue=''}" />
-                          <Run Text="  " />
-                          <Run Text="{Binding QuickLook.SizeText, FallbackValue=''}" />
-                          <Run Text="  " />
-                          <Run Text="{Binding QuickLook.Measure, FallbackValue=''}" />
-                          <Run Text="  " />
-                          <Run Text="{Binding QuickLook.ModifiedText, FallbackValue=''}" />
-                        </TextBlock>
-                      </StackPanel>
-                    </DockPanel>
-                  </Border>
-                  <Panel>
-                    <TextBlock Classes="muted" Text="Opening…" Margin="20" IsVisible="{Binding QuickLook.IsLoading, FallbackValue=False}" />
-                    <ScrollViewer IsVisible="{Binding QuickLook.HasPictures, FallbackValue=False}">
-                      <ItemsControl ItemsSource="{Binding QuickLook.Pictures, FallbackValue={x:Null}}" Margin="20,16">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="Bitmap">
-                            <Border Background="{DynamicResource Paper}" BoxShadow="{DynamicResource CardShadow}" Margin="0,0,0,16" HorizontalAlignment="Center">
-                              <Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" />
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </ScrollViewer>
-                    <ScrollViewer IsVisible="{Binding QuickLook.HasText, FallbackValue=False}">
-                      <SelectableTextBlock Text="{Binding QuickLook.Text, FallbackValue=''}" TextWrapping="Wrap" Margin="24,18" FontSize="{DynamicResource Text13}" />
-                    </ScrollViewer>
-                    <StackPanel IsVisible="{Binding QuickLook.ShowsIcon, FallbackValue=False}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="40">
-                      <c:Icon Data="{Binding QuickLook.Icon, Converter={x:Static c:IconConverter.Instance}, FallbackValue={x:Null}}" Size="64"
-                              Classes.folder="{Binding QuickLook.IsFolder, FallbackValue=False}" HorizontalAlignment="Center" />
-                      <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                                 Text="There's no preview for this kind of file. Press Enter to open it in its usual program." />
+                  <Button DockPanel.Dock="Right" Width="80" Classes="fsort" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Size}" HorizontalContentAlignment="Right">
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,0">
+                      <c:Icon Data="{Binding SortMark, Converter={x:Static c:IconConverter.Instance}}" Size="10" IsVisible="{Binding SortedBySize}" VerticalAlignment="Center" />
+                      <TextBlock Text="Size" VerticalAlignment="Center" />
                     </StackPanel>
-                  </Panel>
+                  </Button>
+                  <Border DockPanel.Dock="Right" Width="150" IsVisible="{Binding !IsNarrow}">
+                    <TextBlock Classes="muted" Text="Tags" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                  </Border>
+                  <Button DockPanel.Dock="Right" Width="140" Classes="fsort" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Kind}" IsVisible="{Binding !IsNarrow}">
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0">
+                      <TextBlock Text="{Binding KindHeading}" VerticalAlignment="Center" />
+                      <c:Icon Data="{Binding SortMark, Converter={x:Static c:IconConverter.Instance}}" Size="10" IsVisible="{Binding SortedByKind}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button DockPanel.Dock="Right" Width="160" Classes="fsort" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Modified}">
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0">
+                      <TextBlock Text="Date changed" VerticalAlignment="Center" />
+                      <c:Icon Data="{Binding SortMark, Converter={x:Static c:IconConverter.Instance}}" Size="10" IsVisible="{Binding SortedByModified}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="fsort" Command="{Binding SortByCommand}" CommandParameter="{x:Static files:FileSort.Name}">
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="6,0,0,0">
+                      <TextBlock Text="Name" VerticalAlignment="Center" />
+                      <c:Icon Data="{Binding SortMark, Converter={x:Static c:IconConverter.Instance}}" Size="10" IsVisible="{Binding SortedByName}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
                 </DockPanel>
               </Border>
-            </Border>
-
-            <!-- Renaming several at once: find and replace, or one name with numbers, checked before anything changes. -->
-            <Border IsVisible="{Binding IsBulkRenaming}" Background="{DynamicResource Scrim}">
-              <Border DataContext="{Binding BulkRename}" x:DataType="vm:BulkRenameViewModel" Background="{DynamicResource Surface}" CornerRadius="10"
-                      BoxShadow="{DynamicResource OverlayShadow}" Margin="36,20" MaxWidth="760" Padding="22,18">
+              <Panel>
+                <c:EmptyState Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="24,60,24,24" VerticalAlignment="Top" HorizontalAlignment="Center" />
+                <!-- Column view: the folders on the way, then this folder's list; the other views use the list alone. -->
+                <ScrollViewer x:Name="ColumnsScroller" HorizontalScrollBarVisibility="{Binding ColumnsScroll}" VerticalScrollBarVisibility="Disabled">
                 <DockPanel>
-                  <TextBlock DockPanel.Dock="Top" Classes="h2" Text="{Binding Title, FallbackValue=''}" Margin="0,0,0,12" />
-                  <StackPanel DockPanel.Dock="Top" Spacing="10">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                      <TextBox Text="{Binding Find}" Width="220" PlaceholderText="Find, e.g. IMG_" />
-                      <TextBox Text="{Binding Replace}" Width="220" PlaceholderText="Replace with" />
-                      <CheckBox Content="Match case" IsChecked="{Binding MatchCase}" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <WrapPanel ItemSpacing="10" LineSpacing="8">
-                      <CheckBox Content="Name and number them" IsChecked="{Binding Numbered}" VerticalAlignment="Center" />
-                      <TextBox Text="{Binding NumberedName}" Width="200" PlaceholderText="e.g. Site visit" IsEnabled="{Binding Numbered}" />
-                      <TextBlock Classes="muted" Text="from" VerticalAlignment="Center" />
-                      <NumericUpDown Value="{Binding StartAt}" Minimum="0" Maximum="100000" Increment="1" FormatString="0" Width="110" IsEnabled="{Binding Numbered}" />
-                      <TextBlock Classes="muted" Text="digits" VerticalAlignment="Center" />
-                      <NumericUpDown Value="{Binding Digits}" Minimum="1" Maximum="6" Increment="1" FormatString="0" Width="110" IsEnabled="{Binding Numbered}" />
-                    </WrapPanel>
-                  </StackPanel>
-                  <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-                      <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" />
-                      <Button Classes="primary" Content="Rename them" Command="{Binding ApplyCommand}" />
-                    </StackPanel>
-                    <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                  </DockPanel>
-                  <Border Margin="0,14,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-                    <ScrollViewer>
-                      <ItemsControl ItemsSource="{Binding Changes}" Margin="0,8,0,0">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="files:BulkRename+Change">
-                            <Grid ColumnDefinitions="*,24,*" Margin="0,3">
-                              <TextBlock Classes="muted" Text="{Binding From}" TextTrimming="CharacterEllipsis" />
-                              <c:Icon Grid.Column="1" Data="{StaticResource Icon.ChevronRight}" Size="12" Opacity="0.5" HorizontalAlignment="Center" />
-                              <TextBlock Grid.Column="2" Text="{Binding To}" Classes.problem="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Problem}" />
-                            </Grid>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </ScrollViewer>
-                  </Border>
-                </DockPanel>
-              </Border>
-            </Border>
-          </Panel>
-        </DockPanel>
-
-        <!-- A PDF or picture shown here, page by page, as in Mail. -->
-        <DockPanel IsVisible="{Binding IsPreviewing}">
-          <DockPanel DataContext="{Binding Preview}" x:DataType="vm:AttachmentPreviewViewModel">
-            <Border DockPanel.Dock="Top" Padding="20,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-              <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-                  <Button Classes="link" Content="Open" Command="{Binding OpenCommand}" ToolTip.Tip="Open it in its usual program" />
-                  <Button Classes="quiet" Content="Back to the folder" Command="{Binding CloseCommand}" />
-                </StackPanel>
-                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </Border>
-            <TextBlock DockPanel.Dock="Top" Classes="muted" FontSize="{DynamicResource Text12}" Margin="20,8,20,0" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
-            <Panel>
-              <TextBlock Classes="muted" Margin="20" Text="Opening…" IsVisible="{Binding IsLoading}" />
-              <ScrollViewer>
-                <ItemsControl ItemsSource="{Binding Pages}" Margin="20,16">
+                <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Columns}" IsVisible="{Binding IsColumns}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="Bitmap">
-                      <Border Background="{DynamicResource Paper}" BoxShadow="{DynamicResource CardShadow}" Margin="0,0,0,16" HorizontalAlignment="Center">
-                        <Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" />
+                    <DataTemplate x:DataType="vm:FileColumnViewModel">
+                      <Border Width="230" BorderBrush="{DynamicResource FilesCardLine}" BorderThickness="0,0,1,0">
+                        <ScrollViewer>
+                          <ItemsControl ItemsSource="{Binding Rows}" Margin="6">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:FileColumnRow">
+                                <Button Classes="fcolumn" Classes.on="{Binding IsOnPath}" Command="{Binding GoCommand}"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                  <DockPanel>
+                                    <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.ChevronRight}" Size="12" Opacity="0.5" IsVisible="{Binding IsFolder}" VerticalAlignment="Center" />
+                                    <c:Icon DockPanel.Dock="Left" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16"
+                                            c:PaletteBrush.Stroke="{Binding ToneBrush}" c:PaletteBrush.Fill="{Binding FillBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                  </DockPanel>
+                                </Button>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-              </ScrollViewer>
-            </Panel>
-          </DockPanel>
-        </DockPanel>
-      </Panel>
-    </DockPanel>
-  </c:PanelGrid>
+                <ListBox x:Name="FileList" Classes="filelist" Classes.thumbs="{Binding IsThumbnails}" Classes.columns="{Binding IsColumns}" ItemsSource="{Binding Items}" SelectionMode="Multiple"
+                         DragDrop.AllowDrop="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                  <ListBox.DataTemplates>
+                    <DataTemplate DataType="vm:FileHeaderRow">
+                      <DockPanel Margin="10,12,10,4" MinWidth="{Binding $parent[ListBox].Bounds.Width, Converter={x:Static c:Widths.LessMargin}}">
+                        <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding CountText}" />
+                        <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" />
+                      </DockPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:FileRowViewModel">
+                      <Panel Classes.cut="{Binding IsCut}">
+                        <!-- Details -->
+                        <DockPanel IsVisible="{Binding Owner.IsDetails}" Height="30" ToolTip.Tip="{Binding Tip}">
+                          <TextBlock DockPanel.Dock="Right" Width="80" Classes="muted" Text="{Binding SizeText}" VerticalAlignment="Center" TextAlignment="Right" />
+                          <ItemsControl DockPanel.Dock="Right" Width="150" Margin="6,0,0,0" ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagChip}"
+                                        VerticalAlignment="Center" ClipToBounds="True" ToolTip.Tip="{Binding TagText}" IsVisible="{Binding !Owner.IsNarrow}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                          <Panel DockPanel.Dock="Right" Width="134" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding !Owner.IsNarrow}">
+                            <TextBlock Classes="muted" Text="{Binding KindText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Entry.Path}" IsVisible="{Binding !HasSpace}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasSpace}">
+                              <Border Classes="spacebar" Width="{Binding SpaceBar}" Height="8" VerticalAlignment="Center" />
+                              <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding SpaceText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </Panel>
+                          <TextBlock DockPanel.Dock="Right" Width="154" Classes="muted" Text="{Binding ModifiedText}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                          <Panel DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" IsVisible="{Binding !HasShellIcon}"
+                                    c:PaletteBrush.Stroke="{Binding ToneBrush}" c:PaletteBrush.Fill="{Binding FillBrush}" />
+                            <Image Source="{Binding ShellIcon}" Width="16" Height="16" IsVisible="{Binding HasShellIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                          </Panel>
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsRenaming}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <!-- List -->
+                        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding Owner.IsListLike}" Height="30" ToolTip.Tip="{Binding Tip}">
+                          <Panel Width="16" Height="16" VerticalAlignment="Center">
+                            <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" IsVisible="{Binding !HasShellIcon}"
+                                    c:PaletteBrush.Stroke="{Binding ToneBrush}" c:PaletteBrush.Fill="{Binding FillBrush}" />
+                            <Image Source="{Binding ShellIcon}" Width="16" Height="16" IsVisible="{Binding HasShellIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                          </Panel>
+                          <TextBlock Text="{Binding Name}" IsVisible="{Binding !IsRenaming}" VerticalAlignment="Center" />
+                          <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagDot}" VerticalAlignment="Center" ToolTip.Tip="{Binding TagText}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                        </StackPanel>
+                        <!-- Thumbnails: Windows' big icon or a picture's own thumbnail, the name under it. -->
+                        <StackPanel IsVisible="{Binding Owner.IsThumbnails}" Width="{Binding Owner.ThumbnailSize}" Spacing="6">
+                          <Border Height="{Binding Owner.ThumbnailSize}" Classes="fthumb">
+                            <Panel>
+                              <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="{Binding Owner.GridIconSize}" StrokeWidth="1.1"
+                                      c:PaletteBrush.Stroke="{Binding ToneBrush}" c:PaletteBrush.Fill="{Binding FillBrush}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowsGridIcon}" />
+                              <Image Source="{Binding ShellIcon}" Stretch="Uniform" StretchDirection="DownOnly" IsVisible="{Binding ShowsGridShellIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                              <Image Source="{Binding Thumbnail}" Stretch="Uniform" IsVisible="{Binding HasThumbnail}" />
+                            </Panel>
+                          </Border>
+                          <TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                     FontSize="{DynamicResource Text12x5}" IsVisible="{Binding !IsRenaming}" />
+                          <ItemsControl ItemsSource="{Binding Tags}" ItemTemplate="{StaticResource TagDot}" HorizontalAlignment="Center" IsVisible="{Binding HasTags}" ToolTip.Tip="{Binding TagText}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          </ItemsControl>
+                        </StackPanel>
+                        <!-- Renaming, in any view -->
+                        <StackPanel IsVisible="{Binding IsRenaming}" VerticalAlignment="Center" Margin="28,0,0,0">
+                          <TextBox Classes="rename" Text="{Binding RenameText}" MinWidth="220" KeyDown="RenameKeys" LostFocus="RenameLost" />
+                          <TextBlock Classes="problem" FontSize="{DynamicResource Text11}" Text="{Binding RenameProblem}" IsVisible="{Binding RenameProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                      </Panel>
+                    </DataTemplate>
+                  </ListBox.DataTemplates>
+                </ListBox>
+                </DockPanel>
+                </ScrollViewer>
+
+                <!-- Quick Look: Space shows the file big over the list; Space or Esc closes it, arrows go through the folder. -->
+                <Border IsVisible="{Binding IsQuickLooking}" Background="{DynamicResource Scrim}" PointerPressed="QuickLookBackdrop">
+                  <Border Background="{DynamicResource Surface}" CornerRadius="10" BoxShadow="{DynamicResource OverlayShadow}" Margin="36,20" MaxWidth="1100"
+                          PointerPressed="QuickLookCard">
+                    <DockPanel>
+                      <Border DockPanel.Dock="Top" Padding="18,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <DockPanel>
+                          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="quiet" Content="Open" Command="{Binding OpenLookedCommand}" ToolTip.Tip="Open it in its usual program (Enter)" />
+                            <Button Classes="quiet format icon" Command="{Binding CloseQuickLookCommand}" ToolTip.Tip="Close (Space or Esc)">
+                              <c:Icon Data="{StaticResource Icon.Close}" Size="14" />
+                            </Button>
+                          </StackPanel>
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding QuickLook.Name, FallbackValue=''}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis">
+                              <Run Text="{Binding QuickLook.KindText, FallbackValue=''}" />
+                              <Run Text="  " />
+                              <Run Text="{Binding QuickLook.SizeText, FallbackValue=''}" />
+                              <Run Text="  " />
+                              <Run Text="{Binding QuickLook.Measure, FallbackValue=''}" />
+                              <Run Text="  " />
+                              <Run Text="{Binding QuickLook.ModifiedText, FallbackValue=''}" />
+                            </TextBlock>
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                      <Panel>
+                        <TextBlock Classes="muted" Text="Opening…" Margin="20" IsVisible="{Binding QuickLook.IsLoading, FallbackValue=False}" />
+                        <ScrollViewer IsVisible="{Binding QuickLook.HasPictures, FallbackValue=False}">
+                          <ItemsControl ItemsSource="{Binding QuickLook.Pictures, FallbackValue={x:Null}}" Margin="20,16">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="Bitmap">
+                                <Border Background="{DynamicResource Paper}" BoxShadow="{DynamicResource CardShadow}" Margin="0,0,0,16" HorizontalAlignment="Center">
+                                  <Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" />
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
+                        <ScrollViewer IsVisible="{Binding QuickLook.HasText, FallbackValue=False}">
+                          <SelectableTextBlock Text="{Binding QuickLook.Text, FallbackValue=''}" TextWrapping="Wrap" Margin="24,18" FontSize="{DynamicResource Text13}" />
+                        </ScrollViewer>
+                        <StackPanel IsVisible="{Binding QuickLook.ShowsIcon, FallbackValue=False}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="40">
+                          <c:Icon Data="{Binding QuickLook.Icon, Converter={x:Static c:IconConverter.Instance}, FallbackValue={x:Null}}" Size="64"
+                                  Classes.folder="{Binding QuickLook.IsFolder, FallbackValue=False}" HorizontalAlignment="Center" />
+                          <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                     Text="There's no preview for this kind of file. Press Enter to open it in its usual program." />
+                        </StackPanel>
+                      </Panel>
+                    </DockPanel>
+                  </Border>
+                </Border>
+
+                <!-- Renaming several at once: find and replace, or one name with numbers, checked before anything changes. -->
+                <Border IsVisible="{Binding IsBulkRenaming}" Background="{DynamicResource Scrim}">
+                  <Border DataContext="{Binding BulkRename}" x:DataType="vm:BulkRenameViewModel" Background="{DynamicResource Surface}" CornerRadius="10"
+                          BoxShadow="{DynamicResource OverlayShadow}" Margin="36,20" MaxWidth="760" Padding="22,18">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Top" Classes="h2" Text="{Binding Title, FallbackValue=''}" Margin="0,0,0,12" />
+                      <StackPanel DockPanel.Dock="Top" Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <TextBox Text="{Binding Find}" Width="220" PlaceholderText="Find, e.g. IMG_" />
+                          <TextBox Text="{Binding Replace}" Width="220" PlaceholderText="Replace with" />
+                          <CheckBox Content="Match case" IsChecked="{Binding MatchCase}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <WrapPanel ItemSpacing="10" LineSpacing="8">
+                          <CheckBox Content="Name and number them" IsChecked="{Binding Numbered}" VerticalAlignment="Center" />
+                          <TextBox Text="{Binding NumberedName}" Width="200" PlaceholderText="e.g. Site visit" IsEnabled="{Binding Numbered}" />
+                          <TextBlock Classes="muted" Text="from" VerticalAlignment="Center" />
+                          <NumericUpDown Value="{Binding StartAt}" Minimum="0" Maximum="100000" Increment="1" FormatString="0" Width="110" IsEnabled="{Binding Numbered}" />
+                          <TextBlock Classes="muted" Text="digits" VerticalAlignment="Center" />
+                          <NumericUpDown Value="{Binding Digits}" Minimum="1" Maximum="6" Increment="1" FormatString="0" Width="110" IsEnabled="{Binding Numbered}" />
+                        </WrapPanel>
+                      </StackPanel>
+                      <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                          <Button Classes="quiet" Content="Cancel" Command="{Binding CancelCommand}" />
+                          <Button Classes="primary" Content="Rename them" Command="{Binding ApplyCommand}" />
+                        </StackPanel>
+                        <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      </DockPanel>
+                      <Border Margin="0,14,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <ScrollViewer>
+                          <ItemsControl ItemsSource="{Binding Changes}" Margin="0,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="files:BulkRename+Change">
+                                <Grid ColumnDefinitions="*,24,*" Margin="0,3">
+                                  <TextBlock Classes="muted" Text="{Binding From}" TextTrimming="CharacterEllipsis" />
+                                  <c:Icon Grid.Column="1" Data="{StaticResource Icon.ChevronRight}" Size="12" Opacity="0.5" HorizontalAlignment="Center" />
+                                  <TextBlock Grid.Column="2" Text="{Binding To}" Classes.problem="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Problem}" />
+                                </Grid>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
+                      </Border>
+                    </DockPanel>
+                  </Border>
+                </Border>
+              </Panel>
+            </DockPanel>
+
+            <!-- A PDF or picture shown here, page by page, as in Mail. -->
+            <DockPanel IsVisible="{Binding IsPreviewing}">
+              <DockPanel DataContext="{Binding Preview}" x:DataType="vm:AttachmentPreviewViewModel">
+                <Border DockPanel.Dock="Top" Padding="20,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                      <Button Classes="link" Content="Open" Command="{Binding OpenCommand}" ToolTip.Tip="Open it in its usual program" />
+                      <Button Classes="quiet" Content="Back to the folder" Command="{Binding CloseCommand}" />
+                    </StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </Border>
+                <TextBlock DockPanel.Dock="Top" Classes="muted" FontSize="{DynamicResource Text12}" Margin="20,8,20,0" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+                <Panel>
+                  <TextBlock Classes="muted" Margin="20" Text="Opening…" IsVisible="{Binding IsLoading}" />
+                  <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Pages}" Margin="20,16">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="Bitmap">
+                          <Border Background="{DynamicResource Paper}" BoxShadow="{DynamicResource CardShadow}" Margin="0,0,0,16" HorizontalAlignment="Center">
+                            <Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" />
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Panel>
+              </DockPanel>
+            </DockPanel>
+          </Panel>
+        </Border>
+      </DockPanel>
+    </c:PanelGrid>
+  </DockPanel>
 </UserControl>
