@@ -155,6 +155,28 @@ public sealed class DateBox : Button
         flyout.ShowAt(this);
     }
 
+    /// <summary>
+    /// The month to pick a day from (or type one), opened on something that isn't a date box, such as a task's due
+    /// date: <paramref name="picked"/> gets the day, or null for Clear, and the pop-up closes.
+    /// </summary>
+    public static void PickAt(Control anchor, DateTime? day, Action<DateTime?> picked)
+    {
+        // The box goes in the pop-up, unseen, so its words and icons find the app's colours and pictures.
+        var box = new DateBox { SelectedDate = day, IsVisible = false, month = day ?? DateTime.Today };
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        flyout.Content = new Panel { Children = { box, box.Build() } };
+        box.open = flyout;
+        box.FillMonth();
+        box.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != SelectedDateProperty)
+                return;
+            picked(box.SelectedDate);
+            flyout.Hide();
+        };
+        flyout.ShowAt(anchor);
+    }
+
     /// <summary>What the pop-up shows, built without opening it. For the screenshot tool, which can't draw pop-ups.</summary>
     public Control Picture()
     {

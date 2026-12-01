@@ -998,7 +998,7 @@ public partial class ProjectsView : FullBleedView
         }
     }
 
-    private static IEnumerable<MenuItem> DueItems(TodoRow row)
+    private static IEnumerable<MenuItem> DueItems(TodoRow row, Control? anchor)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         (string Label, DateOnly? Due)[] choices =
@@ -1011,19 +1011,26 @@ public partial class ProjectsView : FullBleedView
             item.Click += (_, _) => row.SetDue(due);
             yield return item;
         }
+        // Any day at all: the month to pick from, or a date typed.
+        if (anchor is null)
+            yield break;
+        var exact = new MenuItem { Header = "Pick a date..." };
+        exact.Click += (_, _) => Controls.DateBox.PickAt(anchor, row.Todo.Due?.ToDateTime(TimeOnly.MinValue),
+            day => row.SetDue(day is { } picked ? DateOnly.FromDateTime(picked) : null));
+        yield return exact;
     }
 
     private void TodoDueClicked(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is TodoRow row)
-            new ContextMenu { ItemsSource = DueItems(row).ToList() }.Open(sender as Control);
+            new ContextMenu { ItemsSource = DueItems(row, sender as Control).ToList() }.Open(sender as Control);
     }
 
     private void TodoMenu(object? sender, ContextRequestedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not TodoRow row)
             return;
-        var due = new MenuItem { Header = "Due", ItemsSource = DueItems(row).ToList() };
+        var due = new MenuItem { Header = "Due", ItemsSource = DueItems(row, sender as Control).ToList() };
         var move = new MenuItem { Header = "Move into a project" };
         foreach (var project in row.Projects)
         {

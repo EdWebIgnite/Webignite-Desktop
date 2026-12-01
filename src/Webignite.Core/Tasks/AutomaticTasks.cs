@@ -23,9 +23,13 @@ public static class AutomaticTasks
         var tasks = new List<TaskItem>();
         // One to-do per chase that is due. A reminder round counts up each time one is emailed, so the next
         // week's reminder is a new to-do, and the one before it was ticked off when the mail went.
+        // One to-do per number and customer, even when the same invoice is here twice (read in from Xero and made here).
+        var chased = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var chase in Chasers.Find(all, today).Where(c => c.Due))
         {
             var stored = chase.Stored;
+            if (OwnInvoicing.NumberOf(stored) is { Length: > 0 } number && !chased.Add($"{chase.Kind}|{number}|{CustomerOf(stored)}"))
+                continue;
             var customer = CustomerOf(stored);
             if (chase.Kind == ChaseKind.FollowUp)
                 Add(stored, customer, $"{FollowUpKey}{stored.Id}", $"Follow up {chase.Number}{For(customer)}", today);
