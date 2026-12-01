@@ -43,6 +43,16 @@ public static class Postings
                 Lines = [JournalLine.Dr(debtors, total, client), .. income.Select(i => JournalLine.Cr(i.Account, i.Amount, client))],
             });
         }
+        // Its discount lapsed, not being paid by the due date: the discount is owed and earned on the day it lapsed.
+        if (own.DiscountLapsed is { } lapsed && ConditionalDiscount.Added(s) is > 0 and var withdrawn)
+        {
+            var shares = Share(income, total, withdrawn);
+            entries.Add(new JournalEntry
+            {
+                Id = $"discount-lapsed-{s.Id}", Date = lapsed, Memo = $"Discount withdrawn on {number}, paid late, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
+                Lines = [JournalLine.Dr(debtors, withdrawn, client), .. shares.Select(x => JournalLine.Cr(x.Account, x.Amount, client))],
+            });
+        }
         foreach (var (payment, at) in own.Payments.Select((p, i) => (p, i)))
             entries.Add(new JournalEntry
             {

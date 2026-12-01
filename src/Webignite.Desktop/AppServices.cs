@@ -739,7 +739,19 @@ public sealed class AppServices : IDisposable
         Store.DraftRetainerInvoices(documents, today);
         Store.AddRecurringExpenses(today);
         Store.RaiseRenewals(documents, today);
+        LapseLateDiscounts(today);
         Projects.MergeClientProjects(Clients.List());
+    }
+
+    // Invoices made here not paid in full by the due date and the days of grace: their discount lapses, so the full
+    // price shows as owed in the lists, reminders and statements (ConditionalDiscount).
+    private void LapseLateDiscounts(DateOnly today)
+    {
+        foreach (var invoice in Documents.List(Webignite.Core.Documents.DocumentKind.Invoice).Where(d => d.Own is not null))
+        {
+            if (!ReferenceEquals(Webignite.Core.Documents.ConditionalDiscount.Check(invoice, today), invoice))
+                Documents.Change(invoice.Id, s => Webignite.Core.Documents.ConditionalDiscount.Check(s, today) is var checkedNow && !ReferenceEquals(checkedNow, s) ? checkedNow : null);
+        }
     }
 
     /// <summary>Opens a link in the person's own default browser. Nothing is embedded in the app.</summary>

@@ -1157,6 +1157,33 @@ vm.Clients.Detail!.BackCommand.Execute(null);
             samplePages[n].Dispose();
         }
         Console.WriteLine("Saved own-invoice-pdf");
+
+        // A discount that holds only if paid by the due date: the PDF says what's owed after it, and once it has lapsed
+        // (three days' grace gone), that it was withdrawn.
+        var dueOn = new DateOnly(2027, 1, 15);
+        var discounted = Webignite.Core.Documents.OwnInvoicing.Issue(sample with
+        {
+            Id = "conditional", Own = null, Status = Webignite.Core.Documents.DocumentStatus.Draft,
+            Document = Webignite.Core.Documents.DocumentDefaults.Complete(sample.Document with
+            {
+                Number = "INV-0130", DueOrExpiryDate = dueOn, DocumentDiscountPercent = 10, Notes = null, Fields = [],
+                Lines = [new() { Product = "Website build", Description = "Design and build of the new site, as quoted on QU-0044.", Quantity = 1, UnitPrice = 10000 }],
+            }, new Webignite.Core.Documents.DocumentSettings(), new DateOnly(2027, 1, 1)),
+        }, [], DateTimeOffset.Now)!;
+        void Pdf(Webignite.Core.Documents.StoredDocument which, string name)
+        {
+            var (pages, _) = Webignite.Tools.PdfPages.Render(Webignite.Tools.DocumentPdfMaker.Make(Webignite.Core.Documents.DocumentSheets.Build(which, sampleBrand, null)), 1190, 1);
+            pages[0].Save(Path.Combine(output, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            pages[0].Dispose();
+            Console.WriteLine("Saved " + name);
+        }
+        Check("While the discount holds, the invoice says what's owed if paid after the due date",
+            Webignite.Core.Documents.ConditionalDiscount.IfLate(discounted) is { Owed: 10000m });
+        Pdf(discounted, "own-invoice-discount-holds");
+        var lapsedInvoice = Webignite.Core.Documents.ConditionalDiscount.Check(discounted, dueOn.AddDays(4));
+        Check("Unpaid three days after the due date, the discount lapses and the full price is owed",
+            Webignite.Core.Documents.OwnInvoicing.Due(lapsedInvoice) == 10000m);
+        Pdf(lapsedInvoice, "own-invoice-discount-lapsed");
     }
     Open(Page.Clients);
     Check("The menu opens Clients in the main window and leaves the popped-out one be",
