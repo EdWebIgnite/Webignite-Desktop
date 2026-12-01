@@ -217,7 +217,7 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
             });
         IsEmpty = all.Count == 0;
         Clash = OwnInvoicing.Clashes(all) is { Count: > 0 } clashes
-            ? $"{string.Join(", ", clashes)} {(clashes.Count == 1 ? "is" : "are")} on two {(Kind == DocumentKind.Quote ? "quotes" : "invoices")}: both PCs made one final at the same time. Void one of each and make it final again, so it gets a new number."
+            ? $"{string.Join(", ", clashes)} {(clashes.Count == 1 ? "is" : "are")} on two {(Kind == DocumentKind.Quote ? "quotes" : "invoices")}: both PCs made one final at the same time. Void one{(clashes.Count == 1 ? "" : " of each")} and make it final again, so it gets a new number."
             : null;
         Headline = DocumentHeadline.For(Kind, all, today);
         Tiles = [.. DocumentTiles.For(Kind, all, today).Select(t => new DocumentTileRow(t, Show == t.Show, () => Show = Show == t.Show ? DocumentShow.All : t.Show))];
