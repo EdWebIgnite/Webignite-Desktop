@@ -6595,6 +6595,19 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
     Dispatcher.UIThread.RunJobs();
     Check("The list says Sent and Not sent yet rather than Xero", vm.Invoices.ShowChips.Any(c => c.Label == "Sent") || vm.Invoices.Rows.Any(r => r.Number == ownNumber));
     Save("own-invoices-list");
+    {
+        // Both PCs made one final at once and gave it the same number: the list says so, and which to put right.
+        var original = services.Documents.List(DocumentKind.Invoice).First(d => d.Own?.Number == ownNumber);
+        var twin = services.Documents.Put(original with { Id = "twin-" + original.Id, Own = original.Own! with { Credits = [], Payments = [] }, Settled = null });
+        vm.Invoices.Refresh();
+        Dispatcher.UIThread.RunJobs();
+        Check("The same number on two invoices made here shows as a problem", vm.Invoices.HasClash && vm.Invoices.Clash!.Contains(ownNumber, StringComparison.Ordinal));
+        Save("own-invoices-clash");
+        services.Documents.Change(twin.Id, d => OwnInvoicing.Void(d, DateTimeOffset.Now));
+        vm.Invoices.Refresh();
+        Dispatcher.UIThread.RunJobs();
+        Check("Voiding one puts it right and the problem goes", !vm.Invoices.HasClash);
+    }
     Check("Right-click on one made final here offers Email it; a draft here offers Make final and email",
         vm.Invoices.Rows.First(r => r.Number == ownNumber) is { CanEmail: true, CanIssueAndEmail: false }
         && vm.Invoices.Rows.Where(r => r.Stored.Status == DocumentStatus.Draft && !r.InXero).All(r => r.CanIssueAndEmail && !r.CanEmail));

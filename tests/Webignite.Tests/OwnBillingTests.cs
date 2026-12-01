@@ -96,4 +96,39 @@ public sealed class OwnBillingTests
         Assert.Null(OwnInvoicing.MarkInvoiced(quote with { Settled = new SettledState { On = Now, As = Settlement.Declined } }, Now));
         Assert.Null(OwnInvoicing.MarkInvoiced(Issued(), Now));
     }
+
+    [Fact]
+    public void A_credit_note_and_a_void_from_the_other_pc_are_kept_when_they_sync()
+    {
+        var issued = Issued();
+        var credited = OwnInvoicing.Credit(issued, 1000m, "Cancelled", Samples.Today, [], Now)!;
+        var merged = Webignite.Core.Sync.SharedMerge.Document(credited, issued with { Updated = Now.AddMinutes(5) });
+        Assert.Single(merged.Own!.Credits);
+        Assert.Equal(Settlement.Credited, merged.Settled!.As);
+
+        var voided = OwnInvoicing.Void(issued, Now)!;
+        var afterVoid = Webignite.Core.Sync.SharedMerge.Document(voided, issued with { Updated = Now.AddMinutes(5) });
+        Assert.NotNull(afterVoid.Own!.Voided);
+        Assert.Equal(Settlement.Voided, afterVoid.Settled!.As);
+    }
+
+    [Fact]
+    public void Paid_on_one_pc_and_part_paid_on_the_other_comes_out_paid()
+    {
+        var issued = Issued();
+        var here = OwnInvoicing.Record(issued, 600m, Samples.Today, null, Now)!;
+        var there = OwnInvoicing.Record(issued, 400m, Samples.Today, null, Now.AddMinutes(1))!;
+        var merged = Webignite.Core.Sync.SharedMerge.Document(here, there);
+        Assert.Equal(0m, OwnInvoicing.Due(merged));
+        Assert.Equal(Settlement.Paid, merged.Settled!.As);
+    }
+
+    [Fact]
+    public void The_same_number_made_final_on_both_pcs_is_found()
+    {
+        var a = Issued() with { Id = "a" };
+        var b = Issued() with { Id = "b" };
+        Assert.Equal([a.Own!.Number], OwnInvoicing.Clashes([a, b]));
+        Assert.Empty(OwnInvoicing.Clashes([a, OwnInvoicing.Void(b, Now)!]));
+    }
 }

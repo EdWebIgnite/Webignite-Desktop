@@ -45,7 +45,7 @@ public static class SharedMerge
     /// whichever copy got furthest with Xero; credit notes and attachments made on either PC are all kept, and so are
     /// payments recorded on either PC against one made final in Webignite.
     /// </summary>
-    public static StoredDocument Document(StoredDocument older, StoredDocument newer) => newer with
+    public static StoredDocument Document(StoredDocument older, StoredDocument newer) => OwnInvoicing.Settle(newer with
     {
         Delivery = new Delivery
         {
@@ -64,13 +64,20 @@ public static class SharedMerge
         Status = (newer.Own ?? older.Own) is null ? newer.Status : DocumentStatus.Issued,
         Own = Own(older.Own, newer.Own),
         Attachments = [.. newer.Attachments.Concat(older.Attachments).DistinctBy(a => a.Name, StringComparer.OrdinalIgnoreCase)],
-    };
+    });
 
     private static OwnIssue? Own(OwnIssue? older, OwnIssue? newer) => (older, newer) switch
     {
         (null, _) => newer,
         (_, null) => older,
-        _ => newer with { Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded)).OrderBy(p => p.Date)] },
+        // Payments and credit notes recorded on either PC are all kept, and a void on either stays. Made final on both
+        // (each PC before the other's change came), the first number given stays.
+        _ => (older.Issued < newer.Issued ? newer with { Number = older.Number, Issued = older.Issued } : newer) with
+        {
+            Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded)).OrderBy(p => p.Date)],
+            Credits = [.. newer.Credits.Concat(older.Credits).DistinctBy(c => c.Number, StringComparer.OrdinalIgnoreCase).OrderBy(c => c.Date)],
+            Voided = Latest(older.Voided, newer.Voided),
+        },
     };
 
     private static DateTimeOffset? Latest(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null ? a : a > b ? a : b;

@@ -107,6 +107,16 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     public bool HasHint => Hint is not null;
 
+    /// <summary>
+    /// Numbers on more than one made here (both PCs made one final before either heard of the other's): what to do
+    /// about it, or null.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasClash))]
+    public partial string? Clash { get; set; }
+
+    public bool HasClash => Clash is not null;
+
     /// <summary>Does what the hint offers: shows the filter it names, or starts a new one.</summary>
     [RelayCommand]
     private void FollowHint()
@@ -206,6 +216,9 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
                 HasClient = clients.Contains(Webignite.Core.Clients.ClientDirectory.Key(stored.Document.Customer.Name)),
             });
         IsEmpty = all.Count == 0;
+        Clash = OwnInvoicing.Clashes(all) is { Count: > 0 } clashes
+            ? $"{string.Join(", ", clashes)} {(clashes.Count == 1 ? "is" : "are")} on two {(Kind == DocumentKind.Quote ? "quotes" : "invoices")}: both PCs made one final at the same time. Void one of each and make it final again, so it gets a new number."
+            : null;
         Headline = DocumentHeadline.For(Kind, all, today);
         Tiles = [.. DocumentTiles.For(Kind, all, today).Select(t => new DocumentTileRow(t, Show == t.Show, () => Show = Show == t.Show ? DocumentShow.All : t.Show))];
         Hint = ListHints.Shows(Rows.Count, Filter.IsActive) ? DocumentHeadline.Hint(Kind, all, today) : null;
