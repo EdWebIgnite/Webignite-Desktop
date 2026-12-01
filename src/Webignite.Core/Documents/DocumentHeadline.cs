@@ -22,7 +22,7 @@ public static class DocumentHeadline
         {
             var owed = Receivables.Owed(mine);
             if (owed > 0)
-                parts.Add(Money.Rand(owed) + " owed");
+                parts.Add(Money.Show(owed) + " owed");
             var overdue = mine.Count(d => Receivables.IsOverdue(d, today));
             if (overdue > 0)
                 parts.Add($"{overdue} overdue");
@@ -31,7 +31,7 @@ public static class DocumentHeadline
         {
             var waiting = Receivables.QuotesOut(mine, today);
             if (waiting > 0)
-                parts.Add(Money.Rand(waiting) + " waiting on clients");
+                parts.Add(Money.Show(waiting) + " waiting on clients");
             var accepted = mine.Count(d => d.Settled?.As is Settlement.Accepted or Settlement.Invoiced);
             if (accepted > 0)
                 parts.Add($"{accepted} accepted");
@@ -103,7 +103,7 @@ public static class DocumentHeadline
         var overdue = mine.Where(d => Receivables.IsOverdue(d, today)).ToList();
         if (overdue.Count > 0)
         {
-            var amount = Money.Rand(overdue.Sum(Receivables.Outstanding));
+            var amount = Money.Show(overdue.Sum(Receivables.Outstanding));
             return new(overdue.Count == 1
                 ? $"1 invoice is overdue, {amount}."
                 : $"{overdue.Count} invoices are overdue, {amount} in all.", "Show overdue", DocumentShow.Overdue);
@@ -130,7 +130,7 @@ public static class DocumentHeadline
                 accepted == 1 ? "Show it" : "Show them", DocumentShow.Settled);
 
         return kind == DocumentKind.Quote
-            ? new("Nothing to sort out. Quotes waiting on a client turn up on To-do when it's time to follow up.", "New quote", null)
+            ? new("Nothing to sort out. Quotes waiting on a client turn up as tasks when it's time to follow up.", "New quote", null)
             : new("Nothing to sort out. Every invoice is in Xero and none is overdue.", "New invoice", null);
     }
 

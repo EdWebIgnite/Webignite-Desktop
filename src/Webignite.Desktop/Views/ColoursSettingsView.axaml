@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:layout="using:Webignite.Core.Layout"
+             x:Class="Webignite.Desktop.Views.ColoursSettingsView"
+             x:DataType="vm:SettingsColoursViewModel">
+  <!-- Inside Settings' Colours card: the shared colour list, then each thing that can be colour-coded. -->
+  <UserControl.Resources>
+    <!-- A thing with its colour: a chip in it (writing black or white, whichever reads), the colour button, and the way back. -->
+    <DataTemplate x:Key="CodeRow" x:DataType="vm:ColourCodeRow">
+      <Grid ColumnDefinitions="200,Auto,*" Margin="0,0,0,6">
+        <Border CornerRadius="9" Padding="10,3" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{Binding Back}">
+          <TextBlock Text="{Binding Name}" Foreground="{Binding Ink}" FontSize="{DynamicResource Text12}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="180" />
+        </Border>
+        <c:ColourButton Grid.Column="1" Code="{Binding Code}" ShowAlpha="False" PickCommand="{Binding PickCommand}" Margin="8,0,0,0" MinWidth="128" />
+        <Button Grid.Column="2" Classes="link" Content="{Binding ResetLabel}" Command="{Binding ResetCommand}" IsVisible="{Binding Changed}"
+                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel Spacing="12">
+    <TextBlock Classes="h2" Text="Colours" />
+    <TextBlock Classes="muted" TextWrapping="Wrap"
+               Text="Colour-code anything: each thing starts in a colour of its own, and you can change it. One list of colours is offered wherever you pick one, the presets and any you add, on both PCs. Dark mode keeps the colours you picked, and writing on a colour turns black or white so it stays easy to read." />
+
+    <TextBlock Classes="label" Text="The colours offered" />
+    <ItemsControl ItemsSource="{Binding Presets}">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="layout:LibraryColour">
+          <Border Width="22" Height="22" CornerRadius="11" Background="{Binding Hex, Converter={x:Static c:ColourBrushes.Brush}}" ToolTip.Tip="{Binding Name}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock Classes="label" Text="Your colours" />
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding !HasMine}"
+               Text="None yet. Pick one below and click Add, or click Add to my colours under Other colour… wherever you pick one." />
+    <ItemsControl ItemsSource="{Binding Mine}" IsVisible="{Binding HasMine}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:MyColourRow">
+          <DockPanel Margin="0,0,0,6">
+            <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="11" VerticalAlignment="Center" Margin="0,0,10,0"
+                    Background="{Binding Hex, Converter={x:Static c:ColourBrushes.Brush}}" ToolTip.Tip="{Binding Hex}" />
+            <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Center" Margin="12,0,0,0"
+                    ToolTip.Tip="Take it off the list, with Undo. Things already in this colour keep it." />
+            <TextBox Text="{Binding Name}" MaxWidth="260" HorizontalAlignment="Left" MinWidth="200" LostFocus="NameLost" ToolTip.Tip="Its name, shown when you point at it">
+              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding KeepCommand}" /></TextBox.KeyBindings>
+            </TextBox>
+          </DockPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <c:ColourButton Code="{Binding NewColour}" ShowAlpha="False" PickCommand="{Binding PickNewCommand}" />
+      <Button Classes="quiet" Content="Add" Command="{Binding AddColourCommand}" ToolTip.Tip="Add this colour to your colours" />
+    </StackPanel>
+
+    <TextBlock Classes="label" Text="Calendar chips are coloured by" Margin="0,8,0,0" />
+    <ComboBox ItemsSource="{x:Static vm:SettingsColoursViewModel.ChipChoices}" SelectedItem="{Binding ChipsBy}" MinWidth="240" />
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+               Text="In the month, the week, Today and My day. An entry in someone's diary also has a stripe down its edge in that person's colour." />
+
+    <TextBlock Classes="label" Text="The top bar's areas" Margin="0,8,0,0" />
+    <ItemsControl ItemsSource="{Binding Areas}" ItemTemplate="{StaticResource CodeRow}" />
+
+    <StackPanel Spacing="6" IsVisible="{Binding HasPeople}">
+      <TextBlock Classes="label" Text="People and companies" Margin="0,8,0,0" />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                 Text="The dots on tasks for who it's for and its company, company badges on quotes and invoices, and the stripe on diary entries." />
+      <ItemsControl ItemsSource="{Binding People}" ItemTemplate="{StaticResource CodeRow}" />
+      <ItemsControl ItemsSource="{Binding Companies}" ItemTemplate="{StaticResource CodeRow}" />
+    </StackPanel>
+
+    <StackPanel Spacing="6" IsVisible="{Binding HasDiaries}">
+      <TextBlock Classes="label" Text="Diaries" Margin="0,8,0,0" />
+      <ItemsControl ItemsSource="{Binding Diaries}" ItemTemplate="{StaticResource CodeRow}" />
+    </StackPanel>
+
+    <TextBlock Classes="label" Text="Kinds of entry" Margin="0,8,0,0" />
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+               Text="Guessed from each entry: a link to join is a call, somewhere to go is a visit, a family diary is family, a task due is a deadline, and words such as flight or school say travel or school." />
+    <ItemsControl ItemsSource="{Binding Kinds}" ItemTemplate="{StaticResource CodeRow}" />
+
+    <StackPanel Spacing="6" IsVisible="{Binding HasLabels}">
+      <TextBlock Classes="label" Text="Labels on tasks" Margin="0,8,0,0" />
+      <ItemsControl ItemsSource="{Binding Labels}" ItemTemplate="{StaticResource CodeRow}" />
+    </StackPanel>
+
+    <TextBlock Classes="label" Text="Projects" Margin="0,8,0,0" />
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Classes="quiet" Content="Open Projects" Command="{Binding OpenProjectsCommand}" VerticalAlignment="Center" Margin="12,0,0,0" />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" VerticalAlignment="Center"
+                 Text="Each project takes its colour on the project: click its coloured square beside the name and pick one from the list, or any colour." />
+    </DockPanel>
+  </StackPanel>
+</UserControl>

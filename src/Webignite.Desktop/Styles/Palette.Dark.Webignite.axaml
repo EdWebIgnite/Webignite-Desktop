@@ -1,0 +1,224 @@
+<!--
+  Dark palette "Webignite", the dark look a new install starts with, and the pair of Palette.Light.Webignite.axaml.
+  Same names as Palette.axaml. The same 60-30-10 layout on graphite:
+    60%  the page (Canvas): graphite, #1E1F23.
+    30%  cards, panels, menus and flyouts a step lighter (#2A2C31), the ribbon band and lit top tab lighter again (#31343A).
+    10%  the accent, Smart Blue #586BA4, as in the light look.
+  Only the neutrals change from the light look (pages, cards, lines and words). The brand colours keep their hexes:
+  Smart Blue #586BA4, French Blue #324376, Light Gold #F5DD90, Tangerine Dream #F68E5F and Vibrant Coral #F76C5E,
+  and so do the category dots, project colours, file icons, mark-up pens and most area icon colours. Where a brand colour
+  is a fill it carries white words; today in the calendar and the soft tints are the brand colour seen through, over
+  the graphite. Problem words are Vibrant Coral itself here (5.7 to 1 on the page), where the light look needs a
+  deeper coral. Done is a lighter muted green, as the light look's reads too dark on graphite.
+  Readability tints, the only exceptions to "the same hex in both modes": Smart Blue and French Blue as words or small
+  icons would vanish on graphite (2.4 to 3.2, and 1.3 to 1), so the Mail area's icons use #8E9DD0, the Planner area's
+  #AAB6DD, and the accent as words (PrimaryText, InvoiceText) #9AA8D8, light tints of the same blues (4.7 to 6.2).
+  Buttons, picked pills, fills and the accent itself keep the brand hexes. The light palette deepens the Accounts
+  icons' tangerine a little for its light band; here they are Tangerine Dream itself.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Canvas" Color="#1E1F23" />
+  <SolidColorBrush x:Key="Surface" Color="#2A2C31" />
+  <!-- Mail and documents sit on paper; off-white in the dark looks so it doesn't glare. -->
+  <SolidColorBrush x:Key="Paper" Color="#E6E7EA" />
+  <!-- Writing on paper (the mail editor): the paper stays light in every palette, so its ink does too. -->
+  <SolidColorBrush x:Key="PaperText" Color="#23283A" />
+  <SolidColorBrush x:Key="PaperLine" Color="#C9CED9" />
+  <SolidColorBrush x:Key="PaperMuted" Color="#6B7286" />
+  <SolidColorBrush x:Key="PaperShade" Color="#F4F5F8" />
+  <SolidColorBrush x:Key="PaperLink" Color="#324376" />
+  <SolidColorBrush x:Key="PaperSelection" Color="#D3DAEE" />
+  <SolidColorBrush x:Key="Surface2" Color="#31343A" />
+  <SolidColorBrush x:Key="TableHead" Color="#303238" />
+  <SolidColorBrush x:Key="Line" Color="#3A3D44" />
+  <SolidColorBrush x:Key="Line2" Color="#4B4F58" />
+  <SolidColorBrush x:Key="Text" Color="#E8E9EC" />
+  <!-- Text a step softer than Text, for long lists such as the mail list. -->
+  <SolidColorBrush x:Key="SoftText" Color="#D0D3D9" />
+  <!-- Selected text in boxes: a soft highlight the text stays readable on. -->
+  <SolidColorBrush x:Key="Selection" Color="#3D4870" />
+  <SolidColorBrush x:Key="OnSelection" Color="#FFFFFF" />
+  <!-- A picked tab or filter shown as a pill: Smart Blue mixed into the graphite, with white words. -->
+  <SolidColorBrush x:Key="Picked" Color="#3D4870" />
+  <SolidColorBrush x:Key="OnPicked" Color="#FFFFFF" />
+  <!-- Where something dragged will land: the line, the ring and the card's outline, in the accent. -->
+  <SolidColorBrush x:Key="DropMark" Color="#586BA4" />
+  <SolidColorBrush x:Key="Ink" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Muted" Color="#A3A7B0" />
+
+  <!-- Sidebar: a little darker than the page. -->
+  <!-- The see-through panels beside the dock: what is under them shows through. -->
+  <SolidColorBrush x:Key="Nav" Color="#141519" />
+  <SolidColorBrush x:Key="NavHover" Color="#212328" />
+  <SolidColorBrush x:Key="NavSelected" Color="#31343A" />
+  <SolidColorBrush x:Key="NavText" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="NavMuted" Color="#9095A0" />
+  <!-- Dims the page behind the Ctrl+K search box. -->
+  <SolidColorBrush x:Key="Scrim" Color="#99000000" />
+
+  <!-- The accent, Smart Blue, and French Blue under the mouse, as in the light look, with white words. -->
+  <SolidColorBrush x:Key="Primary" Color="#586BA4" />
+  <SolidColorBrush x:Key="PrimaryHover" Color="#324376" />
+  <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+  <!-- The accent as words and small icons (a like, a pinned tool, a link-like line): the same as Primary, except in
+       Webignite dark, where Smart Blue words would vanish on graphite, so a light tint of it is used. -->
+  <SolidColorBrush x:Key="PrimaryText" Color="#9AA8D8" />
+
+  <!-- A problem: Vibrant Coral for words, and the coral seen through for its edge and the tint behind. -->
+  <SolidColorBrush x:Key="Attention" Color="#F76C5E" />
+  <SolidColorBrush x:Key="AttentionSoft" Color="#1FF76C5E" />
+  <SolidColorBrush x:Key="AttentionLine" Color="#8CF76C5E" />
+  <!-- Invoices in Smart Blue; quotes in Light Gold itself, which reads on graphite. -->
+  <SolidColorBrush x:Key="InvoiceTint" Color="#586BA4" />
+  <SolidColorBrush x:Key="InvoiceSoft" Color="#38586BA4" />
+  <!-- Invoice words, on InvoiceSoft or the page: the same as InvoiceTint, except where that would not read. -->
+  <SolidColorBrush x:Key="InvoiceText" Color="#9AA8D8" />
+  <SolidColorBrush x:Key="QuoteTint" Color="#F5DD90" />
+  <SolidColorBrush x:Key="QuoteSoft" Color="#24F5DD90" />
+  <SolidColorBrush x:Key="Ok" Color="#6FBF8E" />
+  <SolidColorBrush x:Key="OkSoft" Color="#266FBF8E" />
+  <SolidColorBrush x:Key="OkLine" Color="#666FBF8E" />
+
+  <!-- Mail categories and the Important mark: dots and flags only, never backgrounds. The person picks these, red and green too, as macOS offers them.
+       The same as in the light palette, so a category keeps its colour. The Important flag is Tangerine Dream. -->
+  <SolidColorBrush x:Key="CategoryRed" Color="#FF3B30" />
+  <SolidColorBrush x:Key="CategoryOrange" Color="#FF9500" />
+  <SolidColorBrush x:Key="CategoryYellow" Color="#FFCC00" />
+  <SolidColorBrush x:Key="CategoryLime" Color="#A4C400" />
+  <SolidColorBrush x:Key="CategoryGreen" Color="#34C759" />
+  <SolidColorBrush x:Key="CategoryMint" Color="#00C7BE" />
+  <SolidColorBrush x:Key="CategoryTeal" Color="#30B0C7" />
+  <SolidColorBrush x:Key="CategoryCyan" Color="#32ADE6" />
+  <SolidColorBrush x:Key="CategoryBlue" Color="#007AFF" />
+  <SolidColorBrush x:Key="CategoryIndigo" Color="#5856D6" />
+  <SolidColorBrush x:Key="CategoryPurple" Color="#AF52DE" />
+  <SolidColorBrush x:Key="CategoryMagenta" Color="#D63AAF" />
+  <SolidColorBrush x:Key="CategoryPink" Color="#FF2D55" />
+  <SolidColorBrush x:Key="CategoryBrown" Color="#A2845E" />
+  <SolidColorBrush x:Key="CategoryGrey" Color="#8E8E93" />
+  <SolidColorBrush x:Key="CategoryGraphite" Color="#545458" />
+  <SolidColorBrush x:Key="Important" Color="#F68E5F" />
+
+  <!-- Project squares: Asana's 16 project colours, the same in light and dark, with a near-black picture on top.
+       Red and green appear here only as a project's own colour; they still mean problem and done everywhere else. -->
+  <SolidColorBrush x:Key="ProjectRed" Color="#FF8576" />
+  <SolidColorBrush x:Key="ProjectOrange" Color="#FF9F4B" />
+  <SolidColorBrush x:Key="ProjectYellowOrange" Color="#F7BD51" />
+  <SolidColorBrush x:Key="ProjectYellow" Color="#FFD721" />
+  <SolidColorBrush x:Key="ProjectYellowGreen" Color="#C3E684" />
+  <SolidColorBrush x:Key="ProjectGreen" Color="#82D990" />
+  <SolidColorBrush x:Key="ProjectBlueGreen" Color="#6AD8BC" />
+  <SolidColorBrush x:Key="ProjectAqua" Color="#93F0D9" />
+  <SolidColorBrush x:Key="ProjectBlue" Color="#8DB8FF" />
+  <SolidColorBrush x:Key="ProjectIndigo" Color="#B8ACFF" />
+  <SolidColorBrush x:Key="ProjectPurple" Color="#E39EF2" />
+  <SolidColorBrush x:Key="ProjectMagenta" Color="#FFBEFF" />
+  <SolidColorBrush x:Key="ProjectHotPink" Color="#FC96BF" />
+  <SolidColorBrush x:Key="ProjectPink" Color="#FFC6BD" />
+  <SolidColorBrush x:Key="ProjectCoolGrey" Color="#AAAAAA" />
+  <SolidColorBrush x:Key="ProjectNone" Color="#D9D9D9" />
+  <SolidColorBrush x:Key="OnProject" Color="#050505" />
+
+  <!-- Depth: cards sit just above the page; cards you can click rise a little more under the mouse. -->
+  <!-- Two layers: a tight edge and a soft spread, so cards sit on the page rather than float. -->
+  <BoxShadows x:Key="CardShadow">0 1 2 0 #40000000, 0 4 14 0 #33000000</BoxShadows>
+  <BoxShadows x:Key="CardShadowRaised">0 2 4 0 #4D000000, 0 10 24 0 #73000000</BoxShadows>
+  <!-- Under things that float over the page: the Ctrl+K box, a note in the corner, the address suggestions. -->
+  <BoxShadows x:Key="OverlayShadow">0 12 32 0 #99000000</BoxShadows>
+  <BoxShadows x:Key="PopupShadow">0 6 18 0 #80000000</BoxShadows>
+  <!-- Under a table heading pinned at the top while its rows scroll. -->
+  <BoxShadows x:Key="HeadShadow">0 3 8 0 #66000000</BoxShadows>
+
+  <!-- Mark-up pens, drawn on client screenshots. Red marks what needs fixing. -->
+  <Color x:Key="MarkRed">#E03131</Color>
+  <Color x:Key="MarkYellow">#FCC419</Color>
+  <Color x:Key="MarkBlue">#1971C2</Color>
+  <!-- Round a numbered note, and its number: white, or black on the yellow pen. -->
+  <Color x:Key="MarkOutline">#FFFFFF</Color>
+  <Color x:Key="MarkOnYellow">#000000</Color>
+
+  <!-- Fluent accent follows the primary colour, so focus rings and selections match. -->
+  <Color x:Key="SystemAccentColor">#586BA4</Color>
+
+  <!-- Notes in the window corner: a raised dark card with a strip in the accent. -->
+  <SolidColorBrush x:Key="NotificationCardInformationBackgroundBrush" Color="#586BA4" />
+  <SolidColorBrush x:Key="NotificationCardBackgroundBrush" Color="#31343A" />
+  <SolidColorBrush x:Key="NotificationCardForegroundBrush" Color="#FFFFFF" />
+
+  <!-- One colour per area of the app, for its tab's icon and the icons in its ribbon: Mail and Planner light tints of
+       Smart Blue and French Blue (the brand blues vanish on graphite), Accounts Tangerine Dream, Computer a muted
+       gold-brown taken from Light Gold, Tools a slate, the last three as in the light palette. -->
+  <SolidColorBrush x:Key="AreaMail" Color="#8E9DD0" />
+  <SolidColorBrush x:Key="AreaPlanner" Color="#AAB6DD" />
+  <SolidColorBrush x:Key="AreaAccounts" Color="#F68E5F" />
+  <SolidColorBrush x:Key="AreaComputer" Color="#B08A3E" />
+  <SolidColorBrush x:Key="AreaTools" Color="#7A849B" />
+
+  <!-- Calendar: the grid's faint lines, the weekday band, the numbers of days outside the month, and today's fill,
+       Light Gold seen through over the graphite (its line along the top is Smart Blue). -->
+  <SolidColorBrush x:Key="CalendarLine" Color="#33363C" />
+  <SolidColorBrush x:Key="CalendarHead" Color="#25272C" />
+  <SolidColorBrush x:Key="CalendarOtherDay" Color="#70747D" />
+  <SolidColorBrush x:Key="CalendarToday" Color="#29F5DD90" />
+  <BoxShadows x:Key="CalendarTodayLine">inset 0 2 0 0 #586BA4</BoxShadows>
+  <!-- Shadows: soft depth, as ActiveCollab's cards float on the page. Faint is a small control under the mouse, Low a
+       small control that is picked or raised (a ribbon icon, a top tab, a top bar button), Card every card and panel on a page, Lift a card
+       under the mouse and things that float. CardLine is the card's own edge: a hairline here, as the shadow parts
+       card from page; here the whole line, as shadows barely show on a dark page, and the shadows are deeper. -->
+  <BoxShadows x:Key="ShadowFaint">0 1 2 0 #40000000</BoxShadows>
+  <BoxShadows x:Key="ShadowLow">0 1 2 0 #59000000, 0 2 6 0 #33000000</BoxShadows>
+  <BoxShadows x:Key="ShadowCard">0 1 2 0 #4D000000, 0 3 14 0 #40000000</BoxShadows>
+  <BoxShadows x:Key="ShadowLift">0 2 4 0 #66000000, 0 10 28 0 #80000000</BoxShadows>
+  <SolidColorBrush x:Key="CardLine" Color="#3A3D44" />
+  <!-- Board: the Projects board. Each column a card on the page, a step lighter in the dark looks; the task cards
+       in it with a hairline and a very soft shadow, a little stronger under the pointer. -->
+  <SolidColorBrush x:Key="BoardColumn" Color="#25272C" />
+  <SolidColorBrush x:Key="BoardColumnLine" Color="#33363C" />
+  <SolidColorBrush x:Key="BoardCard" Color="#2F3237" />
+  <SolidColorBrush x:Key="BoardCardLine" Color="#3D4047" />
+  <BoxShadows x:Key="BoardCardShadow">0 1 2 0 #33000000</BoxShadows>
+  <BoxShadows x:Key="BoardCardShadowHover">0 1 2 0 #40000000, 0 3 10 0 #59000000</BoxShadows>
+  <!-- Files, in the look of the Files app: the band its tabs sit on, the tint the side list and the status line sit
+       on, the cards the toolbar and the list sit on (a step lighter than the tint in the dark looks), their hairline,
+       the soft fills under the mouse and on what is picked, the accent bar and outline, and the colours of the icons
+       by kind of file (never red or green, which mean problem and done), the same as in the light palette. -->
+  <SolidColorBrush x:Key="FilesBand" Color="#18191C" />
+  <SolidColorBrush x:Key="FilesTint" Color="#1E1F23" />
+  <SolidColorBrush x:Key="FilesCard" Color="#2A2C31" />
+  <SolidColorBrush x:Key="FilesCardLine" Color="#3A3D44" />
+  <SolidColorBrush x:Key="FilesHover" Color="#33363C" />
+  <SolidColorBrush x:Key="FilesSideHover" Color="#2A2C31" />
+  <SolidColorBrush x:Key="FilesSelected" Color="#3D4870" />
+  <SolidColorBrush x:Key="FilesAccent" Color="#586BA4" />
+  <SolidColorBrush x:Key="FolderIcon" Color="#F5DD90" />
+  <SolidColorBrush x:Key="FolderIconLine" Color="#C9A54A" />
+  <SolidColorBrush x:Key="FileIconPicture" Color="#8C7BB8" />
+  <SolidColorBrush x:Key="FileIconDoc" Color="#586BA4" />
+  <SolidColorBrush x:Key="FileIconPdf" Color="#F68E5F" />
+  <SolidColorBrush x:Key="FileIconSheet" Color="#3F8E8C" />
+  <SolidColorBrush x:Key="FileIconSlides" Color="#B08A3E" />
+  <SolidColorBrush x:Key="FileIconMedia" Color="#A26FA8" />
+  <SolidColorBrush x:Key="FileIconArchive" Color="#8C7A62" />
+  <SolidColorBrush x:Key="FileIconCode" Color="#7A849B" />
+  <!-- Flyouts: the surface of menus, flyouts and tooltips (Styles/Flyouts.axaml), raised a step above the cards as
+       WinUI 3's are; the see-through tint laid over Windows 11's frosted glass when it is granted; the hairline round
+       them; a menu line under the mouse and pressed; and their deep, soft shadow. -->
+  <SolidColorBrush x:Key="FlyoutSurface" Color="#33353B" />
+  <SolidColorBrush x:Key="FlyoutAcrylicTint" Color="#D933353B" />
+  <SolidColorBrush x:Key="FlyoutLine" Color="#1FFFFFFF" />
+  <SolidColorBrush x:Key="FlyoutItemHover" Color="#40586BA4" />
+  <SolidColorBrush x:Key="FlyoutItemPressed" Color="#59586BA4" />
+  <BoxShadows x:Key="FlyoutShadow">0 8 16 0 #66000000, 0 0 2 0 #40000000</BoxShadows>
+  <BoxShadows x:Key="ToolTipShadow">0 2 6 0 #59000000</BoxShadows>
+  <!-- The same two for the submenus Fluent draws itself. -->
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#33353B" />
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#1FFFFFFF" />
+  <!-- Colour picker: the thumbs' white ring, a faint edge round it and its soft shadow, and the checks seen
+       through a see-through colour (Controls/ColourPickerParts.cs). -->
+  <SolidColorBrush x:Key="PickerThumb" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="PickerThumbEdge" Color="#66000000" />
+  <SolidColorBrush x:Key="PickerCheckerLight" Color="#4A4D52" />
+  <SolidColorBrush x:Key="PickerCheckerDark" Color="#323438" />
+  <BoxShadows x:Key="PickerShadow">0 1 4 0 #99000000</BoxShadows>
+</ResourceDictionary>

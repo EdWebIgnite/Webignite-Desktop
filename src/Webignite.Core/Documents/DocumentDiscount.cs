@@ -27,7 +27,7 @@ public static class DocumentDiscount
         }
         return Calculator.Amount(typed) is { } amount && amount > 0
             ? new Typed(null, Money.Cents(amount))
-            : new Typed(null, null, "Type the discount as 10% or an amount in Rand, e.g. 1000.");
+            : new Typed(null, null, "Type the discount as 10% or an amount, e.g. 1000.");
     }
 
     /// <summary>The discount as it's shown in the box: "10%", or the Rand amount without the R.</summary>

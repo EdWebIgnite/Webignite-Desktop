@@ -163,9 +163,9 @@ public sealed partial class ExpectedIncomeViewModel : ViewModelBase, IRefreshabl
             Settled.Add(new ExpectedRow(item, this));
 
         var open = months.SelectMany(m => m.Items).ToList();
-        Possible = Money.Rand(open.Sum(i => i.Amount));
-        Likely = Money.Rand(open.Sum(ExpectedRules.Likely));
-        CameIn = Money.Rand(settled.Where(i => i.Outcome == ExpectedOutcome.CameIn && i.Settled?.Year == Today.Year).Sum(i => i.Amount));
+        Possible = Money.Show(open.Sum(i => i.Amount));
+        Likely = Money.Show(open.Sum(ExpectedRules.Likely));
+        CameIn = Money.Show(settled.Where(i => i.Outcome == ExpectedOutcome.CameIn && i.Settled?.Year == Today.Year).Sum(i => i.Amount));
         CountLine = open.Count switch
         {
             0 => "Nothing on the list yet.",
@@ -203,7 +203,7 @@ public sealed class ExpectedMonthGroup(ExpectedMonth month, ExpectedIncomeViewMo
 {
     public string Name => month.Month.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
     public bool IsPast => month.Month < new DateOnly(today.Year, today.Month, 1);
-    public string Totals => $"{Money.Rand(month.Likely)} likely  ·  {Money.Rand(month.Possible)} if all of it comes in";
+    public string Totals => $"{Money.Show(month.Likely)} likely  ·  {Money.Show(month.Possible)} if all of it comes in";
     public IReadOnlyList<ExpectedRow> Rows { get; } = [.. month.Items.Select(i => new ExpectedRow(i, owner))];
 }
 
@@ -216,9 +216,9 @@ public sealed partial class ExpectedRow(ExpectedIncome item, ExpectedIncomeViewM
     public string Name => item.Who.Length > 0 ? item.Who : item.What;
     public string Detail => item.Who.Length > 0 ? item.What : "";
     public bool HasDetail => Detail.Length > 0;
-    public string Amount => Money.Rand(item.Amount);
+    public string Amount => Money.Show(item.Amount);
     public string Sure => $"{ExpectedRules.Label(item.Percent)}, {item.Percent.ToString(CultureInfo.InvariantCulture)}%";
-    public string LikelyText => Money.Rand(ExpectedRules.Likely(item)) + " likely";
+    public string LikelyText => Money.Show(ExpectedRules.Likely(item)) + " likely";
     public bool IsOpen => item.Outcome == ExpectedOutcome.Open;
     public bool CameIn => item.Outcome == ExpectedOutcome.CameIn;
     public bool Lost => item.Outcome == ExpectedOutcome.Lost;

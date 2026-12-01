@@ -20,7 +20,7 @@ public sealed class ListPageTests
 
         invoices.Search = "fynbos";
         Assert.Equal("Fynbos Physio", Assert.Single(invoices.Rows).Customer);
-        Assert.Equal($"1 of 2, {Money.Rand(2800m)}", invoices.Summary); // Rand uses spaces that don't break
+        Assert.Equal($"1 of 2, {Money.Show(2800m)}", invoices.Summary); // Rand uses spaces that don't break
 
         invoices.Search = "nobody by this name";
         Assert.Empty(invoices.Rows);

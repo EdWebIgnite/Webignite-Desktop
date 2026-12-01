@@ -11,6 +11,18 @@ public class XeroPayloadTests
         new Line { Description = "Thank you" }) with { Notes = "EFT to FNB", DocumentDiscountAmount = 100m, Total = null });
 
     [Fact]
+    public void A_vat_registered_company_s_invoice_goes_in_with_prices_before_vat()
+    {
+        var company = new Webignite.Core.People.Company("homes", "Northfield Homes Ltd", "orange") { VatRegistered = true };
+        var doc = DocumentDefaults.Complete(Samples.NewInvoice(Samples.Priced("Groundworks", 1, 1000m)), Samples.Settings, Samples.Today, company);
+        var p = XeroPayload.Build(doc, "contact-1", "200", CompanyBilling.XeroTaxType(company));
+
+        Assert.Equal("Exclusive", (string?)p["LineAmountTypes"]);
+        Assert.Equal("OUTPUT2", (string?)p["LineItems"]!.AsArray()[0]!["TaxType"]);
+        Assert.Equal(1150m, doc.Total);
+    }
+
+    [Fact]
     public void Invoice_is_a_draft_sales_invoice_without_tax()
     {
         var p = XeroPayload.Build(Invoice(), "contact-1", "200", "NONE");

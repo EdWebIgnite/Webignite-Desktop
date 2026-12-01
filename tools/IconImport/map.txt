@@ -1,0 +1,169 @@
+# Which Iconoir icon (https://iconoir.com) each key in src/Webignite.Desktop/Styles/Icons.axaml shows.
+# "-" means drawn by hand in Iconoir's manner, as Iconoir has nothing close; the script leaves those alone.
+# A comment after a name marks the nearest pick where Iconoir has no exact match.
+Icon.Overview       view-structure-up
+Icon.Clients        group
+Icon.Quotes         page
+Icon.Invoices       cash                 # no receipt
+Icon.Retainers      repeat
+Icon.HardDrive      hard-drive
+Icon.Money          wallet
+Icon.Reports        stats-up-square
+Icon.Todo           check-square
+Icon.Calendar       calendar
+Icon.Diary          open-book
+Icon.Planner        calendar-check
+Icon.Approve        clipboard-check
+Icon.Mail           mail
+Icon.Markup         design-nib
+Icon.Tools          tools
+Icon.ChevronLeft    nav-arrow-left
+Icon.Panels         view-columns-3
+Icon.Settings       settings
+Icon.Notes          notes
+Icon.Checklist      task-list
+Icon.Pin            pin
+Icon.Calculator     calculator
+Icon.Key            key
+Icon.Clipboard      paste-clipboard
+Icon.Projects       kanban-board
+Icon.Grip           dots-grid-3x3        # no six-dot grip
+Icon.Contacts       user-square          # no address book
+Icon.Palette        palette
+Icon.Phone          smartphone-device
+Icon.Reload         refresh
+Icon.Camera         camera
+Icon.PdfFile        page
+Icon.Pipette        color-picker
+Icon.Browser        web-window
+Icon.PageCapture    screenshot
+Icon.Ruler          ruler
+Icon.Snippets       message-text
+Icon.ScreenText     text-box             # no scan-text
+Icon.Compare        view-columns-2
+Icon.Duplicates     multiple-pages
+Icon.Logos          spark
+Icon.Social         share-android
+Icon.Code           code
+Icon.Qr             qr-code
+Icon.Swap           data-transfer-both
+Icon.NewWindow      open-new-window
+Icon.Download       download
+Icon.Search         search
+Icon.Inbox          mail-in
+Icon.More           more-horiz
+Icon.Milestone      rhombus
+Icon.Blocked        prohibition
+Icon.Minus          minus
+Icon.Plus           plus
+Icon.Alert          warning-circle
+Icon.Bell           bell
+Icon.Hint           light-bulb
+Icon.Snooze         alarm
+Icon.Check          check
+Icon.Done           check-circle
+Icon.ChevronDown    nav-arrow-down
+Icon.ChevronUp      nav-arrow-up
+Icon.ChevronRight   nav-arrow-right
+Icon.SidebarHide    sidebar-collapse
+Icon.SidebarShow    sidebar-expand
+Icon.Paperclip      attachment
+Icon.Flag           white-flag
+Icon.Close          xmark
+Icon.Time           timer
+Icon.Play           play
+Icon.Stop           square
+Icon.Archive        archive
+Icon.Trash          trash
+Icon.Folder         folder
+Icon.CirclePlus     plus-circle
+Icon.Cut            scissor
+Icon.Copy           copy
+Icon.Rename         edit-pencil
+Icon.Wrench         wrench
+Icon.Filter         filter-list
+Icon.Sort           sort
+Icon.Group          collage-frame        # no group-of-boxes
+Icon.Monitor        computer
+Icon.FolderPlus     folder-plus
+Icon.FolderMove     log-in               # no folder with an arrow
+Icon.Chat           chat-bubble-empty
+Icon.Send           send-diagonal
+Icon.Draft          edit
+Icon.Junk           prohibition
+Icon.Tag            label
+Icon.MailOpen       mail-open
+Icon.Bold           bold
+Icon.Italic         italic
+Icon.Underline      underline
+Icon.ClearFormat    erase
+Icon.Bullets        list
+Icon.Numbers        numbered-list-left
+Icon.IndentMore     -                    # no indent
+Icon.IndentLess     -                    # no indent
+Icon.AlignLeft      align-left
+Icon.AlignCentre    align-center
+Icon.AlignRight     align-right
+Icon.Link           link
+Icon.Picture        media-image
+Icon.Table          table
+Icon.Rule           minus
+Icon.Emoji          emoji
+Icon.TextColour     text
+Icon.Highlight      fill-color           # no highlighter
+Icon.Home           home-simple-door
+Icon.Back           arrow-left
+Icon.Forward        arrow-right
+Icon.Up             arrow-up
+Icon.Tiles          view-grid
+Icon.Like           thumbs-up
+Icon.Star           star
+Icon.Columns        view-columns-3
+Icon.PanelRight     layout-right
+Icon.Undo           undo
+Project.List        list
+Project.Board       kanban-board
+Project.Timeline    menu-scale           # no gantt chart
+Project.Calendar    calendar
+Project.Rocket      rocket
+Project.People      group
+Project.Graph       graph-up
+Project.Star        star
+Project.Bug         bug
+Project.LightBulb   light-bulb
+Project.Globe       globe
+Project.Gear        settings
+Project.Notebook    book
+Project.Computer    computer
+Project.Check       check-circle
+Project.Target      precision-tool       # no target
+Project.Html        code-brackets
+Project.Megaphone   megaphone
+Project.ChatBubbles multi-bubble
+Project.Briefcase   suitcase
+Project.PageLayout  view-structure-down
+Project.MountainFlag triangle-flag       # no mountain
+Project.Puzzle      puzzle
+Project.Presentation presentation
+Project.LineAndSymbols component         # no shapes
+Project.SpeedDial   dashboard-speed
+Project.Ribbon      medal
+Project.Shoe        running              # no shoe
+Project.ShoppingBasket bag
+Project.Map         map
+Project.Ticket      credit-card          # no ticket
+Project.Coins       coins
+Icon.Trips          suitcase
+Icon.Train          train
+Icon.Plane          airplane
+Icon.Bed            bed
+Icon.Car            car
+Icon.Plug           ev-plug
+Icon.Utensils       cutlery
+Icon.MapPin         map-pin
+Icon.Family         home-user
+Icon.Gift           gift
+Icon.Lists          task-list
+Icon.Briefs         journal-page
+Icon.FindTime       calendar-check
+Icon.Renewals       calendar-rotate

@@ -28,6 +28,11 @@ public sealed record TaskItem
 
     public string? Customer { get; init; }
 
+    /// <summary>Who it is done for and which company it belongs to, by id, as on a project task.</summary>
+    public string? For { get; init; }
+
+    public string? CompanyId { get; init; }
+
     /// <summary>
     /// For automatic tasks: what raised it, e.g. "quote-follow-up:{id}". The same key is never raised
     /// twice, so ticking one off or deleting it makes it stay gone.

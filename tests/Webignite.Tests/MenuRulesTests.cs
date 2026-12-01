@@ -57,10 +57,10 @@ public sealed class MenuRulesTests
         Assert.Equal(6825.40m, owed);
 
         var figures = MenuFigures.For(documents, today);
-        // Whole rands, spaced as every amount in the app is (Money.Rand).
-        Assert.Equal(new MenuFigure(Money.Rand(6825m)[..^3] + " owed", Late: true), figures["Invoices"]);
+        // Whole rands, spaced as every amount in the app is (Money.Show).
+        Assert.Equal(new MenuFigure(Money.Show(6825m)[..^3] + " owed", Late: true), figures["Invoices"]);
         Assert.False(MenuFigures.For([documents[1]], today)["Invoices"].Late);
-        Assert.Equal(Money.Rand(4100m)[..^3] + " owed", MenuFigures.For([documents[1]], today)["Invoices"].Text);
+        Assert.Equal(Money.Show(4100m)[..^3] + " owed", MenuFigures.For([documents[1]], today)["Invoices"].Text);
         Assert.False(figures.ContainsKey("Quotes"));
     }
 
@@ -74,7 +74,7 @@ public sealed class MenuRulesTests
         var quotesOut = Receivables.QuotesOut(documents, today);
         Assert.Equal(quotesOut > 0, figures.ContainsKey("Quotes"));
         if (quotesOut > 0)
-            Assert.Equal(Money.Rand(17700m)[..^3] + " out", figures["Quotes"].Text);
+            Assert.Equal(Money.Show(17700m)[..^3] + " out", figures["Quotes"].Text);
         var waiting = Approvals.Waiting(documents).Count;
         Assert.Equal(waiting > 0, figures.ContainsKey("Overview"));
         if (waiting > 0)
@@ -132,7 +132,7 @@ public sealed class MenuRulesTests
     {
         var today = Samples.Today;
         Assert.False(MenuFigures.For(new MenuFacts { Today = today }).ContainsKey("Money"));
-        Assert.Equal(Money.Rand(10050m)[..^3] + " in", MenuFigures.For(new MenuFacts { Today = today, ReceivedThisMonth = 10049.60m })["Money"].Text);
+        Assert.Equal(Money.Show(10050m)[..^3] + " in", MenuFigures.For(new MenuFacts { Today = today, ReceivedThisMonth = 10049.60m })["Money"].Text);
 
         var building = Webignite.Core.Clients.Onboarding.Start(new Webignite.Core.Clients.Client { Id = "a", Name = "Bosveld Builders" }, today);
         var settled = new Webignite.Core.Clients.Client { Id = "b", Name = "Fynbos Physio" };
@@ -162,13 +162,18 @@ public sealed class MenuRulesTests
     public void Beside_the_dock_starts_with_the_usual_and_keeps_what_was_saved()
     {
         Assert.Same(DockBar.Usual, DockBar.Shown(null, null));
+        // The timer is tucked away: the usual bar has only the day on the left.
+        Assert.Equal([BarWidget.Today], DockBar.Usual.Left);
         // Emptied on purpose stays empty: that is a bare dock.
         var bare = DockBar.Shown([], []);
         Assert.Empty(bare.All);
 
-        var saved = DockBar.Shown(["Clock", "Gone", "Chat"], ["Chat", "Timer", "Clock", "7"]);
+        var saved = DockBar.Shown(["Clock", "Gone", "Chat"], ["Chat", "Search", "Clock", "7"]);
         Assert.Equal([BarWidget.Clock, BarWidget.Chat], saved.Left);
-        Assert.Equal([BarWidget.Timer], saved.Right); // one saved on both sides stays where it comes first
+        Assert.Equal([BarWidget.Search], saved.Right); // one saved on both sides stays where it comes first
+
+        // A bar saved with the timer shows without it.
+        Assert.Equal([BarWidget.Today], DockBar.Shown(["Today", "Timer"], ["Chat"]).Left);
 
         // Only one side saved: the other is empty, not the usual.
         Assert.Empty(DockBar.Shown(["Clock"], null).Right);
@@ -185,17 +190,17 @@ public sealed class MenuRulesTests
 
         // Adding one already there moves it, so it is never on the bar twice.
         bar = DockBar.Add(bar, BarWidget.Search, BarSide.Left);
-        Assert.Equal([BarWidget.Today, BarWidget.Timer, BarWidget.Search], bar.Left);
+        Assert.Equal([BarWidget.Today, BarWidget.Search], bar.Left);
         Assert.Equal([BarWidget.Chat, BarWidget.Clock], bar.Right);
 
-        bar = DockBar.Across(bar, BarWidget.Timer);
-        Assert.Equal([BarWidget.Today, BarWidget.Search], bar.Left);
-        Assert.Equal([BarWidget.Chat, BarWidget.Clock, BarWidget.Timer], bar.Right);
+        bar = DockBar.Across(bar, BarWidget.Search);
+        Assert.Equal([BarWidget.Today], bar.Left);
+        Assert.Equal([BarWidget.Chat, BarWidget.Clock, BarWidget.Search], bar.Right);
         Assert.Equal(bar, DockBar.Across(bar, BarWidget.QuickNote)); // not on the bar: nothing to move
 
         bar = DockBar.Remove(bar, BarWidget.Chat);
         Assert.DoesNotContain(BarWidget.Chat, bar.All);
-        Assert.Equal(["Clock", "Timer"], DockBar.Saved(bar.Right));
+        Assert.Equal(["Clock", "Search"], DockBar.Saved(bar.Right));
 
         // What is saved reads back the same.
         var again = DockBar.Shown(DockBar.Saved(bar.Left), DockBar.Saved(bar.Right));
@@ -220,10 +225,10 @@ public sealed class MenuRulesTests
     }
 
     [Theory]
-    [InlineData(MenuKind.Sidebar, MenuKind.Sidebar)]
+    [InlineData(MenuKind.Sidebar, MenuKind.Dock)]
     [InlineData(MenuKind.Dock, MenuKind.Dock)]
     [InlineData(MenuKind.Button, MenuKind.Dock)]
-    public void The_menu_button_is_no_longer_offered_and_a_PC_that_saved_it_gets_the_dock(MenuKind saved, MenuKind shown) =>
+    public void Only_the_dock_is_offered_and_a_PC_that_saved_the_sidebar_or_button_gets_it(MenuKind saved, MenuKind shown) =>
         Assert.Equal(shown, MenuKinds.Offered(saved));
 
     [Fact]

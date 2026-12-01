@@ -13,6 +13,9 @@ public sealed record MeetingInvite
     public string? Location { get; init; }
     public string? JoinLink { get; init; }
 
+    /// <summary>The zone the invite was written in (its TZID), when it named one.</summary>
+    public string? TimeZone { get; init; }
+
     /// <summary>The invite itself gave the day and time, so they can be trusted; otherwise they were guessed from the mail's words.</summary>
     public bool FromInvite { get; init; }
 }
@@ -174,6 +177,8 @@ public static partial class MeetingInvites
             Location = location is not null && JoinLink(location) is { } l && l.Length >= location.Trim().Length - 2 ? null : location,
             JoinLink = link,
             FromInvite = true,
+            TimeZone = starts.Params.Split(';').FirstOrDefault(p => p.StartsWith("TZID=", StringComparison.OrdinalIgnoreCase))?[5..].Trim('"') is { Length: > 0 } tz
+                && TimeZones.Find(tz) is not null ? tz : null,
         };
     }
 
@@ -196,7 +201,7 @@ public static partial class MeetingInvites
         {
             try
             {
-                var from = TimeZoneInfo.FindSystemTimeZoneById(named);
+                var from = TimeZones.Find(named) ?? throw new TimeZoneNotFoundException(named);
                 return (TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(at, DateTimeKind.Unspecified), from, zone), false);
             }
             catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)

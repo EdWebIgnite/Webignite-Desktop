@@ -162,10 +162,10 @@ public sealed class IncomeChart : Control
     private static string Describe(ProjectionMonth m)
     {
         var title = m.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
-        var expected = m.Expected is { } e ? Money.Rand(e) : "Not set";
+        var expected = m.Expected is { } e ? Money.Show(e) : "Not set";
         return m.IsFuture
             ? $"{title}\nExpected {expected}"
-            : $"{title}\nExpected {expected}\nCame in {Money.Rand(m.CameIn)}";
+            : $"{title}\nExpected {expected}\nCame in {Money.Show(m.CameIn)}";
     }
 
     private FormattedText Text(string value, double size, IBrush brush, bool bold = false) =>

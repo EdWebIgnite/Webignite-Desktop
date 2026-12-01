@@ -265,6 +265,34 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
     }
 
     /// <summary>Changes a task as it's stored now. A task moved to another heading takes its subtasks along.</summary>
+    /// <summary>
+    /// A task was changed in a way worth offering Undo for (<see cref="TaskUndo.Worth"/>): how it was, and how it is
+    /// now. Not raised for the change Undo itself makes.
+    /// </summary>
+    public event Action<ProjectTask, ProjectTask>? Undoable;
+
+    private bool undoing;
+
+    /// <summary>Puts back what one change did to a task, leaving anything changed since (<see cref="TaskUndo.PutBack"/>).</summary>
+    public ProjectTask? UndoChange(ProjectTask before, ProjectTask after)
+    {
+        undoing = true;
+        try
+        {
+            return ChangeTask(after.Id, now => TaskUndo.PutBack(now, before, after)).Saved;
+        }
+        finally
+        {
+            undoing = false;
+        }
+    }
+
+    private void Offer(ProjectTask before, ProjectTask after)
+    {
+        if (!undoing && TaskUndo.Worth(before, after))
+            Undoable?.Invoke(before, after);
+    }
+
     public (ProjectTask? Saved, IReadOnlyList<string> Problems) ChangeTask(string id, Func<ProjectTask, ProjectTask> change)
     {
         if (GetTask(id) is not { } current)
@@ -280,6 +308,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         var subtasks = changed.HeadingId != current.HeadingId
             ? AllTasks(current.ProjectId).Where(t => t.ParentId == id).Select(t => ProjectRules.Stamped(t, t with { HeadingId = changed.HeadingId }, now)).ToList()
             : [];
+        // A repeating task ticked for now: the page that ticked it says when it comes back, with its own Undo.
         if (TickedOffForNow(current, changed, now) is { } again)
             return (again, []);
         // Unticked by hand while waiting to come back: it is back now, on the date it was moved to.
@@ -289,6 +318,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         store.SaveProjectWork([], [], [saved, .. subtasks]);
         Record(current, saved, now);
         Changed?.Invoke(current.ProjectId);
+        Offer(current, saved);
         return (saved, []);
     }
 

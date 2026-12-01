@@ -3,10 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:core="using:Webignite.Core.Mail"
+             xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.MailRulesView"
              x:DataType="vm:MailRulesViewModel">
   <ScrollViewer>
-    <Border Classes="card" Margin="36,30" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Border Classes="card titled" Margin="36,30" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top">
       <StackPanel Spacing="16">
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="quiet" Content="Done" Command="{Binding CloseCommand}" VerticalAlignment="Top" />
@@ -18,20 +19,27 @@
         </DockPanel>
 
         <StackPanel Spacing="6" IsVisible="{Binding HasRules}">
-          <ItemsControl ItemsSource="{Binding Rules}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:MailRuleRowViewModel">
-                <Border Classes="taskrow">
-                  <DockPanel>
-                    <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" />
-                    <CheckBox IsChecked="{Binding On}" ToolTip.Tip="On or off">
-                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                    </CheckBox>
-                  </DockPanel>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <StackPanel c:Table.Columns="=56,*>200,=100" Margin="-20,0">
+            <Border Classes="tablehead">
+              <c:TableHead>
+                <TextBlock Grid.Column="0" Text="On" />
+                <TextBlock Grid.Column="1" Text="Rule" />
+              </c:TableHead>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Rules}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MailRuleRowViewModel">
+                  <Border Classes="trow">
+                    <c:TableRow>
+                      <CheckBox Grid.Column="0" IsChecked="{Binding On}" ToolTip.Tip="On or off" MinWidth="0" />
+                      <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
+                      <Button Grid.Column="2" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" HorizontalAlignment="Right" />
+                    </c:TableRow>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
           <Button Classes="quiet" Content="{Binding RunLabel}" Command="{Binding RunNowCommand}" IsVisible="{Binding CanRun}" HorizontalAlignment="Left"
                   ToolTip.Tip="Runs every rule once on the mail already in the folder you had open." />
         </StackPanel>
@@ -58,7 +66,7 @@
               <ComboBox ItemsSource="{Binding CategoryChoices}" SelectedItem="{Binding Category}" MinWidth="260" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="18" Margin="68,0,0,0">
-              <CheckBox Content="Mark Important" IsChecked="{Binding MarkImportant}" />
+              <CheckBox Content="Mark important" IsChecked="{Binding MarkImportant}" />
               <CheckBox Content="Mark read" IsChecked="{Binding MarkRead}" />
             </StackPanel>
             <ItemsControl ItemsSource="{Binding Problems}" IsVisible="{Binding HasProblems}">

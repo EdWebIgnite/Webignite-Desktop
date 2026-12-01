@@ -1,0 +1,237 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.TripsView"
+             x:DataType="vm:TripsViewModel"
+             ClipToBounds="False">
+  <UserControl.DataTemplates>
+    <!-- Travel profiles: the people, and the form to add or change one. Numbers are typed hidden and shown masked. -->
+    <DataTemplate DataType="vm:TravelProfilesPart">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Travel profiles" />
+            <TextBlock Classes="muted" Text="Passport and card numbers are kept in Windows' password store on this PC and shown masked; the rest goes with the trips." TextWrapping="Wrap" />
+            <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Trips}" Title="No travel profiles yet" Text="Add Sam, Alex and each family member who travels below." />
+            <ItemsControl ItemsSource="{Binding Profiles}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProfileRow">
+                  <DockPanel Margin="0,3">
+                    <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it off, with Undo" VerticalAlignment="Center">
+                      <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                    </Button>
+                    <Button DockPanel.Dock="Right" Classes="quiet" Content="Change" Command="{Binding EditCommand}" VerticalAlignment="Center" Margin="10,0,4,0" />
+                    <StackPanel Spacing="1">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Summary}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" c:FormKeys.Enter="{Binding SaveCommand}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="{Binding FormTitle}" />
+            <Grid ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto,8,Auto">
+              <TextBox Text="{Binding Name}" PlaceholderText="Who, e.g. Ella" />
+              <ComboBox Grid.Column="2" ItemsSource="{Binding PersonChoices}" SelectedItem="{Binding Person}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+              <ComboBox Grid.Column="4" ItemsSource="{x:Static vm:TravelProfilesPart.Seats}" SelectedItem="{Binding Seat}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+              <TextBox Grid.Row="2" Text="{Binding PassportName}" PlaceholderText="Name exactly as on the passport" />
+              <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding PassportNumber}" PasswordChar="•" PlaceholderText="{Binding PassportHint}" ToolTip.Tip="Kept in Windows' password store on this PC, never shown in full. Type to change it." />
+              <TextBox Grid.Row="4" Text="{Binding PassportCountry}" PlaceholderText="Issued by, e.g. United Kingdom" />
+              <c:DateBox Grid.Row="2" Grid.Column="4" SelectedDate="{Binding PassportExpires}" PlaceholderText="Passport expires" />
+              <TextBox Grid.Row="4" Grid.Column="2" Text="{Binding Dietary}" PlaceholderText="Dietary needs, e.g. vegetarian" />
+              <TextBox Grid.Row="4" Grid.Column="4" Text="{Binding Airports}" PlaceholderText="Airports, e.g. Leeds Bradford, Manchester" />
+              <TextBox Grid.Row="6" Text="{Binding Stations}" PlaceholderText="Stations, e.g. York" />
+              <TextBox Grid.Row="6" Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Hotels}" PlaceholderText="Hotels, e.g. quiet room, high floor, no feather pillows" />
+              <TextBox Grid.Row="8" Grid.ColumnSpan="5" Text="{Binding Notes}" PlaceholderText="Notes" />
+            </Grid>
+            <TextBlock Classes="label" Text="CARDS" />
+            <ItemsControl ItemsSource="{Binding Cards}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CardEditRow">
+                  <Grid ColumnDefinitions="150,8,*,8,*,8,140,8,Auto" Margin="0,0,0,6">
+                    <ComboBox ItemsSource="{x:Static vm:TravelProfilesPart.CardKinds}" SelectedItem="{Binding Kind}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+                    <TextBox Grid.Column="2" Text="{Binding Name}" PlaceholderText="Scheme, e.g. BA Executive Club" />
+                    <TextBox Grid.Column="4" Text="{Binding Number}" PasswordChar="•" PlaceholderText="{Binding NumberHint}" ToolTip.Tip="Kept in Windows' password store on this PC, never shown in full. Type to change it." />
+                    <c:DateBox Grid.Column="6" SelectedDate="{Binding Expires}" PlaceholderText="Expires" />
+                    <Button Grid.Column="8" Classes="link" Padding="6,2" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it off" VerticalAlignment="Center">
+                      <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="link" Content="Add a card" Command="{Binding AddCardCommand}" HorizontalAlignment="Left" Padding="0" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+              <Button Classes="quiet" Content="Cancel" Command="{Binding ClearCommand}" IsVisible="{Binding IsEditing}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <StackPanel Spacing="18">
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Classes="primary" Content="Travel document (PDF)" Click="SaveDocument" IsVisible="{Binding ShowsTrip}" VerticalAlignment="Center"
+              ToolTip.Tip="The trip day by day, with references and what is still to sort, as one PDF to send or print" />
+      <Button DockPanel.Dock="Right" Classes="quiet" Content="Travel profiles" Command="{Binding ToggleProfilesCommand}" VerticalAlignment="Center" Margin="0,0,8,0"
+              ToolTip.Tip="Passports, cards, seats, food, airports and hotels for each person who travels" />
+      <StackPanel Spacing="4">
+        <TextBlock Classes="h1" Text="Trips" />
+        <TextBlock Classes="muted" Text="Each trip day by day: trains, flights, hotels, taxis, the car and its charges, dinners and venues, with what is still missing." TextWrapping="Wrap" />
+      </StackPanel>
+    </DockPanel>
+    <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+    <Grid ColumnDefinitions="280,20,*">
+      <!-- The trips -->
+      <StackPanel Spacing="10">
+        <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Trips}" Title="No trips yet" Text="Add one below: a name and its days." />
+        <ItemsControl ItemsSource="{Binding Trips}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TripRow">
+              <Button Classes="folder" Classes.current="{Binding IsOpen}" Command="{Binding PickCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Margin="0,0,0,4"
+                      ContextRequested="TripMenu" ToolTip.Tip="Right-click to remove the trip">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" />
+                  <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding GapsText}" IsVisible="{Binding HasGaps}" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="card" Padding="14,12">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="NEW TRIP" />
+            <TextBox Text="{Binding NewName}" PlaceholderText="e.g. Sam to York, site visit" />
+            <c:DateBox SelectedDate="{Binding NewStarts}" PlaceholderText="Starts" />
+            <c:DateBox SelectedDate="{Binding NewEnds}" PlaceholderText="Ends" />
+            <ComboBox ItemsSource="{Binding ForChoices}" SelectedItem="{Binding NewFor}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+            <Button Classes="quiet" Content="Add trip" Command="{Binding AddTripCommand}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Travel profiles, made only while shown -->
+      <ContentControl Grid.Column="2" Content="{Binding Profiles}" IsVisible="{Binding ShowsProfiles}" />
+
+      <!-- The trip open -->
+      <StackPanel Grid.Column="2" Spacing="14" IsVisible="{Binding ShowsTrip}">
+        <Border Classes="card" IsVisible="{Binding HasGaps}" BorderBrush="{DynamicResource AttentionLine}" Background="{DynamicResource AttentionSoft}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Text="Still to sort" />
+            <ItemsControl ItemsSource="{Binding Gaps}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <!-- Who is going: their profile, a passport warning, Copy to booking -->
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Travellers" />
+            <TextBlock Classes="muted" Text="No travel profile for anyone on this trip yet. Add one with Travel profiles above." TextWrapping="Wrap" IsVisible="{Binding !HasTravellers}" />
+            <ItemsControl ItemsSource="{Binding Travellers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TravellerRow">
+                  <DockPanel Margin="0,3">
+                    <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" ToolTip.Tip="Take them off the trip, with Undo" VerticalAlignment="Center">
+                      <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                    </Button>
+                    <Button DockPanel.Dock="Right" Classes="quiet" Content="Copy to booking" Click="CopyToBooking" VerticalAlignment="Center" Margin="10,0,4,0"
+                            ToolTip.Tip="Copy one detail to paste into a booking form: the name on the passport, its number, a card" />
+                    <StackPanel Spacing="1">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Summary}" TextWrapping="Wrap" />
+                      <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding HasWarning}" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanAddTraveller}">
+              <ComboBox ItemsSource="{Binding AddableTravellers}" SelectedItem="{Binding TravellerToAdd}" DisplayMemberBinding="{Binding Label}" MinWidth="180" />
+              <Button Classes="quiet" Content="Add to the trip" Command="{Binding AddTravellerCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Days}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TripDayRow">
+              <Border Classes="card" Margin="0,0,0,10">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="h2" Text="{Binding Day}" />
+                  <TextBlock Classes="muted" Text="Nothing planned yet." IsVisible="{Binding IsEmpty}" />
+                  <ItemsControl ItemsSource="{Binding Legs}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:LegRow">
+                        <DockPanel Margin="0,3" Background="Transparent" ContextRequested="LegMenu">
+                          <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it off, with Undo">
+                            <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                          </Button>
+                          <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Click="AddFile" ToolTip.Tip="Keep a file with it: the e-ticket or the confirmation">
+                            <c:Icon Data="{StaticResource Icon.Paperclip}" Size="12" />
+                          </Button>
+                          <c:Icon DockPanel.Dock="Left" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" Margin="0,0,10,0" VerticalAlignment="Top" />
+                          <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Line}" TextWrapping="Wrap" />
+                            <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <Button Classes="link" Padding="0" FontSize="{DynamicResource Text12}" Content="{Binding}"
+                                          Command="{Binding $parent[ItemsControl].((vm:LegRow)DataContext).OpenFileCommand}" CommandParameter="{Binding}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Adding a leg, by hand or from a booking mail pasted in -->
+        <Border Classes="card" c:FormKeys.Enter="{Binding AddLegCommand}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Add to the trip" />
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="quiet" Content="Read it" Command="{Binding ReadBookingCommand}" Margin="8,0,0,0" VerticalAlignment="Top" />
+              <TextBox Text="{Binding BookingText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50"
+                       PlaceholderText="Paste a booking mail, its subject on the first line, to fill the boxes below" />
+            </DockPanel>
+            <Grid ColumnDefinitions="*,8,*,8,*,8,*" RowDefinitions="Auto,8,Auto,8,Auto">
+              <ComboBox ItemsSource="{x:Static vm:TripsViewModel.Kinds}" SelectedItem="{Binding LegKindPicked}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+              <TextBox Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding LegTitle}" PlaceholderText="What, e.g. LNER 08:00 to York" />
+              <c:DateBox Grid.Column="6" SelectedDate="{Binding LegDate}" PlaceholderText="Day" />
+              <TextBox Grid.Row="2" Text="{Binding LegStarts}" PlaceholderText="From, e.g. 08:00" />
+              <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding LegEnds}" PlaceholderText="Until, e.g. 10:12" />
+              <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding LegFrom}" PlaceholderText="From where" />
+              <TextBox Grid.Row="2" Grid.Column="6" Text="{Binding LegTo}" PlaceholderText="To where" />
+              <TextBox Grid.Row="4" Text="{Binding LegProvider}" PlaceholderText="With, e.g. LNER" />
+              <TextBox Grid.Row="4" Grid.Column="2" Text="{Binding LegReference}" PlaceholderText="Booking reference" />
+              <c:DateBox Grid.Row="4" Grid.Column="4" SelectedDate="{Binding LegUntil}" PlaceholderText="Last day (hotel)" />
+              <CheckBox Grid.Row="4" Grid.Column="6" Content="Electric car" IsChecked="{Binding LegElectric}" />
+            </Grid>
+            <Button Classes="primary" Content="Add" Command="{Binding AddLegCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

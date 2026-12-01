@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:Webignite.Desktop.Showcase"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.TourOverlay"
+             x:DataType="s:ShowcaseTour"
+             Background="Transparent">
+  <!-- The showcase tour over the window, made only while it plays (MainWindow.Tour.cs). It takes the clicks, so a
+       stray click while recording changes nothing; the keys are in ShowcaseTour.HandleKey. -->
+  <UserControl.Styles>
+    <Style Selector="Border.tourcaption">
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+    <Style Selector="Border.tourcaption.top">
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <c:TourSpotlight Hole="{Binding Hole}" IsVisible="{Binding IsStep}" />
+
+    <!-- The caption, under the page, or above it when what is outlined is low down. -->
+    <Border Classes="tourcaption" Classes.top="{Binding CaptionAtTop}" IsVisible="{Binding IsStep}"
+            HorizontalAlignment="Center" MaxWidth="1240" Margin="48,40" Padding="32,20,32,18" CornerRadius="16"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+            BoxShadow="{DynamicResource OverlayShadow}">
+      <StackPanel Spacing="12">
+        <TextBlock x:Name="CaptionText" Text="{Binding Caption}" FontSize="{DynamicResource Text22}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Text}" />
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" IsVisible="{Binding ShowKeys}" Opacity="0.6" FontSize="{DynamicResource Text12}"
+                     Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" Text="Space pause   Right next   Left back   Esc stop   H hide this" />
+          <TextBlock DockPanel.Dock="Left" Text="{Binding Progress}" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}"
+                     VerticalAlignment="Center" Margin="0,0,16,0" />
+          <ProgressBar Value="{Binding Fraction}" Minimum="0" Maximum="100" Height="3" MinHeight="3" VerticalAlignment="Center" />
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- A section's title card, filling the window. -->
+    <Border Background="{DynamicResource Canvas}" IsVisible="{Binding IsCard}">
+      <Panel>
+        <StackPanel Spacing="18" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="1100" Margin="48">
+          <Image Source="/Assets/icon.png" Height="56" HorizontalAlignment="Center" />
+          <TextBlock x:Name="CardHeading" Text="{Binding Heading}" FontSize="{DynamicResource Text44}" FontWeight="SemiBold"
+                     Foreground="{DynamicResource Text}" TextWrapping="Wrap" TextAlignment="Center" />
+          <TextBlock Text="{Binding Caption}" IsVisible="{Binding HasCardLine}" FontSize="{DynamicResource Text22}"
+                     Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" />
+        </StackPanel>
+        <TextBlock Text="{Binding Progress}" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}"
+                   HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,40" />
+        <TextBlock IsVisible="{Binding ShowKeys}" Opacity="0.6" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}"
+                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,40" Text="Space pause   Right next   Left back   Esc stop   H hide this" />
+      </Panel>
+    </Border>
+
+    <!-- From the command line: 3, 2, 1, to start recording first. -->
+    <Border Background="{DynamicResource Canvas}" IsVisible="{Binding IsCounting}">
+      <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Viewbox Height="200">
+          <TextBlock Text="{Binding Countdown}" FontSize="{DynamicResource Text44}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
+        </Viewbox>
+        <TextBlock Text="The showcase tour starts in a moment" FontSize="{DynamicResource Text22}" Foreground="{DynamicResource Muted}"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <!-- Paused. The keys sit faintly beside the progress line (hidden with H, the clean switch, or in Settings, Demo data). -->
+    <Border IsVisible="{Binding IsPaused}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,16,0,0" Padding="16,6" CornerRadius="12"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+      <TextBlock Text="Paused: Space to carry on" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Text}" />
+    </Border>
+  </Panel>
+</UserControl>

@@ -23,9 +23,9 @@ public static class DocumentTiles
             var paid = mine.Where(d => d.Settled?.As == Settlement.Paid && d.Xero.PaidOn is { } on && Dates.MonthStart(on) == Dates.MonthStart(today)).ToList();
             return
             [
-                new("Owed to you", Money.Rand(Receivables.Owed(owing)), Count(owing.Count, "invoice"), DocumentShow.Owing),
-                new("Overdue", Money.Rand(Receivables.Overdue(overdue, today)), Count(overdue.Count, "invoice"), DocumentShow.Overdue, Problem: overdue.Count > 0),
-                new($"Paid in {month}", Money.Rand(paid.Sum(d => d.Document.Total ?? 0)), Count(paid.Count, "invoice"), DocumentShow.Settled),
+                new("Owed to you", Money.Show(Receivables.Owed(owing)), Count(owing.Count, "invoice"), DocumentShow.Owing),
+                new("Overdue", Money.Show(Receivables.Overdue(overdue, today)), Count(overdue.Count, "invoice"), DocumentShow.Overdue, Problem: overdue.Count > 0),
+                new($"Paid in {month}", Money.Show(paid.Sum(d => d.Document.Total ?? 0)), Count(paid.Count, "invoice"), DocumentShow.Settled),
             ];
         }
         var waiting = mine.Where(d => Receivables.IsOpenQuote(d, today)).ToList();
@@ -35,9 +35,9 @@ public static class DocumentTiles
             || (d.Status == DocumentStatus.InXero && d.Settled is null && d.Delivery.Emailed is null && d.Xero.Status != XeroStatuses.Sent)).ToList();
         return
         [
-            new("Waiting on clients", Money.Rand(waiting.Sum(d => d.Document.Total ?? 0)), Count(waiting.Count, "quote"), DocumentShow.Waiting),
-            new($"Accepted in {month}", Money.Rand(accepted.Sum(d => d.Document.Total ?? 0)), Count(accepted.Count, "quote"), DocumentShow.Settled),
-            new("Not sent yet", Money.Rand(drafts.Sum(d => d.Document.Total ?? 0)), Count(drafts.Count, "quote"), DocumentShow.NotInXero),
+            new("Waiting on clients", Money.Show(waiting.Sum(d => d.Document.Total ?? 0)), Count(waiting.Count, "quote"), DocumentShow.Waiting),
+            new($"Accepted in {month}", Money.Show(accepted.Sum(d => d.Document.Total ?? 0)), Count(accepted.Count, "quote"), DocumentShow.Settled),
+            new("Not sent yet", Money.Show(drafts.Sum(d => d.Document.Total ?? 0)), Count(drafts.Count, "quote"), DocumentShow.NotInXero),
         ];
     }
 

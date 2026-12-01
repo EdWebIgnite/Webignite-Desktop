@@ -50,6 +50,17 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         return (saved, []);
     }
 
+    /// <summary>
+    /// Changes one person as stored now (a snooze, a note), so nothing changed meanwhile is undone. Returns them as
+    /// saved, or null when they are gone or the change can't be saved.
+    /// </summary>
+    public Person? Change(string id, Func<Person, Person> change)
+    {
+        if (store.GetContact(id) is not { } current)
+            return null;
+        return Save(change(current)).Saved;
+    }
+
     /// <summary>Adds people from a file at once (already tidied and checked against Contacts), telling the pages once.</summary>
     public int Import(IEnumerable<Person> people)
     {

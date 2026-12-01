@@ -56,10 +56,10 @@ Line("Managed memory after start", Mb(startBytes), $"{limits.StartManagedMegabyt
 Check($"Start-up took {startMs} ms (limit {limits.StartMilliseconds} ms)", startMs <= limits.StartMilliseconds);
 Check($"Memory after start is {Mb(startBytes)} (limit {limits.StartManagedMegabytes} MB)", startBytes <= limits.StartManagedMegabytes * 1024L * 1024);
 Check("Only Overview is built at start", vm.Open.Where(h => h.IsBuilt).Select(h => h.Key).SequenceEqual([Page.Overview]));
-// A new install has the dock as its menu, so this is the app as most people start it. Starting with the dock once
-// crashed, as the dock was filled before a page was picked; this would have caught it.
-Check("The app starts with the dock, holding the usual pages with Overview lit",
-    vm.MenuPart.IsDockMenu && vm.MenuPart.Dock.Count == Webignite.Core.Layout.DockPages.Usual.Count && vm.MenuPart.Dock.Single(e => e.IsCurrent).PageKey == "Overview");
+// A new install has the tabs across the top and no dock, so this is the app as most people start it. The tabs are
+// showing, and the dock is not made at all until someone turns it on in Settings.
+Check("The app starts with the tabs across the top and no dock",
+    vm.MenuPart.HasTopTabs && !vm.MenuPart.IsDockMenu && vm.MenuPart.Dock.Count == 0);
 
 // Every page in turn: open it, draw it, leave it, let it go, and check it is really gone. The first round also
 // pays one-off costs (screens compiled, styles and fonts read); a second round shows whether anything is left
@@ -133,6 +133,54 @@ foreach (var kind in Enum.GetValues<ToolKind>())
     var (picker, pickerWindow) = OpenPickerAndClose(window, services);
     Settle();
     Check("The Open and Save box gives its memory back when closed", !picker.IsAlive && !pickerWindow.IsAlive);
+}
+
+// The Planner with a few hundred tasks and a fortnight of meetings: opening My day, each Calendar view, and moving
+// something to another day must stay quick, and the week must stay within a page's memory.
+{
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var random = new Random(9);
+    for (var p = 0; p < 5; p++)
+    {
+        var project = services.Projects.Add(new Webignite.Core.Projects.Project { Id = $"measure-p{p}", Name = $"Routine {p}" }).Saved!;
+        for (var t = 0; t < 80; t++)
+            services.Projects.AddTask(new Webignite.Core.Projects.ProjectTask
+            {
+                Id = $"measure-p{p}-t{t}", ProjectId = project.Id, Title = $"Task {t} of routine {p}", Due = today.AddDays(random.Next(-5, 25)),
+                DueTime = t % 5 == 0 ? new TimeOnly(9 + random.Next(8), 0) : null,
+            });
+    }
+    for (var e = 0; e < 60; e++)
+    {
+        var start = new TimeOnly(8 + random.Next(9), random.Next(4) * 15);
+        store.SaveEvent(new Webignite.Core.Calendar.CalendarEvent { Id = $"measure-e{e}", Title = $"Meeting {e}", Date = today.AddDays(random.Next(14)), Start = start, End = start.AddMinutes(30 + random.Next(4) * 15) });
+    }
+    long Time(Action act)
+    {
+        var watch = Stopwatch.StartNew();
+        act();
+        Draw(window);
+        return watch.ElapsedMilliseconds;
+    }
+    var before = Settle();
+    var myDay = Time(() => vm.GoTo(Page.Home));
+    var calendar = (CalendarViewModel)vm[Page.Calendar].Main.Page!;
+    var month = Time(() => { vm.GoTo(Page.Calendar); calendar.IsWeek = false; calendar.IsDiary = false; });
+    var week = Time(() => calendar.IsWeek = true);
+    var weekHeld = Settle() - before;
+    var diary = Time(() => calendar.IsDiary = true);
+    var plannerWeek = new PlannerViewModel(services);
+    var timed = plannerWeek.Days.SelectMany(d => d.Timed).First();
+    var move = Time(() => plannerWeek.Move(timed.Item.Item, today.AddDays(3), new TimeOnly(15, 0)));
+    foreach (var (what, ms) in new[] { ("Planner: open My day", myDay), ("Planner: the month", month), ("Planner: switch to the week", week), ("Planner: switch to the diary", diary), ("Planner: move a meeting to another day", move) })
+    {
+        Line($"{what} (400 tasks, 60 meetings)", $"{ms} ms", $"{limits.PlannerMilliseconds} ms");
+        Check($"{what} took {ms} ms (limit {limits.PlannerMilliseconds} ms)", ms <= limits.PlannerMilliseconds);
+    }
+    Line("Planner: the week held (400 tasks, 60 meetings)", Mb(weekHeld), $"{limits.OpenPageMegabytes} MB");
+    Check($"The week with 400 tasks holds {Mb(weekHeld)} (limit {limits.OpenPageMegabytes} MB)", weekHeld <= limits.OpenPageMegabytes * 1024L * 1024);
+    calendar.IsDiary = false;
+    calendar.IsWeek = false;
 }
 
 Line("Process working set (for reference)", Mb(Process.GetCurrentProcess().WorkingSet64));
@@ -272,7 +320,7 @@ static long Settle()
 
 static string Mb(long bytes) => $"{bytes / 1024.0 / 1024.0:0.0} MB";
 
-internal sealed record Limits(int StartMilliseconds, int StartManagedMegabytes, int FirstRoundGrowthMegabytes, double RepeatGrowthMegabytes, int OpenPageMegabytes);
+internal sealed record Limits(int StartMilliseconds, int StartManagedMegabytes, int FirstRoundGrowthMegabytes, double RepeatGrowthMegabytes, int OpenPageMegabytes, int PlannerMilliseconds = 1500);
 
 /// <summary>About a year of work for a small studio: clients, quotes, invoices and to-dos.</summary>
 internal static class MadeUpWork

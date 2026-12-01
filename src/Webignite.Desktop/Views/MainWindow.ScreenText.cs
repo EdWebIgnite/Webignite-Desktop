@@ -20,6 +20,28 @@ public partial class MainWindow
     {
         services.Go.ReadScreenTextAction = read => ReadScreenText(services, read).Forget("Reading text off the screen", tell: true);
         OnShortcut(Webignite.Core.Tools.GlobalShortcut.ScreenText, () => services.Go.ReadScreenText());
+        services.Go.ReadPictureTextAction = path => ReadPictureText(services, path).Forget("Reading the text in a picture", tell: true);
+    }
+
+    // A picture file's words (Read the text in Files): read as the screen's are, copied, and shown in the tool.
+    private async Task ReadPictureText(AppServices services, string path)
+    {
+        if (services.ReadPictureText is not { } reader)
+            return;
+        string? text;
+        await using (var file = File.OpenRead(path))
+        {
+            using var picture = new Bitmap(file);
+            text = await reader(Pixels(picture), picture.PixelSize.Width, picture.PixelSize.Height);
+        }
+        if (string.IsNullOrEmpty(text))
+        {
+            ShowNote("No text found", text is null ? ScreenText.NoReader : ScreenText.Nothing, null);
+            return;
+        }
+        if (Clipboard is { } clipboard)
+            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
+        ShowTool(ToolKind.ScreenText, services).Tools.ScreenText.ScreenTextRead = text;
     }
 
     private async Task ReadScreenText(AppServices services, Action<string>? read)

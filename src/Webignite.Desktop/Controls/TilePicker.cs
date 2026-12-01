@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Webignite.Core.Layout;
@@ -9,8 +8,8 @@ namespace Webignite.Desktop.Controls;
 
 /// <summary>
 /// The pop-up a tile's colours are picked from, for a widget on the person's own pages and for any card in the
-/// app. The heading, the body and the line along the top are picked one at a time, each from the pastels, a colour
-/// code typed in, or a colour clicked on the screen; one intensity goes for the heading and body together. It is
+/// app. The heading, the body and the line along the top are picked one at a time, each from the pastels, the colour
+/// picker, or a colour clicked on the screen; one intensity goes for the heading and body together. It is
 /// built when asked for and holds nothing once closed.
 /// </summary>
 public static class TilePicker
@@ -115,28 +114,17 @@ public static class TilePicker
             pastels.Children.Add(swatch);
         }
 
-        // Any colour by its code, typed or picked off the screen.
-        var code = new TextBox { Text = WidgetLooks.Code(colour) is null ? "" : colour, PlaceholderText = "#C6E3F7", Width = 110 };
-        var wrong = new TextBlock { Text = "Type a colour code such as #C6E3F7.", IsVisible = false, TextWrapping = TextWrapping.Wrap, MaxWidth = Wide }.Sized("Text12");
-        wrong.Classes.Add("short");
-        void UseCode()
+        // Any colour of the person's own, from the colour picker or off the screen.
+        var picker = new ColourButton
         {
-            if (WidgetLooks.Known(code.Text) is { } known && WidgetLooks.Code(known) is not null)
-                wear(With(look, part, known));
-            else
-                wrong.IsVisible = true;
-        }
-        code.KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Enter)
-                return;
-            UseCode();
-            e.Handled = true;
+            ShowAlpha = false, Code = colour ?? WidgetLooks.Pastels[10].Hex, MarkOwn = colour is not null && !WidgetLooks.Pastels.Any(p => string.Equals(p.Hex, colour, StringComparison.OrdinalIgnoreCase)),
+            PickCommand = new CommunityToolkit.Mvvm.Input.RelayCommand<string>(picked =>
+            {
+                if (WidgetLooks.Known(picked) is { } known)
+                    wear(With(look, part, known));
+            }),
         };
-        var use = new Button { Content = "Use it" };
-        use.Classes.Add("quiet");
-        use.Click += (_, _) => UseCode();
-        var own = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { code, use } };
+        var own = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { picker } };
         if (fromScreen is not null)
         {
             var screen = new Button { Content = "From the screen" };
@@ -186,7 +174,7 @@ public static class TilePicker
             Spacing = 10, Margin = new Thickness(4),
             Children =
             {
-                Label("Colour the"), parts, Label("Pastels"), pastels, Label("Your own colour"), own, wrong, plainPart,
+                Label("Colour the"), parts, Label("Pastels"), pastels, Label("Your own colour"), own, plainPart,
                 Label("Intensity"), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { slider, percent } }, none,
             },
         };

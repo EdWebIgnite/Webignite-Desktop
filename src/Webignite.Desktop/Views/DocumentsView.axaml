@@ -4,9 +4,10 @@
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.DocumentsView"
              x:DataType="vm:DocumentsViewModel"
-             x:Name="Root">
+             x:Name="Root"
+             ClipToBounds="False">
   <Panel>
-    <ContentControl Content="{Binding Editor}" IsVisible="{Binding !IsListing}" c:Entrance.OnContent="True" />
+    <ContentControl Content="{Binding Editor}" IsVisible="{Binding !IsListing}" ClipToBounds="False" c:Entrance.OnContent="True" />
 
     <!-- Down and Up move between rows, Enter opens one. Esc going back is in MainViewModel.GoBack. -->
     <StackPanel Spacing="18" IsVisible="{Binding IsListing}" c:ListKeys.IsEnabled="True" c:Entrance.OnShow="True">
@@ -81,6 +82,8 @@
           <Button DockPanel.Dock="Right" Classes="link" Content="Clear" Command="{Binding ClearFiltersCommand}"
                   IsVisible="{Binding IsFiltered}" VerticalAlignment="Center" />
           <StackPanel Orientation="Horizontal" Spacing="8">
+            <ComboBox ItemsSource="{Binding Companies.Choices}" SelectedItem="{Binding Companies.Picked}" DisplayMemberBinding="{Binding Label}"
+                      MinWidth="190" IsVisible="{Binding Companies.IsShown}" ToolTip.Tip="Show one company's, or all of them" />
             <TextBox Text="{Binding Search}" Width="300" PlaceholderText="Search customer, number or amount" />
             <ComboBox ItemsSource="{x:Static vm:DocumentsViewModel.PeriodChoices}" SelectedItem="{Binding PeriodChoice}" Width="150" />
           </StackPanel>
@@ -100,17 +103,17 @@
       <c:EmptyState IsVisible="{Binding NoMatches}" Icon="{StaticResource Icon.Search}" Title="Nothing matches"
                     Text="Try fewer words, or pick All and Any date." ActionText="Clear the filters" Command="{Binding ClearFiltersCommand}" />
 
-      <Border Classes="card" Padding="0" IsVisible="{Binding ShowTable}">
+      <Border Classes="card" Padding="0" IsVisible="{Binding ShowTable}" c:Table.Columns="150,*>200,130,130,140,=44" c:Table.Key="documents">
         <StackPanel>
-          <!-- The heading row is padded like the rows below it, so each title sits over its column. -->
-          <Border Classes="stickyhead" Padding="12,0">
-            <Grid ColumnDefinitions="150,*,130,130,140,28">
-              <TextBlock Grid.Column="0" Classes="label tablehead" Text="Number" />
-              <TextBlock Grid.Column="1" Classes="label tablehead" Text="Customer" />
-              <TextBlock Grid.Column="2" Classes="label tablehead" Text="Date" />
-              <TextBlock Grid.Column="3" Classes="label tablehead" Text="Status" />
-              <TextBlock Grid.Column="4" Classes="label tablehead" Text="Total" HorizontalAlignment="Right" />
-            </Grid>
+          <!-- The titles share the rows' columns (Controls/Table.cs); drag a divider to widen a column. -->
+          <Border Classes="tablehead">
+            <c:TableHead>
+              <TextBlock Grid.Column="0" Text="Number" />
+              <TextBlock Grid.Column="1" Text="Customer" />
+              <TextBlock Grid.Column="2" Text="Date" />
+              <TextBlock Grid.Column="3" Text="Status" />
+              <TextBlock Grid.Column="4" Text="Total" HorizontalAlignment="Right" />
+            </c:TableHead>
           </Border>
           <ItemsControl ItemsSource="{Binding Rows}">
             <!-- Only the rows in sight are built, so a list of thousands opens and filters at once. -->
@@ -121,7 +124,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:DocumentRow">
-                <Button Classes="row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                <Button Classes="trow"
                         Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
                   <Button.ContextMenu>
                     <ContextMenu>
@@ -130,34 +133,43 @@
                       <MenuItem Header="Make an invoice from it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).MakeInvoiceFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsQuote}" />
                       <MenuItem Header="Email it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).EmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding InXero}" />
                       <MenuItem Header="Open in Xero" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenInXeroForCommand}" CommandParameter="{Binding}" IsVisible="{Binding InXero}" />
+                      <MenuItem Header="Draft a chase" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).ChaseForCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanChase}"
+                                ToolTip.Tip="A reminder about the overdue invoice, drafted in Mail with the PDF. Nothing goes until you press Send." />
+                      <MenuItem Header="Record a payment" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).RecordPaymentForCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanRecordPayment}" />
                       <Separator />
-                      <MenuItem Header="Open the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenClientOfCommand}" CommandParameter="{Binding}" />
+                      <MenuItem Header="Open the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenClientOfCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasClient}" />
+                      <MenuItem Header="Write a mail to the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).WriteToClientCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasClient}" />
                       <MenuItem Header="Copy the number" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).CopyNumberCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasNumber}" />
                       <Separator IsVisible="{Binding CanDelete}" />
                       <MenuItem Header="Delete" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteRowCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanDelete}"
                                 ToolTip.Tip="It has not gone to Xero, so it is only deleted here. A note lets you put it back." />
                     </ContextMenu>
                   </Button.ContextMenu>
-                  <Grid ColumnDefinitions="150,*,130,130,140,28">
-                    <Border Grid.ColumnSpan="6" Classes="edge" IsVisible="{Binding IsOverdue}" Margin="-12,-11,0,-11" />
-                    <TextBlock Grid.Column="0" Text="{Binding Number}" Classes.muted="{Binding !IsInXero}" Margin="8,0" VerticalAlignment="Center" />
-                    <!-- A grid, so a long second line ends in an ellipsis instead of running into the date. -->
-                    <Grid Grid.Column="1" ColumnDefinitions="Auto,10,*" Margin="8,0">
-                      <c:Monogram Text="{Binding CustomerName}" Size="28" />
-                      <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Customer}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis"
-                                   ToolTip.Tip="{Binding Detail}" />
+                  <Panel>
+                    <Border Classes="edge" IsVisible="{Binding IsOverdue}" />
+                    <c:TableRow>
+                      <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock Text="{Binding Number}" Classes.muted="{Binding !IsInXero}" TextTrimming="CharacterEllipsis" />
+                        <ContentControl Content="{Binding Badge}" />
                       </StackPanel>
-                    </Grid>
-                    <TextBlock Grid.Column="2" Text="{Binding Date}" Margin="8,0" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" Margin="8,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Owing}">
-                      <Ellipse Classes="dot" Classes.done="{Binding IsDone}" Classes.problem="{Binding IsOverdue}" Classes.waiting="{Binding IsWaiting}" />
-                      <TextBlock Classes="status" Classes.problem="{Binding IsOverdue}" Text="{Binding Status}" FontSize="{DynamicResource Text13}" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="4" Classes="amount" Text="{Binding Total}" Margin="8,0" VerticalAlignment="Center" />
-                    <c:Icon Grid.Column="5" Classes="chevron" Data="{StaticResource Icon.ChevronRight}" HorizontalAlignment="Right" />
-                  </Grid>
+                      <!-- A grid, so a long second line ends in an ellipsis instead of running into the date. -->
+                      <Grid Grid.Column="1" ColumnDefinitions="Auto,10,*">
+                        <c:Monogram Text="{Binding CustomerName}" Size="28" />
+                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Customer}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis"
+                                     ToolTip.Tip="{Binding Detail}" />
+                        </StackPanel>
+                      </Grid>
+                      <TextBlock Grid.Column="2" Text="{Binding Date}" TextTrimming="CharacterEllipsis" />
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding Owing}">
+                        <Ellipse Classes="dot" Classes.done="{Binding IsDone}" Classes.problem="{Binding IsOverdue}" Classes.waiting="{Binding IsWaiting}" />
+                        <TextBlock Classes="status" Classes.problem="{Binding IsOverdue}" Text="{Binding Status}" FontSize="{DynamicResource Text13}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="4" Classes="amount" Text="{Binding Total}" />
+                      <c:Icon Grid.Column="5" Classes="chevron" Data="{StaticResource Icon.ChevronRight}" HorizontalAlignment="Right" />
+                    </c:TableRow>
+                  </Panel>
                 </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -169,4 +181,13 @@
                   ActionText="{Binding Hint.ActionText, FallbackValue=''}" Command="{Binding FollowHintCommand}" />
     </StackPanel>
   </Panel>
+  <UserControl.DataTemplates>
+      <!-- Which company a quote, invoice, bill or entry is from, made only while a billing page shows every company. -->
+      <DataTemplate DataType="vm:CompanyBadge">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <c:CategoryDot Colour="{Binding Colour}" Size="7" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text11}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </DataTemplate>
+  </UserControl.DataTemplates>
 </UserControl>

@@ -280,7 +280,8 @@ public sealed partial class FilesViewModel
             OpenInNewTab(row.Entry.Path);
     }
 
-    public void OpenInNewTab(string folder) => services.Go.Folder(folder, newTab: true);
+    /// <summary>A folder in a tab of its own along the top of Files, behind the one on screen, as Explorer's middle click does.</summary>
+    public void OpenInNewTab(string folder) => OpenInTab(folder);
 
     [RelayCommand]
     private void OpenPickedInNewTab()

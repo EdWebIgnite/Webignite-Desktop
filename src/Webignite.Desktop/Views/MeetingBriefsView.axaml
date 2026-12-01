@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.MeetingBriefsView"
+             x:DataType="vm:MeetingBriefsViewModel">
+  <UserControl.Styles>
+    <!-- The day's meetings as a quiet list, the one open marked; scoped to this page. -->
+    <Style Selector="Button.meeting">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Button.meeting:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="Button.meeting.current">
+      <Setter Property="Background" Value="{DynamicResource TableHead}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="Meeting briefs" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="A short brief for each meeting: who is coming, their client, the last mails, what is open and owed, files changed lately, the agenda and the link to join." />
+    </StackPanel>
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
+               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+    <Grid ColumnDefinitions="280,20,*">
+      <!-- The day's meetings -->
+      <StackPanel Spacing="10">
+        <c:TabRow Classes="tabs-line">
+          <StackPanel Orientation="Horizontal">
+            <Button Classes="tab" Classes.on="{Binding IsNext}" Content="{Binding NextLabel}" Command="{Binding ShowNextCommand}" />
+            <Button Classes="tab" Classes.on="{Binding IsToday}" Content="Today" Command="{Binding ShowTodayCommand}" />
+          </StackPanel>
+        </c:TabRow>
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DayTitle}" />
+        <c:EmptyState IsVisible="{Binding NoMeetings}" Icon="{StaticResource Icon.Briefs}" Title="No meetings to brief"
+                      Text="Meetings with someone invited or a client show here. Right-click one in the Calendar for Prepare a brief." />
+        <ItemsControl ItemsSource="{Binding Meetings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BriefMeetingRow">
+              <Button Classes="meeting" Classes.current="{Binding IsOpen}" Command="{Binding PickCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Margin="0,0,0,4">
+                <StackPanel Spacing="2">
+                  <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"><Run Text="{Binding Time}" /><Run Text="  " /><Run Text="{Binding Title}" /></TextBlock>
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Who}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- The brief -->
+      <StackPanel Grid.Column="2" Spacing="12" IsVisible="{Binding HasBrief}">
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                <Button Classes="quiet" Content="Join" Command="{Binding JoinCommand}" IsVisible="{Binding CanJoin}" />
+                <Button Classes="quiet" Content="Save as PDF" Click="SavePdf" ToolTip.Tip="The brief on one page, to print or send on" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Classes="h2" Text="{Binding Title}" TextWrapping="Wrap" />
+                <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenInDiaryCommand}" ToolTip.Tip="Open the diary at its day">
+                  <TextBlock Classes="muted" Text="{Binding When}" TextWrapping="Wrap" />
+                </Button>
+                <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="{Binding ClientName}" Command="{Binding OpenClientCommand}"
+                        IsVisible="{Binding ClientName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="Open the client" />
+              </StackPanel>
+            </DockPanel>
+            <TextBlock Classes="label" Text="WHO'S COMING" />
+            <ItemsControl ItemsSource="{Binding People}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:BriefPersonRow">
+                  <DockPanel Margin="0,2">
+                    <Button DockPanel.Dock="Right" Classes="link" Content="Open" Command="{Binding OpenCommand}" IsVisible="{Binding InContacts}" ToolTip.Tip="Open them in Contacts" />
+                    <StackPanel>
+                      <TextBlock Text="{Binding Line}" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Email}" IsVisible="{Binding HasEmail}" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Sections}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BriefSectionRow">
+              <Border Classes="card" Padding="16,12">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="label" Text="{Binding Heading}" />
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="card" Padding="16,12">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="primary" Content="Draft the brief" Command="{Binding DraftBriefCommand}" VerticalAlignment="Center"
+                    ToolTip.Tip="The brief as a mail, opened in Mail for you to check and send" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Send the brief to" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{Binding SendTo}" SelectedItem="{Binding SendToName}" MinWidth="140" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

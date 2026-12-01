@@ -6,11 +6,43 @@ using Webignite.Core.Search;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
-/// Ctrl+K: one box that finds clients, quotes, invoices, mail, to-dos, notes, site logins, files and renewals.
+/// Ctrl+K: one box that finds clients, quotes, invoices, mail, to-dos, notes, site logins, files and renewals, and
+/// the app's pages, tools and Settings sections.
 /// Files are found by name, by tag, and (once typing stops) by the words inside them.
 /// </summary>
 public sealed partial class QuickSearchViewModel(AppServices services, Action<SearchHit> open) : ViewModelBase
 {
+    /// <summary>
+    /// The pages and tools (the catalogue, and Planner's own pages) and the Settings sections, so their names find
+    /// them. Keys: "page:Trips", "tool:Snippets", "setting:backups"; <see cref="PlaceOpens"/> reads them back.
+    /// </summary>
+    public static IReadOnlyList<SearchPlace> Places { get; } =
+    [
+        .. ToolCatalogue.All.Where(e => e.Kind is not null || e.Page is not null)
+            .Select(e => new SearchPlace(e.Kind is { } kind ? "tool:" + kind : "page:" + e.Page, e.Title, e.About)),
+        new("page:" + Page.Home, "My day", "Today's meetings, your tasks and who you're waiting on."),
+        new("page:" + Page.Projects, "Projects", "Projects and their tasks, as a list or a board."),
+        new("page:" + Page.Calendar, "Calendar", "The month, the week and the diary."),
+        new("page:" + Page.Time, "Time", "Time kept on tasks and clients."),
+        new("page:" + Page.Trips, "Trips", "Travel plans day by day, with what is still missing, and travel profiles."),
+        new("page:" + Page.Family, "Family", "Birthdays, holidays, term dates, kit lists and family appointments."),
+        new("page:" + Page.Renewals, "Renewals", "MOT, insurance, passports, licences, contracts and subscriptions: what expires or renews."),
+        .. SettingsViewModel.Sections.Select(s => new SearchPlace("setting:" + s.Key, s.Title, "", IsSetting: true)),
+    ];
+
+    /// <summary>What a place's key opens: a page, a tool, or a Settings section by its key.</summary>
+    public static (Page? Page, ToolKind? Tool, string? Setting) PlaceOpens(SearchPlace place)
+    {
+        var (kind, name) = place.Key.IndexOf(':', StringComparison.Ordinal) is var cut and > 0 ? (place.Key[..cut], place.Key[(cut + 1)..]) : ("", place.Key);
+        return kind switch
+        {
+            "page" when Enum.TryParse<Page>(name, out var page) => (page, null, null),
+            "tool" when Enum.TryParse<ToolKind>(name, out var tool) => (null, tool, null),
+            "setting" => (null, null, name),
+            _ => (null, null, null),
+        };
+    }
+
     private const int WaitBeforeLookingInside = 400;
     private const int ShortestToLookInside = 3;
 
@@ -42,10 +74,10 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
             Clients = services.Clients.List(),
             Documents = services.Documents.List(),
             Tasks = services.Store.ListTasks(),
-            Renewals = services.Store.ListRenewals(),
             Notes = services.Notes.List(),
             Logins = services.Clients.AllLogins(),
             People = services.Contacts.List(),
+            Places = Places,
         };
         mail = [];
         files = [];

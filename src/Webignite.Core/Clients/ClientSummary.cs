@@ -68,7 +68,7 @@ public static class ClientDirectory
         var parts = new List<string> { clients.Count == 1 ? "1 client" : $"{clients.Count} clients" };
         var owing = clients.Where(c => c.Owed > 0).ToList();
         if (owing.Count > 0)
-            parts.Add($"{Money.Rand(owing.Sum(c => c.Owed))} owed by {owing.Count}");
+            parts.Add($"{Money.Show(owing.Sum(c => c.Owed))} owed by {owing.Count}");
         var building = clients.Count(c => Onboarding.InProgress(c.Client));
         if (building > 0)
             parts.Add(building == 1 ? "1 new site underway" : $"{building} new sites underway");

@@ -58,6 +58,32 @@ public partial class DocumentsViewModel
             services.Go.Client(client);
     }
 
+    /// <summary>A reminder for an overdue invoice, drafted in Mail (<see cref="Chasing"/>); nothing goes until Send.</summary>
+    [RelayCommand]
+    private async Task ChaseFor(DocumentRow row)
+    {
+        var (message, problem) = await Chasing.DraftAsync(services, services.Documents.Get(row.Stored.Id) ?? row.Stored);
+        if (message is not null)
+            services.ShowNote?.Invoke(problem ? "Couldn't draft the reminder" : "Nothing to chase", message, null);
+        Refresh();
+    }
+
+    /// <summary>A new mail to the client, to the address quotes or statements go to when one is set.</summary>
+    [RelayCommand]
+    private void WriteToClient(DocumentRow row)
+    {
+        var address = services.Contacts.AddressFor(row.CustomerName, row.IsQuote ? Webignite.Core.Clients.MailFor.Quotes : Webignite.Core.Clients.MailFor.Statements)
+            ?? services.Clients.Find(row.CustomerName)?.Email;
+        if (address is { Length: > 0 })
+            services.Go.WriteMail(Webignite.Core.Mail.Recipients.Parse(address).People);
+        else
+            services.ShowNote?.Invoke("No address", $"{row.Customer} has no email address yet. Add one on their page.", null);
+    }
+
+    /// <summary>Opens the invoice at its payment pane; the payment is only recorded from Record payment there.</summary>
+    [RelayCommand]
+    private Task RecordPaymentFor(DocumentRow row) => OpenRow(row) is { CanRecordPayment: true } editor ? editor.StartPaymentCommand.ExecuteAsync(null) : Task.CompletedTask;
+
     [RelayCommand]
     private Task CopyNumber(DocumentRow row) =>
         OwnInvoicing.NumberOf(row.Stored) is { Length: > 0 } number && CopyText is { } copy ? copy(number) : Task.CompletedTask;

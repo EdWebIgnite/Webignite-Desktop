@@ -24,9 +24,9 @@ public sealed class DocumentTilesTests
         ];
         var tiles = DocumentTiles.For(DocumentKind.Invoice, all, Today);
 
-        Assert.Equal((Money.Rand(3800m), "2 invoices", DocumentShow.Owing), (tiles[0].Amount, tiles[0].Count, tiles[0].Show));
-        Assert.Equal((Money.Rand(2800m), "1 invoice", true), (tiles[1].Amount, tiles[1].Count, tiles[1].Problem));
-        Assert.Equal((Money.Rand(7250m), DocumentShow.Settled), (tiles[2].Amount, tiles[2].Show));
+        Assert.Equal((Money.Show(3800m), "2 invoices", DocumentShow.Owing), (tiles[0].Amount, tiles[0].Count, tiles[0].Show));
+        Assert.Equal((Money.Show(2800m), "1 invoice", true), (tiles[1].Amount, tiles[1].Count, tiles[1].Problem));
+        Assert.Equal((Money.Show(7250m), DocumentShow.Settled), (tiles[2].Amount, tiles[2].Show));
 
         // The Owed figure's rows are the ones it adds up.
         Assert.Equal(2, new DocumentFilter(Show: DocumentShow.Owing).Apply(all, Today).Count);

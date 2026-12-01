@@ -41,16 +41,23 @@ public sealed record AppearanceSettings
 {
     public Motion Motion { get; init; } = Motion.Full;
     public Theme Theme { get; init; } = Theme.Light;
-    public DarkPalette DarkPalette { get; init; } = DarkPalette.Graphite;
-    public LightPalette LightPalette { get; init; } = LightPalette.Standard;
+    public DarkPalette DarkPalette { get; init; } = DarkPalette.Webignite;
+    public LightPalette LightPalette { get; init; } = LightPalette.Webignite;
 
     /// <summary>Spacing, corners and text sizes; see <see cref="Looks"/>.</summary>
     public LookStyle Style { get; init; } = LookStyle.Classic;
 
+    /// <summary>The side tray's tone, no longer offered or used: kept so saved settings read as before.</summary>
     public SidebarTone Sidebar { get; init; } = SidebarTone.Dark;
 
     /// <summary>How pages are reached: the sidebar, or a dock along the bottom.</summary>
     public Webignite.Core.Layout.MenuKind Menu { get; init; } = Webignite.Core.Layout.MenuKind.Dock;
+
+    /// <summary>Where the way round sits: the tabs across the top (the start), the dock, or both.</summary>
+    public Webignite.Core.Layout.MenuPlaces Places { get; init; } = Webignite.Core.Layout.MenuPlaces.Top;
+
+    /// <summary>The ribbon under the tabs is folded away (Ctrl+F1).</summary>
+    public bool RibbonFolded { get; init; }
 
     /// <summary>The pages on the dock, by name, in order; null until the person changes them (<see cref="Webignite.Core.Layout.DockPages"/>).</summary>
     public IReadOnlyList<string>? Dock { get; init; }
@@ -87,20 +94,33 @@ public enum Theme
     FollowWindows,
 }
 
-/// <summary>The dark looks, in Styles/Palette.Dark.*.axaml. Asana's is read from Asana's own colours.</summary>
+/// <summary>
+/// The dark looks, in Styles/Palette.Dark.*.axaml: Webignite's own (the one a new install starts with, the brand
+/// colours on graphite, the pair of the Webignite light look) and the others. Asana's is read from Asana's own colours.
+/// </summary>
 public enum DarkPalette
 {
     Graphite,
     Midnight,
     Warm,
     Asana,
+
+    /// <summary>A dusky slate with muted pastels on it (Styles/Palette.Dark.Dusk.axaml).</summary>
+    Dusk,
+
+    /// <summary>Webignite's brand colours on graphite (Styles/Palette.Dark.Webignite.axaml), the default.</summary>
+    Webignite,
 }
 
-/// <summary>The light looks: the app's own (Styles/Palette.axaml), or Asana's (Styles/Palette.Light.Asana.axaml).</summary>
+/// <summary>
+/// The light looks: Webignite's brand colours on a light grey (Styles/Palette.Light.Webignite.axaml, the one a new
+/// install starts with), the plain one the app came with (Styles/Palette.axaml), or Asana's (Styles/Palette.Light.Asana.axaml).
+/// </summary>
 public enum LightPalette
 {
     Standard,
     Asana,
+    Webignite,
 }
 
 /// <summary>

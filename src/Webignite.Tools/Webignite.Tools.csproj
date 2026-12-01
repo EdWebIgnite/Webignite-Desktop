@@ -17,6 +17,8 @@
     <PackageReference Include="bblanchon.PDFium.Win32" />
     <PackageReference Include="bblanchon.PDFium.Linux" />
     <PackageReference Include="QRCoder" />
+    <!-- Windows' own speech engine, for turning a voice note into words on this PC (VoiceNoteReader.cs). -->
+    <PackageReference Include="System.Speech" />
     <PackageReference Include="Svg.Skia" />
     <!-- Only the wrapper (Microsoft.Web.WebView2.Core.dll) and its small loader are wanted. The package's own build
          files would also pull in its WPF and WinForms controls, so they are left out and the wrapper is named below. -->

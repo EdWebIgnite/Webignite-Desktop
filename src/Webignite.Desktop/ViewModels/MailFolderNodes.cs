@@ -185,6 +185,10 @@ public partial class FolderNodeViewModel : ViewModelBase
     [RelayCommand]
     private void Open() => owner.Open(this);
 
+    /// <summary>Focus on this group: its mail one at a time.</summary>
+    [RelayCommand]
+    private void GoThrough() => owner.FocusPart.Start(this);
+
     [RelayCommand]
     private void NewFolder()
     {
@@ -221,6 +225,10 @@ public partial class CategoryNodeViewModel(MailCategory category, MailViewModel 
 
     [RelayCommand]
     private void Open() => owner.Open(this);
+
+    /// <summary>Focus on this group: its mail one at a time.</summary>
+    [RelayCommand]
+    private void GoThrough() => owner.FocusPart.Start(this);
 
     [RelayCommand]
     private void Edit() => owner.EditorsPart.StartEditCategory(category);

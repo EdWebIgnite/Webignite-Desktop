@@ -59,13 +59,13 @@ public partial class MoneyViewModel
     private void RefreshOwnBills()
     {
         var today = Today;
-        var bills = services.Store.ListSupplierBills();
+        var bills = services.Store.ListSupplierBills().Where(b => Companies.Passes(b.CompanyId)).ToList();
         BillRows.Clear();
         OwnBillRows.Clear();
         // Every bill still owed, and those paid this month or last, so a payment just made stays in view.
         var since = Dates.MonthStart(today).AddMonths(-1);
         foreach (var bill in SupplierBills.InOrder(bills).Where(b => SupplierBills.IsOwed(b) || b.Paid >= since))
-            OwnBillRows.Add(new OwnBillRowViewModel(bill, today, this));
+            OwnBillRows.Add(new OwnBillRowViewModel(bill, today, this) { Badge = Companies.Badge(bill.CompanyId) });
         BillsSummary = SupplierBills.Summary(bills, today);
         BillsRead = "";
         OnPropertyChanged(nameof(HasOwnBills));
@@ -78,14 +78,38 @@ public partial class MoneyViewModel
         if (SupplierBills.Pay(bill, Today, DateTimeOffset.UtcNow) is not { } paid)
             return;
         services.Store.SavePaidBill(paid.Bill, paid.Expense);
-        services.ShowNote?.Invoke($"Paid {bill.Supplier}", $"{Money.Rand(bill.Total)} is in this month's expenses.", null);
         Refresh();
+        services.OfferUndo($"Paid {bill.Supplier}: {Money.Show(bill.Total)} is in this month's expenses", () =>
+        {
+            services.Store.DeleteEntry(paid.Expense.Id);
+            services.Store.SaveSupplierBill(bill);
+            Refresh();
+        });
     }
 
     internal void OpenBill(SupplierBill bill)
     {
         if (services.Receipts.PathOf(bill) is { } path)
-            services.Go.ShowFile(path);
+            FileOpening.Open(services, path, bill.Receipt?.FileName ?? "The bill");
+        else
+            services.ShowNote?.Invoke("Bill not found", $"The bill from {bill.Supplier} isn't in the receipts folder on this PC.", null);
+    }
+
+    /// <summary>A bill kept here: its file, the supplier's mail, Mark paid and Remove while it's owed.</summary>
+    public IReadOnlyList<MenuLine> BillMenu(SupplierBill bill)
+    {
+        var lines = new List<MenuLine>();
+        if (bill.Receipt is not null)
+            lines.Add(new("Open the bill", () => OpenBill(bill)));
+        if (MoneyMenus.FindMail(services, bill.Supplier, "Find their mail") is { } mail)
+            lines.Add(mail);
+        if (SupplierBills.IsOwed(bill))
+        {
+            lines.Add(new("Mark paid", () => PayBill(bill)) { Tip = "Paid today. It goes into this month's expenses, and a note lets you undo it." });
+            lines.Add(MenuLine.Separator);
+            lines.Add(new("Remove", () => DeleteBill(bill)));
+        }
+        return lines;
     }
 
     /// <summary>Removes a bill still owed; Undo puts it back.</summary>
@@ -133,10 +157,17 @@ public sealed partial class OwnBillRowViewModel(SupplierBill bill, DateOnly toda
         bill.Paid is { } paid ? "Paid " + paid.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)
             : bill.Due is { } due ? "Due " + due.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture) : null,
     }.Where(s => !string.IsNullOrEmpty(s)));
-    public string Amount => Money.Rand(bill.Total);
+    public string Amount => Money.Show(bill.Total);
+
+    /// <summary>Which company it is for, while the page shows them all.</summary>
+    public CompanyBadge? Badge { get; init; }
+
     public bool IsOverdue => SupplierBills.IsOverdue(bill, today);
     public bool IsOwed => SupplierBills.IsOwed(bill);
     public bool HasFile => bill.Receipt is not null;
+
+    /// <summary>Its right-click menu, made when asked for.</summary>
+    public IReadOnlyList<MenuLine> Menu() => owner.BillMenu(bill);
 
     [RelayCommand]
     private void Pay() => owner.PayBill(bill);
@@ -157,8 +188,12 @@ public sealed partial class BillRowViewModel(XeroBill bill, DateOnly today) : Vi
         bill.Number ?? bill.Reference,
         Bills.AwaitingApproval(bill) ? "Draft, approve it in Xero" : bill.Due is { } due ? "Due " + due.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture) : null,
     }.Where(s => !string.IsNullOrEmpty(s)));
-    public string Amount => Money.Rand(Bills.AwaitingApproval(bill) ? bill.Total : bill.AmountDue);
+    public string Amount => Money.Show(Bills.AwaitingApproval(bill) ? bill.Total : bill.AmountDue);
     public bool IsOverdue => Bills.IsOverdue(bill, today);
+
+    /// <summary>Its right-click menu: find the supplier's mail, open it in Xero (paying stays in Xero).</summary>
+    public IReadOnlyList<MenuLine> Menu(AppServices services) =>
+        [.. new[] { MoneyMenus.FindMail(services, bill.Supplier, "Find their mail") }.OfType<MenuLine>(), new MenuLine("Open in Xero", () => OpenCommand.Execute(null))];
 
     [RelayCommand]
     private Task Open() => AppServices.OpenInBrowser(new Uri("https://go.xero.com/AccountsPayable/Edit.aspx?InvoiceID=" + Uri.EscapeDataString(bill.Id)));

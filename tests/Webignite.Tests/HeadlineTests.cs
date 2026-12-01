@@ -77,7 +77,7 @@ public sealed class HeadlineTests
             Invoice(2725m, Today.AddDays(30), DocumentStatus.Draft),
         };
 
-        Assert.Equal($"4 invoices, {Money.Rand(5600m)} owed, 1 overdue, 1 not in Xero yet", DocumentHeadline.For(DocumentKind.Invoice, documents, Today));
+        Assert.Equal($"4 invoices, {Money.Show(5600m)} owed, 1 overdue, 1 not in Xero yet", DocumentHeadline.For(DocumentKind.Invoice, documents, Today));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class HeadlineTests
     {
         var documents = new[] { Quote(14500m, Today.AddDays(20)), Quote(3000m, Today.AddDays(5), settledAs: Settlement.Accepted) };
 
-        Assert.Equal($"2 quotes, {Money.Rand(14500m)} waiting on clients, 1 accepted", DocumentHeadline.For(DocumentKind.Quote, documents, Today));
+        Assert.Equal($"2 quotes, {Money.Show(14500m)} waiting on clients, 1 accepted", DocumentHeadline.For(DocumentKind.Quote, documents, Today));
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class HeadlineTests
         var documents = new[] { Invoice(2800m, Today.AddDays(5)), Invoice(450m, Today.AddDays(5)) };
         var summaries = new[] { karoo, fynbos }.Select(c => ClientDirectory.Summarise(c, documents, [], [], Today)).ToList();
 
-        Assert.Equal($"2 clients, {Money.Rand(3250m)} owed by 1, 1 new site underway", ClientDirectory.Headline(summaries));
+        Assert.Equal($"2 clients, {Money.Show(3250m)} owed by 1, 1 new site underway", ClientDirectory.Headline(summaries));
     }
 }
 

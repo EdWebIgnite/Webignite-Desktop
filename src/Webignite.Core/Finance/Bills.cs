@@ -57,9 +57,9 @@ public static class Bills
             return "No bills to pay in Xero.";
         var parts = new List<string>();
         if (toPay.Count > 0)
-            parts.Add($"{Money.Rand(Owed(toPay))} owed on {toPay.Count} {(toPay.Count == 1 ? "bill" : "bills")}");
+            parts.Add($"{Money.Show(Owed(toPay))} owed on {toPay.Count} {(toPay.Count == 1 ? "bill" : "bills")}");
         if (Overdue(toPay, today) is > 0 and var late)
-            parts.Add($"{Money.Rand(late)} overdue");
+            parts.Add($"{Money.Show(late)} overdue");
         if (drafts > 0)
             parts.Add($"{drafts} waiting to be approved in Xero");
         return string.Join(", ", parts) + ".";

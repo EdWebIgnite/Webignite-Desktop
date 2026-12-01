@@ -23,11 +23,11 @@ public partial class ClientDetailViewModel
     private void LoadMoney(IReadOnlyList<StoredDocument> theirs)
     {
         var money = ClientMoney.For(theirs, Today);
-        OwesText = Money.Rand(money.Owed);
+        OwesText = Money.Show(money.Owed);
         HasOverdue = money.Overdue > 0;
-        OverdueText = HasOverdue ? $"{Money.Rand(money.Overdue)} of it overdue" : money.Owed > 0 ? "None of it overdue" : "Nothing owed";
-        PaidThisYearText = Money.Rand(money.PaidThisYear);
-        InvoicedThisYearText = Money.Rand(money.InvoicedThisYear);
+        OverdueText = HasOverdue ? $"{Money.Show(money.Overdue)} of it overdue" : money.Owed > 0 ? "None of it overdue" : "Nothing owed";
+        PaidThisYearText = Money.Show(money.PaidThisYear);
+        InvoicedThisYearText = Money.Show(money.InvoicedThisYear);
         PaysInText = money.DaysToPay is null ? "Nothing paid yet to go by" : ClientMoney.PaysIn(money.DaysToPay);
         TaxYearText = $"Since {Dates.TaxYear(Today).From.ToString("d MMM yyyy")}";
         ShowMoney = theirs.Any(d => d.Document.Kind == DocumentKind.Invoice);

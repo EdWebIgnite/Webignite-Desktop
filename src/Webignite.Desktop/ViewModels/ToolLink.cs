@@ -25,7 +25,7 @@ public enum ToolKind
 }
 
 /// <summary>
-/// A tool in the sidebar. Unlike a page it doesn't take over the window: clicking it opens the tool in a small
+/// A tool on the menus. Unlike a page it doesn't take over the window: clicking it opens the tool in a small
 /// window beside whatever is open, or brings that window forward when it is open already.
 /// </summary>
 public sealed partial class ToolLink(ToolKind kind, string title, string icon) : ObservableObject

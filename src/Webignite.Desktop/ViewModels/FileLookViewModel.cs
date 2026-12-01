@@ -35,7 +35,9 @@ public sealed partial class FileLookViewModel : ViewModelBase
     public string SizeText => entry.IsFolder ? "" : FileSizes.Format(entry.Size);
     public string ModifiedText => entry.Modified.ToString("f", CultureInfo.CurrentCulture);
     public string Where => System.IO.Path.GetDirectoryName(entry.Path.TrimEnd('\\', '/')) ?? "";
-    public string Icon => entry.IsFolder ? "Folder" : FileKinds.IsPicture(entry.Name) ? "Picture" : "Quotes";
+    public string Icon => FileIcons.For(entry.Name, entry.IsFolder).Icon;
+    public string ToneBrush => FileIcons.Brush(FileIcons.For(entry.Name, entry.IsFolder).Tone);
+    public string? FillBrush => entry.IsFolder ? "FolderIcon" : null;
     public bool IsFolder => entry.IsFolder;
     public IReadOnlyList<FileTag> Tags { get; }
     public bool HasTags => Tags.Count > 0;

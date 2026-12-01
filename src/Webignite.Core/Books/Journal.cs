@@ -41,7 +41,7 @@ public static class Journals
         if (entry.Lines.Any(l => l.Debit < 0 || l.Credit < 0 || (l.Debit != 0 && l.Credit != 0) || (l.Debit == 0 && l.Credit == 0)))
             return "Each line is either a debit or a credit, more than zero.";
         if (Money.Cents(entry.TotalDebit) != Money.Cents(entry.TotalCredit))
-            return $"Debits ({Money.Rand(entry.TotalDebit)}) and credits ({Money.Rand(entry.TotalCredit)}) must be the same.";
+            return $"Debits ({Money.Show(entry.TotalDebit)}) and credits ({Money.Show(entry.TotalCredit)}) must be the same.";
         if (entry.Lines.FirstOrDefault(l => chart.All(a => a.Code != l.Account)) is { } unknown)
             return $"There's no account {unknown.Account}.";
         return null;

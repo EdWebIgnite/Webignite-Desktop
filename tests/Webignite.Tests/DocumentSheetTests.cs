@@ -40,26 +40,43 @@ public class DocumentSheetTests
     }
 
     [Fact]
-    public void An_invoice_shows_dates_lines_total_bank_and_the_pay_link()
+    public void An_invoice_shows_dates_lines_total_and_bank()
     {
         var sheet = DocumentSheets.Build(Invoice(), Brand, null);
 
         Assert.Equal("INVOICE", sheet.Title);
         Assert.Equal("Invoice INV-0112.pdf", sheet.FileName);
         Assert.Equal([new("Date", "18 November 2026"), new("Due", "25 November 2026")], sheet.Facts);
-        Assert.Equal(new SheetRow("Website care", "2", Money.Rand(1250), Money.Rand(2500)), sheet.Rows[0]);
+        Assert.Equal(new SheetRow("Website care", "2", Money.Show(1250), Money.Show(2500)), sheet.Rows[0]);
         Assert.Null(sheet.Rows[1].Amount);
-        Assert.Equal([new SheetTotal("Total", Money.Rand(2500), true)], sheet.Totals);
+        Assert.Equal([new SheetTotal("Total", Money.Show(2500), true)], sheet.Totals);
         Assert.Equal(["FNB", "Account 123"], sheet.Bank);
+        Assert.NotNull(sheet.PayLink); // in Rand, the app's own currency: PayFast takes it
+    }
+
+    [Fact]
+    public void An_invoice_in_Rand_has_the_PayFast_link()
+    {
+        var sheet = DocumentSheets.Build(InRand(Invoice()), Brand, null);
+
         Assert.Equal("https://www.payfast.co.za/eng/process?cmd=_paynow&receiver=10012345&item_name=Invoice%20INV-0112&m_payment_id=INV-0112&amount=2500.00", sheet.PayLink);
     }
+
+    [Theory]
+    [InlineData("ZAR", true)]
+    [InlineData("zar", true)]
+    [InlineData("GBP", false)]
+    [InlineData("EUR", false)]
+    public void PayFast_takes_Rand_only(string currency, bool takes) => Assert.Equal(takes, PayFast.Takes(currency));
+
+    private static StoredDocument InRand(StoredDocument stored) => stored with { Document = stored.Document with { Currency = "ZAR" } };
 
     [Fact]
     public void A_part_paid_invoice_asks_for_what_is_left()
     {
-        var sheet = DocumentSheets.Build(Invoice(paid: 1000), Brand, null);
+        var sheet = DocumentSheets.Build(InRand(Invoice(paid: 1000)), Brand, null);
 
-        Assert.Equal(new SheetTotal("Amount due", Money.Rand(1500), true), sheet.Totals[^1]);
+        Assert.Equal(new SheetTotal("Amount due", Money.Show(1500, "ZAR"), true), sheet.Totals[^1]);
         Assert.EndsWith("&amount=1500.00", sheet.PayLink);
     }
 

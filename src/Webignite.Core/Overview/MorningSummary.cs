@@ -104,7 +104,7 @@ public static class MorningSummary
         var reminders = chases.Where(c => c.Kind == ChaseKind.Reminder).ToList();
         foreach (var chase in reminders.Take(MaxChaseLines))
         {
-            var text = $"{chase.Number} for {chase.Customer} is {Days(chase.Days)} overdue ({Money.Rand(Receivables.Outstanding(chase.Stored))}{(chase.Stored.Xero.AmountPaid > 0 ? " still owed" : "")}).";
+            var text = $"{chase.Number} for {chase.Customer} is {Days(chase.Days)} overdue ({Money.Show(Receivables.Outstanding(chase.Stored))}{(chase.Stored.Xero.AmountPaid > 0 ? " still owed" : "")}).";
             lines.Add(chase.Due
                 ? new(text, SummaryTarget.Chase, Problem: true, Chase: chase)
                 : new($"{text} Reminder sent {Day(DateOnly.FromDateTime(chase.Stored.Delivery.Chased!.Value.ToLocalTime().DateTime), today)}.",
@@ -138,7 +138,7 @@ public static class MorningSummary
         {
             var due = Statements.Due(input.Documents, input.StatementsSent, today);
             foreach (var (customer, open) in due.Take(MaxChaseLines))
-                lines.Add(new($"{customer} has {Money.Rand(open)} open. Send this month's statement.", SummaryTarget.Statement, Customer: customer)
+                lines.Add(new($"{customer} has {Money.Show(open)} open. Send this month's statement.", SummaryTarget.Statement, Customer: customer)
                     { Key = $"statement:{customer.ToLowerInvariant()}:{today:yyyy-MM}" });
             if (due.Count > MaxChaseLines)
                 lines.Add(new($"{due.Count - MaxChaseLines} more clients are due a statement. Open a client to draft theirs.", SummaryTarget.Clients));
@@ -161,7 +161,7 @@ public static class MorningSummary
 
         var received = Trends.ReceivedThisMonth(input.Entries, today);
         if (received > 0)
-            lines.Add(new($"{Money.Rand(received)} has come in so far in {today.ToString("MMMM", CultureInfo.InvariantCulture)}.", SummaryTarget.Money)
+            lines.Add(new($"{Money.Show(received)} has come in so far in {today.ToString("MMMM", CultureInfo.InvariantCulture)}.", SummaryTarget.Money)
                 { Key = $"received:{today:yyyy-MM}" });
 
         return [.. lines.Where(line => !IsDismissed(input.Dismissed, line, today))];

@@ -21,7 +21,7 @@ public sealed class BusinessTools(AssistantBusiness business)
     // Clients
 
     [McpServerTool(Name = "list_clients", Title = "List clients", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's clients: name, contact person, email, phone, website and hourly rate (in Rand).")]
+    [Description("Eddie's clients: name, contact person, email, phone, website and hourly rate (in the app's currency).")]
     public string ListClients(
         [Description("Part of a name, contact, email or website.")] string? search = null,
         [Description("How many to return, 1 to 500. Default 100.")] int limit = 100) =>
@@ -43,7 +43,7 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("Their website, e.g. karoocoffee.co.za.")] string? website = null,
         [Description("Their address, for invoices.")] string? address = null,
         [Description("Anything worth knowing about them.")] string? notes = null,
-        [Description("Eddie's hourly rate for them, in Rand.")] decimal? hourly_rate = null,
+        [Description("Eddie's hourly rate for them, in the app's currency.")] decimal? hourly_rate = null,
         McpServer? server = null) =>
         Write(server, $"Added the client {name}, details to check", () => business.AddClient(name, contact_person, email, phone, website, address, notes, hourly_rate));
 
@@ -59,7 +59,7 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("Their website.")] string? website = null,
         [Description("Their address.")] string? address = null,
         [Description("Notes about them, in place of the old ones.")] string? notes = null,
-        [Description("Eddie's hourly rate for them, in Rand.")] decimal? hourly_rate = null,
+        [Description("Eddie's hourly rate for them, in the app's currency.")] decimal? hourly_rate = null,
         McpServer? server = null) =>
         Write(server, $"Suggested changes to the client {client}", () => business.UpdateClient(client, name, contact_person, email, phone, website, address, notes, hourly_rate));
 
@@ -213,7 +213,7 @@ public sealed class BusinessTools(AssistantBusiness business)
 
     [McpServerTool(Name = "list_renewals", Title = "List renewals", ReadOnly = true, OpenWorld = false)]
     [Description("Domains, hosting, certificates and anything else renewed on a date, soonest first: client, provider, when, "
-        + "how often, what it costs Eddie and what the client pays (in Rand).")]
+        + "how often, what it costs Eddie and what the client pays (in the app's currency).")]
     public string ListRenewals([Description("Only this client's.")] string? client = null) => Run(() => business.ListRenewals(client));
 
     [McpServerTool(Name = "add_renewal", Title = "Add a renewal", ReadOnly = false, Destructive = false, OpenWorld = false)]
@@ -225,8 +225,8 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("The client it's for.")] string? client = null,
         [Description("Who it's with, e.g. xneelo.")] string? provider = null,
         [Description("How many months each renewal covers. Default 12.")] int? period_months = null,
-        [Description("What it costs Eddie, in Rand.")] decimal? cost = null,
-        [Description("What the client pays, in Rand.")] decimal? price = null,
+        [Description("What it costs Eddie, in the app's currency.")] decimal? cost = null,
+        [Description("What the client pays, in the app's currency.")] decimal? price = null,
         [Description("How many days before to remind Eddie. Default 30.")] int? remind_days_before = null,
         [Description("Any detail.")] string? notes = null,
         McpServer? server = null) =>
@@ -242,15 +242,15 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("The client it's for, or none.")] string? client = null,
         [Description("Who it's with.")] string? provider = null,
         [Description("How many months each renewal covers.")] int? period_months = null,
-        [Description("What it costs Eddie, in Rand.")] decimal? cost = null,
-        [Description("What the client pays, in Rand.")] decimal? price = null,
+        [Description("What it costs Eddie, in the app's currency.")] decimal? cost = null,
+        [Description("What the client pays, in the app's currency.")] decimal? price = null,
         [Description("How many days before to remind Eddie.")] int? remind_days_before = null,
         [Description("Notes, in place of the old ones.")] string? notes = null,
         McpServer? server = null) =>
         Write(server, $"Changed the renewal {renewal}", () => business.UpdateRenewal(renewal, name, renews_on, kind, client, provider, period_months, cost, price, remind_days_before, notes));
 
     [McpServerTool(Name = "list_retainers", Title = "List retainers", ReadOnly = true, OpenWorld = false)]
-    [Description("Monthly retainers: client, what it's for, the monthly amount in Rand, the day it's invoiced, and whether it's paused.")]
+    [Description("Monthly retainers: client, what it's for, the monthly amount in the app's currency, the day it's invoiced, and whether it's paused.")]
     public string ListRetainers() => Json(business.ListRetainers());
 
     // A change: made as the assistant asking, and written in the list of what Claude and ChatGPT changed.

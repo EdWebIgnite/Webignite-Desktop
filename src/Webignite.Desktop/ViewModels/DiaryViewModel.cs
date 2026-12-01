@@ -78,11 +78,15 @@ public partial class DiaryViewModel : ViewModelBase, IRefreshable, IHoldsWork
         Fill();
     }
 
+    /// <summary>People's time zones, read at each fill, so a meeting with someone abroad shows their time too.</summary>
+    internal IReadOnlyDictionary<string, string> Zones { get; private set; } = new Dictionary<string, string>();
+
     private void Fill()
     {
         var right = left.AddDays(1);
         var items = Agenda.Build(left, right, services.Store.ListEvents(left, right), services.Store.ListTasks(), services.Documents.List(),
             [.. services.Projects.Agenda(left, right, services.Me().Id), .. Diary.MoneyDates(left, right, services.Store.ListRenewals(), services.Store.ListRetainers())]);
+        Zones = AttendeeZones.Of(services);
         Left = new DiaryPageViewModel(Diary.Day(left, items), Today, services, this);
         Right = new DiaryPageViewModel(Diary.Day(right, items), Today, services, this);
         Title = left.Month == right.Month
@@ -206,28 +210,20 @@ public partial class DiaryPageViewModel : ViewModelBase
         });
     }
 
-    /// <summary>Opens what an entry is about: the task in its project, the invoice or quote, the renewals or retainers page.</summary>
+    /// <summary>Opens what an entry is about: the task in its project, the invoice or quote, the retainers page.</summary>
     internal void Open(DiaryEntryViewModel entry)
     {
-        switch (entry.Item.Kind)
-        {
-            case AgendaKind.ProjectTask:
-                services.Go.ProjectTask(entry.Item.SourceId);
-                break;
-            case AgendaKind.InvoiceDue or AgendaKind.QuoteExpires when services.Documents.Get(entry.Item.SourceId) is { } stored:
-                services.Go.Document(stored);
-                break;
-            case AgendaKind.Renewal:
-                services.Go.To(Page.Renewals);
-                break;
-            case AgendaKind.Retainer:
-                services.Go.To(Page.Retainers);
-                break;
-        }
+        if (AgendaLinks.HasLink(entry.Item.Kind))
+            AgendaLinks.Open(services, entry.Item);
     }
 
     internal string? JoinLinkOf(DiaryEntryViewModel entry) =>
         entry.Item.Kind == AgendaKind.Event ? services.Store.GetEvent(entry.Item.SourceId)?.JoinLink : null;
+
+    /// <summary>The time for anyone on a meeting abroad, "10:00 New York", or empty.</summary>
+    internal string AbroadOf(DiaryEntryViewModel entry) =>
+        entry.Item.Kind == AgendaKind.Event && services.Store.GetEvent(entry.Item.SourceId) is { } e
+            ? Webignite.Core.Calendar.TimeZones.Others(e, services.Settings.Diaries.TheirZone, diary.Zones) : "";
 
     internal string? PlaceOf(DiaryEntryViewModel entry) =>
         entry.Item.Kind == AgendaKind.Event ? services.Store.GetEvent(entry.Item.SourceId)?.Location : null;
@@ -259,7 +255,12 @@ public partial class DiaryEntryViewModel : ViewModelBase
         Item = item;
         JoinLink = page.JoinLinkOf(this);
         Place = page.PlaceOf(this) ?? "";
+        Abroad = page.AbroadOf(this);
     }
+
+    /// <summary>The meeting's time for anyone on it abroad: "10:00 New York".</summary>
+    public string Abroad { get; }
+    public bool HasAbroad => Abroad.Length > 0;
 
     public AgendaItem Item { get; }
     public string Title => Item.Title;
@@ -268,7 +269,7 @@ public partial class DiaryEntryViewModel : ViewModelBase
     public bool CanTick => Item.Kind is AgendaKind.Task or AgendaKind.ProjectTask;
     public bool IsPlain => !CanTick;
     public bool IsEvent => Item.Kind == AgendaKind.Event;
-    public bool CanOpen => Item.Kind is AgendaKind.ProjectTask or AgendaKind.InvoiceDue or AgendaKind.QuoteExpires or AgendaKind.Renewal or AgendaKind.Retainer;
+    public bool CanOpen => AgendaLinks.HasLink(Item.Kind);
     public string? JoinLink { get; }
     public bool CanJoin => JoinLink is not null;
     public string Place { get; }
@@ -277,8 +278,8 @@ public partial class DiaryEntryViewModel : ViewModelBase
     public string KindLabel => Item.Kind switch
     {
         AgendaKind.Event => "",
-        AgendaKind.Task => "To-do",
-        AgendaKind.ProjectTask => "Project task",
+        AgendaKind.Task => "Task",
+        AgendaKind.ProjectTask => "Task",
         AgendaKind.QuoteExpires => "Quote",
         AgendaKind.InvoiceDue => "Invoice",
         AgendaKind.Renewal => "Renewal",

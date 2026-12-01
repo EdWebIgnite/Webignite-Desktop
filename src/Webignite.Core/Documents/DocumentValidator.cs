@@ -45,7 +45,7 @@ public static partial class DocumentValidator
         if (doc.Date is { } date && doc.DueOrExpiryDate is { } due && due < date)
             errors.Add(doc.Kind == DocumentKind.Quote ? "Expiry date is before the quote date." : "Due date is before the invoice date.");
         if (doc.Currency is null || !CurrencyCode().IsMatch(doc.Currency))
-            errors.Add("Currency must be a three-letter code such as ZAR.");
+            errors.Add("Currency must be a three-letter code such as GBP.");
 
         if (doc.Subtotal is null || doc.TaxTotal is null || doc.Total is null)
         {
@@ -61,8 +61,12 @@ public static partial class DocumentValidator
         Amount(doc.AmountPaid, "Amount paid", 2, errors, nonNegative: true);
         Amount(doc.BalanceDue, "Balance due", 2, errors, nonNegative: true);
 
-        if (doc.TaxTotal != 0)
-            errors.Add("Webignite isn't VAT registered, so documents can't carry VAT. Don't take the tax off just to get one through.");
+        if (doc.VatRate is null && doc.TaxTotal != 0)
+            errors.Add("This company isn't VAT registered, so its documents can't carry VAT. Don't take the tax off just to get one through.");
+        if (doc.VatRate is { } rate && (rate <= 0 || rate > 100))
+            errors.Add("The VAT rate must be more than 0% and at most 100%.");
+        else if (doc.VatRate is not null && Money.Cents(doc.TaxTotal.Value) != CompanyBilling.Vat(doc))
+            errors.Add("The VAT doesn't match the lines at the document's rate.");
         if (doc.DocumentDiscountAmount is not null && doc.DocumentDiscountPercent is not null)
             errors.Add("Use a document discount amount or a percentage, not both.");
         if (doc.Discount() > doc.Subtotal)

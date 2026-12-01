@@ -1,0 +1,87 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Webignite.Desktop.Controls">
+
+  <!-- The side menu (Settings, Look and feel, Menu: Side menu): the list down the left, its buttons and headings. -->
+  <Style Selector="Button.navsearch">
+    <Setter Property="Background" Value="{DynamicResource NavHover}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.navsearch:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
+  </Style>
+  <Style Selector="ListBox.nav">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem">
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <!-- The sidebar folded to icons: square items, the icon in the middle. -->
+  <Style Selector="ListBox.nav.icons ListBoxItem">
+    <Setter Property="Padding" Value="0,10" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem.heading">
+    <Setter Property="Padding" Value="12,12,12,4" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem.heading:pointerover c|Icon.fold">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="c|Icon.fold">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <!-- The button that tucks the sidebar away, and the one on the thin strip that brings it back. -->
+  <Style Selector="Button.navtoggle">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Foreground" Value="{DynamicResource NavMuted}" />
+  </Style>
+  <Style Selector="Button.navtoggle:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
+  </Style>
+  <!-- A heading with no words is just a little space, e.g. above Settings. -->
+  <Style Selector="ListBox.nav ListBoxItem.gap">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+  <Style Selector="c|Icon.navicon">
+    <Setter Property="Opacity" Value="0.75" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected c|Icon.navicon">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <!-- A project in the sidebar's Projects group: a small dot where a page has its icon. -->
+  <Style Selector="Ellipse.projectdot">
+    <Setter Property="Fill" Value="{DynamicResource NavMuted}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected Ellipse.projectdot">
+    <Setter Property="Fill" Value="{DynamicResource NavText}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
+  </Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavSelected}" />
+  </Style>
+  <!-- Group headings: clicking one folds its pages up or opens them out. They never look selected or lit up.
+       Last on purpose: Avalonia gives later styles the say, so these must come after the hover and selected rules. -->
+  <Style Selector="ListBox.nav ListBoxItem.heading:pointerover /template/ ContentPresenter, ListBox.nav ListBoxItem.heading:selected /template/ ContentPresenter, ListBox.nav ListBoxItem.gap:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+</Styles>

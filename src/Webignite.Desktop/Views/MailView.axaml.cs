@@ -79,6 +79,13 @@ public partial class MailView : FullBleedView
             e.Handled = true;
     }
 
+    // An attachment's right-click menu, made as it is asked for.
+    private void AttachmentMenu(object? sender, ContextRequestedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is AttachmentViewModel attachment)
+            e.Handled = Menus.Show(sender as Control, attachment.Menu());
+    }
+
     private void MessageMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (Mail is not { } mail || sender is not ContextMenu menu)

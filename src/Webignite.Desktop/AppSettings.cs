@@ -33,6 +33,15 @@ public sealed record XeroSettings
     public string? PaymentAccountId { get; init; }
 }
 
+/// <summary>Webignite's own Google app, for reading the diaries. The id isn't secret; the secret is in Credential Manager.</summary>
+public sealed record GoogleSettings
+{
+    public string? ClientId { get; init; }
+
+    /// <summary>The Google account signed in, to show in Settings.</summary>
+    public string? Account { get; init; }
+}
+
 /// <summary>
 /// Everything the person has set up, each read from and written to the settings table as it's used. A new
 /// setting is one property here: a record in Core (or here, when it's only about the app) with defaults, read
@@ -40,6 +49,261 @@ public sealed record XeroSettings
 /// </summary>
 public sealed class AppSettings(LocalStore store)
 {
+    /// <summary>The diaries looked after, the two time zones and the working window (<see cref="Webignite.Core.Calendar.DiarySettings"/>).</summary>
+    public Webignite.Core.Calendar.DiarySettings Diaries
+    {
+        get => store.GetSetting<Webignite.Core.Calendar.DiarySettings>("diaries") ?? new Webignite.Core.Calendar.DiarySettings();
+        set => store.SetSetting("diaries", value);
+    }
+
+    /// <summary>The companies the assistant works for (<see cref="Webignite.Core.People.CompanySettings"/>).</summary>
+    public Webignite.Core.People.CompanySettings Companies
+    {
+        get => store.GetSetting<Webignite.Core.People.CompanySettings>("companies") ?? new Webignite.Core.People.CompanySettings();
+        set => store.SetSetting("companies", value);
+    }
+
+    /// <summary>Webignite's Google app for the diaries (<see cref="GoogleSettings"/>). On this PC.</summary>
+    public GoogleSettings Google
+    {
+        get => store.GetSetting<GoogleSettings>("google") ?? new GoogleSettings();
+        set => store.SetSetting("google", value);
+    }
+
+    /// <summary>Where ClickUp tasks go both ways (<see cref="Webignite.Core.Projects.ClickUpSettings"/>). The token is in Credential Manager.</summary>
+    public Webignite.Core.Projects.ClickUpSettings ClickUp
+    {
+        get => store.GetSetting<Webignite.Core.Projects.ClickUpSettings>("clickup") ?? new Webignite.Core.Projects.ClickUpSettings();
+        set => store.SetSetting("clickup", value);
+    }
+
+    /// <summary>The family's dates: terms, clubs, appointments, birthdays (<see cref="Webignite.Core.Family.FamilyDate"/>). Shared with the other PC.</summary>
+    public IReadOnlyList<Webignite.Core.Family.FamilyDate> Family
+    {
+        get => store.GetSetting<List<Webignite.Core.Family.FamilyDate>>("family") ?? [];
+        set => store.SetSetting("family", value.ToList());
+    }
+
+    /// <summary>The trips planned (<see cref="Webignite.Core.Travel.Trip"/>). Shared with the other PC.</summary>
+    public IReadOnlyList<Webignite.Core.Travel.Trip> Trips
+    {
+        get => store.GetSetting<List<Webignite.Core.Travel.Trip>>("trips") ?? [];
+        set => store.SetSetting("trips", value.ToList());
+    }
+
+    /// <summary>How each person travels (<see cref="Webignite.Core.Travel.TravelProfile"/>); their passport and card numbers are in the password store, not here. Shared with the other PC.</summary>
+    public IReadOnlyList<Webignite.Core.Travel.TravelProfile> TravelProfiles
+    {
+        get => store.GetSetting<List<Webignite.Core.Travel.TravelProfile>>("travel-profiles") ?? [];
+        set => store.SetSetting("travel-profiles", value.ToList());
+    }
+
+    /// <summary>Kit and packing lists for clubs, weekdays and trips (<see cref="Webignite.Core.Family.KitList"/>). Shared with the other PC.</summary>
+    public IReadOnlyList<Webignite.Core.Family.KitList> KitLists
+    {
+        get => store.GetSetting<List<Webignite.Core.Family.KitList>>("kit-lists") ?? [];
+        set => store.SetSetting("kit-lists", value.ToList());
+    }
+
+    /// <summary>The cards and their budgets (<see cref="Webignite.Core.Finance.CardSettings"/>). Shared with the other PC.</summary>
+    public Webignite.Core.Finance.CardSettings Cards
+    {
+        get => store.GetSetting<Webignite.Core.Finance.CardSettings>("cards") ?? new Webignite.Core.Finance.CardSettings();
+        set => store.SetSetting("cards", value);
+    }
+
+    /// <summary>The shops named with their spellings (<see cref="Webignite.Core.Finance.Shops"/>). Shared with the other PC.</summary>
+    public Webignite.Core.Finance.ShopSettings Shops
+    {
+        get => store.GetSetting<Webignite.Core.Finance.ShopSettings>(Webignite.Core.Finance.Shops.SettingName) ?? new Webignite.Core.Finance.ShopSettings();
+        set => store.SetSetting(Webignite.Core.Finance.Shops.SettingName, value);
+    }
+
+    /// <summary>What inbox triage has learned from the person's corrections (<see cref="Webignite.Core.Mail.TriageLearning"/>). Shared with the other PC.</summary>
+    public Webignite.Core.Mail.TriageLearning TriageLearned
+    {
+        get => store.GetSetting<Webignite.Core.Mail.TriageLearning>("triage-learned") ?? new Webignite.Core.Mail.TriageLearning();
+        set => store.SetSetting("triage-learned", value);
+    }
+
+    /// <summary>When the sweep runs and whether it keeps quiet outside the working day (<see cref="Webignite.Core.Alerts.SweepSettings"/>). On this PC.</summary>
+    public Webignite.Core.Alerts.SweepSettings Sweep
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.SweepSettings>("sweep-settings") ?? new Webignite.Core.Alerts.SweepSettings();
+        set => store.SetSetting("sweep-settings", value);
+    }
+
+    /// <summary>The morning sweep's time, days and steps (<see cref="Webignite.Core.Alerts.MorningSweepSettings"/>). On this PC.</summary>
+    public Webignite.Core.Alerts.MorningSweepSettings MorningSweep
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.MorningSweepSettings>("morning-sweep-settings") ?? new Webignite.Core.Alerts.MorningSweepSettings();
+        set => store.SetSetting("morning-sweep-settings", value);
+    }
+
+    /// <summary>Times offered by mail from Find a time, newest first, so the answer can be booked (<see cref="Webignite.Core.Calendar.FindTimeOffer"/>). On this PC.</summary>
+    public IReadOnlyList<Webignite.Core.Calendar.FindTimeOffer> FindTimeOffers
+    {
+        get => store.GetSetting<List<Webignite.Core.Calendar.FindTimeOffer>>("find-time-offers") ?? [];
+        set => store.SetSetting("find-time-offers", value.Take(Webignite.Core.Calendar.FindTimeOffer.Kept).ToList());
+    }
+
+    /// <summary>What today's morning sweep did and found (<see cref="MorningSweeper"/>), for My day, Overview and the connector. On this PC.</summary>
+    public Webignite.Core.Alerts.MorningResult Morning
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.MorningResult>("morning-sweep") ?? new Webignite.Core.Alerts.MorningResult();
+        set => store.SetSetting("morning-sweep", value);
+    }
+
+    /// <summary>The day the morning sweep last ran, kept as yyyy-MM-dd so it never runs twice a day. On this PC.</summary>
+    public DateOnly? MorningLastRun
+    {
+        get => Webignite.Core.Alerts.MorningSweepSchedule.ReadLast(store.GetSetting<string>("morning-sweep-last"));
+        set => store.SetSetting("morning-sweep-last", value is { } day ? Webignite.Core.Alerts.MorningSweepSchedule.ShowLast(day) : "");
+    }
+
+    /// <summary>The Friday reconcile's day, time and steps (<see cref="Webignite.Core.Alerts.FridayReconcileSettings"/>). On this PC.</summary>
+    public Webignite.Core.Alerts.FridayReconcileSettings FridayReconcile
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.FridayReconcileSettings>("friday-reconcile-settings") ?? new Webignite.Core.Alerts.FridayReconcileSettings();
+        set => store.SetSetting("friday-reconcile-settings", value);
+    }
+
+    /// <summary>What the latest Friday reconcile did and found (<see cref="FridayReconciler"/>), for My day, Overview and the connector. On this PC.</summary>
+    public Webignite.Core.Alerts.FridayResult Friday
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.FridayResult>("friday-reconcile") ?? new Webignite.Core.Alerts.FridayResult();
+        set => store.SetSetting("friday-reconcile", value);
+    }
+
+    /// <summary>The day the Friday reconcile last ran, kept as yyyy-MM-dd so it never runs twice for one week. On this PC.</summary>
+    public DateOnly? FridayLastRun
+    {
+        get => Webignite.Core.Alerts.FridayReconcile.ReadLast(store.GetSetting<string>("friday-reconcile-last"));
+        set => store.SetSetting("friday-reconcile-last", value is { } day ? Webignite.Core.Alerts.FridayReconcile.ShowLast(day) : "");
+    }
+
+    /// <summary>The month-end's day, time and steps (<see cref="Webignite.Core.Alerts.MonthEndSettings"/>). On this PC.</summary>
+    public Webignite.Core.Alerts.MonthEndSettings MonthEnd
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.MonthEndSettings>("month-end-settings") ?? new Webignite.Core.Alerts.MonthEndSettings();
+        set => store.SetSetting("month-end-settings", value);
+    }
+
+    /// <summary>What the latest month-end did and found (<see cref="MonthEndRunner"/>), for My day, Overview and the connector. On this PC.</summary>
+    public Webignite.Core.Alerts.MonthEndResult MonthEndResult
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.MonthEndResult>("month-end") ?? new Webignite.Core.Alerts.MonthEndResult();
+        set => store.SetSetting("month-end", value);
+    }
+
+    /// <summary>The last month the month-end did, kept as yyyy-MM so it never runs twice for one month. On this PC.</summary>
+    public DateOnly? MonthEndLast
+    {
+        get => Webignite.Core.Alerts.MonthEnd.ReadLast(store.GetSetting<string>("month-end-last"));
+        set => store.SetSetting("month-end-last", value is { } month ? Webignite.Core.Alerts.MonthEnd.ShowLast(month) : "");
+    }
+
+    /// <summary>Card statements brought in on the Cards tab, kept as copies for the month-end packs (<see cref="Webignite.Core.Finance.CardStatementFile"/>). On this PC.</summary>
+    public IReadOnlyList<Webignite.Core.Finance.CardStatementFile> CardStatements
+    {
+        get => store.GetSetting<List<Webignite.Core.Finance.CardStatementFile>>("card-statements") ?? [];
+        set => store.SetSetting("card-statements", value.ToList());
+    }
+
+    /// <summary>Sent mail waited on: nudges asked for and mail no longer waited for (<see cref="Webignite.Core.Mail.WaitingSettings"/>). On this PC.</summary>
+    public Webignite.Core.Mail.WaitingSettings Waiting
+    {
+        get => store.GetSetting<Webignite.Core.Mail.WaitingSettings>("reply-waiting") ?? new Webignite.Core.Mail.WaitingSettings();
+        set => store.SetSetting("reply-waiting", value);
+    }
+
+    /// <summary>Receipt matches turned down with Not this (<see cref="Webignite.Core.Finance.ReceiptMatchSettings"/>). On this PC.</summary>
+    public Webignite.Core.Finance.ReceiptMatchSettings ReceiptMatches
+    {
+        get => store.GetSetting<Webignite.Core.Finance.ReceiptMatchSettings>("receipt-matches") ?? new Webignite.Core.Finance.ReceiptMatchSettings();
+        set => store.SetSetting("receipt-matches", value);
+    }
+
+    /// <summary>What the last sweep found and which of it has been told (<see cref="SweepWatch"/>).</summary>
+    public Webignite.Core.Alerts.SweepResult SweepFound
+    {
+        get => store.GetSetting<Webignite.Core.Alerts.SweepResult>("sweep") ?? new Webignite.Core.Alerts.SweepResult();
+        set => store.SetSetting("sweep", value);
+    }
+
+    /// <summary>
+    /// The company picked on Quotes, Invoices, Money and Bills: those pages show only its documents, and a new quote
+    /// or invoice starts as its. Null shows every company. Kept on this PC.
+    /// </summary>
+    public string? BillingCompany
+    {
+        get => store.GetSetting<string>("billing-company") is { Length: > 0 } id ? id : null;
+        set => store.SetSetting("billing-company", value ?? "");
+    }
+
+    /// <summary>
+    /// The light look moved once from the plain one to Webignite's own (Nov 2026), so a PC that had the plain
+    /// one saved by default gets the new look; picking Plain in Settings after that keeps it.
+    /// </summary>
+    /// <summary>
+    /// The personal assistant tools: Trips, Family, cards with budgets, ClickUp and voice notes, made for running
+    /// someone else's admin. Off unless switched on in Settings, Look and feel.
+    /// </summary>
+    public bool PaTools
+    {
+        get => store.GetSetting<bool?>("pa-tools") ?? false;
+        set
+        {
+            store.SetSetting("pa-tools", value);
+            PaToolsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The personal assistant tools were switched on or off; the menus follow at once.</summary>
+    public event Action? PaToolsChanged;
+
+    /// <summary>
+    /// The menu's places came in Dec 2026 (side menu, tabs across the top, dock, or tabs and dock). A PC that had the
+    /// sidebar keeps it as the side menu, and one that had the dock keeps the dock; asked once.
+    /// </summary>
+    public void MoveToMenuPlaces()
+    {
+        if (store.GetSetting<bool?>("menu-places-moved") == true)
+            return;
+        if (store.GetSetting<object>("appearance") is not null)
+            Appearance = Appearance with { Places = Webignite.Core.Layout.MenuPlacesRules.Moved(Appearance.Menu, Appearance.Places) };
+        store.SetSetting("menu-places-moved", true);
+    }
+
+    public void MoveToWebigniteLook()
+    {
+        if (store.GetSetting<bool?>("light-look-moved") == true)
+            return;
+        if (Appearance.LightPalette == LightPalette.Standard)
+            Appearance = Appearance with { LightPalette = LightPalette.Webignite };
+        store.SetSetting("light-look-moved", true);
+    }
+
+    /// <summary>
+    /// The dark look moved once from Graphite to Webignite's own dark look, the brand colours on graphite (Nov 2026),
+    /// so a PC that had Graphite saved by default gets the new look; picking Graphite in Settings after that keeps it.
+    /// </summary>
+    public void MoveToWebigniteDark()
+    {
+        if (store.GetSetting<bool?>("dark-look-moved") == true)
+            return;
+        if (Appearance.DarkPalette == DarkPalette.Graphite)
+            Appearance = Appearance with { DarkPalette = DarkPalette.Webignite };
+        store.SetSetting("dark-look-moved", true);
+    }
+
+    /// <summary>The first-run card was answered or skipped, so it doesn't come back.</summary>
+    public bool FirstRunDone
+    {
+        get => store.GetSetting<bool?>("first-run-done") ?? false;
+        set => store.SetSetting("first-run-done", value);
+    }
+
     public DocumentSettings Documents
     {
         get => store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
@@ -108,6 +372,20 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("recent-colours", value.ToList());
     }
 
+    /// <summary>Mark-up's pen colours picked lately, newest first (hex); the three starting pens until one is picked.</summary>
+    public IReadOnlyList<string> MarkupColours
+    {
+        get => store.GetSetting<List<string>>("markup-colours") ?? [.. Webignite.Core.Tools.MarkColour.Starting];
+        set => store.SetSetting("markup-colours", value.ToList());
+    }
+
+    /// <summary>Mark-up's colour wheel shows the soft (pastel) versions of its colours.</summary>
+    public bool MarkupPastel
+    {
+        get => store.GetSetting<bool?>("markup-pastel") ?? false;
+        set => store.SetSetting("markup-pastel", value);
+    }
+
     public IReadOnlyList<string> FileRecents
     {
         get => store.GetSetting<List<string>>("file-recents") ?? [];
@@ -149,6 +427,31 @@ public sealed class AppSettings(LocalStore store)
         get => store.GetSetting<Webignite.Core.Finance.BankSettings>("bank") ?? new Webignite.Core.Finance.BankSettings();
         set => store.SetSetting("bank", value);
     }
+
+    /// <summary>The colours the person added to the shared list offered everywhere a colour is picked (<see cref="Webignite.Core.Layout.ColourLibrary"/>). Shared with the other PC.</summary>
+    public Webignite.Core.Layout.ColourLibrarySettings ColourLibrary
+    {
+        get => store.GetSetting<Webignite.Core.Layout.ColourLibrarySettings>(Webignite.Core.Layout.ColourLibrary.SettingName) ?? new Webignite.Core.Layout.ColourLibrarySettings();
+        set
+        {
+            store.SetSetting(Webignite.Core.Layout.ColourLibrary.SettingName, value);
+            ColoursChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The colours of the top bar's areas, entry kinds and task labels, and what calendar chips are coloured by (<see cref="Webignite.Core.Layout.ColourCoding"/>). Shared with the other PC.</summary>
+    public Webignite.Core.Layout.ColourCodingSettings ColourCoding
+    {
+        get => store.GetSetting<Webignite.Core.Layout.ColourCodingSettings>(Webignite.Core.Layout.ColourCoding.SettingName) ?? new Webignite.Core.Layout.ColourCodingSettings();
+        set
+        {
+            store.SetSetting(Webignite.Core.Layout.ColourCoding.SettingName, value);
+            ColoursChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Raised when the colour list or a colour-coding choice changes here, so the top bar takes an area's new colour at once.</summary>
+    public event Action? ColoursChanged;
 
     public IReadOnlyList<MailCategory> MailCategories
     {
@@ -281,6 +584,17 @@ public sealed class AppSettings(LocalStore store)
     /// <summary>The main window listens, so a change in Settings shows straight away.</summary>
     public event Action<AppearanceSettings>? AppearanceChanged;
 
+    /// <summary>The column widths dragged in a table's heading, by table (<see cref="Webignite.Core.Layout.TableColumns.Save"/>). On this PC.</summary>
+    public string? TableWidths(string table) =>
+        store.GetSetting<Dictionary<string, string>>("tables")?.GetValueOrDefault(table);
+
+    public void SetTableWidths(string table, string widths)
+    {
+        var all = store.GetSetting<Dictionary<string, string>>("tables") ?? [];
+        all[table] = widths;
+        store.SetSetting("tables", all);
+    }
+
     /// <summary>How the panes of a page are arranged, by page, for pages that have panes.</summary>
     public PanelLayout? PanelLayout(string page) =>
         store.GetSetting<Dictionary<string, PanelLayout>>("panels")?.GetValueOrDefault(page);
@@ -344,6 +658,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting<bool?>("mail-compose-window", value);
     }
 
+    /// <summary>The showcase tour shows its keys (Space, the arrows, Esc) faintly in a corner; off for a clean recording.</summary>
+    public bool TourShowsKeys
+    {
+        get => store.GetSetting<bool?>("tour-shows-keys") ?? true;
+        set => store.SetSetting<bool?>("tour-shows-keys", value);
+    }
+
     /// <summary>Mail set to send later, waiting as drafts.</summary>
     public SendLaterSettings SendLater
     {
@@ -392,6 +713,30 @@ public sealed class AppSettings(LocalStore store)
     {
         get => store.GetSetting<MailBrand>("mail-brand") ?? new MailBrand();
         set => store.SetSetting("mail-brand", value);
+    }
+
+    /// <summary>Each company's own branding for its quotes and invoices (logo, footer, bank details), by company id. Shared with the other PC.</summary>
+    public IReadOnlyDictionary<string, MailBrand> CompanyBrands
+    {
+        get => store.GetSetting<Dictionary<string, MailBrand>>("company-brands") ?? [];
+        set => store.SetSetting("company-brands", value.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal));
+    }
+
+    /// <summary>A company's own branding; the shared one until it has its own.</summary>
+    public MailBrand BrandFor(string? companyId) =>
+        companyId is { Length: > 0 } id && CompanyBrands.TryGetValue(id, out var own) ? own : MailBrand;
+
+    /// <summary>Saves a company's own branding; no company saves the shared one.</summary>
+    public void SetBrandFor(string? companyId, MailBrand brand)
+    {
+        if (companyId is not { Length: > 0 } id)
+        {
+            MailBrand = brand;
+            return;
+        }
+        var all = CompanyBrands.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        all[id] = brand;
+        CompanyBrands = all;
     }
 
     /// <summary>Where this PC is in the setup guide; null when it was never started here.</summary>

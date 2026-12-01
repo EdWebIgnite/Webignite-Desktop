@@ -14,7 +14,27 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
     public SettingsMailBrandViewModel(AppServices services)
     {
         this.services = services;
+        BrandFors = [new Choice<string?>("Every company (shared)", null), .. services.Settings.Companies.Companies.Select(c => new Choice<string?>(c.Name, c.Id))];
+        BrandFor = BrandFors[0];
     }
+
+    /// <summary>Whose branding is shown: the shared one, or a company's own, which its quotes and invoices use instead.</summary>
+    public IReadOnlyList<Choice<string?>> BrandFors { get; }
+
+    public bool HasCompanies => BrandFors.Count > 1;
+
+    [ObservableProperty]
+    public partial Choice<string?> BrandFor { get; set; }
+
+    partial void OnBrandForChanged(Choice<string?> value)
+    {
+        LoadBrand();
+        BrandMessage = value?.Value is { } id && !services.Settings.CompanyBrands.ContainsKey(id)
+            ? $"{value.Label} uses the shared branding until you save its own here." : "";
+        BrandProblem = false;
+    }
+
+    private string? BrandCompanyId => BrandFor?.Value;
 
     /// <summary>Settings was let go: the picture drawn here is freed.</summary>
     public void Dispose()
@@ -45,7 +65,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
 
     public void LoadBrand()
     {
-        var brand = services.Settings.MailBrand;
+        var brand = services.Settings.BrandFor(BrandCompanyId);
         BrandCompany = brand.CompanyName;
         BrandAddress = brand.Address;
         BrandPhone = brand.Phone;
@@ -63,7 +83,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
         var info = new FileInfo(path);
         if (!info.Exists || info.Length > MailBrand.LargestLogo)
         {
-            SayBrand("The logo must be a PNG or JPEG under 400 KB. Make it smaller (Website images can shrink it) and try again.", problem: true);
+            SayBrand("The logo must be a PNG or JPEG under 400 KB. Make it smaller (Smaller pictures, under Tools, can do it) and try again.", problem: true);
             return;
         }
         var type = Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" ? "image/jpeg" : "image/png";
@@ -86,7 +106,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             SayBrand("The terms link should be a full web address, starting with https://.", problem: true);
             return;
         }
-        services.Settings.MailBrand = new MailBrand
+        services.Settings.SetBrandFor(BrandCompanyId, new MailBrand
         {
             Logo = brandLogoData?.Base64,
             LogoType = brandLogoData?.Type ?? "image/png",
@@ -98,8 +118,10 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             BankDetails = BrandBank.Trim(),
             TermsLink = BrandTerms.Trim(),
             PayFastMerchantId = BrandPayFast.Trim(),
-        };
-        SayBrand($"Saved at {DateTime.Now:HH:mm}. Quote and invoice mails now go out in this layout, on both PCs.", problem: false);
+        });
+        SayBrand(BrandCompanyId is null
+            ? $"Saved at {DateTime.Now:HH:mm}. Quote and invoice mails now go out in this layout, on both PCs."
+            : $"Saved at {DateTime.Now:HH:mm}. {BrandFor.Label}'s quotes and invoices now go out in this layout, on both PCs.", problem: false);
     }
 
     /// <summary>Opens a sample invoice mail to yourself in the layout, to see how it looks before clients do.</summary>
@@ -109,7 +131,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
         SaveBrand();
         if (BrandProblem)
             return;
-        if (services.Drafts.InvoiceMailbox is not { } mailbox)
+        if (services.Drafts.InvoiceMailboxFor(BrandCompanyId) is not { } mailbox)
         {
             SayBrand(MailDrafts.NoInvoiceMailbox, problem: true);
             return;
@@ -123,13 +145,13 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             AmountDue = 1000m,
             DueOrExpiryDate = DateOnly.FromDateTime(DateTime.Today).AddDays(7),
             OnlineLink = "https://www.xero.com",
-            TradingName = services.Settings.Xero.TenantName ?? "Webignite",
+            TradingName = services.SenderName(BrandCompanyId),
         };
         var opened = services.Drafts.Open(new MailDraft(mailbox, mailbox.Address, "Test: how our invoice mails look",
             "Hi,\n\nThis is how an invoice mail looks. The button would open the invoice in Xero.\n\nThanks")
         {
             Note = "A test to yourself. It goes out in the branded layout, so you see what clients see.",
-            Layout = () => DocumentMailLayout.Build(sample, services.Settings.MailBrand, mailbox.Address),
+            Layout = () => DocumentMailLayout.Build(sample, services.Settings.BrandFor(BrandCompanyId), mailbox.Address),
         });
         SayBrand(opened ? "The test mail is open in Mail. Send it to see it in your inbox." : MailDrafts.AnotherOpen, problem: !opened);
     }

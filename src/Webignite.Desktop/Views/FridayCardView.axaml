@@ -1,0 +1,198 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.FridayCardView"
+             x:DataType="vm:FridayCardPart"
+             ClipToBounds="False">
+  <!-- Your Friday reconcile: one line per step of the week's reconcile; the lists behind them are made only when opened. -->
+  <Border Classes="card" Padding="16,12">
+    <StackPanel Spacing="6">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding DismissCommand}" ToolTip.Tip="Dismiss until next week's reconcile">
+          <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+        </Button>
+        <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <TextBlock Classes="h2" Text="Your Friday reconcile" />
+      </DockPanel>
+
+      <StackPanel Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Spends.ToggleCommand}" IsEnabled="{Binding CanOpenSpends}" ToolTip.Tip="Every card spend since the last reconcile; open it for the ones still without a receipt">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding SpendsLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Spends.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Spends.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Spends.Rows}" IsVisible="{Binding Spends.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasReceiptsLine}" Spacing="4">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="link" Content="Undo" Command="{Binding UndoReceiptsCommand}" IsVisible="{Binding CanUndoReceipts}"
+                  ToolTip.Tip="Takes off the receipts this reconcile kept by itself" VerticalAlignment="Center" />
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Receipts.ToggleCommand}" ToolTip.Tip="Receipts in this week's mail matched to card spends">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding ReceiptsLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Receipts.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Receipts.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Receipts.Rows}" IsVisible="{Binding Receipts.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasCompaniesLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Companies.ToggleCommand}" ToolTip.Tip="Spends at shops that are usually the other company's">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding CompaniesLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Companies.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Companies.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Companies.Rows}" IsVisible="{Binding Companies.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasCategoriesLine}" Spacing="4">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="link" Content="Undo" Command="{Binding UndoCategoriesCommand}" IsVisible="{Binding CanUndoCategories}"
+                  ToolTip.Tip="Puts back the categories this reconcile set by itself" VerticalAlignment="Center" />
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Categories.ToggleCommand}" IsEnabled="{Binding CanOpenCategories}" ToolTip.Tip="Categories from past spends at the same shop">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding CategoriesLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Categories.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Categories.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Categories.Rows}" IsVisible="{Binding Categories.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasChaseLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Chase.ToggleCommand}" ToolTip.Tip="One mail to each card holder listing their missing receipts">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding ChaseLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Chase.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Chase.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Chase.Rows}" IsVisible="{Binding Chase.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasBudgetsLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Budgets.ToggleCommand}" ToolTip.Tip="Each budget for the month after this week">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding BudgetsLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Budgets.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Budgets.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Budgets.Rows}" IsVisible="{Binding Budgets.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasMoneyLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Money.ToggleCommand}" IsEnabled="{Binding CanOpenMoney}" ToolTip.Tip="Overdue invoices and the payments that came in this week">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding MoneyLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Money.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Money.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Money.Rows}" IsVisible="{Binding Money.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+
+      <Button Classes="quiet" HorizontalAlignment="Left" Content="Draft the weekly summary" Command="{Binding DraftSummaryCommand}" IsVisible="{Binding HasSummary}"
+              ToolTip.Tip="The agenda for the next weekly call with this week's card spends, opened in Mail for you to check and send" />
+      <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding ProblemLine}" IsVisible="{Binding HasProblems}" TextWrapping="Wrap" />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+  </Border>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:FridaySpendRow">
+      <DockPanel Margin="0,2" Background="Transparent" ContextRequested="SpendMenu">
+        <Button DockPanel.Dock="Right" Classes="link" Content="Open in Money" Command="{Binding OpenInMoneyCommand}" Margin="10,0,0,0" VerticalAlignment="Center" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Spend}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:FridayReceiptRow">
+      <DockPanel Margin="0,2" Background="Transparent" ContextRequested="SpendMenu">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" IsVisible="{Binding ToCheck}" VerticalAlignment="Center" Margin="10,0,0,0">
+          <Button Classes="quiet" Content="Use this" Command="{Binding UseThisCommand}" ToolTip.Tip="Keep the mail's file as this spend's receipt" />
+          <Button Classes="link" Content="Not this" Command="{Binding NotThisCommand}" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="Kept" IsVisible="{Binding Kept}" VerticalAlignment="Center" Margin="10,0,0,0" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Spend}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:FridayCompanyRow">
+      <DockPanel Margin="0,2" Background="Transparent" ContextRequested="SpendMenu">
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="{Binding MoveText}" Command="{Binding MoveCommand}" VerticalAlignment="Center" Margin="10,0,0,0"
+                ToolTip.Tip="Moves the spend to that company; Undo puts it back" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Spend}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:FridayCategoryRow">
+      <DockPanel Margin="0,2" Background="Transparent" ContextRequested="SpendMenu">
+        <Button DockPanel.Dock="Right" Classes="link" Content="Open in Money" Command="{Binding OpenInMoneyCommand}" Margin="10,0,0,0" VerticalAlignment="Center" />
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="{Binding UseText}" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" VerticalAlignment="Center" Margin="10,0,0,0" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Spend}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:FridayChaseRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="Draft a chase" Command="{Binding DraftChaseCommand}" VerticalAlignment="Center" Margin="10,0,0,0"
+                ToolTip.Tip="One mail listing their missing receipts, opened in Mail for you to check and send" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Who}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:FridayBudgetRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="link" Content="Open the cards" Command="{Binding OpenCommand}" Margin="10,0,0,0" VerticalAlignment="Center" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding About}" IsVisible="{Binding Problem}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" IsVisible="{Binding Fine}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:FridayOverdueRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="Draft a chase" Command="{Binding DraftChaseCommand}" VerticalAlignment="Center" Margin="10,0,0,0"
+                ToolTip.Tip="A reminder opened in Mail for you to check and send; Xero is only read" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Line}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:FridayPaymentRow">
+      <DockPanel Margin="0,2">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Line}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+</UserControl>

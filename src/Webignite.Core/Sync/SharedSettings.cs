@@ -5,11 +5,11 @@ namespace Webignite.Core.Sync;
 /// <summary>
 /// Settings that belong to the business, not to one PC, so both of you have the same: how long quotes and invoices
 /// run, the email wording, the price list, project templates, the income plan, and the Xero app with its sales account
-/// and branding theme. Each Xero sign-in stays on its own PC (in Credential Manager), as do mail, looks and layout.
+/// and branding theme, and the companies with their own billing and branding. Each Xero sign-in stays on its own PC (in Credential Manager), as do mail, looks and layout.
 /// </summary>
 public static class SharedSettings
 {
-    public static readonly IReadOnlyList<string> Names = ["documents", "email-templates", "price-list", "project-templates", "income-plan", "xero", "mail-brand"];
+    public static readonly IReadOnlyList<string> Names = ["documents", "email-templates", "price-list", "project-templates", "income-plan", "xero", "mail-brand", "companies", "company-brands", "triage-learned", "cards", "trips", "family", "shops", "travel-profiles", "kit-lists", "colours", "colour-coding"];
 
     /// <summary>The setting that holds when each shared setting was last changed on this PC or arrived.</summary>
     public const string StampsName = "shared-settings-changed";

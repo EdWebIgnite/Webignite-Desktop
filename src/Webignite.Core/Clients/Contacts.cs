@@ -27,8 +27,26 @@ public sealed record Person
     /// <summary>Groups the person is in, e.g. "Hosting clients", usable in To, Cc and Bcc.</summary>
     public IReadOnlyList<string> Groups { get; init; } = [];
 
+    /// <summary>Where their clock is (IANA or Windows id, e.g. America/New_York), so meetings show their time and a 3am one is flagged.</summary>
+    public string? TimeZone { get; init; }
+
     public DateTimeOffset Created { get; init; }
     public DateTimeOffset Changed { get; init; }
+
+    /// <summary>What to remember about them, a line each: "Takes coffee black, no sugar", "Allergic to nuts".</summary>
+    public IReadOnlyList<string> Preferences { get; init; } = [];
+
+    /// <summary>Their own assistant, when they have one: who to go through.</summary>
+    public PersonAssistant? Assistant { get; init; }
+
+    /// <summary>Their birthday, the year only when known.</summary>
+    public Birthday? Birthday { get; init; }
+
+    /// <summary>How often to be in touch, in months; 0 for no reminder (<see cref="PeopleNotes.KeepInTouchChoices"/>).</summary>
+    public int KeepInTouchMonths { get; init; }
+
+    /// <summary>"Snooze 2 weeks" on Haven't been in touch: not listed again before this day.</summary>
+    public DateOnly? TouchSnoozedUntil { get; init; }
 
     /// <summary>The first email address, which mail goes to.</summary>
     public string? Email => Emails.FirstOrDefault()?.Value;
@@ -56,6 +74,10 @@ public static class ContactRules
             if (!Addresses.LooksValid(email.Value.Trim()))
                 problems.Add($"{email.Value} doesn't look like an email address.");
         }
+        if (contact.Assistant?.Email is { Length: > 0 } theirs && !Addresses.LooksValid(theirs.Trim()))
+            problems.Add($"{theirs} doesn't look like an email address for their assistant.");
+        if (contact.Birthday is { } birthday && !PeopleNotes.IsReal(birthday))
+            problems.Add("That birthday isn't a real day.");
         return problems;
     }
 
@@ -69,6 +91,10 @@ public static class ContactRules
         Emails = [.. contact.Emails.Where(e => !string.IsNullOrWhiteSpace(e.Value)).Select(e => new ContactWay(e.Label.Trim(), e.Value.Trim()))],
         Phones = [.. contact.Phones.Where(p => !string.IsNullOrWhiteSpace(p.Value)).Select(p => new ContactWay(p.Label.Trim(), p.Value.Trim()))],
         Groups = Groups(contact.Groups),
+        Preferences = PeopleNotes.Lines(contact.Preferences),
+        Assistant = contact.Assistant is { } a && !a.IsEmpty ? new PersonAssistant(Blank(a.Name), Blank(a.Email), Blank(a.Phone)) : null,
+        KeepInTouchMonths = Math.Max(0, contact.KeepInTouchMonths),
+        TimeZone = Blank(contact.TimeZone),
     };
 
     /// <summary>Groups typed with commas between them, once each, in the order typed.</summary>
@@ -161,6 +187,22 @@ public static class ContactRules
     public static Person? WithEmail(IEnumerable<Person> people, string? address) =>
         string.IsNullOrWhiteSpace(address) ? null
             : people.FirstOrDefault(p => p.Emails.Any(e => string.Equals(e.Value, address.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
+    /// The person in Contacts a name or address typed somewhere else means (who a task is for, who it waits on):
+    /// by address when it has an @, otherwise by the whole name, case ignored. Null when nobody, or more than one
+    /// person, has that name.
+    /// </summary>
+    public static Person? Named(IEnumerable<Person> people, string? nameOrAddress)
+    {
+        var typed = nameOrAddress?.Trim();
+        if (string.IsNullOrEmpty(typed))
+            return null;
+        if (typed.Contains('@', StringComparison.Ordinal))
+            return WithEmail(people, typed);
+        var named = people.Where(p => string.Equals(p.Name.Trim(), typed, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+        return named.Count == 1 ? named[0] : null;
+    }
 
     /// <summary>
     /// A new person from a mail's sender: their name as the mail gives it (or the start of the address), the

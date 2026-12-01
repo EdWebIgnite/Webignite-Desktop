@@ -3,7 +3,8 @@
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.ExpectedIncomeView"
-             x:DataType="vm:ExpectedIncomeViewModel">
+             x:DataType="vm:ExpectedIncomeViewModel"
+             ClipToBounds="False">
   <!-- Shown inside Money, under its Expected tab, which has the heading. -->
   <StackPanel Spacing="18">
     <UniformGrid Columns="3">
@@ -77,13 +78,13 @@
         <Border Classes="card" IsVisible="{Binding NoMonths}">
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="Nothing expected yet. Add what you think is coming, and each month shows what it is likely worth." />
         </Border>
-        <ItemsControl ItemsSource="{Binding Months}">
+        <ItemsControl ItemsSource="{Binding Months}" ClipToBounds="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Spacing="14" /></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ExpectedMonthGroup">
-              <Border Classes="card" Padding="0">
+              <Border Classes="card titled" Padding="0" c:Table.Columns="*>160,140>100,=230">
                 <StackPanel>
                   <DockPanel Margin="20,14,20,8">
                     <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Totals}" VerticalAlignment="Center" />
@@ -94,7 +95,7 @@
                   <ItemsControl ItemsSource="{Binding Rows}" Margin="0,0,0,8">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:ExpectedRow">
-                        <Border Classes="taskrow" Padding="20,8,12,8">
+                        <Border Classes="trow">
                           <Border.ContextMenu>
                             <ContextMenu>
                               <MenuItem Header="Came in" Command="{Binding MarkCameInCommand}" />
@@ -104,23 +105,23 @@
                               <MenuItem Header="Remove" Command="{Binding RemoveCommand}" />
                             </ContextMenu>
                           </Border.ContextMenu>
-                          <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="12,0,0,0">
-                              <Button Classes="quiet" Content="Came in" Command="{Binding MarkCameInCommand}" ToolTip.Tip="The money came in: tick it off" />
-                              <Button Classes="link" Content="Lost" Command="{Binding MarkLostCommand}" ToolTip.Tip="It fell through" />
-                              <Button Classes="link" Content="Change" Command="{Binding ChangeCommand}" />
-                            </StackPanel>
-                            <StackPanel DockPanel.Dock="Right" Spacing="1" VerticalAlignment="Center" Margin="12,0,0,0">
-                              <TextBlock Text="{Binding Amount}" FontWeight="SemiBold" TextAlignment="Right" />
-                              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding LikelyText}" TextAlignment="Right" />
-                            </StackPanel>
-                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                          <c:TableRow>
+                            <StackPanel Grid.Column="0" Spacing="1">
                               <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                               <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis">
                                 <Run Text="{Binding Sure, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}" />
                               </TextBlock>
                             </StackPanel>
-                          </DockPanel>
+                            <StackPanel Grid.Column="1" Spacing="1">
+                              <TextBlock Classes="amount" Text="{Binding Amount}" FontWeight="SemiBold" />
+                              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding LikelyText}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right">
+                              <Button Classes="quiet" Content="Came in" Command="{Binding MarkCameInCommand}" ToolTip.Tip="The money came in: tick it off" />
+                              <Button Classes="link" Content="Lost" Command="{Binding MarkLostCommand}" ToolTip.Tip="It fell through" />
+                              <Button Classes="link" Content="Change" Command="{Binding ChangeCommand}" />
+                            </StackPanel>
+                          </c:TableRow>
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -132,26 +133,26 @@
         </ItemsControl>
 
         <!-- Ticked off -->
-        <Border Classes="card" Padding="0" IsVisible="{Binding HasSettled}">
+        <Border Classes="card titled" Padding="0" IsVisible="{Binding HasSettled}" c:Table.Columns="*>160,140>100,=170">
           <StackPanel>
             <TextBlock Classes="h2" Text="Ticked off" Margin="20,14,20,8" />
             <ItemsControl ItemsSource="{Binding Settled}" Margin="0,0,0,8">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ExpectedRow">
-                  <Border Classes="taskrow" Padding="20,8,12,8">
-                    <DockPanel>
-                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <Button Classes="link" Content="Put back" Command="{Binding PutBackCommand}" ToolTip.Tip="Still expected after all" />
-                        <Button Classes="link" Content="Remove" Command="{Binding RemoveCommand}" />
-                      </StackPanel>
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0" />
-                      <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <Border Classes="trow">
+                    <c:TableRow>
+                      <StackPanel Grid.Column="0" Spacing="1">
                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis">
                           <Run Text="{Binding Outcome, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding MonthName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}" />
                         </TextBlock>
                       </StackPanel>
-                    </DockPanel>
+                      <TextBlock Grid.Column="1" Classes="amount" Text="{Binding Amount}" FontWeight="SemiBold" />
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right">
+                        <Button Classes="link" Content="Put back" Command="{Binding PutBackCommand}" ToolTip.Tip="Still expected after all" />
+                        <Button Classes="link" Content="Remove" Command="{Binding RemoveCommand}" />
+                      </StackPanel>
+                    </c:TableRow>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

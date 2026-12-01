@@ -73,9 +73,9 @@ public sealed class StatementsTests
         ];
         var text = Statements.Lines(lines, Today).Split('\n');
         Assert.Equal(3, text.Length);
-        Assert.Equal($"- INV-0101, 1 Sep 2026, Hosting: {Money.Rand(400)}, 32 days overdue", text[0]);
-        Assert.Equal($"- INV-0105, 1 Oct 2026: {Money.Rand(100)}, 1 day overdue", text[1]);
-        Assert.Equal($"- INV-0112, 20 Oct 2026: {Money.Rand(500)}, due 20 Nov 2026", text[2]);
+        Assert.Equal($"- INV-0101, 1 Sep 2026, Hosting: {Money.Show(400)}, 32 days overdue", text[0]);
+        Assert.Equal($"- INV-0105, 1 Oct 2026: {Money.Show(100)}, 1 day overdue", text[1]);
+        Assert.Equal($"- INV-0112, 20 Oct 2026: {Money.Show(500)}, due 20 Nov 2026", text[2]);
         Assert.Equal(1000m, Statements.TotalDue(lines));
     }
 

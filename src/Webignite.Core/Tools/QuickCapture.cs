@@ -20,7 +20,7 @@ public static class QuickCapture
 
     public static string Title(CaptureKind kind) => kind switch
     {
-        CaptureKind.Todo => "Quick to-do",
+        CaptureKind.Todo => "Quick task",
         CaptureKind.Event => "Quick event",
         _ => "Quick note",
     };

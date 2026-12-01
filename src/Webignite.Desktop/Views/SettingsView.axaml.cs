@@ -14,12 +14,15 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         // Each preview carries its own palette, so it shows that look whatever the app is using now.
+        PreviewWebigniteDark.Resources.MergedDictionaries.Add(Palettes.Load(DarkPalette.Webignite));
         PreviewGraphite.Resources.MergedDictionaries.Add(Palettes.Load(DarkPalette.Graphite));
         PreviewMidnight.Resources.MergedDictionaries.Add(Palettes.Load(DarkPalette.Midnight));
         PreviewWarm.Resources.MergedDictionaries.Add(Palettes.Load(DarkPalette.Warm));
+        PreviewDusk.Resources.MergedDictionaries.Add(Palettes.Load(DarkPalette.Dusk));
         PreviewAsanaDark.Resources.MergedDictionaries.Add(Palettes.Load(DarkPalette.Asana));
         PreviewStandardLight.Resources.MergedDictionaries.Add(Palettes.Load(LightPalette.Standard));
         PreviewAsanaLight.Resources.MergedDictionaries.Add(Palettes.Load(LightPalette.Asana));
+        PreviewWebigniteLight.Resources.MergedDictionaries.Add(Palettes.Load(LightPalette.Webignite));
     }
 
     private void ChooseBackupFolder(object? sender, RoutedEventArgs e) => ChooseBackupFolderAsync(sender, e).Forget("Choosing the backup folder", tell: true);

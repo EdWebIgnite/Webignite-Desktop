@@ -9,9 +9,6 @@ namespace Webignite.Desktop.ViewModels;
 public partial class DocumentEditorViewModel
 {
     [ObservableProperty]
-    public partial bool ConfirmingVoid { get; set; }
-
-    [ObservableProperty]
     public partial bool Crediting { get; set; }
 
     [ObservableProperty]
@@ -20,38 +17,52 @@ public partial class DocumentEditorViewModel
     [ObservableProperty]
     public partial string CreditReason { get; set; } = "";
 
-    public bool CanVoid => stored is not null && (InvoiceCorrections.CanVoid(stored) || OwnInvoicing.CanVoid(stored)) && !XeroBusy && !ConfirmingVoid;
+    public bool CanVoid => stored is not null && (InvoiceCorrections.CanVoid(stored) || OwnInvoicing.CanVoid(stored)) && !XeroBusy;
     public string VoidLabel => stored is null ? "" : IsIssued ? "Void" : InvoiceCorrections.VoidLabel(stored);
+    public string VoidYes => stored is null ? "" : IsIssued ? OwnInvoicing.VoidYes : InvoiceCorrections.VoidYes(stored);
     public string VoidQuestion => stored is null ? "" : IsIssued ? OwnInvoicing.VoidQuestion(stored) : InvoiceCorrections.VoidQuestion(stored);
     public bool CanCredit => stored is not null && (InvoiceCorrections.CanCredit(stored) || OwnInvoicing.CanCredit(stored)) && !XeroBusy && !Crediting;
 
     public string CreditHint => stored is null ? ""
-        : IsIssued ? $"Leave the amount empty to credit all {Money.Rand(OwnInvoicing.Due(stored))} still owed. It gets the next credit note number and takes the amount off what's owed."
-        : $"Leave the amount empty to credit all {Money.Rand(InvoiceCorrections.Creditable(stored))} left. It goes into Xero as a draft for you to approve and allocate there.";
+        : IsIssued ? $"Leave the amount empty to credit all {Money.Show(OwnInvoicing.Due(stored))} still owed. It gets the next credit note number and takes the amount off what's owed."
+        : $"Leave the amount empty to credit all {Money.Show(InvoiceCorrections.Creditable(stored))} left. It goes into Xero as a draft for you to approve and allocate there.";
 
     public string CreditButtonText => IsIssued ? "Make the credit note" : "Draft credit note in Xero";
     public string CreditTitle => IsIssued ? "Make a credit note" : "Draft a credit note in Xero";
     public string CreditStartText => IsIssued ? "Make a credit note" : "Draft a credit note";
 
     public IReadOnlyList<string> CreditNotesText => stored is null ? []
-        : IsIssued ? [.. stored.Own!.Credits.Select(c => $"Credit note {c.Number}, {c.Date:d MMM yyyy}: {Money.Rand(c.Amount)}" + (c.Reason is { } why ? $", {why}" : ""))]
+        : IsIssued ? [.. stored.Own!.Credits.Select(c => $"Credit note {c.Number}, {c.Date:d MMM yyyy}: {Money.Show(c.Amount)}" + (c.Reason is { } why ? $", {why}" : ""))]
         : InvoiceCorrections.Describe(stored, TimeZoneInfo.Local);
     public bool HasCreditNotes => CreditNotesText.Count > 0;
 
-    partial void OnConfirmingVoidChanged(bool value) => OnPropertyChanged(nameof(CanVoid));
+    /// <summary>The credit notes as lines; one drafted in Xero is a link that opens it there.</summary>
+    public IReadOnlyList<CreditNoteRow> CreditNoteRows => stored is null || IsIssued
+        ? [.. CreditNotesText.Select(t => new CreditNoteRow(t, null))]
+        : [.. stored.CreditNotes.Zip(CreditNotesText, (c, t) => new CreditNoteRow(t, c.Id))];
+
+    /// <summary>A credit note under the invoice: what it says, and its id in Xero when it was drafted there.</summary>
+    public sealed partial class CreditNoteRow(string text, string? xeroId)
+    {
+        public string Text => text;
+        public bool InXero => xeroId is not null;
+        public bool NotInXero => xeroId is null;
+
+        [RelayCommand]
+        private Task Open() => xeroId is { } id
+            ? AppServices.OpenInBrowser(new Uri("https://go.xero.com/AccountsReceivable/ViewCreditNote.aspx?creditNoteID=" + Uri.EscapeDataString(id)))
+            : Task.CompletedTask;
+    }
 
     partial void OnCreditingChanged(bool value) => OnPropertyChanged(nameof(CanCredit));
 
-    [RelayCommand]
-    private void StartVoid() => ConfirmingVoid = true;
-
-    [RelayCommand]
-    private void CancelVoid() => ConfirmingVoid = false;
-
+    /// <summary>
+    /// The yes to voiding. The Void button asks first in a flyout on it (Controls/ConfirmFlyout), and only its
+    /// "Yes, void it" button runs this: nothing else voids an invoice.
+    /// </summary>
     [RelayCommand]
     private Task ConfirmVoid()
     {
-        ConfirmingVoid = false;
         if (IsIssued)
         {
             OwnChange(s => OwnInvoicing.Void(s, DateTimeOffset.Now), s => $"{s.Own!.Number} is void and no longer owed.");
@@ -99,8 +110,8 @@ public partial class DocumentEditorViewModel
             var all = services.Documents.List();
             Crediting = false;
             OwnChange(s => OwnInvoicing.Credit(s, amount, why, DateOnly.FromDateTime(DateTime.Today), all, DateTimeOffset.Now),
-                s => $"Credit note {s.Own!.Credits[^1].Number} for {Money.Rand(s.Own.Credits[^1].Amount)} is made. "
-                    + (OwnInvoicing.Due(s) > 0 ? $"{Money.Rand(OwnInvoicing.Due(s))} is still owed." : "Nothing is owed now."));
+                s => $"Credit note {s.Own!.Credits[^1].Number} for {Money.Show(s.Own.Credits[^1].Amount)} is made. "
+                    + (OwnInvoicing.Due(s) > 0 ? $"{Money.Show(OwnInvoicing.Due(s))} is still owed." : "Nothing is owed now."));
             return Task.CompletedTask;
         }
         if (stored is not null && InvoiceCorrections.CheckAmount(stored, amount) is { } problem)
@@ -114,13 +125,13 @@ public partial class DocumentEditorViewModel
             return Task.CompletedTask;
         }
         var reason = CreditReason;
-        var target = new XeroTarget(account, BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         Crediting = false;
         return Correct(async corrections =>
         {
             stored = await corrections.DraftCreditNoteAsync(stored!, amount, reason, target);
             var note = stored.CreditNotes[^1];
-            return $"Credit note {note.Number} for {Money.Rand(note.Amount)} is a draft in Xero. Approve it there and allocate it to {stored.Xero.Number}.";
+            return $"Credit note {note.Number} for {Money.Show(note.Amount)} is a draft in Xero. Approve it there and allocate it to {stored.Xero.Number}.";
         });
     }
 
@@ -148,7 +159,7 @@ public partial class DocumentEditorViewModel
 
     private async Task Correct(Func<XeroCorrections, Task<string>> step)
     {
-        if (stored is null || services.XeroCorrections is not { } corrections)
+        if (stored is null || services.XeroCorrectionsFor(CompanyIdNow) is not { } corrections)
         {
             ShowXero("Connect Xero in Settings first.", problem: true);
             return;

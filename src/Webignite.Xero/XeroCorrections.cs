@@ -96,7 +96,7 @@ public sealed class XeroCorrections(XeroApi api, Func<StoredDocument, Func<Store
         if (before.AmountDue is { } due && amount > due)
         {
             stored = update(stored, s => Receivables.Apply(s, before, DateTimeOffset.UtcNow).Changed ?? s);
-            throw new XeroException($"Xero says only {Money.Rand(due)} is still owed now, so nothing was recorded. Check the amount.");
+            throw new XeroException($"Xero says only {Money.Show(due)} is still owed now, so nothing was recorded. Check the amount.");
         }
 
         var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{stored.Id}-payment-{date:yyyyMMdd}-{amount:0.00}-{before.AmountPaid ?? 0:0.00}");

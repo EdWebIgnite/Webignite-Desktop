@@ -10,19 +10,21 @@ public sealed record BuiltInTemplate(ProjectTemplate Template, string Category, 
 /// <summary>
 /// The templates that come with the app, laid out after Asana's gallery and filed under its categories. Asana
 /// shows a template's contents only once signed in, so the headings and tasks here are our own, written for a
-/// small web and marketing agency from what Asana says each template is for. Days count from the project's start.
+/// small web and marketing agency from what Asana says each template is for, and first, an assistant's own routines.
+/// Days count from the project's start.
 /// </summary>
 public static class BuiltInTemplates
 {
+    public const string Assistant = "Assistant routines";
     public const string Marketing = "Marketing";
-    public const string Operations = "Operations & PMO";
+    public const string Operations = "Operations";
     public const string Design = "Design";
     public const string It = "IT";
-    public const string Product = "Product & engineering";
+    public const string Product = "Product";
     public const string People = "HR";
-    public const string Sales = "Sales & CX";
+    public const string Sales = "Clients";
 
-    private static readonly string[] Order = [Marketing, Operations, Design, It, Product, People, Sales];
+    private static readonly string[] Order = [Assistant, Marketing, Operations, Design, It, Product, People, Sales];
 
     /// <summary>The categories that have templates, in the gallery's order.</summary>
     public static IReadOnlyList<string> Categories => [.. Order.Where(c => All.Any(t => t.Category == c))];
@@ -49,6 +51,61 @@ public static class BuiltInTemplates
 
     public static IReadOnlyList<BuiltInTemplate> All { get; } =
     [
+        Make("morning-sweep", "Morning sweep", Assistant,
+            "The start of every working day: the mail sorted, the diaries checked two weeks ahead, card spends matched to receipts, and the voice notes turned into tasks.",
+            "Check", "Blue", board: false,
+            ["Every working day"],
+            T("Sort the inbox into its groups", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "Needs a decision, To reply, To file, Receipts."),
+            T("Check every diary two weeks ahead", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "Clashes, missing links, nobody invited, no time to travel."),
+            T("Match yesterday's card spends to receipts", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "Chase any that are past 24 hours."),
+            T("Turn the voice notes into tasks", "Every working day", 0, repeat: TaskRepeat.Daily),
+            T("Send the daily summary", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "What was done, what's waiting on a decision, what's coming up.")),
+
+        Make("friday-reconcile", "Friday reconcile", Assistant,
+            "The end of each week: both companies' bank lines matched in Xero, missing receipts chased, the spending sheet brought up to date, and the agenda ready for Monday.",
+            "Coins", "Green", board: false,
+            ["Every Friday"],
+            T("Reconcile the first company's bank lines in Xero", "Every Friday", 0, repeat: TaskRepeat.Weekly),
+            T("Reconcile the second company's bank lines in Xero", "Every Friday", 0, repeat: TaskRepeat.Weekly),
+            T("Chase receipts still missing", "Every Friday", 0, repeat: TaskRepeat.Weekly, priority: TaskPriority.High),
+            T("Bring the personal spending sheet up to date", "Every Friday", 0, repeat: TaskRepeat.Weekly),
+            T("Write the agenda for Monday's call", "Every Friday", 0, repeat: TaskRepeat.Weekly)),
+
+        Make("month-end", "Month-end receipts", Assistant,
+            "The last days of the month: every receipt in, every spend on the right company's books, card budgets checked, and anything odd raised before the books close. Webignite's own month-end makes each company's pack and the accountant's mail on the first working day.",
+            "Notebook", "YellowOrange", board: false,
+            ["Before the month closes", "After"],
+            T("List spends with no receipt", "Before the month closes", 0, repeat: TaskRepeat.Monthly),
+            T("Check each spend is on the right company", "Before the month closes", 1, repeat: TaskRepeat.Monthly),
+            T("Check card spending against each budget", "Before the month closes", 1, repeat: TaskRepeat.Monthly),
+            T("Raise anything odd with the owners", "Before the month closes", 2, repeat: TaskRepeat.Monthly, priority: TaskPriority.High),
+            T("File the month's receipts", "After", 3, repeat: TaskRepeat.Monthly, notes: "Webignite's month-end copies them into each company's pack: see Your month-end on My day."),
+            T("Send each accountant the month's pack", "After", 3, repeat: TaskRepeat.Monthly, notes: "Open the accountant draft on Your month-end, check it, then Send.")),
+
+        Make("trip", "Plan a trip", Assistant,
+            "Everything for a trip in one place: travel and stay booked, the diary cleared around it, documents checked, and an itinerary sent before they go.",
+            "Map", "Aqua", board: false,
+            ["Book", "Before they go", "While away"],
+            T("Agree dates, budget and preferences", "Book", 0),
+            T("Book flights or trains", "Book", 1, subtasks: ["Seats", "Luggage", "Loyalty numbers"]),
+            T("Book the hotel", "Book", 1),
+            T("Book transfers or a car", "Book", 2),
+            T("Move or cancel meetings while away", "Before they go", 3),
+            T("Check passports, visas and travel insurance", "Before they go", 3, priority: TaskPriority.High),
+            T("Send the itinerary with every booking reference", "Before they go", 5, milestone: true),
+            T("Check in online", "While away", 7),
+            T("Collect the trip's receipts", "While away", 10)),
+
+        Make("weekly-agenda", "Weekly call agenda", Assistant,
+            "The week's call with the owners: what was done, what needs a decision, the two weeks ahead and the busy days, and actions agreed.",
+            "ChatBubbles", "Purple", board: false,
+            ["Before the call", "After the call"],
+            T("Gather what was done this week", "Before the call", 0, repeat: TaskRepeat.Weekly),
+            T("List what needs a decision", "Before the call", 0, repeat: TaskRepeat.Weekly),
+            T("Look at the two weeks ahead and the busy days", "Before the call", 0, repeat: TaskRepeat.Weekly),
+            T("Send the agenda", "Before the call", 0, repeat: TaskRepeat.Weekly),
+            T("Write up the actions agreed", "After the call", 0, repeat: TaskRepeat.Weekly)),
+
         Make("web-design", "Web design process", Design,
             "Take a website from the first brief to launch day: goals, sitemap, design, build, testing and go-live.",
             "PageLayout", "Blue", board: false,

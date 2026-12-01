@@ -1,8 +1,9 @@
 <!--
-  The small text sizes, by name, so a style (Looks.cs) can change them in one place. These are Classic's: each name
-  is the size it has always been. Text typed onto a page as FontSize="12" can't be changed by a style, so pages use
-  FontSize="{DynamicResource Text12}" for any of these sizes. Body text is the window's own size (14) and headings
-  have their own classes in Controls.axaml.
+  Text sizes, by name, so a style (Looks.cs) can change them in one place. These are Classic's: each name is the size
+  it has always been. Text typed onto a page as FontSize="12" can't be changed by a style, so pages use
+  FontSize="{DynamicResource Text12}" for any of these sizes, never a typed number. Body text is the window's own size
+  (14) and headings have their own classes in Controls.axaml; the larger names are for a heading set apart from those
+  (a project's name, a day's number in the diary) and for big figures (a total, the running timer).
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -13,4 +14,14 @@
   <x:Double x:Key="Text12">12</x:Double>
   <x:Double x:Key="Text12x5">12.5</x:Double>
   <x:Double x:Key="Text13">13</x:Double>
+  <x:Double x:Key="Text14">14</x:Double>
+  <x:Double x:Key="Text15">15</x:Double>
+  <x:Double x:Key="Text16">16</x:Double>
+  <x:Double x:Key="Text17">17</x:Double>
+  <x:Double x:Key="Text18">18</x:Double>
+  <x:Double x:Key="Text20">20</x:Double>
+  <x:Double x:Key="Text22">22</x:Double>
+  <x:Double x:Key="Text24">24</x:Double>
+  <x:Double x:Key="Text30">30</x:Double>
+  <x:Double x:Key="Text44">44</x:Double>
 </ResourceDictionary>

@@ -30,6 +30,13 @@ public static class Panels
     /// <summary>The last pane showing can't be hidden, or there would be nothing left on the page.</summary>
     public static bool CanHide(PanelLayout layout, string pane) => layout.IsShown(pane) && Visible(layout).Count > 1;
 
+    /// <summary>
+    /// Which pane the small handle on the divider between <paramref name="left"/> and <paramref name="right"/>
+    /// folds away: the side one, never the page's main pane, so a side pane folds to a strip at its own edge
+    /// (My day's task pane goes back to the right, not My day to the left). With no main pane named, the left one.
+    /// </summary>
+    public static string HandleFor(string left, string right, string? main) => left == main ? right : left;
+
     public static PanelLayout Show(PanelLayout layout, string pane, bool show)
     {
         if (!layout.Order.Contains(pane, StringComparer.Ordinal))

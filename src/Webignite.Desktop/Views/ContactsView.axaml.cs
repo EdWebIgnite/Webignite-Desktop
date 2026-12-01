@@ -18,6 +18,13 @@ public partial class ContactsView : FullBleedView
             };
     }
 
+    // A person's right-click menu in the list.
+    private void RowMenu(object? sender, Avalonia.Input.ContextRequestedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ContactRow row && DataContext is ContactsViewModel contacts)
+            e.Handled = Menus.Show(sender as Control, contacts.RowMenu(row));
+    }
+
     private void GroupPicked(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is ContactsViewModel contacts && GroupBox.SelectedItem is string group && group != contacts.Group)

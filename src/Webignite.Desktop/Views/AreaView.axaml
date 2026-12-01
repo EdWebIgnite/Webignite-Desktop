@@ -3,21 +3,22 @@
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.AreaView"
-             x:DataType="vm:AreaViewModel">
+             x:DataType="vm:AreaViewModel"
+             ClipToBounds="False">
   <UserControl.Styles>
     <!-- A tool's tile: the whole of it opens the tool; the pin sits on top in its corner -->
     <Style Selector="Border.tooltile">
       <Setter Property="Background" Value="{DynamicResource Surface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" />
       <Setter Property="Width" Value="272" />
       <Setter Property="Height" Value="96" />
       <Setter Property="Margin" Value="0,0,14,14" />
     </Style>
     <Style Selector="Border.tooltile:pointerover">
-      <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
     </Style>
     <Style Selector="Button.tileopen">
       <Setter Property="Background" Value="Transparent" />
@@ -54,7 +55,7 @@
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.tilepin.on">
-      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     </Style>
   </UserControl.Styles>
   <StackPanel Spacing="18">
@@ -74,12 +75,12 @@
     <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Search}" Title="Nothing by that name"
                   Text="Try another word, such as invoice, PDF or password." />
 
-    <ItemsControl ItemsSource="{Binding Groups}">
+    <ItemsControl ItemsSource="{Binding Groups}" ClipToBounds="False">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:AreaGroup">
           <StackPanel Spacing="10" Margin="0,0,0,10">
             <TextBlock Classes="section" Text="{Binding Heading}" />
-            <ItemsControl ItemsSource="{Binding Tiles}">
+            <ItemsControl ItemsSource="{Binding Tiles}" ClipToBounds="False">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>

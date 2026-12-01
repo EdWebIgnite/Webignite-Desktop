@@ -6,11 +6,22 @@ using Webignite.Core.Projects;
 
 namespace Webignite.Desktop.Controls;
 
-/// <summary>A project's colour name (Red, Aqua and so on) as its brush from the palette's Project colours, and its icon's drawing.</summary>
+/// <summary>
+/// A project's colour as its brush: any colour picked from the shared list or the picker (#RRGGBB), or one of Asana's
+/// names kept from before (Red, Aqua and so on) from the palette's Project colours; and its icon's drawing.
+/// </summary>
 public static class ProjectColours
 {
     public static readonly IValueConverter Brush = new FuncValueConverter<string?, IBrush?>(colour =>
-        Application.Current is { } app && app.TryFindResource("Project" + (colour ?? "None"), app.ActualThemeVariant, out var found) ? found as IBrush : null);
+        IsCode(colour) ? ColourBrushes.Of(colour)
+        : Application.Current is { } app && app.TryFindResource("Project" + (colour ?? "None"), app.ActualThemeVariant, out var found) ? found as IBrush : null);
+
+    /// <summary>The writing and icon on a project's colour: black or white by contrast for a colour picked by code, the palette's OnProject for a named one.</summary>
+    public static readonly IValueConverter Ink = new FuncValueConverter<string?, IBrush?>(colour =>
+        IsCode(colour) ? ColourBrushes.Ink(colour)
+        : Application.Current is { } app && app.TryFindResource("OnProject", app.ActualThemeVariant, out var found) ? found as IBrush : null);
+
+    private static bool IsCode(string? colour) => colour is not null && colour.TrimStart().StartsWith('#');
 
     /// <summary>An icon name from <see cref="ProjectLooks.Icons"/> as its drawing, "Project.{name}" in Styles/Icons.axaml.</summary>
     public static readonly IValueConverter Icon = new FuncValueConverter<string?, Geometry?>(icon =>

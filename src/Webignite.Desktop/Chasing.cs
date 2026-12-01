@@ -15,13 +15,13 @@ public static class Chasing
     /// </summary>
     public static async Task<(string? Message, bool Problem)> DraftAsync(AppServices services, StoredDocument stored)
     {
-        if (services.XeroSending is not { } sending)
+        if (services.XeroSendingFor(stored.Document.CompanyId) is not { } sending)
             return ("Connect Xero in Settings first.", true);
-        if (services.Drafts.InvoiceMailbox is not { } mailbox)
+        if (services.Drafts.InvoiceMailboxFor(stored.Document.CompanyId) is not { } mailbox)
             return (MailDrafts.NoInvoiceMailbox, true);
         try
         {
-            var (ready, settled) = await sending.PrepareChaserAsync(stored, services.Settings.Xero.TenantName ?? "Webignite");
+            var (ready, settled) = await sending.PrepareChaserAsync(stored, services.SenderName(stored.Document.CompanyId));
             if (ready is null)
                 return ($"Xero says {stored.Xero.Number ?? "it"} is {(settled is { } how ? Settlements.Word(how) : "settled")}, so there's nothing to chase.", false);
 
@@ -33,8 +33,8 @@ public static class Chasing
                 NoAddress = $"Xero has no email address for {ready.Values.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
                 Note = ViewModels.DocumentEditorViewModel.BrandedNote,
-                Layout = () => DocumentMailLayout.Build(ready.Values, services.Settings.MailBrand,
-                    services.Settings.MailBrand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address),
+                Layout = () => DocumentMailLayout.Build(ready.Values, services.Settings.BrandFor(stored.Document.CompanyId),
+                    services.Settings.BrandFor(stored.Document.CompanyId).Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address),
                 AfterSent = _ =>
                 {
                     sending.MarkChased(services.Documents.Get(stored.Id) ?? ready.Stored);

@@ -8,7 +8,7 @@ namespace Webignite.Core.Mail;
 /// </summary>
 /// <param name="Keyword">The word stored on the server. It stays the same when the category is renamed.</param>
 /// <param name="Name">What you see.</param>
-/// <param name="Colour">One of <see cref="MailCategories.Colours"/>.</param>
+/// <param name="Colour">One of <see cref="MailCategories.Colours"/>, or a colour of the person's own as #RRGGBB.</param>
 public sealed record MailCategory(string Keyword, string Name, string Colour);
 
 public static class MailCategories
@@ -25,6 +25,20 @@ public static class MailCategories
         ["blue", "purple", "orange", "yellow", "teal", "pink", "green", "indigo", "mint", "magenta", "cyan", "lime", "brown", "red", "grey", "graphite"];
 
     public const int LongestName = 30;
+
+    /// <summary>
+    /// A colour a category or tag can have, as it is kept: a name from <see cref="Colours"/>, or a colour of the
+    /// person's own from the colour picker as #RRGGBB. Null for anything else.
+    /// </summary>
+    public static string? Usable(string? colour)
+    {
+        var text = (colour ?? "").Trim();
+        if (Colours.Contains(text))
+            return text;
+        // Only codes count here: "red" or "rgb(…)" typed in a box would be a guess at what was meant.
+        var code = text.TrimStart('#');
+        return code.Length is 3 or 6 && code.All(Uri.IsHexDigit) && Tools.Colours.Parse("#" + code) is { } rgb ? rgb.Hex : null;
+    }
 
     /// <summary>What is wrong with this name, or null when it can be used.</summary>
     public static string? Check(IReadOnlyList<MailCategory> existing, string name, string? editing = null)
@@ -46,7 +60,7 @@ public static class MailCategories
             throw new ArgumentException(problem, nameof(name));
         var trimmed = name.Trim();
         var keyword = KeywordFor(trimmed, existing.Select(c => c.Keyword));
-        return [.. existing, new MailCategory(keyword, trimmed, colour is not null && Colours.Contains(colour) ? colour : NextColour(existing))];
+        return [.. existing, new MailCategory(keyword, trimmed, Usable(colour) ?? NextColour(existing))];
     }
 
     /// <summary>Renames or recolours a category. Mail already in it stays in it, because the keyword doesn't change.</summary>
@@ -55,7 +69,7 @@ public static class MailCategories
         if (Check(existing, name, keyword) is { } problem)
             throw new ArgumentException(problem, nameof(name));
         return existing.Select(c => c.Keyword == keyword
-            ? c with { Name = name.Trim(), Colour = Colours.Contains(colour) ? colour : c.Colour }
+            ? c with { Name = name.Trim(), Colour = Usable(colour) ?? c.Colour }
             : c).ToList();
     }
 
@@ -117,6 +131,9 @@ public enum MailFilter
     Unread,
     Important,
     Attachments,
+
+    /// <summary>Sent mail that asked something and has had no answer (<see cref="Unanswered"/>), from every mailbox.</summary>
+    Waiting,
 }
 
 public static class MailFilters
@@ -134,6 +151,7 @@ public static class MailFilters
         MailFilter.Unread => "Unread",
         MailFilter.Important => "Important",
         MailFilter.Attachments => "Attachments",
+        MailFilter.Waiting => "Waiting for a reply",
         _ => "All",
     };
 
@@ -143,6 +161,7 @@ public static class MailFilters
         MailFilter.Unread => "Nothing unread here.",
         MailFilter.Important => "Nothing marked important here.",
         MailFilter.Attachments => "No mail with attachments here.",
+        MailFilter.Waiting => "Nothing you sent in the last two weeks is waiting for a reply.",
         _ => "No mail in this folder.",
     };
 }

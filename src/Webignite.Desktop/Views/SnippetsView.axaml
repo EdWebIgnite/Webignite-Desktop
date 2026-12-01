@@ -25,7 +25,11 @@
           </TextBox.KeyBindings>
         </TextBox>
       </DockPanel>
-      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding SnippetHint}" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="link" FontSize="{DynamicResource Text12}" Content="Set up in Settings" Command="{Binding OpenSettingsCommand}"
+                VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="Choose the shortcut in Settings, Screenshots" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding SnippetHint}" VerticalAlignment="Center" />
+      </DockPanel>
       <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NoSnippets}"
                  Text="No snippets yet. Save text you type again and again (banking details, a standard reply, a piece of code) and paste it anywhere." />
       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="No snippet matches that." IsVisible="{Binding NoSnippetMatches}" />

@@ -148,7 +148,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
     {
         if (owner.RulesPart.RulesTarget is not { } target)
             return;
-        Message = $"Running the rules on {target}...";
+        Message = $"Running the rules on {target}…";
         var changed = await owner.RulesPart.RunRulesNow();
         owner.Reload();
         Message = changed switch

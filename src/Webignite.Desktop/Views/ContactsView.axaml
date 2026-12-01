@@ -27,7 +27,7 @@
                 <TextBlock Text="···" />
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                    <MenuItem Header="Import from a vCard or CSV file..." Click="ImportClicked"
+                    <MenuItem Header="Import from a vCard or CSV file…" Click="ImportClicked"
                               ToolTip.Tip="People from a vCard (.vcf) or CSV file, e.g. from your phone, Outlook or Google" />
                     <Separator />
                     <MenuItem Header="Export everyone as vCard (phones, Outlook, Google)" Click="ExportVCardClicked" />
@@ -73,7 +73,13 @@
             <c:EmptyState IsVisible="{Binding NoMatches}" Icon="{StaticResource Icon.Search}" Title="No one matches that"
                           Text="Try part of a name, a client, an email address or a phone number." />
 
-            <Border Classes="card" Padding="0" IsVisible="{Binding !NoMatches}">
+            <Border Classes="card" Padding="0" IsVisible="{Binding !NoMatches}" c:Table.Columns="*>160,=40">
+              <StackPanel>
+              <Border Classes="tablehead">
+                <c:TableHead>
+                  <TextBlock Grid.Column="0" Text="Person" />
+                </c:TableHead>
+              </Border>
               <ItemsControl ItemsSource="{Binding Rows}">
                 <!-- Only the rows in sight are built. -->
                 <ItemsControl.ItemsPanel>
@@ -83,20 +89,23 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ContactRow">
-                    <Button Classes="row" Classes.open="{Binding IsOpen}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                            Command="{Binding #Root.((vm:ContactsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
-                      <Grid ColumnDefinitions="Auto,12,*,28" Margin="8,0">
-                        <c:Monogram Text="{Binding Name}" Size="34" />
-                        <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Line}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Reach}" />
-                        </StackPanel>
-                        <c:Icon Grid.Column="3" Classes="chevron" Data="{StaticResource Icon.ChevronRight}" HorizontalAlignment="Right" />
-                      </Grid>
+                    <Button Classes="trow" Classes.open="{Binding IsOpen}"
+                            Command="{Binding #Root.((vm:ContactsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" ContextRequested="RowMenu">
+                      <c:TableRow>
+                        <Grid Grid.Column="0" ColumnDefinitions="Auto,12,*">
+                          <c:Monogram Text="{Binding Name}" Size="34" />
+                          <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Line}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Reach}" />
+                          </StackPanel>
+                        </Grid>
+                        <c:Icon Grid.Column="1" Classes="chevron" Data="{StaticResource Icon.ChevronRight}" HorizontalAlignment="Right" />
+                      </c:TableRow>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              </StackPanel>
             </Border>
           </StackPanel>
         </StackPanel>
@@ -117,10 +126,10 @@
                 <TextBlock Text="···" />
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
-                    <MenuItem Header="Copy email" Command="{Binding CopyEmailCommand}" IsVisible="{Binding HasEmail}" />
-                    <MenuItem Header="Copy number" Command="{Binding CopyPhoneCommand}" IsVisible="{Binding HasPhone}" />
+                    <MenuItem Header="Copy email address" Command="{Binding CopyEmailCommand}" IsVisible="{Binding HasEmail}" />
+                    <MenuItem Header="Copy phone number" Command="{Binding CopyPhoneCommand}" IsVisible="{Binding HasPhone}" />
                     <Separator IsVisible="{Binding IsSaved}" />
-                    <MenuItem Header="Delete (Undo brings them back)" Command="{Binding DeleteCommand}" IsVisible="{Binding IsSaved}" />
+                    <MenuItem Header="Remove" Command="{Binding DeleteCommand}" IsVisible="{Binding IsSaved}" />
                   </MenuFlyout>
                 </Button.Flyout>
               </Button>
@@ -134,7 +143,7 @@
             </StackPanel>
           </DockPanel>
 
-          <Border Classes="card">
+          <Border Classes="card" c:FormKeys.Enter="{Binding SaveCommand}">
             <StackPanel Spacing="12">
               <Grid ColumnDefinitions="*,12,*">
                 <StackPanel Grid.Column="0">
@@ -157,6 +166,12 @@
                   <TextBox Text="{Binding EditCompany}" PlaceholderText="When it isn't a client, e.g. a supplier" />
                 </StackPanel>
               </Grid>
+
+              <StackPanel>
+                <TextBlock Classes="label" Text="Time zone" />
+                <ComboBox ItemsSource="{Binding TimeZoneChoices}" SelectedItem="{Binding EditTimeZone}" DisplayMemberBinding="{Binding Label}" MinWidth="260"
+                          ToolTip.Tip="Where their clock is: meetings with them show their time too, and one outside 08:00 to 20:00 for them is flagged" />
+              </StackPanel>
 
               <StackPanel Spacing="6">
                 <TextBlock Classes="label" Text="Email" />
@@ -202,6 +217,51 @@
                 <TextBlock Classes="label" Text="Notes" />
                 <TextBox Text="{Binding EditNotes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
                          PlaceholderText="How they like to be contacted, birthdays, anything to remember" />
+              </StackPanel>
+
+              <!-- The little black book: what to remember about them, their assistant, birthday and keeping in touch. -->
+              <StackPanel Spacing="10">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding LastInTouchText}" VerticalAlignment="Bottom" />
+                  <TextBlock Classes="h2" Text="Things to remember" />
+                </DockPanel>
+                <StackPanel>
+                  <TextBlock Classes="label" Text="Preferences, a line each" />
+                  <TextBox Text="{Binding EditPreferences}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"
+                           PlaceholderText="e.g. Takes coffee black, no sugar&#10;Allergic to nuts&#10;Prefers calls after 10" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,12,*,12,*">
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Classes="label" Text="Their assistant" />
+                    <TextBox Text="{Binding EditAssistantName}" PlaceholderText="Name" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Classes="label" Text="Assistant's email" />
+                    <TextBox Text="{Binding EditAssistantEmail}" PlaceholderText="name@company.co.za" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="4">
+                    <TextBlock Classes="label" Text="Assistant's phone" />
+                    <TextBox Text="{Binding EditAssistantPhone}" PlaceholderText="Number" />
+                  </StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,12,*">
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Classes="label" Text="Birthday" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ComboBox ItemsSource="{x:Static vm:ContactsViewModel.BirthdayDays}" SelectedItem="{Binding EditBirthdayDay}" PlaceholderText="Day" Width="80" />
+                      <ComboBox ItemsSource="{x:Static vm:ContactsViewModel.BirthdayMonths}" SelectedItem="{Binding EditBirthdayMonth}" PlaceholderText="Month" Width="130" />
+                      <TextBox Text="{Binding EditBirthdayYear}" PlaceholderText="Year, if known" Width="110" />
+                      <Button Classes="link" Padding="6,2" Command="{Binding ClearBirthdayCommand}" ToolTip.Tip="No birthday">
+                        <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                      </Button>
+                    </StackPanel>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Classes="label" Text="Keep in touch" />
+                    <ComboBox ItemsSource="{x:Static vm:ContactsViewModel.TouchChoices}" SelectedItem="{Binding EditKeepInTouch}" HorizontalAlignment="Stretch"
+                              ToolTip.Tip="When it has been this long since a mail or meeting with them, they show under Haven't been in touch on Overview" />
+                  </StackPanel>
+                </Grid>
               </StackPanel>
 
               <Border Classes="pending" IsVisible="{Binding HasProblems}">

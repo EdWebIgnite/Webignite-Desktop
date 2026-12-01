@@ -3,10 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:core="using:Webignite.Core.Mail"
+             xmlns:c="using:Webignite.Desktop.Controls"
              x:Class="Webignite.Desktop.Views.MailSetupView"
              x:DataType="vm:MailSetupViewModel">
   <ScrollViewer>
-    <Border Classes="card" Margin="36,30" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Border Classes="card" Margin="36,30" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top"
+            c:FormKeys.Enter="{Binding SaveCommand}" c:FormKeys.Escape="{Binding CancelCommand}">
       <StackPanel Spacing="14">
         <StackPanel Spacing="4">
           <TextBlock Classes="h1" Text="{Binding Heading}" />
@@ -44,7 +46,7 @@
         <CheckBox Content="Show server settings" IsChecked="{Binding ShowServers}" />
         <StackPanel Spacing="10" IsVisible="{Binding ShowServers}">
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                     Text="Filled in from the address. For xneelo these are mail.yourdomain and smtp.yourdomain, with SSL on ports 993 and 465." />
+                     Text="Filled in from the address. With many hosts these are mail.yourdomain and smtp.yourdomain, with SSL on ports 993 and 465." />
           <Grid ColumnDefinitions="3*,12,*">
             <StackPanel Grid.Column="0">
               <TextBlock Classes="label" Text="Incoming mail server (IMAP)" />
@@ -89,14 +91,9 @@
 
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsEditing}">
-            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !ConfirmingRemove}">
-              <Button Classes="link" Content="Remove this mailbox" Command="{Binding AskRemoveCommand}" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ConfirmingRemove}">
-              <TextBlock Classes="muted" VerticalAlignment="Center" Text="Removes it from this PC only. Mail on the server stays." />
-              <Button Classes="quiet" Content="Remove it" Command="{Binding RemoveCommand}" />
-              <Button Classes="link" Content="Keep" Command="{Binding KeepItCommand}" />
-            </StackPanel>
+            <Button Classes="link" Content="Remove this mailbox"
+                    c:ConfirmFlyout.Question="Remove this mailbox?" c:ConfirmFlyout.Detail="Removes it from this PC only. Mail on the server stays."
+                    c:ConfirmFlyout.Yes="Yes, remove it" c:ConfirmFlyout.Command="{Binding RemoveCommand}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding !IsChecking}" />

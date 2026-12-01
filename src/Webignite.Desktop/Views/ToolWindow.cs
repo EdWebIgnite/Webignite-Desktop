@@ -6,7 +6,7 @@ using Webignite.Desktop.ViewModels;
 namespace Webignite.Desktop.Views;
 
 /// <summary>
-/// A small window holding one tool, opened from the sidebar beside whatever page is open. Each tool has one
+/// A small window holding one tool, opened from the ribbon or the menu beside whatever page is open. Each tool has one
 /// window; closing it lets go of the tool and everything it held.
 /// </summary>
 public sealed class ToolWindow : Window
@@ -80,6 +80,20 @@ public sealed class ToolWindow : Window
 
     public ToolKind Kind { get; }
 
+    /// <summary>
+    /// Esc closes the window, as it does the file picker and pictures, unless something inside used it first: a
+    /// list or menu that was open, a box clearing itself. Popups and flyouts are windows of their own, so Esc there
+    /// closes only them.
+    /// </summary>
+    protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Avalonia.Input.Key.Escape || e.KeyModifiers != Avalonia.Input.KeyModifiers.None)
+            return;
+        e.Handled = true;
+        Close();
+    }
+
     /// <summary>The tool's own screen inside the window.</summary>
     public Control View { get; }
 
@@ -88,23 +102,6 @@ public sealed class ToolWindow : Window
 
     public ToolsViewModel Tools { get; }
 
-    public static string TitleOf(ToolKind kind) => kind switch
-    {
-        ToolKind.Calculator => "Calculator",
-        ToolKind.Passwords => "Password generator",
-        ToolKind.Colours => "Colours",
-        ToolKind.Qr => "QR code",
-        ToolKind.WebHelpers => "Web helpers",
-        ToolKind.Dns => "DNS records",
-        ToolKind.PageCapture => "Page to PDF or picture",
-        ToolKind.Browser => "Browser and responsive preview",
-        ToolKind.Ruler => "Screen ruler",
-        ToolKind.Snippets => "Text snippets",
-        ToolKind.ScreenText => "Text from the screen",
-        ToolKind.Compare => "Compare",
-        ToolKind.Duplicates => "Duplicate files",
-        ToolKind.Logos => "Logo pack, favicons and brand sheet",
-        ToolKind.Social => "Social images",
-        _ => "Website images",
-    };
+    /// <summary>The window's title: the tool's name as the ribbon and its area's page have it.</summary>
+    public static string TitleOf(ToolKind kind) => ToolCatalogue.Of(kind).Title;
 }

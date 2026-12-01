@@ -1,22 +1,24 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:notes="using:Webignite.Core.Notes"
+             xmlns:docs="using:Webignite.Core.Documents"
              xmlns:tools="using:Webignite.Core.Tools"
              xmlns:c="using:Webignite.Desktop.Controls"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:v="using:Webignite.Desktop.Views"
              x:Class="Webignite.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel"
-             x:Name="Root">
+             x:Name="Root"
+             ClipToBounds="False">
   <StackPanel Spacing="18">
     <TextBlock Classes="h1" Text="Settings" />
     <Grid ColumnDefinitions="208,*" ColumnSpacing="28">
       <!-- The side menu: one section at a time, so nothing has to be hunted for. -->
-      <ListBox Grid.Column="0" Classes="sections" ItemsSource="{x:Static vm:SettingsViewModel.Sections}" SelectedItem="{Binding Current}"
+      <ListBox Grid.Column="0" Classes="sections" ItemsSource="{Binding ShownSections}" SelectedItem="{Binding Current}"
                VerticalAlignment="Top">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:SettingsViewModel+Section">
-            <TextBlock Text="{Binding Title}" />
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
@@ -72,7 +74,7 @@
           <TextBlock Classes="label" Text="Backup folder" />
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
-              <Button Classes="quiet" Content="Choose folder" Click="ChooseBackupFolder" />
+              <Button Classes="quiet" Content="Choose folder…" Click="ChooseBackupFolder" />
               <Button Classes="link" Content="Open" Command="{Binding OpenBackupFolderCommand}" />
             </StackPanel>
             <TextBox Text="{Binding BackupFolder, Mode=OneWay}" IsReadOnly="True" />
@@ -124,18 +126,32 @@
     </Border>
 
     <Border Classes="card" IsVisible="{Binding ShowLook}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Personal assistant tools" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Tools for running someone else's admin: Trips, Family, cards with budgets and the 24 hour receipt clock, ClickUp, voice notes made into tasks, and demo data. Off, they're left off the menus and Settings." />
+        <CheckBox IsChecked="{Binding PaTools}" Content="Show the personal assistant tools" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowLook}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Menu" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Pick how you get round: the side menu down the left (Ctrl+B folds it to icons or tucks it away), the tabs across the top as in Word with the ribbon under them (Ctrl+F1 folds it away), the dock along the bottom, or the tabs and the dock. The middle mouse button opens a page in a window of its own. More (or Ctrl+M) opens every page, tool and project over the page." />
+        <TextBlock Classes="label" Text="Show" />
         <Border Classes="segments" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal">
-            <Button Classes="segment" Classes.on="{Binding IsMenuDock}" Content="Dock" Command="{Binding UseMenuCommand}" CommandParameter="Dock" />
-            <Button Classes="segment" Classes.on="{Binding IsMenuSidebar}" Content="Sidebar" Command="{Binding UseMenuCommand}" CommandParameter="Sidebar" />
+            <Button Classes="segment" Classes.on="{Binding IsPlacesSide}" Content="Side menu" Command="{Binding UsePlacesCommand}" CommandParameter="Side" />
+            <Button Classes="segment" Classes.on="{Binding IsPlacesTop}" Content="Tabs across the top" Command="{Binding UsePlacesCommand}" CommandParameter="Top" />
+            <Button Classes="segment" Classes.on="{Binding IsPlacesDock}" Content="Dock along the bottom" Command="{Binding UsePlacesCommand}" CommandParameter="Dock" />
+            <Button Classes="segment" Classes.on="{Binding IsPlacesBoth}" Content="Both" Command="{Binding UsePlacesCommand}" CommandParameter="Both" />
           </StackPanel>
         </Border>
-        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="How you get to pages. Dock, which the app starts with, puts the pages you use most in a bar along the bottom, with the rest behind More; right-click a page in the menu to add it to the dock, or one on the dock to take it off. More (or Ctrl+M) opens every page, tool and project over the page, with how things stand beside each. Sidebar is the list down the left." />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding ShowsDock}"
+                   Text="The dock holds the pages you use most, with the rest behind More. Right-click a page in the menu to add it to the dock, or one on the dock to take it off." />
         <!-- The dock's own choices: a strip of its own or floating, and what sits beside it. -->
-        <StackPanel Spacing="10" IsVisible="{Binding IsMenuDock}">
+        <StackPanel Spacing="10" IsVisible="{Binding ShowsDock}">
           <TextBlock Classes="label" Text="Where the dock sits" />
           <Border Classes="segments" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal">
@@ -199,15 +215,6 @@
         </Border>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
                    Text="The shape of the app: spacing, corners and edges. Classic is the look Webignite has always had. Airy gives everything more room, with flat cards, soft boxes and slightly larger small text. Any style goes with any colours below." />
-        <TextBlock Classes="label" Text="Sidebar" />
-        <Border Classes="segments" HorizontalAlignment="Left">
-          <StackPanel Orientation="Horizontal">
-            <Button Classes="segment" Classes.on="{Binding IsDarkSidebar}" Content="Dark" Command="{Binding UseSidebarCommand}" CommandParameter="Dark" />
-            <Button Classes="segment" Classes.on="{Binding IsLightSidebar}" Content="Light" Command="{Binding UseSidebarCommand}" CommandParameter="Light" />
-          </StackPanel>
-        </Border>
-        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Light makes the sidebar white, like the cards, in whichever look is picked." />
       </StackPanel>
     </Border>
 
@@ -225,6 +232,39 @@
                    Text="Pick a light look and a dark look. Same as Windows switches between your light and dark looks when Windows does." />
         <TextBlock Classes="label" Text="Light look" />
         <WrapPanel>
+          <Button Classes="palette" Classes.on="{Binding IsWebigniteLight}" Command="{Binding UseLightPaletteCommand}" CommandParameter="Webignite">
+            <StackPanel Spacing="8">
+              <Border x:Name="PreviewWebigniteLight" Width="200" Height="112" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Canvas}">
+                <Grid ColumnDefinitions="46,*">
+                  <Border Background="{DynamicResource Nav}" Padding="7,10">
+                    <StackPanel Spacing="7">
+                      <Border Height="6" CornerRadius="3" Background="{DynamicResource NavText}" Width="26" HorizontalAlignment="Left" />
+                      <Border Height="10" CornerRadius="3" Background="{DynamicResource NavSelected}" />
+                      <Border Height="5" CornerRadius="2" Background="{DynamicResource NavMuted}" Width="24" HorizontalAlignment="Left" />
+                      <Border Height="5" CornerRadius="2" Background="{DynamicResource NavMuted}" Width="20" HorizontalAlignment="Left" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="10" Spacing="8">
+                    <Border Height="7" CornerRadius="3" Background="{DynamicResource Ink}" Width="60" HorizontalAlignment="Left" />
+                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="8">
+                      <StackPanel Spacing="5">
+                        <Border Height="5" CornerRadius="2" Background="{DynamicResource Text}" Width="80" HorizontalAlignment="Left" />
+                        <Border Height="5" CornerRadius="2" Background="{DynamicResource Muted}" Width="56" HorizontalAlignment="Left" />
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                          <Border Height="12" Width="38" CornerRadius="3" Background="{DynamicResource Primary}" />
+                          <Border Height="12" Width="24" CornerRadius="3" Background="{DynamicResource AttentionSoft}" BorderBrush="{DynamicResource AttentionLine}" BorderThickness="1" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <StackPanel Spacing="1">
+                <TextBlock Text="Webignite" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Brand blues on light grey" />
+              </StackPanel>
+            </StackPanel>
+          </Button>
           <Button Classes="palette" Classes.on="{Binding IsStandardLight}" Command="{Binding UseLightPaletteCommand}" CommandParameter="Standard">
             <StackPanel Spacing="8">
               <Border x:Name="PreviewStandardLight" Width="200" Height="112" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Canvas}">
@@ -253,8 +293,8 @@
                 </Grid>
               </Border>
               <StackPanel Spacing="1">
-                <TextBlock Text="Webignite" FontWeight="SemiBold" />
-                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Light page, black sidebar" />
+                <TextBlock Text="Plain" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Light grey and black" />
               </StackPanel>
             </StackPanel>
           </Button>
@@ -294,6 +334,39 @@
         </WrapPanel>
         <TextBlock Classes="label" Text="Dark look" />
         <WrapPanel>
+          <Button Classes="palette" Classes.on="{Binding IsWebigniteDark}" Command="{Binding UseDarkPaletteCommand}" CommandParameter="Webignite">
+            <StackPanel Spacing="8">
+              <Border x:Name="PreviewWebigniteDark" Width="200" Height="112" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Canvas}">
+                <Grid ColumnDefinitions="46,*">
+                  <Border Background="{DynamicResource Nav}" Padding="7,10">
+                    <StackPanel Spacing="7">
+                      <Border Height="6" CornerRadius="3" Background="{DynamicResource NavText}" Width="26" HorizontalAlignment="Left" />
+                      <Border Height="10" CornerRadius="3" Background="{DynamicResource NavSelected}" />
+                      <Border Height="5" CornerRadius="2" Background="{DynamicResource NavMuted}" Width="24" HorizontalAlignment="Left" />
+                      <Border Height="5" CornerRadius="2" Background="{DynamicResource NavMuted}" Width="20" HorizontalAlignment="Left" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="10" Spacing="8">
+                    <Border Height="7" CornerRadius="3" Background="{DynamicResource Ink}" Width="60" HorizontalAlignment="Left" />
+                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="8">
+                      <StackPanel Spacing="5">
+                        <Border Height="5" CornerRadius="2" Background="{DynamicResource Text}" Width="80" HorizontalAlignment="Left" />
+                        <Border Height="5" CornerRadius="2" Background="{DynamicResource Muted}" Width="56" HorizontalAlignment="Left" />
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                          <Border Height="12" Width="38" CornerRadius="3" Background="{DynamicResource Primary}" />
+                          <Border Height="12" Width="24" CornerRadius="3" Background="{DynamicResource AttentionSoft}" BorderBrush="{DynamicResource AttentionLine}" BorderThickness="1" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <StackPanel Spacing="1">
+                <TextBlock Text="Webignite" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Brand blues on graphite" />
+              </StackPanel>
+            </StackPanel>
+          </Button>
           <Button Classes="palette" Classes.on="{Binding IsGraphite}" Command="{Binding UseDarkPaletteCommand}" CommandParameter="Graphite">
             <StackPanel Spacing="8">
               <Border x:Name="PreviewGraphite" Width="200" Height="112" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Canvas}">
@@ -393,6 +466,39 @@
               </StackPanel>
             </StackPanel>
           </Button>
+          <Button Classes="palette" Classes.on="{Binding IsDusk}" Command="{Binding UseDarkPaletteCommand}" CommandParameter="Dusk">
+            <StackPanel Spacing="8">
+              <Border x:Name="PreviewDusk" Width="200" Height="112" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Canvas}">
+                <Grid ColumnDefinitions="46,*">
+                  <Border Background="{DynamicResource Nav}" Padding="7,10">
+                    <StackPanel Spacing="7">
+                      <Border Height="6" CornerRadius="3" Background="{DynamicResource NavText}" Width="26" HorizontalAlignment="Left" />
+                      <Border Height="10" CornerRadius="3" Background="{DynamicResource NavSelected}" />
+                      <Border Height="5" CornerRadius="2" Background="{DynamicResource NavMuted}" Width="24" HorizontalAlignment="Left" />
+                      <Border Height="5" CornerRadius="2" Background="{DynamicResource NavMuted}" Width="20" HorizontalAlignment="Left" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="10" Spacing="8">
+                    <Border Height="7" CornerRadius="3" Background="{DynamicResource Ink}" Width="60" HorizontalAlignment="Left" />
+                    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="8">
+                      <StackPanel Spacing="5">
+                        <Border Height="5" CornerRadius="2" Background="{DynamicResource Text}" Width="80" HorizontalAlignment="Left" />
+                        <Border Height="5" CornerRadius="2" Background="{DynamicResource Muted}" Width="56" HorizontalAlignment="Left" />
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                          <Border Height="12" Width="38" CornerRadius="3" Background="{DynamicResource Primary}" />
+                          <Border Height="12" Width="24" CornerRadius="3" Background="{DynamicResource AttentionSoft}" BorderBrush="{DynamicResource AttentionLine}" BorderThickness="1" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <StackPanel Spacing="1">
+                <TextBlock Text="Dusk" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Muted pastels" />
+              </StackPanel>
+            </StackPanel>
+          </Button>
           <Button Classes="palette" Classes.on="{Binding IsAsanaDark}" Command="{Binding UseDarkPaletteCommand}" CommandParameter="Asana">
             <StackPanel Spacing="8">
               <Border x:Name="PreviewAsanaDark" Width="200" Height="112" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Canvas}">
@@ -448,7 +554,7 @@
           <TextBlock Text="minutes" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="New mail also shows within seconds of arriving, when your mail server can tell Webignite (most can, xneelo included). The check above is the backup." />
+                   Text="New mail also shows within seconds of arriving, when your mail server can tell Webignite (most can). The check above is the backup." />
         <CheckBox IsChecked="{Binding NotifyNewMail}" Content="Show a note in the corner when new mail arrives" />
         <CheckBox IsChecked="{Binding ComposeInWindow}" Content="Write mail in a window of its own"
                   ToolTip.Tip="A new mail, a reply or a forward opens in its own window, so the mail you are reading stays in view. Off keeps it inside the Mail page." />
@@ -654,12 +760,17 @@
         <TextBlock Classes="h2" Text="How quote and invoice mails look" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="Your words above go out inside this layout: the logo, a panel with the amount, the date and a button (View and pay online on invoices, Accept this quote on quotes), then the banking details (invoices), your terms and your details at the bottom. Both PCs use the same." />
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding MailBrand.HasCompanies}">
+          <TextBlock Classes="label" Text="Branding for" VerticalAlignment="Center" Margin="0" />
+          <ComboBox ItemsSource="{Binding MailBrand.BrandFors}" SelectedItem="{Binding MailBrand.BrandFor}" DisplayMemberBinding="{Binding Label}" MinWidth="220"
+                    ToolTip.Tip="Each company can have its own logo, details and bank account; until it does, it uses the shared one." />
+        </StackPanel>
         <TextBlock FontWeight="SemiBold" Text="Logo" />
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Border Background="White" CornerRadius="6" Padding="10,6" IsVisible="{Binding MailBrand.HasBrandLogo}">
             <Image Source="{Binding MailBrand.BrandLogo}" Height="48" Stretch="Uniform" />
           </Border>
-          <Button Classes="quiet" Content="Choose logo" Click="ChooseBrandLogo" VerticalAlignment="Center" />
+          <Button Classes="quiet" Content="Choose logo…" Click="ChooseBrandLogo" VerticalAlignment="Center" />
           <Button Classes="link" Content="Remove" Command="{Binding MailBrand.RemoveBrandLogoCommand}" IsVisible="{Binding MailBrand.HasBrandLogo}" VerticalAlignment="Center" />
         </StackPanel>
         <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,8,Auto,8,Auto">
@@ -687,14 +798,14 @@
         <StackPanel>
           <TextBlock Classes="label" Text="Banking details, as they should read (on invoice mails)" />
           <TextBox Text="{Binding MailBrand.BrandBank}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
-                   PlaceholderText="Bank, account type, account number, branch code, and what to use as the reference" />
+                   PlaceholderText="Bank, account name, sort code, account number, and what to use as the reference" />
         </StackPanel>
         <StackPanel>
           <TextBlock Classes="label" Text="Link to your terms and conditions" />
           <TextBox Text="{Binding MailBrand.BrandTerms}" PlaceholderText="https://" />
         </StackPanel>
-        <StackPanel>
-          <TextBlock Classes="label" Text="PayFast merchant ID (for Pay now on Webignite's own invoice PDFs)" />
+        <StackPanel IsVisible="{Binding OffersPayFast}">
+          <TextBlock Classes="label" Text="PayFast merchant ID (for Pay now on Webignite's own invoice PDFs in Rand)" />
           <TextBox Text="{Binding MailBrand.BrandPayFast}" PlaceholderText="For example 10012345" MaxWidth="240" HorizontalAlignment="Left" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="12">
@@ -712,7 +823,7 @@
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="The folder that holds a folder for each client, e.g. C:\Projects. Files shows them at the top, and each client's page finds their folder by name." />
         <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="quiet" Content="Choose folder" Click="ChooseClientRoot" Margin="8,0,0,0" />
+          <Button DockPanel.Dock="Right" Classes="quiet" Content="Choose folder…" Click="ChooseClientRoot" Margin="8,0,0,0" />
           <TextBox Text="{Binding ClientRoot, Mode=OneWay}" IsReadOnly="True" />
         </DockPanel>
       </StackPanel>
@@ -734,7 +845,7 @@
             <TextBlock Classes="label" Text="Start each new project folder with a copy of what is in this folder" />
             <DockPanel>
               <Button DockPanel.Dock="Right" Classes="quiet" Content="None" Command="{Binding ClearProjectTemplateFolderCommand}" IsVisible="{Binding HasProjectTemplateFolder}" Margin="8,0,0,0" />
-              <Button DockPanel.Dock="Right" Classes="quiet" Content="Choose folder" Click="ChooseProjectTemplate" Margin="8,0,0,0" />
+              <Button DockPanel.Dock="Right" Classes="quiet" Content="Choose folder…" Click="ChooseProjectTemplate" Margin="8,0,0,0" />
               <TextBox Text="{Binding ProjectTemplateFolder, Mode=OneWay}" IsReadOnly="True" />
             </DockPanel>
           </StackPanel>
@@ -759,21 +870,33 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="card" IsVisible="{Binding ShowFiles}">
+    <Border Classes="card titled" IsVisible="{Binding ShowFiles}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Tags" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="Tag files and folders in Files by right-clicking them. Each tag has a spot in Files' side list showing everything with it, from every client. Tags stay in Webignite, so Windows Explorer doesn't show them, and they follow a file renamed or moved on the same drive." />
+        <StackPanel c:Table.Columns="250>160,*>200,=100" c:Table.Key="settings-file-tags" Margin="-20,0">
+        <Border Classes="tablehead">
+          <c:TableHead>
+            <TextBlock Grid.Column="0" Text="Tag" />
+            <TextBlock Grid.Column="1" Text="Colour" />
+          </c:TableHead>
+        </Border>
         <ItemsControl ItemsSource="{Binding FileTags.FileTagRows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:FileTagRow">
-              <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
-                <TextBox Text="{Binding Name}" Width="220" LostFocus="FileTagNameLost" KeyDown="FileTagNameKeys" />
+              <!-- The name, the colours offered and any other colour from the colour picker (ringed when the tag has
+                   a colour of its own), then Remove. -->
+              <Border Classes="trow">
+              <c:TableRow>
+                <TextBox Grid.Column="0" Text="{Binding Name}" LostFocus="FileTagNameLost" KeyDown="FileTagNameKeys" />
+                <DockPanel Grid.Column="1">
+                <c:ColourButton DockPanel.Dock="Right" Code="{Binding Colour}" ShowAlpha="False" ShowText="False" MarkOwn="True" PickCommand="{Binding PickOwnColourCommand}" Margin="6,0,8,0" VerticalAlignment="Center" />
                 <ItemsControl ItemsSource="{Binding Colours}" VerticalAlignment="Center">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:FileTagColour">
-                      <Button Classes="link" Padding="4" Command="{Binding PickCommand}" ToolTip.Tip="{Binding Colour}">
+                      <Button Classes="link" Padding="2" Command="{Binding PickCommand}" ToolTip.Tip="{Binding Colour}">
                         <Border Classes="swatch" Classes.chosen="{Binding Chosen}">
                           <c:CategoryDot Colour="{Binding Colour}" Size="12" />
                         </Border>
@@ -781,12 +904,15 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button Classes="link" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Center"
+                </DockPanel>
+                <Button Grid.Column="2" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" HorizontalAlignment="Right"
                         ToolTip.Tip="Takes the tag off the list and off every file. The files themselves stay." />
-              </StackPanel>
+              </c:TableRow>
+              </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBox Text="{Binding FileTags.NewFileTag}" Width="220" PlaceholderText="e.g. Needs client OK" KeyDown="NewFileTagKeys" />
           <Button Classes="quiet" Content="Add tag" Command="{Binding FileTags.AddFileTagCommand}" />
@@ -798,7 +924,7 @@
 
     <Border Classes="card" IsVisible="{Binding ShowScreenshots}">
       <StackPanel Spacing="12">
-        <TextBlock Classes="h2" Text="Screenshots" />
+        <TextBlock Classes="h2" Text="Screenshots and screen tools" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="Press the shortcut in any program: the screen freezes, you drag over a part, click a window, or press Enter for all of it, and it opens in Mark-up to add arrows, text or blur." />
         <StackPanel>
@@ -863,7 +989,7 @@
         <StackPanel>
           <TextBlock Classes="label" Text="Screenshots without a client go to" />
           <DockPanel>
-            <Button DockPanel.Dock="Right" Classes="quiet" Content="Choose folder" Click="ChooseScreenshotFolder" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Classes="quiet" Content="Choose folder…" Click="ChooseScreenshotFolder" Margin="8,0,0,0" />
             <TextBox Text="{Binding ScreenshotFolder, Mode=OneWay}" IsReadOnly="True" />
           </DockPanel>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Margin="0,6,0,0"
@@ -889,12 +1015,14 @@
 
         <!-- Signed out: sign in, create an account, or join a workspace with an invite. -->
         <StackPanel Spacing="12" IsVisible="{Binding Account.IsSignedOut}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Classes="segment" Classes.on="{Binding Account.IsSignInForm}" Content="Sign in" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="sign-in" />
-            <Button Classes="segment" Classes.on="{Binding Account.IsNewAccountForm}" Content="New account" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="new" />
-            <Button Classes="segment" Classes.on="{Binding Account.IsJoinForm}" Content="Join with an invite" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="join" />
-            <Button Classes="segment" Classes.on="{Binding Account.IsRecoverForm}" Content="Forgot your password?" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="recover" />
-          </StackPanel>
+          <c:TabRow Classes="tabs-line">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="tab" Classes.on="{Binding Account.IsSignInForm}" Content="Sign in" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="sign-in" />
+              <Button Classes="tab" Classes.on="{Binding Account.IsNewAccountForm}" Content="New account" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="new" />
+              <Button Classes="tab" Classes.on="{Binding Account.IsJoinForm}" Content="Join with an invite" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="join" />
+              <Button Classes="tab" Classes.on="{Binding Account.IsRecoverForm}" Content="Forgot your password?" Command="{Binding Account.ShowAccountFormCommand}" CommandParameter="recover" />
+            </StackPanel>
+          </c:TabRow>
           <StackPanel IsVisible="{Binding Account.IsJoinForm}">
             <TextBlock Classes="label" Text="Invite code, from the person who invited you" />
             <TextBox Text="{Binding Account.JoinCode}" PlaceholderText="ABCD-EFGH-JKLM" />
@@ -939,7 +1067,7 @@
           <Border Classes="pending" IsVisible="{Binding Account.HasNewRecoveryKey}" Padding="14">
             <StackPanel Spacing="8">
               <TextBlock FontWeight="SemiBold" Text="Your recovery key" />
-              <SelectableTextBlock Text="{Binding Account.NewRecoveryKey}" FontSize="16" FontFamily="Consolas, Menlo, monospace" TextWrapping="Wrap" />
+              <SelectableTextBlock Text="{Binding Account.NewRecoveryKey}" FontSize="{DynamicResource Text16}" FontFamily="Consolas, Menlo, monospace" TextWrapping="Wrap" />
               <TextBlock Classes="muted" TextWrapping="Wrap"
                          Text="If you forget your password, this key and your email get you back in without losing anything synced. Nobody else has it, not even the server. Write it down or print it, and keep it away from this PC." />
               <Button Classes="quiet" Content="I've kept it safe" Command="{Binding Account.RecoveryKeyKeptCommand}" HorizontalAlignment="Left" />
@@ -1066,7 +1194,7 @@
           <StackPanel Spacing="8">
             <TextBlock TextWrapping="Wrap" Text="{Binding Account.RemoveQuestion}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="quiet" Content="Take them out" Command="{Binding Account.RemoveMemberCommand}" IsEnabled="{Binding !Account.AccountBusy}" />
+              <Button Classes="quiet" Content="Remove them" Command="{Binding Account.RemoveMemberCommand}" IsEnabled="{Binding !Account.AccountBusy}" />
               <Button Classes="quiet" Content="Keep them" Command="{Binding Account.KeepMemberCommand}" />
             </StackPanel>
           </StackPanel>
@@ -1104,6 +1232,155 @@
                    Text="For reminders, new mail, chat messages, a website going down and payments coming in. They show at the corner of the screen and wait in Windows' notification list; a click brings Webignite forward. Windows' Do not disturb holds them back." />
         <Button Classes="quiet" Content="Show me one now" Command="{Binding TryNotificationCommand}" HorizontalAlignment="Left"
                 ToolTip.Tip="Shows a reminder here and, if switched on, as a Windows notification" />
+      </StackPanel>
+    </Border>
+
+    <!-- The sweep: what needs doing, checked at the times chosen; urgent things straight away. -->
+    <Border Classes="card" IsVisible="{Binding ShowReminders}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="Sweeps" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="At the times below Webignite checks the diaries for the next two days, receipts past their 24 hours, overdue invoices and tasks, and people due a chase, and tells you in a note (and a Windows notification when it is behind). A clash or a call with no link today is told straight away. What it finds waits on Overview and My day." />
+        <CheckBox Content="Sweep at these times" IsChecked="{Binding SweepOn}" />
+        <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding SweepOn}">
+          <TextBox Text="{Binding SweepTimes}" Width="220" PlaceholderText="07:00, 12:00, 16:00" ToolTip.Tip="Times on this PC's clock, with commas between" />
+          <TextBlock Classes="muted" Text="{Binding SweepNext}" VerticalAlignment="Center" />
+        </StackPanel>
+        <CheckBox Content="Keep quiet outside my working day" IsChecked="{Binding SweepQuiet}" IsEnabled="{Binding SweepOn}"
+                  ToolTip.Tip="Your working day is set under Diaries and hours. What is found still waits on Overview." />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="quiet" Content="Sweep now" Command="{Binding SweepNowCommand}" />
+          <TextBlock Classes="muted" Text="{Binding SweepMessage}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The morning sweep: once a day it sorts the inboxes, finds mail gone quiet, checks the diaries and matches receipts. -->
+    <Border Classes="card" IsVisible="{Binding ShowReminders}">
+      <StackPanel Spacing="12" DataContext="{Binding MorningSweep}" x:DataType="vm:SettingsMorningSweepViewModel">
+        <TextBlock Classes="h2" Text="Morning sweep" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Once a day Webignite does the morning's routine for you and puts what it did at the top of My day, for you to check. If Webignite isn't open at the time, it runs when you next open it that day. It never sends anything: a chase only opens in Mail for you to send." />
+        <CheckBox Content="Run the morning sweep" IsChecked="{Binding On}" />
+        <StackPanel Spacing="12" IsEnabled="{Binding On}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="At" VerticalAlignment="Center" />
+            <TextBox Text="{Binding Time}" Width="90" PlaceholderText="08:00" ToolTip.Tip="On this PC's clock" />
+            <TextBlock Classes="muted" Text="{Binding Next}" VerticalAlignment="Center" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="On" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ItemsControl ItemsSource="{Binding Days}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MorningDayChoice">
+                  <CheckBox Content="{Binding Name}" IsChecked="{Binding IsOn}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <TextBlock Classes="label" Text="What it does" />
+          <CheckBox Content="Sort every inbox into groups, as Sort into groups does" IsChecked="{Binding SortInbox}"
+                    ToolTip.Tip="Wants time, Wants money, Needs a decision, Family and FYI. Undo takes off only what it put on." />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <CheckBox Content="List sent mail that asked something and has had no answer for" IsChecked="{Binding GoneQuiet}" />
+            <NumericUpDown Value="{Binding QuietAfterDays}" Minimum="1" Maximum="14" Increment="1" FormatString="0" Width="110" IsEnabled="{Binding GoneQuiet}" />
+            <TextBlock Text="days" VerticalAlignment="Center" />
+          </StackPanel>
+          <CheckBox Content="Check today's and tomorrow's diaries, and the next two weeks for clashes" IsChecked="{Binding DiaryCheck}" />
+          <CheckBox Content="Match receipts in mail to card spends, keeping the sure ones" IsChecked="{Binding Receipts}"
+                    ToolTip.Tip="Sure means the same amount to the penny, within 3 days and from the shop. The rest are listed for you to check." />
+          <CheckBox Content="List people I keep in touch with who haven't heard from me for a while" IsChecked="{Binding KeepInTouch}"
+                    ToolTip.Tip="Set Keep in touch every… on a person in Contacts. Mail and diary meetings with them count." />
+          <CheckBox Content="Briefs for tomorrow's meetings" IsChecked="{Binding MeetingBriefs}"
+                    ToolTip.Tip="Lists the next working day's meetings with someone in them, each with Open for its brief on Meeting briefs" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="quiet" Content="Run the morning sweep now" Command="{Binding RunNowCommand}" IsEnabled="{Binding !Running}" />
+          <Button Classes="link" Content="See it on My day" Command="{Binding OpenMyDayCommand}" />
+          <TextBlock Classes="muted" Text="{Binding Message}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The Friday reconcile: once a week it goes over the card spends, receipts, categories, budgets and money in. -->
+    <Border Classes="card" IsVisible="{Binding ShowReminders}">
+      <StackPanel Spacing="12" DataContext="{Binding FridayReconcile}" x:DataType="vm:SettingsFridayReconcileViewModel">
+        <TextBlock Classes="h2" Text="Friday reconcile" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Once a week Webignite goes over every card spend since the last reconcile and puts what it did and found on My day, for you to check. If Webignite isn't open at the time, it runs when you next open it that day or on the next working day. It never sends, pays or writes to Xero: chases and the weekly summary only open in Mail for you to send." />
+        <CheckBox Content="Run the Friday reconcile" IsChecked="{Binding On}" />
+        <StackPanel Spacing="12" IsEnabled="{Binding On}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="On" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding DayNames}" SelectedIndex="{Binding DayIndex}" MinWidth="140" />
+            <TextBlock Text="at" VerticalAlignment="Center" />
+            <TextBox Text="{Binding Time}" Width="90" PlaceholderText="15:00" ToolTip.Tip="On this PC's clock" />
+            <TextBlock Classes="muted" Text="{Binding Next}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Classes="label" Text="What it does" />
+          <CheckBox Content="Match receipts in the week's mail to card spends, keeping the sure ones" IsChecked="{Binding Receipts}"
+                    ToolTip.Tip="As the morning sweep does, over every spend since the last reconcile. Undo takes them off again." />
+          <CheckBox Content="List spends that look like the other company's, with Move" IsChecked="{Binding Companies}" />
+          <CheckBox Content="Set categories from past spends at the same shop when sure, and list the rest" IsChecked="{Binding Categories}"
+                    ToolTip.Tip="Sure means the shop's last two spends or more all had the same category, and it isn't Personal. Undo puts them back." />
+          <CheckBox Content="Get a receipt chase ready for each card holder" IsChecked="{Binding Chase}" />
+          <CheckBox Content="Say how each budget stands for the month, flagging any over or within 10%" IsChecked="{Binding Budgets}" />
+          <CheckBox Content="List overdue invoices and the payments that came in this week" IsChecked="{Binding MoneyIn}" />
+          <CheckBox Content="Get the weekly summary ready, with a section on the week's spends" IsChecked="{Binding Summary}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="quiet" Content="Run the reconcile now" Command="{Binding RunNowCommand}" IsEnabled="{Binding !Running}" />
+          <Button Classes="link" Content="See it on My day" Command="{Binding OpenMyDayCommand}" />
+          <TextBlock Classes="muted" Text="{Binding Message}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The month-end: once a month each company's pack, what is still missing and a mail to each accountant. -->
+    <Border Classes="card" IsVisible="{Binding ShowReminders}">
+      <StackPanel Spacing="12" DataContext="{Binding MonthEnd}" x:DataType="vm:SettingsMonthEndViewModel">
+        <TextBlock Classes="h2" Text="Month-end" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Once a month Webignite gets the month just ended ready for the accountant: a pack in each company's folder with every receipt, bill and card statement copied in (the originals stay where they are), a spends sheet and a one-page summary, and a list of what is still missing. If Webignite isn't open at the time, it runs when you next open it that month. It never sends, pays or writes to Xero: the chases and the accountant's mails only open in Mail for you to send." />
+        <CheckBox Content="Run the month-end" IsChecked="{Binding On}" />
+        <StackPanel Spacing="12" IsEnabled="{Binding On}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="On" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Rules}" SelectedIndex="{Binding RuleIndex}" MinWidth="190" />
+            <TextBox Text="{Binding Day}" Width="60" IsVisible="{Binding OnADay}" ToolTip.Tip="1 to 31; 31 is the last day of a shorter month" />
+            <TextBlock Text="at" VerticalAlignment="Center" />
+            <TextBox Text="{Binding Time}" Width="90" PlaceholderText="09:00" ToolTip.Tip="On this PC's clock" />
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding Next}" TextWrapping="Wrap" />
+          <TextBlock Classes="label" Text="What it does" />
+          <CheckBox Content="Make each company's pack: receipts, bills and statements, the spends sheet and a summary" IsChecked="{Binding Pack}"
+                    ToolTip.Tip="In Month-end inside the company's folder, one folder a month. Files already there are left alone." />
+          <CheckBox Content="List the receipts still missing, with a chase for each card holder" IsChecked="{Binding Missing}" />
+          <CheckBox Content="Set categories from past spends when sure, and list spends on the wrong company" IsChecked="{Binding Tidy}"
+                    ToolTip.Tip="As the Friday reconcile does, over the whole month. Undo puts the categories back." />
+          <CheckBox Content="Get a mail to each company's accountant ready, with the summary and spends sheet attached" IsChecked="{Binding Accountant}"
+                    ToolTip.Tip="With the receipts zipped when they come to 15 MB or less; otherwise the mail says where the folder is." />
+          <TextBlock Classes="label" Text="Accountants" />
+          <ItemsControl ItemsSource="{Binding Accountants}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="Set each company's accountant and folder" Command="{Binding OpenPeopleCommand}"
+                  ToolTip.Tip="Under People and companies, a company's Billing" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="quiet" Content="Run now for last month" Command="{Binding RunNowCommand}" IsEnabled="{Binding !Running}" />
+          <Button Classes="link" Content="See it on My day" Command="{Binding OpenMyDayCommand}" />
+          <TextBlock Classes="muted" Text="{Binding Message}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
       </StackPanel>
     </Border>
 
@@ -1162,12 +1439,16 @@
             <TextBlock Classes="label" Text="Quotes expire after (days)" />
             <TextBox Text="{Binding QuoteExpiryDays}" Width="120" HorizontalAlignment="Left" />
           </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="label" Text="Currency" />
+            <ComboBox ItemsSource="{Binding CurrencyChoices}" SelectedItem="{Binding CurrencyChoice}" Width="180" DisplayMemberBinding="{Binding Name, DataType=docs:CurrencyInfo}" />
+          </StackPanel>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Button Classes="quiet" Content="Save" Command="{Binding SaveDefaultsCommand}" />
           <TextBlock Classes="muted" Text="{Binding DefaultsMessage}" VerticalAlignment="Center" />
         </StackPanel>
-        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Currency is ZAR and there is no VAT, as Webignite is not VAT registered." />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="There is no VAT on documents yet: each company gets its own VAT, currency and details later." />
       </StackPanel>
     </Border>
 
@@ -1245,6 +1526,191 @@
       </StackPanel>
     </Border>
 
+    <!-- Colours: the shared colour list and everything that can be colour-coded. -->
+    <Border Classes="card" IsVisible="{Binding ShowColours}">
+      <!-- Built only while the section shows: its rows hold a colour button each. -->
+      <ContentControl Content="{Binding ShownColours}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:SettingsColoursViewModel">
+            <v:ColoursSettingsView />
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Border>
+
+    <!-- Shops: one name for the several ways a bank or receipt spells a shop. -->
+    <Border Classes="card" IsVisible="{Binding ShowShops}">
+      <v:ShopsSettingsView DataContext="{Binding Shops}" />
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowDiaries}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="Diaries and hours" />
+        <TextBlock TextWrapping="Wrap" Text="{Binding DiariesSummary}" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Your name, the people you work for (a diary each, and a family one), their time zone and yours, and your working hours in their time. The diary checks on Overview and the week's hours use them." />
+        <Button Classes="quiet" Content="Change these" Command="{Binding ChangeDiariesCommand}" HorizontalAlignment="Left" />
+      </StackPanel>
+    </Border>
+
+    <!-- ClickUp both ways: tasks assigned to you come in; a task goes there only when Send to ClickUp is clicked. -->
+    <Border Classes="card" IsVisible="{Binding ShowClickUp}">
+      <StackPanel Spacing="12" DataContext="{Binding ClickUp}" x:DataType="vm:SettingsClickUpViewModel">
+        <TextBlock Classes="h2" Text="ClickUp" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Tasks assigned to you in ClickUp come into a ClickUp project in the Planner every 15 minutes. A task goes to ClickUp only when you click Send to ClickUp on it, and ticking a ClickUp task off here offers to tick it there too. Nothing changes in ClickUp otherwise." />
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+        <StackPanel Spacing="12" IsVisible="{Binding !IsDemo}">
+          <StackPanel>
+            <TextBlock Classes="label" Text="Your API token" />
+            <TextBox Text="{Binding Token}" PasswordChar="•" PlaceholderText="pk_… from ClickUp, Settings, Apps. Kept in Windows Credential Manager" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Content="Connect ClickUp" Command="{Binding ConnectCommand}" />
+            <Button Classes="quiet" Content="Read now" Command="{Binding ReadNowCommand}" IsVisible="{Binding IsConnected}" />
+            <Button Classes="link" Content="Disconnect" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,16,*" IsVisible="{Binding IsConnected}">
+            <StackPanel>
+              <TextBlock Classes="label" Text="Workspace" />
+              <ComboBox ItemsSource="{Binding Workspaces}" SelectedItem="{Binding Workspace}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="label" Text="Tasks you send go to" />
+              <ComboBox ItemsSource="{Binding Lists}" SelectedItem="{Binding List}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Google Calendar: each diary read from one of the Google calendars, and a change clicked on Overview written back. -->
+    <Border Classes="card" IsVisible="{Binding ShowDiaries}">
+      <StackPanel Spacing="12" DataContext="{Binding Google}" x:DataType="vm:SettingsGoogleViewModel">
+        <TextBlock Classes="h2" Text="Google Calendar" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Read each diary from its Google calendar, every 15 minutes, a week back and four weeks ahead. Nothing is written to Google except a change you click under Changes that would fix them on Overview, and Undo puts it back." />
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+        <StackPanel Spacing="12" IsVisible="{Binding !IsDemo}">
+          <Grid ColumnDefinitions="*,16,*">
+            <StackPanel>
+              <TextBlock Classes="label" Text="Client ID" />
+              <TextBox Text="{Binding ClientId}" PlaceholderText="From Google Cloud console, Credentials" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="label" Text="Client secret" />
+              <TextBox Text="{Binding Secret}" PasswordChar="•" PlaceholderText="Kept in Windows Credential Manager" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Content="Connect Google" Command="{Binding ConnectCommand}" IsEnabled="{Binding !Busy}" />
+            <Button Classes="quiet" Content="Read now" Command="{Binding ReadNowCommand}" IsVisible="{Binding IsConnected}" IsEnabled="{Binding !Busy}" />
+            <Button Classes="quiet" Content="List calendars again" Command="{Binding LoadCalendarsCommand}" IsVisible="{Binding IsConnected}" />
+            <Button Classes="link" Content="Disconnect" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Diaries}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:GoogleDiaryRow">
+                <DockPanel Margin="0,0,0,6">
+                  <c:CategoryDot DockPanel.Dock="Left" Colour="{Binding Colour}" Size="10" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Width="140" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card titled" IsVisible="{Binding ShowPeople}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="People and companies" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="The people you work for and their companies. A task can be for one person and belong to one company; each shows as a dot in its own colour, and My day and projects can show just one person's or one company's tasks. In the add box, @Sam is who it's for and #Northfield its company." />
+        <StackPanel c:Table.Columns="*>180,=160,=110,=48" Margin="-20,0">
+        <Border Classes="tablehead">
+          <c:TableHead>
+            <TextBlock Grid.Column="0" Text="Person" />
+            <TextBlock Grid.Column="1" Text="Colour" />
+            <TextBlock Grid.Column="2" Text="Family" />
+          </c:TableHead>
+        </Border>
+        <ItemsControl ItemsSource="{Binding People.People}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PersonEditRow">
+              <Border Classes="trow">
+              <c:TableRow>
+                <TextBox Grid.Column="0" Text="{Binding Name}" />
+                <c:ColourButton Grid.Column="1" Code="{Binding Code}" ShowAlpha="False" PickCommand="{Binding PickColourCommand}" HorizontalAlignment="Left" />
+                <CheckBox Grid.Column="2" IsChecked="{Binding Family}" ToolTip.Tip="For family tasks: school, clubs, birthdays, the house" />
+                <Button Grid.Column="3" Classes="link" Padding="6,4" Command="{Binding RemoveCommand}" HorizontalAlignment="Right" ToolTip.Tip="Take off. Their tasks stay; Undo puts them back.">
+                  <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                </Button>
+              </c:TableRow>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </StackPanel>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="quiet" Content="Add" Command="{Binding People.AddPersonCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding People.NewPerson}" PlaceholderText="Someone you work for, e.g. Sam" />
+        </DockPanel>
+        <StackPanel c:Table.Columns="*>180,=110,=160,=48" Margin="-20,8,-20,0">
+        <Border Classes="tablehead">
+          <c:TableHead>
+            <TextBlock Grid.Column="0" Text="Company" />
+            <TextBlock Grid.Column="2" Text="Colour" />
+          </c:TableHead>
+        </Border>
+        <ItemsControl ItemsSource="{Binding People.Companies}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CompanyEditRow">
+              <Border Classes="trow">
+              <StackPanel>
+              <c:TableRow>
+                <TextBox Grid.Column="0" Text="{Binding Name}" />
+                <Button Grid.Column="1" Classes="quiet" Content="Billing" Command="{Binding ToggleBillingCommand}" Classes.on="{Binding ShowsBilling}" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" ToolTip.Tip="Its Xero organisation, currency, VAT, numbering, mailbox, accountant and folder" />
+                <c:ColourButton Grid.Column="2" Code="{Binding Code}" ShowAlpha="False" PickCommand="{Binding PickColourCommand}" HorizontalAlignment="Left" />
+                <Button Grid.Column="3" Classes="link" Padding="6,4" Command="{Binding RemoveCommand}" HorizontalAlignment="Right" ToolTip.Tip="Take off. Its tasks stay; Undo puts it back.">
+                  <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                </Button>
+              </c:TableRow>
+              <ContentControl Content="{Binding Billing}" Margin="20,0,20,12" />
+              </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </StackPanel>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="quiet" Content="Add" Command="{Binding People.AddCompanyCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding People.NewCompany}" PlaceholderText="A company, e.g. Northfield Homes Ltd" />
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowDemo}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="Demo data" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Demo.State}" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Webignite closes and opens again to switch. Anything you have open is saved first." />
+        <Button Classes="quiet" Content="{Binding Demo.SwitchText}" Command="{Binding Demo.SwitchCommand}" HorizontalAlignment="Left" />
+        <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
+        <TextBlock FontWeight="SemiBold" Text="Showcase tour" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="About three minutes on the demo, with captions, to screen-record: the morning, mail, diaries, travel, bookkeeping, family and ClickUp. Space pauses, the arrows go on and back, Esc stops. It only shows; nothing is sent. Webignite.exe --tour starts it after a 3, 2, 1." />
+        <CheckBox Content="Show the keys in a corner during the tour" IsChecked="{Binding Demo.TourShowsKeys}" />
+        <Button Classes="quiet" Content="Play the showcase tour" Command="{Binding Demo.PlayTourCommand}" HorizontalAlignment="Left" />
+        <TextBlock Classes="problem" TextWrapping="Wrap" Text="{Binding Demo.TourMessage}"
+                   IsVisible="{Binding Demo.TourMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
     <Border Classes="card" IsVisible="{Binding ShowHelp}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="If something goes wrong" />
@@ -1256,4 +1722,60 @@
       </StackPanel>
     </Grid>
   </StackPanel>
+  <UserControl.DataTemplates>
+    <!-- How one company bills, under its row when Billing is open. -->
+    <DataTemplate DataType="vm:CompanyBillingEdit">
+      <Border Classes="inset" Padding="14,12" CornerRadius="8" Background="{DynamicResource Surface2}">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto">
+            <StackPanel Grid.Row="0" Grid.Column="0">
+              <TextBlock Classes="label" Text="Xero organisation" />
+              <ComboBox ItemsSource="{Binding Organisations}" SelectedItem="{Binding Organisation}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="2">
+              <TextBlock Classes="label" Text="Currency" />
+              <ComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding Currency}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="0">
+              <TextBlock Classes="label" Text="Quote numbers start with" />
+              <TextBox Text="{Binding QuotePrefix}" PlaceholderText="QU-" MaxLength="20" />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="2">
+              <TextBlock Classes="label" Text="Invoice numbers start with" />
+              <TextBox Text="{Binding InvoicePrefix}" PlaceholderText="INV-" MaxLength="20" />
+            </StackPanel>
+            <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3">
+              <TextBlock Classes="label" Text="Sent from" />
+              <ComboBox ItemsSource="{Binding Mailboxes}" SelectedItem="{Binding Mailbox}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+            <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="12">
+              <CheckBox IsChecked="{Binding VatRegistered}" Content="VAT registered" VerticalAlignment="Center" />
+              <TextBox Text="{Binding VatRateText}" Width="70" IsEnabled="{Binding VatRegistered}" ToolTip.Tip="The VAT rate in percent" />
+              <TextBlock Text="%" VerticalAlignment="Center" />
+              <TextBox Text="{Binding VatNumber}" Width="170" PlaceholderText="VAT number" IsEnabled="{Binding VatRegistered}" />
+              <TextBox Text="{Binding XeroTaxType}" Width="110" IsEnabled="{Binding VatRegistered}"
+                       ToolTip.Tip="Xero's tax rate for its sales. OUTPUT2 is the UK's 20% on income." />
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,8,Auto">
+            <StackPanel Grid.Row="0" Grid.Column="0">
+              <TextBlock Classes="label" Text="Accountant" />
+              <TextBox Text="{Binding AccountantName}" PlaceholderText="Their name" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="2">
+              <TextBlock Classes="label" Text="Accountant's email" />
+              <TextBox Text="{Binding AccountantEmail}" PlaceholderText="For the month-end pack" />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3">
+              <TextBlock Classes="label" Text="Its folder" />
+              <TextBox Text="{Binding Folder}" PlaceholderText="{Binding FolderHint}" ToolTip.Tip="The month-end packs go in Month-end inside it" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                     Text="Its quotes and invoices use these. A company with its own number start counts from 0001; its branding is set under How quote and invoice mails look." />
+          <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
 </UserControl>

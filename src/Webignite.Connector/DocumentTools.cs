@@ -26,7 +26,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
         Json(documents.List(kind, customer, limit));
 
     [McpServerTool(Name = "list_price_list", Title = "Eddie's price list", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's standard packages and items, each with its usual lines (description, quantity, unit price in Rand). "
+    [Description("Eddie's standard packages and items, each with its usual lines (description, quantity, unit price in the app's currency). "
         + "Use these lines and prices when preparing a quote for one of these packages, unless Eddie says otherwise.")]
     public string ListPriceList() =>
         Json(documents.Prices().Select(p => new
@@ -38,7 +38,8 @@ public sealed class DocumentTools(AssistantDocuments documents)
 
     [McpServerTool(Name = "prepare_document", Title = "Prepare a quote or invoice", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Prepares a quote or invoice for Eddie to check under To approve in Webignite. It does not go to Xero and is not "
-        + "sent to the customer; Eddie approves it in the app. Amounts are in Rand with no VAT (Webignite is not VAT registered). "
+        + "sent to the customer; Eddie approves it in the app. Amounts are before VAT, in the company's currency (usually GBP); "
+        + "a VAT registered company's VAT is added by the app. When more than one company is set up, say which it is from. "
         + "The date and due or expiry date are set from Eddie's settings. Call it once per document; calling again makes another. "
         + "To adjust one already prepared, use change_document, never a second prepare_document.")]
     public string PrepareDocument(
@@ -50,14 +51,15 @@ public sealed class DocumentTools(AssistantDocuments documents)
         [Description("The project it's for, e.g. the end client's site on white-label work. Printed on the document.")] string? project = null,
         [Description("Notes for the client printed on the document.")] string? notes = null,
         [Description("A discount on the whole document as a percentage, e.g. 10. Shown as a discount line before the total. Leave out for none.")] decimal? discount_percent = null,
-        [Description("A discount on the whole document in Rand, e.g. 1000, instead of a percentage. Leave out for none.")] decimal? discount_amount = null,
+        [Description("A discount on the whole document in the app's currency, e.g. 1000, instead of a percentage. Leave out for none.")] decimal? discount_amount = null,
+        [Description("The company it is from, by name, e.g. Mercer Studio Ltd. Needed when more than one company is set up.")] string? company = null,
         McpServer? server = null)
     {
         try
         {
             return Json(documents.Draft(kind, customer,
                 lines.Select(l => new AssistantDocuments.DraftLine(l.Description, l.Quantity, l.UnitPrice, l.Item)).ToList(),
-                Source(server), customer_email, reference, notes, discount_percent, discount_amount, project));
+                Source(server), customer_email, reference, notes, discount_percent, discount_amount, project, company));
         }
         catch (ArgumentException e)
         {
@@ -80,7 +82,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
         [Description("The project it's for. Leave out to keep it; an empty string clears it.")] string? project = null,
         [Description("The new notes for the client. Leave out to keep them; an empty string clears them.")] string? notes = null,
         [Description("A discount on the whole document as a percentage, e.g. 10; 0 takes the discount off. Leave out to keep it as it is.")] decimal? discount_percent = null,
-        [Description("A discount on the whole document in Rand, instead of a percentage; 0 takes the discount off. Leave out to keep it as it is.")] decimal? discount_amount = null,
+        [Description("A discount on the whole document in the app's currency, instead of a percentage; 0 takes the discount off. Leave out to keep it as it is.")] decimal? discount_amount = null,
         McpServer? server = null)
     {
         try
@@ -121,7 +123,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
     public sealed record DraftLineInput(
         [property: Description("What's included, e.g. WordPress installation, theme setup and essential settings. Don't repeat the item name here.")] string Description,
         [property: Description("How many, e.g. 1 or 3.5 hours. Leave out for a text-only line.")] decimal? Quantity = null,
-        [property: Description("Price per unit in Rand, without VAT. Leave out for a text-only line.")] decimal? UnitPrice = null,
+        [property: Description("Price per unit in the app's currency, without VAT. Leave out for a text-only line.")] decimal? UnitPrice = null,
         [property: Description("The short item name shown in Xero's Item column, e.g. WordPress setup or Content population. Up to 30 letters reads best.")] string? Item = null);
 
     private static DocumentSource Source(McpServer? server)

@@ -6,75 +6,168 @@
                  x:Class="Webignite.Desktop.Views.CalendarView"
                  x:DataType="vm:CalendarViewModel"
                  x:Name="Root">
-  <!-- The month fills the window both ways: on a big screen each day grows and shows more of what is on it. -->
-  <Grid x:Name="Layout" ColumnDefinitions="*,20,300" RowDefinitions="Auto,*" Margin="36,30,36,24">
-    <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,18">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-        <Button Classes="viewtab" Classes.on="{Binding IsMonth}" Content="Month" Command="{Binding ShowMonthCommand}" ToolTip.Tip="The whole month" />
-        <Button Classes="viewtab" Classes.on="{Binding IsWeek}" Content="Week" Command="{Binding ShowWeekCommand}" Margin="0,0,10,0"
-                ToolTip.Tip="One week, with the tasks that have no day yet" />
-        <Button Classes="quiet" Content="{Binding TodayLabel}" Command="{Binding GoToTodayCommand}" />
-        <Button Classes="quiet" Content="‹" Command="{Binding PreviousMonthCommand}" ToolTip.Tip="Back" />
-        <Button Classes="quiet" Content="›" Command="{Binding NextMonthCommand}" ToolTip.Tip="Forward" />
-      </StackPanel>
-      <TextBlock Classes="h1" Text="{Binding Title}" />
-    </DockPanel>
+  <v:FullBleedView.Styles>
+    <!-- The two weeks: a busy day's bar in the flag colour, an overloaded one in the problem colour; weekends a faint shade, today warm. -->
+    <Style Selector="ProgressBar.busy"><Setter Property="Foreground" Value="{DynamicResource Important}" /></Style>
+    <Style Selector="ProgressBar.overloaded"><Setter Property="Foreground" Value="{DynamicResource Attention}" /></Style>
+    <Style Selector="Border.weekend"><Setter Property="Background" Value="{DynamicResource CalendarHead}" /></Style>
+    <Style Selector="Border.today"><Setter Property="Background" Value="{DynamicResource CalendarToday}" /></Style>
+  </v:FullBleedView.Styles>
+  <!-- The whole calendar is one card, as ActiveCollab's: a header row inside it (the view picker, the stepper with Today,
+       the month big on the right), then the month, the week, the two weeks or the diary. The month fills the window
+       both ways: on a big screen each day grows and shows more of what is on it. -->
+  <Grid x:Name="Layout" ColumnDefinitions="*,20,300" RowDefinitions="Auto,*" Margin="36,20,36,24">
+    <TextBlock Grid.ColumnSpan="3" Classes="pagetitle" Text="Calendar" Margin="1,0,0,14" />
+    <!-- Find a time and the meeting briefs, a click away from the diaries they work from. -->
+    <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Top">
+      <Button Classes="quiet" Content="Meeting briefs" Command="{Binding OpenBriefsCommand}" ToolTip.Tip="A brief for each of the next working day's meetings" />
+      <Button Classes="quiet" Content="Find a time" Command="{Binding FindTimeCommand}" ToolTip.Tip="Times free in the diaries of the people you work for, to offer by mail" />
+    </StackPanel>
 
-    <!-- Month grid, with a handle under it to make it shorter or taller -->
-    <!-- The week, in place of the month and the day panel -->
-    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="3" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsWeek}">
-      <ContentControl Content="{Binding Week}" />
-    </ScrollViewer>
+    <!-- The card, with a handle under it to make the month shorter or taller -->
+    <Grid x:Name="MonthArea" Grid.Row="1" Grid.Column="0" RowDefinitions="*,14">
+    <Border Classes="card calcard" Padding="0">
+      <Grid RowDefinitions="Auto,*">
+        <!-- The diary, in place of the month: it has its own stepper and title in the header row, and turns its pages itself. -->
+        <ContentControl Grid.RowSpan="2" Content="{Binding Diary}" IsVisible="{Binding IsDiary}" />
 
-    <Grid x:Name="MonthArea" Grid.Row="1" Grid.Column="0" RowDefinitions="*,14" IsVisible="{Binding IsMonth}">
-    <Border Classes="card" Padding="0" ClipToBounds="True">
-      <DockPanel>
-        <ItemsControl DockPanel.Dock="Top" ItemsSource="{x:Static vm:CalendarViewModel.WeekdayNames}" Background="{DynamicResource TableHead}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock Classes="label" Text="{Binding}" Margin="8,9" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <!-- Scrolls only when the window is too short for a readable month; otherwise the weeks share the height. -->
-        <ScrollViewer x:Name="MonthScroller" HorizontalScrollBarVisibility="Disabled">
-          <ItemsControl x:Name="DayGrid" ItemsSource="{Binding Days}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:DayCellViewModel">
-                <Button Classes="day" Classes.other="{Binding IsOtherMonth}" Classes.selected="{Binding IsSelected}" MinHeight="84"
-                        Command="{Binding #Root.((vm:CalendarViewModel)DataContext).SelectDayCommand}" CommandParameter="{Binding}">
-                  <StackPanel Spacing="3">
-                    <Panel HorizontalAlignment="Left">
-                      <Border Classes="todaydot" IsVisible="{Binding IsToday}" />
-                      <TextBlock Classes="daynum" Classes.today="{Binding IsToday}" Text="{Binding DayNumber}" FontSize="{DynamicResource Text12}" FontWeight="SemiBold"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,3" />
-                    </Panel>
-                    <ItemsControl ItemsSource="{Binding Items}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:AgendaItemViewModel">
-                          <c:AgendaChip Padding="4,1" Margin="0,0,0,2">
-                            <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text11}" TextTrimming="CharacterEllipsis" />
-                          </c:AgendaChip>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding More}" IsVisible="{Binding HasMore}" />
-                  </StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+        <Border Classes="calbar">
+          <Grid ColumnDefinitions="*,Auto,*">
+            <Button Classes="calpick" ToolTip.Tip="Month, Week, Two weeks or Diary">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding ViewName}" VerticalAlignment="Center" />
+                <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="10" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                  <MenuItem Header="Month" ToggleType="Radio" IsChecked="{Binding IsMonth, Mode=OneWay}" Command="{Binding ShowMonthCommand}" ToolTip.Tip="The whole month" />
+                  <MenuItem Header="Week" ToggleType="Radio" IsChecked="{Binding IsWeek, Mode=OneWay}" Command="{Binding ShowWeekCommand}"
+                            ToolTip.Tip="One week, with the tasks that have no day yet" />
+                  <MenuItem Header="Two weeks" ToggleType="Radio" IsChecked="{Binding IsFortnight, Mode=OneWay}" Command="{Binding ShowFortnightCommand}"
+                            ToolTip.Tip="The next 14 days on one line each: meetings, tasks due, clashes and busy days" />
+                  <MenuItem Header="Diary" ToggleType="Radio" IsChecked="{Binding IsDiary, Mode=OneWay}" Command="{Binding ShowDiaryViewCommand}"
+                            ToolTip.Tip="Two days as a book, with their hours, tasks and notes" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowsStepper}">
+              <Border Classes="calstep">
+                <StackPanel Orientation="Horizontal">
+                  <Button Classes="calarrow" Command="{Binding PreviousMonthCommand}" ToolTip.Tip="Back">
+                    <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="11" />
+                  </Button>
+                  <Border Classes="calstepline" />
+                  <TextBlock Classes="calsteplabel" Text="{Binding Title}" />
+                  <Border Classes="calstepline" />
+                  <Button Classes="calarrow" Command="{Binding NextMonthCommand}" ToolTip.Tip="Forward">
+                    <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="11" />
+                  </Button>
+                </StackPanel>
+              </Border>
+              <Button Classes="caltoday" Content="{Binding TodayLabel}" Command="{Binding GoToTodayCommand}" />
+            </StackPanel>
+            <TextBlock Grid.Column="2" Classes="caltitle" Text="{Binding BigTitle}" IsVisible="{Binding ShowsOwnHeader}" Margin="16,0,0,0" />
+          </Grid>
+        </Border>
+
+        <!-- The month: the weekday band, then the weeks. -->
+        <DockPanel Grid.Row="1" IsVisible="{Binding IsMonth}">
+          <Border DockPanel.Dock="Top" Classes="calhead">
+            <ItemsControl x:Name="WeekdayBand" ItemsSource="{Binding WeekdayHeads}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WeekdayHead">
+                  <Panel>
+                    <TextBlock Classes="calweekday full" Text="{Binding Full}" />
+                    <TextBlock Classes="calweekday short" Text="{Binding Short}" />
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <!-- Scrolls only when the window is too short for a readable month; otherwise the weeks share the height.
+               The grid reaches a pixel past the card's edge on the right, so the last day's line doesn't double the card's. -->
+          <ScrollViewer x:Name="MonthScroller" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="DayGrid" ItemsSource="{Binding Days}" Margin="0,0,-1,-1">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DayCellViewModel">
+                  <Button Classes="day" Classes.other="{Binding IsOtherMonth}" Classes.selected="{Binding IsSelected}" Classes.today="{Binding IsToday}"
+                          MinHeight="84" DragDrop.AllowDrop="True"
+                          Command="{Binding #Root.((vm:CalendarViewModel)DataContext).SelectDayCommand}" CommandParameter="{Binding}">
+                    <StackPanel Spacing="3">
+                      <TextBlock Classes="daynum" Classes.other="{Binding IsOtherMonth}" Classes.today="{Binding IsToday}" Text="{Binding DayLabel}" Margin="0,0,0,2" />
+                      <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:AgendaItemViewModel">
+                            <c:AgendaChip Padding="4,1" Margin="0,0,0,2" PointerPressed="ChipPressed">
+                              <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text11}" TextTrimming="CharacterEllipsis" />
+                            </c:AgendaChip>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding More}" IsVisible="{Binding HasMore}" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+
+        <!-- The week, in place of the month and the day panel -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsWeek}">
+          <ContentControl Content="{Binding Week}" />
         </ScrollViewer>
-      </DockPanel>
+
+        <!-- The two weeks ahead: a line a day, how full it is as a bar, and anything that clashes. -->
+        <DockPanel x:Name="FortnightList" Grid.Row="1" IsVisible="{Binding IsFortnight}">
+          <Border DockPanel.Dock="Top" Classes="calhead" Padding="20,0">
+            <Grid ColumnDefinitions="110,110,170,*">
+              <TextBlock Classes="calweekday" Text="DAY" HorizontalAlignment="Left" Margin="0,10" />
+              <TextBlock Grid.Column="1" Classes="calweekday" Text="DATE" HorizontalAlignment="Left" Margin="0,10" />
+              <TextBlock Grid.Column="2" Classes="calweekday" Text="MEETINGS" HorizontalAlignment="Left" Margin="0,10" />
+              <TextBlock Grid.Column="3" Classes="calweekday" Text="WHAT IS ON" HorizontalAlignment="Left" Margin="0,10" />
+            </Grid>
+          </Border>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding FortnightDays}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FortnightRow">
+                    <Border BorderBrush="{DynamicResource CalendarLine}" BorderThickness="0,0,0,1" Classes.weekend="{Binding IsWeekend}" Classes.today="{Binding IsToday}">
+                      <Panel>
+                        <Border Classes="todayline" IsVisible="{Binding IsToday}" />
+                        <Grid ColumnDefinitions="110,110,170,*,Auto" Margin="20,12">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Date}" VerticalAlignment="Center" />
+                          <ProgressBar Grid.Column="2" Value="{Binding Booked}" Minimum="0" Maximum="100" Height="8" MinHeight="8" MinWidth="0" Width="140" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                       Classes.busy="{Binding IsBusy}" Classes.overloaded="{Binding IsOverloaded}" ToolTip.Tip="How much of your working hours meetings take" />
+                          <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Summary}" />
+                            <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Clashes}" IsVisible="{Binding HasClashes}" TextWrapping="Wrap" />
+                          </StackPanel>
+                          <Border Grid.Column="4" Classes="pill" Classes.strong="{Binding IsOverloaded}" IsVisible="{Binding HasLoad}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding LoadText}" FontSize="{DynamicResource Text11}" />
+                          </Border>
+                        </Grid>
+                      </Panel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding FortnightPeaks}" Margin="20,14" TextWrapping="Wrap" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Grid>
     </Border>
     <Border Grid.Row="1" Classes="sizegrip" PointerPressed="GripPressed" PointerMoved="GripMoved" PointerReleased="GripReleased" DoubleTapped="GripReset"
-            ToolTip.Tip="Drag to make the month shorter or taller. Double-click to fill the window again.">
+            IsVisible="{Binding IsMonth}" ToolTip.Tip="Drag to make the month shorter or taller. Double-click to fill the window again.">
       <Border Classes="sizegripline" />
     </Border>
     </Grid>
@@ -86,7 +179,7 @@
     <!-- Selected day -->
     <ScrollViewer x:Name="DaySide" Grid.Row="1" Grid.Column="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsMonth}">
       <StackPanel Spacing="14">
-        <Border Classes="card">
+        <Border Classes="card calcard">
           <StackPanel Spacing="10">
             <TextBlock Classes="h2" Text="{Binding SelectedTitle}" />
             <TextBlock Classes="muted" Text="Nothing on this day." IsVisible="{Binding SelectedIsEmpty}" />
@@ -95,7 +188,7 @@
                 <DataTemplate x:DataType="vm:AgendaItemViewModel">
                   <c:AgendaChip Padding="8,6" Margin="0,0,0,6">
                     <DockPanel>
-                      <Button DockPanel.Dock="Right" Classes="link" ToolTip.Tip="Delete event"
+                      <Button DockPanel.Dock="Right" Classes="link" ToolTip.Tip="Take it off, with Undo"
                               IsVisible="{Binding CanDelete}" Command="{Binding Delete}" Padding="4,0">
                         <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
                       </Button>
@@ -104,7 +197,7 @@
                       <StackPanel>
                         <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                         <TextBlock Classes="muted" FontSize="{DynamicResource Text11}">
-                          <Run Text="{Binding Time}" /><Run Text="  " /><Run Text="{Binding KindLabel}" />
+                          <Run Text="{Binding TimeAndAbroad}" /><Run Text="  " /><Run Text="{Binding KindLabel}" />
                         </TextBlock>
                       </StackPanel>
                     </DockPanel>
@@ -117,7 +210,7 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card">
+        <Border Classes="card calcard" c:FormKeys.Enter="{Binding AddEventCommand}">
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Text="Add an event" />
             <TextBox Text="{Binding NewTitle}" PlaceholderText="What it is" />

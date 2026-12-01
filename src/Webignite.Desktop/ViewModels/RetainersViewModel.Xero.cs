@@ -78,7 +78,7 @@ public sealed partial class RepeatingRowViewModel(XeroRepeatingInvoice source, s
     public string Client => source.ContactName;
     public string Title => source.Reference ?? source.Lines.FirstOrDefault(l => l.IsPriced)?.Description.Split('\n')[0] ?? "";
     public string Schedule => XeroRepeating.Schedule(source);
-    public string Amount => Money.Rand(source.Total);
+    public string Amount => Money.Show(source.Total);
     public bool CanMake => whyNot is null;
     public string WhyNot => whyNot ?? "";
 

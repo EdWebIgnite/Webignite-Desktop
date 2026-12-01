@@ -135,13 +135,15 @@ public sealed class RepeatingTaskTests
         var (page, project, task, notes) = Open(app);
         app.Services.Projects.ChangeTask(task.Id, t => t with { Repeat = TaskRepeat.None });
         page.Refresh();
+        notes.Clear();
 
         page.Rows.OfType<TaskRow>().Single(r => r.Task.Id == task.Id).Done = true;
 
         var only = Assert.Single(Copies(app, project));
         Assert.True(only.Done);
         Assert.Null(only.BackOn);
-        Assert.Empty(notes);
+        // Nothing about coming back; only the offer to undo the tick, as after any change.
+        Assert.StartsWith("Ticked off ", Assert.Single(notes).What, StringComparison.Ordinal);
         page.Dispose();
     });
 }

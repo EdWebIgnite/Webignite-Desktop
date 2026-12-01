@@ -22,7 +22,7 @@ public static class InvoicePayments
     public static string? Check(StoredDocument s, decimal? amount, DateOnly? date, string? accountId, DateOnly today) =>
         amount is null ? "Type the amount paid, like 500 or 1 250.50."
         : amount <= 0 ? "Type an amount above R 0."
-        : amount > Due(s) ? $"That's more than the {Money.Rand(Due(s))} still owed."
+        : amount > Due(s) ? $"That's more than the {Money.Show(Due(s))} still owed."
         : date is null ? "Pick the day it was paid."
         : date > today ? "The day it was paid can't be in the future."
         : string.IsNullOrEmpty(accountId) ? "Pick the bank account it was paid into."

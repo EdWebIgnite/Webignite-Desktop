@@ -31,6 +31,51 @@ public partial class MarkupView : UserControl
 
     private MarkupViewModel? Markup => DataContext as MarkupViewModel;
 
+    // The colour picker for any colour, made each time it opens: drag on it to try a colour, let go to keep it; a
+    // code typed in; Pastel for the soft versions; and the recent colours to pick again.
+    private void OpenPicker(object? sender, RoutedEventArgs e)
+    {
+        if (Markup is not { } markup || sender is not Control button)
+            return;
+        var picker = PenPicker(markup);
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight, Content = picker };
+        flyout.Closed += (_, _) =>
+        {
+            flyout.Content = null;
+            if (pickerOpen == flyout)
+                pickerOpen = null;
+        };
+        pickerOpen = flyout;
+        flyout.ShowAt(button);
+    }
+
+    /// <summary>The colour picker for the pen, as it opens. Public for the screenshot tool, which can't draw pop-ups.</summary>
+    public static Controls.SimpleColourPicker PenPicker(MarkupViewModel markup)
+    {
+        static IReadOnlyList<Avalonia.Media.Color> Recent(MarkupViewModel markup) => [.. markup.Recent.Select(r => Controls.MarkupCanvas.ColourOf(r.Colour))];
+        var picker = new Controls.SimpleColourPicker
+        {
+            ShowAlpha = false, ShowPastel = true, Pastel = markup.Pastel, Colour = Controls.MarkupCanvas.ColourOf(markup.Pen), Recent = Recent(markup),
+        };
+        picker.Picked += (colour, keep) =>
+        {
+            markup.UsePen(new Webignite.Core.Tools.Rgb(colour.R, colour.G, colour.B), keep);
+            if (keep)
+                picker.Recent = Recent(markup);
+        };
+        picker.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == Controls.SimpleColourPicker.PastelProperty)
+                markup.Pastel = picker.Pastel;
+        };
+        return picker;
+    }
+
+    private Flyout? pickerOpen;
+
+    /// <summary>Closes the colour picker if it is open: for the screenshot tool.</summary>
+    public void ClosePicker() => pickerOpen?.Hide();
+
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);

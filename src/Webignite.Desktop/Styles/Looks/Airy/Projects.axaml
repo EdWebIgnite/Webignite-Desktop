@@ -4,16 +4,15 @@
   <Style Selector="Window.look-airy Border.taskrow">
     <Setter Property="MinHeight" Value="46" />
   </Style>
+  <!-- The list's heading as Airy's tables: a paler band, as tall as Airy's heading always was. -->
   <Style Selector="Window.look-airy Border.listhead">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="16,10,8,10" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
   <Style Selector="Window.look-airy Border.listsection">
     <Setter Property="Margin" Value="0,26,0,0" />
     <Setter Property="Padding" Value="0,0,0,6" />
-  </Style>
-  <Style Selector="Window.look-airy Border.cellline">
-    <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="Window.look-airy Button.listtool">
     <Setter Property="Padding" Value="12,8" />
@@ -30,6 +29,6 @@
     <Setter Property="CornerRadius" Value="14" />
   </Style>
   <Style Selector="Window.look-airy Border.boardcard">
-    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="CornerRadius" Value="10" />
   </Style>
 </Styles>

@@ -5,7 +5,7 @@ namespace Webignite.Core.Files;
 /// <summary>A tag you make for files and folders, such as "Final" in blue, as in Apple's Finder.</summary>
 /// <param name="Id">Stays the same when the tag is renamed or recoloured, so tagged files keep it.</param>
 /// <param name="Name">What you see.</param>
-/// <param name="Colour">One of the Mail category colours (<see cref="MailCategories.Colours"/>).</param>
+/// <param name="Colour">One of the Mail category colours (<see cref="MailCategories.Colours"/>), or a colour of the person's own as #RRGGBB.</param>
 public sealed record FileTag(string Id, string Name, string Colour);
 
 /// <summary>
@@ -62,7 +62,7 @@ public static class FileTags
         for (var n = 2; existing.Any(t => t.Id == id); n++)
             id = $"{stem}-{n}";
         var used = existing.Select(t => t.Colour).ToHashSet();
-        var pick = colour is not null && MailCategories.Colours.Contains(colour) ? colour
+        var pick = MailCategories.Usable(colour) is { } usable ? usable
             : MailCategories.SuggestedOrder.FirstOrDefault(c => !used.Contains(c)) ?? MailCategories.SuggestedOrder[existing.Count % MailCategories.SuggestedOrder.Count];
         return [.. existing, new FileTag(id, trimmed, pick)];
     }
@@ -72,7 +72,7 @@ public static class FileTags
     {
         if (Check(existing, name, id) is { } problem)
             throw new ArgumentException(problem, nameof(name));
-        return [.. existing.Select(t => t.Id == id ? t with { Name = name.Trim(), Colour = MailCategories.Colours.Contains(colour) ? colour : t.Colour } : t)];
+        return [.. existing.Select(t => t.Id == id ? t with { Name = name.Trim(), Colour = MailCategories.Usable(colour) ?? t.Colour } : t)];
     }
 
     public static IReadOnlyList<FileTag> Remove(IReadOnlyList<FileTag> existing, string id) => [.. existing.Where(t => t.Id != id)];

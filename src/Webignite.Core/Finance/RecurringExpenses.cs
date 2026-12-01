@@ -57,7 +57,7 @@ public static class RecurringExpenses
     {
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(recurring.Name))
-            problems.Add("Give it a name, like xneelo server or Adobe.");
+            problems.Add("Give it a name, like Microsoft 365 or Adobe.");
         if (recurring.Amount <= 0)
             problems.Add("Type an amount more than R 0.");
         if (recurring.DayOfMonth is < 1 or > 31)

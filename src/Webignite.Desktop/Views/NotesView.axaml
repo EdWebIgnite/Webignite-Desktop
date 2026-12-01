@@ -115,7 +115,7 @@
 
     <!-- The open note -->
     <Panel c:PanelGrid.Pane="note" c:PanelGrid.DefaultWidth="560">
-      <c:EmptyState IsVisible="{Binding NoOpen}" Icon="{StaticResource Icon.Notes}" Title="No note open"
+      <c:EmptyState IsVisible="{Binding NoOpen}" Icon="{StaticResource Icon.Notes}" Title="No note open" Margin="36,30" VerticalAlignment="Top"
                     Text="Pick a note on the left, or start a new one." ActionText="New note" Command="{Binding NewNoteCommand}" />
       <DockPanel IsVisible="{Binding HasOpen}" Margin="24,14,24,10">
         <!-- Where it is, who it's about, pin, delete -->

@@ -24,6 +24,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     public MailSnoozePart SnoozePart { get; }
     public MailEditorsPart EditorsPart { get; }
     public MailRulesPart RulesPart { get; }
+    public MailTaskPart TaskPart { get; }
+    public MailFocusPart FocusPart { get; }
+    public MailSummaryPart SummaryPart { get; }
     private IReadOnlyList<MailAccount> accounts = [];
     private IReadOnlyList<MailCategory> categories = [];
     private bool syncing;
@@ -36,6 +39,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         SnoozePart = new(services, this);
         EditorsPart = new(services, this);
         RulesPart = new(services, this);
+        TaskPart = new(services, this);
+        FocusPart = new(services, this);
+        SummaryPart = new(services, this);
         Setup = new MailSetupViewModel(services, OnSetupDone);
         Panels = new PanelsViewModel(services.Settings, "mail",
             [("folders", "Folders"), ("messages", "Messages"), ("reader", "Reading pane")]);
@@ -71,11 +77,25 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     public partial MailReaderViewModel? Reader { get; set; }
 
     // A reader replaced by another lets go of any attachment preview it was showing.
-    partial void OnReaderChanged(MailReaderViewModel? oldValue, MailReaderViewModel? newValue) => oldValue?.ClosePreview();
+    partial void OnReaderChanged(MailReaderViewModel? oldValue, MailReaderViewModel? newValue)
+    {
+        oldValue?.ClosePreview();
+        // Another mail opened: the line about the task just made and a summary of the last conversation go.
+        if (newValue is not null && oldValue is not null && Key(newValue.Summary) != Key(oldValue.Summary))
+        {
+            if (!FocusPart.IsOn)
+                TaskPart.Close();
+            SummaryPart.Close();
+        }
+        FocusPart.ReaderChanged();
+    }
+
+    private bool letGo; // an Undo after the page was let go changes the mail but not this page
 
     /// <summary>The page is let go: a preview's pictures, a search still running and the send countdown go with it.</summary>
     public void Dispose()
     {
+        letGo = true;
         searching?.Cancel();
         searching?.Dispose();
         searching = null;
@@ -129,6 +149,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             services.HideComposer?.Invoke(oldValue);
         ComposerOut = newValue is not null && services.ShowComposer?.Invoke(newValue) == true;
         OnPropertyChanged(nameof(ShowComposerHere));
+        FocusPart.ComposerChanged();
     }
 
     public bool ShowReader => Reader is not null && !ShowComposerHere && SelectedCount <= 1;
@@ -146,12 +167,21 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     [ObservableProperty] public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowMail))]
+    [NotifyPropertyChangedFor(nameof(ShowMail), nameof(ShowPanes))]
     public partial bool ShowSetup { get; set; }
 
     public bool ShowMail => !ShowSetup && !RulesPart.ShowRules;
 
-    internal void RulesShownChanged() => OnPropertyChanged(nameof(ShowMail));
+    /// <summary>The three panes show, unless Focus fills the page.</summary>
+    public bool ShowPanes => ShowMail && FocusPart.Showing is null;
+
+    internal void FocusChanged() => OnPropertyChanged(nameof(ShowPanes));
+
+    internal void RulesShownChanged()
+    {
+        OnPropertyChanged(nameof(ShowMail));
+        OnPropertyChanged(nameof(ShowPanes));
+    }
     public bool HasReader => Reader is not null;
     public bool NoMessages => Messages.Count == 0;
     public bool HasCategories => Categories.Count > 0;
@@ -416,7 +446,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         bins = null;
         IEnumerable<MailSummary> list;
         var ids = accounts.Select(a => a.Id).ToList();
-        if (Search.Trim().Length > 0)
+        if (Filter == MailFilter.Waiting)
+            list = MailWaiting.Find(services, DateTimeOffset.Now).Select(u => u.Mail); // sent mail from every mailbox, whatever folder is open
+        else if (Search.Trim().Length > 0)
             list = searched ?? services.Store.SearchMail(ids, Search.Trim());
         else if (CurrentCategory is { } category)
             list = services.Store.FindMail(ids, s => MailCategories.Has(s, category.Keyword) && !InBin(s), 500);
@@ -433,7 +465,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         else
             list = [];
 
-        var showMailbox = accounts.Count > 1 && (Search.Trim().Length > 0 || CurrentCategory is not null || CurrentFolder is { Kind: not FolderKind.Folder });
+        var showMailbox = accounts.Count > 1 && (Filter == MailFilter.Waiting || Search.Trim().Length > 0 || CurrentCategory is not null || CurrentFolder is { Kind: not FolderKind.Folder });
         var kept = list.Where(s => MailFilters.Keep(s, Filter));
         if (ClientFilter?.Value is { } onlyClient)
         {

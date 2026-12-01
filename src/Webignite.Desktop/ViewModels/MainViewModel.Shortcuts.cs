@@ -13,7 +13,7 @@ public partial class MainViewModel
     {
         [GlobalShortcut.Screenshot] = "Take a screenshot",
         [GlobalShortcut.Recording] = "Start or stop recording the screen",
-        [GlobalShortcut.QuickNote] = "A quick note, to-do or event",
+        [GlobalShortcut.QuickNote] = "A quick note, task or event",
         [GlobalShortcut.ColourPicker] = "Pick a colour off the screen and copy its code",
         [GlobalShortcut.Ruler] = "Measure something on the screen",
         [GlobalShortcut.Snippets] = "Paste a text snippet where you are typing",
@@ -26,24 +26,26 @@ public partial class MainViewModel
     /// </summary>
     public static IReadOnlyList<Shortcut> AllShortcuts(ScreenshotSettings shots, string quickNote) =>
     [
-        new("Ctrl+K", "Search clients, people, quotes, invoices, mail, to-dos, notes, site logins and files (while writing, it adds a link)", ShortcutList.Everywhere),
-        new("Ctrl+N", "New on this page: quote, invoice, client, retainer, domain, mail or note", ShortcutList.Everywhere),
+        new("Ctrl+K", "Search clients, people, quotes, invoices, mail, tasks, notes, site logins and files (while writing, it adds a link)", ShortcutList.Everywhere),
+        new("Ctrl+N", "New on this page: quote, invoice, client, recurring invoice, mail or note", ShortcutList.Everywhere),
         new("Ctrl+M", "Open or close the menu of every page, tool and project", ShortcutList.Everywhere),
-        new("Ctrl+1 to Ctrl+9", "Jump to a page, in sidebar order", ShortcutList.Everywhere),
-        new("Ctrl+B", "Fold the sidebar to icons, tuck it away, or bring it back (while writing, it is bold)", ShortcutList.Everywhere),
+        new("Ctrl+1 to Ctrl+9", "Jump to a page, in the order the menu lists them", ShortcutList.Everywhere),
         new("Ctrl+Shift+1 to 4", "Show or hide the first, second, third or fourth pane (Mail, Clients, Notes, Files)", ShortcutList.Everywhere),
         new("F5", "Read this page again, or check for mail on Mail", ShortcutList.Everywhere),
         new("F1", "Show or hide this list", ShortcutList.Everywhere),
         new("Esc", "Close this list or the search box, or go back from what's open", ShortcutList.Everywhere),
+        new("Enter, Esc", "In a small form (an appointment, a payment, a new card): save, or cancel", ShortcutList.Everywhere),
+        new("Esc", "In a tool's window: close it", ShortcutList.Everywhere),
         .. GlobalShortcuts.All
             .Select(info => (Info: info, Keys: GlobalShortcuts.Keys(info.Shortcut, shots, quickNote)))
             .Where(g => !string.IsNullOrWhiteSpace(g.Keys))
             .Select(g => new Shortcut(g.Keys, $"{FromAnyProgram[g.Info.Shortcut]} (change it in Settings, {g.Info.Place})", ShortcutList.AnyProgram)),
+        new("Ctrl+F1", "Fold the ribbon under the tabs away, or bring it back", ShortcutList.Tabs),
+        new("Ctrl+Z", "Away from a box: undo the last change (a task ticked off, moved, dated or given, mail archived, deleted or moved, or something removed)", ShortcutList.Tabs),
         new("Ctrl+T", "New tab", ShortcutList.Tabs),
         new("Ctrl+W", "Close this tab (in a popped-out window: close the window)", ShortcutList.Tabs),
         new("Ctrl+Tab", "Next tab (with Shift, the one before)", ShortcutList.Tabs),
-        new("Ctrl+click", "In the sidebar: open the page in a new tab (or click with the middle button)", ShortcutList.Tabs),
-        new("Middle click", "On a tab: close it", ShortcutList.Tabs),
+        new("Middle click", "On an open tab: close it. On a tab across the top, the ribbon or the dock: open it in a window of its own", ShortcutList.Tabs),
         new("Down, Up", "Move between rows", ShortcutList.Lists),
         new("Enter", "Open the row", ShortcutList.Lists),
         new("Esc", "Close the open client, quote or invoice", ShortcutList.Lists),
@@ -67,6 +69,8 @@ public partial class MainViewModel
         new("F2, Delete", "Rename (several at once when more are picked), or send to the Recycle Bin", ShortcutList.Files),
         new("Ctrl+C, Ctrl+X, Ctrl+V", "Copy, cut and paste, to and from Explorer too", ShortcutList.Files),
         new("Ctrl+Shift+C", "Copy as path", ShortcutList.Files),
+        new("Ctrl+T, Ctrl+W, Ctrl+Tab", "New tab, close the tab, and the next tab (with Shift, the one before), as in Explorer", ShortcutList.Files),
+        new("Middle click", "On a folder: open it in a tab behind. On a tab: close it", ShortcutList.Files),
         new("Alt+Enter", "Properties", ShortcutList.Files),
         new("Ctrl+Z", "Put back the last rename, move, copy or new folder", ShortcutList.Files),
         new("Ctrl+Shift+N", "New folder", ShortcutList.Files),
@@ -144,7 +148,7 @@ public partial class MainViewModel
         }
     }
 
-    /// <summary>Ctrl+1 to Ctrl+9: the pages in sidebar order.</summary>
+    /// <summary>Ctrl+1 to Ctrl+9: the pages in the order the menu lists them.</summary>
     [RelayCommand]
     private void GoTo(string number)
     {
@@ -170,7 +174,6 @@ public partial class MainViewModel
             case DocumentsViewModel { Editor: null } documents: documents.NewCommand.Execute(null); break;
             case ClientsViewModel { Detail: null } clients: clients.NewCommand.Execute(null); break;
             case RetainersViewModel { Editor: null } retainers: retainers.NewCommand.Execute(null); break;
-            case RenewalsViewModel { ShowForm: false } renewals: renewals.NewCommand.Execute(null); break;
             case MailViewModel { Composer: null } mail: mail.WriteCommand.Execute(null); break;
             case NotesViewModel notes: notes.NewNoteCommand.Execute(null); break;
         }

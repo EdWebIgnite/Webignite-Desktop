@@ -17,8 +17,6 @@ namespace Webignite.Desktop.ViewModels;
 public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDisposable, ITabTitle, IHasPanes
 {
     private readonly AppServices services;
-    private readonly Stack<string> back = new();
-    private readonly Stack<string> forward = new();
     private readonly DispatcherTimer reloadSoon = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private FileSystemWatcher? watcher;
     private IReadOnlyList<FileEntry> entries = [];
@@ -43,6 +41,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
             Load(keepSelection: true);
         };
         Places = BuildPlaces();
+        FetchPlaceIcons();
         services.FileTags.Changed += TagsChanged;
         loaded = true;
         GoTo(start ?? DefaultStart());
@@ -148,13 +147,18 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
     [ObservableProperty] public partial bool EditingAddress { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsThumbnails), nameof(IsList), nameof(IsDetails), nameof(IsColumns), nameof(IsListLike), nameof(ColumnsScroll))]
+    [NotifyPropertyChangedFor(nameof(IsThumbnails), nameof(IsList), nameof(IsDetails), nameof(IsColumns), nameof(IsListLike), nameof(ColumnsScroll), nameof(ViewIcon))]
     public partial FileView View { get; set; }
 
     [ObservableProperty] public partial FileSort Sort { get; set; }
     [ObservableProperty] public partial bool Descending { get; set; }
-    [ObservableProperty] public partial FileGrouping Grouping { get; set; }
-    [ObservableProperty] public partial int ThumbnailSize { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsGrouped))]
+    public partial FileGrouping Grouping { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GridIconSize))]
+    public partial int ThumbnailSize { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
@@ -213,19 +217,24 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
             var clients = services.Clients.List()
                 .Select(c => (Client: c, Match: ClientFolders.For(c, folders)))
                 .Where(c => c.Match.Fit == ClientFolders.Fit.Sure && c.Match.Folder is not null)
-                .Select(c => new FilePlace(c.Client.Name, c.Match.Folder!, "Clients", this))
+                .Select(c => new FilePlace(c.Client.Name, c.Match.Folder!, "Folder", this) { Tone = "FolderIconLine", FillTone = "FolderIcon" })
                 .ToList();
-            groups.Add(new FilePlaceGroup("CLIENTS", [new FilePlace("All client folders", root, "Folder", this), .. clients]));
+            groups.Add(new FilePlaceGroup(ClientsHeading, [new FilePlace("All client folders", root, "Clients", this) { Tone = "FileIconDoc" }, .. clients], this));
         }
-        groups.Add(new FilePlaceGroup("FAVOURITES",
+        groups.Add(new FilePlaceGroup(FavouritesHeading,
         [
-            new FilePlace("Recent files", RecentsLocation, "Time", this),
-            .. services.Settings.Files.Favourites.Select(f => new FilePlace(Path.GetFileName(f.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : f, f, "Star", this) { IsFavourite = true }),
-        ]));
+            new FilePlace("Recent files", RecentsLocation, "Time", this) { Tone = "FileIconDoc" },
+            .. services.Settings.Files.Favourites.Select(f => new FilePlace(Path.GetFileName(f.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : f, f, "Folder", this)
+                { IsFavourite = true, Tone = "FolderIconLine", FillTone = "FolderIcon" }),
+        ], this));
         if (services.FileTags.Tags.Count > 0)
-            groups.Add(new FilePlaceGroup("TAGS", [.. services.FileTags.Tags.Select(t => new FilePlace(t.Name, TagPrefix + t.Id, "Tag", this) { Colour = t.Colour })]));
-        groups.Add(new FilePlaceGroup("FOLDERS", [.. FileOps.UsualFolders().Select(f => new FilePlace(f.Name, f.Path, "Folder", this))]));
-        groups.Add(new FilePlaceGroup("THIS PC", [.. FileOps.Drives().Select(d => new FilePlace(d.Name, d.Path, "Domains", this))]));
+            groups.Add(new FilePlaceGroup(TagsHeading, [.. services.FileTags.Tags.Select(t => new FilePlace(t.Name, TagPrefix + t.Id, "Tag", this) { Colour = t.Colour })], this));
+        groups.Add(new FilePlaceGroup(FolderHeading, [.. FileOps.UsualFolders().Select(f =>
+        {
+            var (icon, tone) = UsualFolderLook(f.Name);
+            return new FilePlace(f.Name, f.Path, icon, this) { Tone = tone };
+        })], this));
+        groups.Add(new FilePlaceGroup(DrivesHeading, [.. FileOps.Drives().Select(d => new FilePlace(d.Name, d.Path, "HardDrive", this))], this));
         return groups;
     }
 
@@ -272,6 +281,8 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         ShowingRecents = location == RecentsLocation;
         if (tag is null && !ShowingRecents)
             Folder = location;
+        TabShows(location);
+        MarkPlace();
         AddressText = Folder;
         EditingAddress = false;
         ClosePreview();
@@ -389,6 +400,8 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         if (!loaded)
             return;
         Places = BuildPlaces();
+        MarkPlace();
+        FetchPlaceIcons();
         OnPropertyChanged(nameof(Places));
         OnPropertyChanged(nameof(AllTags));
         Load(keepSelection: true);
@@ -490,12 +503,14 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
 
     partial void OnSortChanged(FileSort value)
     {
+        SortMarksChanged();
         KeepLook();
         Lay(SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
     partial void OnDescendingChanged(bool value)
     {
+        SortMarksChanged();
         KeepLook();
         Lay(SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
@@ -598,6 +613,9 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         reloadSoon.Stop();
         FreeRows();
         Items.Clear();
+        foreach (var place in Places.SelectMany(g => g.Places))
+            place.ShellIcon = null;
+        Icons.Dispose();
         ClosePreview();
         GC.SuppressFinalize(this);
     }
@@ -646,14 +664,50 @@ public sealed partial class FileRowViewModel(FileEntry entry, FilesViewModel own
     public bool IsFolder => entry.IsFolder;
     public bool IsPicture => !entry.IsFolder && FileKinds.IsPicture(entry.Name);
 
-    /// <summary>The line icon for the row, from Styles/Icons.axaml.</summary>
-    public string Icon => entry.IsFolder ? "Folder" : FileKinds.IsPicture(entry.Name) ? "Picture" : "Quotes";
+    /// <summary>The line icon for the row, from Styles/Icons.axaml, shown until (or unless) Windows gives its own.</summary>
+    public string Icon => FileIcons.For(entry.Name, entry.IsFolder).Icon;
+
+    /// <summary>The line icon's colour by kind of file, a palette brush; a folder is filled yellow as well.</summary>
+    public string ToneBrush => FileIcons.Brush(FileIcons.For(entry.Name, entry.IsFolder).Tone);
+
+    public string? FillBrush => entry.IsFolder ? "FolderIcon" : null;
+
+    /// <summary>Windows' own icon (or, in the thumbnails view, its thumbnail of a PDF or video), when on Windows.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasShellIcon), nameof(ShowsGridShellIcon), nameof(ShowsGridIcon))]
+    public partial Bitmap? ShellIcon { get; private set; }
+
+    public bool HasShellIcon => ShellIcon is not null;
+
+    private int iconPixels;
+
+    /// <summary>
+    /// Called when the row comes on screen: asks Windows for its icon at this many pixels (a thumbnail when big),
+    /// shared with the other rows of the same kind. Off Windows nothing happens and the line icon stays.
+    /// </summary>
+    public void LoadIcon(int pixels)
+    {
+        if (freed || iconPixels == pixels || !OperatingSystem.IsWindows())
+            return;
+        iconPixels = pixels;
+        var big = pixels > 48;
+        var key = big && !entry.IsFolder ? FileIcons.ThumbnailKey(entry.Path, entry.Modified, pixels) : FileIcons.ShellKey(entry.Path, entry.IsFolder, pixels);
+        owner.Icons.Fetch(key, entry.Path, pixels, thumbnail: big && !entry.IsFolder, icon =>
+        {
+            if (!freed && iconPixels == pixels)
+                ShellIcon = icon;
+        });
+    }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasThumbnail))]
+    [NotifyPropertyChangedFor(nameof(HasThumbnail), nameof(ShowsGridShellIcon), nameof(ShowsGridIcon))]
     public partial Bitmap? Thumbnail { get; private set; }
 
     public bool HasThumbnail => Thumbnail is not null;
+
+    // In the thumbnails view: a picture's own thumbnail, else Windows' big icon, else the line icon.
+    public bool ShowsGridShellIcon => HasShellIcon && !HasThumbnail;
+    public bool ShowsGridIcon => !HasShellIcon && !HasThumbnail;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagText))]
@@ -712,6 +766,7 @@ public sealed partial class FileRowViewModel(FileEntry entry, FilesViewModel own
     public void Free()
     {
         freed = true;
+        ShellIcon = null; // shared with other rows, and freed with the page
         var thumbnail = Thumbnail;
         Thumbnail = null;
         if (thumbnail is not null)
@@ -735,7 +790,21 @@ public sealed partial class FileCrumb(string name, string path, FilesViewModel o
     private void Go() => owner.GoTo(path);
 }
 
-public sealed record FilePlaceGroup(string Title, IReadOnlyList<FilePlace> Places);
+/// <summary>A heading in the side list and its places; it folds up, and stays folded next time.</summary>
+public sealed partial class FilePlaceGroup(string title, IReadOnlyList<FilePlace> places, FilesViewModel owner) : ViewModelBase
+{
+    public string Title => title;
+    public IReadOnlyList<FilePlace> Places => places;
+
+    [ObservableProperty] public partial bool IsOpen { get; private set; } = !owner.IsFolded(title);
+
+    [RelayCommand]
+    private void Toggle()
+    {
+        IsOpen = !IsOpen;
+        owner.Fold(title, !IsOpen);
+    }
+}
 
 /// <summary>A place in the side list: a client's folder, a usual folder or a drive.</summary>
 public sealed partial class FilePlace(string name, string path, string icon, FilesViewModel owner) : ViewModelBase
@@ -746,6 +815,22 @@ public sealed partial class FilePlace(string name, string path, string icon, Fil
 
     /// <summary>A tag's colour; its dot shows in place of the icon.</summary>
     public string? Colour { get; init; }
+
+    /// <summary>The line icon's colour (a palette brush), and a fill for a folder's yellow.</summary>
+    public string Tone { get; init; } = "Muted";
+
+    public string? FillTone { get; init; }
+
+    /// <summary>Windows' own icon for a usual folder or a drive, when on Windows.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasShellIcon), nameof(ShowsLineIcon))]
+    public partial Bitmap? ShellIcon { get; set; }
+
+    public bool HasShellIcon => ShellIcon is not null;
+    public bool ShowsLineIcon => !HasColour && !HasShellIcon;
+
+    /// <summary>The place you're in: drawn as a pill with the accent bar.</summary>
+    [ObservableProperty] public partial bool IsCurrent { get; set; }
 
     /// <summary>A folder pinned to Favourites, which can be taken off again from its right-click menu.</summary>
     public bool IsFavourite { get; init; }

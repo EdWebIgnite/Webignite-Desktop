@@ -36,7 +36,7 @@ public partial class LineRowViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ItemHint { get; set; } = "";
 
-    public string AmountText => ToLine() is { } line ? Money.Rand(line.Amount()) : "";
+    public string AmountText => ToLine() is { } line ? Money.Show(line.Amount()) : "";
 
     partial void OnDescriptionChanged(string value) => changed();
 

@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.MonthEndCardView"
+             x:DataType="vm:MonthEndCardPart"
+             ClipToBounds="False">
+  <!-- Your month-end: one line per step of the month-end; the lists behind them are made only when opened. -->
+  <Border Classes="card" Padding="16,12">
+    <StackPanel Spacing="6">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding DismissCommand}" ToolTip.Tip="Dismiss until next month's">
+          <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+        </Button>
+        <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <TextBlock Classes="h2" Text="{Binding Title}" />
+      </DockPanel>
+
+      <StackPanel IsVisible="{Binding HasPacksLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Packs.ToggleCommand}" ToolTip.Tip="Each company's receipts, bills, statements, spends sheet and summary, in its own folder">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding PacksLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Packs.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Packs.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Packs.Rows}" IsVisible="{Binding Packs.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasMissingLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Missing.ToggleCommand}" IsEnabled="{Binding CanOpenMissing}" ToolTip.Tip="One mail to each card holder listing the month's missing receipts">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding MissingLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Missing.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Missing.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Missing.Rows}" IsVisible="{Binding Missing.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasCompaniesLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Companies.ToggleCommand}" ToolTip.Tip="Spends at shops that are usually the other company's">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding CompaniesLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Companies.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Companies.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Companies.Rows}" IsVisible="{Binding Companies.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasCategoriesLine}" Spacing="4">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="link" Content="Undo" Command="{Binding UndoCategoriesCommand}" IsVisible="{Binding CanUndoCategories}"
+                  ToolTip.Tip="Puts back the categories the month-end set by itself" VerticalAlignment="Center" />
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Categories.ToggleCommand}" IsEnabled="{Binding CanOpenCategories}" ToolTip.Tip="Categories from past spends at the same shop">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding CategoriesLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Categories.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Categories.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Categories.Rows}" IsVisible="{Binding Categories.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding HasAccountantLine}" Spacing="4">
+        <DockPanel>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding Accountant.ToggleCommand}" ToolTip.Tip="A mail to each company's accountant, opened in Mail for you to check and send">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding AccountantLine}" TextWrapping="Wrap" />
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !Accountant.Open}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding Accountant.Open}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Accountant.Rows}" IsVisible="{Binding Accountant.Open}" Margin="12,0,0,0" />
+      </StackPanel>
+      <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding ProblemLine}" IsVisible="{Binding HasProblems}" TextWrapping="Wrap" />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+  </Border>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:MonthPackRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="Open the folder" Command="{Binding OpenFolderCommand}" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="The month's pack on the Files page" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:MonthChaseRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="Draft a chase" Command="{Binding DraftChaseCommand}" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="One mail listing their missing receipts, opened in Mail for you to check and send" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Who}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:MonthCompanyRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="{Binding MoveText}" Command="{Binding MoveCommand}" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Moves the spend to that company; Undo puts it back" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Spend}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:MonthCategoryRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="link" Content="Open in Money" Command="{Binding OpenInMoneyCommand}" Margin="10,0,0,0" VerticalAlignment="Center" />
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="{Binding UseText}" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" Margin="10,0,0,0" VerticalAlignment="Center" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Spend}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:MonthAccountantRow">
+      <DockPanel Margin="0,2">
+        <Button DockPanel.Dock="Right" Classes="quiet" Content="Open the accountant draft" Command="{Binding OpenDraftCommand}" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Opens the mail in Mail with the pack attached; nothing goes until you click Send" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+</UserControl>

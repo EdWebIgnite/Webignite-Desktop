@@ -1,0 +1,230 @@
+<!--
+  Flyouts, menus and tooltips, made to look and open like WinUI 3's: a surface a step above the cards, 8 pixel corners,
+  a hairline edge, a deep soft shadow, and a quick fade and slide from the button (Controls/PopupLook.cs). Menus have
+  4 pixels round their lines, each line 36 high with a fixed column for an icon or tick so the words line up, the
+  shortcut in grey on the right, and a soft rounded fill under the mouse. Colours are the palette's "Flyouts" block.
+
+  On Windows a pop-up is a window of its own, sized to what is in it, so a shadow needs room inside that window: the
+  margins below leave a small gap on the side of the button and more room on the far side, where the shadow falls.
+  On Windows 11 with Transparency effects on, PopupLook asks for frosted glass and, when it's granted, marks the
+  pop-up "glass": Windows then draws the corners, edge and shadow, and the surface is a see-through tint.
+
+  Pop-ups with a look of their own (the dock's, FlyoutPresenter.dockpop in Controls.axaml) are left as they are.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Webignite.Desktop.Controls">
+  <Styles.Resources>
+    <!-- Fluent's own corners for what it draws over the page (submenus, pickers): WinUI's 8. -->
+    <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+    <Thickness x:Key="MenuFlyoutPresenterBorderThemeThickness">1</Thickness>
+    <c:ShortcutText x:Key="MenuShortcut" />
+    <!-- A menu line, drawn here rather than by Fluent so the tick shares the icon's column, as WinUI's and Semi's do. -->
+    <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="Margin" Value="4,0" />
+      <Setter Property="Padding" Value="10,0,12,0" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Border Name="PART_LayoutRoot" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}"
+                    Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+              <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="28" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemShortcut" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemChevron" />
+                </Grid.ColumnDefinitions>
+                <Viewbox Name="PART_IconPresenter" Width="16" Height="16" StretchDirection="DownOnly"
+                         HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <ContentPresenter Content="{TemplateBinding Icon}" />
+                </Viewbox>
+                <Path Name="PART_Check" Width="12" Height="10" Margin="2,0,0,0" Stretch="Uniform" IsVisible="False"
+                      HorizontalAlignment="Left" VerticalAlignment="Center" Data="M0,5 L4,9 L12,0"
+                      Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" VerticalAlignment="Center"
+                                  Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                  RecognizesAccessKey="True" />
+                <TextBlock Name="PART_InputGestureText" Grid.Column="2" Margin="28,0,0,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Text12}"
+                           Text="{TemplateBinding InputGesture, Converter={StaticResource MenuShortcut}}" />
+                <Path Name="PART_ChevronPath" Grid.Column="3" Width="5" Height="9" Margin="16,0,0,0" Stretch="Uniform"
+                      IsVisible="False" VerticalAlignment="Center" Data="M0,0 L4,4 L0,8"
+                      Stroke="{DynamicResource Muted}" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round" />
+              </Grid>
+            </Border>
+            <Popup Name="PART_Popup" Placement="RightEdgeAlignedTop" HorizontalOffset="-4" WindowManagerAddShadowHint="False"
+                   IsLightDismissEnabled="False" IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
+              <Border Background="{DynamicResource FlyoutSurface}" BorderBrush="{DynamicResource FlyoutLine}" BorderThickness="1"
+                      CornerRadius="8" Padding="0,4" MinWidth="160" Margin="4,0,12,16" BoxShadow="{DynamicResource FlyoutShadow}">
+                <ScrollViewer>
+                  <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Grid.IsSharedSizeScope="True" />
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <!-- Flyouts: a panel hung from a button. -->
+  <Style Selector="FlyoutPresenter:not(.dockpop)">
+    <Setter Property="Background" Value="{DynamicResource FlyoutSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FlyoutLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="16,14,16,16" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="FlyoutPresenter:not(.dockpop) /template/ Border#LayoutRoot">
+    <Setter Property="BoxShadow" Value="{DynamicResource FlyoutShadow}" />
+  </Style>
+  <Style Selector="FlyoutPresenter">
+    <Setter Property="c:PopupLook.Opens" Value="True" />
+  </Style>
+
+  <!-- Menus: a drop-down from a button, and right-click menus (Menus.cs makes those as the click comes). -->
+  <Style Selector="MenuFlyoutPresenter, ContextMenu">
+    <Setter Property="Background" Value="{DynamicResource FlyoutSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FlyoutLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="MinWidth" Value="180" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="c:PopupLook.Opens" Value="True" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter /template/ Border#LayoutRoot, ContextMenu /template/ Border">
+    <Setter Property="BoxShadow" Value="{DynamicResource FlyoutShadow}" />
+  </Style>
+  <!-- Room for the shadow inside the pop-up's own window: a small gap on the button's side, more where it falls. -->
+  <Style Selector="FlyoutPresenter.opens-down:not(.dockpop), MenuFlyoutPresenter.opens-down, ContextMenu.opens-down">
+    <Setter Property="Margin" Value="12,4,12,20" />
+  </Style>
+  <Style Selector="FlyoutPresenter.opens-up:not(.dockpop), MenuFlyoutPresenter.opens-up, ContextMenu.opens-up">
+    <Setter Property="Margin" Value="12,14,12,6" />
+  </Style>
+  <Style Selector="FlyoutPresenter.opens-right:not(.dockpop), MenuFlyoutPresenter.opens-right, ContextMenu.opens-right">
+    <Setter Property="Margin" Value="4,8,14,18" />
+  </Style>
+  <Style Selector="FlyoutPresenter.opens-left:not(.dockpop), MenuFlyoutPresenter.opens-left, ContextMenu.opens-left">
+    <Setter Property="Margin" Value="14,8,4,18" />
+  </Style>
+
+  <!-- Frosted glass, granted by Windows 11: a see-through tint over the blur; Windows draws the edge and shadow. -->
+  <Style Selector="FlyoutPresenter.glass, MenuFlyoutPresenter.glass, ContextMenu.glass">
+    <Setter Property="Background" Value="{DynamicResource FlyoutAcrylicTint}" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="FlyoutPresenter.glass /template/ Border#LayoutRoot, MenuFlyoutPresenter.glass /template/ Border#LayoutRoot, ContextMenu.glass /template/ Border">
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+
+  <!-- A menu line: 36 high, inset 4 from the edge, a fixed column for its icon or tick so the words line up, the
+       shortcut in grey on the right and a small arrow for a submenu (the theme in Styles.Resources above). -->
+  <Style Selector="MenuFlyoutPresenter /template/ ItemsPresenter#PART_ItemsPresenter, ContextMenu /template/ ItemsPresenter#PART_ItemsPresenter">
+    <Setter Property="Margin" Value="0,4" />
+  </Style>
+  <!-- Under the mouse or the keyboard: a soft fill, a step stronger when pressed. No accent colour, no edge. -->
+  <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot, MenuItem:selected /template/ Border#PART_LayoutRoot, MenuItem:open /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource FlyoutItemHover}" />
+  </Style>
+  <Style Selector="MenuItem:pressed /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource FlyoutItemPressed}" />
+  </Style>
+  <Style Selector="MenuItem:pointerover, MenuItem:selected, MenuItem:pressed">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="MenuItem:pointerover /template/ Path#PART_ChevronPath, MenuItem:selected /template/ Path#PART_ChevronPath, MenuItem:open /template/ Path#PART_ChevronPath">
+    <Setter Property="Stroke" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="MenuItem:checked /template/ Path#PART_Check">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="MenuItem:not(:empty) /template/ Path#PART_ChevronPath">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <!-- A line that can't be clicked: greyed, words and shortcut alike. -->
+  <Style Selector="MenuItem:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
+  <Style Selector="MenuItem:disabled /template/ Border#PART_LayoutRoot">
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+  <!-- A separator: a hairline the full width of the menu, with 4 pixels above and below. -->
+  <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator, MenuItem Separator">
+    <Setter Property="Background" Value="{DynamicResource FlyoutLine}" />
+    <Setter Property="Margin" Value="0,4" />
+    <Setter Property="Height" Value="1" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter Separator /template/ Border, ContextMenu Separator /template/ Border, MenuItem Separator /template/ Border">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <!-- A menu bar across the top, should a window have one: plain words, the open one on a soft rounded fill. -->
+  <Style Selector="Menu > MenuItem">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="12,6" />
+  </Style>
+  <Style Selector="Menu > MenuItem /template/ ContentControl#PART_IconPresenter">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <!-- Drop-down lists and suggestions: the same surface and edge, with the lines inset and rounded. -->
+  <Style Selector="ComboBox /template/ Border#PopupBorder, AutoCompleteBox /template/ Border#PART_SuggestionsContainer">
+    <Setter Property="Background" Value="{DynamicResource FlyoutSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FlyoutLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="BoxShadow" Value="{DynamicResource ToolTipShadow}" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FlyoutItemHover}" />
+  </Style>
+
+  <!-- Tooltips: smaller corners, a lighter shadow, and no slide. -->
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource FlyoutSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FlyoutLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="Padding" Value="8,5,8,6" />
+    <Setter Property="Margin" Value="4,2,4,8" />
+  </Style>
+  <Style Selector="ToolTip /template/ Border#PART_LayoutRoot">
+    <Setter Property="BoxShadow" Value="{DynamicResource ToolTipShadow}" />
+  </Style>
+
+  <!-- A yes-or-no question in a flyout on the button that asked it (Controls/ConfirmFlyout.cs). Written for a
+       flyout, so a StackPanel or TextBlock on a page doesn't carry these. -->
+  <Style Selector="FlyoutPresenter StackPanel.confirm">
+    <Setter Property="Spacing" Value="12" />
+    <Setter Property="MaxWidth" Value="300" />
+  </Style>
+  <Style Selector="FlyoutPresenter StackPanel.confirm > TextBlock.question">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="FlyoutPresenter StackPanel.confirm > TextBlock.detail">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="Margin" Value="0,-6,0,0" />
+  </Style>
+</Styles>

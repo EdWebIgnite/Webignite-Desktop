@@ -37,7 +37,7 @@ public sealed partial class AreaViewModel : ViewModelBase, IRefreshable
     public bool IsEmpty => Groups.Count == 0;
 
     /// <summary>Where a pin puts things, in the person's words: the sidebar, or the menu for someone with the dock.</summary>
-    internal string Place => services.Settings.Appearance.Menu == MenuKind.Sidebar ? "sidebar" : "menu";
+    internal const string Place = "menu";
 
     /// <summary>How many of this area's things are pinned, said under the heading.</summary>
     public string Summary
@@ -116,7 +116,7 @@ public sealed partial class AreaTile(AppEntry entry, bool pinned, AreaViewModel 
     [NotifyPropertyChangedFor(nameof(PinTip))]
     public partial bool IsPinned { get; set; } = pinned;
 
-    public string PinTip => IsPinned ? $"Pinned: it shows in the {page.Place}. Click to take it off." : $"Pin it to the {page.Place}";
+    public string PinTip => IsPinned ? $"Pinned: it shows in the {AreaViewModel.Place}. Click to take it off." : $"Pin it to the {AreaViewModel.Place}";
 
     [RelayCommand]
     private void Open() => page.Open(Entry);
@@ -126,8 +126,11 @@ public sealed partial class AreaTile(AppEntry entry, bool pinned, AreaViewModel 
 }
 
 /// <summary>A tab in a row of tabs drawn by <see cref="Webignite.Desktop.Controls.AreaBar"/>: an icon, a name, and whether it is the one lit.</summary>
-public partial class BarTab(string title, string icon, Action pick) : ObservableObject
+public partial class BarTab(string title, string icon, Action pick, Action? popOut = null) : ObservableObject
 {
+    /// <summary>Opens what the tab leads to in a window of its own (the middle button), or does as a click does.</summary>
+    public void PopOut() => (popOut ?? pick)();
+
     /// <summary>Its name, with a count after it when there is one ("Invoices · 2").</summary>
     [ObservableProperty] public partial string Title { get; set; } = title;
 
@@ -141,13 +144,18 @@ public partial class BarTab(string title, string icon, Action pick) : Observable
 }
 
 /// <summary>One of the areas across the top of the window.</summary>
-public sealed class AreaTab(AppArea area, Action<AppArea> pick) : BarTab(ToolCatalogue.AreaTitle(area), ToolCatalogue.AreaIcon(area), () => pick(area))
+public sealed class AreaTab(AppArea area, Action<AppArea> pick, Action<AppArea>? popOut = null)
+    : BarTab(ToolCatalogue.AreaTitle(area), ToolCatalogue.AreaIcon(area), () => pick(area), popOut is null ? null : () => popOut(area))
 {
     public AppArea Area { get; } = area;
+
+    /// <summary>Each area's icon has its own colour from the palette (AreaMail, AreaPlanner, ...).</summary>
+    public string AreaTint { get; } = ToolCatalogue.AreaTint(area);
 }
 
 /// <summary>One of the tabs across the top of a page that is several pages in one (Billing): the page it opens.</summary>
-public sealed class PageTab(Module module, Action<Module> pick) : BarTab(module.Title, module.Icon, () => pick(module))
+public sealed class PageTab(Module module, Action<Module> pick, Action<Module>? popOut = null)
+    : BarTab(module.Title, module.Icon, () => pick(module), popOut is null ? null : () => popOut(module))
 {
     public Module Module { get; } = module;
 }

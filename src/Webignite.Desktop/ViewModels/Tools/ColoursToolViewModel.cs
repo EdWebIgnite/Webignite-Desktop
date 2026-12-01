@@ -33,6 +33,10 @@ public sealed partial class ColoursToolViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty] public partial string ColourMessage { get; set; } = "";
 
+    /// <summary>A colour from the colour picker beside the box: it is written in the box, as if typed.</summary>
+    [RelayCommand]
+    private void UsePicked(string hex) => ColourInput = hex;
+
     public bool HasColour => Colour is not null;
     public string ColourHex => Colour?.Hex ?? "";
     public string ColourRgb => Colour?.Css ?? "";

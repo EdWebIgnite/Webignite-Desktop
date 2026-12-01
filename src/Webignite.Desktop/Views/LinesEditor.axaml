@@ -7,33 +7,35 @@
              x:Class="Webignite.Desktop.Views.LinesEditor"
              x:DataType="v:LinesEditor"
              x:Name="Self">
-  <StackPanel>
-    <Border Classes="stickyhead">
-      <Grid ColumnDefinitions="200,*,90,130,130,44">
-        <TextBlock Grid.Column="0" Classes="label" Text="Item" Margin="20,0,0,0" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Classes="label" Text="Description" Margin="8,0" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="2" Classes="label" Text="Qty" Margin="8,0" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="3" Classes="label" Text="Price" Margin="8,0" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="4" Classes="label" Text="Amount" Margin="8,0,12,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      </Grid>
+  <!-- The lines as a table (Controls/Table.cs): drag a divider in the heading to give a column more room. -->
+  <StackPanel c:Table.Columns="200>110,*>200,90>64,130>90,130>90,=44" c:Table.Key="document-lines">
+    <Border Classes="tablehead">
+      <c:TableHead>
+        <TextBlock Grid.Column="0" Text="Item" />
+        <TextBlock Grid.Column="1" Text="Description" />
+        <TextBlock Grid.Column="2" Text="Qty" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="3" Text="Price" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="4" Text="Amount" HorizontalAlignment="Right" />
+      </c:TableHead>
     </Border>
 
-    <ItemsControl ItemsSource="{Binding #Self.Lines}">
+    <ItemsControl ItemsSource="{Binding #Self.Lines}" Margin="0,4,0,0">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:LineRowViewModel">
-          <Grid ColumnDefinitions="200,*,90,130,130,44" Margin="12,8,4,0">
-            <TextBox Grid.Column="0" Text="{Binding Item}" PlaceholderText="{Binding ItemHint}" MaxLength="50" Margin="0,0,8,0"
+          <!-- Boxes to type in, so no lines or fill under the pointer: only the columns are the table's. -->
+          <c:TableRow Classes="lines">
+            <TextBox Grid.Column="0" Text="{Binding Item}" PlaceholderText="{Binding ItemHint}" MaxLength="50" VerticalAlignment="Top"
                      ToolTip.Tip="Shown in Xero's Item column. Webignite adds it to Xero's Products and Services if it isn't there yet." />
-            <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="{Binding $parent[v:LinesEditor].Placeholder}" TextWrapping="Wrap" Margin="0,0,8,0" />
-            <TextBox Grid.Column="2" Text="{Binding Quantity}" LostFocus="SettleSum" HorizontalContentAlignment="Right" Margin="0,0,8,0" />
-            <TextBox Grid.Column="3" Text="{Binding Price}" PlaceholderText="0.00" LostFocus="SettleSum"
-                     ToolTip.Tip="Type an amount, or a sum like 3.5 x 650" HorizontalContentAlignment="Right" Margin="0,0,8,0" />
-            <TextBlock Grid.Column="4" Classes="amount" Text="{Binding AmountText}" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <Button Grid.Column="5" Classes="link" ToolTip.Tip="Remove line"
+            <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="{Binding $parent[v:LinesEditor].Placeholder}" TextWrapping="Wrap" VerticalAlignment="Top" />
+            <TextBox Grid.Column="2" Text="{Binding Quantity}" LostFocus="SettleSum" HorizontalContentAlignment="Right" VerticalAlignment="Top" />
+            <TextBox Grid.Column="3" Text="{Binding Price}" PlaceholderText="0.00" LostFocus="SettleSum" VerticalAlignment="Top"
+                     ToolTip.Tip="Type an amount, or a sum like 3.5 x 45" HorizontalContentAlignment="Right" />
+            <TextBlock Grid.Column="4" Classes="amount" Text="{Binding AmountText}" />
+            <Button Grid.Column="5" Classes="link" ToolTip.Tip="Remove line" HorizontalAlignment="Right"
                     Command="{Binding $parent[v:LinesEditor].RemoveCommand}" CommandParameter="{Binding}">
               <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
             </Button>
-          </Grid>
+          </c:TableRow>
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>

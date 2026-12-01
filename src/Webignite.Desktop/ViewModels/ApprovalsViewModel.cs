@@ -43,6 +43,20 @@ public partial class ApprovalsViewModel(AppServices services) : ViewModelBase, I
             services.Go.Document(latest);
     }
 
+    /// <summary>A row's right-click menu: open it, open the client, and Reject one that never reached Xero (with Undo).</summary>
+    public IReadOnlyList<MenuLine> RowMenu(ApprovalRowViewModel row)
+    {
+        var lines = new List<MenuLine> { new("Open", () => Open(row)) };
+        if (services.Clients.Find(row.Item.Stored.Document.Customer.Name) is { } client)
+            lines.Add(new($"Open {client.Name}", () => services.Go.Client(client)));
+        if (row.CanReject)
+        {
+            lines.Add(MenuLine.Separator);
+            lines.Add(new("Reject", () => Reject(row)) { Tip = "Throws it away. A note lets you put it back." });
+        }
+        return lines;
+    }
+
     internal void Remove(ApprovalRowViewModel row)
     {
         if (services.Documents.TakeOffApprovals(row.Item, DateTimeOffset.UtcNow) is not { } off)
@@ -77,41 +91,20 @@ public partial class ApprovalRowViewModel(WaitingItem item, ApprovalsViewModel o
     public bool IsQuote => item.Stored.Document.Kind == DocumentKind.Quote;
     public string Title => (OwnInvoicing.NumberOf(item.Stored) is { } n ? n + "  ·  " : "")
         + (string.IsNullOrWhiteSpace(item.Stored.Document.Customer.Name) ? "No customer yet" : item.Stored.Document.Customer.Name);
-    public string Total => Money.Rand(item.Stored.Document.Total ?? 0);
+    public string Total => Money.Show(item.Stored.Document.Total ?? 0);
     public string Reason => item.Reason;
     public bool IsProblem => item.Kind == WaitingKind.XeroProblem;
     public bool CanReject => Approvals.CanReject(item);
     public bool CanRemove => Approvals.CanRemove(item);
-    public bool ShowsButtons => !ConfirmingReject && !ConfirmingRemove;
     public string Lines => string.Join(", ", item.Stored.Document.Lines.Take(3).Select(l => l.Description))
         + (item.Stored.Document.Lines.Count > 3 ? $" and {item.Stored.Document.Lines.Count - 3} more" : "");
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsButtons))]
-    public partial bool ConfirmingReject { get; set; }
-
-    /// <summary>Asking whether to take it off the list.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsButtons))]
-    public partial bool ConfirmingRemove { get; set; }
-
-    [RelayCommand]
-    private void AskRemove() => ConfirmingRemove = true;
-
-    [RelayCommand]
-    private void KeepOn() => ConfirmingRemove = false;
-
+    // Remove and Reject each ask first, in a flyout on their button (Controls/ConfirmFlyout); only its yes runs them.
     [RelayCommand]
     private void Remove() => owner.Remove(this);
 
     [RelayCommand]
     private void Open() => owner.Open(this);
-
-    [RelayCommand]
-    private void AskReject() => ConfirmingReject = true;
-
-    [RelayCommand]
-    private void KeepIt() => ConfirmingReject = false;
 
     [RelayCommand]
     private void Reject() => owner.Reject(this);

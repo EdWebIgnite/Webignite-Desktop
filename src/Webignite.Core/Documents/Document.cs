@@ -23,6 +23,15 @@ public sealed record Document
     public decimal? DocumentDiscountAmount { get; init; }
     public decimal? DocumentDiscountPercent { get; init; }
     public decimal? TaxTotal { get; init; }
+
+    /// <summary>
+    /// The VAT rate in percent when the document carries VAT (its company is VAT registered, <see cref="CompanyBilling"/>);
+    /// null for none. Prices are before VAT, and the tax is worked out line by line as Xero does.
+    /// </summary>
+    public decimal? VatRate { get; init; }
+
+    /// <summary>The company (<see cref="People.Company"/>) it is from; null when no companies are set up.</summary>
+    public string? CompanyId { get; init; }
     public decimal? Total { get; init; }
     public string? Notes { get; init; }
     public string? Terms { get; init; }

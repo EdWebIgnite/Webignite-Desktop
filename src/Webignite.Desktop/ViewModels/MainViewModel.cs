@@ -13,6 +13,12 @@ public partial class MainViewModel : ViewModelBase
     public MainDockBarPart DockBarPart { get; }
     public MainMenuPart MenuPart { get; }
 
+    /// <summary>The ribbon under the tabs across the top, as Word has one.</summary>
+    public MainDrawerPart DrawerPart { get; }
+
+    /// <summary>The first-run card: who you are and who you work for.</summary>
+    public MainFirstRunPart FirstRunPart { get; }
+
     /// <summary>A page nobody has looked at for this long is let go, and built again when next opened.</summary>
     public static readonly TimeSpan PageIdle = TimeSpan.FromMinutes(10);
 
@@ -39,7 +45,7 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Tells the open to-do, calendar, planner and overview pages that something was added from elsewhere.</summary>
     public void RefreshPlanning()
     {
-        foreach (var page in Built<IRefreshable>(Page.Calendar, Page.Diary, Page.Overview))
+        foreach (var page in Built<IRefreshable>(Page.Calendar, Page.Overview))
             page.Refresh();
     }
 
@@ -62,15 +68,16 @@ public partial class MainViewModel : ViewModelBase
             }
             pages.UnionWith(area switch
             {
-                "projects" => [Page.Calendar, Page.Diary, Page.Overview, Page.MyPages, Page.Inbox],
-                "todos" => [Page.Calendar, Page.Diary, Page.Overview, Page.Home, Page.Projects, Page.MyPages],
+                "projects" => [Page.Calendar, Page.Overview, Page.MyPages, Page.Inbox],
+                "todos" => [Page.Calendar, Page.Overview, Page.Home, Page.Projects, Page.MyPages],
                 "clients" => [Page.Clients, Page.Overview, Page.Retainers],
                 "documents" => [Page.Quotes, Page.Invoices, Page.Money, Page.Overview],
                 "contacts" => [Page.Contacts],
                 "notes" => [Page.Notes],
-                "calendar" => [Page.Calendar, Page.Diary, Page.Overview, Page.Home],
+                "calendar" => [Page.Calendar, Page.Overview, Page.Home],
                 "time" => [Page.Time, Page.Overview],
-                "renewals" => [Page.Renewals, Page.Diary, Page.Overview],
+                "renewals" => [Page.Renewals, Page.Calendar, Page.Overview],
+                "proposals" => [Page.Overview],
                 _ => [],
             });
         }
@@ -165,12 +172,20 @@ public partial class MainViewModel : ViewModelBase
 
     private bool watchingMail;
 
+    /// <summary>Running on demo data: the banner across the top says so.</summary>
+    public bool IsDemo => services.IsDemo;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenDemoSettings() => services.Go.Settings("demo");
+
     /// <summary>
     /// Has the mail server say when mail lands (IMAP IDLE), so it shows within seconds; the check every few minutes
     /// stays. Started by the app itself, not by tests or the screenshot tool, which have no real mail server.
     /// </summary>
     public void WatchMail()
     {
+        if (services.IsDemo)
+            return;
         watchingMail = true;
         services.MailWatch.NewMail = _ => Avalonia.Threading.Dispatcher.UIThread.Post(() => CheckMailAsync().Forget("Checking mail"));
         services.MailWatch.Keep(services.Store.ListMailAccounts());
@@ -179,6 +194,9 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Fetches new mail, updates the unread count and announces mail that just arrived.</summary>
     public async Task CheckMailAsync()
     {
+        // The demo's mail is already in the store, and its mailboxes are made up.
+        if (services.IsDemo)
+            return;
         if (checkingMail)
         {
             // Mail the server says has landed while a check runs is fetched straight after it, not minutes later.
@@ -250,8 +268,18 @@ public partial class MainViewModel : ViewModelBase
     {
         this.services = services;
         WelcomePart = new(services, this);
+        FirstRunPart = new(services);
+        services.ChangeDiarySetup = FirstRunPart.Show;
+        // Meetings read from Google, or a change made there, show on the Calendar and Overview at once.
+        services.GoogleDiaries.Changed += () => ShowAssistantChanges(["calendar"]);
         DockBarPart = new(services, this);
         MenuPart = new(services, this);
+        DrawerPart = new(this, services);
+        DrawerPart.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainDrawerPart.ShowsRibbon))
+                OnPropertyChanged(nameof(ShowBillingStrip));
+        };
         services.CatchUp();
         Updates.BeforeRestart = () =>
         {
@@ -263,24 +291,35 @@ public partial class MainViewModel : ViewModelBase
             }
         };
         Updates.CheckAsync().Forget("Checking for an update");
-        // The sidebar, in groups. Headings sit between the groups; the pages keep the order shown here.
-        // Each page is built the first time it is opened, so starting the app builds Overview and nothing else.
+        // What the menus behind More and the dock list, in groups that are the ribbon's tabs, in the tabs' order and
+        // named as the tabs are; the pages and tools under each are the ones its ribbon shows. Each page is built the
+        // first time it is opened, so starting the app builds Overview and nothing else.
+        static NavGroup Tab(AppArea area, string key) => new(key, ToolCatalogue.AreaTitle(area).ToUpperInvariant()) { Icon = ToolCatalogue.AreaIcon(area) };
         object[] nav =
         [
-            new Module(Page.Overview, "Overview", () => BuildOverview(services), "Overview"),
+            Tab(AppArea.Mail, "mail"),
             new Module(Page.Mail, "Mail", () => new MailViewModel(services), "Mail", fullBleed: true),
-            // The pages behind the tabs across the top: everything in an area as tiles. The tabs open them; they
-            // aren't on the sidebar themselves, which is the shortlist of what the person pinned.
-            new Module(Page.Business, "Business", () => new AreaViewModel(services, AppArea.Business), "Overview") { IsArea = true },
-            new Module(Page.Computer, "Computer", () => new AreaViewModel(services, AppArea.Computer), "Folder") { IsArea = true },
-            new Module(Page.Tools, "Tools", () => new AreaViewModel(services, AppArea.Tools), "Tools") { IsArea = true },
-            plannerSection,
-            new Module(Page.Home, "Home", () => new PlannerHomeViewModel(services), "Home") { InPlanner = true },
-            new Module(Page.Inbox, "Inbox", () => new InboxViewModel(services), "Inbox") { InPlanner = true },
-            new NavGroup("my-pages", "MY PAGES") { Icon = "Panels" },
-            new Module(Page.MyPages, "All my pages", () => new MyPagesViewModel(services), "Tiles"),
-            new NavGroup("client-work", "CLIENT WORK") { Icon = "Clients" },
             new Module(Page.Contacts, "Contacts", () => new ContactsViewModel(services), "Contacts", fullBleed: true),
+            Tab(AppArea.Planner, PlannerKey),
+            new Module(Page.Overview, "Overview", () => BuildOverview(services), "Overview"),
+            plannerSection,
+            new Module(Page.Home, "My day", () => new ProjectsViewModel(services, myDay: true), "Home", fullBleed: true) { InPlanner = true },
+            new Module(Page.Inbox, "Inbox", () => new InboxViewModel(services), "Inbox") { InPlanner = true },
+            new Module(Page.Projects, "Projects", () => new ProjectsViewModel(services), "Projects", fullBleed: true) { InPlanner = true },
+            new Module(Page.Lists, "Lists", () => new PersonListsViewModel(services), "Lists") { InPlanner = true },
+            new Module(Page.Calendar, "Calendar", () => new CalendarViewModel(services), "Calendar", fullBleed: true) { InPlanner = true },
+            new Module(Page.Briefs, "Briefs", () => new MeetingBriefsViewModel(services), "Briefs") { InPlanner = true },
+            new Module(Page.FindTime, "Find a time", () => new FindTimeViewModel(services), "FindTime") { InPlanner = true },
+            new Module(Page.Trips, "Trips", () => new TripsViewModel(services), "Trips") { InPlanner = true, ForPa = true },
+            new Module(Page.Family, "Family", () => new FamilyViewModel(services), "Family") { InPlanner = true, ForPa = true },
+            new Module(Page.Renewals, "Renewals", () => new RenewalsViewModel(services), "Renewals") { InPlanner = true },
+            // Tucked away: the work isn't billed by the hour, so Time is off the ribbon, last under More and in search.
+            new Module(Page.Time, "Time", () => new TimeViewModel(services), "Time") { InPlanner = true, OffRibbon = true },
+            new Module(Page.MyPages, "My pages", () => new MyPagesViewModel(services), "Tiles"),
+            Tab(AppArea.Business, "accounts"),
+            // The pages behind the tabs across the top: everything in an area as tiles. The tabs open them; they
+            // aren't on the menus themselves.
+            new Module(Page.Business, "Business", () => new AreaViewModel(services, AppArea.Business), "Money") { IsArea = true },
             // Clients and billing is one entry: clients, quotes, invoices, money and what recurs are its tabs, so a
             // client and what they're billed are never in different places. It has no page of its own; opening it
             // opens the tab used last. The five pages are as they were, only not on the menus themselves.
@@ -291,35 +330,33 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Money, "Money", () => new MoneyViewModel(services), "Money") { Under = Page.Billing },
             new Module(Page.Retainers, "Recurring", () => new RetainersViewModel(services), "Retainers") { Under = Page.Billing },
             new Module(Page.Studio, "Studio", () => new StudioViewModel(services), "Studio", fullBleed: true),
-            new Module(Page.Projects, "Projects", () => new ProjectsViewModel(services), "Projects", fullBleed: true) { InPlanner = true },
-            new Module(Page.Calendar, "Calendar", () => new CalendarViewModel(services), "Calendar", fullBleed: true) { InPlanner = true },
-            new Module(Page.Diary, "Diary", () => new DiaryViewModel(services), "Diary") { InPlanner = true },
-            new Module(Page.Time, "Time", () => new TimeViewModel(services), "Time") { InPlanner = true },
-            new NavGroup("computer", "COMPUTER") { Icon = "Tools" },
+            Tab(AppArea.Computer, "computer"),
+            new Module(Page.Computer, "Computer", () => new AreaViewModel(services, AppArea.Computer), "Folder") { IsArea = true },
             new Module(Page.Files, "Files", () => new FilesViewModel(services), "Folder", fullBleed: true),
-            new Module(Page.Pdf, "PDF tools", () => new PdfViewModel(services), "Quotes", fullBleed: true),
             new Module(Page.Notes, "Notes", () => new NotesViewModel(services), "Notes", fullBleed: true),
+            new Module(Page.Pdf, "PDF tools", () => new PdfViewModel(services), "Quotes", fullBleed: true),
             // The small tools live on their area's page; the ones pinned there show here too, under their heading.
             ToolCatalogue.Link(ToolKind.Compare),
             ToolCatalogue.Link(ToolKind.Duplicates),
             ToolCatalogue.Link(ToolKind.Calculator),
             ToolCatalogue.Link(ToolKind.Passwords),
-            ToolCatalogue.Link(ToolKind.Colours),
             ToolCatalogue.Link(ToolKind.Snippets),
+            ToolCatalogue.Link(ToolKind.Ruler),
             ToolCatalogue.Link(ToolKind.ScreenText),
-            new NavGroup("web-tools", "WEB TOOLS") { Icon = "SiteCheck" },
+            new Module(Page.Markup, "Mark-up", () => new MarkupViewModel(services), "Markup"),
+            Tab(AppArea.Tools, "tools"),
+            new Module(Page.Tools, "Tools", () => new AreaViewModel(services, AppArea.Tools), "Tools") { IsArea = true },
+            ToolCatalogue.Link(ToolKind.Browser),
             new Module(Page.SiteCheck, "Site check", () => BuildSiteCheck(services), "SiteCheck"),
             new Module(Page.Crawler, "Site crawler", () => new CrawlerViewModel(services), "Crawler"),
-            new Module(Page.Markup, "Mark-up", () => new MarkupViewModel(services), "Markup"),
+            ToolCatalogue.Link(ToolKind.PageCapture),
+            ToolCatalogue.Link(ToolKind.Dns),
+            ToolCatalogue.Link(ToolKind.WebHelpers),
+            ToolCatalogue.Link(ToolKind.Qr),
             ToolCatalogue.Link(ToolKind.Images),
             ToolCatalogue.Link(ToolKind.Logos),
             ToolCatalogue.Link(ToolKind.Social),
-            ToolCatalogue.Link(ToolKind.Qr),
-            ToolCatalogue.Link(ToolKind.WebHelpers),
-            ToolCatalogue.Link(ToolKind.Dns),
-            ToolCatalogue.Link(ToolKind.Browser),
-            ToolCatalogue.Link(ToolKind.PageCapture),
-            ToolCatalogue.Link(ToolKind.Ruler),
+            ToolCatalogue.Link(ToolKind.Colours),
             new NavGroup("end", ""),
             new Module(Page.Settings, "Settings", () => new SettingsViewModel(services), "Settings", readingWidth: true),
         ];
@@ -346,26 +383,28 @@ public partial class MainViewModel : ViewModelBase
             ];
         }
         Sidebar = new SidebarViewModel(services.Settings, [.. nav.Where(item => item is not Module { IsArea: true } and not Module { Under: not null })], ToolCatalogue.OffToStart, Keep) { EditAsked = () => MenuPart.EditMenuCommand.Execute(null) };
+        // The personal assistant tools are left off the menus unless switched on, and follow at once when they are.
+        Sidebar.Hides = item => item is Module { ForPa: true } && !services.Settings.PaTools;
+        services.Settings.PaToolsChanged += () =>
+        {
+            Sidebar.Refresh();
+            DrawerPart.Refresh();
+            MenuPart.FillDock();
+        };
         services.Go.IsOnMenusAsked = Sidebar.IsOnMenus;
         services.Go.ShowOnMenusAction = Sidebar.ShowOnMenus;
-        AreaTabs = [.. Enum.GetValues<AppArea>().Select(area => new AreaTab(area, a => GoTo(ToolCatalogue.AreaPage(a))))];
-        BillingTabs = [.. BillingTabPages.Select(page => new PageTab(this[page], module => Selected = module))];
+        AreaTabs = [.. ToolCatalogue.TabOrder.Select(area => new AreaTab(area, a => GoTo(ToolCatalogue.AreaPage(a)), a => OpenInWindow(this[ToolCatalogue.AreaPage(a)])))];
+        BillingTabs = [.. BillingTabPages.Select(page => new PageTab(this[page], module => Selected = module, OpenInWindow))];
         Sidebar.LayoutChanged += MenuPart.MenusChanged;
         services.Go.EditMenuAction = () => MenuPart.EditMenuCommand.Execute(null);
         Open = [.. Modules.Select(m => m.Main)];
-        Current = Modules[0].Main;
-        Selected = Modules[0];
+        // The app opens on Overview.
+        Current = this[Page.Overview].Main;
+        Selected = this[Page.Overview];
         mailModule = this[Page.Mail];
         inboxModule = this[Page.Inbox];
         services.Inbox.Changed += () => UpdateInboxBadgeAsync().Forget("Counting what's new in Inbox");
         services.MailCountsChanged = () => { if (mailModule is not null) UpdateMailBadge(); };
-        Sidebar.WorkHeading.AddCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => services.Go.NewProject());
-        // When the sidebar swaps lists, the list now on screen marks the page.
-        Sidebar.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SidebarViewModel.IsPlanner))
-                OnPropertyChanged(nameof(SelectedNav));
-        };
         ListProjects();
         services.Projects.Changed += _ => ListProjects();
         ListMyPages();
@@ -398,6 +437,7 @@ public partial class MainViewModel : ViewModelBase
         if (OperatingSystem.IsWindows() && services.Settings.ChatGptTunnel.On)
             services.ChatGpt.KeepRunning();
         WelcomePart.Welcome();
+        FirstRunPart.OfferIfNew();
         UpdateInboxBadgeAsync().Forget("Counting what's new in Inbox");
 
         // How other pages get here. Each one lands on the right page first, then opens the thing.
@@ -490,8 +530,49 @@ public partial class MainViewModel : ViewModelBase
         };
         go.OpenDiaryAction = day =>
         {
-            Selected = this[Page.Diary];
-            PageOf<DiaryViewModel>(Page.Diary).Show(day);
+            Selected = this[Page.Calendar];
+            PageOf<CalendarViewModel>(Page.Calendar).ShowDiary(day);
+        };
+        go.OpenBriefAction = id =>
+        {
+            Selected = this[Page.Briefs];
+            PageOf<MeetingBriefsViewModel>(Page.Briefs).ShowMeeting(id);
+        };
+        go.FindTimeAction = start =>
+        {
+            Selected = this[Page.FindTime];
+            PageOf<FindTimeViewModel>(Page.FindTime).Start(start);
+        };
+        go.OpenPersonListAction = id =>
+        {
+            Selected = this[Page.Lists];
+            PageOf<PersonListsViewModel>(Page.Lists).Show(id);
+        };
+        go.OpenTripAction = id =>
+        {
+            Selected = this[Page.Trips];
+            PageOf<TripsViewModel>(Page.Trips).OpenTrip(id);
+        };
+        go.OpenCardsAction = () =>
+        {
+            Selected = this[Page.Money];
+            PageOf<MoneyViewModel>(Page.Money).IsCards = true;
+        };
+        go.MailSearchAction = text =>
+        {
+            Selected = mailModule;
+            Mail.Search = text;
+        };
+        go.NewDocumentForAction = (client, kind) =>
+        {
+            Selected = this[Page.Clients];
+            Clients.OpenClient(services.Clients.Get(client.Id) ?? client);
+            (kind == DocumentKind.Quote ? Clients.Detail?.NewQuoteCommand : Clients.Detail?.NewInvoiceCommand)?.Execute(null);
+        };
+        go.OpenMoneyMonthAction = month =>
+        {
+            Selected = this[Page.Money];
+            PageOf<MoneyViewModel>(Page.Money).OpenMonth(month);
         };
         go.OpenProjectAction = id =>
         {
@@ -505,11 +586,7 @@ public partial class MainViewModel : ViewModelBase
             projects.OpenProject(id);
             projects.MessagesViewCommand.Execute(null);
         };
-        go.MyTasksAction = () =>
-        {
-            Selected = this[Page.Projects];
-            PageOf<ProjectsViewModel>(Page.Projects).ShowMine();
-        };
+        go.MyTasksAction = () => Selected = this[Page.Home];
         // Create project opens the template gallery, with a blank project as its first choice, as in Asana.
         go.NewProjectAction = () =>
         {
@@ -577,7 +654,9 @@ public partial class MainViewModel : ViewModelBase
         DockBarPart.FillBar();
     }
 
-    /// <summary>The sidebar entry for a page.</summary>
+    /// <summary>Ctrl+Z away from a box: undoes the newest change made anywhere. False when there was nothing.</summary>
+    public bool UndoLast() => services.UndoLast();
+
     /// <summary>
     /// Opens a page. One that was folded into another opens there on its own view: Domains and hosting is a tab
     /// on Recurring, so going to it shows that tab, and going to Retainers shows the other.
@@ -585,8 +664,8 @@ public partial class MainViewModel : ViewModelBase
     public void GoTo(Page page)
     {
         Selected = this[page];
-        if (page is Page.Renewals or Page.Retainers && Current.Page is RetainersViewModel recurring && recurring.IsListing)
-            recurring.IsRenewals = page == Page.Renewals;
+        if (page is Page.Domains or Page.Retainers && Current.Page is RetainersViewModel recurring && recurring.IsListing)
+            recurring.IsRenewals = page == Page.Domains;
     }
 
     /// <summary>
@@ -598,13 +677,14 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Where opening an entry lands: the page itself, or for one that is several pages in one, the tab used last.</summary>
     public Module Lands(Module entry) => entry.Tabs is null ? entry : Modules.Single(m => m.Key == lastTab[entry.Key]);
 
-    /// <summary>Where a page lives now: one that was folded into another (Week into Calendar) opens that one, so a tab or layout saved before still works.</summary>
+    /// <summary>Where a page lives now: one that was folded into another (Week and Diary into Calendar) opens that one, so a tab or layout saved before still works.</summary>
     public static Page NowIn(Page page) => page switch
     {
         Page.Planner => Page.Calendar,
+        Page.Diary => Page.Calendar,
         Page.Reports => Page.Money,
-        Page.Renewals => Page.Retainers,
         Page.Approvals => Page.Overview,
+        Page.Domains => Page.Retainers,
         _ => page,
     };
 
@@ -736,8 +816,21 @@ public partial class MainViewModel : ViewModelBase
             case Webignite.Core.Search.HitKind.File:
                 services.Go.ShowFile(hit.FilePath!);
                 break;
+            case Webignite.Core.Search.HitKind.Page or Webignite.Core.Search.HitKind.Setting when hit.Place is { } place:
+                switch (QuickSearchViewModel.PlaceOpens(place))
+                {
+                    case ({ } page, _, _):
+                        services.Go.To(page);
+                        break;
+                    case (_, { } tool, _):
+                        services.Go.Tool(tool);
+                        break;
+                    case (_, _, { } section):
+                        services.Go.Settings(section);
+                        break;
+                }
+                break;
             default:
-                services.Go.To(Page.Renewals);
                 break;
         }
     }
@@ -778,7 +871,10 @@ public partial class MainViewModel : ViewModelBase
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenChat() => services.Go.ToggleChat();
 
-    /// <summary>The sidebar itself: hidden or showing, and which groups are folded.</summary>
+    /// <summary>The key of the Planner tab's group on the menus; on the dock it is the whole of Planner.</summary>
+    public const string PlannerKey = "planner";
+
+    /// <summary>What is on the menus behind More and the dock, and in what order.</summary>
     public SidebarViewModel Sidebar { get; }
 
     [ObservableProperty]
@@ -786,8 +882,8 @@ public partial class MainViewModel : ViewModelBase
     public partial Module Selected { get; set; }
 
     /// <summary>
-    /// The icon strip's selection: the page, or the icon of the group it's in, as a group is one icon there. Picking a
-    /// group's icon opens nothing by itself (its pages open beside it), so the pick goes back to the page on screen.
+    /// The side menu's icon strip selection: the page, or the icon of the group it's in, as a group is one icon there.
+    /// Picking a group's icon opens nothing by itself (its pages open beside it), so the pick goes back to the page on screen.
     /// </summary>
     public object? SelectedIcon
     {
@@ -800,11 +896,11 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>The sidebar's selection. Headings can't be picked, so anything that isn't a page is ignored.</summary>
+    /// <summary>What the menus mark as on screen, and what picking an entry there opens. Headings can't be picked.</summary>
     public object? SelectedNav
     {
         get => (object?)ShownProjectLink() ?? (object?)ShownMyPageLink()
-            ?? (Selected is { InPlanner: true } && !Sidebar.IsPlanner ? plannerSection : OnMenusFor(Selected));
+            ?? (Selected is { InPlanner: true } && !Sidebar.IsPlanner && MenuPart?.IsSidebarMenu == true ? plannerSection : OnMenusFor(Selected));
         set
         {
             // A list that doesn't hold the page on screen clears its pick; that's not a choice.
@@ -824,8 +920,8 @@ public partial class MainViewModel : ViewModelBase
                 OpenMyPageLink(pageLink);
             if (value is MyPageGroupLink pageGroup)
                 OpenMyPageGroup(pageGroup);
-            // The Planner entry opens its sidebar, and Home unless a Planner page is on screen already (back to the main
-            // sidebar and in again); the arrow at the top goes back to the main sidebar.
+            // The Planner entry opens My day, unless a Planner page is on screen already; in the side menu it brings
+            // up Planner's own list, and the arrow at the top of that goes back to the main one.
             if (value is SectionLink)
             {
                 if (!Selected.InPlanner)
@@ -867,10 +963,8 @@ public partial class MainViewModel : ViewModelBase
         // A note typed into a widget on Overview.
         foreach (var overview in Built<OverviewViewModel>(Page.Overview))
             overview.Board?.Keep();
-        foreach (var home in Built<PlannerHomeViewModel>(Page.Home))
-            home.KeepNotepad();
-        foreach (var diary in Built<DiaryViewModel>(Page.Diary))
-            diary.Keep();
+        foreach (var calendar in Built<CalendarViewModel>(Page.Calendar))
+            calendar.Keep();
         string? problem = null;
         foreach (var contacts in Built<ContactsViewModel>(Page.Contacts))
         {
@@ -901,7 +995,7 @@ public partial class MainViewModel : ViewModelBase
 
     // The sidebar picks a module; the copy of it used last goes on screen.
     /// <summary>
-    /// The tabs across the top of the window: Mail, Business, Planner, Computer, Tools. Mail opens Mail and Planner its
+    /// The tabs across the top of the window: Mail, Planner, Accounts, Computer, Tools. Mail opens Mail and Planner its
     /// Home; the others open their area's page of tiles. The tab of the area the page on screen belongs to is lit.
     /// </summary>
     public IReadOnlyList<AreaTab> AreaTabs { get; private set; } = [];
@@ -911,6 +1005,7 @@ public partial class MainViewModel : ViewModelBase
         var area = on is null ? null : ToolCatalogue.AreaOf(on.Key, on.InPlanner);
         foreach (var tab in AreaTabs)
             tab.IsOn = tab.Area == area;
+        DrawerPart.Follow(area, on?.Key);
     }
 
     /// <summary>
@@ -921,6 +1016,9 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>One of Billing's pages is on screen, so its tabs show above it.</summary>
     public bool ShowBillingTabs => Selected?.Under == Page.Billing;
+
+    /// <summary>The billing pages' own row of tabs: not while the ribbon shows them already.</summary>
+    public bool ShowBillingStrip => ShowBillingTabs && !(MenuPart.HasTopTabs && DrawerPart.ShowsRibbon);
 
     private static readonly Page[] BillingTabPages = [Page.Clients, Page.Quotes, Page.Invoices, Page.Money, Page.Retainers];
 
@@ -946,10 +1044,11 @@ public partial class MainViewModel : ViewModelBase
         foreach (var tab in BillingTabs)
             tab.IsOn = tab.Module == value;
         OnPropertyChanged(nameof(ShowBillingTabs));
+        OnPropertyChanged(nameof(ShowBillingStrip));
         ShowArea(value);
         if (Current?.Module != value)
             Current = TabFor(value) ?? LastUsed(value);
-        // A Planner page brings the Planner sidebar up; any other page puts the main one back.
+        // In the side menu, a Planner page brings Planner's own list up; any other page puts the main one back.
         if (value.InPlanner)
             Sidebar?.EnterPlanner();
         else
@@ -968,7 +1067,6 @@ public partial class MainViewModel : ViewModelBase
     {
         KeepInTabs(value);
         MenuPart.FillDock();
-        WatchPanes(value);
         WatchProjects(value);
         WatchMyPages(value);
         leaving = null;

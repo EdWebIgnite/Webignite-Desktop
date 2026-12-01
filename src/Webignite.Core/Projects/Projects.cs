@@ -16,6 +16,12 @@ public sealed record Teammate
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 
+/// <summary>
+/// Someone the assistant works for: an owner, or the family. Tasks, diaries and spends can be for one. The colour
+/// is the person's own pick (a mail category colour name), shown as a dot beside what is theirs.
+/// </summary>
+public sealed record Principal(string Id, string Name, string Colour, bool Family = false);
+
 /// <summary>How the Projects page shows a project's tasks: as a list, or as a board with a column per heading.</summary>
 public sealed record ProjectViewSettings
 {
@@ -27,6 +33,9 @@ public sealed record TeamSettings
 {
     public Teammate? Me { get; init; }
     public Teammate? Partner { get; init; }
+
+    /// <summary>The people the assistant works for (the owners, and the family for family tasks): a task can be for one.</summary>
+    public IReadOnlyList<Principal> People { get; init; } = [];
 
     /// <summary>Who made or changed something, by the id it was stamped with: me, my partner, or Claude or ChatGPT.</summary>
     public string NameOf(string? id) =>
@@ -241,7 +250,7 @@ public sealed record Project : ITracked
     /// <summary>Its picture in the sidebar and on Home: an icon's name from <see cref="ProjectLooks.Icons"/>.</summary>
     public string Icon { get; init; } = "";
 
-    /// <summary>Its colour from <see cref="ProjectLooks.Colours"/>; empty picks one from its name.</summary>
+    /// <summary>Its colour: any colour as #RRGGBB, or one of <see cref="ProjectLooks.Colours"/> as kept before; empty picks one from its name.</summary>
     public string Colour { get; init; } = "";
 
     public ProjectHealth Health { get; init; }
@@ -293,6 +302,23 @@ public sealed record ProjectTask : ITracked
     /// <summary>The teammate it's given to, by id.</summary>
     public string? AssignedTo { get; init; }
 
+    /// <summary>Who it is done for, by <see cref="Principal"/> id: one of the people the assistant works for, or the family.</summary>
+    public string? For { get; init; }
+
+    /// <summary>Which company it belongs to, by <see cref="Webignite.Core.People.Company"/> id.</summary>
+    public string? CompanyId { get; init; }
+
+    /// <summary>Marked urgent in the priority matrix, whatever its date (<see cref="Matrix"/>).</summary>
+    public bool Urgent { get; init; }
+
+    /// <summary>Its copy in ClickUp, once it was sent there or came from there (<see cref="ClickUp"/>): the task's id and web address.</summary>
+    public string? ClickUpId { get; init; }
+    public string? ClickUpUrl { get; init; }
+
+    /// <summary>Who it waits on outside (a reply, a receipt, a signature), as typed, and the day they were asked (<see cref="Waiting"/>).</summary>
+    public string? WaitingFor { get; init; }
+    public DateOnly? WaitingSince { get; init; }
+
     public DateOnly? Start { get; init; }
     public DateOnly? Due { get; init; }
     public bool Done { get; init; }
@@ -320,6 +346,9 @@ public sealed record ProjectTask : ITracked
 
     /// <summary>Ticking it off makes the next one, due a day, week, month or year later.</summary>
     public TaskRepeat Repeat { get; init; }
+
+    /// <summary>How long it should take, in minutes, for Plan my day; null for the usual half hour (<see cref="Calendar.DayPlan.UsualMinutes"/>).</summary>
+    public int? Minutes { get; init; }
 
     /// <summary>How many days, weeks, months or years between one and the next: 2 with Weekly is every second week. 1 unless set.</summary>
     public int RepeatEvery { get; init; } = 1;
@@ -569,18 +598,22 @@ public static class ProjectRules
         var document = stored.Document;
         var kind = document.Kind == Webignite.Core.Documents.DocumentKind.Quote ? "Quote" : "Invoice";
         var name = document.Number is { Length: > 0 } number ? $"{kind} {number}" : $"Draft {kind.ToLowerInvariant()}";
-        var total = document.Total is { } amount ? ", " + Webignite.Core.Documents.Money.Rand(amount) : "";
+        var total = document.Total is { } amount ? ", " + Webignite.Core.Documents.Money.Show(amount) : "";
         return $"{name}, {document.Customer.Name}{total}";
     }
 
     /// <summary>
-    /// My tasks: open tasks and subtasks given to me, in projects that aren't deleted or done.
+    /// My tasks: open tasks and subtasks given to me or to nobody, in projects that aren't deleted or done. A task
+    /// nobody was given is the person's own: on one PC there's nobody else for it to be waiting on.
     /// </summary>
     public static IReadOnlyList<ProjectTask> Mine(IEnumerable<ProjectTask> tasks, IEnumerable<Project> projects, string meId)
     {
         var live = projects.Where(p => p.Deleted is null && p.Status != ProjectStatus.Done).Select(p => p.Id).ToHashSet();
-        return [.. tasks.Where(t => t.Deleted is null && !t.Done && t.AssignedTo == meId && live.Contains(t.ProjectId))];
+        return [.. tasks.Where(t => t.Deleted is null && !t.Done && IsMine(t, meId) && live.Contains(t.ProjectId))];
     }
+
+    /// <summary>Given to me, or to nobody.</summary>
+    public static bool IsMine(ProjectTask task, string meId) => task.AssignedTo is null || task.AssignedTo == meId;
 
     /// <summary>
     /// A time of day as someone typed it for when a task is due: "14:00", "2pm", "9", or nothing for no time.
@@ -1214,8 +1247,22 @@ public static class ProjectLooks
     public static string IconOf(Project project) =>
         Icons.Contains(project.Icon) ? project.Icon : OldIcons.GetValueOrDefault(project.Icon) ?? Icons[0];
 
+    // Category colour names ("teal", "purple"), as the demo and older projects were given, onto the nearest of Asana's.
+    private static readonly Dictionary<string, string> CategoryColours = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["red"] = "Red", ["orange"] = "Orange", ["yellow"] = "Yellow", ["lime"] = "YellowGreen", ["green"] = "Green",
+        ["mint"] = "BlueGreen", ["teal"] = "BlueGreen", ["cyan"] = "Aqua", ["blue"] = "Blue", ["indigo"] = "Indigo",
+        ["purple"] = "Purple", ["magenta"] = "Magenta", ["pink"] = "Pink", ["brown"] = "YellowOrange", ["grey"] = "CoolGrey", ["graphite"] = "CoolGrey",
+    };
+
+    /// <summary>
+    /// A project's colour as it shows: any colour picked as #RRGGBB, one of Asana's names as kept before the shared
+    /// colour list, an older name moved onto Asana's, or one from its name when it has none it can use.
+    /// </summary>
     public static string ColourOf(Project project) =>
-        Colours.Contains(project.Colour) ? project.Colour : OldColours.GetValueOrDefault(project.Colour) ?? ColourFor(project.Name);
+        Colours.Contains(project.Colour) ? project.Colour
+        : Layout.ColourLibrary.Hex(project.Colour) is { } hex && project.Colour.TrimStart().StartsWith('#') ? hex
+        : OldColours.GetValueOrDefault(project.Colour) ?? CategoryColours.GetValueOrDefault(project.Colour ?? "") ?? ColourFor(project.Name);
 
     /// <summary>A colour from a name, always the same for the same name.</summary>
     public static string ColourFor(string name)

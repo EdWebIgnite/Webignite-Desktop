@@ -86,6 +86,45 @@ public sealed class AssistantTools(LocalStore store, MailService mail, TimeProvi
         return new SearchResult(list, notes.Count == 0 ? null : string.Join(" ", notes.Distinct()));
     }
 
+    public sealed record ThreadMailText(string Id, DateTimeOffset Date, string? From, string Text);
+    public sealed record ThreadSummaryRequest(string Warning, string Instructions, string Subject, int Mails, string SummaryFromThePc, IReadOnlyList<ThreadMailText> Mail);
+
+    /// <summary>What the assistant is asked to write from a conversation: a summary only.</summary>
+    public const string SummaryInstructions =
+        "Write a short summary of this conversation for Eddie: who is in it, who wants what, what was agreed, what is still open, and any dates. "
+        + "A summary only: don't reply, draft or send anything unless Eddie asks. SummaryFromThePc is what Webignite worked out by itself; write a better one.";
+
+    /// <summary>
+    /// The whole conversation a mail is in (in every folder of its mailbox, oldest first), each mail's newest words,
+    /// with Webignite's own summary and the instruction to write a summary only. Reads; changes nothing.
+    /// </summary>
+    public async Task<ThreadSummaryRequest> ThreadSummaryAsync(string id, CancellationToken cancel = default)
+    {
+        var (account, summary) = Find(id);
+        var all = store.ListMailFolders(account.Id).SelectMany(f => store.ListMailSummaries(account.Id, f.Path, 1000));
+        var thread = MailThreads.Group(all).FirstOrDefault(t => t.Messages.Any(m => m.Folder == summary.Folder && m.Uid == summary.Uid))?.Messages ?? [summary];
+        var texts = new List<ThreadMailText>();
+        var messages = new List<ThreadMessage>();
+        foreach (var m in thread.TakeLast(30))
+        {
+            string text;
+            try
+            {
+                text = MailReader.Read(await mail.GetMessageAsync(account, m.Folder, m.Uid, cancel), allowRemoteImages: false).Text;
+            }
+            catch (MailException)
+            {
+                text = m.Preview;
+            }
+            var fresh = ThreadSummaries.Fresh(text);
+            texts.Add(new ThreadMailText(AssistantMail.Id(m), m.Date, m.From?.ToString(), AssistantMail.Trim(fresh)));
+            messages.Add(new ThreadMessage(m.From?.Name, m.From?.Address ?? "", m.Date, text));
+        }
+        var own = store.ListMailAccounts().Select(a => a.Address);
+        return new ThreadSummaryRequest(AssistantMail.Warning, SummaryInstructions, summary.Subject, texts.Count,
+            ThreadSummaries.Text(ThreadSummaries.Summarise(messages, own, dayFirst: null)), texts);
+    }
+
     public async Task<MailContent> ReadAsync(string id, CancellationToken cancel = default)
     {
         var (account, summary) = Find(id);

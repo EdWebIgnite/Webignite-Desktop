@@ -21,7 +21,9 @@ public static class SingleCopy
     public static bool Claim(string[] args)
     {
         var mutex = new Mutex(initiallyOwned: true, "Local\\" + Name, out var first);
-        if (!first && Send(args.FirstOrDefault(a => !a.StartsWith('-')) ?? ""))
+        // "--tour" asks the copy already running to play the showcase tour; anything else is a file to open.
+        var opening = args.Contains(App.TourSwitch, StringComparer.OrdinalIgnoreCase) ? App.TourSwitch : args.FirstOrDefault(a => !a.StartsWith('-')) ?? "";
+        if (!first && Send(opening))
         {
             mutex.Dispose();
             return false;

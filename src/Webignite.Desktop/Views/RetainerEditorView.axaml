@@ -5,8 +5,9 @@
              xmlns:v="using:Webignite.Desktop.Views"
              x:Class="Webignite.Desktop.Views.RetainerEditorView"
              x:DataType="vm:RetainerEditorViewModel"
-             x:Name="Root">
-  <StackPanel Spacing="18">
+             x:Name="Root"
+             ClipToBounds="False">
+  <StackPanel Spacing="18" c:FormKeys.Escape="{Binding CancelCommand}">
     <StackPanel Spacing="4">
       <Button Classes="link" Content="← Back to retainers" Command="{Binding CancelCommand}" Padding="0,2" Margin="0,0,0,6" />
       <TextBlock Classes="h1" Text="{Binding Heading}" />
@@ -14,7 +15,7 @@
                  Text="Each month an invoice is drafted on this PC on the day you choose. Nothing goes to Xero or the client until you send it." />
     </StackPanel>
 
-    <Border Classes="card">
+    <Border Classes="card" c:FormKeys.Enter="{Binding SaveCommand}">
       <Grid ColumnDefinitions="2*,16,2*,16,90,16,*">
         <StackPanel Grid.Column="0">
           <TextBlock Classes="label" Text="Client" />
@@ -39,7 +40,7 @@
       <StackPanel>
         <v:LinesEditor Lines="{Binding Lines}" RemoveCommand="{Binding RemoveLineCommand}" Placeholder="What it covers" />
         <DockPanel Margin="12,12,20,16">
-          <TextBlock DockPanel.Dock="Right" Classes="figure" FontSize="18" Text="{Binding Total}" VerticalAlignment="Center" />
+          <TextBlock DockPanel.Dock="Right" Classes="figure" FontSize="{DynamicResource Text18}" Text="{Binding Total}" VerticalAlignment="Center" />
           <Button Classes="quiet" Content="+ Add line" Command="{Binding AddLineCommand}" />
         </DockPanel>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Margin="20,0,20,16" TextWrapping="Wrap"

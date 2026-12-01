@@ -9,7 +9,7 @@ public class ClientFactsTests
     {
         var facts = ClientFacts.Of(new Client { Id = "1", Name = "Bosveld Builders", Phone = "082 555 0142", Email = " ", HourlyRate = 650m });
         Assert.Equal(["Phone", "Hourly rate"], facts.Select(f => f.Label));
-        Assert.Equal(Webignite.Core.Documents.Money.Rand(650m), facts[1].Value);
+        Assert.Equal(Webignite.Core.Documents.Money.Show(650m), facts[1].Value);
     }
 
     [Fact]

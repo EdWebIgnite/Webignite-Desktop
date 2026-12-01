@@ -473,6 +473,9 @@ public sealed record FileSettings
     /// <summary>Whether the details pane (preview, size, dates) shows beside the list.</summary>
     public bool ShowDetails { get; init; }
 
+    /// <summary>The side list's headings folded up (Clients, Favourites, Tags, Folders, This PC), by heading.</summary>
+    public IReadOnlyList<string> FoldedPlaces { get; init; } = [];
+
     /// <summary>The folder files were last picked from or saved in, where the next pick starts.</summary>
     public string? LastPicked { get; init; }
 

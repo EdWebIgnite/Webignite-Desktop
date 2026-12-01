@@ -55,7 +55,7 @@ public sealed class TaskTests : IDisposable
         var doc = Samples.NewInvoice() with { Date = Today.AddDays(-20), DueOrExpiryDate = Today.AddDays(-13) };
         var invoice = Stored(doc, DocumentStatus.InXero, Now.AddDays(-20), "INV-0101").WithXero(x => x with { Id = "i101" });
         var task = Assert.Single(AutomaticTasks.Suggest([invoice], new HashSet<string>(), new TaskSettings(), Today, Now));
-        Assert.Equal($"Chase overdue INV-0101 for Karoo Coffee Roasters, {Money.Rand(450m)}", task.Title);
+        Assert.Equal($"Chase overdue INV-0101 for Karoo Coffee Roasters, {Money.Show(450m)}", task.Title);
 
         // Reminder emailed yesterday: nothing new until a week has gone by, then the next round's to-do.
         var chased = invoice with { Delivery = invoice.Delivery with { Chased = Now.AddDays(-1), ChaseCount = 1 } };

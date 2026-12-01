@@ -20,6 +20,8 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public SettingsFileTagsViewModel FileTags { get; }
     public SettingsPicturesViewModel Pictures { get; }
     public SettingsSpellingViewModel Spelling { get; }
+    public SettingsDemoViewModel Demo { get; }
+    public SettingsPeopleViewModel People { get; }
     public SettingsMailBrandViewModel MailBrand { get; }
     public SettingsChatGptViewModel ChatGpt { get; }
     public SettingsAccountViewModel Account { get; }
@@ -32,6 +34,8 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         FileTags = new(services);
         Pictures = new(services);
         Spelling = new(services);
+        Demo = new(services);
+        People = new(services);
         MailBrand = new(services);
         ChatGpt = new(services);
         Account = new(services);
@@ -124,19 +128,19 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public bool IsLight => services.Settings.Appearance.Theme == Theme.Light;
     public bool IsDark => services.Settings.Appearance.Theme == Theme.Dark;
     public bool IsFollowingWindows => services.Settings.Appearance.Theme == Theme.FollowWindows;
+    public bool IsWebigniteDark => services.Settings.Appearance.DarkPalette == DarkPalette.Webignite;
     public bool IsGraphite => services.Settings.Appearance.DarkPalette == DarkPalette.Graphite;
     public bool IsMidnight => services.Settings.Appearance.DarkPalette == DarkPalette.Midnight;
     public bool IsWarm => services.Settings.Appearance.DarkPalette == DarkPalette.Warm;
+    public bool IsDusk => services.Settings.Appearance.DarkPalette == DarkPalette.Dusk;
     public bool IsAsanaDark => services.Settings.Appearance.DarkPalette == DarkPalette.Asana;
     public bool IsStandardLight => services.Settings.Appearance.LightPalette == LightPalette.Standard;
     public bool IsAsanaLight => services.Settings.Appearance.LightPalette == LightPalette.Asana;
+    public bool IsWebigniteLight => services.Settings.Appearance.LightPalette == LightPalette.Webignite;
 
     public bool IsClassic => services.Settings.Appearance.Style == LookStyle.Classic;
     public bool IsAiry => services.Settings.Appearance.Style == LookStyle.Airy;
-    public bool IsDarkSidebar => services.Settings.Appearance.Sidebar == SidebarTone.Dark;
-    public bool IsLightSidebar => services.Settings.Appearance.Sidebar == SidebarTone.Light;
 
-    public bool IsMenuSidebar => services.Settings.Appearance.Menu == Webignite.Core.Layout.MenuKind.Sidebar;
     public bool IsMenuDock => services.Settings.Appearance.Menu == Webignite.Core.Layout.MenuKind.Dock;
 
     [RelayCommand]
@@ -144,6 +148,31 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     {
         if (Enum.TryParse<Webignite.Core.Layout.MenuKind>(kind, out var value))
             SetLook(services.Settings.Appearance with { Menu = Webignite.Core.Layout.MenuKinds.Offered(value) });
+    }
+
+    public bool IsPlacesTop => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Top;
+    public bool IsPlacesDock => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Dock;
+    public bool IsPlacesBoth => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Both;
+    public bool IsPlacesSide => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Side;
+
+    /// <summary>The personal assistant tools on the menus and in Settings (Trips, Family, cards, ClickUp, voice notes, demo data).</summary>
+    public bool PaTools
+    {
+        get => services.Settings.PaTools;
+        set
+        {
+            services.Settings.PaTools = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShownSections));
+        }
+    }
+    public bool ShowsDock => Webignite.Core.Layout.MenuPlacesRules.ShowsDock(services.Settings.Appearance.Places);
+
+    [RelayCommand]
+    private void UsePlaces(string places)
+    {
+        if (Enum.TryParse<Webignite.Core.Layout.MenuPlaces>(places, out var value))
+            SetLook(services.Settings.Appearance with { Places = value });
     }
 
     [RelayCommand]
@@ -154,13 +183,6 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     {
         if (Enum.TryParse<LookStyle>(style, out var value))
             SetLook(services.Settings.Appearance with { Style = value });
-    }
-
-    [RelayCommand]
-    private void UseSidebar(string tone)
-    {
-        if (Enum.TryParse<SidebarTone>(tone, out var value))
-            SetLook(services.Settings.Appearance with { Sidebar = value });
     }
 
     [RelayCommand]
@@ -198,7 +220,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     private void LookChanged(AppearanceSettings look)
     {
-        foreach (var name in new[] { nameof(IsLight), nameof(IsDark), nameof(IsFollowingWindows), nameof(IsGraphite), nameof(IsMidnight), nameof(IsWarm), nameof(IsAsanaDark), nameof(IsStandardLight), nameof(IsAsanaLight), nameof(IsClassic), nameof(IsAiry), nameof(IsDarkSidebar), nameof(IsLightSidebar), nameof(IsMenuSidebar), nameof(IsMenuDock) })
+        foreach (var name in new[] { nameof(IsLight), nameof(IsDark), nameof(IsFollowingWindows), nameof(IsWebigniteDark), nameof(IsGraphite), nameof(IsMidnight), nameof(IsWarm), nameof(IsDusk), nameof(IsAsanaDark), nameof(IsStandardLight), nameof(IsAsanaLight), nameof(IsWebigniteLight), nameof(IsClassic), nameof(IsAiry), nameof(IsMenuDock), nameof(IsPlacesTop), nameof(IsPlacesDock), nameof(IsPlacesBoth), nameof(IsPlacesSide), nameof(ShowsDock) })
             OnPropertyChanged(name);
     }
 
@@ -275,6 +297,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         var documents = services.Settings.Documents;
         InvoiceDueDays = documents.InvoiceDueDays.ToString();
         QuoteExpiryDays = documents.QuoteExpiryDays.ToString();
+        CurrencyChoice = Currencies.Of(documents.Currency);
         LoadFields();
         ClientId = services.Settings.Xero.ClientId ?? "";
         UpdateXeroStatus();
@@ -370,8 +393,8 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         get
         {
             var root = Files.FileOps.ClientRoot(services.Settings.Files) is { } set ? Path.GetFileName(set.TrimEnd('\\', '/')) : "Clients";
-            var direct = DirectFolder.Length > 0 ? $@"{root}\{DirectFolder}\Trimax\New website" : $@"{root}\Trimax\New website";
-            return $@"A studio's projects go in {root}\G3\Amos. A client you work with directly goes in {direct}.";
+            var direct = DirectFolder.Length > 0 ? $@"{root}\{DirectFolder}\Mercer Studio Ltd\Office move" : $@"{root}\Mercer Studio Ltd\Office move";
+            return $@"Work that comes through another company goes in {root}\Northfield Homes Ltd\Sam Mercer. A client you work with directly goes in {direct}.";
         }
     }
 
@@ -584,6 +607,16 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     [ObservableProperty]
     public partial string DefaultsMessage { get; set; } = "";
 
+    /// <summary>The currencies to pick from for new documents and how amounts are shown.</summary>
+    public IReadOnlyList<CurrencyInfo> CurrencyChoices => Currencies.All;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersPayFast))]
+    public partial CurrencyInfo CurrencyChoice { get; set; } = Currencies.Of(null);
+
+    /// <summary>PayFast's merchant ID is asked for only when amounts are in Rand, the one currency PayFast takes.</summary>
+    public bool OffersPayFast => PayFast.Takes(CurrencyChoice.Code);
+
     [ObservableProperty]
     public partial string ClientId { get; set; }
 
@@ -605,8 +638,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             DefaultsMessage = "Use whole days between 0 and 365.";
             return;
         }
-        services.Settings.Documents = services.Settings.Documents with { InvoiceDueDays = due, QuoteExpiryDays = expiry };
-        DefaultsMessage = "Saved. New documents will use these.";
+        services.Settings.Documents = services.Settings.Documents with { InvoiceDueDays = due, QuoteExpiryDays = expiry, Currency = CurrencyChoice.Code };
+        Money.Currency = CurrencyChoice.Code;
+        DefaultsMessage = "Saved. New documents will use these, and amounts show in " + CurrencyChoice.Name + ".";
     }
 
     private bool CanConnect() => !IsConnecting;
@@ -715,7 +749,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     [ObservableProperty] public partial bool ThemeProblem { get; set; }
 
     public string ThemeText => services.Settings.Xero.BrandingThemeName is { } name
-        ? $"Quotes and invoices use the {name} theme in Xero, with its payment options (such as Payfast's Pay now) on the online invoice."
+        ? $"Quotes and invoices use the {name} theme in Xero, with its payment options (such as a Pay now button) on the online invoice."
         : "Quotes and invoices use Xero's default theme. Choose one to be sure clients get its Pay now button.";
 
     public bool HasThemes => BrandingThemes.Count > 0;
@@ -778,6 +812,6 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 public sealed record PriceRow(PriceEntry Entry)
 {
     public string Name => Entry.Name;
-    public string Summary => (Entry.Lines.Count == 1 ? "1 line, " : $"{Entry.Lines.Count} lines, ") + Money.Rand(Entry.Total);
+    public string Summary => (Entry.Lines.Count == 1 ? "1 line, " : $"{Entry.Lines.Count} lines, ") + Money.Show(Entry.Total);
     public string LinesText => string.Join(" · ", Entry.Lines.Select(l => l.Description));
 }

@@ -50,7 +50,9 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     {
         this.services = services;
         ChosenTool = Tools[0];
-        ChosenPen = Pens[0];
+        ListRecent();
+        Pen = Recent.Count > 0 ? Recent[0].Colour : MarkColour.Red;
+        ListRecent();
     }
 
     public IReadOnlyList<ToolChoice> Tools { get; } =
@@ -60,7 +62,55 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
         new(MarkKind.Blur, "Blur, for passwords and details"),
     ];
 
-    public IReadOnlyList<PenChoice> Pens { get; } = [new(MarkColour.Red, "Red"), new(MarkColour.Yellow, "Yellow"), new(MarkColour.Blue, "Blue")];
+    /// <summary>The colours picked lately, small, beside the wheel; the one in use is marked.</summary>
+    public ObservableCollection<PenChoice> Recent { get; } = [];
+
+    /// <summary>The pen's colour: any colour, from the recent ones, the wheel or a hex code.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PenBrush), nameof(PenHex))]
+    public partial Rgb Pen { get; private set; }
+
+    public IBrush PenBrush => new SolidColorBrush(MarkupCanvas.ColourOf(Pen));
+    public string PenHex => Pen.Hex;
+
+    /// <summary>The wheel shows the soft (pastel) versions of its colours; kept for next time.</summary>
+    public bool Pastel
+    {
+        get => services.Settings.MarkupPastel;
+        set
+        {
+            if (services.Settings.MarkupPastel == value)
+                return;
+            services.Settings.MarkupPastel = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Picks a pen colour. Kept among the recent ones unless it is only being tried (dragging on the wheel).</summary>
+    public void UsePen(Rgb colour, bool keep = true)
+    {
+        Pen = colour;
+        if (keep)
+            services.Settings.MarkupColours = MarkColour.Remember(services.Settings.MarkupColours, colour);
+        ListRecent();
+    }
+
+    /// <summary>A colour typed as a code, #E03131 or E03131. Says whether it was one.</summary>
+    public bool UseHex(string text)
+    {
+        if (Colours.Parse(text) is not { } colour)
+            return false;
+        UsePen(colour);
+        return true;
+    }
+
+    private void ListRecent()
+    {
+        var colours = services.Settings.MarkupColours.Select(Colours.Parse).OfType<Rgb>().Take(MarkColour.RecentShown).ToList();
+        Recent.Clear();
+        foreach (var colour in colours)
+            Recent.Add(new PenChoice(colour, colour == Pen, this));
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImage), nameof(ImageSize))]
@@ -74,10 +124,6 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Tool))]
     public partial ToolChoice? ChosenTool { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Pen))]
-    public partial PenChoice? ChosenPen { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SaveToText))]
@@ -94,8 +140,15 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     [ObservableProperty] public partial bool MessageProblem { get; set; }
 
     public MarkKind Tool => ChosenTool?.Kind ?? MarkKind.Pin;
-    public MarkColour Pen => ChosenPen?.Colour ?? MarkColour.Red;
     public bool HasImage => Image is not null;
+
+    /// <summary>What to do while there is no picture, naming the screenshot shortcut chosen in Settings, if any.</summary>
+    public string EmptyHint => "Click Take a screenshot" + (services.Settings.Screenshots.Shortcut is { Length: > 0 } keys ? $", or press {keys} from any program" : "")
+        + ". You can also paste a picture or drop an image file on this box.";
+
+    /// <summary>Set up in Settings: the Screenshots section, where the shortcut is chosen.</summary>
+    [RelayCommand]
+    private void OpenShortcutSettings() => services.Go.Settings("screenshots");
     public string ImageSize => Image is { } i ? $"{i.PixelSize.Width} × {i.PixelSize.Height}" : "";
     public bool HasPins => Pins.Count > 0;
 
@@ -306,9 +359,16 @@ public sealed record ToolChoice(MarkKind Kind, string Label)
     public override string ToString() => Label;
 }
 
-public sealed record PenChoice(MarkColour Colour, string Label)
+/// <summary>A recent pen colour: a small dot to pick it again.</summary>
+public sealed partial class PenChoice(Rgb colour, bool isOn, MarkupViewModel owner)
 {
+    public Rgb Colour { get; } = colour;
+    public bool IsOn { get; } = isOn;
+    public string Label => Colour.Hex;
     public IBrush Brush => new SolidColorBrush(MarkupCanvas.ColourOf(Colour));
+
+    [RelayCommand]
+    private void Pick() => owner.UsePen(Colour);
 }
 
 /// <summary>One numbered note and what it says.</summary>

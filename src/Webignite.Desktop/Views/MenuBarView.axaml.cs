@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Views;
 
@@ -9,5 +10,21 @@ public partial class MenuBarView : UserControl
     {
         InitializeComponent();
         Looks.Attach(this, "Menu");
+    }
+
+    private void NotificationsOpened(object? sender, EventArgs e)
+    {
+        if (sender is Flyout { Content: null } flyout)
+            flyout.Content = new NotificationsList { DataContext = DataContext };
+        (DataContext as MainViewModel)?.NotificationsSeen();
+    }
+
+    // Made each time it opens, so it lists the pages as they are now; picking one closes it.
+    private void MyPagesOpened(object? sender, EventArgs e)
+    {
+        if (sender is not Flyout flyout || DataContext is not MainViewModel main || TopLevel.GetTopLevel(this) is not MainWindow window)
+            return;
+        var items = main.MyPagesItems().Select(i => new DrawerItem(i.Title, i.Icon, () => i.OpenCommand.Execute(null), flyout.Hide, i.PopOut)).ToList();
+        flyout.Content = window.DrawerCard(items);
     }
 }

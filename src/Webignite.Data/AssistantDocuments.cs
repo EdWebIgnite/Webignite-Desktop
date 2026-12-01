@@ -25,12 +25,12 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
 
     public Prepared Draft(string kind, string customer, IReadOnlyList<DraftLine> lines, DocumentSource source,
         string? customerEmail = null, string? reference = null, string? notes = null, decimal? discountPercent = null, decimal? discountAmount = null,
-        string? project = null)
+        string? project = null, string? company = null)
     {
         if (discountPercent is not null && discountAmount is not null)
             throw new ArgumentException("Give the discount as a percentage or an amount, not both.");
         if (discountPercent is <= 0 or > 100 || discountAmount is <= 0)
-            throw new ArgumentException("A discount is a percentage up to 100 or an amount in Rand above nothing.");
+            throw new ArgumentException("A discount is a percentage up to 100 or an amount above nothing.");
         var parsed = kind.Trim().ToLowerInvariant() switch
         {
             "quote" => DocumentKind.Quote,
@@ -53,6 +53,13 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             : customerEmail.Trim();
 
         var settings = store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
+        var companies = store.GetSetting<Webignite.Core.People.CompanySettings>("companies") ?? new Webignite.Core.People.CompanySettings();
+        var from = company is { Length: > 0 } wanted
+            ? companies.Companies.FirstOrDefault(c => string.Equals(c.Name, wanted.Trim(), StringComparison.OrdinalIgnoreCase) || c.Id == wanted.Trim())
+                ?? throw new ArgumentException($"No company called {wanted.Trim()} is set up. Use one of: {string.Join(", ", companies.Companies.Select(c => c.Name))}.")
+            : companies.Companies.Count == 1 ? companies.Companies[0] : null;
+        if (from is null && companies.Companies.Count > 1)
+            throw new ArgumentException($"Say which company it is from: {string.Join(" or ", companies.Companies.Select(c => c.Name))}.");
         var document = DocumentDefaults.Complete(new Document
         {
             Kind = parsed,
@@ -63,7 +70,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             DocumentDiscountPercent = discountPercent,
             DocumentDiscountAmount = discountAmount is { } off ? Money.Cents(off) : null,
             Lines = Lines(lines),
-        }, settings, DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
+        }, settings, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), from);
         if (!string.IsNullOrWhiteSpace(project))
             document = DocumentFields.With(document, DocumentFields.Project, project);
 
@@ -76,7 +83,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         });
         var problems = DocumentValidator.Validate(document);
         return new Prepared(stored.Id, kind.Trim().ToLowerInvariant(), document.Customer.Name, document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-            document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Rand(document.Total ?? 0), problems,
+            document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(document.Total ?? 0), problems,
             "Saved in Webignite under To approve for Eddie to check. Nothing has gone to Xero, and it is not sent to the customer."
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
     }
@@ -93,7 +100,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         if (discountPercent is not null && discountAmount is not null)
             throw new ArgumentException("Give the discount as a percentage or an amount, not both.");
         if (discountPercent is < 0 or > 100 || discountAmount is < 0)
-            throw new ArgumentException("A discount is a percentage up to 100 or an amount in Rand; 0 takes the discount off.");
+            throw new ArgumentException("A discount is a percentage up to 100 or an amount; 0 takes the discount off.");
         if (lines is not null && (lines.Count == 0 || lines.All(l => string.IsNullOrWhiteSpace(l.Description))))
             throw new ArgumentException("Give every line the document should have, at least one with a description. Leave lines out to keep them as they are.");
         if (lines?.Any(l => l.UnitPrice is < 0 || l.Quantity is < 0) == true)
@@ -152,7 +159,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
 
         var problems = DocumentValidator.Validate(saved.Document);
         return new Prepared(saved.Id, Word(saved), saved.Document.Customer.Name, saved.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-            saved.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Rand(saved.Document.Total ?? 0), problems,
+            saved.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(saved.Document.Total ?? 0), problems,
             (xeroDraft
                 ? $"Changed in Webignite. Xero still has the old copy of draft {saved.Xero.Number}: it waits under To approve for Eddie to check, then he clicks Update draft in Xero (or Discard changes to keep Xero's). It is not sent to the customer."
                 : "Changed in Webignite. It waits under To approve for Eddie to check, marked as changed. Nothing has gone to Xero, and it is not sent to the customer.")
@@ -222,11 +229,11 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             .Where(s => wanted.Length == 0 || Webignite.Core.Clients.ClientDirectory.Key(s.Document.Customer.Name).Contains(wanted, StringComparison.Ordinal))
             .Take(Math.Clamp(limit <= 0 ? 20 : limit, 1, 100))
             .Select(s => new Listed(s.Id, s.Document.Kind.ToString().ToLowerInvariant(), OwnInvoicing.NumberOf(s), s.Document.Customer.Name, s.Document.Reference,
-                s.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Rand(s.Document.Total ?? 0), StatusText(s),
+                s.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(s.Document.Total ?? 0), StatusText(s),
                 s.Document.Lines.Select(l => (string.IsNullOrWhiteSpace(l.Product) ? "" : l.Product + ": ")
-                    + (l.IsPriced ? $"{l.Description}: {l.Quantity:0.##} x {Money.Rand(l.UnitPrice ?? 0)}" : l.Description)).ToList(),
+                    + (l.IsPriced ? $"{l.Description}: {l.Quantity:0.##} x {Money.Show(l.UnitPrice ?? 0)}" : l.Description)).ToList(),
                 Approvals.AssistantMayChange(s), s.Document.Notes,
-                s.Document.DocumentDiscountPercent is { } percent ? $"{percent:0.##}%" : s.Document.DocumentDiscountAmount is { } amount ? Money.Rand(amount) : null,
+                s.Document.DocumentDiscountPercent is { } percent ? $"{percent:0.##}%" : s.Document.DocumentDiscountAmount is { } amount ? Money.Show(amount) : null,
                 DocumentFields.Value(s.Document, DocumentFields.Project) is { Length: > 0 } project ? project : null))
             .ToList();
     }

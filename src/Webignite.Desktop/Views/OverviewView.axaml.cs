@@ -14,6 +14,7 @@ public partial class OverviewView : UserControl
     public OverviewView()
     {
         InitializeComponent();
+        AgendaChipMenus.Listen(this, () => DataContext is ViewModels.OverviewViewModel overview ? overview.Refresh : null);
         Lower.SizeChanged += (_, _) => Arrange();
         DataContextChanged += (_, _) => Follow();
         NeedsCard.PropertyChanged += (_, e) =>
@@ -132,13 +133,32 @@ public partial class OverviewView : UserControl
     }
 
     // Done or Dismiss on one of Today's items: a click on its label at the right, heard once for the whole list.
+    // A double-click elsewhere on an item opens what it is about: the task, the invoice or quote, or the diary.
     private void ClearPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
-        if (e.Source is Avalonia.Controls.TextBlock { Tag: "clear", DataContext: Webignite.Desktop.ViewModels.AgendaItemViewModel { CanClear: true } item }
-            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+        if (e.Source is Avalonia.Controls.TextBlock { Tag: "clear", DataContext: Webignite.Desktop.ViewModels.AgendaItemViewModel { CanClear: true } item })
         {
             e.Handled = true;
             item.Clear();
+        }
+        else if (e.ClickCount == 2 && (e.Source as Control)?.DataContext is Webignite.Desktop.ViewModels.AgendaItemViewModel open
+            && DataContext is ViewModels.OverviewViewModel overview)
+        {
+            e.Handled = true;
+            overview.OpenAgenda(open);
+        }
+    }
+
+    // One of the sweep's finds: a click opens where it lives.
+    private void AlertPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if ((e.Source as Control)?.DataContext is Webignite.Core.Alerts.SweepAlert alert && DataContext is ViewModels.OverviewViewModel overview
+            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            e.Handled = true;
+            overview.OpenAlert(alert);
         }
     }
 }

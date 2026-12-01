@@ -546,7 +546,7 @@ public sealed class ProjectTaskPageTests
 
         Assert.Equal(["i", "q"], ProjectRules.DocumentsFor(karoo, docs).Select(d => d.Id));
         Assert.Equal(["x", "i", "q"], ProjectRules.DocumentsFor(null, docs).Select(d => d.Id));
-        Assert.Equal("Invoice INV-0107, karoo  coffee roasters, " + Webignite.Core.Documents.Money.Rand(2725m), ProjectRules.DocumentLabel(docs[1]));
+        Assert.Equal("Invoice INV-0107, karoo  coffee roasters, " + Webignite.Core.Documents.Money.Show(2725m), ProjectRules.DocumentLabel(docs[1]));
         Assert.Equal("Draft invoice, Fynbos Physio", ProjectRules.DocumentLabel(docs[2]));
     }
 }
@@ -610,7 +610,7 @@ public sealed class MyTaskTests
         new() { Id = id, ProjectId = project, Title = id, AssignedTo = who, Due = due, Done = done, Priority = priority };
 
     [Fact]
-    public void My_tasks_are_open_tasks_given_to_me_in_live_projects()
+    public void My_tasks_are_open_tasks_given_to_me_or_nobody_in_live_projects()
     {
         var projects = new[]
         {
@@ -620,7 +620,7 @@ public sealed class MyTaskTests
         };
         var tasks = new[] { Task("mine"), Task("theirs", who: "partner"), Task("ticked", done: true), Task("old", "done"), Task("lost", "gone"), Task("nobody", who: null) };
 
-        Assert.Equal(["mine"], ProjectRules.Mine(tasks, projects, "me").Select(t => t.Id));
+        Assert.Equal(["mine", "nobody"], ProjectRules.Mine(tasks, projects, "me").Select(t => t.Id));
     }
 
     [Fact]

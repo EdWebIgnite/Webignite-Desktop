@@ -4,15 +4,18 @@ using System.Text;
 namespace Webignite.Xero.Auth;
 
 /// <summary>
-/// Waits on http://localhost:{port}/callback for Xero to send the sign-in code back, the standard
+/// Waits on http://localhost:{port}/callback for Xero or Google to send the sign-in code back, the standard
 /// way for desktop apps (RFC 8252). It listens on this PC only and stops after one answer.
 /// </summary>
 public sealed class LoopbackReceiver : IDisposable
 {
     private readonly HttpListener listener = new();
+    private readonly string service;
 
-    public LoopbackReceiver(int port)
+    /// <summary>Listens for the sign-in code from <paramref name="service"/> (Xero, Google), named in what the browser shows.</summary>
+    public LoopbackReceiver(int port, string service = "Xero")
     {
+        this.service = service;
         listener.Prefixes.Add($"http://localhost:{port}/callback/");
         listener.Start();
     }
@@ -27,21 +30,21 @@ public sealed class LoopbackReceiver : IDisposable
             // could open this address, and mustn't be able to cancel the sign-in or slip in a code.
             if (query["state"] != expectedState)
             {
-                await Reply(context, query["code"] is null && query["error"] is null ? "Waiting for Xero." : "This sign-in link doesn't match. Start again from Webignite.",
+                await Reply(context, query["code"] is null && query["error"] is null ? $"Waiting for {service}." : "This sign-in link doesn't match. Start again from Webignite.",
                     query["code"] is null && query["error"] is null ? 404 : 400);
                 continue;
             }
             if (query["error"] is { } error)
             {
-                await Reply(context, "Xero sign-in was cancelled. You can close this tab.");
-                throw new XeroSignInException(error == "access_denied" ? "Sign-in was cancelled in Xero." : $"Xero refused the sign-in: {error}.");
+                await Reply(context, $"{service} sign-in was cancelled. You can close this tab.");
+                throw new XeroSignInException(error == "access_denied" ? $"Sign-in was cancelled in {service}." : $"{service} refused the sign-in: {error}.");
             }
             if (query["code"] is not { Length: > 0 } code)
             {
-                await Reply(context, "Waiting for Xero.", 404);
+                await Reply(context, $"Waiting for {service}.", 404);
                 continue;
             }
-            await Reply(context, "Signed in to Xero. You can close this tab and go back to Webignite.");
+            await Reply(context, $"Signed in to {service}. You can close this tab and go back to Webignite.");
             return code;
         }
     }

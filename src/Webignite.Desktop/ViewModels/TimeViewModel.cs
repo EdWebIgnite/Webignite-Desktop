@@ -234,8 +234,8 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
         PeriodTotal = TimeRules.Format(total);
         var (worth, unpriced) = TimeRules.Worth(entries, clients);
         PeriodValue = worth is not { } value ? ""
-            : unpriced == 0 ? $"{Money.Rand(value)} at your hourly rates"
-            : $"{Money.Rand(value)} at your hourly rates, and {TimeRules.Format(unpriced)} with no rate";
+            : unpriced == 0 ? $"{Money.Show(value)} at your hourly rates"
+            : $"{Money.Show(value)} at your hourly rates, and {TimeRules.Format(unpriced)} with no rate";
         Totals.Clear();
         foreach (var line in TimeRules.Totals(entries, clients))
             Totals.Add(new TimeTotalRow(line, total));
@@ -256,7 +256,7 @@ public sealed record TimeTotalRow(TimeTotal Total, int PeriodMinutes)
     public string Label => Total.Label;
     public string Time => TimeRules.Format(Total.Minutes);
     public bool IsProject => Total.ProjectId is not null;
-    public string Value => Total.Value is { } value ? Money.Rand(value) : "";
+    public string Value => Total.Value is { } value ? Money.Show(value) : "";
 
     /// <summary>Share of the period's time, 0 to 1, for the bar.</summary>
     public double Share => PeriodMinutes == 0 ? 0 : (double)Total.Minutes / PeriodMinutes;

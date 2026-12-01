@@ -18,10 +18,11 @@ public static class TodayList
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var dismissed = services.Settings.TodayDismissed.ToHashSet(StringComparer.Ordinal);
+        var painter = new ChipPainter(services);
         return [.. Agenda.Build(today, today, services.Store.ListEvents(today, today), services.Store.ListTasks(), services.Documents.List(),
                 services.Projects.Agenda(today, today, services.Me().Id))
             .Where(i => !i.Done && !dismissed.Contains(Key(i)))
-            .Select(i => new AgendaItemViewModel(i, clear: row => Clear(services, row.Item, changed)))];
+            .Select(i => new AgendaItemViewModel(i, clear: row => Clear(services, row.Item, changed)) { Look = painter.Look(i) })];
     }
 
     private static void Clear(AppServices services, AgendaItem item, Action changed)

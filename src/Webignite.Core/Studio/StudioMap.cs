@@ -82,7 +82,7 @@ public static class StudioMap
             {
                 var number = string.IsNullOrWhiteSpace(quote.Document.Number) ? "Quote" : $"Quote {quote.Document.Number}";
                 mine.Add(new Star("quote:" + quote.Id, StarKind.Quote, number, client.Id, 1, StarState.Busy,
-                    $"{Money.Rand(quote.Document.Total ?? quote.Document.LinesTotal())}, {(quote.Status == DocumentStatus.Draft ? "being written" : "waiting for an answer")}"));
+                    $"{Money.Show(quote.Document.Total ?? quote.Document.LinesTotal())}, {(quote.Status == DocumentStatus.Draft ? "being written" : "waiting for an answer")}"));
             }
             var money = invoiced.GetValueOrDefault(key);
             stars.Add(new Star(client.Id, StarKind.Client, client.Called, null, (double)(money / 1000m) + mine.Count + 1, StateOf(mine), Summary(mine, money)));
@@ -117,7 +117,7 @@ public static class StudioMap
         Count(StarKind.Domain, "renewal", "renewals");
         Count(StarKind.Quote, "quote out", "quotes out");
         if (invoiced is > 0)
-            parts.Add($"{Money.Rand(invoiced.Value)} invoiced this year");
+            parts.Add($"{Money.Show(invoiced.Value)} invoiced this year");
         return parts.Count == 0 ? "Nothing on the go" : string.Join(", ", parts);
 
         void Count(StarKind kind, string one, string many)

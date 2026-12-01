@@ -61,7 +61,7 @@ public sealed class StudioMapTests
         // Drafts and invoices older than a year don't count.
         Assert.Equal(13.5, stars.Single(s => s.Id == "c1").Weight);
         Assert.Equal(1, stars.Single(s => s.Id == "c2").Weight);
-        Assert.Equal($"{Money.Rand(12500m)} invoiced this year", stars.Single(s => s.Id == "c1").Detail);
+        Assert.Equal($"{Money.Show(12500m)} invoiced this year", stars.Single(s => s.Id == "c1").Detail);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class StudioMapTests
 
         var quote = Assert.Single(stars, s => s.Kind == StarKind.Quote);
         Assert.Equal("Quote Q-12", quote.Name);
-        Assert.Equal($"{Money.Rand(8500m)}, waiting for an answer", quote.Detail);
+        Assert.Equal($"{Money.Show(8500m)}, waiting for an answer", quote.Detail);
         Assert.Equal("1 quote out", stars[0].Detail);
         Assert.Equal(StarState.Busy, stars[0].State);
     }

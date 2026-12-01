@@ -45,8 +45,9 @@ public partial class CalculatorView : UserControl
             case Key.Enter:
                 WorkOut();
                 break;
-            case Key.Escape:
-                Tools?.ClearSumCommand.Execute(null);
+            // Esc clears the sum; with nothing to clear it is left for the window, which closes.
+            case Key.Escape when Tools is { Sum.Length: > 0 } tools:
+                tools.ClearSumCommand.Execute(null);
                 break;
             // The number pad's point gives a comma on PCs set to a comma decimal; here it is always the point.
             case Key.Decimal:

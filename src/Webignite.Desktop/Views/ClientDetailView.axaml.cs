@@ -49,6 +49,24 @@ public partial class ClientDetailView : UserControl
                 else
                     await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
             };
+        if (DataContext is ClientDetailViewModel asked)
+        {
+            asked.TaskBoxWanted = FocusTaskBox;
+            if (asked.WantsTaskBox)
+                FocusTaskBox();
+        }
+    }
+
+    // New task for them, from the clients list: the add box under Tasks, ready to type in.
+    private void FocusTaskBox()
+    {
+        if (DataContext is ClientDetailViewModel client)
+            client.WantsTaskBox = false;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            NewTaskBox.BringIntoView();
+            NewTaskBox.Focus();
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private void LinkFiles(object? sender, RoutedEventArgs e) => LinkFilesAsync(sender, e).Forget("Linking files", tell: true);

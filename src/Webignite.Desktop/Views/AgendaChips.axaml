@@ -1,6 +1,7 @@
 <!-- Shared look for agenda items: a coloured bar by kind (event, to-do, quote, invoice). -->
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Webignite.Desktop.Views">
   <Style Selector="Border.chip">
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Padding" Value="6,2" />
@@ -27,42 +28,186 @@
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
   </Style>
 
-  <Style Selector="Button.day">
-    <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="6,4" />
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-    <Setter Property="BorderThickness" Value="0,0,1,1" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="VerticalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="VerticalContentAlignment" Value="Top" />
+  <!-- The calendar's look, as ActiveCollab's: the whole calendar in one white card with a very soft shadow, a header
+       row inside it (the view picker, the month stepper with Today, and the month big on the right), a pale band of
+       weekday names in small capitals, faint hairlines, numbers small and muted at each day's top right, and today
+       a soft warm fill with a line in the button colour along its top. The month, the week and the two weeks share it. -->
+  <!-- Only inside the calendar's pages: written for the whole app, every Button, Border and TextBlock anywhere
+       carried a record of each of these, wanted or not. -->
+  <Style Selector="v|CalendarView, v|DiaryView, v|PlannerView">
+    <Style Selector="^ Border.calcard">
+      <Setter Property="BorderBrush" Value="{DynamicResource CalendarLine}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <!-- Normal weight, not Light: a Light face is a whole extra font loaded only for this one title (about 8 MB). -->
+    <Style Selector="^ TextBlock.pagetitle">
+      <Setter Property="FontSize" Value="{DynamicResource Text30}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="^ Border.calbar">
+      <Setter Property="Padding" Value="20,0" />
+      <Setter Property="MinHeight" Value="66" />
+    </Style>
+    <Style Selector="^ TextBlock.caltitle">
+      <Setter Property="FontSize" Value="{DynamicResource Text20}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <!-- The view picker: one small rounded pill with the view's name and a chevron, as ActiveCollab's Calendars button. -->
+    <Style Selector="^ Button.calpick">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="14,5,10,5" />
+      <Setter Property="FontSize" Value="{DynamicResource Text13}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^ Button.calpick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CalendarHead}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Muted}" />
+    </Style>
+    <!-- The stepper: back, the month, forward, joined in one outlined rounded box. -->
+    <Style Selector="^ Border.calstep">
+      <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^ Border.calstep TextBlock.calsteplabel">
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="MinWidth" Value="120" />
+      <Setter Property="Margin" Value="14,0" />
+    </Style>
+    <Style Selector="^ Button.calarrow">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="^ Button.calarrow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CalendarHead}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="^ Border.calstepline">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource Line2}" />
+    </Style>
+    <Style Selector="^ Button.caltoday">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="14,5" />
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^ Button.caltoday:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CalendarHead}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Muted}" />
+    </Style>
+    <!-- The weekday band. -->
+    <Style Selector="^ Border.calhead">
+      <Setter Property="Background" Value="{DynamicResource CalendarHead}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CalendarLine}" />
+      <Setter Property="BorderThickness" Value="0,1" />
+    </Style>
+    <Style Selector="^ TextBlock.calweekday">
+      <Setter Property="FontSize" Value="{DynamicResource Text10x5}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Margin" Value="8,10,12,10" />
+    </Style>
+    <Style Selector="^ :is(Control).narrow TextBlock.calweekday.full">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^ TextBlock.calweekday.short">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^ :is(Control).narrow TextBlock.calweekday.short">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <!-- A day's number: small, muted, at its top right; a step lighter outside the month, plain text colour today. -->
+    <Style Selector="^ TextBlock.daynum">
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,0,2,0" />
+    </Style>
+    <Style Selector="^ TextBlock.daynum.other">
+      <Setter Property="Foreground" Value="{DynamicResource CalendarOtherDay}" />
+    </Style>
+    <Style Selector="^ TextBlock.daynum.today">
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <!-- Today's line along the top of its cell. -->
+
+    <!-- The week's + on each day: no frame, muted, beside the number. -->
+    <Style Selector="^ Border.weekday Button.dayadd">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+
+    <Style Selector="^ Button.day">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="10,8,10,6" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CalendarLine}" />
+      <Setter Property="BorderThickness" Value="0,0,1,1" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
+    <Style Selector="^ Button.day:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CalendarHead}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CalendarLine}" />
+    </Style>
+    <Style Selector="^ Button.day.today">
+      <Setter Property="Background" Value="{DynamicResource CalendarToday}" />
+    </Style>
+    <Style Selector="^ Button.day.today:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource CalendarToday}" />
+    </Style>
+    <!-- Today's line along the top of the month's cell, drawn as an inset shadow so the 42 cells carry no extra control. -->
+    <Style Selector="^ Button.day.today /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BoxShadow" Value="{DynamicResource CalendarTodayLine}" />
+    </Style>
+    <!-- The day picked for the panel beside the month: a thin outline in the button colour (today is marked already). -->
+    <Style Selector="^ Button.day.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="^ Button.day.selected.today /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource CalendarLine}" />
+      <Setter Property="BorderThickness" Value="0,0,1,1" />
+    </Style>
+    <Style Selector="^ Border.card.today">
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
   </Style>
-  <Style Selector="Button.day:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Surface2}" />
-  </Style>
-  <Style Selector="Button.day.other">
-    <Setter Property="Background" Value="{DynamicResource Surface2}" />
-  </Style>
-  <Style Selector="Button.day.other TextBlock.daynum">
-    <Setter Property="Foreground" Value="{DynamicResource Line2}" />
-  </Style>
-  <Style Selector="Button.day.selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
-    <Setter Property="BorderThickness" Value="2" />
-  </Style>
-  <Style Selector="Border.todaydot">
-    <Setter Property="Background" Value="{DynamicResource Primary}" />
-    <Setter Property="CornerRadius" Value="11" />
-    <Setter Property="Width" Value="22" />
-    <Setter Property="Height" Value="22" />
-  </Style>
-  <Style Selector="TextBlock.daynum.today">
-    <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
-  </Style>
-  <Style Selector="Border.card.today">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
-    <Setter Property="BorderThickness" Value="2" />
+  <!-- The line across today. The project timeline's line takes it too. -->
+  <Style Selector="v|CalendarView, v|DiaryView, v|PlannerView, v|ProjectsView">
+    <Style Selector="^ Border.todayline">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
   </Style>
 </Styles>

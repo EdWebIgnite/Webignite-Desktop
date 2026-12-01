@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Clients;
+using Webignite.Core.People;
 using Webignite.Core.Projects;
 using Webignite.Services;
 
@@ -31,9 +32,14 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     private bool ours;
     internal bool loading;
 
-    public ProjectsViewModel(AppServices services)
+    /// <param name="myDay">
+    /// The Planner's My day: this page held on My tasks, headed with the day and today's meetings. A project opened
+    /// from it opens on the Projects page.
+    /// </param>
+    public ProjectsViewModel(AppServices services, bool myDay = false)
     {
         this.services = services;
+        IsMyDay = myDay;
         OverviewPart = new(services, this);
         TimelinePart = new(services, this);
         FieldsPart = new(services, this);
@@ -41,7 +47,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         FilesPart = new(services, this);
         GalleryPart = new(services, this);
         MyTodosPart = new(services, this);
-        Panels = new PanelsViewModel(services.Settings, "projects", [("list", "Projects"), ("project", "Open project"), ("task", "Open task")]);
+        Panels = new PanelsViewModel(services.Settings, myDay ? "my-day" : "projects", [("list", "Projects"), ("project", "Open project"), ("task", "Open task")], main: "project");
         typing.Tick += (_, _) => SaveTyped();
         services.Projects.Changed += ElsewhereChanged;
         Tab = services.Settings.ProjectView.Board ? ProjectTab.Board : ProjectTab.List;
@@ -49,7 +55,50 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         if (Panels.CanHide("task"))
             Panels["task"].IsShown = false;
         Refresh();
+        if (myDay)
+        {
+            services.MorningSweep.Changed += MorningChanged;
+            services.FridayReconcile.Changed += FridayChanged;
+            services.MonthEnd.Changed += MonthEndChanged;
+            ShowMine();
+        }
     }
+
+    /// <summary>This page is the Planner's My day (see the constructor).</summary>
+    public bool IsMyDay { get; }
+
+    /// <summary>"My day" on My day, "My tasks" when the Projects page shows them.</summary>
+    public string MyHeading => IsMyDay ? "My day" : "My tasks";
+
+    /// <summary>"Good morning, Sunday 29 November", in the PC's own way of writing the day.</summary>
+    public string MyDayLine => $"{Webignite.Core.Projects.PlannerHome.Greeting(DateTime.Now.Hour)}. {DateTime.Today.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture)}.";
+
+    /// <summary>Today's meetings, in time order, on My day.</summary>
+    public ObservableCollection<MyDayMeeting> TodayMeetings { get; } = [];
+
+    public bool HasTodayMeetings => TodayMeetings.Count > 0;
+
+    private void ListTodayMeetings()
+    {
+        TodayMeetings.Clear();
+        if (!IsMyDay)
+            return;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var events = services.Store.ListEvents(today, today).Where(e => e.Date == today).ToList();
+        // Each meeting with what the diary checks find wrong with it, as Overview's Diaries card has them.
+        var flags = Webignite.Core.Calendar.Diaries.Check(events, services.Settings.Diaries, today, today);
+        // Notes on the people at each meeting ("Takes coffee black"), read only when a meeting has someone on it.
+        var people = events.Any(e => e.Attendees.Count > 0) ? services.Store.ListContacts().Where(p => p.Preferences.Count > 0).ToList() : [];
+        var painter = events.Count > 0 ? new ChipPainter(services) : null;
+        foreach (var meeting in events.OrderBy(e => e.Start is null ? 0 : 1).ThenBy(e => e.Start))
+            TodayMeetings.Add(new MyDayMeeting(meeting, string.Join(" · ", flags.Where(f => f.Events.Any(x => x.Id == meeting.Id)).Select(f => f.Text)),
+                Webignite.Core.Clients.PeopleNotes.WithNotesAt(people, meeting).Select(Webignite.Core.Clients.PeopleNotes.Hint).OfType<string>().FirstOrDefault(),
+                painter?.Colour(meeting)));
+        OnPropertyChanged(nameof(HasTodayMeetings));
+    }
+
+    /// <summary>One of today's meetings clicked on My day: the diary at its day.</summary>
+    public void OpenMeeting(MyDayMeeting meeting) => services.Go.Diary(meeting.Day);
 
     public PanelsViewModel Panels { get; }
 
@@ -76,7 +125,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             Panels["list"].IsShown = true;
     }
 
-    public string? TabTitle => IsMyTasks ? "My tasks" : IsTemplates ? "Templates" : open is null ? null : EditName.Trim().Length > 0 ? EditName.Trim() : "Project";
+    public string? TabTitle => IsMyTasks ? MyHeading : IsTemplates ? "Templates" : open is null ? null : EditName.Trim().Length > 0 ? EditName.Trim() : "Project";
 
     public const string ShowingMine = "#mine";
     public const string ShowingTemplates = "#templates";
@@ -137,7 +186,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         SharedProjects.Clear();
         PersonalProjects.Clear();
         var clients = services.Clients.List().ToDictionary(c => c.Id, c => c.Name);
-        MyCount = services.Projects.Mine(services.Me().Id).Count;
+        MyCount = services.Projects.Mine(services.Me().Id).Count + MyTodosPart.MyTodos().Count(t => !t.Done);
         foreach (var project in ProjectRules.Listed(services.Projects.Projects(), ShowDone))
         {
             var row = new ProjectRow(project, project.ClientId is { } id && clients.TryGetValue(id, out var name) ? name : null) { IsOpen = project.Id == open?.Id };
@@ -248,6 +297,11 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     /// <summary>Opens a project by id, e.g. from Ctrl+K or a client's page later.</summary>
     public void OpenProject(string id)
     {
+        if (IsMyDay)
+        {
+            services.Go.Project(id);
+            return;
+        }
         SaveTyped();
         if (services.Projects.Get(id) is { } project)
         {
@@ -277,6 +331,10 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     public bool MyTasksEmpty => IsMyTasks && MyRows.Count == 0;
 
+    /// <summary>The My tasks row on the list of projects: opens My day.</summary>
+    [RelayCommand]
+    private void GoToMyDay() => services.Go.MyTasks();
+
     [RelayCommand]
     public void ShowMine()
     {
@@ -290,12 +348,25 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         TuckList();
     }
 
+    /// <summary>How many of a group's tasks show before Show more.</summary>
+    public const int GroupFirst = 6;
+
+    private readonly HashSet<string> shownGroups = [];
+
+    /// <summary>Show more under a group: the whole group shows, until the page is let go.</summary>
+    internal void ShowWholeGroup(string title)
+    {
+        shownGroups.Add(title);
+        ShowMyTasks();
+    }
+
     internal void ShowMyTasks()
     {
+        ListTodayMeetings();
         MyRows.Clear();
         var me = services.Me().Id;
-        var mine = services.Projects.Mine(me);
-        var todos = MyTodosPart.MyTodos();
+        var mine = services.Projects.Mine(me).Where(t => PassesWho(t.For, t.CompanyId)).ToList();
+        var todos = MyTodosPart.MyTodos().Where(t => PassesWho(t.For, t.CompanyId)).ToList();
         var openTodos = todos.Count(t => !t.Done);
         MyCount = mine.Count + openTodos;
         var names = services.Projects.Projects().ToDictionary(p => p.Id, p => p.Name);
@@ -304,7 +375,10 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         foreach (var (title, items) in MyWork.ByWhen(mine, todos, today, System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
         {
             MyRows.Add(new MyGroupRow(title, items.Count, title == "Overdue"));
-            foreach (var item in items)
+            // A long group shows its first few, with Show more for the rest: a row drawn for each of hundreds of
+            // tasks costs a lot of memory and makes the page slow to open.
+            var shown = shownGroups.Contains(title) ? items : items.Take(GroupFirst).ToList();
+            foreach (var item in shown)
             {
                 if (item.Todo is { } todo)
                 {
@@ -319,8 +393,13 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
                     IsOpen = task.Id == Detail?.Task.Id,
                 });
             }
+            if (items.Count > shown.Count)
+                MyRows.Add(new MyMoreRow(title, items.Count - shown.Count, this));
         }
         MySummary = MyWork.Summary(mine.Count, openTodos);
+        ListWaiting();
+        if (MyDayAsMatrix)
+            FillMatrix(mine, names);
         MyTodosPart.MyMessage = "";
         OnPropertyChanged(nameof(MyTasksEmpty));
     }
@@ -329,7 +408,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     [NotifyPropertyChangedFor(nameof(TabTitle))]
     public partial string EditName { get; set; } = "";
 
-    [ObservableProperty] public partial bool EditShared { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowShareHint))]
+    public partial bool EditShared { get; set; }
 
     // The header, as Asana's: the project's coloured square, a star, and how it's going.
 
@@ -345,7 +426,13 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     public bool HasHealth => EditHealth != ProjectHealth.None;
 
     public static IReadOnlyList<string> IconChoices => ProjectLooks.Icons;
-    public static IReadOnlyList<string> ColourChoices => ProjectLooks.Colours;
+    /// <summary>The colours offered for a project: the shared list (Settings, Colours), presets and the person's own.</summary>
+    public IReadOnlyList<Webignite.Core.Layout.LibraryColour> ColourChoices => Webignite.Core.Layout.ColourLibrary.All(services.Settings.ColourLibrary);
+
+    /// <summary>The project's colour for the colour picker to start from, when it is one picked by code.</summary>
+    public string? EditColourCode => EditColour.StartsWith('#') ? EditColour : null;
+
+    partial void OnEditColourChanged(string value) => OnPropertyChanged(nameof(EditColourCode));
 
     public static IReadOnlyList<ProjectHealth> HealthChoices { get; } = [ProjectHealth.OnTrack, ProjectHealth.AtRisk, ProjectHealth.OffTrack];
 
@@ -357,8 +444,25 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     [RelayCommand]
     private void PickColour(string colour)
     {
+        // Any colour, kept as #RRGGBB; a name of Asana's set still works, as projects saved before have them.
+        colour = Webignite.Core.Layout.ColourLibrary.Hex(colour) ?? (ProjectLooks.Colours.Contains(colour) ? colour : EditColour);
+        if (colour == EditColour)
+            return;
+        if (open is not { } project)
+            return;
+        var was = project.Colour;
         EditColour = colour;
         ChangeProject(p => p with { Colour = colour });
+        services.OfferUndo($"Changed the colour of {project.Name}", () =>
+        {
+            services.Projects.Change(project.Id, p => p with { Colour = was });
+            if (open?.Id == project.Id)
+            {
+                open = services.Projects.Projects().FirstOrDefault(p => p.Id == project.Id) ?? open;
+                EditColour = ProjectLooks.ColourOf(open);
+                ShowList();
+            }
+        });
     }
 
     [RelayCommand]
@@ -390,6 +494,16 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     public IReadOnlyList<Choice<Client?>> ClientChoices { get; private set; } = [];
     public IReadOnlyList<Choice<string?>> People { get; private set; } = [];
+
+    /// <summary>Who a task can be for (the people the assistant works for) and its company, for the task panel and the filters.</summary>
+    public IReadOnlyList<Choice<string?>> ForChoices { get; private set; } = [];
+    public IReadOnlyList<Choice<string?>> CompanyChoices { get; private set; } = [];
+
+    private readonly Dictionary<string, Principal> principals = [];
+    private readonly Dictionary<string, Webignite.Core.People.Company> companies = [];
+
+    internal Principal? PrincipalOf(string? id) => id is not null && principals.TryGetValue(id, out var p) ? p : null;
+    internal Webignite.Core.People.Company? CompanyOf(string? id) => id is not null && companies.TryGetValue(id, out var c) ? c : null;
 
     public static IReadOnlyList<Choice<ProjectStatus>> Statuses { get; } =
         [.. Enum.GetValues<ProjectStatus>().Select(s => new Choice<ProjectStatus>(ProjectRules.Label(s), s))];
@@ -423,11 +537,44 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     [NotifyPropertyChangedFor(nameof(HasFilter), nameof(FilterText))]
     public partial Choice<string?>? FilterTag { get; private set; }
 
-    public bool HasFilter => FilterPriority?.Value is not null || FilterTag?.Value is not null;
+    public bool HasFilter => FilterPriority?.Value is not null || FilterTag?.Value is not null || FilterFor?.Value is not null || FilterCompany?.Value is not null;
+
+    /// <summary>Who tasks are for and their company, as filters on My day and in a project: Anyone, a person, or nobody in particular.</summary>
+    public IReadOnlyList<Choice<string?>> ForFilters { get; private set; } = [new("Anyone", null)];
+    public IReadOnlyList<Choice<string?>> CompanyFilters { get; private set; } = [new("Any company", null)];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFilter), nameof(FilterText))]
+    public partial Choice<string?>? FilterFor { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFilter), nameof(FilterText))]
+    public partial Choice<string?>? FilterCompany { get; set; }
+
+    /// <summary>There is someone or some company to filter by, so the filters show.</summary>
+    public bool HasWhoFilters => ForFilters.Count > 2 || CompanyFilters.Count > 2;
+
+    private bool settingFilters;
+
+    partial void OnFilterForChanged(Choice<string?>? value) => FiltersChanged();
+    partial void OnFilterCompanyChanged(Choice<string?>? value) => FiltersChanged();
+
+    private void FiltersChanged()
+    {
+        if (settingFilters)
+            return;
+        if (IsMyTasks)
+            ShowMyTasks();
+        else if (open is not null)
+            ShowTasks();
+    }
+
+    private bool PassesWho(string? taskFor, string? company) => WhoFor.Passes(taskFor, company, FilterFor?.Value, FilterCompany?.Value);
 
     /// <summary>The filter button's words: "Filter", or what's picked, e.g. "High · design".</summary>
     public string FilterText => HasFilter
-        ? string.Join(" · ", new[] { FilterPriority?.Value is null ? null : FilterPriority.Label, FilterTag?.Value }.Where(t => t is not null))
+        ? string.Join(" · ", new[] { FilterPriority?.Value is null ? null : FilterPriority.Label, FilterTag?.Value,
+            FilterFor?.Value is null ? null : FilterFor.Label, FilterCompany?.Value is null ? null : FilterCompany.Label }.Where(t => t is not null))
         : "Filter";
 
     /// <summary>The priority picked in the filter; the list is one-way, so only a real pick counts.</summary>
@@ -448,6 +595,10 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     {
         FilterPriority = PriorityFilters[0];
         FilterTag = TagFilters[0];
+        settingFilters = true;
+        FilterFor = ForFilters[0];
+        FilterCompany = CompanyFilters[0];
+        settingFilters = false;
         ShowTasks();
     }
 
@@ -460,7 +611,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsList), nameof(IsBoard), nameof(IsFiles), nameof(IsOverview), nameof(IsTimeline), nameof(IsCalendar),
-        nameof(IsMessages), nameof(NoProjectFiles), nameof(ShowsTaskTools), nameof(ShowsSortGroup))]
+        nameof(IsMessages), nameof(NoProjectFiles), nameof(ShowsTaskTools), nameof(ShowsSortGroup), nameof(IsMatrix))]
     public partial ProjectTab Tab { get; private set; }
 
     public bool IsList => Tab == ProjectTab.List;
@@ -500,7 +651,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     public bool IsCalendar => Tab == ProjectTab.Calendar;
 
     /// <summary>Sort and Group belong to the list and the board; Timeline and Calendar lay tasks out by date.</summary>
-    public bool ShowsSortGroup => !IsTimeline && !IsCalendar;
+    public bool ShowsSortGroup => !IsTimeline && !IsCalendar && !IsMatrix;
 
     [RelayCommand]
     private void TimelineView() => ShowOnly(ProjectTab.Timeline);
@@ -543,7 +694,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     private void ShowOnly(ProjectTab tab)
     {
         Tab = tab;
-        if (tab is ProjectTab.Timeline or ProjectTab.Calendar && open is not null)
+        if (tab is ProjectTab.Timeline or ProjectTab.Calendar or ProjectTab.Matrix && open is not null)
             ShowTasks();
     }
 
@@ -555,12 +706,31 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     public string OpenProjectName => open?.Name ?? "";
 
+    /// <summary>Sharing, messages and the Share button only mean something while signed in to sync with someone.</summary>
+    public bool CanShare => services.MaySync;
+
+    public bool ShowShareHint => CanShare && !EditShared;
+
     public string SharedLabel => $"Shared with {services.Team().Partner!.Name}";
 
     private void LoadChoices()
     {
         var team = services.Team();
         People = [new Choice<string?>("No one", null), new Choice<string?>(team.Me!.Name, team.Me.Id), new Choice<string?>(team.Partner!.Name, team.Partner.Id)];
+        ForChoices = [new Choice<string?>("Nobody in particular", null), .. team.People.Select(p => new Choice<string?>(p.Name, p.Id))];
+        CompanyChoices = [new Choice<string?>("No company", null), .. services.Settings.Companies.Companies.Select(c => new Choice<string?>(c.Name, c.Id))];
+        team.People.ToList().ForEach(p => principals[p.Id] = p);
+        settingFilters = true;
+        ForFilters = [new Choice<string?>("Anyone", null), .. team.People.Select(p => new Choice<string?>(p.Name, p.Id)), new Choice<string?>("For nobody in particular", WhoFor.Nobody)];
+        CompanyFilters = [new Choice<string?>("Any company", null), .. services.Settings.Companies.Companies.Select(c => new Choice<string?>(c.Name, c.Id)), new Choice<string?>("No company", WhoFor.Nobody)];
+        FilterFor = ForFilters.FirstOrDefault(f => f.Value == FilterFor?.Value) ?? ForFilters[0];
+        FilterCompany = CompanyFilters.FirstOrDefault(f => f.Value == FilterCompany?.Value) ?? CompanyFilters[0];
+        settingFilters = false;
+        OnPropertyChanged(nameof(ForFilters));
+        OnPropertyChanged(nameof(CompanyFilters));
+        OnPropertyChanged(nameof(HasWhoFilters));
+        foreach (var company in services.Settings.Companies.Companies)
+            companies[company.Id] = company;
         ClientChoices = ClientPicker.Choices("No client", services.Clients.List().OrderBy(c => c.Called, StringComparer.CurrentCultureIgnoreCase));
         OnPropertyChanged(nameof(People));
         OnPropertyChanged(nameof(ClientChoices));
@@ -588,6 +758,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         EditName = project.Name;
         EditShared = project.Shared;
         EditColour = ProjectLooks.ColourOf(project);
+        OnPropertyChanged(nameof(ColourChoices));
         EditIcon = ProjectLooks.IconOf(project);
         EditFavourite = project.Favourite;
         EditHealth = project.Health;
@@ -607,8 +778,21 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         OnPropertyChanged(nameof(Showing));
     }
 
+    private Webignite.Core.Layout.ColourCodingSettings? coding;
+
+    /// <summary>The labels' colours, read once each time the tasks are listed.</summary>
+    internal Webignite.Core.Layout.ColourCodingSettings Coding => coding ??= services.Settings.ColourCoding;
+
+    /// <summary>A label on a task as its coloured chip, with writing that reads on it.</summary>
+    internal TagChip Chip(string tag)
+    {
+        var colour = Webignite.Core.Layout.ColourCoding.TagColour(Coding, tag);
+        return new TagChip(tag, Controls.ColourBrushes.Of(colour)!, Controls.ColourBrushes.Ink(colour));
+    }
+
     internal void ShowTasks()
     {
+        coding = null;
         if (IsMyTasks)
         {
             ShowMyTasks();
@@ -629,7 +813,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         OnPropertyChanged(nameof(FilterPriority));
         var priority = FilterPriority?.Value;
         var tag = FilterTag?.Value;
-        var shown = tasks.Where(t => t.ParentId is not null || ProjectRules.Shows(t, priority, tag)).ToList();
+        var shown = tasks.Where(t => t.ParentId is not null || (ProjectRules.Shows(t, priority, tag) && PassesWho(t.For, t.CompanyId))).ToList();
+        if (IsMatrix)
+            FillMatrix(shown);
         var headings = services.Projects.Headings(open.Id);
         var today = DateOnly.FromDateTime(DateTime.Today);
         string? NameOf(string? id) => id is null ? null : People.FirstOrDefault(p => p.Value == id)?.Label;
@@ -810,9 +996,17 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     {
         if (open is null || title.Trim().Length == 0)
             return;
+        // The same reading as My day's box: "Ring the venue Friday @Sam !" is due Friday, for Sam, high priority.
+        // It stays in this project, so a #word is a tag here.
+        var team = services.Team();
+        var typed = TaskTyping.Read(title, DateOnly.FromDateTime(DateTime.Today),
+            [.. new[] { team.Me, team.Partner }.OfType<Teammate>().Select(p => (p.Id, p.Name))], [],
+            [.. team.People.Select(p => (p.Id, p.Name))], [.. services.Settings.Companies.Companies.Select(c => (c.Id, c.Name))]);
         var (saved, problems) = Ours(() => services.Projects.AddTask(ProjectRules.Filtered(new ProjectTask
         {
-            Id = ProjectRules.NewId(), ProjectId = open.Id, HeadingId = section.Heading?.Id, Title = title,
+            Id = ProjectRules.NewId(), ProjectId = open.Id, HeadingId = section.Heading?.Id, Title = typed.Title.Length > 0 ? typed.Title : title,
+            Due = typed.Due, DueTime = typed.DueTime, AssignedTo = typed.AssignedTo, For = typed.For, CompanyId = typed.CompanyId,
+            Priority = typed.Priority, Tags = typed.Tags,
         }, FilterPriority?.Value, FilterTag?.Value), first));
         Message = saved is null ? string.Join(" ", problems) : "";
         if (saved is null)
@@ -1217,6 +1411,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         SaveTyped();
         typing.Stop();
         services.Projects.Changed -= ElsewhereChanged;
+        services.MorningSweep.Changed -= MorningChanged;
+        services.FridayReconcile.Changed -= FridayChanged;
+        services.MonthEnd.Changed -= MonthEndChanged;
     }
 }
 
@@ -1371,8 +1568,20 @@ public sealed partial class TaskRow : ObservableObject
     public string PriorityLabel => Task.Priority == TaskPriority.Normal ? "" : ProjectRules.Label(Task.Priority);
     public bool IsHigh => Task.Priority == TaskPriority.High;
     public bool IsLow => Task.Priority == TaskPriority.Low;
-    public IReadOnlyList<string> Tags => Task.Tags;
-    public bool HasMarks => Task.Priority != TaskPriority.Normal || Task.Tags.Count > 0 || Task.Repeat != TaskRepeat.None;
+    /// <summary>Its labels as coloured chips (Settings, Colours); made when asked for, as most rows show none.</summary>
+    public IReadOnlyList<TagChip> Tags => Task.Tags.Count == 0 ? [] : [.. Task.Tags.Select(page.Chip)];
+    public bool HasMarks => Task.Priority != TaskPriority.Normal || Task.Tags.Count > 0 || Task.Repeat != TaskRepeat.None || HasFor || HasCompany;
+
+    /// <summary>Who it is for and its company, each a dot in its own colour with the name.</summary>
+    public string ForName => page.PrincipalOf(Task.For)?.Name ?? "";
+    public string ForColour => page.PrincipalOf(Task.For)?.Colour ?? "grey";
+    public bool HasFor => page.PrincipalOf(Task.For) is not null;
+    public string CompanyName => page.CompanyOf(Task.CompanyId)?.Name ?? "";
+    public string CompanyColour => page.CompanyOf(Task.CompanyId)?.Colour ?? "grey";
+    public bool HasCompany => page.CompanyOf(Task.CompanyId) is not null;
+
+    /// <summary>The dots for who it's for and its company, or null so a row without them builds nothing.</summary>
+    public WhoMarks? Who => WhoMarks.For(page.PrincipalOf(Task.For), page.CompanyOf(Task.CompanyId));
 
     /// <summary>Tags or a repeat to show under the name in the list, where priority has a column of its own.</summary>
     public bool HasListMarks => Task.Tags.Count > 0 || Task.Repeat != TaskRepeat.None;
@@ -1391,6 +1600,21 @@ public sealed partial class TaskRow : ObservableObject
 
     /// <summary>The foot of a card on the board: a face and a due date on the left, counts on the right.</summary>
     public bool HasCardFoot => HasWho || HasDue || HasSubtasks || HasComments || HasAttachments;
+
+    // The parts of a card on the board that only some tasks have: the task itself when it has them, null when not,
+    // so a card without them builds nothing for them (cards repeat, and each part costs memory).
+
+    /// <summary>A milestone diamond or a waiting mark before the card's title.</summary>
+    public TaskRow? CardFlags => IsMilestone || IsWaiting ? this : null;
+
+    /// <summary>Priority, a repeat, tags, who it's for and its company, under the card's title.</summary>
+    public TaskRow? CardMarks => HasMarks ? this : null;
+
+    /// <summary>Its custom field choices as small coloured pills.</summary>
+    public TaskRow? CardPills => HasPills ? this : null;
+
+    /// <summary>Subtasks done, comments and files attached, as tiny icons with numbers on the card's foot.</summary>
+    public TaskRow? CardCounts => HasSubtasks || HasComments || HasAttachments ? this : null;
 
     /// <summary>Who it's for, as the list shows it: a name you click to change, or "No one".</summary>
     public string WhoText => AssignedTo?.Value is null ? "No one" : AssignedTo.Label;
@@ -1416,6 +1640,9 @@ public sealed partial class TaskRow : ObservableObject
         OnPropertyChanged(nameof(IsLow));
         OnPropertyChanged(nameof(Tags));
         OnPropertyChanged(nameof(HasMarks));
+        OnPropertyChanged(nameof(CardMarks));
+        foreach (var name in new[] { nameof(ForName), nameof(ForColour), nameof(HasFor), nameof(CompanyName), nameof(CompanyColour), nameof(HasCompany), nameof(Who) })
+            OnPropertyChanged(name);
         OnPropertyChanged(nameof(HasListMarks));
         OnPropertyChanged(nameof(PriorityText));
         OnPropertyChanged(nameof(HasPriority));
@@ -1474,6 +1701,15 @@ public sealed partial class TaskRow : ObservableObject
 }
 
 /// <summary>A group in My tasks: Overdue, Today, This week, Later or No due date.</summary>
+/// <summary>"Show 23 more" under a long group in My tasks.</summary>
+public sealed partial class MyMoreRow(string group, int hidden, ProjectsViewModel page)
+{
+    public string Text => hidden == 1 ? "Show 1 more" : $"Show {hidden.ToString(System.Globalization.CultureInfo.CurrentCulture)} more";
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void ShowAll() => page.ShowWholeGroup(group);
+}
+
 public sealed class MyGroupRow(string title, int count, bool overdue)
 {
     public string Title { get; } = title;
@@ -1534,4 +1770,15 @@ public sealed partial class AddTaskRow(SectionRow section, ProjectsViewModel pag
 }
 
 /// <summary>The views of an open project: the list, the board, its files, the overview, the timeline, the calendar and its messages.</summary>
-public enum ProjectTab { List, Board, Files, Overview, Timeline, Calendar, Messages }
+public enum ProjectTab { List, Board, Files, Overview, Timeline, Calendar, Messages, Matrix }
+
+/// <summary>Who a task is for and its company, as two coloured dots with names; made only for a row that has either.</summary>
+/// <summary>A label on a task as a chip: its name, its colour and the black or white writing that reads on it.</summary>
+public sealed record TagChip(string Name, Avalonia.Media.IBrush Back, Avalonia.Media.IBrush Ink);
+
+public sealed record WhoMarks(string ForName, string ForColour, bool HasFor, string CompanyName, string CompanyColour, bool HasCompany)
+{
+    public static WhoMarks? For(Principal? person, Webignite.Core.People.Company? company) =>
+        person is null && company is null ? null
+        : new(person?.Name ?? "", person?.Colour ?? "grey", person is not null, company?.Name ?? "", company?.Colour ?? "grey", company is not null);
+}

@@ -49,7 +49,7 @@ public sealed class ListHintTests
         var hint = DocumentHeadline.Hint(DocumentKind.Invoice,
             [Invoice(1500, Today.AddDays(-3)), Invoice(900, Today.AddDays(-1)), Invoice(400, Today.AddDays(5), DocumentStatus.Draft)], Today);
         Assert.NotNull(hint);
-        Assert.Equal($"2 invoices are overdue, {Money.Rand(2400m)} in all.", hint.Text);
+        Assert.Equal($"2 invoices are overdue, {Money.Show(2400m)} in all.", hint.Text);
         Assert.Equal(DocumentShow.Overdue, hint.Show);
         Assert.Equal("Show overdue", hint.ActionText);
     }
@@ -58,7 +58,7 @@ public sealed class ListHintTests
     public void One_overdue_invoice_reads_naturally()
     {
         var hint = DocumentHeadline.Hint(DocumentKind.Invoice, [Invoice(1500, Today.AddDays(-3))], Today);
-        Assert.Equal($"1 invoice is overdue, {Money.Rand(1500m)}.", hint?.Text);
+        Assert.Equal($"1 invoice is overdue, {Money.Show(1500m)}.", hint?.Text);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class ListHintTests
 
         var quotes = DocumentHeadline.Hint(DocumentKind.Quote, [Quote(Today.AddDays(10))], Today);
         Assert.Equal("New quote", quotes?.ActionText);
-        Assert.Contains("To-do", quotes?.Text);
+        Assert.Contains("tasks", quotes?.Text);
     }
 
     [Fact]

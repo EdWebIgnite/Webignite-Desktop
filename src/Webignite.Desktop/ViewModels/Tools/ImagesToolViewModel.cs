@@ -6,7 +6,7 @@ using Webignite.Core.Tools;
 
 namespace Webignite.Desktop.ViewModels;
 
-// Website images: resize, compress and convert a batch, saved to a "web" folder beside the originals.
+// Smaller pictures: resize, compress and convert a batch, saved to a "web" folder beside the originals.
 public sealed partial class ImagesToolViewModel : ViewModelBase
 {
     private readonly AppServices services;

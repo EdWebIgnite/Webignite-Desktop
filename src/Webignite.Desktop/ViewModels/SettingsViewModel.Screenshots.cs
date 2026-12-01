@@ -4,7 +4,7 @@ using Webignite.Core.Tools;
 
 namespace Webignite.Desktop.ViewModels;
 
-// Settings, Screenshots: the shortcut that works from any program, and where screenshots are saved.
+// Settings, Screenshots and screen tools: the shortcut that works from any program, and where screenshots are saved.
 public partial class SettingsViewModel
 {
     [ObservableProperty] public partial string ScreenshotShortcut { get; private set; } = "";

@@ -13,7 +13,12 @@ public sealed class ReminderTests
     {
         var notes = new List<string>();
         var windows = new List<string>();
-        app.Services.ShowNote = (title, text, _) => notes.Add(title + " | " + text);
+        // Reminders only: the offers to undo a change made while setting up are left out.
+        app.Services.ShowNote = (title, text, _) =>
+        {
+            if (text != "Click here to undo.")
+                notes.Add(title + " | " + text);
+        };
         app.Services.ShowWindowsNote = (title, text, _) => windows.Add(title + " | " + text);
         app.Services.IsInFront = () => inFront;
         var project = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Bosveld Builders new website" }).Saved!;

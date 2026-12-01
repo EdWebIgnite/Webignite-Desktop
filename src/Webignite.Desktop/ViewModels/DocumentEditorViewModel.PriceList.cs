@@ -64,5 +64,5 @@ public partial class DocumentEditorViewModel
 /// <summary>A price list entry as shown in the drop-down: name and total.</summary>
 public sealed record PriceEntryChoice(PriceEntry Entry)
 {
-    public override string ToString() => $"{Entry.Name}  ({Money.Rand(Entry.Total)})";
+    public override string ToString() => $"{Entry.Name}  ({Money.Show(Entry.Total)})";
 }

@@ -11,8 +11,8 @@ public sealed record PaymentNews(StoredDocument Stored, decimal Amount, bool Pai
         : $"Part payment from {Stored.Document.Customer.Name}";
 
     public string Text => PaidInFull
-        ? $"{Money.Rand(Amount)} came in. Nothing more is owed on it."
-        : $"{Money.Rand(Amount)} came in for {Stored.Xero.Number ?? "an invoice"}. {Money.Rand(Stored.Xero.AmountDue ?? 0)} is still owed.";
+        ? $"{Money.Show(Amount)} came in. Nothing more is owed on it."
+        : $"{Money.Show(Amount)} came in for {Stored.Xero.Number ?? "an invoice"}. {Money.Show(Stored.Xero.AmountDue ?? 0)} is still owed.";
 }
 
 /// <summary>

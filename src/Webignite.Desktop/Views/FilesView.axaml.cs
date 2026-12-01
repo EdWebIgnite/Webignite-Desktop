@@ -153,12 +153,21 @@ public partial class FilesView : FullBleedView
         }
         switch (e.Key)
         {
-            case Key.F when ctrl:
-                SearchBox.Focus();
-                SearchBox.SelectAll();
+            // The tabs along the top, as in Explorer. Ctrl+W on the last tab closes the page's own tab instead.
+            case Key.T when ctrl && !shift:
+                files.NewFolderTabCommand.Execute(null);
                 break;
-            case Key.Escape when files.IsSearching:
-                files.ClearSearchCommand.Execute(null);
+            case Key.W when ctrl && files.CanCloseFolderTab:
+                files.CloseTab();
+                break;
+            case Key.Tab when ctrl && files.FolderTabs.Count > 1:
+                files.StepTab(backwards: shift);
+                break;
+            case Key.F when ctrl:
+                FocusSearch();
+                break;
+            case Key.Escape when files.IsSearching || files.IsSearchOpen:
+                CloseSearch();
                 break;
             // Column view: Right opens the picked folder in the next column, Left goes back a column.
             case Key.Right when files.IsColumns && !alt && files.Selected is [{ IsFolder: true } folder]:
@@ -242,6 +251,25 @@ public partial class FilesView : FullBleedView
             AddressBox.Focus();
             AddressBox.SelectAll();
         }, DispatcherPriority.Loaded);
+    }
+
+    // A click on a tab shows it; the middle button closes it, as in Explorer.
+    private void FolderTabPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is FolderTabRow row && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Source is not Button)
+        {
+            row.ShowCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void FolderTabReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.Middle && (sender as Control)?.DataContext is FolderTabRow row)
+        {
+            row.CloseCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     // A middle click on a folder in the address opens it in a tab of its own.
@@ -364,6 +392,8 @@ public partial class FilesView : FullBleedView
             items.Add(LinkToClientMenu(files));
             if (QuickActionsMenu(files) is { } quick)
                 items.Add(quick);
+            if (picked is [{ IsFolder: false } one] && App.Services is { } services)
+                items.AddRange(Menus.Build(OneFileLines(services, one.Entry.Path)));
             if (picked is [{ IsFolder: true } pin])
                 items.Add(files.IsFavourite(pin.Entry.Path)
                     ? Item("Remove from Favourites", null, () => files.RemoveFavourite(pin.Entry.Path))
@@ -413,6 +443,34 @@ public partial class FilesView : FullBleedView
             items.Add(Item("More options", null, () => WindowsMenu(files)));
         }
         return items;
+    }
+
+    /// <summary>
+    /// For one file: keep it as a card spend's receipt (spends from around the day it was saved), with a trip's leg,
+    /// and for a picture, read the words in it into Text from the screen (Windows only).
+    /// </summary>
+    public static IReadOnlyList<MenuLine> OneFileLines(AppServices services, string path)
+    {
+        var day = DateOnly.FromDateTime(System.IO.File.Exists(path) ? System.IO.File.GetLastWriteTime(path) : DateTime.Today);
+        var lines = new List<MenuLine>
+        {
+            ReceiptKeeping.Menu(services, day, () =>
+            {
+                try
+                {
+                    return (System.IO.Path.GetFileName(path), System.IO.File.ReadAllBytes(path));
+                }
+                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    services.ShowNote?.Invoke("Couldn't read it", e.Message, null);
+                    return null;
+                }
+            }, "Use as a receipt"),
+            TripLegs.FileMenu(services, path),
+        };
+        if (Webignite.Core.Files.FileKinds.IsPicture(path) && services.ReadPictureText is not null)
+            lines.Add(new MenuLine("Read the text", () => services.Go.ReadPictureText(path)) { Tip = "Copies the words in the picture and shows them in Text from the screen" });
+        return lines;
     }
 
     // View, sort and group, as on the toolbar, for right-clicking empty space.
@@ -467,7 +525,7 @@ public partial class FilesView : FullBleedView
         {
             menu.Items.Add(Item("Turn left", null, () => files.RotateLeftCommand.Execute(null)));
             menu.Items.Add(Item("Turn right", null, () => files.RotateRightCommand.Execute(null)));
-            menu.Items.Add(Item("Make a smaller copy for a website", null, () => files.ShrinkCommand.Execute(null)));
+            menu.Items.Add(Item("Make a smaller copy", null, () => files.ShrinkCommand.Execute(null)));
         }
         if (files.CanCombine && !files.IsGathered)
             menu.Items.Add(Item("Put into one PDF", null, () => files.CombineCommand.Execute(null)));
@@ -716,15 +774,29 @@ public partial class FilesView : FullBleedView
         e.Container.EffectiveViewportChanged -= InSight;
         if (!heading)
             e.Container.EffectiveViewportChanged += InSight;
+        // The lists make rows only for what is on screen (and a little either side): each asks Windows for its icon.
+        if (e.Container.DataContext is FileRowViewModel row && Files is { IsThumbnails: false })
+            row.LoadIcon(SmallIconPixels());
     }
+
+    private int SmallIconPixels() => (int)Math.Ceiling(16 * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
 
     private void Clearing(object? sender, ContainerClearingEventArgs e) => e.Container.EffectiveViewportChanged -= InSight;
 
     private void InSight(object? sender, EffectiveViewportChangedEventArgs e)
     {
-        if (sender is Control { DataContext: FileRowViewModel { IsPicture: true } row } container && Files is { IsThumbnails: true }
+        if (sender is Control { DataContext: FileRowViewModel row } container && Files is { IsThumbnails: true }
             && e.EffectiveViewport.Width > 0 && e.EffectiveViewport.Intersects(new Rect(container.Bounds.Size)))
+            DrawBig(row);
+    }
+
+    // In the thumbnails view a picture draws its own thumbnail; anything else takes Windows' big icon or thumbnail.
+    private void DrawBig(FileRowViewModel row)
+    {
+        if (row.IsPicture)
             row.LoadThumbnail(ThumbnailWidth());
+        else
+            row.LoadIcon(ThumbnailWidth());
     }
 
     private int ThumbnailWidth() => (int)Math.Ceiling((Files?.ThumbnailSize ?? 120) * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
@@ -737,16 +809,21 @@ public partial class FilesView : FullBleedView
         // A long path keeps the folder you're in on screen; the start of the path is what scrolls out of sight.
         if (e.PropertyName == nameof(FilesViewModel.Folder))
             Dispatcher.UIThread.Post(() => CrumbScroll.Offset = new Vector(double.MaxValue, 0), DispatcherPriority.Loaded);
-        if (e.PropertyName is not (nameof(FilesViewModel.View) or nameof(FilesViewModel.ThumbnailSize)) || Files is not { IsThumbnails: true })
+        if (e.PropertyName is not (nameof(FilesViewModel.View) or nameof(FilesViewModel.ThumbnailSize)) || Files is not { } files)
             return;
-        // Once laid out in the new view, draw what is now in sight.
+        // Once laid out in the new view, draw what is now in sight, at the size it now shows.
         Dispatcher.UIThread.Post(() =>
         {
             var viewport = FileList.Bounds;
             foreach (var container in FileList.GetRealizedContainers())
-                if (container.DataContext is FileRowViewModel { IsPicture: true } row && container.TranslatePoint(default, FileList) is { } at
-                    && new Rect(at, container.Bounds.Size).Intersects(new Rect(viewport.Size)))
-                    row.LoadThumbnail(ThumbnailWidth());
+            {
+                if (container.DataContext is not FileRowViewModel row)
+                    continue;
+                if (!files.IsThumbnails)
+                    row.LoadIcon(SmallIconPixels());
+                else if (container.TranslatePoint(default, FileList) is { } at && new Rect(at, container.Bounds.Size).Intersects(new Rect(viewport.Size)))
+                    DrawBig(row);
+            }
         }, DispatcherPriority.Loaded);
     }
 
@@ -761,8 +838,7 @@ public partial class FilesView : FullBleedView
                 files.StartSearch();
                 break;
             case Key.Escape:
-                files.ClearSearchCommand.Execute(null);
-                FileList.Focus();
+                CloseSearch();
                 break;
             case Key.Down:
                 FocusFirstRow();
@@ -771,6 +847,122 @@ public partial class FilesView : FullBleedView
                 return;
         }
         e.Handled = true;
+    }
+
+    // The search opens inside the address bar, from its magnifier or Ctrl+F, and closes again when left empty.
+    private void FocusSearch()
+    {
+        Files?.OpenSearchCommand.Execute(null);
+        Dispatcher.UIThread.Post(() =>
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void SearchOpened(object? sender, RoutedEventArgs e) => FocusSearch();
+
+    private void SearchClosed(object? sender, RoutedEventArgs e) => CloseSearch();
+
+    private void CloseSearch()
+    {
+        if (Files is not { } files)
+            return;
+        files.ClearSearchCommand.Execute(null);
+        files.IsSearchOpen = false;
+        FileList.Focus();
+    }
+
+    private void SearchLost(object? sender, RoutedEventArgs e) => Files?.SearchLeft();
+
+    // The toolbar: the same as the keys and the right-click menu.
+    private void RefreshClicked(object? sender, RoutedEventArgs e) => Files?.Refresh();
+
+    private void CutClicked(object? sender, RoutedEventArgs e)
+    {
+        Files?.CutCommand.Execute(null);
+        ShareWithWindows().Forget("Cutting the files");
+    }
+
+    private void CopyClicked(object? sender, RoutedEventArgs e)
+    {
+        Files?.CopyCommand.Execute(null);
+        ShareWithWindows().Forget("Copying the files");
+    }
+
+    private void PasteClicked(object? sender, RoutedEventArgs e) => PasteAsync().Forget("Pasting the files", tell: true);
+
+    private void RenameClicked(object? sender, RoutedEventArgs e) => Files?.StartBulkRename();
+
+    private void MailClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Files is { } files)
+            files.MailPicked().Forget("Putting the files in a mail", tell: true);
+    }
+
+    // New: a folder here, or a tab.
+    private void NewOpening(object? sender, EventArgs e)
+    {
+        if (Files is not { } files || sender is not MenuFlyout flyout)
+            return;
+        flyout.Items.Clear();
+        flyout.Items.Add(Item("Folder", "Ctrl+Shift+N", () => files.NewFolderCommand.Execute(null)));
+        flyout.Items.Add(Item("Tab", "Ctrl+T", () => files.NewFolderTabCommand.Execute(null)));
+    }
+
+    // Sort: by a column, and which way round.
+    private void SortOpening(object? sender, EventArgs e)
+    {
+        if (Files is not { } files || sender is not MenuFlyout flyout)
+            return;
+        flyout.Items.Clear();
+        foreach (var (by, name) in new[] { (Webignite.Core.Files.FileSort.Name, "Name"), (Webignite.Core.Files.FileSort.Modified, "Date changed"),
+                     (Webignite.Core.Files.FileSort.Kind, "Kind"), (Webignite.Core.Files.FileSort.Size, "Size") })
+        {
+            var item = new MenuItem { Header = name, ToggleType = MenuItemToggleType.Radio, IsChecked = files.Sort == by, GroupName = "sort" };
+            item.Click += (_, _) => files.Sort = by;
+            flyout.Items.Add(item);
+        }
+        flyout.Items.Add(new Separator());
+        var up = new MenuItem { Header = "A to Z, oldest or smallest first", ToggleType = MenuItemToggleType.Radio, IsChecked = !files.Descending, GroupName = "way" };
+        up.Click += (_, _) => files.SortDirectionCommand.Execute("up");
+        var down = new MenuItem { Header = "Z to A, newest or biggest first", ToggleType = MenuItemToggleType.Radio, IsChecked = files.Descending, GroupName = "way" };
+        down.Click += (_, _) => files.SortDirectionCommand.Execute("down");
+        flyout.Items.Add(up);
+        flyout.Items.Add(down);
+    }
+
+    private void GroupOpening(object? sender, EventArgs e)
+    {
+        if (Files is not { } files || sender is not MenuFlyout flyout)
+            return;
+        flyout.Items.Clear();
+        foreach (var (by, name) in new[] { (Webignite.Core.Files.FileGrouping.None, "Not grouped"), (Webignite.Core.Files.FileGrouping.Kind, "By kind"),
+                     (Webignite.Core.Files.FileGrouping.Date, "By date"), (Webignite.Core.Files.FileGrouping.Tag, "By tag") })
+        {
+            var item = new MenuItem { Header = name, ToggleType = MenuItemToggleType.Radio, IsChecked = files.Grouping == by, GroupName = "group" };
+            item.Click += (_, _) => files.GroupByCommand.Execute(by);
+            flyout.Items.Add(item);
+        }
+    }
+
+    // Layout: the four ways of showing a folder.
+    private void LayoutOpening(object? sender, EventArgs e)
+    {
+        if (Files is not { } files || sender is not MenuFlyout flyout)
+            return;
+        flyout.Items.Clear();
+        foreach (var (view, name, icon) in new[] { (Webignite.Core.Files.FileView.Details, "Details", "Table"), (Webignite.Core.Files.FileView.List, "List", "Bullets"),
+                     (Webignite.Core.Files.FileView.Thumbnails, "Thumbnails", "Tiles"), (Webignite.Core.Files.FileView.Columns, "Columns, for deep folders", "Columns") })
+        {
+            var item = new MenuItem
+            {
+                Header = name, ToggleType = MenuItemToggleType.Radio, IsChecked = files.View == view, GroupName = "view",
+                Icon = new Controls.Icon { Data = Icon(icon), Size = 15 },
+            };
+            item.Click += (_, _) => files.ShowAsCommand.Execute(view);
+            flyout.Items.Add(item);
+        }
     }
 
     private void FocusFirstRow() => Dispatcher.UIThread.Post(() =>

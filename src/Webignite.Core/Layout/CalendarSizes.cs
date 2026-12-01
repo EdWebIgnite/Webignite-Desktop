@@ -12,6 +12,9 @@ public sealed record CalendarSizes
 
     /// <summary>The calendar was last left on its week, so it opens there again.</summary>
     public bool Week { get; init; }
+
+    /// <summary>The calendar was last left on its diary, so it opens there again.</summary>
+    public bool Diary { get; init; }
 }
 
 public static class CalendarSizing
