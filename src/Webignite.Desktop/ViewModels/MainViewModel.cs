@@ -393,7 +393,7 @@ public partial class MainViewModel : ViewModelBase
         };
         services.Go.IsOnMenusAsked = Sidebar.IsOnMenus;
         services.Go.ShowOnMenusAction = Sidebar.ShowOnMenus;
-        AreaTabs = [.. ToolCatalogue.TabOrder.Select(area => new AreaTab(area, a => GoTo(ToolCatalogue.AreaPage(a)), a => OpenInWindow(this[ToolCatalogue.AreaPage(a)])))];
+        AreaTabs = [.. ToolCatalogue.TabOrder.Select(area => new AreaTab(area, a => GoTo(ToolCatalogue.AreaPage(a)), a => OpenInWindow(this[ToolCatalogue.AreaPage(a)]), PeekArea))];
         BillingTabs = [.. BillingTabPages.Select(page => new PageTab(this[page], module => Selected = module, OpenInWindow))];
         Sidebar.LayoutChanged += MenuPart.MenusChanged;
         services.Go.EditMenuAction = () => MenuPart.EditMenuCommand.Execute(null);
@@ -999,6 +999,18 @@ public partial class MainViewModel : ViewModelBase
     /// Home; the others open their area's page of tiles. The tab of the area the page on screen belongs to is lit.
     /// </summary>
     public IReadOnlyList<AreaTab> AreaTabs { get; private set; } = [];
+
+    /// <summary>
+    /// A single click on a tab across the top: its ribbon shows that area's pages and tools, the tab lit, while the
+    /// page on screen stays. Picking from the ribbon opens the page; opening any page puts the ribbon back to its area.
+    /// </summary>
+    public void PeekArea(AppArea area)
+    {
+        foreach (var tab in AreaTabs)
+            tab.IsOn = tab.Area == area;
+        DrawerPart.RibbonFolded = false;
+        DrawerPart.Follow(area, Selected?.Key);
+    }
 
     private void ShowArea(Module? on)
     {

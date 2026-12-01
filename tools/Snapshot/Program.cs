@@ -1449,7 +1449,7 @@ pageScroller.Offset = default;
 window.Height = 860;
 
 // Dark mode: each dark look on Overview, Money and Settings, then back to light.
-foreach (var look in new[] { DarkPalette.Graphite, DarkPalette.Midnight, DarkPalette.Warm, DarkPalette.Dusk, DarkPalette.Webignite })
+foreach (var look in new[] { DarkPalette.Graphite, DarkPalette.Midnight, DarkPalette.Warm, DarkPalette.Dusk, DarkPalette.Webignite, DarkPalette.WebigniteSoft })
 {
     services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Dark, DarkPalette = look };
     var name = look.ToString().ToLowerInvariant();
@@ -2622,6 +2622,22 @@ void SaveWindow(Avalonia.Controls.Window shown, string name)
     Console.WriteLine("Saved " + name);
 }
 Check("A new install opens with the dock as its menu", startsWithDock);
+// A tab across the top: one click shows its ribbon of quick tools and leaves the page; a double click opens the area.
+{
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+    var computer = vm.AreaTabs.Single(t => t.Area == AppArea.Computer);
+    computer.Peek();
+    Dispatcher.UIThread.RunJobs();
+    Check("One click on a tab shows its ribbon and leaves the page on screen",
+        vm.Selected.Key == Page.Overview && vm.DrawerPart.RibbonArea == AppArea.Computer && computer.IsOn && vm.DrawerPart.RibbonItems.Any(i => i.Title == "Files"));
+    Save("tab-peek-computer");
+    computer.PickCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("A double click opens the area's page", vm.Selected.Key == Page.Computer);
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+}
 // The side menu, picked in Settings (Look and feel, Menu): the list down the left in place of the tabs and the dock.
 {
     var placesBefore = services.Settings.Appearance.Places;

@@ -24,11 +24,14 @@
     <Style Selector="StackPanel.mailbox:pointerover > Button.onhover, StackPanel.mailbox:pointerover > DockPanel > Button.onhover">
       <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- Folders at Thunderbird's size: small type, small icons, rows close together, so a long list is seen at once. -->
     <Style Selector="Button.folder">
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="MinHeight" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="4" />
     </Style>
     <!-- Palette hover and press, not Fluent's own grey, which doesn't match the dark looks. -->
     <Style Selector="Button.folder:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -61,14 +64,21 @@
       <Setter Property="Background" Value="{DynamicResource Canvas}" />
     </Style>
     <Style Selector="StackPanel.mailbox">
-      <Setter Property="Margin" Value="0,0,0,14" />
+      <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
     <Style Selector="StackPanel.listhead">
-      <Setter Property="Margin" Value="16,16,16,8" />
-      <Setter Property="Spacing" Value="10" />
+      <Setter Property="Margin" Value="10,8,10,6" />
+      <Setter Property="Spacing" Value="6" />
     </Style>
     <Style Selector="Grid.mailrow > StackPanel">
-      <Setter Property="Spacing" Value="2" />
+      <Setter Property="Spacing" Value="0" />
+    </Style>
+    <!-- A row is the sender and the subject, as Thunderbird's; a line of the mail only when picked in the list's menu. -->
+    <Style Selector="ListBox.messages TextBlock.preview">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.messages.previews TextBlock.preview">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
     <!-- The message list: rows edge to edge with a line between, like a mail app. -->
     <Style Selector="ListBox.messages">
@@ -149,13 +159,13 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Border.mailcard">
-      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="Padding" Value="10,4" />
     </Style>
     <!-- Unread mail gets a bold left edge as well as the dot, so it stands out down a long list. -->
     <Style Selector="Border.mailcard.unread">
       <Setter Property="BorderBrush" Value="{DynamicResource InvoiceTint}" />
       <Setter Property="BorderThickness" Value="3,0,0,0" />
-      <Setter Property="Padding" Value="13,10,16,10" />
+      <Setter Property="Padding" Value="7,4,10,4" />
     </Style>
     <Style Selector="ListBox.messages ListBoxItem:selected Border.mailcard">
       <Setter Property="Background" Value="{DynamicResource TableHead}" />
@@ -167,10 +177,11 @@
     <!-- Calm rows: the sender a touch larger than the subject, both in the palette's softer text colour, not pure
          white on the dark looks; unread shows by the dot, the left edge and a bolder sender. -->
     <Style Selector="Grid.mailrow TextBlock.subject">
-      <Setter Property="FontSize" Value="{DynamicResource Text13}" />
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
       <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
     </Style>
     <Style Selector="Grid.mailrow TextBlock.who">
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
       <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
     </Style>
     <Style Selector="Grid.mailrow.unread TextBlock.who">
@@ -181,6 +192,18 @@
       <Setter Property="FontWeight" Value="Medium" />
     </Style>
     <!-- The open mail's subject: smaller and softer than a page heading -->
+    <!-- The open mail's buttons: our own look, at Thunderbird's size, so the header stays one short row. -->
+    <Style Selector="Button.readbtn">
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="Button.readicon">
+      <Setter Property="Padding" Value="6,4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
     <Style Selector="TextBlock.readersubject">
       <Setter Property="FontSize" Value="15" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -373,16 +396,16 @@
                               </Button.ContextMenu>
                               <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding UnreadText}" />
-                                <c:Icon Classes="foldericon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="15" Margin="0,0,8,0" />
+                                <c:Icon Classes="foldericon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="13" Margin="0,0,7,0" />
                                 <TextBlock Classes="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                               </DockPanel>
                             </Button>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <Button Classes="folder newfolder onhover" Padding="10,5" Command="{Binding NewFolderCommand}" IsVisible="{Binding ShowsNewFolder}">
+                      <Button Classes="folder newfolder onhover" Padding="8,3" Command="{Binding NewFolderCommand}" IsVisible="{Binding ShowsNewFolder}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <c:Icon Data="{StaticResource Icon.FolderPlus}" Size="15" />
+                          <c:Icon Data="{StaticResource Icon.FolderPlus}" Size="13" />
                           <TextBlock Text="New folder" />
                         </StackPanel>
                       </Button>
@@ -401,7 +424,7 @@
               <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:CategoryNodeViewModel">
-                    <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="10,6" Command="{Binding OpenCommand}"
+                    <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="8,3" Command="{Binding OpenCommand}"
                             DragDrop.AllowDrop="True" DragDrop.DragOver="CategoryDragOver" DragDrop.DragLeave="CategoryDragLeave" DragDrop.Drop="CategoryDrop">
                       <Button.ContextMenu>
                         <ContextMenu>
@@ -429,7 +452,7 @@
                         <ItemsControl ItemsSource="{Binding ProjectsToAdd}" MinWidth="260">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:MailProjectChoice">
-                              <Button Classes="folder" Padding="10,6" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                              <Button Classes="folder" Padding="8,3" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                               </Button>
                             </DataTemplate>
@@ -458,7 +481,7 @@
                       <ItemsControl ItemsSource="{Binding Projects}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:CategoryNodeViewModel">
-                            <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="10,6" Command="{Binding OpenCommand}"
+                            <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="8,3" Command="{Binding OpenCommand}"
                                     DragDrop.AllowDrop="True" DragDrop.DragOver="CategoryDragOver" DragDrop.DragLeave="CategoryDragLeave" DragDrop.Drop="CategoryDrop">
                               <Button.ContextMenu>
                                 <ContextMenu>
@@ -491,15 +514,21 @@
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                 <c:Spinner IsVisible="{Binding IsBusy}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,4,0"
                            ToolTip.Tip="Talking to the mail server" />
-                <Button Classes="quiet" Content="Check for mail" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="{Binding CheckedTip}" />
-                <Button Classes="quiet" Content="One at a time" Command="{Binding FocusPart.StartCommand}" IsEnabled="{Binding !NoMessages}"
-                        ToolTip.Tip="Go through this list one mail at a time, with big buttons for Reply, Make a task, Delegate, Snooze, Archive and Skip" />
-                <Button Classes="quiet" Content="Sort into groups" Command="{Binding SortIntoGroupsCommand}" IsEnabled="{Binding !IsBusy}"
-                        ToolTip.Tip="Puts inbox mail not yet in a group into Wants time, Wants money, Needs a decision, Family or FYI. Move one that's wrong and it learns that sender." />
-                <Button Classes="quiet" Padding="8,6" ToolTip.Tip="View: conversations and panes">
-                  <c:Icon Data="{StaticResource Icon.Panels}" Size="16" />
+                <!-- Kept small, as Thunderbird's: refresh as an icon, everything else behind one menu, and Write always in view. -->
+                <Button Classes="quiet" Padding="7,6" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="{Binding CheckedTip}">
+                  <c:Icon Data="{StaticResource Icon.Reload}" Size="15" />
+                </Button>
+                <Button Classes="quiet" Padding="7,6" ToolTip.Tip="One at a time, sort into groups, conversations and panes">
+                  <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="15" />
                   <Button.Flyout>
                     <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="One at a time" Command="{Binding FocusPart.StartCommand}" IsEnabled="{Binding !NoMessages}"
+                                ToolTip.Tip="Go through this list one mail at a time, with big buttons for Reply, Make a task, Delegate, Snooze, Archive and Skip" />
+                      <MenuItem Header="Sort into groups" Command="{Binding SortIntoGroupsCommand}" IsEnabled="{Binding !IsBusy}"
+                                ToolTip.Tip="Puts inbox mail not yet in a group into its group. Move one that's wrong and it learns that sender." />
+                      <Separator />
+                      <MenuItem Header="Show a line of each mail" ToggleType="CheckBox" IsChecked="{Binding ShowPreview, Mode=OneWay}"
+                                Command="{Binding TogglePreviewCommand}" ToolTip.Tip="Under the subject, the start of the mail. Off, each row is just the sender and subject." />
                       <MenuItem Header="Group into conversations" ToggleType="CheckBox" IsChecked="{Binding Conversations, Mode=OneWay}"
                                 Command="{Binding ToggleConversationsCommand}" IsEnabled="{Binding CanGroup}"
                                 ToolTip.Tip="Replies sit under the first mail. Switched on or off for this list only." />
@@ -524,7 +553,12 @@
                     </MenuFlyout>
                   </Button.Flyout>
                 </Button>
-                <Button Classes="primary" Content="Write" Command="{Binding WriteCommand}" ToolTip.Tip="Write a new mail (Ctrl+N)" />
+                <Button Classes="primary" Padding="10,5" Command="{Binding WriteCommand}" ToolTip.Tip="Write a new mail (Ctrl+N)">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <c:Icon Data="{StaticResource Icon.Plus}" Size="13" VerticalAlignment="Center" />
+                    <TextBlock Text="Write" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
               <TextBlock Classes="h2" Text="{Binding ListTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
@@ -580,7 +614,7 @@
           <Grid>
             <TextBlock Classes="muted" Margin="16" Text="{Binding EmptyText}" IsVisible="{Binding NoMessages}" TextWrapping="Wrap" />
             <!-- A ListBox builds only the rows on screen and reuses them while scrolling. -->
-            <ListBox x:Name="MessageList" Classes="messages" ItemsSource="{Binding Messages}" Selection="{Binding Selection}" SelectionMode="Multiple"
+            <ListBox x:Name="MessageList" Classes="messages" Classes.previews="{Binding ShowPreview}" ItemsSource="{Binding Messages}" Selection="{Binding Selection}" SelectionMode="Multiple"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsTextSearchEnabled="False" KeyDown="MessageKeyDown">
               <ListBox.ContextMenu>
                 <ContextMenu Opening="MessageMenuOpening" />
@@ -622,7 +656,7 @@
                           </Border>
                           <TextBlock Classes="subject" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Classes="muted preview" FontSize="{DynamicResource Text11x5}" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                       </StackPanel>
                     </Grid>
                   </Border>
@@ -683,20 +717,27 @@
           </Panel>
           <Panel IsVisible="{Binding ShowReader}">
           <DockPanel DataContext="{Binding Reader}" x:DataType="vm:MailReaderViewModel">
-            <!-- At the top, kept short so the mail itself has the room: subject, sender, date, what to do. -->
-            <StackPanel DockPanel.Dock="Top" Margin="24,14,24,8" Spacing="8" Background="Transparent">
+            <!-- At the top, kept as short as Thunderbird's so the mail itself has the room: the sender with small buttons on
+                 the same row, the subject, then who it went to and the date. Add to calendar and Show pictures are icons. -->
+            <StackPanel DockPanel.Dock="Top" Margin="18,10,18,6" Spacing="4" Background="Transparent">
               <StackPanel.ContextMenu>
                 <ContextMenu Opening="MessageMenuOpening" />
               </StackPanel.ContextMenu>
               <DockPanel>
-                <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Flag}" Size="18" Margin="10,4,0,0" VerticalAlignment="Top"
-                        Foreground="{DynamicResource Important}" IsVisible="{Binding IsImportant}" ToolTip.Tip="Important" />
-                <TextBlock Classes="readersubject" Text="{Binding Subject}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Margin="12,0,0,0" Text="{Binding Date}" VerticalAlignment="Center" />
-                <Button DockPanel.Dock="Right" Classes="link" FontSize="{DynamicResource Text12}" Padding="8,0" Content="{Binding RecipientsToggleText}" Command="{Binding ToggleRecipientsCommand}"
-                        ToolTip.Tip="Who else it went to" VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="10,0,0,0" VerticalAlignment="Center">
+                  <Button Classes="quiet readicon" ToolTip.Tip="Pictures from the internet are hidden so the sender can't tell you opened this. Click to show them."
+                          Command="{Binding ShowImagesCommand}" IsVisible="{Binding CanShowImages}">
+                    <c:Icon Data="{StaticResource Icon.Picture}" Size="14" />
+                  </Button>
+                  <Button Classes="quiet readicon" ToolTip.Tip="Add to calendar: put this mail in your calendar as a meeting or appointment"
+                          Command="{Binding OfferMeetingCommand}" IsVisible="{Binding CanOfferMeeting}">
+                    <c:Icon Data="{StaticResource Icon.Calendar}" Size="14" />
+                  </Button>
+                  <Button Classes="primary readbtn" Content="Reply" ToolTip.Tip="Reply (R)" Command="{Binding ReplyCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
+                  <Button Classes="quiet readbtn" Content="Reply all" ToolTip.Tip="Reply to everyone (Shift+R)" Command="{Binding ReplyAllCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
+                  <Button Classes="quiet readbtn" Content="Forward" ToolTip.Tip="Forward (F)" Command="{Binding ForwardCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
+                  <Button Classes="primary readbtn" Content="Edit draft" Command="{Binding EditDraftCommand}" IsVisible="{Binding IsDraft}" IsEnabled="{Binding CanWrite}" />
+                </StackPanel>
                 <!-- The sender's client and them in Contacts, as small chips that open them; built only when known. -->
                 <ContentControl DockPanel.Dock="Right" Content="{Binding PersonChip}" VerticalAlignment="Center" Margin="6,0,0,0">
                   <ContentControl.ContentTemplate>
@@ -716,18 +757,16 @@
                   <Run Text="{Binding FromName}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding FromAddress}" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Text12}" />
                 </TextBlock>
               </DockPanel>
-              <StackPanel Spacing="2" IsVisible="{Binding ShowRecipients}">
-                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap">
-                  <Run Text="To " /><Run Text="{Binding To}" />
-                </TextBlock>
-                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding HasCc}">
-                  <Run Text="Cc " /><Run Text="{Binding Cc}" />
-                </TextBlock>
-              </StackPanel>
               <DockPanel>
+                <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Flag}" Size="15" Margin="8,2,0,0" VerticalAlignment="Top"
+                        Foreground="{DynamicResource Important}" IsVisible="{Binding IsImportant}" ToolTip.Tip="Important" />
+                <TextBlock Classes="readersubject" Text="{Binding Subject}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Margin="10,0,0,0" Text="{Binding Date}" VerticalAlignment="Center" />
                 <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Categories}" IsVisible="{Binding HasCategories}" VerticalAlignment="Center" Margin="8,0,0,0">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="core:MailCategory">
@@ -740,13 +779,18 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <WrapPanel ItemSpacing="6" LineSpacing="6">
-                  <Button Classes="primary" Content="Reply" ToolTip.Tip="Reply (R)" Command="{Binding ReplyCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
-                  <Button Classes="quiet" Content="Reply all" ToolTip.Tip="Reply to everyone (Shift+R)" Command="{Binding ReplyAllCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
-                  <Button Classes="quiet" Content="Forward" ToolTip.Tip="Forward (F)" Command="{Binding ForwardCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
-                  <Button Classes="primary" Content="Edit draft" Command="{Binding EditDraftCommand}" IsVisible="{Binding IsDraft}" IsEnabled="{Binding CanWrite}" />
-                </WrapPanel>
+                <Button DockPanel.Dock="Left" Classes="link" FontSize="{DynamicResource Text12}" Padding="0,0,8,0" Content="{Binding RecipientsToggleText}" Command="{Binding ToggleRecipientsCommand}"
+                        ToolTip.Tip="Who else it went to" VerticalAlignment="Center" />
+                <Panel />
               </DockPanel>
+              <StackPanel Spacing="2" IsVisible="{Binding ShowRecipients}">
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap">
+                  <Run Text="To " /><Run Text="{Binding To}" />
+                </TextBlock>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding HasCc}">
+                  <Run Text="Cc " /><Run Text="{Binding Cc}" />
+                </TextBlock>
+              </StackPanel>
               <Border Classes="card" Padding="12,8" IsVisible="{Binding IsScheduled}" Background="{DynamicResource InvoiceSoft}">
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Classes="link" Content="Don't send it" Command="{Binding DontSendCommand}" Margin="8,0,0,0" />
@@ -819,8 +863,6 @@
                 </ContentControl.ContentTemplate>
               </ContentControl>
 
-              <Button Classes="link" Content="Add to calendar" Command="{Binding OfferMeetingCommand}" IsVisible="{Binding CanOfferMeeting}" HorizontalAlignment="Left" Padding="0"
-                      ToolTip.Tip="Put this mail in your calendar as a meeting or appointment" />
               <!-- A meeting in the mail (an invite, or a Teams, Zoom or Meet link): check it and add it to the calendar. -->
               <Border Classes="card" Padding="12,10" IsVisible="{Binding HasMeeting}">
                 <StackPanel Spacing="8">
@@ -844,13 +886,6 @@
                 </StackPanel>
               </Border>
 
-              <Border Classes="card" Padding="12,8" IsVisible="{Binding CanShowImages}">
-                <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="link" Content="Show pictures" Command="{Binding ShowImagesCommand}" />
-                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" TextWrapping="Wrap"
-                             Text="Pictures from the internet are hidden so the sender can't tell you opened this." />
-                </DockPanel>
-              </Border>
 
             </StackPanel>
 

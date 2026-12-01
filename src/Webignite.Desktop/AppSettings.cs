@@ -245,6 +245,13 @@ public sealed class AppSettings(LocalStore store)
     /// The light look moved once from the plain one to Webignite's own (Nov 2026), so a PC that had the plain
     /// one saved by default gets the new look; picking Plain in Settings after that keeps it.
     /// </summary>
+    /// <summary>Whether the mail list shows a line of each mail under its subject. Off: sender and subject only, as Thunderbird.</summary>
+    public bool MailPreview
+    {
+        get => store.GetSetting<bool?>("mail-preview") ?? false;
+        set => store.SetSetting("mail-preview", value);
+    }
+
     /// <summary>
     /// The personal assistant tools: Trips, Family, cards with budgets, ClickUp and voice notes, made for running
     /// someone else's admin. Off unless switched on in Settings, Look and feel.

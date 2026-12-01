@@ -110,6 +110,9 @@ public enum DarkPalette
 
     /// <summary>Webignite's brand colours on graphite (Styles/Palette.Dark.Webignite.axaml), the default.</summary>
     Webignite,
+
+    /// <summary>Webignite's dark look with its greys a step lighter, in between (Styles/Palette.Dark.WebigniteSoft.axaml).</summary>
+    WebigniteSoft,
 }
 
 /// <summary>

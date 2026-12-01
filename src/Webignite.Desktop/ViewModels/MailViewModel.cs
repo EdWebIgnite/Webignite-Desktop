@@ -17,6 +17,20 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
 {
     public bool HoldsWork => Composer is not null || SendingPart.HasPendingSend || SendingPart.IsSending;
 
+    /// <summary>A line of each mail under its subject in the list; off by default, so a row is just sender and subject.</summary>
+    public bool ShowPreview
+    {
+        get => services.Settings.MailPreview;
+        set
+        {
+            services.Settings.MailPreview = value;
+            OnPropertyChanged();
+        }
+    }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void TogglePreview() => ShowPreview = !ShowPreview;
+
     private readonly AppServices services;
 
     // Each part with state of its own is its own class; this holds them and the screen binds to them by name.

@@ -307,7 +307,12 @@ public sealed class AreaBar : Control
         }
         else if (point.IsLeftButtonPressed)
         {
-            tab.PickCommand.Execute(null);
+            // An area's tab: one click shows its ribbon of quick tools, a double click opens the area's page.
+            // A page's tab (Billing's) opens its page at once.
+            if (tab is ViewModels.AreaTab area && e.ClickCount < 2)
+                area.Peek();
+            else
+                tab.PickCommand.Execute(null);
             e.Handled = true;
         }
     }
