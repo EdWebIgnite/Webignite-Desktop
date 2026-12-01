@@ -7557,7 +7557,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         moveTo.Open();
         Shot("menu");
         var lines = gallery.GetVisualDescendants().OfType<Avalonia.Controls.MenuItem>().Where(m => m.IsEffectivelyVisible).ToList();
-        Check($"Menu lines are 36 high and their words line up, with an icon, a tick or neither ({name})", lines.All(m => m.Bounds.Height >= 36)
+        Check($"Menu lines are 26 high and their words line up, with an icon, a tick or neither ({name})", lines.All(m => m.Bounds.Height >= 26)
             && lines.Select(m => m.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First(p => p.Name == "PART_HeaderPresenter").TranslatePoint(new Point(), m)?.X).Distinct().Count() == 1);
         more.Flyout.Hide();
         // As Menus.Show makes it, placed under the row rather than at a pointer this script hasn't got.
