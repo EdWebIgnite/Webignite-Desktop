@@ -8,8 +8,11 @@ public readonly record struct PixelRun(int Start, int End)
     public int Length => End - Start + 1;
 }
 
-/// <summary>What was measured on the screen, in real pixels.</summary>
+/// <summary>What was measured on the screen, in real pixels. A width or a height on its own has 0 for the other.</summary>
 public readonly record struct Measured(int Width, int Height);
+
+/// <summary>What the ruler measures: across and down together, only across (a width), or only down (a height).</summary>
+public enum RulerMode { Both, Width, Height }
 
 /// <summary>
 /// The screen ruler's rules. Pointing at something measures the stretch of one colour through the pointer, across
@@ -51,9 +54,39 @@ public static class ScreenRuler
     /// <summary>A drag shorter than this, in pixels, is a click.</summary>
     public const int ClickSlack = 3;
 
-    /// <summary>"480 × 270", as copied.</summary>
-    public static string Plain(Measured size) =>
-        $"{size.Width.ToString(CultureInfo.InvariantCulture)} × {size.Height.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>The size in a mode: a width keeps only the width, a height only the height.</summary>
+    public static Measured In(RulerMode mode, Measured size) => mode switch
+    {
+        RulerMode.Width => size with { Height = 0 },
+        RulerMode.Height => size with { Width = 0 },
+        _ => size,
+    };
+
+    /// <summary>
+    /// From one point to another, as the ruler's point to point does: in Width mode only across (the two points'
+    /// heights don't matter), in Height mode only down, else the box between them. Both points are counted.
+    /// </summary>
+    public static Measured Between(int x1, int y1, int x2, int y2, RulerMode mode) =>
+        In(mode, new Measured(Math.Abs(x2 - x1) + 1, Math.Abs(y2 - y1) + 1));
+
+    /// <summary>The straight line between two points, rounded: for "233 px straight" beside a box.</summary>
+    public static int Straight(int x1, int y1, int x2, int y2) => (int)Math.Round(Math.Sqrt(Math.Pow(x2 - x1, 2) + Math.Pow(y2 - y1, 2)));
+
+    /// <summary>A pixel as a colour code, "#E8590C" (the top byte ignored).</summary>
+    public static string Hex(uint pixel) =>
+        "#" + (pixel >> 16 & 0xFF).ToString("X2", CultureInfo.InvariantCulture) + (pixel >> 8 & 0xFF).ToString("X2", CultureInfo.InvariantCulture)
+        + (pixel & 0xFF).ToString("X2", CultureInfo.InvariantCulture);
+
+    /// <summary>The next mode for the Tab key: both, width, height, and round again.</summary>
+    public static RulerMode Next(RulerMode mode) => mode switch { RulerMode.Both => RulerMode.Width, RulerMode.Width => RulerMode.Height, _ => RulerMode.Both };
+
+    /// <summary>"480 × 270", or a width or height on its own, "480", as copied.</summary>
+    public static string Plain(Measured size) => (size.Width, size.Height) switch
+    {
+        (_, 0) => size.Width.ToString(CultureInfo.InvariantCulture),
+        (0, _) => size.Height.ToString(CultureInfo.InvariantCulture),
+        _ => $"{size.Width.ToString(CultureInfo.InvariantCulture)} × {size.Height.ToString(CultureInfo.InvariantCulture)}",
+    };
 
     /// <summary>
     /// "480 × 270 px", and on a screen Windows enlarges, what that is at 100%: "(320 × 180 at 100%)", which is
@@ -61,7 +94,8 @@ public static class ScreenRuler
     /// </summary>
     public static string Words(Measured size, double scaling)
     {
-        var words = Plain(size) + " px";
+        var what = size.Height == 0 ? " wide" : size.Width == 0 ? " high" : "";
+        var words = Plain(size) + " px" + what;
         if (scaling is <= 0 or (> 0.995 and < 1.005))
             return words;
         var plain = new Measured((int)Math.Round(size.Width / scaling), (int)Math.Round(size.Height / scaling));
