@@ -17,6 +17,9 @@ public static class DocumentPdfMaker
     private static readonly SKColor Muted = new(110, 114, 122);
     private static readonly SKColor Rule = new(222, 225, 229);
     private static readonly SKColor Soft = new(245, 246, 248);
+    // On the PDF, as on paper: paid in green, void in red. Not app colours; a printed page has no palette.
+    private static readonly SKColor Paid = new(46, 125, 50);
+    private static readonly SKColor Void = new(198, 40, 40);
 
     public static byte[] Make(DocumentSheet sheet)
     {
@@ -50,7 +53,9 @@ public static class DocumentPdfMaker
             var logoBottom = Logo(top);
             Right(sheet.Title, bold, 22, Ink, top + 20);
             Right(sheet.IsDraft ? "Draft" : sheet.Number, plain, 11, Muted, top + 38);
-            y = Math.Max(logoBottom, top + 48) + 22;
+            if (sheet.Stamp is { } stamp)
+                Right(stamp, bold, 13, sheet.Stamp == "VOID" ? Void : Paid, top + 58);
+            y = Math.Max(logoBottom, top + (sheet.Stamp is null ? 48 : 66)) + 22;
 
             var fromTop = y;
             Label("FROM", Margin, y);

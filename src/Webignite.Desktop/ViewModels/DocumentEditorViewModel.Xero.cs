@@ -310,7 +310,8 @@ public partial class DocumentEditorViewModel
     [ObservableProperty]
     public partial bool ConfirmingApprove { get; set; }
 
-    public bool ShowEmail => stored is not null && (IsIssued || XeroSending.CannotSend(stored) is null);
+    // A voided invoice made in Webignite is not mailed again: there is nothing to pay.
+    public bool ShowEmail => stored is not null && stored.Own?.Voided is null && (IsIssued || XeroSending.CannotSend(stored) is null);
 
     public string EmailButtonText =>
         stored?.Delivery.Emailed is not null ? "Email again"

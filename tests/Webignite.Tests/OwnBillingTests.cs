@@ -1,0 +1,58 @@
+namespace Webignite.Tests;
+
+/// <summary>Invoices made final in Webignite: the PDF says what was paid, credited or voided here, and a made-final one stays.</summary>
+public sealed class OwnBillingTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 1, 9, 0, 0, TimeSpan.FromHours(2));
+    private static readonly MailBrand Brand = new() { CompanyName = "Webignite (Pty) Ltd", PayFastMerchantId = "10012345" };
+
+    private static StoredDocument Issued(decimal total = 1000m)
+    {
+        var draft = Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced("Website", 1, total))) with { Currency = "ZAR" });
+        return OwnInvoicing.Issue(draft, [], Now)!;
+    }
+
+    [Fact]
+    public void After_a_part_payment_the_pdf_asks_only_for_the_rest()
+    {
+        var part = OwnInvoicing.Record(Issued(), 400m, Samples.Today, null, Now)!;
+        var sheet = DocumentSheets.Build(part, Brand, null);
+
+        Assert.Contains(sheet.Totals, t => t.Label == "Paid" && t.Value == Money.Show(-400m, "ZAR"));
+        Assert.Contains(sheet.Totals, t => t.Label == "Amount due" && t.Value == Money.Show(600m, "ZAR"));
+        Assert.EndsWith("&amount=600.00", sheet.PayLink);
+        Assert.Null(sheet.Stamp);
+    }
+
+    [Fact]
+    public void A_credit_note_lowers_what_is_due_on_the_pdf()
+    {
+        var credited = OwnInvoicing.Credit(Issued(), 250m, "Discount agreed", Samples.Today, [], Now)!;
+        var sheet = DocumentSheets.Build(credited, Brand, null);
+        Assert.Contains(sheet.Totals, t => t.Label == "Credit notes" && t.Value == Money.Show(-250m, "ZAR"));
+        Assert.Contains(sheet.Totals, t => t.Label == "Amount due" && t.Value == Money.Show(750m, "ZAR"));
+    }
+
+    [Fact]
+    public void A_paid_or_void_invoice_says_so_and_has_no_pay_link()
+    {
+        var paid = OwnInvoicing.Record(Issued(), 1000m, Samples.Today, null, Now)!;
+        var paidSheet = DocumentSheets.Build(paid, Brand, null);
+        Assert.Equal("PAID", paidSheet.Stamp);
+        Assert.Null(paidSheet.PayLink);
+
+        var voided = OwnInvoicing.Void(Issued(), Now)!;
+        var voidSheet = DocumentSheets.Build(voided, Brand, null);
+        Assert.Equal("VOID", voidSheet.Stamp);
+        Assert.Null(voidSheet.PayLink);
+    }
+
+    [Fact]
+    public void A_made_final_invoice_cant_be_deleted_or_changed_by_an_assistant_even_before_it_is_emailed()
+    {
+        var issued = Issued();
+        Assert.Null(issued.Delivery.Emailed);
+        Assert.False(Approvals.CanDelete(issued));
+        Assert.False(Approvals.AssistantMayChangeHere(issued));
+    }
+}

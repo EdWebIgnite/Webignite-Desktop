@@ -109,6 +109,8 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             throw new ArgumentException("Say what to change: lines, reference, project, notes or a discount.");
         if (store.Get((id ?? "").Trim()) is not { } found)
             throw new ArgumentException("No quote or invoice has that id. Use list_documents to find it.");
+        if (found.Own is not null)
+            throw new ArgumentException($"That {Word(found)} has been made final in Webignite ({found.Own.Number}), so it can't be changed: it is voided or credited instead. Tell Eddie what should change; a copy can be prepared with prepare_document.");
         if (!Approvals.AssistantMayChange(found))
             throw new ArgumentException(found.Xero.State == XeroWriteState.Editing
                 ? $"Eddie is changing that {Word(found)} in Webignite right now, so it wasn't changed. Tell Eddie what should change."
