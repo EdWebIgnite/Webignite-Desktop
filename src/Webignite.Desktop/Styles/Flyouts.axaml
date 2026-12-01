@@ -24,8 +24,9 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="Margin" Value="4,0" />
-      <Setter Property="Padding" Value="10,0,12,0" />
-      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="8,0,10,0" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="FontSize" Value="{DynamicResource Text13}" />
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="Template">
@@ -35,12 +36,12 @@
                     Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
               <Grid VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="28" />
+                  <ColumnDefinition Width="24" />
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemShortcut" />
                   <ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemChevron" />
                 </Grid.ColumnDefinitions>
-                <Viewbox Name="PART_IconPresenter" Width="16" Height="16" StretchDirection="DownOnly"
+                <Viewbox Name="PART_IconPresenter" Width="14" Height="14" StretchDirection="DownOnly"
                          HorizontalAlignment="Left" VerticalAlignment="Center">
                   <ContentPresenter Content="{TemplateBinding Icon}" />
                 </Viewbox>
@@ -50,8 +51,8 @@
                 <ContentPresenter Name="PART_HeaderPresenter" Grid.Column="1" VerticalAlignment="Center"
                                   Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
                                   RecognizesAccessKey="True" />
-                <TextBlock Name="PART_InputGestureText" Grid.Column="2" Margin="28,0,0,0" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Text12}"
+                <TextBlock Name="PART_InputGestureText" Grid.Column="2" Margin="24,0,0,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Text11}"
                            Text="{TemplateBinding InputGesture, Converter={StaticResource MenuShortcut}}" />
                 <Path Name="PART_ChevronPath" Grid.Column="3" Width="5" Height="9" Margin="16,0,0,0" Stretch="Uniform"
                       IsVisible="False" VerticalAlignment="Center" Data="M0,0 L4,4 L0,8"
@@ -131,7 +132,7 @@
   <!-- A menu line: 36 high, inset 4 from the edge, a fixed column for its icon or tick so the words line up, the
        shortcut in grey on the right and a small arrow for a submenu (the theme in Styles.Resources above). -->
   <Style Selector="MenuFlyoutPresenter /template/ ItemsPresenter#PART_ItemsPresenter, ContextMenu /template/ ItemsPresenter#PART_ItemsPresenter">
-    <Setter Property="Margin" Value="0,4" />
+    <Setter Property="Margin" Value="0,3" />
   </Style>
   <!-- Under the mouse or the keyboard: a soft fill, a step stronger when pressed. No accent colour, no edge. -->
   <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot, MenuItem:selected /template/ Border#PART_LayoutRoot, MenuItem:open /template/ Border#PART_LayoutRoot">
@@ -159,10 +160,10 @@
   <Style Selector="MenuItem:disabled /template/ Border#PART_LayoutRoot">
     <Setter Property="Opacity" Value="0.6" />
   </Style>
-  <!-- A separator: a hairline the full width of the menu, with 4 pixels above and below. -->
+  <!-- A separator: a hairline the full width of the menu, with 3 pixels above and below. -->
   <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator, MenuItem Separator">
     <Setter Property="Background" Value="{DynamicResource FlyoutLine}" />
-    <Setter Property="Margin" Value="0,4" />
+    <Setter Property="Margin" Value="0,3" />
     <Setter Property="Height" Value="1" />
   </Style>
   <Style Selector="MenuFlyoutPresenter Separator /template/ Border, ContextMenu Separator /template/ Border, MenuItem Separator /template/ Border">
