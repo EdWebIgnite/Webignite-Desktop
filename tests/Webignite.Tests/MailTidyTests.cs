@@ -100,7 +100,7 @@ public class MailTidyTests
     public void A_link_dressed_as_a_button_becomes_one_the_viewer_can_draw()
     {
         var tidy = MailTidy.Tidy("<a href=\"https://example.com/q\" style=\"background-color:#4a0072;color:#ffffff;display:inline-block;height:48px;line-height:48px;padding:0 24px;text-decoration:none;border-radius:4px\">Review and approve</a>");
-        Assert.Equal("<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\" height=\"48\" style=\"background-color:#4a0072;padding:0 24px;border-radius:4px\">"
+        Assert.Equal("<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\" style=\"background-color:#4a0072;padding:13px 24px;border-radius:4px\">"
             + "<a href=\"https://example.com/q\" style=\"color:#ffffff;text-decoration:none\">Review and approve</a></td></tr></table>", tidy);
     }
 
