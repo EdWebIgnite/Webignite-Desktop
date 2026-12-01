@@ -41,8 +41,8 @@ public sealed class MailTriageTests
         var demo = Demo(app);
         var mail = new MailSummary { AccountId = "a", Folder = "INBOX", Uid = 9, Subject = "Newsletter", From = new MailPerson("Leah", "leah@greenway.example") };
 
-        MailTriage.Learn(demo, [mail], TriageGroup.Decision);
+        MailTriage.Learn(demo, [mail], Triage.Decision);
 
-        Assert.Equal(TriageGroup.Decision, Triage.Suggest(mail with { Subject = "Anything" }, demo.Settings.TriageLearned, []));
+        Assert.Equal(Triage.Decision, Triage.Suggest(mail with { Subject = "Anything" }, demo.Settings.TriageLearned, []));
     });
 }

@@ -2,95 +2,188 @@ using System.Text.RegularExpressions;
 
 namespace Webignite.Core.Mail;
 
-/// <summary>The five groups mail is sorted into for the people the assistant works for.</summary>
-public enum TriageGroup { WantsTime, WantsMoney, Decision, Family, Fyi }
-
-/// <summary>What the person has taught the sorting: a group for a sender, or for everyone at a domain.</summary>
-public sealed record TriageLearning
+/// <summary>
+/// A group mail is sorted into, kept on the server as a mail category (its keyword), so phones see it too. Words are
+/// what puts a mail in it by itself, besides what the person teaches by moving mail there.
+/// </summary>
+public sealed record TriageGroupDef(string Keyword, string Name, string Colour)
 {
-    public IReadOnlyDictionary<string, TriageGroup> Senders { get; init; } = new Dictionary<string, TriageGroup>();
-    public IReadOnlyDictionary<string, TriageGroup> Domains { get; init; } = new Dictionary<string, TriageGroup>();
+    /// <summary>Words or short phrases in the subject or the start of a mail that put it in this group.</summary>
+    public IReadOnlyList<string> Words { get; init; } = [];
+
+    /// <summary>A group the person made in Settings (its keyword starts with "own-").</summary>
+    public bool Own { get; init; }
+}
+
+/// <summary>The groups the person added themselves (Settings, Mail, Sorting groups). Setting <c>triage-groups</c>.</summary>
+public sealed record TriageSettings
+{
+    public IReadOnlyList<TriageGroupDef> Own { get; init; } = [];
 }
 
 /// <summary>
-/// Inbox triage: each new mail gets a suggested group (Wants time, Wants money, Needs a decision, Family, FYI), kept
-/// on the server as one of the mail categories so phones see it too. Words in the subject and preview suggest the
-/// group; what the person corrects is learned for that sender (and, after two of them agree, their domain), and
-/// learning wins over words. Nothing is sorted until the person clicks Sort into groups.
+/// What the person has taught the sorting: a group (its keyword) for a sender, or for everyone at a domain. Saved
+/// before the groups became a list as "wants_time" and the like, which <see cref="Triage.Normalize"/> reads the same.
+/// </summary>
+public sealed record TriageLearning
+{
+    public IReadOnlyDictionary<string, string> Senders { get; init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> Domains { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// Inbox triage: each new mail gets a suggested group, kept on the server as one of the mail categories. Webignite's
+/// own groups are Quote requests, Support, Invoices and payments, Meetings and calls, Needs a decision and FYI (and
+/// Family with the personal assistant tools), and the person can add their own with words of their own. Words in the
+/// subject and preview suggest the group; what the person corrects is learned for that sender (and, after two of them
+/// agree, their domain), and learning wins over words. Nothing is sorted until the person clicks Sort into groups or
+/// the morning sweep does it.
 /// </summary>
 public static partial class Triage
 {
-    /// <summary>The groups as mail categories: keyword, name and colour. The keywords stay the same if a group is renamed.</summary>
-    public static readonly IReadOnlyList<(TriageGroup Group, string Keyword, string Name, string Colour)> Groups =
+    // The keywords stay the same if a group is renamed; the first two kept their old keywords when they were renamed
+    // from Wants time and Wants money, so mail already sorted stays in them.
+    public const string Meetings = "wants-time";
+    public const string Money = "wants-money";
+    public const string Decision = "decision";
+    public const string Family = "family";
+    public const string Fyi = "fyi";
+    public const string Quotes = "quotes";
+    public const string Support = "support";
+
+    /// <summary>Webignite's own groups, in the order they are listed and counted.</summary>
+    public static readonly IReadOnlyList<TriageGroupDef> BuiltIn =
     [
-        (TriageGroup.WantsTime, "wants-time", "Wants time", "blue"),
-        (TriageGroup.WantsMoney, "wants-money", "Wants money", "orange"),
-        (TriageGroup.Decision, "decision", "Needs a decision", "purple"),
-        (TriageGroup.Family, "family", "Family", "pink"),
-        (TriageGroup.Fyi, "fyi", "FYI", "grey"),
+        new(Quotes, "Quote requests", "blue"),
+        new(Support, "Support", "teal"),
+        new(Money, "Invoices and payments", "orange"),
+        new(Meetings, "Meetings and calls", "indigo"),
+        new(Decision, "Needs a decision", "purple"),
+        new(Family, "Family", "pink"),
+        new(Fyi, "FYI", "grey"),
     ];
 
-    public static string Keyword(TriageGroup group) => Groups.First(g => g.Group == group).Keyword;
-    public static string Name(TriageGroup group) => Groups.First(g => g.Group == group).Name;
-    public static TriageGroup? OfKeyword(string keyword) =>
-        Groups.FirstOrDefault(g => g.Keyword.Equals(keyword, StringComparison.OrdinalIgnoreCase)) is { Keyword: not null } found ? found.Group : null;
+    /// <summary>
+    /// The groups in use: Webignite's own, Family only with the personal assistant tools, and the person's own before FYI.
+    /// </summary>
+    public static IReadOnlyList<TriageGroupDef> Groups(IReadOnlyList<TriageGroupDef>? own = null, bool family = false) =>
+        [.. BuiltIn.Where(g => g.Keyword is not (Fyi or Family) || (g.Keyword == Family && family)),
+         .. (own ?? []).Where(g => g.Keyword.Length > 0 && BuiltIn.All(b => b.Keyword != g.Keyword)),
+         .. BuiltIn.Where(g => g.Keyword == Fyi)];
+
+    /// <summary>The default list, for callers that don't know the person's own groups.</summary>
+    public static IReadOnlyList<TriageGroupDef> Default { get; } = Groups();
+
+    /// <summary>A keyword as stored now: "wants_time" (as learning was once saved) reads as "wants-time".</summary>
+    public static string Normalize(string keyword) => keyword.Trim().Replace('_', '-').ToLowerInvariant();
+
+    /// <summary>The keyword for a group the person names: "own-" and the name in plain letters, e.g. "own-hosting".</summary>
+    public static string OwnKeyword(string name)
+    {
+        var plain = new string([.. name.Trim().ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')]);
+        plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
+        return plain.Length == 0 ? "" : "own-" + plain;
+    }
+
+    /// <summary>The group's name, or the keyword itself for one no longer in the list.</summary>
+    public static string Name(string keyword, IReadOnlyList<TriageGroupDef>? groups = null) =>
+        (groups ?? BuiltIn).FirstOrDefault(g => g.Keyword == Normalize(keyword))?.Name ?? keyword;
+
+    /// <summary>The keyword when it is one of the groups (Webignite's or the person's own); null otherwise.</summary>
+    public static string? OfKeyword(string keyword, IReadOnlyList<TriageGroupDef>? groups = null)
+    {
+        var normal = Normalize(keyword);
+        return groups is not null ? groups.Any(g => g.Keyword == normal) ? normal : null
+            : BuiltIn.Any(g => g.Keyword == normal) || normal.StartsWith("own-", StringComparison.Ordinal) ? normal : null;
+    }
 
     /// <summary>The group a mail is already in, if any.</summary>
-    public static TriageGroup? Current(MailSummary mail) => mail.Keywords.Select(OfKeyword).FirstOrDefault(g => g is not null);
+    public static string? Current(MailSummary mail, IReadOnlyList<TriageGroupDef>? groups = null) =>
+        mail.Keywords.Select(k => OfKeyword(k, groups)).FirstOrDefault(g => g is not null);
 
-    /// <summary>The categories to add so every group has one, keeping any the person already has.</summary>
-    public static IReadOnlyList<MailCategory> WithGroups(IReadOnlyList<MailCategory> existing) =>
-        [.. existing, .. Groups.Where(g => existing.All(c => !c.Keyword.Equals(g.Keyword, StringComparison.OrdinalIgnoreCase)))
+    /// <summary>The categories to add so every group has one, keeping any the person already has (and their names for them).</summary>
+    public static IReadOnlyList<MailCategory> WithGroups(IReadOnlyList<MailCategory> existing, IReadOnlyList<TriageGroupDef>? groups = null) =>
+        [.. existing, .. (groups ?? Default).Where(g => existing.All(c => !c.Keyword.Equals(g.Keyword, StringComparison.OrdinalIgnoreCase)))
             .Select(g => new MailCategory(g.Keyword, g.Name, g.Colour))];
+
+    /// <summary>
+    /// The categories with Webignite's old group names (Wants time, Wants money) given the new ones, unless the person
+    /// renamed them; the keywords are the same, so the mail in them stays.
+    /// </summary>
+    public static IReadOnlyList<MailCategory> RenameOld(IReadOnlyList<MailCategory> existing) =>
+        [.. existing.Select(c => (c.Keyword, c.Name) switch
+        {
+            (Meetings, "Wants time") => c with { Name = "Meetings and calls" },
+            (Money, "Wants money") => c with { Name = "Invoices and payments" },
+            _ => c,
+        })];
 
     [GeneratedRegex(@"\b(meet(ing)?|call|catch[- ]?up|zoom|teams|diary|availab(le|ility)|free (on|at)|calendar|appointment|slot|coffee|lunch|chat|visit)\b", RegexOptions.IgnoreCase)]
     private static partial Regex TimeWords();
 
-    [GeneratedRegex(@"\b(invoice|payment|pay|paid|quote|price|cost|fee|overdue|remittance|refund|budget|statement|£|\$|€)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(invoice|payment|pay|paid|fee|overdue|remittance|refund|statement|proof of payment|pop|eft|debit order|receipt)\b|£|\$|€|\bR ?\d", RegexOptions.IgnoreCase)]
     private static partial Regex MoneyWords();
 
     [GeneratedRegex(@"\b(approve|approval|decide|decision|sign[- ]?off|go ahead|which (one|option)|should we|confirm|choose|your call|let me know if)\b", RegexOptions.IgnoreCase)]
     private static partial Regex DecisionWords();
 
+    [GeneratedRegex(@"\b(quote|quotation|estimate|proposal|pricing|price|cost(ing)?|how much|new (web)?site|redesign|rebuild|build (us )?a)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex QuoteWords();
+
+    [GeneratedRegex(@"\b(not working|isn'?t working|broken|down|error|bug|issue|problem|can'?t log ?in|cannot log ?in|locked out|help|urgent|hacked|not loading|crash(ed)?|fix|support)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SupportWords();
+
     [GeneratedRegex(@"\b(school|term|club|nursery|parents?|half[- ]term|pick[- ]?up|birthday|dentist|gp|swimming|ballet|football)\b", RegexOptions.IgnoreCase)]
     private static partial Regex FamilyWords();
 
     /// <summary>
-    /// The group to suggest: what was learned for the sender, then their domain, then family addresses, then words
-    /// (a decision first, as asking for money or time to decide something is still a decision), else FYI.
+    /// The group to suggest: what was learned for the sender, then their domain, then family addresses, then the
+    /// person's own groups' words, then Webignite's words (a decision first, as asking for money or time to decide
+    /// something is still a decision; support before quotes, as "price is wrong on the site" is a fix), else FYI.
     /// </summary>
-    public static TriageGroup Suggest(MailSummary mail, TriageLearning learned, IReadOnlyCollection<string> familyAddresses)
+    public static string Suggest(MailSummary mail, TriageLearning learned, IReadOnlyCollection<string> familyAddresses, IReadOnlyList<TriageGroupDef>? groups = null)
     {
+        groups ??= Default;
+        bool InUse(string keyword) => groups.Any(g => g.Keyword == keyword);
         var address = mail.From?.Address?.Trim().ToLowerInvariant() ?? "";
-        if (address.Length > 0 && learned.Senders.TryGetValue(address, out var bySender))
-            return bySender;
-        if (Domain(address) is { } domain && learned.Domains.TryGetValue(domain, out var byDomain))
-            return byDomain;
-        if (address.Length > 0 && familyAddresses.Contains(address, StringComparer.OrdinalIgnoreCase))
-            return TriageGroup.Family;
+        if (address.Length > 0 && learned.Senders.TryGetValue(address, out var bySender) && InUse(Normalize(bySender)))
+            return Normalize(bySender);
+        if (Domain(address) is { } domain && learned.Domains.TryGetValue(domain, out var byDomain) && InUse(Normalize(byDomain)))
+            return Normalize(byDomain);
+        if (InUse(Family) && address.Length > 0 && familyAddresses.Contains(address, StringComparer.OrdinalIgnoreCase))
+            return Family;
         var text = mail.Subject + " " + mail.Preview;
-        if (DecisionWords().IsMatch(text))
-            return TriageGroup.Decision;
-        if (MoneyWords().IsMatch(text))
-            return TriageGroup.WantsMoney;
-        if (TimeWords().IsMatch(text))
-            return TriageGroup.WantsTime;
-        if (FamilyWords().IsMatch(text))
-            return TriageGroup.Family;
-        return TriageGroup.Fyi;
+        foreach (var own in groups.Where(g => g.Own && g.Words.Count > 0))
+            if (own.Words.Any(w => w.Trim().Length > 0 && Regex.IsMatch(text, $@"(?<!\w){Regex.Escape(w.Trim())}(?!\w)", RegexOptions.IgnoreCase)))
+                return own.Keyword;
+        if (DecisionWords().IsMatch(text) && InUse(Decision))
+            return Decision;
+        if (SupportWords().IsMatch(text) && InUse(Support))
+            return Support;
+        if (QuoteWords().IsMatch(text) && InUse(Quotes))
+            return Quotes;
+        if (MoneyWords().IsMatch(text) && InUse(Money))
+            return Money;
+        if (TimeWords().IsMatch(text) && InUse(Meetings))
+            return Meetings;
+        if (FamilyWords().IsMatch(text) && InUse(Family))
+            return Family;
+        return Fyi;
     }
 
     /// <summary>
     /// Learns from the person putting a mail in a group: its sender always goes there from now on; once two
     /// senders at one domain agree, the domain does too (except the big mail providers, which aren't one business).
     /// </summary>
-    public static TriageLearning Learn(TriageLearning learned, MailSummary mail, TriageGroup group)
+    public static TriageLearning Learn(TriageLearning learned, MailSummary mail, string keyword)
     {
         var address = mail.From?.Address?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(address))
             return learned;
-        var senders = new Dictionary<string, TriageGroup>(learned.Senders, StringComparer.OrdinalIgnoreCase) { [address] = group };
-        var domains = new Dictionary<string, TriageGroup>(learned.Domains, StringComparer.OrdinalIgnoreCase);
+        var group = Normalize(keyword);
+        var senders = learned.Senders.ToDictionary(s => s.Key, s => Normalize(s.Value), StringComparer.OrdinalIgnoreCase);
+        senders[address] = group;
+        var domains = learned.Domains.ToDictionary(s => s.Key, s => Normalize(s.Value), StringComparer.OrdinalIgnoreCase);
         if (Domain(address) is { } domain && !Providers.Contains(domain)
             && senders.Count(s => Domain(s.Key) == domain && s.Value == group) >= 2)
             domains[domain] = group;
@@ -100,11 +193,13 @@ public static partial class Triage
     private static readonly HashSet<string> Providers = new(StringComparer.OrdinalIgnoreCase)
     {
         "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "yahoo.com", "yahoo.co.uk", "icloud.com", "me.com", "aol.com", "btinternet.com", "sky.com",
+        "webmail.co.za", "mweb.co.za", "telkomsa.net", "vodamail.co.za", "iafrica.com",
     };
 
     private static string? Domain(string address) => address.LastIndexOf('@') is var at and > 0 && at < address.Length - 1 ? address[(at + 1)..] : null;
 
     /// <summary>The inbox mail not yet in any group, each with the group it would go in.</summary>
-    public static IReadOnlyList<(MailSummary Mail, TriageGroup Group)> ToSort(IEnumerable<MailSummary> inbox, TriageLearning learned, IReadOnlyCollection<string> familyAddresses) =>
-        [.. inbox.Where(m => Current(m) is null).Select(m => (m, Suggest(m, learned, familyAddresses)))];
+    public static IReadOnlyList<(MailSummary Mail, string Group)> ToSort(IEnumerable<MailSummary> inbox, TriageLearning learned, IReadOnlyCollection<string> familyAddresses,
+        IReadOnlyList<TriageGroupDef>? groups = null) =>
+        [.. inbox.Where(m => Current(m, groups) is null).Select(m => (m, Suggest(m, learned, familyAddresses, groups)))];
 }

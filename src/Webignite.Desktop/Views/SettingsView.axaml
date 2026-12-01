@@ -129,7 +129,7 @@
       <StackPanel Spacing="10">
         <TextBlock Classes="h2" Text="Personal assistant tools" />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Tools for running someone else's admin: Trips, Family, cards with budgets and the 24 hour receipt clock, ClickUp, voice notes made into tasks, and demo data. Off, they're left off the menus and Settings." />
+                   Text="Tools for running someone else's admin: Trips, Family, ClickUp, voice notes made into tasks, and demo data. Off, they're left off the menus and Settings." />
         <CheckBox IsChecked="{Binding PaTools}" Content="Show the personal assistant tools" />
       </StackPanel>
     </Border>
@@ -593,6 +593,37 @@
                   ToolTip.Tip="A new mail, a reply or a forward opens in its own window, so the mail you are reading stays in view. Off keeps it inside the Mail page." />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
                    Text="Mail is checked while Webignite is open, on any page. The taskbar button flashes when mail comes in while the app is behind other windows." />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowMail}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Sorting groups" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Sort into groups (and the morning sweep) puts inbox mail into these. Move a mail to another group and it learns that sender. Add your own with the words that put a mail there; the groups show as categories in Mail." />
+        <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap">
+          <Run Text="Webignite's own: " FontWeight="SemiBold" /><Run Text="{Binding Triage.BuiltInText}" />
+        </TextBlock>
+        <ItemsControl ItemsSource="{Binding Triage.Own}" IsVisible="{Binding Triage.HasOwn}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TriageGroupRow">
+              <DockPanel Margin="0,0,0,6">
+                <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Classes="quiet" Content="Save words" Command="{Binding SaveWordsCommand}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <c:CategoryDot DockPanel.Dock="Left" Colour="{Binding Colour}" Size="10" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontWeight="SemiBold" Width="140" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBox Text="{Binding WordsText}" PlaceholderText="Words, with commas between" c:FormKeys.Enter="{Binding SaveWordsCommand}" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="180,*,Auto" c:FormKeys.Enter="{Binding Triage.AddCommand}">
+          <TextBox Text="{Binding Triage.NewName}" PlaceholderText="New group, e.g. Hosting" />
+          <TextBox Grid.Column="1" Margin="8,0" Text="{Binding Triage.NewWords}" PlaceholderText="Its words, e.g. xneelo, cPanel, domain renewal" />
+          <Button Grid.Column="2" Classes="primary" Content="Add group" Command="{Binding Triage.AddCommand}" />
+        </Grid>
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Triage.Message}"
+                   IsVisible="{Binding Triage.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
     </Border>
 
@@ -1265,6 +1296,8 @@
                    Text="For reminders, new mail, chat messages, a website going down and payments coming in. They show at the corner of the screen and wait in Windows' notification list; a click brings Webignite forward. Windows' Do not disturb holds them back." />
         <Button Classes="quiet" Content="Show me one now" Command="{Binding TryNotificationCommand}" HorizontalAlignment="Left"
                 ToolTip.Tip="Shows a reminder here and, if switched on, as a Windows notification" />
+        <CheckBox Content="Offer a daily summary and a weekly update on Overview" IsChecked="{Binding Briefs}"
+                  ToolTip.Tip="Draft today's summary and Draft the weekly agenda: what was done, what's coming, money and decisions, as a mail to read and send" />
       </StackPanel>
     </Border>
 

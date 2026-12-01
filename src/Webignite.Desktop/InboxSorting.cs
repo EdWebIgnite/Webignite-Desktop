@@ -12,22 +12,23 @@ namespace Webignite.Desktop;
 public static class InboxSorting
 {
     /// <summary>The inbox mail not yet in a group, each with the group it would go in. Adds the groups to the categories first if missing.</summary>
-    public static IReadOnlyList<(MailSummary Mail, TriageGroup Group)> ToSort(AppServices services)
+    public static IReadOnlyList<(MailSummary Mail, string Group)> ToSort(AppServices services)
     {
-        var withGroups = Triage.WithGroups(services.Settings.MailCategories);
-        if (withGroups.Count != services.Settings.MailCategories.Count)
+        var groups = MailTriage.Groups(services);
+        var withGroups = Triage.WithGroups(Triage.RenameOld(services.Settings.MailCategories), groups);
+        if (!withGroups.SequenceEqual(services.Settings.MailCategories))
             services.Settings.MailCategories = withGroups;
-        return Triage.ToSort(Summaries.Inbox(services, 300), services.Settings.TriageLearned, MailTriage.FamilyAddresses(services));
+        return Triage.ToSort(Summaries.Inbox(services, 300), services.Settings.TriageLearned, MailTriage.FamilyAddresses(services), groups);
     }
 
     /// <summary>Puts each mail in its group. Returns what was put where, and the problems from mailboxes that couldn't be reached.</summary>
     public static async Task<(IReadOnlyList<SortedMail> Sorted, IReadOnlyList<string> Problems)> SortAsync(AppServices services,
-        IReadOnlyList<(MailSummary Mail, TriageGroup Group)> toSort)
+        IReadOnlyList<(MailSummary Mail, string Group)> toSort)
     {
         var sorted = new List<SortedMail>();
         var problems = new List<string>();
         var mailboxes = services.Store.ListMailAccounts();
-        foreach (var group in toSort.GroupBy(s => (s.Mail.AccountId, Keyword: Triage.Keyword(s.Group))))
+        foreach (var group in toSort.GroupBy(s => (s.Mail.AccountId, Keyword: s.Group)))
         {
             if (mailboxes.FirstOrDefault(a => a.Id == group.Key.AccountId) is not { } account)
                 continue;

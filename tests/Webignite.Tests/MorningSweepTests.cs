@@ -65,7 +65,7 @@ public sealed class MorningSweepTests
             DiaryChecked = true, Diary = [Problem(Monday), Problem(Monday), Problem(Monday.AddDays(1))],
             ReceiptsChecked = true, Kept = [Found(), Found()], ToCheck = [Found()],
         };
-        Assert.Equal("Sorted 9 mails: 4 want time, 2 want money, 3 need a decision", MorningLines.Sorting(result));
+        Assert.Equal("Sorted 9 mails: 2 invoices and payments, 4 meetings and calls, 3 need a decision", MorningLines.Sorting(result));
         Assert.Equal("3 mails have gone quiet", MorningLines.Quiet(result));
         Assert.Equal("2 diary problems today, 1 tomorrow", MorningLines.Diary(result));
         Assert.Equal("Matched 2 receipts to card spends, 1 to check", MorningLines.Receipts(result));

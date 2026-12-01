@@ -24,7 +24,7 @@ public sealed class MorningSweepPageTests
         var myDay = new ProjectsViewModel(demo, myDay: true);
         var card = Card(myDay);
 
-        Assert.StartsWith("Sorted 76 mails: 26 want time, 7 want money, 5 need a decision", card.SortLine, StringComparison.Ordinal);
+        Assert.StartsWith("Sorted 76 mails: 7 invoices and payments, 26 meetings and calls, 5 need a decision", card.SortLine, StringComparison.Ordinal);
         Assert.Equal("3 mails have gone quiet", card.QuietLine);
         Assert.Contains("diary problem", card.DiaryLine, StringComparison.Ordinal);
         Assert.Equal("Matched 1 receipt to card spends, 1 to check", card.ReceiptsLine);

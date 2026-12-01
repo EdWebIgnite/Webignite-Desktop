@@ -73,7 +73,7 @@ public partial class MailViewModel
         var changing = (mail ?? Targets()).Where(m => MailCategories.Has(m, keyword) != on).ToList();
         if (changing.Count == 0)
             return [];
-        if (on && Triage.OfKeyword(keyword) is { } triage)
+        if (on && Triage.OfKeyword(keyword, MailTriage.Groups(services)) is { } triage)
             await Regroup(triage, changing, learn);
         var updated = new List<MailSummary>();
         foreach (var (account, group) in ByMailbox(changing))

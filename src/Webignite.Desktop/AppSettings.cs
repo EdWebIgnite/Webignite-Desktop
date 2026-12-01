@@ -119,6 +119,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting(Webignite.Core.Finance.Shops.SettingName, value);
     }
 
+    /// <summary>The sorting groups the person added (Settings, Mail, Sorting groups). Shared with the other PC.</summary>
+    public Webignite.Core.Mail.TriageSettings TriageGroups
+    {
+        get => store.GetSetting<Webignite.Core.Mail.TriageSettings>("triage-groups") ?? new Webignite.Core.Mail.TriageSettings();
+        set => store.SetSetting("triage-groups", value);
+    }
+
     /// <summary>What inbox triage has learned from the person's corrections (<see cref="Webignite.Core.Mail.TriageLearning"/>). Shared with the other PC.</summary>
     public Webignite.Core.Mail.TriageLearning TriageLearned
     {
@@ -245,6 +252,13 @@ public sealed class AppSettings(LocalStore store)
     /// The light look moved once from the plain one to Webignite's own (Nov 2026), so a PC that had the plain
     /// one saved by default gets the new look; picking Plain in Settings after that keeps it.
     /// </summary>
+    /// <summary>Whether Overview offers Draft today's summary and Draft the weekly agenda. Off until wanted (Settings, Reminders and sweeps).</summary>
+    public bool Briefs
+    {
+        get => store.GetSetting<bool?>("briefs") ?? false;
+        set => store.SetSetting("briefs", value);
+    }
+
     /// <summary>Whether the mail list shows a line of each mail under its subject. Off: sender and subject only, as Thunderbird.</summary>
     public bool MailPreview
     {
@@ -253,7 +267,7 @@ public sealed class AppSettings(LocalStore store)
     }
 
     /// <summary>
-    /// The personal assistant tools: Trips, Family, cards with budgets, ClickUp and voice notes, made for running
+    /// The personal assistant tools: Trips, Family, ClickUp and voice notes, made for running
     /// someone else's admin. Off unless switched on in Settings, Look and feel.
     /// </summary>
     public bool PaTools

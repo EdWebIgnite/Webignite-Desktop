@@ -56,6 +56,9 @@ public partial class SettingsViewModel
 
     /// <summary>ClickUp both ways, made the first time its section shows.</summary>
     public SettingsClickUpViewModel ClickUp => field ??= new SettingsClickUpViewModel(services);
+
+    /// <summary>Settings, Mail, Sorting groups: Webignite's own and the person's own.</summary>
+    public SettingsTriageViewModel Triage => field ??= new SettingsTriageViewModel(services);
     public bool ShowBackups => Current.Key == "backups";
     public bool ShowLook => Current.Key == "look";
     public bool ShowMail => Current.Key == "mail";

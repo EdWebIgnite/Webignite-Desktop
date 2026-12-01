@@ -189,22 +189,27 @@ public static class MorningSweepSchedule
 /// <summary>The lines of the Your morning card, from a run's result.</summary>
 public static class MorningLines
 {
-    /// <summary>How each group reads after a count: "4 want time", "1 wants money", "3 need a decision".</summary>
-    public static string GroupWords(string keyword, int count) => (Triage.OfKeyword(keyword), count == 1) switch
+    /// <summary>
+    /// How each group reads after a count: "4 quote requests", "1 support", "2 invoices and payments", "3 meetings
+    /// and calls", "3 need a decision", "17 FYI"; a group of the person's own by its name.
+    /// </summary>
+    public static string GroupWords(string keyword, int count, IReadOnlyList<TriageGroupDef>? groups = null) => (Triage.Normalize(keyword), count == 1) switch
     {
-        (TriageGroup.WantsTime, true) => "1 wants time",
-        (TriageGroup.WantsTime, false) => $"{count} want time",
-        (TriageGroup.WantsMoney, true) => "1 wants money",
-        (TriageGroup.WantsMoney, false) => $"{count} want money",
-        (TriageGroup.Decision, true) => "1 needs a decision",
-        (TriageGroup.Decision, false) => $"{count} need a decision",
-        (TriageGroup.Family, _) => $"{count} family",
-        (TriageGroup.Fyi, _) => $"{count} FYI",
-        _ => $"{count} {keyword}",
+        (Triage.Quotes, true) => "1 quote request",
+        (Triage.Quotes, false) => $"{count} quote requests",
+        (Triage.Support, _) => $"{count} support",
+        (Triage.Money, _) => $"{count} invoices and payments",
+        (Triage.Meetings, true) => "1 meeting or call",
+        (Triage.Meetings, false) => $"{count} meetings and calls",
+        (Triage.Decision, true) => "1 needs a decision",
+        (Triage.Decision, false) => $"{count} need a decision",
+        (Triage.Family, _) => $"{count} family",
+        (Triage.Fyi, _) => $"{count} FYI",
+        _ => $"{count} {Triage.Name(keyword, groups).ToLowerInvariant()}",
     };
 
     /// <summary>"Sorted 23 mails: 4 want time, 2 want money, 3 need a decision", or null when the step was off.</summary>
-    public static string? Sorting(MorningResult result)
+    public static string? Sorting(MorningResult result, IReadOnlyList<TriageGroupDef>? groups = null)
     {
         if (!result.Sorted)
             return null;
@@ -212,9 +217,9 @@ public static class MorningLines
             return "The sorting was undone";
         if (result.SortedCount == 0)
             return "The inbox was sorted already";
-        var order = Triage.Groups.Select(g => g.Keyword).ToList();
-        var groups = result.Groups.Where(g => g.Count > 0).OrderBy(g => order.IndexOf(g.Keyword) is var i and >= 0 ? i : 99).Select(g => GroupWords(g.Keyword, g.Count));
-        return $"Sorted {Wording.Count(result.SortedCount, "mail")}: {string.Join(", ", groups)}";
+        var order = (groups ?? Triage.Groups(null, family: true)).Select(g => g.Keyword).ToList();
+        var counted = result.Groups.Where(g => g.Count > 0).OrderBy(g => order.IndexOf(Triage.Normalize(g.Keyword)) is var i and >= 0 ? i : 99).Select(g => GroupWords(g.Keyword, g.Count, groups));
+        return $"Sorted {Wording.Count(result.SortedCount, "mail")}: {string.Join(", ", counted)}";
     }
 
     /// <summary>"3 mails have gone quiet", or null when the step was off or found none.</summary>
