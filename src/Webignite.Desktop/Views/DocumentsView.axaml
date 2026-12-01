@@ -131,7 +131,9 @@
                       <MenuItem Header="Open" InputGesture="Enter" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
                       <MenuItem Header="Make a copy" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).MakeCopyOfCommand}" CommandParameter="{Binding}" />
                       <MenuItem Header="Make an invoice from it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).MakeInvoiceFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsQuote}" />
-                      <MenuItem Header="Email it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).EmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding InXero}" />
+                      <MenuItem Header="Email it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).EmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanEmail}" />
+                      <MenuItem Header="Make final and email" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).IssueAndEmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanIssueAndEmail}"
+                                ToolTip.Tip="Gives it the next number and opens the mail with the PDF. Nothing is sent until you press Send." />
                       <MenuItem Header="Open in Xero" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenInXeroForCommand}" CommandParameter="{Binding}" IsVisible="{Binding InXero}" />
                       <MenuItem Header="Draft a chase" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).ChaseForCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanChase}"
                                 ToolTip.Tip="A reminder about the overdue invoice, drafted in Mail with the PDF. Nothing goes until you press Send." />

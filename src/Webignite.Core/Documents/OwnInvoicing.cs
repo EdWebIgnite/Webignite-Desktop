@@ -205,4 +205,14 @@ public static partial class OwnInvoicing
     /// <summary>A quote made here with no answer yet: the client accepted or declined it.</summary>
     public static bool CanDecide(StoredDocument s) =>
         s.Status == DocumentStatus.Issued && s.Document.Kind == DocumentKind.Quote && s.Settled is null;
+
+    /// <summary>
+    /// A quote made here, once an invoice made from it is made final: marked invoiced, so it leaves the quotes waiting
+    /// on the client and is counted as won. Null when there's nothing to change (made in Xero, which marks its own;
+    /// declined or invoiced already).
+    /// </summary>
+    public static StoredDocument? MarkInvoiced(StoredDocument quote, DateTimeOffset now) =>
+        quote.Document.Kind == DocumentKind.Quote && quote.Status == DocumentStatus.Issued && quote.Settled?.As is null or Settlement.Accepted
+            ? quote with { Settled = new SettledState { On = now, As = Settlement.Invoiced } }
+            : null;
 }

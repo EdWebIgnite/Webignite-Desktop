@@ -202,6 +202,7 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
             Rows.Add(new DocumentRow(stored, today)
             {
                 Badge = Companies?.Badge(stored.Document.CompanyId),
+                OwnMode = services.Settings.Documents.MakeInWebignite,
                 HasClient = clients.Contains(Webignite.Core.Clients.ClientDirectory.Key(stored.Document.Customer.Name)),
             });
         IsEmpty = all.Count == 0;
