@@ -57,7 +57,7 @@ public partial class DocumentEditorViewModel
         if (stored is null)
             return Task.CompletedTask;
         var all = services.Documents.List(Kind);
-        var issued = services.Documents.Change(stored.Id, s => CompanyBilling.Issue(s, all, DateTimeOffset.Now, PickedCompany, documentSettings.NextNumberFor(Kind)));
+        var issued = services.Documents.Change(stored.Id, s => CompanyBilling.Issue(WithDeposits(s), all, DateTimeOffset.Now, PickedCompany, documentSettings.NextNumberFor(Kind)));
         if (issued is not { Status: DocumentStatus.Issued })
         {
             ShowXero("It couldn't be made final: it may have gone to Xero from another page meanwhile.", problem: true);
@@ -214,7 +214,7 @@ public partial class DocumentEditorViewModel
     {
         RefreshXero();
         RefreshEmail();
-        foreach (var name in new[] { nameof(IsIssued), nameof(ShowIssue), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
+        foreach (var name in new[] { nameof(IsIssued), nameof(ShowIssue), nameof(CanBillDeposit), nameof(DepositsNote), nameof(HasDepositsNote), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
             nameof(CanRecordPayment), nameof(PaymentHint), nameof(PaymentTitle), nameof(IsEditable), nameof(CanType), nameof(CanPickDates), nameof(ShowCreate),
             nameof(CanVoid), nameof(VoidLabel), nameof(VoidYes), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditButtonText), nameof(CreditTitle), nameof(CreditStartText), nameof(CreditNotesText),
             nameof(CreditNoteRows), nameof(HasCreditNotes), nameof(CanDecideQuote) })

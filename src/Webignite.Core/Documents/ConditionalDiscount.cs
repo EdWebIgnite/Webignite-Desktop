@@ -34,7 +34,7 @@ public static class ConditionalDiscount
     /// <summary>Paid in full, payments and credit notes together, by the deadline.</summary>
     public static bool PaidInTime(StoredDocument s) =>
         Deadline(s.Document) is { } last && s.Own is { } own
-        && own.Payments.Where(p => p.Date <= last).Sum(p => p.Amount) + own.Credits.Where(c => c.Date <= last).Sum(c => c.Amount) >= (s.Document.Total ?? 0);
+        && Deposits.Taken(s) + own.Payments.Where(p => p.Date <= last).Sum(p => p.Amount) + own.Credits.Where(c => c.Date <= last).Sum(c => c.Amount) >= (s.Document.Total ?? 0);
 
     /// <summary>The discount has lapsed by <paramref name="today"/>: past the deadline and not paid in full by it.</summary>
     public static bool Lapses(StoredDocument s, DateOnly today) =>
@@ -63,7 +63,7 @@ public static class ConditionalDiscount
     /// </summary>
     public static (DateOnly Due, decimal Owed)? IfLate(StoredDocument s) =>
         Applies(s) && s.Own!.DiscountLapsed is null && OwnInvoicing.Due(s) > 0
-            ? (s.Document.DueOrExpiryDate!.Value, Math.Max(0, Money.Cents(FullPrice(s.Document) - OwnInvoicing.Paid(s) - OwnInvoicing.Credited(s))))
+            ? (s.Document.DueOrExpiryDate!.Value, Math.Max(0, Money.Cents(FullPrice(s.Document) - Deposits.Taken(s) - OwnInvoicing.Paid(s) - OwnInvoicing.Credited(s))))
             : null;
 
     /// <summary>"If paid after 15 Jan 2027", for the line on the PDF.</summary>

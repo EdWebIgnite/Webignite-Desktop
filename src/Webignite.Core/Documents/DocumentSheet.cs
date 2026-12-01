@@ -80,11 +80,14 @@ public static class DocumentSheets
             totals.Add(new(doc.VatRate is { } rate ? $"VAT ({rate.ToString("0.##", CultureInfo.InvariantCulture)}%)" : "VAT", Show(tax)));
         // Once the discount has lapsed, it is added back before what was paid.
         var withdrawn = own && !voided ? ConditionalDiscount.Added(stored) : 0;
-        totals.Add(new("Total", Show(total), Strong: quote || paid == 0 && credited == 0 && !voided && withdrawn == 0));
-        if (!quote && (paid != 0 || credited != 0 || voided || withdrawn != 0))
+        totals.Add(new("Total", Show(total), Strong: quote || paid == 0 && credited == 0 && !voided && withdrawn == 0 && (!own || stored.DepositsTaken.Count == 0)));
+        var deposits = own ? stored.DepositsTaken : [];
+        if (!quote && (paid != 0 || credited != 0 || voided || withdrawn != 0 || deposits.Count > 0))
         {
             if (withdrawn != 0)
                 totals.Add(new("Discount withdrawn", Show(withdrawn)));
+            foreach (var deposit in deposits)
+                totals.Add(new(Deposits.Label(deposit), Show(-deposit.Amount)));
             if (paid != 0)
                 totals.Add(new("Paid", Show(-paid)));
             if (credited != 0)

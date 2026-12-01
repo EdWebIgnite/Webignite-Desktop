@@ -1185,6 +1185,23 @@ vm.Clients.Detail!.BackCommand.Execute(null);
         Check("Unpaid three days after the due date, the discount lapses and the full price is owed",
             Webignite.Core.Documents.OwnInvoicing.Due(lapsedInvoice) == 10000m);
         Pdf(lapsedInvoice, "own-invoice-discount-lapsed");
+
+        // A deposit on the quote, then the final invoice for the full price less the deposit.
+        var depositQuote = Webignite.Core.Documents.OwnInvoicing.Issue(discounted with
+        {
+            Id = "deposit-quote", Own = null, Status = Webignite.Core.Documents.DocumentStatus.Draft,
+            Document = discounted.Document with { Kind = Webignite.Core.Documents.DocumentKind.Quote, Number = "QU-0044" },
+        }, [], DateTimeOffset.Now)!;
+        var depositInvoice = Webignite.Core.Documents.OwnInvoicing.Issue(
+            Webignite.Core.Documents.Deposits.Make(depositQuote, 50m, new Webignite.Core.Documents.DocumentSettings(), new DateOnly(2026, 12, 1)) with
+            { Document = Webignite.Core.Documents.Deposits.Make(depositQuote, 50m, new Webignite.Core.Documents.DocumentSettings(), new DateOnly(2026, 12, 1)).Document with { Number = "INV-0121" } },
+            [depositQuote], DateTimeOffset.Now)!;
+        var finalInvoice = Webignite.Core.Documents.Deposits.Take(discounted with { Id = "final", FromQuote = depositQuote.Id }, depositQuote, [depositQuote, depositInvoice]);
+        Check("The deposit is half the discounted price, and the final invoice takes it off what's owed",
+            depositInvoice.Document.Total == 4500m && Webignite.Core.Documents.OwnInvoicing.Due(finalInvoice) == 4500m
+            && Webignite.Core.Documents.ConditionalDiscount.IfLate(finalInvoice) is { Owed: 5500m });
+        Pdf(depositInvoice, "own-invoice-deposit");
+        Pdf(finalInvoice, "own-invoice-final-less-deposit");
     }
     Open(Page.Clients);
     Check("The menu opens Clients in the main window and leaves the popped-out one be",

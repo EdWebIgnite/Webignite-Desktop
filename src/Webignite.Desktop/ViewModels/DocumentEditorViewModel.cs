@@ -25,6 +25,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
         this.services = services;
         this.close = close;
         documentSettings = services.Settings.Documents;
+        DepositPercentText = documentSettings.DepositPercent.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
         Lines.CollectionChanged += (_, _) => MarkFirstLine();
         LoadFields(new Document { Kind = kind, Origin = DocumentOrigin.New, Customer = new Customer { Name = "" }, Lines = [] });
         loading = true;

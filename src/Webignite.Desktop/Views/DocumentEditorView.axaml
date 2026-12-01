@@ -15,6 +15,26 @@
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding SaveState}" VerticalAlignment="Center" />
         <Button Classes="quiet" Content="Make invoice" Command="{Binding MakeInvoiceCommand}" IsVisible="{Binding IsQuote}"
                 IsEnabled="{Binding CanCopy}" ToolTip.Tip="Starts a draft invoice with this quote's customer and lines." />
+        <!-- A deposit on the quote: a share of its price, as a draft invoice of its own. -->
+        <Button Classes="quiet" Content="Bill a deposit" IsVisible="{Binding CanBillDeposit}"
+                ToolTip.Tip="Makes a deposit invoice for a share of this quote. The final invoice takes it off.">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Spacing="10" Width="260">
+                <TextBlock Classes="label" Text="Deposit" />
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="%" VerticalAlignment="Center" Margin="8,0,0,0" />
+                  <TextBox Text="{Binding DepositPercentText}" PlaceholderText="50" />
+                </DockPanel>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DepositAmountText, StringFormat='Comes to {0}.'}"
+                           IsVisible="{Binding DepositAmountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding DepositProblem}"
+                           IsVisible="{Binding DepositProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Button Classes="primary" Content="Make the deposit invoice" Command="{Binding BillDepositCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
         <Button Classes="quiet" Content="Make a copy" Command="{Binding CopyCommand}" IsEnabled="{Binding CanCopy}"
                 ToolTip.Tip="Starts a new draft with the same customer, lines and notes." />
 
@@ -295,6 +315,7 @@
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,6,0,0"
                   Content="{Binding IssueButtonText}" Command="{Binding IssueCommand}" IsVisible="{Binding ShowIssue}" IsEnabled="{Binding CanIssue}" />
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding IssueHint}" IsVisible="{Binding ShowIssue}" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding DepositsNote}" IsVisible="{Binding HasDepositsNote}" />
           <Button Classes="link" HorizontalAlignment="Left" Padding="0" Content="Make it final without emailing" Command="{Binding IssueOnlyCommand}"
                   IsVisible="{Binding ShowIssue}" IsEnabled="{Binding CanIssue}" FontSize="{DynamicResource Text12}"
                   ToolTip.Tip="Gives it its number and counts it, for when it goes to the client another way." />

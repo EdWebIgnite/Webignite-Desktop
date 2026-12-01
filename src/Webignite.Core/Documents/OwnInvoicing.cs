@@ -110,7 +110,7 @@ public static partial class OwnInvoicing
     public static decimal Credited(StoredDocument s) => s.Own?.Credits.Sum(c => c.Amount) ?? 0;
 
     /// <summary>What's still owed on an invoice made here: the total less what's been paid and credited.</summary>
-    public static decimal Due(StoredDocument s) => Math.Max(0, Money.Cents((s.Document.Total ?? 0) + ConditionalDiscount.Added(s) - Paid(s) - Credited(s)));
+    public static decimal Due(StoredDocument s) => Math.Max(0, Money.Cents((s.Document.Total ?? 0) + ConditionalDiscount.Added(s) - Deposits.Taken(s) - Paid(s) - Credited(s)));
 
     /// <summary>An invoice made here, not settled, with something still owed: a payment can be recorded.</summary>
     public static bool CanRecord(StoredDocument s) =>

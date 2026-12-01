@@ -105,6 +105,12 @@ public sealed record StoredDocument
     /// <summary>For an invoice made from a quote here: that quote's id, so each can show the other.</summary>
     public string? FromQuote { get; init; }
 
+    /// <summary>A deposit invoice: the quote it is a deposit on (<see cref="Deposits"/>). Booked as money held, not earned.</summary>
+    public string? DepositFor { get; init; }
+
+    /// <summary>A final invoice: the deposits on its quote taken off what's owed (<see cref="Deposits"/>).</summary>
+    public IReadOnlyList<DepositTaken> DepositsTaken { get; init; } = [];
+
     /// <summary>When it was taken off To approve by hand. It stays in its list, and nothing changes in Xero.</summary>
     public DateTimeOffset? OffApprovals { get; init; }
 
@@ -116,17 +122,11 @@ public sealed record StoredDocument
 
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 
-
     /// <summary>
-
     /// The id of a draft the app makes by itself (a retainer's month, a renewal), made from what it is for, so both PCs
-
     /// making it come to the same draft rather than two.
-
     /// </summary>
-
     public static string IdFor(string key) =>
-
         "auto-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..24];
 }
 
@@ -201,3 +201,6 @@ public sealed record SettledState
     public required DateTimeOffset On { get; init; }
     public Settlement? As { get; init; }
 }
+
+/// <summary>A deposit invoice taken off a final invoice: which, its number and how much.</summary>
+public sealed record DepositTaken(string InvoiceId, string Number, decimal Amount);
