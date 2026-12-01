@@ -21,12 +21,24 @@ public static class Statements
     {
         var monthStart = Dates.MonthStart(today);
         return documents
-            .Where(d => d.Xero.Id is not null && Receivables.Outstanding(d) > 0)
+            .Where(d => (d.Xero.Id is not null || d.Own is not null) && Receivables.Outstanding(d) > 0)
             .GroupBy(d => Key(d.Document.Customer.Name))
             .Where(g => !(sent.TryGetValue(g.Key, out var last) && last >= monthStart))
             .Select(g => (g.First().Document.Customer.Name.Trim(), g.Sum(Receivables.Outstanding)))
             .OrderByDescending(x => x.Item2)
             .ToList();
+    }
+
+    /// <summary>
+    /// The customer's unpaid invoices made final in Webignite, as statement lines: what is still due after the
+    /// payments and credit notes recorded here.
+    /// </summary>
+    public static IReadOnlyList<StatementLine> OwnLines(string customer, IEnumerable<StoredDocument> documents)
+    {
+        var key = Key(customer);
+        return [.. documents
+            .Where(d => d.Own is { Voided: null } && d.Document.Kind == DocumentKind.Invoice && Key(d.Document.Customer.Name) == key && OwnInvoicing.Due(d) > 0)
+            .Select(d => new StatementLine(OwnInvoicing.NumberOf(d) ?? "", d.Document.Date, d.Document.DueOrExpiryDate, d.Document.Total ?? 0, OwnInvoicing.Due(d), d.Document.Reference))];
     }
 
     /// <summary>How a customer is remembered in the "statements sent" list.</summary>

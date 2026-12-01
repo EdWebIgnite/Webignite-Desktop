@@ -55,4 +55,33 @@ public sealed class OwnBillingTests
         Assert.False(Approvals.CanDelete(issued));
         Assert.False(Approvals.AssistantMayChangeHere(issued));
     }
+
+    private static StoredDocument Overdue(StoredDocument issued) =>
+        issued with { Document = issued.Document with { DueOrExpiryDate = Samples.Today.AddDays(-10) } };
+
+    [Fact]
+    public void An_overdue_invoice_made_here_gets_a_reminder_until_it_is_paid_or_voided()
+    {
+        var overdue = Overdue(Issued());
+        var item = Assert.Single(Chasers.Find([overdue], Samples.Today));
+        Assert.Equal(ChaseKind.Reminder, item.Kind);
+        Assert.Equal(10, item.Days);
+
+        Assert.Empty(Chasers.Find([OwnInvoicing.Record(overdue, 1000m, Samples.Today, null, Now)!], Samples.Today));
+        Assert.Empty(Chasers.Find([OwnInvoicing.Void(overdue, Now)!], Samples.Today));
+    }
+
+    [Fact]
+    public void A_statement_lists_what_is_still_due_on_invoices_made_here()
+    {
+        var part = OwnInvoicing.Record(Overdue(Issued()), 400m, Samples.Today, null, Now)!;
+        var customer = part.Document.Customer.Name;
+        var paid = OwnInvoicing.Record(Issued(), 1000m, Samples.Today, null, Now)! with { Id = "paid" };
+
+        var line = Assert.Single(Statements.OwnLines(customer, [part, paid]));
+        Assert.Equal(OwnInvoicing.NumberOf(part), line.Number);
+        Assert.Equal(600m, line.AmountDue);
+        Assert.Empty(Statements.OwnLines("Someone else", [part]));
+        Assert.Contains(customer, Statements.Due([part], new Dictionary<string, DateOnly>(), Samples.Today).Select(d => d.Customer));
+    }
 }
