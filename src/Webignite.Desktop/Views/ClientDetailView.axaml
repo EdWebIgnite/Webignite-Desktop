@@ -52,17 +52,17 @@
         <Grid ColumnDefinitions="*,*,*">
           <StackPanel Grid.Column="0" Spacing="4">
             <TextBlock Classes="label" Text="OWES YOU" />
-            <TextBlock Classes="figure" Text="{Binding OwesText}" />
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding OwesText}" /></Viewbox>
             <TextBlock Classes="muted" Classes.problem="{Binding HasOverdue}" FontSize="{DynamicResource Text12}" Text="{Binding OverdueText}" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Classes="label" Text="PAID THIS TAX YEAR" />
-            <TextBlock Classes="figure" Text="{Binding PaidThisYearText}" />
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding PaidThisYearText}" /></Viewbox>
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding PaysInText}" />
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="4">
             <TextBlock Classes="label" Text="INVOICED THIS TAX YEAR" />
-            <TextBlock Classes="figure" Text="{Binding InvoicedThisYearText}" />
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding InvoicedThisYearText}" /></Viewbox>
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding TaxYearText}" />
           </StackPanel>
         </Grid>

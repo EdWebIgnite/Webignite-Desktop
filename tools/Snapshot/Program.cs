@@ -1549,6 +1549,30 @@ vm.Mail.StatusIsProblem = false;
 var opened = vm.Mail.Messages.First(m => m.Summary.Uid == 41);
 Wait(vm.Mail.Select(opened), "The mail opened");
 Save("mail");
+// A narrow window, snapped beside another on a laptop: Mail's folders fold to their strip by themselves so the
+// reader keeps room to read, the page is never wider than the window, and they come back when it widens.
+{
+    window.Width = 680;
+    Dispatcher.UIThread.RunJobs();
+    Save("narrow-mail");
+    var grid = window.GetVisualDescendants().OfType<Webignite.Desktop.Controls.PanelGrid>().First(g => g.IsEffectivelyVisible);
+    var folders = grid.Children.First(c => Webignite.Desktop.Controls.PanelGrid.GetPane(c) == "folders");
+    var reader = grid.Children.First(c => Webignite.Desktop.Controls.PanelGrid.GetPane(c) == "reader");
+    Check("At 680 px Mail's folders fold away and the page fits the window", !folders.IsVisible && grid.Bounds.Width <= 680.5);
+    Check("The reader keeps room to read in a narrow window", reader.Bounds.Width >= 300);
+    Open(Page.Money);
+    Save("narrow-money");
+    services.Settings.Appearance = services.Settings.Appearance with { Places = MenuPlaces.Side };
+    Dispatcher.UIThread.RunJobs();
+    Check("With the side menu, a narrow window shows it as icons", vm.Sidebar.IsIcons && !vm.Sidebar.IsFull);
+    window.Width = 1280;
+    Dispatcher.UIThread.RunJobs();
+    Check("Wide again, the side menu has its names", vm.Sidebar.IsFull);
+    services.Settings.Appearance = services.Settings.Appearance with { Places = MenuPlaces.Both };
+    Open(Page.Mail);
+    Dispatcher.UIThread.RunJobs();
+    Check("Wide again, Mail's folders come back", folders.IsVisible);
+}
 SaveLooks("mail");
 {
     // A hidden pane leaves a strip with its name; a click on it, or Ctrl+Shift+1, brings it back.

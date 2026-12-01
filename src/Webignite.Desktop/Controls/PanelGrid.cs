@@ -72,6 +72,11 @@ public sealed class PanelGrid : Grid
     private List<string> shown = [];
     private bool railed;
 
+    // Side panes folded for now because the window is too narrow (Panels.Squeezed), and the ones the person opened
+    // again by their strip all the same. Neither is saved: the panes come back when there's room.
+    private IReadOnlySet<string> squeezed = new HashSet<string>();
+    private readonly HashSet<string> kept = [];
+
     // The fixed panes' columns with the widths they'd like; they get less while the window is too narrow (Fit).
     private readonly List<(ColumnDefinition Column, double Wanted)> fixedColumns = [];
 
@@ -79,7 +84,8 @@ public sealed class PanelGrid : Grid
     {
         var panes = Panes.ToDictionary(c => GetPane(c)!, c => c);
         var layout = Webignite.Core.Layout.Panels.Reconcile(Layout, [.. panes.Keys]);
-        var visible = Webignite.Core.Layout.Panels.Visible(layout);
+        squeezed = Squeeze(panes, layout);
+        var visible = Webignite.Core.Layout.Panels.Visible(layout).Where(p => !squeezed.Contains(p)).ToList();
 
         // Only widths changed, as after a drag: set the columns and leave the splitters where they are.
         if (visible.SequenceEqual(shown) && railed == (Panels is not null))
@@ -118,7 +124,7 @@ public sealed class PanelGrid : Grid
             foreach (var pane in hidden)
             {
                 ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var rail = Rail(owner, pane);
+                var rail = squeezed.Contains(pane) ? Rail(owner, pane, () => { kept.Add(pane); Rebuild(); }) : Rail(owner, pane);
                 SetColumn(rail, ColumnDefinitions.Count - 1);
                 rails.Add(rail);
                 Children.Add(rail);
@@ -186,7 +192,13 @@ public sealed class PanelGrid : Grid
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        if (e.WidthChanged)
+        if (!e.WidthChanged)
+            return;
+        var panes = Panes.ToDictionary(c => GetPane(c)!, c => c);
+        var layout = Webignite.Core.Layout.Panels.Reconcile(Layout, [.. panes.Keys]);
+        if (!Squeeze(panes, layout).SetEquals(squeezed))
+            Rebuild();
+        else
             Fit();
     }
 
@@ -206,7 +218,21 @@ public sealed class PanelGrid : Grid
         }
     }
 
-    private static Button Rail(ViewModels.PanelsViewModel panels, string pane)
+    // Which side panes to fold for now in the width there is (only where the page lets the grid fold panes itself).
+    private IReadOnlySet<string> Squeeze(Dictionary<string, Control> panes, PanelLayout layout)
+    {
+        if (Panels is not { } owner || Bounds.Width <= 0)
+            return new HashSet<string>();
+        var visible = Webignite.Core.Layout.Panels.Visible(layout);
+        var hidden = layout.Order.Count(p => panes.ContainsKey(p) && !visible.Contains(p));
+        var wanted = visible.Take(visible.Count - 1).Select(p => layout.Widths.TryGetValue(p, out var w) ? w : GetDefaultWidth(panes[p])).ToList();
+        var room = Bounds.Width - hidden * 28;
+        if (Webignite.Core.Layout.Panels.Squeezed(visible, wanted, room, owner.Main).Count == 0)
+            kept.Clear();
+        return Webignite.Core.Layout.Panels.Squeezed(visible, wanted, room, owner.Main, kept);
+    }
+
+    private static Button Rail(ViewModels.PanelsViewModel panels, string pane, Action? open = null)
     {
         var title = panels.TitleOf(pane);
         var rail = new Button
@@ -226,8 +252,14 @@ public sealed class PanelGrid : Grid
                 },
             },
         };
-        ToolTip.SetTip(rail, $"Show {title} again");
-        rail.Click += (_, _) => panels.Show(pane, true);
+        ToolTip.SetTip(rail, open is null ? $"Show {title} again" : $"Show {title} (folded away while the window is narrow)");
+        rail.Click += (_, _) =>
+        {
+            if (open is not null)
+                open();
+            else
+                panels.Show(pane, true);
+        };
         return rail;
     }
 
