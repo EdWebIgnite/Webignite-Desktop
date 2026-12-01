@@ -1163,10 +1163,11 @@ vm.Clients.Detail!.BackCommand.Execute(null);
         var dueOn = new DateOnly(2027, 1, 15);
         var discounted = Webignite.Core.Documents.OwnInvoicing.Issue(sample with
         {
-            Id = "conditional", Own = null, Status = Webignite.Core.Documents.DocumentStatus.Draft,
+            Id = "conditional", Own = null, Status = Webignite.Core.Documents.DocumentStatus.Draft, Xero = new(),
             Document = Webignite.Core.Documents.DocumentDefaults.Complete(sample.Document with
             {
-                Number = "INV-0130", DueOrExpiryDate = dueOn, DocumentDiscountPercent = 10, Notes = null, Fields = [],
+                Number = "INV-0130", Date = new DateOnly(2027, 1, 1), DueOrExpiryDate = dueOn, DocumentDiscountPercent = 10, Notes = null, Fields = [],
+                Reference = "Website build", Subtotal = null, TaxTotal = null, Total = null,
                 Lines = [new() { Product = "Website build", Description = "Design and build of the new site, as quoted on QU-0044.", Quantity = 1, UnitPrice = 10000 }],
             }, new Webignite.Core.Documents.DocumentSettings(), new DateOnly(2027, 1, 1)),
         }, [], DateTimeOffset.Now)!;
