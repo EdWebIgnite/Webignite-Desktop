@@ -51,7 +51,7 @@ public static class Approvals
 
     /// <summary>One that has never reached Xero: changed in place, then it waits under To approve to be created in Xero.</summary>
     public static bool AssistantMayChangeHere(StoredDocument s) =>
-        s is { Xero: { Id: null, State: XeroWriteState.None }, Delivery: { Approved: null, Emailed: null }, Settled: null, Document.Origin: DocumentOrigin.New };
+        s is { Xero: { Id: null, State: XeroWriteState.None }, Delivery: { Approved: null, Emailed: null }, Settled: null, Document.Origin: DocumentOrigin.New, Own: null };
 
     /// <summary>
     /// A draft in Xero that Webignite made and nobody has approved, emailed or settled (<see cref="XeroEdits.CanChange"/>),
@@ -68,7 +68,8 @@ public static class Approvals
     /// deleted there (Void in Xero), so the two never disagree.
     /// </summary>
     public static bool CanDelete(StoredDocument s) =>
-        s is { Xero: { Id: null, State: XeroWriteState.None }, Delivery: { Approved: null, Emailed: null }, Settled: null, Document.Origin: not DocumentOrigin.Xero }
+        // Made final in Webignite (numbered, issued), it stays: voiding is the way out, so the numbers have no gap.
+        s is { Xero: { Id: null, State: XeroWriteState.None }, Delivery: { Approved: null, Emailed: null }, Settled: null, Document.Origin: not DocumentOrigin.Xero, Own: null }
         // An old one brought in from a spreadsheet is only a record here, whatever became of it.
         || s is { Document.Origin: DocumentOrigin.Import, Xero.Id: null };
 

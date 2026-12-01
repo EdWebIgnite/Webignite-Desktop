@@ -31,6 +31,9 @@ public sealed record DocumentSheet
     public string? PayLink { get; init; }
     public string? Footer { get; init; }
 
+    /// <summary>"PAID" or "VOID" under the number, for an invoice made in Webignite that has been paid off or voided.</summary>
+    public string? Stamp { get; init; }
+
     public string FileName => $"{(Title == "QUOTE" ? "Quote" : "Invoice")} {Number}.pdf";
 }
 
@@ -48,8 +51,13 @@ public static class DocumentSheets
         var quote = doc.Kind == DocumentKind.Quote;
         var number = First(stored.Xero.Number, doc.Number);
         var total = doc.Total ?? Money.Cents(doc.NetSubtotal() + (doc.TaxTotal ?? 0));
-        var paid = stored.Xero.AmountPaid ?? doc.AmountPaid ?? 0;
-        var due = quote ? 0 : stored.Xero.AmountDue ?? doc.BalanceDue ?? Money.Cents(total - paid);
+        // Made in Webignite: what was paid, credited and is still due are the ones recorded here, so a mail sent again
+        // after a part payment asks only for the rest.
+        var own = !quote && stored.Own is not null;
+        var paid = own ? OwnInvoicing.Paid(stored) : stored.Xero.AmountPaid ?? doc.AmountPaid ?? 0;
+        var credited = own ? OwnInvoicing.Credited(stored) : 0;
+        var voided = own && stored.Own!.Voided is not null;
+        var due = quote || voided ? 0 : own ? OwnInvoicing.Due(stored) : stored.Xero.AmountDue ?? doc.BalanceDue ?? Money.Cents(total - paid);
 
         var facts = new List<SheetTotal>();
         if (doc.Date is { } date)
@@ -70,10 +78,13 @@ public static class DocumentSheets
             totals.Add(new(doc.DocumentDiscountPercent is { } percent ? $"Discount ({percent.ToString("0.##", CultureInfo.InvariantCulture)}%)" : "Discount", Show(-discount)));
         if (tax != 0 || doc.VatRate is not null)
             totals.Add(new(doc.VatRate is { } rate ? $"VAT ({rate.ToString("0.##", CultureInfo.InvariantCulture)}%)" : "VAT", Show(tax)));
-        totals.Add(new("Total", Show(total), Strong: quote || paid == 0));
-        if (!quote && paid != 0)
+        totals.Add(new("Total", Show(total), Strong: quote || paid == 0 && credited == 0 && !voided));
+        if (!quote && (paid != 0 || credited != 0 || voided))
         {
-            totals.Add(new("Paid", Show(-paid)));
+            if (paid != 0)
+                totals.Add(new("Paid", Show(-paid)));
+            if (credited != 0)
+                totals.Add(new("Credit notes", Show(-credited)));
             totals.Add(new("Amount due", Show(due), Strong: true));
         }
 
@@ -94,6 +105,7 @@ public static class DocumentSheets
             Bank = quote ? [] : Lines(brand.BankDetails),
             PayLink = quote || due <= 0 || number is null || !PayFast.Takes(doc.Currency) ? null : PayFast.Link(brand.PayFastMerchantId, due, "Invoice " + number, number),
             Footer = Blank(brand.CompanyName) is { } name ? "Thank you for your business. " + name : null,
+            Stamp = voided ? "VOID" : own && due <= 0 && paid > 0 ? "PAID" : null,
         };
     }
 
