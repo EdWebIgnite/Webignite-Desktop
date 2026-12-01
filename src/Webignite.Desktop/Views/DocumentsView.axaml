@@ -75,6 +75,9 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
+      <!-- The same number on two made here, from both PCs at once: a problem to put right. -->
+      <TextBlock Classes="problem" TextWrapping="Wrap" Text="{Binding Clash}" IsVisible="{Binding HasClash}" />
+
       <!-- Search and filters -->
       <StackPanel Spacing="12" IsVisible="{Binding HasAny}">
         <DockPanel>

@@ -215,4 +215,34 @@ public static partial class OwnInvoicing
         quote.Document.Kind == DocumentKind.Quote && quote.Status == DocumentStatus.Issued && quote.Settled?.As is null or Settlement.Accepted
             ? quote with { Settled = new SettledState { On = now, As = Settlement.Invoiced } }
             : null;
+
+    /// <summary>
+    /// An invoice made here, settled to match its payments, credit notes and void, as after the two PCs' changes are
+    /// put together: voided on either, it is voided; nothing left owed, paid (or credited, with nothing paid); still
+    /// owed, not settled. Anything else is left as it is.
+    /// </summary>
+    public static StoredDocument Settle(StoredDocument s)
+    {
+        if (s.Own is not { } own || s.Document.Kind != DocumentKind.Invoice || s.Status != DocumentStatus.Issued)
+            return s;
+        if (own.Voided is { } voided)
+            return s.Settled?.As == Settlement.Voided ? s : s with { Settled = new SettledState { On = voided, As = Settlement.Voided } };
+        var paid = Paid(s);
+        if (Due(s) > 0)
+            return s.Settled?.As is Settlement.Paid or Settlement.Credited ? s with { Settled = null } : s;
+        var how = paid > 0 ? Settlement.Paid : Settlement.Credited;
+        if (s.Settled?.As == how)
+            return s;
+        var on = own.Payments.Select(p => p.Recorded).Concat(own.Credits.Select(c => c.Recorded)).DefaultIfEmpty(own.Issued).Max();
+        return s with { Settled = new SettledState { On = on, As = how } };
+    }
+
+    /// <summary>
+    /// Numbers given to more than one quote or invoice made here, as when both PCs made one final before either heard
+    /// of the other's. Each needs one of them voided and made again, so no two clients have the same number.
+    /// </summary>
+    public static IReadOnlyList<string> Clashes(IEnumerable<StoredDocument> all) =>
+        [.. all.Where(d => d.Own is { Voided: null } && d.Status == DocumentStatus.Issued)
+            .GroupBy(d => (d.Document.Kind, Number: d.Own!.Number.Trim().ToUpperInvariant()))
+            .Where(g => g.Count() > 1).Select(g => g.First().Own!.Number).Order(StringComparer.OrdinalIgnoreCase)];
 }
