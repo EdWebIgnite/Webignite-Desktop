@@ -421,6 +421,9 @@ public partial class MainViewModel : ViewModelBase
             ChatOpen = () => services.ChatOpen,
             EveryMinute = () =>
             {
+                // The chat's status goes by the clock as well as by what arrives: online turns to last seen once the
+                // other PC has gone quiet, without waiting for something new to come.
+                services.PresenceChanged?.Invoke();
                 ReleaseIdle(PageIdle);
                 Remind(DateTime.Now);
                 // A new version is looked for every hour while Webignite stays open, not only at start.

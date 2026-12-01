@@ -6,9 +6,10 @@ public enum PresenceState { Available, Busy, Away, Offline }
 /// <summary>
 /// A person's status as it travels between the PCs: what they picked, when their PC last synced, when they last
 /// used the PC (so they show Away after a while without using it), and how far they've read the chat (for the
-/// two ticks on what I sent). PCs on an older Webignite send no ReadUpTo.
+/// two ticks on what I sent), and which Webignite they're on. PCs on an older Webignite send no ReadUpTo or Version.
 /// </summary>
-public sealed record Presence(string PersonId, PresenceState Chosen, DateTimeOffset LastSeen, DateTimeOffset LastActive, DateTimeOffset? ReadUpTo = null);
+public sealed record Presence(string PersonId, PresenceState Chosen, DateTimeOffset LastSeen, DateTimeOffset LastActive, DateTimeOffset? ReadUpTo = null,
+    string? Version = null);
 
 public static class PresenceRules
 {
@@ -55,6 +56,20 @@ public static class PresenceRules
     // "Today at 09:01" reads "today at 09:01" after "last seen"; a weekday or date keeps its capital.
     private static string Lower(string said) =>
         said.StartsWith("Today", StringComparison.Ordinal) || said.StartsWith("Yesterday", StringComparison.Ordinal) ? char.ToLowerInvariant(said[0]) + said[1..] : said;
+
+    /// <summary>
+    /// Why the line under my partner's name says what it does, for its tip: which Webignite their PC is on, and when
+    /// my own PC last got through to the sync server. "On Webignite 0.2.384. Your PC last synced today at 10:02." So
+    /// a "last seen" that looks too early shows whose side is behind.
+    /// </summary>
+    public static string Tip(Presence? presence, DateTimeOffset? mySync, DateTimeOffset now, TimeZoneInfo zone, IFormatProvider culture)
+    {
+        var theirs = presence is null ? "Nothing has come from their PC yet."
+            : presence.Version is { Length: > 0 } version ? $"On Webignite {version}."
+            : "On an older Webignite, from before it said its version: ask them to update.";
+        var mine = mySync is { } synced ? $"Your PC last synced {Lower(ChatRules.When(synced, now, zone, culture))}." : "Your PC hasn't synced yet.";
+        return theirs + " " + mine;
+    }
 
     /// <summary>A pop-up and a sound for a new message, unless I'm busy (then only the count).</summary>
     public static bool Interrupts(PresenceState mine) => mine != PresenceState.Busy;

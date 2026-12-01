@@ -160,4 +160,15 @@ public sealed class ChatTests
         Assert.True(ChatRules.IsPicture("photo.jfif"));
         Assert.False(ChatRules.LooksLikePicture([0xFF, 0xD8]));
     }
+
+    [Fact]
+    public void The_status_tip_says_which_Webignite_they_are_on_and_when_this_PC_last_synced()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 10, 5, 0, TimeSpan.Zero);
+        var seen = new Presence("jaco", PresenceState.Available, now.AddMinutes(-50), now.AddMinutes(-50), null, "0.2.384");
+        var tip = PresenceRules.Tip(seen, now.AddMinutes(-1), now, TimeZoneInfo.Utc, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.StartsWith("On Webignite 0.2.384. Your PC last synced today at 10:04", tip, StringComparison.Ordinal);
+        Assert.Contains("ask them to update", PresenceRules.Tip(seen with { Version = null }, null, now, TimeZoneInfo.Utc, System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.EndsWith("Your PC hasn't synced yet.", PresenceRules.Tip(null, null, now, TimeZoneInfo.Utc, System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
 }
