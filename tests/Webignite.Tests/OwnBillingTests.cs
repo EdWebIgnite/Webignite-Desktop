@@ -84,4 +84,16 @@ public sealed class OwnBillingTests
         Assert.Empty(Statements.OwnLines("Someone else", [part]));
         Assert.Contains(customer, Statements.Due([part], new Dictionary<string, DateOnly>(), Samples.Today).Select(d => d.Customer));
     }
+
+    [Fact]
+    public void A_quote_made_here_is_marked_invoiced_once_its_invoice_is_made_final()
+    {
+        var draft = Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced("Website", 1, 1000m))) with { Kind = DocumentKind.Quote, Currency = "ZAR" });
+        var quote = OwnInvoicing.Issue(draft, [], Now)!;
+        var invoiced = OwnInvoicing.MarkInvoiced(quote, Now)!;
+        Assert.Equal(Settlement.Invoiced, invoiced.Settled!.As);
+        Assert.Null(OwnInvoicing.MarkInvoiced(invoiced, Now));
+        Assert.Null(OwnInvoicing.MarkInvoiced(quote with { Settled = new SettledState { On = Now, As = Settlement.Declined } }, Now));
+        Assert.Null(OwnInvoicing.MarkInvoiced(Issued(), Now));
+    }
 }

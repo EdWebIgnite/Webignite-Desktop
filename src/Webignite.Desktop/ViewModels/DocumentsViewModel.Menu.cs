@@ -51,6 +51,10 @@ public partial class DocumentsViewModel
     [RelayCommand]
     private Task EmailFrom(DocumentRow row) => OpenRow(row)?.StartEmailCommand.ExecuteAsync(null) ?? Task.CompletedTask;
 
+    /// <summary>A draft made in Webignite: opened and made final, then its mail opens, as the editor's own button does.</summary>
+    [RelayCommand]
+    private Task IssueAndEmailFrom(DocumentRow row) => OpenRow(row)?.IssueCommand.ExecuteAsync(null) ?? Task.CompletedTask;
+
     [RelayCommand]
     private void OpenClientOf(DocumentRow row)
     {

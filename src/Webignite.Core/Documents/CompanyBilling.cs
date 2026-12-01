@@ -55,12 +55,13 @@ public static class CompanyBilling
     /// <summary>
     /// The next number for a company's quote or invoice. Each company counts its own documents only, so Mercer Studio
     /// and Northfield Homes each have their own run. A company with its own prefix starts that run at 0001; otherwise
-    /// the number set in Settings, or the one after the highest it has used.
+    /// the number set in Settings, or the one after the highest it has used. Documents with no company (from before
+    /// companies were set up, or read in from Xero) count in every company's run, so a number is never used twice.
     /// </summary>
     public static string NextNumber(DocumentKind kind, IEnumerable<StoredDocument> all, Company? company, string? fromSettings)
     {
         var id = company?.Id;
-        var mine = all.Where(s => s.Document.CompanyId == id);
+        var mine = all.Where(s => s.Document.CompanyId == id || s.Document.CompanyId is null);
         var from = Prefix(kind, company) is { } prefix ? prefix + "0001" : fromSettings;
         return OwnInvoicing.NextNumber(kind, mine, from);
     }
@@ -69,7 +70,7 @@ public static class CompanyBilling
     public static StoredDocument? Issue(StoredDocument s, IReadOnlyCollection<StoredDocument> all, DateTimeOffset now, Company? company, string? fromSettings)
     {
         var id = company?.Id;
-        var mine = all.Where(o => o.Document.CompanyId == id || o.Id == s.Id).ToList();
+        var mine = all.Where(o => o.Document.CompanyId == id || o.Document.CompanyId is null || o.Id == s.Id).ToList();
         return OwnInvoicing.Issue(s, mine, now, Prefix(s.Document.Kind, company) is { } prefix ? prefix + "0001" : fromSettings);
     }
 

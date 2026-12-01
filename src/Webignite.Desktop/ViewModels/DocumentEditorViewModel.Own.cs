@@ -64,6 +64,9 @@ public partial class DocumentEditorViewModel
             return Task.CompletedTask;
         }
         stored = issued;
+        // Its quote, made here too, is now invoiced.
+        if (issued.FromQuote is { } quoteId)
+            services.Documents.Change(quoteId, q => OwnInvoicing.MarkInvoiced(q, DateTimeOffset.Now));
         NumberText = issued.Own!.Number;
         changed = false;
         AfterOwnChange();

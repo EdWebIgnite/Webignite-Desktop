@@ -80,6 +80,15 @@ public sealed class CompanyBillingTests
     }
 
     [Fact]
+    public void Invoices_from_before_companies_count_in_the_run_so_no_number_is_used_twice()
+    {
+        var fromXero = Samples.InXero("old").WithXero(x => x with { Number = "INV-1055" });
+        Assert.Equal("INV-1056", CompanyBilling.NextNumber(DocumentKind.Invoice, [fromXero], Studio, null));
+        var draft = Samples.Stored(Invoice(Studio, Samples.Priced("Design", 1, 500m)));
+        Assert.Equal("INV-1056", CompanyBilling.Issue(draft, [fromXero, draft], Now, Studio, null)!.Own!.Number);
+    }
+
+    [Fact]
     public void Issuing_numbers_a_draft_in_its_company_s_run()
     {
         var earlier = Samples.InXero("x").WithXero(x => x with { Number = "INV-0107" });

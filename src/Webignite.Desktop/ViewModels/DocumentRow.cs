@@ -42,8 +42,20 @@ public sealed record DocumentRow(StoredDocument Stored, DateOnly Today)
     /// <summary>The customer is one of the clients, so the menu can open them and mail them; set by the list.</summary>
     public bool HasClient { get; init; }
 
-    /// <summary>An overdue invoice in Xero: the menu offers a reminder to draft.</summary>
-    public bool CanChase => !IsQuote && InXero && IsOverdue;
+    /// <summary>Made in Webignite and made final (not voided): it is emailed with Webignite's own PDF.</summary>
+    public bool IsOwnIssued => Stored.Status == DocumentStatus.Issued && Stored.Own is { Voided: null };
+
+    /// <summary>Quotes and invoices are being made in Webignite (Settings) and this one is still a draft here.</summary>
+    public bool OwnMode { get; init; }
+
+    /// <summary>The menu's Email it: in Xero, or made final here, the mail opens with its PDF.</summary>
+    public bool CanEmail => InXero || IsOwnIssued;
+
+    /// <summary>A draft here while quotes and invoices are made in Webignite: Make final and email, as the editor's button.</summary>
+    public bool CanIssueAndEmail => OwnMode && !InXero && Stored.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval;
+
+    /// <summary>An overdue invoice, in Xero or made here: the menu offers a reminder to draft.</summary>
+    public bool CanChase => !IsQuote && (InXero || IsOwnIssued) && IsOverdue;
 
     /// <summary>An invoice with money still owed that a payment can be recorded against (only from Record payment).</summary>
     public bool CanRecordPayment => !IsQuote && (InvoicePayments.CanRecord(Stored) || OwnInvoicing.CanRecord(Stored));
