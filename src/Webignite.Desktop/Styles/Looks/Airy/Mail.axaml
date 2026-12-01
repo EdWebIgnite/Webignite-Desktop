@@ -14,24 +14,9 @@
     <Setter Property="Margin" Value="0,0,0,10" />
   </Style>
 
-  <!-- The list: compact rows as Thunderbird's, and the open one is tinted rather than lifted. -->
+  <!-- The list: the same cards as Classic (Thunderbird's), with Airy's rounder corners. -->
   <Style Selector="Window.look-airy Border.mailcard">
-    <Setter Property="Padding" Value="12,5" />
-  </Style>
-  <Style Selector="Window.look-airy Border.mailcard.unread">
-    <Setter Property="Padding" Value="9,5,12,5" />
-  </Style>
-  <Style Selector="Window.look-airy ListBox.messages ListBoxItem:selected Border.mailcard">
-    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
-  </Style>
-  <Style Selector="Window.look-airy Grid.mailrow TextBlock.who">
-    <Setter Property="FontSize" Value="{DynamicResource Text12x5}" />
-  </Style>
-  <Style Selector="Window.look-airy Grid.mailrow TextBlock.subject">
-    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
-  </Style>
-  <Style Selector="Window.look-airy Grid.mailrow > StackPanel">
-    <Setter Property="Spacing" Value="1" />
+    <Setter Property="CornerRadius" Value="7" />
   </Style>
   <Style Selector="Window.look-airy StackPanel.listhead">
     <Setter Property="Margin" Value="12,10,12,8" />
