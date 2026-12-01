@@ -6609,7 +6609,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         Check("Voiding one puts it right and the problem goes", !vm.Invoices.HasClash);
     }
     Check("Right-click on one made final here offers Email it; a draft here offers Make final and email",
-        vm.Invoices.Rows.First(r => r.Number == ownNumber) is { CanEmail: true, CanIssueAndEmail: false }
+        vm.Invoices.Rows.First(r => r.Number == ownNumber && r.Stored.Own?.Voided is null) is { CanEmail: true, CanIssueAndEmail: false }
         && vm.Invoices.Rows.Where(r => r.Stored.Status == DocumentStatus.Draft && !r.InXero).All(r => r.CanIssueAndEmail && !r.CanEmail));
     {
         // Bills follow the same switch: kept here, owed until marked paid, and paying one adds it to the month.
