@@ -47,7 +47,8 @@ public class XeroPayloadTests
 
         Assert.Equal("NOTAX", (string?)p["LineAmountTypes"]);
         Assert.Equal("QU-0042", (string?)p["QuoteNumber"]);
-        Assert.Equal("50% deposit", (string?)p["Terms"]);
+        // It carries a discount, so the condition on it goes first.
+        Assert.Equal(DiscountTerms.Quote + "\n\n50% deposit", (string?)p["Terms"]);
         Assert.Equal("EFT to FNB", (string?)p["Summary"]);
         Assert.False(p.ContainsKey("Type"));
         Assert.Equal(3, p["LineItems"]!.AsArray().Count);
