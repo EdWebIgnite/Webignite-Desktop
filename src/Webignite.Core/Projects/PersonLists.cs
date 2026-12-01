@@ -111,12 +111,12 @@ public static class PersonLists
         foreach (var mail in facts.Inbox.Where(m => !m.Answered && m.From?.Address is { } a && addresses.Contains(a.Trim().ToLowerInvariant())).OrderBy(m => m.Date))
         {
             var group = Triage.Current(mail);
-            if (group is TriageGroup.Fyi)
+            if (group is Triage.Fyi)
                 continue;
             var days = Math.Max(0, today.DayNumber - DateOnly.FromDateTime(mail.Date.LocalDateTime).DayNumber);
             var task = tasks.FirstOrDefault(t => t.Mail is { } m && (m.MessageId is { Length: > 0 } id ? id == mail.MessageId : m.Uid == mail.Uid && m.Folder == mail.Folder && m.AccountId == mail.AccountId));
             var booked = facts.Events.FirstOrDefault(e => e.MailId == Key(mail));
-            if (group == TriageGroup.WantsTime)
+            if (group == Triage.Meetings)
             {
                 var standing = booked is not null ? $"In the diary for {Wording.Day(booked.Date, today)}" + (booked.Start is { } s ? " at " + s.ToString("HH:mm", CultureInfo.InvariantCulture) : "")
                     : task is not null ? (task.Done ? "Done: " : "Task: ") + task.Title
@@ -133,7 +133,7 @@ public static class PersonLists
             }
         }
         // Decisions others asked of them by name, in Needs a decision and not answered yet.
-        foreach (var mail in facts.Inbox.Where(m => !m.Answered && Triage.Current(m) == TriageGroup.Decision
+        foreach (var mail in facts.Inbox.Where(m => !m.Answered && Triage.Current(m) == Triage.Decision
                      && !(m.From?.Address is { } a && addresses.Contains(a.Trim().ToLowerInvariant())) && Names(m.Subject + " " + m.Preview)))
             lines.Add(new PersonLine(PersonSection.NeedFromThem, PersonSource.Decision, mail.Subject, $"{mail.From?.Display ?? "Someone"} needs a decision") { Mail = mail });
 

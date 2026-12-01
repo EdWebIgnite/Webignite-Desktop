@@ -12,7 +12,7 @@ public static class BriefDrafts
     public static BriefFacts Facts(AppServices services)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var decision = Triage.Keyword(TriageGroup.Decision);
+        var decision = Triage.Decision;
         return new BriefFacts
         {
             Today = today,

@@ -54,6 +54,9 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
 
     public bool ShowFigures => Parts.Figures;
 
+    /// <summary>Draft today's summary and Draft the weekly agenda: off until switched on in Settings, Reminders and sweeps.</summary>
+    public bool ShowBriefs => Parts.Figures && services.Settings.Briefs;
+
     /// <summary>The diaries on this page: the days ahead, and adding or changing an appointment.</summary>
     public OverviewDiaryPart DiaryPart { get; }
 
@@ -100,7 +103,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     private void KeepParts(Webignite.Core.Layout.OverviewParts parts)
     {
         services.Settings.OverviewParts = parts;
-        foreach (var name in new[] { nameof(ShowFigures), nameof(ShowNeedsYou), nameof(ShowToday), nameof(FiguresOn), nameof(NeedsYouOn), nameof(TodayOn) })
+        foreach (var name in new[] { nameof(ShowFigures), nameof(ShowBriefs), nameof(ShowNeedsYou), nameof(ShowToday), nameof(FiguresOn), nameof(NeedsYouOn), nameof(TodayOn) })
             OnPropertyChanged(name);
     }
 

@@ -111,12 +111,13 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     public IReadOnlyList<object> Triage(int each = 15)
     {
         var learned = Setting<TriageLearning>("triage-learned");
+        var groups = Core.Mail.Triage.Groups(Setting<TriageSettings>("triage-groups").Own, Setting<bool?>("pa-tools") == true);
         var inbox = Inbox().Where(m => !m.Answered).OrderByDescending(m => m.Date).ToList();
-        return [.. Core.Mail.Triage.Groups.Select(g => (object)new
+        return [.. groups.Select(g => (object)new
         {
             Group = g.Name,
-            Mail = inbox.Where(m => (Core.Mail.Triage.Current(m) ?? Core.Mail.Triage.Suggest(m, learned, [])) == g.Group).Take(each)
-                .Select(m => new { Account = m.AccountId, m.Folder, m.Uid, From = m.From?.Name ?? m.From?.Address, m.Subject, Date = m.Date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), Sorted = Core.Mail.Triage.Current(m) is not null }),
+            Mail = inbox.Where(m => (Core.Mail.Triage.Current(m, groups) ?? Core.Mail.Triage.Suggest(m, learned, [], groups)) == g.Keyword).Take(each)
+                .Select(m => new { Account = m.AccountId, m.Folder, m.Uid, From = m.From?.Name ?? m.From?.Address, m.Subject, Date = m.Date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), Sorted = Core.Mail.Triage.Current(m, groups) is not null }),
         })];
     }
 
@@ -156,7 +157,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     /// <summary>The facts the summary and agenda are written from.</summary>
     private BriefFacts Facts()
     {
-        var decision = Core.Mail.Triage.Keyword(TriageGroup.Decision);
+        var decision = Core.Mail.Triage.Decision;
         return new BriefFacts
         {
             Today = Today, Tasks = Tasks, Todos = store.ListTasks(), Events = store.ListEvents(Today.AddDays(-7), Today.AddDays(8)), Diaries = Diaries,

@@ -156,7 +156,18 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public bool IsPlacesBoth => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Both;
     public bool IsPlacesSide => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Side;
 
-    /// <summary>The personal assistant tools on the menus and in Settings (Trips, Family, cards, ClickUp, voice notes, demo data).</summary>
+    /// <summary>Overview's Draft today's summary and Draft the weekly agenda.</summary>
+    public bool Briefs
+    {
+        get => services.Settings.Briefs;
+        set
+        {
+            services.Settings.Briefs = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>The personal assistant tools on the menus and in Settings (Trips, Family, ClickUp, voice notes, demo data).</summary>
     public bool PaTools
     {
         get => services.Settings.PaTools;

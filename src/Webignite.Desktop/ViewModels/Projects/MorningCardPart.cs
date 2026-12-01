@@ -52,7 +52,7 @@ public sealed partial class MorningCardPart : ObservableObject
 
     public string When => $"Swept at {result.At.ToLocalTime().ToString("t", CultureInfo.CurrentCulture)}";
 
-    public string? SortLine => MorningLines.Sorting(result);
+    public string? SortLine => MorningLines.Sorting(result, MailTriage.Groups(services));
     public bool HasSortLine => SortLine is not null;
     public bool CanUndoSort => !result.SortUndone && result.SortedMail.Count > 0;
 

@@ -19,8 +19,12 @@ public static class MailTriage
             .Concat(services.Clients.List().Select(c => c.Email?.Trim().ToLowerInvariant()).OfType<string>().Where(a => a.Length > 0))
             .Distinct()];
 
+    /// <summary>The groups in use: Webignite's own, the person's own (Settings, Mail, Sorting groups), and Family with the personal assistant tools.</summary>
+    public static IReadOnlyList<TriageGroupDef> Groups(AppServices services) =>
+        Triage.Groups(services.Settings.TriageGroups.Own, services.Settings.PaTools);
+
     /// <summary>Puts the mail person picked in a group into what is learned, so the next mail from them goes there too.</summary>
-    public static void Learn(AppServices services, IEnumerable<MailSummary> mail, TriageGroup group)
+    public static void Learn(AppServices services, IEnumerable<MailSummary> mail, string group)
     {
         var learned = services.Settings.TriageLearned;
         foreach (var one in mail)
@@ -32,7 +36,7 @@ public static class MailTriage
     public static IReadOnlyList<MeetingAsk> Requests(AppServices services, int most)
     {
         var important = ImportantAddresses(services);
-        var keyword = Triage.Keyword(TriageGroup.WantsTime);
+        var keyword = Triage.Meetings;
         return [.. Summaries.Inbox(services, 200).Where(m => MailCategories.Has(m, keyword) && !m.Answered)
             .OrderByDescending(m => m.Date).Take(most).Select(m => MeetingRequests.Sort(m, important))];
     }
