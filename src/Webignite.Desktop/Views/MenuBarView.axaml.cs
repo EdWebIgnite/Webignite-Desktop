@@ -12,6 +12,18 @@ public partial class MenuBarView : UserControl
         Looks.Attach(this, "Menu");
     }
 
+    /// <summary>
+    /// How tight the bar is (<see cref="Controls.SqueezeRow"/>): from 1 the buttons are icons only, their words in
+    /// the tooltip; at 3 Search and Chat are in the ... menu instead.
+    /// </summary>
+    public void Squeeze(int step)
+    {
+        foreach (var word in new Control[] { WorkWord, MyPagesWord, SearchWord, SearchKeys, ChatWord })
+            word.IsVisible = step < 1;
+        SearchButton.IsVisible = ChatButton.IsVisible = step < 3;
+        SearchInMore.IsVisible = ChatInMore.IsVisible = step >= 3;
+    }
+
     private void NotificationsOpened(object? sender, EventArgs e)
     {
         if (sender is Flyout { Content: null } flyout)

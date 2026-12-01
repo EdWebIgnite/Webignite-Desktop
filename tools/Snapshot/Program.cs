@@ -1179,6 +1179,25 @@ vm.Clients.Detail!.BackCommand.Execute(null);
     Check("Closing a popped-out window with nothing open closes it", !vm.PoppedOut.Contains(clientTab) && !vm.Tabs.Contains(clientTab) && window.PopOutWindows.Count == 0);
     vm.CloseOtherTabsCommand.Execute(vm.Tabs[0]);
 }
+// A narrow window: the top row makes room a step at a time (words off the buttons, then the tabs, then Search and
+// Chat into the ... menu) and nothing is ever drawn over anything else, down to the smallest the window goes.
+{
+    Open(Page.Mail);
+    var areas = window.GetVisualDescendants().OfType<Webignite.Desktop.Controls.AreaBar>().First(a => a.Name == "Areas");
+    var host = window.GetVisualDescendants().OfType<Avalonia.Controls.ContentControl>().First(c => c.Name == "MenuBarHost");
+    foreach (var wide in new[] { 1200, 1000, 860, 680 })
+    {
+        window.Width = wide;
+        Dispatcher.UIThread.RunJobs();
+        Save($"narrow-{wide}");
+        var left = areas.Bounds.X + areas.DesiredSize.Width;
+        Check($"At {wide} px the tabs and the buttons on the top row don't overlap", left <= host.Bounds.X + 0.5 && host.Bounds.Right <= ((Avalonia.Visual)host.Parent!).Bounds.Width + 0.5);
+    }
+    Check("At the smallest width the tabs are icons", areas.Compact);
+    window.Width = 1280;
+    Dispatcher.UIThread.RunJobs();
+    Check("Wide again, the tabs have their names back", !areas.Compact);
+}
 // Side by side: a client beside the invoices, in the same window.
 {
     Open(Page.Invoices);

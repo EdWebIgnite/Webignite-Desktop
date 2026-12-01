@@ -34,6 +34,9 @@ public sealed class AreaBar : Control
     public static readonly StyledProperty<bool> CardsProperty = AvaloniaProperty.Register<AreaBar, bool>(nameof(Cards));
     public static readonly StyledProperty<IBrush?> CardLineProperty = AvaloniaProperty.Register<AreaBar, IBrush?>(nameof(CardLine));
 
+    /// <summary>Icons only, the name shown on hover: how the tabs make room when the window is narrow (<see cref="SqueezeRow"/>).</summary>
+    public static readonly StyledProperty<bool> CompactProperty = AvaloniaProperty.Register<AreaBar, bool>(nameof(Compact));
+
     private readonly List<Rect> places = [];
     private IReadOnlyList<BarTab>? watched;
     private int hover = -1;
@@ -48,7 +51,7 @@ public sealed class AreaBar : Control
     static AreaBar()
     {
         AffectsRender<AreaBar>(ForegroundProperty, OnForegroundProperty, OnBackgroundProperty, OnShadowProperty, HoverShadowProperty, SlideProperty, CardLineProperty);
-        AffectsMeasure<AreaBar>(TabsProperty, TextElement.FontSizeProperty, TextElement.FontFamilyProperty, CardsProperty);
+        AffectsMeasure<AreaBar>(TabsProperty, TextElement.FontSizeProperty, TextElement.FontFamilyProperty, CardsProperty, CompactProperty);
     }
 
     public AreaBar()
@@ -80,6 +83,8 @@ public sealed class AreaBar : Control
 
     /// <summary>The hairline round the lit card, when <see cref="Cards"/>.</summary>
     public IBrush? CardLine { get => GetValue(CardLineProperty); set => SetValue(CardLineProperty, value); }
+
+    public bool Compact { get => GetValue(CompactProperty); set => SetValue(CompactProperty, value); }
 
     // Room round each tab's icon and name, and between tabs: cards sit side by side, pills a little apart.
     private double PadX => Cards ? 12 : 14;
@@ -204,7 +209,7 @@ public sealed class AreaBar : Control
         foreach (var tab in Tabs ?? [])
         {
             var words = Words(tab.Title, null);
-            var width = PadX + IconSize + IconGap + Math.Ceiling(words.Width) + PadX;
+            var width = Compact ? PadX + IconSize + PadX : PadX + IconSize + IconGap + Math.Ceiling(words.Width) + PadX;
             height = Math.Max(height, Math.Ceiling(Math.Max(words.Height, IconSize)) + PadY * 2);
             places.Add(new Rect(x, 0, width, height));
             x += width + Between;
@@ -250,6 +255,8 @@ public sealed class AreaBar : Control
                 using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(place.X + PadX, place.Y + (place.Height - IconSize) / 2)))
                     context.DrawGeometry(null, new Pen(tint, Icon.Stroke(Icon.DefaultStroke, IconSize), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), icon);
             }
+            if (Compact)
+                continue;
             var words = Words(tab.Title, brush, bold: !Cards || tab.IsOn);
             context.DrawText(words, new Point(place.X + PadX + IconSize + IconGap, place.Y + (place.Height - words.Height) / 2));
         }
@@ -290,6 +297,7 @@ public sealed class AreaBar : Control
         hover = at;
         InvalidateVisual();
         var tab = at >= 0 && Tabs is { } tabs && at < tabs.Count ? tabs[at] : null;
+        ToolTip.SetTip(this, Compact ? tab?.Title : null);
         Hovered?.Invoke(tab, tab is null ? default : places[at]);
     }
 
