@@ -173,9 +173,9 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
         ImagesAllowed = allowImages;
         Html = MailStyle.Wrap(body.Html ?? "");
         CanShowImages = body.HasRemoteImages && !allowImages;
-        DraftedBy = body.DraftedBy is { Length: > 0 } who ? $"{who} drafted this. Read it through before you send it."
-            : body.RepliesElsewhere is { } elsewhere ? $"Replies to this mail go to {elsewhere}, not the sender's own address. Check it's right before you answer."
-            : "";
+        DraftedBy = body.DraftedBy is { Length: > 0 } who ? $"{who} drafted this. Read it through before you send it." : "";
+        RepliesElsewhere = body.RepliesElsewhere is { } elsewhere
+            ? $"Replies to this mail go to {elsewhere}, not the sender's own address. Check it's right before you answer." : "";
         FindMeeting(body);
         Attachments.Clear();
         foreach (var attachment in body.Attachments)
@@ -208,12 +208,23 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     [RelayCommand]
     private void ReplyAll() => Write(all: true);
 
+    /// <summary>
+    /// The mail asks for replies at another address than the sender's: kept off the header as a small mark, and said
+    /// in full on the reply when Reply or Reply all opens it, which is when it matters.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRepliesElsewhere))]
+    public partial string RepliesElsewhere { get; private set; } = "";
+
+    public bool HasRepliesElsewhere => RepliesElsewhere.Length > 0;
+
     private void Write(bool all)
     {
         if (mime is null)
             return;
         var mine = owner.Accounts.Select(a => a.Address).ToList();
-        owner.Compose(MailComposer.Reply(mime, account, mine, all), source: null, answering: Summary);
+        if (owner.Compose(MailComposer.Reply(mime, account, mine, all), source: null, answering: Summary) && HasRepliesElsewhere && owner.Composer is { } reply)
+            reply.Message = RepliesElsewhere;
     }
 
     [RelayCommand]
