@@ -22,6 +22,11 @@ public static class SyncKinds
     public const string Client = "client";
     public const string Contact = "contact";
 
+    /// <summary>Money in and out, supplier's bills kept here, and retainers: the books both of you keep.</summary>
+    public const string Entry = "entry";
+    public const string Bill = "bill";
+    public const string Retainer = "retainer";
+
     /// <summary>Chat between the two of you: messages, and the parts of files sent with them. Written once.</summary>
     public const string Chat = "chat";
     public const string ChatPart = "chatpart";
@@ -50,6 +55,7 @@ public static class SyncKinds
     {
         Project or Heading or Task or Comment or Activity or Message or Person or AttachPart => ["projects"],
         Document => ["documents", "clients"], // a client's page shows what they owe
+        Entry or Bill or Retainer => ["documents"], // Money and Recurring read again with the quotes and invoices
         Client => ["clients"],
         Contact => ["contacts"],
         Chat or ChatPart or Presence => ["chat"],
@@ -65,7 +71,7 @@ public static class SyncKinds
     }
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
-        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Chat, ChatPart, Setting, Presence, Person, AttachPart };
+        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Entry, Bill, Retainer, Chat, ChatPart, Setting, Presence, Person, AttachPart };
 }
 
 /// <summary>

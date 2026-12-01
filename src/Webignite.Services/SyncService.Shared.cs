@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Webignite.Core.Clients;
 using Webignite.Core.Documents;
+using Webignite.Core.Finance;
+using Webignite.Core.Retainers;
 using Webignite.Core.Sync;
 using Webignite.Data;
 
@@ -27,12 +29,19 @@ public sealed partial class SyncService
         // A client's folder and linked files are paths on this PC, so they never leave it.
         all.AddRange(store.ListClients().Select(c => MakeShared(SyncKinds.Client, c.Id, new Shared<Client>(Travelling(c), c.Updated))));
         all.AddRange(store.ListContacts().Select(p => MakeShared(SyncKinds.Contact, p.Id, new Shared<Person>(p, p.Changed))));
+        // The books: money in and out, bills kept here and retainers. A receipt's file stays on the PC it was kept on.
+        all.AddRange(store.ListAllEntries().Select(e => MakeShared(SyncKinds.Entry, e.Id, new Shared<MoneyEntry>(e, Stamp(e.Changed, e.Created)))));
+        all.AddRange(store.ListSupplierBills().Select(b => MakeShared(SyncKinds.Bill, b.Id, new Shared<SupplierBill>(b, Stamp(b.Changed, b.Created)))));
+        all.AddRange(store.ListRetainers().Select(r => MakeShared(SyncKinds.Retainer, r.Id, new Shared<Retainer>(r, Stamp(r.Changed, r.Created)))));
         foreach (var (kind, id, at) in store.ListGone())
         {
             all.Add(kind switch
             {
                 SyncKinds.Document => MakeShared(kind, id, new Shared<StoredDocument>(null, at, at)),
                 SyncKinds.Client => MakeShared(kind, id, new Shared<Client>(null, at, at)),
+                SyncKinds.Entry => MakeShared(kind, id, new Shared<MoneyEntry>(null, at, at)),
+                SyncKinds.Bill => MakeShared(kind, id, new Shared<SupplierBill>(null, at, at)),
+                SyncKinds.Retainer => MakeShared(kind, id, new Shared<Retainer>(null, at, at)),
                 _ => MakeShared(kind, id, new Shared<Person>(null, at, at)),
             });
         }
@@ -47,6 +56,15 @@ public sealed partial class SyncService
         SyncKinds.Client => MergeShared(kind, id, json, fingerprint, sent,
             () => store.GetClient(id) is { } c ? new Shared<Client>(Travelling(c), c.Updated) : null,
             (_, older, newer) => newer, c => store.PutClientAsSynced(KeepHere(c))),
+        SyncKinds.Entry => MergeShared(kind, id, json, fingerprint, sent,
+            () => store.GetEntry(id) is { } e ? new Shared<MoneyEntry>(e, Stamp(e.Changed, e.Created)) : null,
+            (_, older, newer) => newer, e => store.PutEntryAsSynced(e)),
+        SyncKinds.Bill => MergeShared(kind, id, json, fingerprint, sent,
+            () => store.GetSupplierBill(id) is { } b ? new Shared<SupplierBill>(b, Stamp(b.Changed, b.Created)) : null,
+            (_, older, newer) => newer, b => store.PutSupplierBillAsSynced(b)),
+        SyncKinds.Retainer => MergeShared(kind, id, json, fingerprint, sent,
+            () => store.GetRetainer(id) is { } r ? new Shared<Retainer>(r, Stamp(r.Changed, r.Created)) : null,
+            (_, older, newer) => newer, r => store.PutRetainerAsSynced(r)),
         _ => MergeShared(kind, id, json, fingerprint, sent,
             () => store.GetContact(id) is { } p ? new Shared<Person>(p, p.Changed) : null,
             (_, older, newer) => SharedMerge.Contact(older, newer), p => store.SaveContact(p)),
@@ -76,6 +94,9 @@ public sealed partial class SyncService
         return Taken.Changed;
     }
 
+    // Kept before changes were stamped: when it was made stands in.
+    private static DateTimeOffset Stamp(DateTimeOffset changed, DateTimeOffset created) => changed != default ? changed : created;
+
     private static Client Travelling(Client client) => client with { Folder = null, Files = [] };
 
     // A client from the other PC keeps this PC's own folder and linked files.
@@ -87,6 +108,9 @@ public sealed partial class SyncService
         StoredDocument d => d.Id,
         Client c => c.Id,
         Person p => p.Id,
+        MoneyEntry e => e.Id,
+        SupplierBill b => b.Id,
+        Retainer r => r.Id,
         _ => null,
     };
 }

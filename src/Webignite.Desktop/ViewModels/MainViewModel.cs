@@ -71,7 +71,7 @@ public partial class MainViewModel : ViewModelBase
                 "projects" => [Page.Calendar, Page.Overview, Page.MyPages, Page.Inbox],
                 "todos" => [Page.Calendar, Page.Overview, Page.Home, Page.Projects, Page.MyPages],
                 "clients" => [Page.Clients, Page.Overview, Page.Retainers],
-                "documents" => [Page.Quotes, Page.Invoices, Page.Money, Page.Overview],
+                "documents" => [Page.Quotes, Page.Invoices, Page.Money, Page.Overview, Page.Retainers],
                 "contacts" => [Page.Contacts],
                 "notes" => [Page.Notes],
                 "calendar" => [Page.Calendar, Page.Overview, Page.Home],

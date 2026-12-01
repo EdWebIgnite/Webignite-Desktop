@@ -45,10 +45,12 @@ public sealed partial class LocalStore
     /// Saves a draft the app made by itself, with its key, in one go: both land or neither does,
     /// so a deleted draft is never made again and a crash never makes two.
     /// </summary>
-    private StoredDocument SaveAutomaticDraft(string key, Document invoice) => InOneGo(() =>
+    // The same draft on both PCs (its id comes from its key): one made, or deleted, on the other PC already is left be.
+    private StoredDocument? SaveAutomaticDraft(string key, Document invoice) => InOneGo(() =>
     {
-        var stored = Save(new StoredDocument { Id = StoredDocument.NewId(), Document = invoice });
-        Run("INSERT INTO drafts_made (key, document_id) VALUES ($key, $id)", ("$key", key), ("$id", stored.Id));
+        var id = StoredDocument.IdFor(key);
+        var stored = Get(id) is null && GoneAt("document", id) is null ? Save(new StoredDocument { Id = id, Document = invoice }) : null;
+        Run("INSERT INTO drafts_made (key, document_id) VALUES ($key, $id) ON CONFLICT DO NOTHING", ("$key", key), ("$id", id));
         return stored;
     });
 

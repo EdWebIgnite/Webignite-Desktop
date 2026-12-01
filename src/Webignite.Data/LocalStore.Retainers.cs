@@ -9,10 +9,24 @@ public sealed partial class LocalStore
     private const string RetainerContext = "retainer:";
     private const string RenewalContext = "renewal:";
 
-    public Retainer SaveRetainer(Retainer retainer) => Put("retainers", RetainerContext, retainer.Id, retainer);
+    /// <summary>Saves a retainer changed on this PC, stamped so the change wins when the PCs sync.</summary>
+    public Retainer SaveRetainer(Retainer retainer)
+    {
+        MarkStillHere("retainer", retainer.Id);
+        return Put("retainers", RetainerContext, retainer.Id, retainer with { Changed = clock.GetUtcNow() });
+    }
+
+    /// <summary>A retainer as it came from the other PC, keeping its time.</summary>
+    public Retainer PutRetainerAsSynced(Retainer retainer) => Put("retainers", RetainerContext, retainer.Id, retainer);
+
+    public Retainer? GetRetainer(string id) => Find<Retainer>("retainers", RetainerContext, id);
 
     /// <summary>Stops a retainer. Invoices it already drafted stay.</summary>
-    public void DeleteRetainer(string id) => Remove("retainers", id);
+    public void DeleteRetainer(string id)
+    {
+        Remove("retainers", id);
+        MarkGone("retainer", id);
+    }
 
     public IReadOnlyList<Retainer> ListRetainers() =>
         ReadAll<Retainer>(RetainerContext, "SELECT id, payload FROM retainers")

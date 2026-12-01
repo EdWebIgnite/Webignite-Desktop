@@ -38,11 +38,21 @@ public sealed partial class LocalStore
     /// <summary>Deleted here, as the other PC said, at the time it was deleted there.</summary>
     public void PutGone(string kind, string id, DateTimeOffset at) => InOneGo(() =>
     {
-        Remove(kind switch { "document" => "documents", "client" => "clients", "contact" => "contacts", _ => throw new ArgumentException("Not a shared kind", nameof(kind)) }, id);
+        if (kind == "entry")
+            RemoveEntry(id);
+        else
+            Remove(kind switch
+            {
+                "document" => "documents", "client" => "clients", "contact" => "contacts", "bill" => "supplier_bills", "retainer" => "retainers",
+                _ => throw new ArgumentException("Not a shared kind", nameof(kind)),
+            }, id);
         Run("INSERT INTO sync_gone (kind, id, at) VALUES ($kind, $id, $at) ON CONFLICT (kind, id) DO UPDATE SET at = $at",
             ("$kind", kind), ("$id", id), ("$at", at.ToString("O")));
         return 0;
     });
+
+    // Saved again here after being deleted: no longer gone.
+    private void MarkStillHere(string kind, string id) => ForgetGone(kind, id);
 
     /// <summary>A deletion forgotten, as the record came back from the other PC changed after it.</summary>
     public void ForgetGone(string kind, string id) => Run("DELETE FROM sync_gone WHERE kind = $kind AND id = $id", ("$kind", kind), ("$id", id));
