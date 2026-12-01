@@ -15,6 +15,12 @@ public sealed record OwnIssue
 
     /// <summary>When it was voided here.</summary>
     public DateTimeOffset? Voided { get; init; }
+
+    /// <summary>
+    /// The day its discount lapsed, not being paid in full by the due date and the days of grace
+    /// (<see cref="ConditionalDiscount"/>): from then on the full price is owed, less payments.
+    /// </summary>
+    public DateOnly? DiscountLapsed { get; init; }
 }
 
 /// <summary>A credit note made in Webignite against an invoice made here: its own number, the day, how much and why.</summary>
@@ -104,7 +110,7 @@ public static partial class OwnInvoicing
     public static decimal Credited(StoredDocument s) => s.Own?.Credits.Sum(c => c.Amount) ?? 0;
 
     /// <summary>What's still owed on an invoice made here: the total less what's been paid and credited.</summary>
-    public static decimal Due(StoredDocument s) => Math.Max(0, Money.Cents((s.Document.Total ?? 0) - Paid(s) - Credited(s)));
+    public static decimal Due(StoredDocument s) => Math.Max(0, Money.Cents((s.Document.Total ?? 0) + ConditionalDiscount.Added(s) - Paid(s) - Credited(s)));
 
     /// <summary>An invoice made here, not settled, with something still owed: a payment can be recorded.</summary>
     public static bool CanRecord(StoredDocument s) =>
@@ -128,7 +134,8 @@ public static partial class OwnInvoicing
         if (!CanRecord(s) || Check(s, amount, date, DateOnly.FromDateTime(now.LocalDateTime)) is not null)
             return null;
         var payments = s.Own!.Payments.Append(new OwnPayment(date, Money.Cents(amount), string.IsNullOrWhiteSpace(note) ? null : note.Trim(), now)).ToList();
-        var recorded = s with { Own = s.Own with { Payments = payments } };
+        // A payment after the due date and the days of grace: the discount lapses as it is recorded.
+        var recorded = ConditionalDiscount.Check(s with { Own = s.Own with { Payments = payments } }, DateOnly.FromDateTime(now.LocalDateTime));
         return Due(recorded) > 0 ? recorded : recorded with
         {
             Settled = new SettledState { On = now, As = Settlement.Paid },

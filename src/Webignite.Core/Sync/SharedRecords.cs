@@ -77,6 +77,7 @@ public static class SharedMerge
             Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded)).OrderBy(p => p.Date)],
             Credits = [.. newer.Credits.Concat(older.Credits).DistinctBy(c => c.Number, StringComparer.OrdinalIgnoreCase).OrderBy(c => c.Date)],
             Voided = Latest(older.Voided, newer.Voided),
+            DiscountLapsed = newer.DiscountLapsed ?? older.DiscountLapsed,
         },
     };
 

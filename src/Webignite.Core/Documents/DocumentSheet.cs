@@ -78,15 +78,22 @@ public static class DocumentSheets
             totals.Add(new(doc.DocumentDiscountPercent is { } percent ? $"Discount ({percent.ToString("0.##", CultureInfo.InvariantCulture)}%)" : "Discount", Show(-discount)));
         if (tax != 0 || doc.VatRate is not null)
             totals.Add(new(doc.VatRate is { } rate ? $"VAT ({rate.ToString("0.##", CultureInfo.InvariantCulture)}%)" : "VAT", Show(tax)));
-        totals.Add(new("Total", Show(total), Strong: quote || paid == 0 && credited == 0 && !voided));
-        if (!quote && (paid != 0 || credited != 0 || voided))
+        // Once the discount has lapsed, it is added back before what was paid.
+        var withdrawn = own && !voided ? ConditionalDiscount.Added(stored) : 0;
+        totals.Add(new("Total", Show(total), Strong: quote || paid == 0 && credited == 0 && !voided && withdrawn == 0));
+        if (!quote && (paid != 0 || credited != 0 || voided || withdrawn != 0))
         {
+            if (withdrawn != 0)
+                totals.Add(new("Discount withdrawn", Show(withdrawn)));
             if (paid != 0)
                 totals.Add(new("Paid", Show(-paid)));
             if (credited != 0)
                 totals.Add(new("Credit notes", Show(-credited)));
             totals.Add(new("Amount due", Show(due), Strong: true));
         }
+        // The discount holds only if paid by the due date: while it does, what's owed after it.
+        if (own && !voided && ConditionalDiscount.IfLate(stored) is { } late)
+            totals.Add(new(ConditionalDiscount.IfLateLabel(late.Due), Show(late.Owed)));
 
         return new DocumentSheet
         {

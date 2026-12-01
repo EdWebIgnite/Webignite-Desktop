@@ -7,7 +7,7 @@ namespace Webignite.Core.Documents;
 /// </summary>
 public static class DiscountTerms
 {
-    public const string Quote = "Discounts apply only if each invoice under this quotation, including any deposit, is paid in full by its due date. "
+    public const string Quote = "Discounts apply only if the final invoice under this quotation is paid in full by its due date. "
         + "Otherwise the discount lapses and the full price is payable, less payments received.";
 
     public const string Invoice = "Any discount applies only if this invoice is paid in full by the due date. "
