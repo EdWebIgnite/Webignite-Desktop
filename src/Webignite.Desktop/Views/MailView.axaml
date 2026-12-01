@@ -24,11 +24,14 @@
     <Style Selector="StackPanel.mailbox:pointerover > Button.onhover, StackPanel.mailbox:pointerover > DockPanel > Button.onhover">
       <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- Folders at Thunderbird's size: small type, small icons, rows close together, so a long list is seen at once. -->
     <Style Selector="Button.folder">
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+      <Setter Property="MinHeight" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="4" />
     </Style>
     <!-- Palette hover and press, not Fluent's own grey, which doesn't match the dark looks. -->
     <Style Selector="Button.folder:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -61,14 +64,21 @@
       <Setter Property="Background" Value="{DynamicResource Canvas}" />
     </Style>
     <Style Selector="StackPanel.mailbox">
-      <Setter Property="Margin" Value="0,0,0,14" />
+      <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
     <Style Selector="StackPanel.listhead">
-      <Setter Property="Margin" Value="16,16,16,8" />
-      <Setter Property="Spacing" Value="10" />
+      <Setter Property="Margin" Value="10,8,10,6" />
+      <Setter Property="Spacing" Value="6" />
     </Style>
     <Style Selector="Grid.mailrow > StackPanel">
-      <Setter Property="Spacing" Value="2" />
+      <Setter Property="Spacing" Value="0" />
+    </Style>
+    <!-- A row is the sender and the subject, as Thunderbird's; a line of the mail only when picked in the list's menu. -->
+    <Style Selector="ListBox.messages TextBlock.preview">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.messages.previews TextBlock.preview">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
     <!-- The message list: rows edge to edge with a line between, like a mail app. -->
     <Style Selector="ListBox.messages">
@@ -149,13 +159,13 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Border.mailcard">
-      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="Padding" Value="10,4" />
     </Style>
     <!-- Unread mail gets a bold left edge as well as the dot, so it stands out down a long list. -->
     <Style Selector="Border.mailcard.unread">
       <Setter Property="BorderBrush" Value="{DynamicResource InvoiceTint}" />
       <Setter Property="BorderThickness" Value="3,0,0,0" />
-      <Setter Property="Padding" Value="13,10,16,10" />
+      <Setter Property="Padding" Value="7,4,10,4" />
     </Style>
     <Style Selector="ListBox.messages ListBoxItem:selected Border.mailcard">
       <Setter Property="Background" Value="{DynamicResource TableHead}" />
@@ -167,10 +177,11 @@
     <!-- Calm rows: the sender a touch larger than the subject, both in the palette's softer text colour, not pure
          white on the dark looks; unread shows by the dot, the left edge and a bolder sender. -->
     <Style Selector="Grid.mailrow TextBlock.subject">
-      <Setter Property="FontSize" Value="{DynamicResource Text13}" />
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
       <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
     </Style>
     <Style Selector="Grid.mailrow TextBlock.who">
+      <Setter Property="FontSize" Value="{DynamicResource Text12}" />
       <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
     </Style>
     <Style Selector="Grid.mailrow.unread TextBlock.who">
@@ -385,16 +396,16 @@
                               </Button.ContextMenu>
                               <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding UnreadText}" />
-                                <c:Icon Classes="foldericon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="15" Margin="0,0,8,0" />
+                                <c:Icon Classes="foldericon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="13" Margin="0,0,7,0" />
                                 <TextBlock Classes="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                               </DockPanel>
                             </Button>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <Button Classes="folder newfolder onhover" Padding="10,5" Command="{Binding NewFolderCommand}" IsVisible="{Binding ShowsNewFolder}">
+                      <Button Classes="folder newfolder onhover" Padding="8,3" Command="{Binding NewFolderCommand}" IsVisible="{Binding ShowsNewFolder}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <c:Icon Data="{StaticResource Icon.FolderPlus}" Size="15" />
+                          <c:Icon Data="{StaticResource Icon.FolderPlus}" Size="13" />
                           <TextBlock Text="New folder" />
                         </StackPanel>
                       </Button>
@@ -413,7 +424,7 @@
               <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:CategoryNodeViewModel">
-                    <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="10,6" Command="{Binding OpenCommand}"
+                    <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="8,3" Command="{Binding OpenCommand}"
                             DragDrop.AllowDrop="True" DragDrop.DragOver="CategoryDragOver" DragDrop.DragLeave="CategoryDragLeave" DragDrop.Drop="CategoryDrop">
                       <Button.ContextMenu>
                         <ContextMenu>
@@ -441,7 +452,7 @@
                         <ItemsControl ItemsSource="{Binding ProjectsToAdd}" MinWidth="260">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:MailProjectChoice">
-                              <Button Classes="folder" Padding="10,6" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                              <Button Classes="folder" Padding="8,3" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                               </Button>
                             </DataTemplate>
@@ -470,7 +481,7 @@
                       <ItemsControl ItemsSource="{Binding Projects}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:CategoryNodeViewModel">
-                            <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="10,6" Command="{Binding OpenCommand}"
+                            <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="8,3" Command="{Binding OpenCommand}"
                                     DragDrop.AllowDrop="True" DragDrop.DragOver="CategoryDragOver" DragDrop.DragLeave="CategoryDragLeave" DragDrop.Drop="CategoryDrop">
                               <Button.ContextMenu>
                                 <ContextMenu>
@@ -516,6 +527,8 @@
                       <MenuItem Header="Sort into groups" Command="{Binding SortIntoGroupsCommand}" IsEnabled="{Binding !IsBusy}"
                                 ToolTip.Tip="Puts inbox mail not yet in a group into its group. Move one that's wrong and it learns that sender." />
                       <Separator />
+                      <MenuItem Header="Show a line of each mail" ToggleType="CheckBox" IsChecked="{Binding ShowPreview, Mode=OneWay}"
+                                Command="{Binding TogglePreviewCommand}" ToolTip.Tip="Under the subject, the start of the mail. Off, each row is just the sender and subject." />
                       <MenuItem Header="Group into conversations" ToggleType="CheckBox" IsChecked="{Binding Conversations, Mode=OneWay}"
                                 Command="{Binding ToggleConversationsCommand}" IsEnabled="{Binding CanGroup}"
                                 ToolTip.Tip="Replies sit under the first mail. Switched on or off for this list only." />
@@ -601,7 +614,7 @@
           <Grid>
             <TextBlock Classes="muted" Margin="16" Text="{Binding EmptyText}" IsVisible="{Binding NoMessages}" TextWrapping="Wrap" />
             <!-- A ListBox builds only the rows on screen and reuses them while scrolling. -->
-            <ListBox x:Name="MessageList" Classes="messages" ItemsSource="{Binding Messages}" Selection="{Binding Selection}" SelectionMode="Multiple"
+            <ListBox x:Name="MessageList" Classes="messages" Classes.previews="{Binding ShowPreview}" ItemsSource="{Binding Messages}" Selection="{Binding Selection}" SelectionMode="Multiple"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsTextSearchEnabled="False" KeyDown="MessageKeyDown">
               <ListBox.ContextMenu>
                 <ContextMenu Opening="MessageMenuOpening" />
@@ -643,7 +656,7 @@
                           </Border>
                           <TextBlock Classes="subject" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Classes="muted preview" FontSize="{DynamicResource Text11x5}" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                       </StackPanel>
                     </Grid>
                   </Border>

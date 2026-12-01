@@ -135,7 +135,7 @@ public partial class FolderNodeViewModel : ViewModelBase
     public bool IsImportant => Kind == FolderKind.Important;
     public bool IsRealFolder => Kind == FolderKind.Folder;
     public int Depth { get; }
-    public Avalonia.Thickness Indent => new(10 + Depth * 14, 6, 10, 6);
+    public Avalonia.Thickness Indent => new(8 + Depth * 12, 3, 8, 3);
 
     public string Key => Kind switch
     {
