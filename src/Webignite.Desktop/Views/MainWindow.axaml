@@ -510,12 +510,15 @@
           </c:TabRow>
           <Panel>
             <ScrollViewer IsVisible="{Binding Current.Scrolls}" HorizontalScrollBarVisibility="Auto">
-              <c:FitWidth MinWidth="672">
-                <TransitioningContentControl x:Name="ScrollingHost" Content="{Binding Current.ScrollingPage}" Margin="36,30" ClipToBounds="False" MaxWidth="{Binding Current.MaxContentWidth}" MinWidth="600" HorizontalAlignment="Stretch" />
+              <c:FitWidth MinWidth="520">
+                <TransitioningContentControl x:Name="ScrollingHost" Content="{Binding Current.ScrollingPage}" Margin="36,30" ClipToBounds="False" MaxWidth="{Binding Current.MaxContentWidth}" MinWidth="448" HorizontalAlignment="Stretch" />
               </c:FitWidth>
             </ScrollViewer>
             <ScrollViewer IsVisible="{Binding Current.FullBleed}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <TransitioningContentControl x:Name="FullHost" Content="{Binding Current.FullPage}" MinWidth="760" />
+              <!-- Measured at the window's width (FitWidth), so a page of panes fits a narrow window and only scrolls sideways below its least width. -->
+              <c:FitWidth MinWidth="520">
+                <TransitioningContentControl x:Name="FullHost" Content="{Binding Current.FullPage}" MinWidth="520" />
+              </c:FitWidth>
             </ScrollViewer>
           </Panel>
         </DockPanel>
@@ -546,12 +549,14 @@
           </Border>
           <Panel>
             <ScrollViewer IsVisible="{Binding Beside.Scrolls, FallbackValue=False}" HorizontalScrollBarVisibility="Auto">
-              <c:FitWidth MinWidth="656">
-                <ContentControl Content="{Binding Beside.ScrollingPage, FallbackValue={x:Null}}" Margin="28,24" ClipToBounds="False" MaxWidth="{Binding Beside.MaxContentWidth, FallbackValue=1040}" MinWidth="600" HorizontalAlignment="Stretch" />
+              <c:FitWidth MinWidth="520">
+                <ContentControl Content="{Binding Beside.ScrollingPage, FallbackValue={x:Null}}" Margin="28,24" ClipToBounds="False" MaxWidth="{Binding Beside.MaxContentWidth, FallbackValue=1040}" MinWidth="464" HorizontalAlignment="Stretch" />
               </c:FitWidth>
             </ScrollViewer>
             <ScrollViewer IsVisible="{Binding Beside.FullBleed, FallbackValue=False}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <ContentControl Content="{Binding Beside.FullPage, FallbackValue={x:Null}}" MinWidth="760" />
+              <c:FitWidth MinWidth="520">
+                <ContentControl Content="{Binding Beside.FullPage, FallbackValue={x:Null}}" MinWidth="520" />
+              </c:FitWidth>
             </ScrollViewer>
           </Panel>
         </DockPanel>

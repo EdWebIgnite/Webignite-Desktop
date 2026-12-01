@@ -85,7 +85,8 @@ public static class Panels
 
     /// <summary>
     /// The widths the fixed panes get in the room there is, so nothing runs off the window after it shrinks or moves
-    /// to a smaller screen. The last pane, which takes what's left, keeps at least a quarter of the room; the others
+    /// to a smaller screen. The last pane, which takes what's left, keeps at least a quarter of the room (and up to
+    /// <see cref="LastMinWidth"/> while that is no more than half); the others
     /// shrink in proportion, never below <see cref="MinWidth"/>. Wanted widths that fit come back as they are, so the
     /// remembered widths return on a bigger screen.
     /// </summary>
@@ -93,7 +94,8 @@ public static class Panels
     {
         if (wanted.Count == 0 || room <= 0 || double.IsNaN(room) || double.IsInfinity(room))
             return wanted;
-        var spare = room - Math.Max(MinWidth, room / 4);
+        // The last pane keeps a quarter of the room, or enough to read in (LastMinWidth) while that's no more than half.
+        var spare = room - Math.Max(Math.Max(MinWidth, room / 4), Math.Min(LastMinWidth, room / 2));
         var total = wanted.Sum();
         if (total <= spare)
             return wanted;
@@ -102,6 +104,36 @@ public static class Panels
             return [.. wanted.Select(_ => MinWidth)];
         var scale = (spare - floor) / (total - floor);
         return [.. wanted.Select(w => Math.Floor(MinWidth + Math.Max(0, w - MinWidth) * scale))];
+    }
+
+    /// <summary>The least the last pane (the one that takes what's left, such as Mail's reader) gets before side panes fold.</summary>
+    public const double LastMinWidth = 340;
+
+    /// <summary>A side pane is folded rather than squeezed narrower than this (or its own width, if less).</summary>
+    public const double SideMinWidth = 260;
+
+    /// <summary>
+    /// The side panes to fold to their strip for now because the window is too narrow: so long as the last pane would
+    /// get less than <see cref="LastMinWidth"/> with the others at their width (no more than <see cref="SideMinWidth"/>),
+    /// fold one more, from the left. Never the last pane, the page's main pane, or one the person opened again by its
+    /// strip (<paramref name="kept"/>). Nothing is saved; they come back when there's room. <paramref name="wanted"/>
+    /// is the width of each showing pane but the last; <paramref name="room"/> the width the panes share.
+    /// </summary>
+    public static IReadOnlySet<string> Squeezed(IReadOnlyList<string> visible, IReadOnlyList<double> wanted, double room, string? main,
+        IReadOnlySet<string>? kept = null, double strip = 28)
+    {
+        var folded = new HashSet<string>(StringComparer.Ordinal);
+        if (visible.Count < 2 || room <= 0 || double.IsNaN(room) || double.IsInfinity(room))
+            return folded;
+        double Need() => visible.Take(visible.Count - 1).Select((pane, i) => folded.Contains(pane) ? strip : Math.Min(i < wanted.Count ? wanted[i] : SideMinWidth, SideMinWidth)).Sum() + LastMinWidth;
+        foreach (var pane in visible.Take(visible.Count - 1))
+        {
+            if (Need() <= room)
+                break;
+            if (pane != main && kept?.Contains(pane) != true)
+                folded.Add(pane);
+        }
+        return folded;
     }
 
     /// <summary>

@@ -67,7 +67,7 @@
                     ToolTip.Tip="Show these, or click again to show all">
               <StackPanel Spacing="4">
                 <TextBlock Classes="label" Text="{Binding Label}" />
-                <TextBlock Classes="figure" Classes.short="{Binding Problem}" Text="{Binding Amount}" />
+                <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.short="{Binding Problem}" Text="{Binding Amount}" /></Viewbox>
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Count}" />
               </StackPanel>
             </Button>

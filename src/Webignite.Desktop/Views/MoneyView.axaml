@@ -48,21 +48,22 @@
       <Border Classes="card" Margin="0,0,12,0">
         <StackPanel Spacing="6">
           <TextBlock Classes="label" Text="Came in" />
-          <TextBlock Classes="figure" Text="{Binding Received}" />
+          <!-- Shrinks to fit a narrow window rather than being cut off. -->
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding Received}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Before expenses." />
         </StackPanel>
       </Border>
       <Border Classes="card" Margin="6,0">
         <StackPanel Spacing="6">
           <TextBlock Classes="label" Text="Went out" />
-          <TextBlock Classes="figure" Text="{Binding Expenses}" />
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding Expenses}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Including monthly ones." />
         </StackPanel>
       </Border>
       <Border Classes="card" Margin="12,0,0,0">
         <StackPanel Spacing="6">
           <TextBlock Classes="label" Text="Left over" />
-          <TextBlock Classes="figure" Classes.short="{Binding IsShort}" Text="{Binding LeftOver}" />
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.short="{Binding IsShort}" Text="{Binding LeftOver}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Received less expenses." />
         </StackPanel>
       </Border>

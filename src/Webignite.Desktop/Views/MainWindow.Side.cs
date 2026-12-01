@@ -10,6 +10,17 @@ public partial class MainWindow
 {
     private FlyoutBase? groupList;
 
+    /// <summary>Below this width the side menu shows icons rather than names, so the page keeps its room.</summary>
+    public const double NarrowSideMenu = 900;
+
+    // The side menu folds to icons while the window is narrow (SidebarViewModel.Narrow), and opens again when it widens.
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (e.WidthChanged && DataContext is MainViewModel main)
+            main.Sidebar.Narrow = e.NewSize.Width < NarrowSideMenu;
+    }
+
     // Headings and gaps in the list can't be picked; the way back from Planner's list looks like a heading of its own.
     private void PrepareNavItem(object? sender, ContainerPreparedEventArgs e)
     {

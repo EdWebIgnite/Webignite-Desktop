@@ -100,7 +100,7 @@
             <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Calendar}" />
             <TextBlock Classes="label" Text="DIARY PROBLEMS" VerticalAlignment="Center" />
           </DockPanel>
-          <TextBlock Classes="figure" Classes.problem="{Binding DiaryCard.Problem}" Text="{Binding DiaryCard.Figure}" />
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding DiaryCard.Problem}" Text="{Binding DiaryCard.Figure}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DiaryCard.Line}" TextWrapping="Wrap" />
         </StackPanel>
       </Button>
@@ -110,7 +110,7 @@
             <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Money}" />
             <TextBlock Classes="label" Text="RECEIPTS TO GET IN" VerticalAlignment="Center" />
           </DockPanel>
-          <TextBlock Classes="figure" Classes.problem="{Binding ReceiptsCard.Problem}" Text="{Binding ReceiptsCard.Figure}" />
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding ReceiptsCard.Problem}" Text="{Binding ReceiptsCard.Figure}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ReceiptsCard.Line}" TextWrapping="Wrap" />
         </StackPanel>
       </Button>
@@ -120,7 +120,7 @@
             <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Alert}" />
             <TextBlock Classes="label" Text="NEEDS A DECISION" VerticalAlignment="Center" />
           </DockPanel>
-          <TextBlock Classes="figure" Text="{Binding DecisionsCard.Figure}" />
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding DecisionsCard.Figure}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DecisionsCard.Line}" TextWrapping="Wrap" />
         </StackPanel>
       </Button>

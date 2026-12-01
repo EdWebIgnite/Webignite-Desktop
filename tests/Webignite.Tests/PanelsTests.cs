@@ -121,4 +121,25 @@ public sealed class PanelsTests
         // No main pane named: the pane on the left, as before.
         Assert.Equal("messages", Panels.HandleFor("messages", "reader", null));
     }
+
+    [Fact]
+    public void A_narrow_window_folds_side_panes_from_the_left_so_the_last_one_can_be_read()
+    {
+        string[] mail = ["folders", "messages", "reader"];
+        double[] wanted = [240, 380];
+        Assert.Empty(Panels.Squeezed(mail, wanted, 1200, null));
+        Assert.Empty(Panels.Squeezed(mail, wanted, 860, null));
+        Assert.Equal(["folders"], Panels.Squeezed(mail, wanted, 680, null));
+        Assert.Equal(["folders", "messages"], Panels.Squeezed(mail, wanted, 500, null));
+    }
+
+    [Fact]
+    public void The_main_pane_and_one_opened_again_by_hand_stay()
+    {
+        string[] day = ["day", "task", "notes"];
+        double[] wanted = [400, 300];
+        Assert.Equal(["task"], Panels.Squeezed(day, wanted, 700, main: "day"));
+        Assert.Empty(Panels.Squeezed(day, wanted, 700, main: "day", kept: new HashSet<string> { "task" }));
+        Assert.Empty(Panels.Squeezed(["list"], [], 300, null));
+    }
 }

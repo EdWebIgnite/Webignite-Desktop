@@ -17,15 +17,15 @@
           <UniformGrid Columns="3">
             <StackPanel Spacing="4">
               <TextBlock Classes="label" Text="Came in" />
-              <TextBlock Classes="figure" Text="{Binding TaxYearReceived}" />
+              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding TaxYearReceived}" /></Viewbox>
             </StackPanel>
             <StackPanel Spacing="4">
               <TextBlock Classes="label" Text="Went out" />
-              <TextBlock Classes="figure" Text="{Binding TaxYearExpenses}" />
+              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding TaxYearExpenses}" /></Viewbox>
             </StackPanel>
             <StackPanel Spacing="4">
               <TextBlock Classes="label" Text="Left over" />
-              <TextBlock Classes="figure" Classes.short="{Binding TaxYearShort}" Text="{Binding TaxYearLeftOver}" />
+              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.short="{Binding TaxYearShort}" Text="{Binding TaxYearLeftOver}" /></Viewbox>
             </StackPanel>
           </UniformGrid>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding TaxYearChange}" TextWrapping="Wrap"

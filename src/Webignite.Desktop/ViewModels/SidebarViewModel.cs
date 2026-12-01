@@ -80,8 +80,28 @@ public sealed partial class SidebarViewModel : ObservableObject
     private List<object> mainIcons = [];
     private List<object> plannerIcons = [];
 
+    private bool narrow;
+
+    /// <summary>
+    /// The window is too narrow for the names: the side menu shows icons for now, without changing the saved choice,
+    /// and shows the names again when there's room.
+    /// </summary>
+    public bool Narrow
+    {
+        get => narrow;
+        set
+        {
+            if (narrow == value)
+                return;
+            narrow = value;
+            ShowMode(layout.Mode);
+        }
+    }
+
     private void ShowMode(SidebarMode mode)
     {
+        if (narrow && mode == SidebarMode.Open)
+            mode = SidebarMode.Icons;
         IsHidden = mode == SidebarMode.Hidden;
         IsIcons = mode == SidebarMode.Icons;
         IsFull = mode == SidebarMode.Open;
