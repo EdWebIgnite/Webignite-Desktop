@@ -101,7 +101,7 @@ public static class DocumentSheets
             Rows = [.. doc.Lines.Select(l => Row(l, doc.Currency))],
             Totals = totals,
             Notes = Blank(doc.Notes),
-            Terms = Blank(doc.Terms) ?? (Blank(brand.TermsLink) is { } link ? "Terms and conditions: " + link : null),
+            Terms = DiscountTerms.Terms(doc, Blank(doc.Terms) ?? (Blank(brand.TermsLink) is { } link ? "Terms and conditions: " + link : null)),
             Bank = quote ? [] : Lines(brand.BankDetails),
             PayLink = quote || due <= 0 || number is null || !PayFast.Takes(doc.Currency) ? null : PayFast.Link(brand.PayFastMerchantId, due, "Invoice " + number, number),
             Footer = Blank(brand.CompanyName) is { } name ? "Thank you for your business. " + name : null,

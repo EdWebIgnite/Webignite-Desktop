@@ -62,13 +62,13 @@ public static class XeroPayload
         if (quote)
         {
             payload["Summary"] = doc.Notes ?? "";
-            payload["Terms"] = doc.Terms ?? "";
+            payload["Terms"] = DiscountTerms.Terms(doc, doc.Terms) ?? "";
         }
         else
         {
             payload["Type"] = "ACCREC";
             // Invoices have no notes or terms fields in the API, so they go in as text-only lines.
-            foreach (var (label, value) in new[] { ("Notes", doc.Notes), ("Terms and conditions", doc.Terms) })
+            foreach (var (label, value) in new[] { ("Notes", doc.Notes), ("Terms and conditions", DiscountTerms.Terms(doc, doc.Terms)) })
                 if (!string.IsNullOrEmpty(value))
                     lines.Add(new JsonObject { ["Description"] = label + ":\n" + value });
         }
