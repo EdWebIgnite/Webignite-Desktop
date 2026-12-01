@@ -23,6 +23,9 @@ public sealed record DocumentSettings
     /// <summary>The next number set for this kind, if any.</summary>
     public string? NextNumberFor(DocumentKind kind) => kind == DocumentKind.Quote ? NextQuoteNumber : NextInvoiceNumber;
 
+    /// <summary>The share of a quote billed as a deposit, as a percentage, offered on Bill a deposit (<see cref="Deposits"/>).</summary>
+    public decimal DepositPercent { get; init; } = 50;
+
     /// <summary>The fields of Eddie's own that quotes and invoices offer (<see cref="DocumentFields"/>), Project to begin with.</summary>
     public IReadOnlyList<FieldDefinition> Fields { get; init; } = DocumentFields.Usual;
 }

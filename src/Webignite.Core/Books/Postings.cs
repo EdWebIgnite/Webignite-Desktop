@@ -32,7 +32,9 @@ public static class Postings
         var client = s.Document.Customer.Name;
         var number = own.Number;
         var date = s.Document.Date ?? DateOnly.FromDateTime(own.Issued.LocalDateTime);
-        var income = Income(s.Document);
+        // A deposit is money held for the client until the work is invoiced, not income yet.
+        var held = ChartOfAccounts.WithRole(chart, AccountRole.DepositsReceived)?.Code ?? "2400";
+        var income = s.DepositFor is null ? Income(s.Document) : [.. Income(s.Document).Select(i => (Account: held, i.Amount)).GroupBy(i => i.Account).Select(g => (g.Key, g.Sum(i => i.Amount)))];
         var total = income.Sum(i => i.Amount);
         var entries = new List<JournalEntry>();
         if (total > 0)
@@ -43,6 +45,13 @@ public static class Postings
                 Lines = [JournalLine.Dr(debtors, total, client), .. income.Select(i => JournalLine.Cr(i.Account, i.Amount, client))],
             });
         }
+        // The final invoice takes its deposits off what the client owes: the money held is now set against it.
+        if (Deposits.Taken(s) is > 0 and var taken)
+            entries.Add(new JournalEntry
+            {
+                Id = $"deposits-taken-{s.Id}", Date = date, Memo = $"Deposits taken off {number}, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
+                Lines = [JournalLine.Dr(held, taken, client), JournalLine.Cr(debtors, taken, client)],
+            });
         // Its discount lapsed, not being paid by the due date: the discount is owed and earned on the day it lapsed.
         if (own.DiscountLapsed is { } lapsed && ConditionalDiscount.Added(s) is > 0 and var withdrawn)
         {
