@@ -18,6 +18,7 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
 
     public Func<Task>? CheckMail { get; init; }
     public Func<Task>? CheckPayments { get; init; }
+    public Func<Task>? CheckSites { get; init; }
     public Func<Task>? CheckXeroClients { get; init; }
     public Func<Task>? CheckXeroDocuments { get; init; }
     public Func<Task>? CheckXeroBills { get; init; }
@@ -120,6 +121,9 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
         // Bills still to pay are read from Xero every few hours too.
         if (CheckXeroBills is not null && services.XeroApi is not null && services.XeroBills.Due(now))
             CheckXeroBills().Forget("Reading bills from Xero");
+        // Client websites are visited every 15 minutes.
+        if (CheckSites is not null && services.SiteWatch.Due(now))
+            CheckSites().Forget("Checking client websites");
         // Chat and your status sync every minute while signed in, the rest every 15 minutes; a sync still running is left to finish.
         if (SyncProjects is not null && services.MaySync)
             SyncProjects().Forget("Syncing shared projects");

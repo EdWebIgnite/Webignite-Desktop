@@ -28,7 +28,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
 
     /// <summary>Whether the sync server's address can be typed: only when asked for, or when it isn't ours.</summary>
     [ObservableProperty] public partial bool ChangingSyncServer { get; set; }
-    public bool ShowSyncServerBox => ChangingSyncServer || SyncAddress.Ours.Length == 0 || SyncAddress.Normal(SyncServer) != SyncAddress.Ours;
+    public bool ShowSyncServerBox => ChangingSyncServer || SyncAddress.Normal(SyncServer) != SyncAddress.Ours;
     public string SyncServerShown => "Sync server: " + SyncAddress.Normal(SyncServer).Replace("https://", "", StringComparison.Ordinal);
 
     partial void OnSyncServerChanged(string value)

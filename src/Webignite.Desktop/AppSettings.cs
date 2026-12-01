@@ -245,6 +245,19 @@ public sealed class AppSettings(LocalStore store)
     /// The light look moved once from the plain one to Webignite's own (Nov 2026), so a PC that had the plain
     /// one saved by default gets the new look; picking Plain in Settings after that keeps it.
     /// </summary>
+    /// <summary>
+    /// The menu's places came in Dec 2026 (side menu, tabs across the top, dock, or tabs and dock). A PC that had the
+    /// sidebar keeps it as the side menu, and one that had the dock keeps the dock; asked once.
+    /// </summary>
+    public void MoveToMenuPlaces()
+    {
+        if (store.GetSetting<bool?>("menu-places-moved") == true)
+            return;
+        if (store.GetSetting<object>("appearance") is not null)
+            Appearance = Appearance with { Places = Webignite.Core.Layout.MenuPlacesRules.Moved(Appearance.Menu, Appearance.Places) };
+        store.SetSetting("menu-places-moved", true);
+    }
+
     public void MoveToWebigniteLook()
     {
         if (store.GetSetting<bool?>("light-look-moved") == true)
@@ -485,6 +498,14 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("backups", value);
     }
 
+    /// <summary>Earlier speed tests per domain, for "up from 38" and client reports.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<SpeedRun>> SpeedHistory
+    {
+        get => store.GetSetting<Dictionary<string, List<SpeedRun>>>("speed-history")?
+            .ToDictionary(h => h.Key, h => (IReadOnlyList<SpeedRun>)h.Value) ?? [];
+        set => store.SetSetting("speed-history", value.ToDictionary(h => h.Key, h => h.Value.ToList()));
+    }
+
     /// <summary>
     /// The colours the person gave to cards around the app, by the name each card is known under
     /// (<see cref="Controls.TileColours"/>). Widgets on their own pages keep theirs with the page.
@@ -500,6 +521,34 @@ public sealed class AppSettings(LocalStore store)
     {
         get => store.GetSetting<Webignite.Core.Calendar.ReminderSettings>("reminders") ?? new Webignite.Core.Calendar.ReminderSettings();
         set => store.SetSetting("reminders", value);
+    }
+
+    /// <summary>Where clients were dragged to on the Studio map, by client id; a client not in it sits where the layout puts it.</summary>
+    public IReadOnlyDictionary<string, Webignite.Core.Studio.MapPlace> StudioPlaces
+    {
+        get => store.GetSetting<Dictionary<string, Webignite.Core.Studio.MapPlace>>("studio-places") ?? [];
+        set => store.SetSetting("studio-places", value.ToDictionary(p => p.Key, p => p.Value));
+    }
+
+    /// <summary>Clients left off the Studio pages: contacts that came in from the books but aren't clients, such as a payment provider.</summary>
+    public IReadOnlyList<string> StudioHidden
+    {
+        get => store.GetSetting<List<string>>("studio-hidden") ?? [];
+        set => store.SetSetting("studio-hidden", value.ToList());
+    }
+
+    /// <summary>The person's own Google key for PageSpeed tests (free from Google); empty to test without one.</summary>
+    public string SpeedKey
+    {
+        get => store.GetSetting<string>("speed-key") ?? "";
+        set => store.SetSetting("speed-key", value.Trim());
+    }
+
+    /// <summary>Which websites are watched for being down or an expiring certificate, and what was found.</summary>
+    public UptimeSettings Uptime
+    {
+        get => store.GetSetting<UptimeSettings>("uptime") ?? new UptimeSettings();
+        set => store.SetSetting("uptime", value);
     }
 
     /// <summary>Light or dark, which dark look, and how much the app moves.</summary>

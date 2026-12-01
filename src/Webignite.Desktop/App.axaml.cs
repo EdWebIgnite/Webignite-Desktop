@@ -48,10 +48,12 @@ public partial class App : Application
             Webignite.Core.Documents.Money.Currency = Services.Settings.Documents.Currency;
             // Cards the person coloured are painted as they come on screen, and a right-click on a card colours it.
             Controls.TileColours.Watch();
+            Services.Settings.MoveToMenuPlaces();
             Services.Settings.MoveToWebigniteLook();
             Services.Settings.MoveToWebigniteDark();
             // The first time on real data, a short card asks who you are and who you work for.
             ViewModels.MainFirstRunPart.OfferAtStart = true;
+            MainWelcomePart.AskToSignInAtStart = true;
             var main = new MainViewModel(Services);
             var window = new MainWindow { DataContext = main };
             main.WatchMail();

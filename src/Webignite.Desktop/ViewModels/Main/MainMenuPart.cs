@@ -15,8 +15,11 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
     /// <summary>The dock is along the bottom: it is off unless the person chose it in Settings.</summary>
     public bool IsDockMenu => Menu == MenuKind.Dock && MenuPlacesRules.ShowsDock(services.Settings.Appearance.Places);
 
-    /// <summary>The tabs across the top are showing: hidden only when the person chose the dock alone.</summary>
-    public bool HasTopTabs => !IsDockMenu || MenuPlacesRules.ShowsTabs(services.Settings.Appearance.Places);
+    /// <summary>The side menu is down the left (Settings, Look and feel, Menu: Side menu), in place of the tabs and the dock.</summary>
+    public bool IsSidebarMenu => MenuPlacesRules.ShowsSide(services.Settings.Appearance.Places);
+
+    /// <summary>The tabs across the top are showing: hidden when the person chose the dock alone or the side menu.</summary>
+    public bool HasTopTabs => !IsSidebarMenu && (!IsDockMenu || MenuPlacesRules.ShowsTabs(services.Settings.Appearance.Places));
 
     /// <summary>The whole menu is open over the page.</summary>
     [ObservableProperty] public partial bool IsMenuOpen { get; set; }
@@ -40,7 +43,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         if (lastKind is { } was && was != Menu)
             IsMenuOpen = false;
         lastKind = Menu;
-        foreach (var name in new[] { nameof(Menu), nameof(IsDockMenu), nameof(HasTopTabs) })
+        foreach (var name in new[] { nameof(Menu), nameof(IsDockMenu), nameof(HasTopTabs), nameof(IsSidebarMenu) })
             OnPropertyChanged(name);
         FillDock();
         main.DockBarPart.FillBar();
@@ -337,7 +340,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
             Today = today,
             Documents = services.Documents.List(),
             UnreadMail = main[Page.Mail].Badge,
-            Renewals = [],
+            Renewals = services.Store.ListRenewals(),
             Retainers = services.Store.ListRetainers(),
             Drafted = services.Store.DraftsMade().Keys.ToHashSet(),
             ReceivedThisMonth = Webignite.Core.Finance.Ledger.Sum(services.Store.ListEntries(Webignite.Core.Dates.MonthStart(today), today), Webignite.Core.Finance.EntryKind.Received),

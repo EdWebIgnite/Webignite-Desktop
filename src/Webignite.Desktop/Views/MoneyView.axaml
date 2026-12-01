@@ -413,7 +413,7 @@
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem Header="Expected amounts">
                   <MenuItem Header="Work them out" ToggleType="Radio" IsChecked="{Binding IsAuto, Mode=OneWay}" Command="{Binding UseAutoCommand}"
-                            ToolTip.Tip="Invoices due each month, plus retainers still to be invoiced." />
+                            ToolTip.Tip="Invoices due each month, plus retainers and charged renewals still to be invoiced." />
                   <MenuItem Header="Type them in" ToggleType="Radio" IsChecked="{Binding IsManual, Mode=OneWay}" Command="{Binding UseManualCommand}"
                             ToolTip.Tip="Type what you expect each month in the table below." />
                 </MenuItem>

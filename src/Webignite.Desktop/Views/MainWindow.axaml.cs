@@ -85,6 +85,7 @@ public partial class MainWindow : Window
             WireTools(services);
             WireCompose(services);
             WireColourPicker(services);
+            WireRuler(services);
             WireScreenText(services);
             WireShortcuts(services);
             WirePictures(services);

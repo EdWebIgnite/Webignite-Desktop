@@ -76,6 +76,7 @@ public partial class MainViewModel : ViewModelBase
                 "notes" => [Page.Notes],
                 "calendar" => [Page.Calendar, Page.Overview, Page.Home],
                 "time" => [Page.Time, Page.Overview],
+                "renewals" => [Page.Renewals, Page.Calendar, Page.Overview],
                 "proposals" => [Page.Overview],
                 _ => [],
             });
@@ -133,6 +134,23 @@ public partial class MainViewModel : ViewModelBase
             page.Refresh();
     }
 
+    /// <summary>Shows a note for each site that went down, came back, or has a certificate about to run out.</summary>
+    private async Task CheckSitesAsync()
+    {
+        AnnounceSites(await services.SiteWatch.RunAsync());
+        foreach (var page in Built<SiteCheckViewModel>(Page.SiteCheck))
+            page.RefreshWatched();
+    }
+
+    private void AnnounceSites(IReadOnlyList<Webignite.Core.Web.UptimeAlert> alerts)
+    {
+        foreach (var alert in alerts.Take(3))
+            services.Notify(alert.Title, alert.Text, () => Selected = this[Page.SiteCheck]);
+        if (alerts.Count > 3)
+            services.ShowNote?.Invoke($"{alerts.Count - 3} more sites changed", "Open Site check to see them.", () => Selected = this[Page.SiteCheck]);
+        if (alerts.Any(a => a.Problem) && WindowIsActive?.Invoke() != true)
+            FlashTaskbar?.Invoke();
+    }
     private bool checkingMail;
     private bool checkAgain;
     private readonly Module mailModule;
@@ -311,6 +329,7 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Invoices, "Invoices", () => new DocumentsViewModel(DocumentKind.Invoice, services), "Invoices") { Under = Page.Billing },
             new Module(Page.Money, "Money", () => new MoneyViewModel(services), "Money") { Under = Page.Billing },
             new Module(Page.Retainers, "Recurring", () => new RetainersViewModel(services), "Retainers") { Under = Page.Billing },
+            new Module(Page.Studio, "Studio", () => new StudioViewModel(services), "Studio", fullBleed: true),
             Tab(AppArea.Computer, "computer"),
             new Module(Page.Computer, "Computer", () => new AreaViewModel(services, AppArea.Computer), "Folder") { IsArea = true },
             new Module(Page.Files, "Files", () => new FilesViewModel(services), "Folder", fullBleed: true),
@@ -322,12 +341,17 @@ public partial class MainViewModel : ViewModelBase
             ToolCatalogue.Link(ToolKind.Calculator),
             ToolCatalogue.Link(ToolKind.Passwords),
             ToolCatalogue.Link(ToolKind.Snippets),
+            ToolCatalogue.Link(ToolKind.Ruler),
             ToolCatalogue.Link(ToolKind.ScreenText),
             new Module(Page.Markup, "Mark-up", () => new MarkupViewModel(services), "Markup"),
             Tab(AppArea.Tools, "tools"),
             new Module(Page.Tools, "Tools", () => new AreaViewModel(services, AppArea.Tools), "Tools") { IsArea = true },
             ToolCatalogue.Link(ToolKind.Browser),
+            new Module(Page.SiteCheck, "Site check", () => BuildSiteCheck(services), "SiteCheck"),
+            new Module(Page.Crawler, "Site crawler", () => new CrawlerViewModel(services), "Crawler"),
             ToolCatalogue.Link(ToolKind.PageCapture),
+            ToolCatalogue.Link(ToolKind.Dns),
+            ToolCatalogue.Link(ToolKind.WebHelpers),
             ToolCatalogue.Link(ToolKind.Qr),
             ToolCatalogue.Link(ToolKind.Images),
             ToolCatalogue.Link(ToolKind.Logos),
@@ -381,6 +405,7 @@ public partial class MainViewModel : ViewModelBase
         {
             CheckMail = CheckMailAsync,
             CheckPayments = () => CheckPaymentsAsync(),
+            CheckSites = CheckSitesAsync,
             CheckXeroClients = CheckXeroClientsAsync,
             CheckXeroDocuments = CheckXeroDocumentsAsync,
             CheckXeroBills = CheckXeroBillsAsync,
@@ -486,6 +511,14 @@ public partial class MainViewModel : ViewModelBase
         {
             Selected = this[Page.Projects];
             PageOf<ProjectsViewModel>(Page.Projects).OpenTaskById(id);
+        };
+        go.SiteCheckAction = address =>
+        {
+            Selected = this[Page.SiteCheck];
+            var check = PageOf<SiteCheckViewModel>(Page.SiteCheck);
+            check.Address = address;
+            if (check.CheckDomainCommand.CanExecute(null))
+                check.CheckDomainCommand.ExecuteAsync(null).Forget("Checking a site from the browser", tell: true);
         };
         go.OpenDiaryAction = day =>
         {
@@ -613,12 +646,19 @@ public partial class MainViewModel : ViewModelBase
         DockBarPart.FillBar();
     }
 
-    /// <summary>The sidebar entry for a page.</summary>
     /// <summary>Ctrl+Z away from a box: undoes the newest change made anywhere. False when there was nothing.</summary>
     public bool UndoLast() => services.UndoLast();
 
-    /// <summary>Opens a page. An old link to one taken off (Domains and hosting) opens the page it lived in.</summary>
-    public void GoTo(Page page) => Selected = this[page];
+    /// <summary>
+    /// Opens a page. One that was folded into another opens there on its own view: Domains and hosting is a tab
+    /// on Recurring, so going to it shows that tab, and going to Retainers shows the other.
+    /// </summary>
+    public void GoTo(Page page)
+    {
+        Selected = this[page];
+        if (page is Page.Domains or Page.Retainers && Current.Page is RetainersViewModel recurring && recurring.IsListing)
+            recurring.IsRenewals = page == Page.Domains;
+    }
 
     /// <summary>
     /// The page to open for a name. An entry that is several pages in one (Billing) has no page of its own, so its
@@ -636,6 +676,7 @@ public partial class MainViewModel : ViewModelBase
         Page.Diary => Page.Calendar,
         Page.Reports => Page.Money,
         Page.Approvals => Page.Overview,
+        Page.Domains => Page.Retainers,
         _ => page,
     };
 
@@ -652,6 +693,13 @@ public partial class MainViewModel : ViewModelBase
                 tab.Title = Webignite.Core.Layout.PageTabs.Title(tab.Module.Title, tab.Module.Badge);
         };
         page.Approvals.Refresh();
+        return page;
+    }
+
+    private SiteCheckViewModel BuildSiteCheck(AppServices services)
+    {
+        var page = new SiteCheckViewModel(services) { Announce = AnnounceSites };
+        page.RefreshWatched();
         return page;
     }
 
@@ -789,6 +837,7 @@ public partial class MainViewModel : ViewModelBase
     public NotesViewModel Notes => PageOf<NotesViewModel>(Page.Notes);
     public MailViewModel Mail => PageOf<MailViewModel>(Page.Mail);
     public ApprovalsViewModel Approvals => Overview.Approvals;
+    public SiteCheckViewModel SiteCheck => PageOf<SiteCheckViewModel>(Page.SiteCheck);
     public MarkupViewModel Markup => PageOf<MarkupViewModel>(Page.Markup);
     public TimeViewModel Time => PageOf<TimeViewModel>(Page.Time);
     public IReadOnlyList<Module> Modules { get; }
@@ -821,13 +870,29 @@ public partial class MainViewModel : ViewModelBase
     public SidebarViewModel Sidebar { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedNav))]
+    [NotifyPropertyChangedFor(nameof(SelectedNav), nameof(SelectedIcon))]
     public partial Module Selected { get; set; }
+
+    /// <summary>
+    /// The side menu's icon strip selection: the page, or the icon of the group it's in, as a group is one icon there.
+    /// Picking a group's icon opens nothing by itself (its pages open beside it), so the pick goes back to the page on screen.
+    /// </summary>
+    public object? SelectedIcon
+    {
+        get => !Sidebar.IsPlanner && OnMenusFor(Selected).Group is { CanFold: true } group && Sidebar.IconPages.Contains(group) ? group : OnMenusFor(Selected);
+        set
+        {
+            if (value is not NavGroup)
+                SelectedNav = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>What the menus mark as on screen, and what picking an entry there opens. Headings can't be picked.</summary>
     public object? SelectedNav
     {
-        get => (object?)ShownProjectLink() ?? (object?)ShownMyPageLink() ?? OnMenusFor(Selected);
+        get => (object?)ShownProjectLink() ?? (object?)ShownMyPageLink()
+            ?? (Selected is { InPlanner: true } && !Sidebar.IsPlanner && MenuPart?.IsSidebarMenu == true ? plannerSection : OnMenusFor(Selected));
         set
         {
             // A list that doesn't hold the page on screen clears its pick; that's not a choice.
@@ -847,9 +912,16 @@ public partial class MainViewModel : ViewModelBase
                 OpenMyPageLink(pageLink);
             if (value is MyPageGroupLink pageGroup)
                 OpenMyPageGroup(pageGroup);
-            // The Planner entry opens My day, unless a Planner page is on screen already.
-            if (value is SectionLink && !Selected.InPlanner)
-                Selected = this[Page.Home];
+            // The Planner entry opens My day, unless a Planner page is on screen already; in the side menu it brings
+            // up Planner's own list, and the arrow at the top of that goes back to the main one.
+            if (value is SectionLink)
+            {
+                if (!Selected.InPlanner)
+                    Selected = this[Page.Home];
+                Sidebar.EnterPlanner();
+            }
+            if (value is SidebarBack)
+                Sidebar.LeavePlanner();
             // A tool opens in a window of its own; the page on screen stays picked.
             if (value is ToolLink tool)
                 services.Go.Tool(tool.Kind);
@@ -968,6 +1040,11 @@ public partial class MainViewModel : ViewModelBase
         ShowArea(value);
         if (Current?.Module != value)
             Current = TabFor(value) ?? LastUsed(value);
+        // In the side menu, a Planner page brings Planner's own list up; any other page puts the main one back.
+        if (value.InPlanner)
+            Sidebar?.EnterPlanner();
+        else
+            Sidebar?.LeavePlanner();
     }
 
     partial void OnCurrentChanging(PageHost value)

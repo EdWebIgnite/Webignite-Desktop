@@ -24,7 +24,10 @@ public static class AgendaLinks
                 services.Go.Document(stored);
                 break;
             case AgendaKind.Renewal:
-                services.Go.To(Page.Renewals);
+                // A domain, hosting or certificate lives on Recurring's Domains and hosting; the rest on the Planner's Renewals.
+                var website = services.Store.ListRenewals().FirstOrDefault(r => r.Id == item.SourceId) is { } renewal
+                    && Webignite.Core.Renewals.RenewalRules.IsWebsite(renewal.Kind);
+                services.Go.To(website ? Page.Domains : Page.Renewals);
                 break;
             case AgendaKind.Retainer:
                 services.Go.To(Page.Retainers);

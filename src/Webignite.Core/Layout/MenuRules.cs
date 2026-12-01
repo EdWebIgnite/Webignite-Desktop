@@ -45,13 +45,29 @@ public enum MenuPlaces
 
     /// <summary>The tabs across the top and the dock along the bottom.</summary>
     Both,
+
+    /// <summary>The side menu down the left, as Webignite always had it; no tabs across the top and no dock.</summary>
+    Side,
 }
 
 public static class MenuPlacesRules
 {
-    public static bool ShowsTabs(MenuPlaces places) => places != MenuPlaces.Dock;
+    public static bool ShowsTabs(MenuPlaces places) => places is MenuPlaces.Top or MenuPlaces.Both;
 
-    public static bool ShowsDock(MenuPlaces places) => places != MenuPlaces.Top;
+    public static bool ShowsDock(MenuPlaces places) => places is MenuPlaces.Dock or MenuPlaces.Both;
+
+    public static bool ShowsSide(MenuPlaces places) => places == MenuPlaces.Side;
+
+    /// <summary>
+    /// Where the menu goes for a PC that saved its menu before the choice of places: the side menu for one that had
+    /// the sidebar, the dock for one that had the dock. Asked once; what is picked in Settings after that stays.
+    /// </summary>
+    public static MenuPlaces Moved(MenuKind saved, MenuPlaces places) => places != MenuPlaces.Top ? places : saved switch
+    {
+        MenuKind.Sidebar => MenuPlaces.Side,
+        MenuKind.Dock => MenuPlaces.Dock,
+        _ => places,
+    };
 }
 
 /// <summary>The few words beside a page in the menu saying how things stand there, and whether something is late.</summary>

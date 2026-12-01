@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.DomainsView"
+             x:DataType="vm:DomainsViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="RenewalRow" x:DataType="vm:DomainRowViewModel">
+      <Border Classes="taskrow" Padding="20,12,12,12">
+        <Border.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Renewed" Command="{Binding RenewedCommand}" IsVisible="{Binding !IsFine}" />
+            <MenuItem Header="Change" Command="{Binding ChangeCommand}" />
+            <Separator />
+            <MenuItem Header="Remove" Command="{Binding AskRemoveCommand}" />
+          </ContextMenu>
+        </Border.ContextMenu>
+        <Grid ColumnDefinitions="*,210,230">
+          <StackPanel Grid.Column="0" Spacing="2">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding When}" Classes.short="{Binding IsOverdue}" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Amounts}" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding !ConfirmingRemove}">
+              <Button Classes="quiet" Content="Renewed" Command="{Binding RenewedCommand}" IsVisible="{Binding !IsFine}"
+                      ToolTip.Tip="Moves it to the next date and adds the cost to expenses." />
+              <Button Classes="link" Content="Change" Command="{Binding ChangeCommand}" />
+              <Button Classes="link" Content="Remove" Command="{Binding AskRemoveCommand}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding ConfirmingRemove}">
+              <Button Classes="quiet" Content="Remove it" Command="{Binding RemoveCommand}" />
+              <Button Classes="link" Content="Keep" Command="{Binding CancelRemoveCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="18">
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding NewCommand}" VerticalAlignment="Center" ToolTip.Tip="Add a domain or hosting (Ctrl+N)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:Icon Data="{StaticResource Icon.Plus}" Size="16" VerticalAlignment="Center" />
+            <TextBlock Text="Add domain or hosting" />
+          </StackPanel>
+        </Button>
+      <!-- Shown inside Recurring, under its Domains and hosting tab, which has the heading. -->
+      <Panel />
+    </DockPanel>
+
+    <Border Classes="ready" IsVisible="{Binding HasMessage}">
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowForm}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="{Binding FormTitle}" />
+        <Grid ColumnDefinitions="2*,12,*,12,2*,12,*">
+          <StackPanel Grid.Column="0">
+            <TextBlock Classes="label" Text="Domain or name" />
+            <TextBox Text="{Binding FormName}" PlaceholderText="e.g. karoocoffee.co.za" />
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Classes="label" Text="Type" />
+            <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding FormKind}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="4">
+            <TextBlock Classes="label" Text="Client" />
+            <AutoCompleteBox Text="{Binding FormClient}" ItemsSource="{Binding ClientNames}" FilterMode="ContainsOrdinal" PlaceholderText="Empty if it's Webignite's own" />
+          </StackPanel>
+          <StackPanel Grid.Column="6">
+            <TextBlock Classes="label" Text="Renewed with" />
+            <TextBox Text="{Binding FormProvider}" PlaceholderText="e.g. xneelo" />
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="*,12,*,12,*,12,*,12,*">
+          <StackPanel Grid.Column="0">
+            <TextBlock Classes="label" Text="Next renewal" />
+            <c:DateBox SelectedDate="{Binding FormDate}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Classes="label" Text="Renews" />
+            <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding FormPeriod}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="4">
+            <TextBlock Classes="label" Text="It costs us" />
+            <TextBox Text="{Binding FormCost}" PlaceholderText="Optional" />
+          </StackPanel>
+          <StackPanel Grid.Column="6">
+            <TextBlock Classes="label" Text="Charge the client" />
+            <TextBox Text="{Binding FormPrice}" PlaceholderText="Optional" />
+          </StackPanel>
+          <StackPanel Grid.Column="8">
+            <TextBlock Classes="label" Text="Remind days before" />
+            <TextBox Text="{Binding FormRemind}" />
+          </StackPanel>
+        </Grid>
+        <StackPanel>
+          <TextBlock Classes="label" Text="Notes" />
+          <TextBox Text="{Binding FormNotes}" PlaceholderText="Sign-in hints (no passwords), DNS details, anything to remember" />
+        </StackPanel>
+        <TextBlock Classes="label problem" Text="{Binding FormMessage}" IsVisible="{Binding HasFormMessage}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="Save" Command="{Binding SaveFormCommand}" />
+          <Button Classes="quiet" Content="Cancel" Command="{Binding CancelFormCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Domains}" Title="No domains or hosting yet"
+                  Text="Add your clients' domains and hosting, and Webignite's own. You get a to-do before each one renews."
+                  ActionText="Add domain or hosting" Command="{Binding NewCommand}" />
+
+    <StackPanel Spacing="8" IsVisible="{Binding HasSoon}">
+      <TextBlock Classes="section" Text="Renew soon" />
+      <Border Classes="card" Padding="0">
+        <ItemsControl ItemsSource="{Binding Soon}" ItemTemplate="{StaticResource RenewalRow}" />
+      </Border>
+    </StackPanel>
+
+    <StackPanel Spacing="8" IsVisible="{Binding HasLater}">
+      <TextBlock Classes="section" Text="Later" />
+      <Border Classes="card" Padding="0">
+        <ItemsControl ItemsSource="{Binding Later}" ItemTemplate="{StaticResource RenewalRow}" />
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

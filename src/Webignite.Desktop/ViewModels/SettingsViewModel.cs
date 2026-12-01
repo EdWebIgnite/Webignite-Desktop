@@ -153,6 +153,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public bool IsPlacesTop => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Top;
     public bool IsPlacesDock => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Dock;
     public bool IsPlacesBoth => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Both;
+    public bool IsPlacesSide => services.Settings.Appearance.Places == Webignite.Core.Layout.MenuPlaces.Side;
     public bool ShowsDock => Webignite.Core.Layout.MenuPlacesRules.ShowsDock(services.Settings.Appearance.Places);
 
     [RelayCommand]
@@ -207,7 +208,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     private void LookChanged(AppearanceSettings look)
     {
-        foreach (var name in new[] { nameof(IsLight), nameof(IsDark), nameof(IsFollowingWindows), nameof(IsWebigniteDark), nameof(IsGraphite), nameof(IsMidnight), nameof(IsWarm), nameof(IsDusk), nameof(IsAsanaDark), nameof(IsStandardLight), nameof(IsAsanaLight), nameof(IsWebigniteLight), nameof(IsClassic), nameof(IsAiry), nameof(IsMenuDock), nameof(IsPlacesTop), nameof(IsPlacesDock), nameof(IsPlacesBoth), nameof(ShowsDock) })
+        foreach (var name in new[] { nameof(IsLight), nameof(IsDark), nameof(IsFollowingWindows), nameof(IsWebigniteDark), nameof(IsGraphite), nameof(IsMidnight), nameof(IsWarm), nameof(IsDusk), nameof(IsAsanaDark), nameof(IsStandardLight), nameof(IsAsanaLight), nameof(IsWebigniteLight), nameof(IsClassic), nameof(IsAiry), nameof(IsMenuDock), nameof(IsPlacesTop), nameof(IsPlacesDock), nameof(IsPlacesBoth), nameof(IsPlacesSide), nameof(ShowsDock) })
             OnPropertyChanged(name);
     }
 

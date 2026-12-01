@@ -42,6 +42,326 @@
 
     <!-- Tabs, once there are two, then the page on screen -->
     <DockPanel>
+      <!-- The side menu, in its three widths, when it is the menu picked in Settings (Look and feel, Menu). -->
+    <Panel DockPanel.Dock="Left" IsVisible="{Binding MenuPart.IsSidebarMenu}">
+    <!-- The sidebar tucked away: a thin strip with the button that brings it back (or Ctrl+B). -->
+    <Border Width="44" Background="{DynamicResource Nav}" Padding="6,18" IsVisible="{Binding Sidebar.IsHidden}">
+      <Button Classes="navtoggle" VerticalAlignment="Top" HorizontalAlignment="Center" Command="{Binding Sidebar.ToggleCommand}"
+              ToolTip.Tip="Show the sidebar (Ctrl+B)">
+        <c:Icon Data="{StaticResource Icon.SidebarShow}" Size="18" />
+      </Button>
+    </Border>
+
+    <!-- The sidebar folded to icons: each page's icon, its name on hover, the Mail badge as a dot with the count. -->
+    <Border Width="64" Background="{DynamicResource Nav}" Padding="8,18" IsVisible="{Binding Sidebar.IsIcons}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+          <Button Classes="navtoggle" HorizontalAlignment="Center" Command="{Binding Sidebar.ToggleCommand}" ToolTip.Tip="{Binding Sidebar.ToggleTip}">
+            <c:Icon Data="{StaticResource Icon.SidebarHide}" Size="18" />
+          </Button>
+          <Button Classes="navtoggle" HorizontalAlignment="Center" Command="{Binding Search.ShowCommand}" ToolTip.Tip="Search (Ctrl+K)">
+            <c:Icon Data="{StaticResource Icon.Search}" Size="18" />
+          </Button>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
+          <Button Classes="navtoggle" HorizontalAlignment="Center" ToolTip.Tip="{Binding NotificationsTip}">
+            <Button.Flyout>
+              <Flyout Placement="RightEdgeAlignedBottom" Opened="SideNotificationsOpened" />
+            </Button.Flyout>
+            <Panel>
+              <c:Icon Data="{StaticResource Icon.Bell}" Size="18" Foreground="{DynamicResource NavText}" />
+              <Border Classes="badge" IsVisible="{Binding HasUnseenNotifications}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0">
+                <TextBlock Text="{Binding UnseenNotifications}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+              </Border>
+            </Panel>
+          </Button>
+          <Button Classes="navtoggle" HorizontalAlignment="Center" Command="{Binding OpenChatCommand}" ToolTip.Tip="{Binding ChatPartnerTip}">
+            <Panel>
+              <c:Icon Data="{StaticResource Icon.Chat}" Size="18" Foreground="{DynamicResource NavText}" />
+              <Ellipse Width="8" Height="8" Fill="{Binding ChatPartnerShown, Converter={x:Static c:PresenceColours.Brush}}"
+                       HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-3" />
+              <Border Classes="badge" IsVisible="{Binding HasChatUnread}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0">
+                <TextBlock Text="{Binding ChatUnread}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+              </Border>
+            </Panel>
+          </Button>
+          <Button Classes="navtoggle" HorizontalAlignment="Center" IsVisible="{Binding Timer.IsRunning}" Command="{Binding OpenTimeCommand}"
+                  ToolTip.Tip="{Binding Timer.Clock, StringFormat='Timer running, {0}. Click to open Time.'}">
+            <c:Icon Data="{StaticResource Icon.Time}" Size="18" Foreground="{DynamicResource NavText}" />
+          </Button>
+          <c:Spinner Size="12" Foreground="{DynamicResource NavText}" HorizontalAlignment="Center" IsVisible="{Binding Work.IsWorking}"
+                     ToolTip.Tip="{Binding Work.Text}" />
+        </StackPanel>
+        <ListBox Classes="nav icons" ItemsSource="{Binding Sidebar.IconPages}" SelectedItem="{Binding SelectedIcon}"
+                 ScrollViewer.VerticalScrollBarVisibility="Hidden">
+          <ListBox.DataTemplates>
+            <DataTemplate DataType="vm:SidebarBack">
+              <Panel Background="Transparent" ToolTip.Tip="Back to the main sidebar" ToolTip.Placement="Right">
+                <c:Icon Classes="navicon" Data="{StaticResource Icon.Back}" Size="20" HorizontalAlignment="Center" />
+              </Panel>
+            </DataTemplate>
+            <!-- A group as one icon: its pages open in a list beside it when the pointer is on it, or on a click. -->
+            <DataTemplate DataType="vm:NavGroup">
+              <Panel Background="Transparent" PointerEntered="ShowGroupList" Tapped="ShowGroupList">
+                <FlyoutBase.AttachedFlyout>
+                  <Flyout Placement="RightEdgeAlignedTop" ShowMode="TransientWithDismissOnPointerMoveAway" HorizontalOffset="6">
+                    <StackPanel MinWidth="210" Spacing="2" Margin="-6">
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" FontWeight="SemiBold" Text="{Binding Name}" Margin="12,6,12,4" />
+                      <ItemsControl ItemsSource="{Binding Entries}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="vm:GroupEntry">
+                            <Button Classes="quiet" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,8" Click="OpenGroupEntry">
+                              <StackPanel Orientation="Horizontal" Spacing="10">
+                                <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="16" />
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Flyout>
+                </FlyoutBase.AttachedFlyout>
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="20" HorizontalAlignment="Center" />
+              </Panel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:SectionLink">
+              <Panel Background="Transparent" ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right">
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="20" HorizontalAlignment="Center" />
+              </Panel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:ToolLink">
+              <Panel Background="Transparent" ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right">
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="20" HorizontalAlignment="Center" />
+              </Panel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:Module">
+              <Panel Background="Transparent" ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right">
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="20" HorizontalAlignment="Center" />
+                <Border Classes="badge" IsVisible="{Binding HasBadge}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-6,-6,0">
+                  <TextBlock Text="{Binding Badge}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+                </Border>
+              </Panel>
+            </DataTemplate>
+          </ListBox.DataTemplates>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- Sidebar -->
+    <Border Width="232" Background="{DynamicResource Nav}" Padding="14,18" IsVisible="{Binding Sidebar.IsFull}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="6,0,6,12" Spacing="2">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="navtoggle" VerticalAlignment="Top" Margin="0,-2,-6,0" Command="{Binding Sidebar.ToggleCommand}"
+                    ToolTip.Tip="{Binding Sidebar.ToggleTip}">
+              <c:Icon Data="{StaticResource Icon.SidebarHide}" Size="18" />
+            </Button>
+            <TextBlock Text="Webignite" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
+          </DockPanel>
+          <TextBlock Text="Quotes, invoices and more" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource NavMuted}" />
+          <Button Classes="navsearch" Margin="0,12,0,0" HorizontalAlignment="Stretch" Command="{Binding Search.ShowCommand}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="Ctrl+K" FontSize="{DynamicResource Text11}" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
+              <c:Icon Classes="navicon" Data="{StaticResource Icon.Search}" Size="16" Foreground="{DynamicResource NavMuted}" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <TextBlock Text="Search" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="6,8,6,0" Spacing="6">
+          <!-- Notifications: what the app said in its corner, kept until dismissed. A list from the bell, not a page. -->
+          <Button Classes="navsearch" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding NotificationsTip}">
+            <Button.Flyout>
+              <Flyout Placement="RightEdgeAlignedBottom" Opened="SideNotificationsOpened" />
+            </Button.Flyout>
+            <DockPanel>
+              <Border DockPanel.Dock="Right" Classes="badge" IsVisible="{Binding HasUnseenNotifications}" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UnseenNotifications}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+              </Border>
+              <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Bell}" Size="16" Foreground="{DynamicResource NavText}" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <TextBlock Text="Notifications" Foreground="{DynamicResource NavText}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Button>
+          <!-- Chat with your partner, in a small window; the count is messages not read yet. -->
+          <Button Classes="navsearch" HorizontalAlignment="Stretch" Command="{Binding OpenChatCommand}" ToolTip.Tip="{Binding ChatPartnerTip}">
+            <DockPanel>
+              <Border DockPanel.Dock="Right" Classes="badge" IsVisible="{Binding HasChatUnread}" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ChatUnread}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+              </Border>
+              <!-- My partner's status: teal available, yellow away, busy, grey offline. -->
+              <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"
+                       Fill="{Binding ChatPartnerShown, Converter={x:Static c:PresenceColours.Brush}}" />
+              <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Chat}" Size="16" Foreground="{DynamicResource NavText}" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <TextBlock Text="Chat" Foreground="{DynamicResource NavText}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Button>
+          <!-- The running timer, from any page. Clicking it opens Time. -->
+          <Button Classes="navsearch" HorizontalAlignment="Stretch" IsVisible="{Binding Timer.IsRunning}" Command="{Binding OpenTimeCommand}"
+                  ToolTip.Tip="Timer running. Click to open Time.">
+            <DockPanel>
+              <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Time}" Size="16" Foreground="{DynamicResource NavText}" Margin="0,0,8,0" VerticalAlignment="Center" />
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Timer.Clock}" Foreground="{DynamicResource NavText}" FontFeatures="+tnum" VerticalAlignment="Center" Margin="8,0,0,0" />
+              <TextBlock Text="{Binding Timer.RunningFor}" Foreground="{DynamicResource NavMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="{DynamicResource Text12}" />
+            </DockPanel>
+          </Button>
+          <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Background="{DynamicResource NavSelected}" IsVisible="{Binding Updates.IsReady}"
+                  Command="{Binding Updates.RestartCommand}"
+                  Content="{Binding Updates.ReadyVersion, StringFormat='Update to {0}: restart'}" />
+          <!-- Background work, e.g. checking mail, so it's clear something is happening. -->
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0" IsVisible="{Binding Work.IsWorking}">
+            <c:Spinner Size="12" Foreground="{DynamicResource NavText}" VerticalAlignment="Center" />
+            <TextBlock FontSize="{DynamicResource Text12}" Foreground="{DynamicResource NavText}" Text="{Binding Work.Text}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock FontSize="{DynamicResource Text11}" Foreground="{DynamicResource NavMuted}" TextWrapping="Wrap"
+                     Text="{Binding Updates.VersionText, StringFormat='{}{0} · Data stays on this PC'}" />
+          <!-- Looks for a new version now rather than waiting for the hourly look -->
+          <Button Classes="link" FontSize="{DynamicResource Text11}" Padding="0" HorizontalAlignment="Left" Foreground="{DynamicResource NavText}"
+                  Content="Check for updates" Command="{Binding Updates.CheckNowCommand}">
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="Updates.CanUpdate" />
+                <Binding Path="!Updates.IsReady" />
+              </MultiBinding>
+            </Button.IsVisible>
+          </Button>
+          <TextBlock FontSize="{DynamicResource Text11}" Foreground="{DynamicResource NavMuted}" TextWrapping="Wrap" Text="{Binding Updates.CheckNote}"
+                     IsVisible="{Binding Updates.CheckNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+
+        <!-- The main list, and the Planner one that takes its place while a Planner page is open -->
+        <Panel>
+          <Panel.DataTemplates>
+            <DataTemplate DataType="vm:NavGroup">
+              <DockPanel Background="Transparent">
+                <DockPanel.ContextMenu>
+                  <ContextMenu IsVisible="{Binding CanFold}">
+                    <MenuItem Header="{Binding FoldText}" Command="{Binding ToggleFoldCommand}" />
+                    <MenuItem Header="Move group up" Command="{Binding MoveUpCommand}" />
+                    <MenuItem Header="Move group down" Command="{Binding MoveDownCommand}" />
+                    <Separator />
+                    <MenuItem Header="Choose what is on the menu…" Command="{Binding EditMenuCommand}" />
+                    <MenuItem Header="Put the side menu's order back" Command="{Binding ResetSidebarCommand}" />
+                  </ContextMenu>
+                </DockPanel.ContextMenu>
+                <Panel DockPanel.Dock="Right" IsVisible="{Binding CanFold}" VerticalAlignment="Center">
+                  <c:Icon Classes="fold" Size="14" Foreground="{DynamicResource NavMuted}" IsVisible="{Binding IsOpen}" Data="{StaticResource Icon.ChevronDown}" />
+                  <c:Icon Classes="fold" Size="14" Foreground="{DynamicResource NavMuted}" IsVisible="{Binding IsFolded}" Data="{StaticResource Icon.ChevronRight}" />
+                </Panel>
+                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text10x5}" FontWeight="SemiBold" LetterSpacing="0.6" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+            <!-- The top of the Planner sidebar: back to the main one -->
+            <DataTemplate DataType="vm:SidebarBack">
+              <StackPanel Orientation="Horizontal" Spacing="10" Background="Transparent" ToolTip.Tip="Back to the main sidebar">
+                <c:Icon Classes="navicon" Data="{StaticResource Icon.Back}" Size="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+            <!-- A heading in the Planner sidebar, with + when something can be added under it -->
+            <DataTemplate DataType="vm:NavHeading">
+              <DockPanel Background="Transparent" IsVisible="{Binding !IsGap}">
+                <Button DockPanel.Dock="Right" Classes="navtoggle" Padding="3" Margin="0,0,-4,0" IsVisible="{Binding HasAdd}"
+                        Command="{Binding AddCommand}" ToolTip.Tip="{Binding AddTip}" VerticalAlignment="Center">
+                  <c:Icon Data="{StaticResource Icon.Plus}" Size="13" Foreground="{DynamicResource NavMuted}" />
+                </Button>
+                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text10x5}" FontWeight="SemiBold" LetterSpacing="0.6" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+            <!-- A section with a sidebar of its own (Planner): the arrow says it opens one -->
+            <DataTemplate DataType="vm:SectionLink">
+              <DockPanel Background="Transparent" ToolTip.Tip="Home, My tasks, projects, Calendar, Week and Time">
+                <DockPanel.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Move up" Command="{Binding MoveUpCommand}" />
+                    <MenuItem Header="Move down" Command="{Binding MoveDownCommand}" />
+                    <Separator />
+                    <MenuItem Header="Take off the menu" Command="{Binding TakeOffMenuCommand}" />
+                    <MenuItem Header="Choose what is on the menu…" Command="{Binding EditMenuCommand}" />
+                    <MenuItem Header="Put the side menu's order back" Command="{Binding ResetSidebarCommand}" />
+                  </ContextMenu>
+                </DockPanel.ContextMenu>
+                <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.ChevronRight}" Size="14" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="18"
+                        Margin="0,0,12,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:ToolLink">
+              <DockPanel Background="Transparent" ToolTip.Tip="Opens in a small window">
+                <DockPanel.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Move up" Command="{Binding MoveUpCommand}" />
+                    <MenuItem Header="Move down" Command="{Binding MoveDownCommand}" />
+                    <Separator />
+                    <MenuItem Header="Take off the menu" Command="{Binding TakeOffMenuCommand}" />
+                    <MenuItem Header="Choose what is on the menu…" Command="{Binding EditMenuCommand}" />
+                    <MenuItem Header="Put the side menu's order back" Command="{Binding ResetSidebarCommand}" />
+                  </ContextMenu>
+                </DockPanel.ContextMenu>
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="18"
+                        Margin="0,0,12,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:SubLink">
+              <DockPanel Background="Transparent">
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="18"
+                        Margin="0,0,12,0" VerticalAlignment="Center" IsVisible="{Binding HasIcon}" />
+                <!-- A project is a small dot, set in a little under the pages, as in Asana's list of projects. -->
+                <Ellipse Classes="projectdot" Width="7" Height="7" Margin="16,0,13,0" VerticalAlignment="Center" IsVisible="{Binding IsDot}" />
+                <!-- A project: its coloured square with a small picture, as in Asana's sidebar -->
+                <Border Width="20" Height="20" CornerRadius="5" Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding HasTile}"
+                        Background="{Binding TileColour, Converter={x:Static c:ProjectColours.Brush}}">
+                  <c:Icon Data="{Binding TileIcon, Converter={x:Static c:ProjectColours.Icon}}" Size="12" Foreground="{DynamicResource OnProject}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+              </DockPanel>
+            </DataTemplate>
+            <DataTemplate DataType="vm:Module">
+              <DockPanel Background="Transparent">
+                <DockPanel.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="Open in new tab (Ctrl+click)"
+                              Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NewTabForCommand}" CommandParameter="{Binding}" />
+                    <Separator />
+                    <MenuItem Header="Move up" Command="{Binding MoveUpCommand}" />
+                    <MenuItem Header="Move down" Command="{Binding MoveDownCommand}" />
+                    <Separator />
+                    <MenuItem Header="Take off the menu" Command="{Binding TakeOffMenuCommand}" />
+                    <MenuItem Header="Choose what is on the menu…" Command="{Binding EditMenuCommand}" />
+                    <MenuItem Header="Put the side menu's order back" Command="{Binding ResetSidebarCommand}" />
+                  </ContextMenu>
+                </DockPanel.ContextMenu>
+                <Border DockPanel.Dock="Right" Classes="badge" IsVisible="{Binding HasBadge}">
+                  <TextBlock Text="{Binding Badge}" FontSize="{DynamicResource Text11}" FontWeight="SemiBold" />
+                </Border>
+                <c:Icon Classes="navicon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="18"
+                        Margin="0,0,12,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </Panel.DataTemplates>
+          <ListBox x:Name="Nav" Classes="nav" ItemsSource="{Binding Sidebar.Items}" SelectedItem="{Binding SelectedNav}" IsVisible="{Binding !Sidebar.IsPlanner}"
+                   ContainerPrepared="PrepareNavItem" ScrollViewer.VerticalScrollBarVisibility="Hidden" />
+          <DockPanel IsVisible="{Binding Sidebar.IsPlanner}">
+            <Button DockPanel.Dock="Top" Classes="navsearch" HorizontalAlignment="Stretch" Margin="0,0,0,8" Command="{Binding Sidebar.BackCommand}"
+                    ToolTip.Tip="Back to the main menu">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <c:Icon Classes="navicon" Data="{StaticResource Icon.Back}" Size="16" VerticalAlignment="Center" />
+                <TextBlock Text="Planner" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          <ListBox x:Name="PlannerNav" Classes="nav" ItemsSource="{Binding Sidebar.PlannerItems}" SelectedItem="{Binding SelectedNav}" ContainerPrepared="PrepareNavItem" ScrollViewer.VerticalScrollBarVisibility="Hidden" />
+          </DockPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    </Panel>
+
       <!-- A bar along the top (Views/MenuBarView), and the dock along the bottom (Views/DockView), each made only
            while it shows (MainWindow.Menu.cs). -->
       <!-- As Word has it: the tabs across the top (Mail, Planner, Accounts, Computer, Tools) with search, chat,

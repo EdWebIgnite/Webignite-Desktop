@@ -85,7 +85,7 @@ public partial class DiaryViewModel : ViewModelBase, IRefreshable, IHoldsWork
     {
         var right = left.AddDays(1);
         var items = Agenda.Build(left, right, services.Store.ListEvents(left, right), services.Store.ListTasks(), services.Documents.List(),
-            [.. services.Projects.Agenda(left, right, services.Me().Id), .. Diary.MoneyDates(left, right, [], services.Store.ListRetainers())]);
+            [.. services.Projects.Agenda(left, right, services.Me().Id), .. Diary.MoneyDates(left, right, services.Store.ListRenewals(), services.Store.ListRetainers())]);
         Zones = AttendeeZones.Of(services);
         Left = new DiaryPageViewModel(Diary.Day(left, items), Today, services, this);
         Right = new DiaryPageViewModel(Diary.Day(right, items), Today, services, this);

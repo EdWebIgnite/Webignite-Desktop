@@ -8,7 +8,7 @@ using Webignite.Services;
 namespace Webignite.Connector;
 
 /// <summary>
-/// Clients, Contacts, Notes, the calendar and time for Claude and ChatGPT. They work as Eddie would in
+/// Clients, Contacts, Notes, the calendar, time and renewals for Claude and ChatGPT. They work as Eddie would in
 /// the app and never delete anything. Site logins and passwords are never reachable from here.
 /// </summary>
 [McpServerToolType]
@@ -29,7 +29,7 @@ public sealed class BusinessTools(AssistantBusiness business)
 
     [McpServerTool(Name = "get_client", Title = "Get a client", ReadOnly = true, OpenWorld = false)]
     [Description("One client in full: details, address, notes and their dated history, people in Contacts, linked notes, "
-        + "and retainers. Site logins are never shown.")]
+        + "renewals and retainers. Site logins are never shown.")]
     public string GetClient([Description(ClientHint)] string client) => Run(() => business.GetClient(client));
 
     [McpServerTool(Name = "add_client", Title = "Add a client", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -209,10 +209,45 @@ public sealed class BusinessTools(AssistantBusiness business)
         McpServer? server = null) =>
         Write(server, $"Logged {duration} for {note}", () => business.LogTime(duration, note, date, client, project));
 
-    // Retainers
+    // Renewals and retainers
 
+    [McpServerTool(Name = "list_renewals", Title = "List renewals", ReadOnly = true, OpenWorld = false)]
+    [Description("Domains, hosting, certificates and anything else renewed on a date, soonest first: client, provider, when, "
+        + "how often, what it costs Eddie and what the client pays (in the app's currency).")]
+    public string ListRenewals([Description("Only this client's.")] string? client = null) => Run(() => business.ListRenewals(client));
 
+    [McpServerTool(Name = "add_renewal", Title = "Add a renewal", ReadOnly = false, Destructive = false, OpenWorld = false)]
+    [Description("Adds something that renews on a date, so Eddie is reminded and the client is invoiced. Check list_renewals first.")]
+    public string AddRenewal(
+        [Description("What it is, e.g. karoocoffee.co.za.")] string name,
+        [Description("When it next renews. " + DateHint)] string renews_on,
+        [Description("domain, hosting, ssl or other. Default domain.")] string? kind = null,
+        [Description("The client it's for.")] string? client = null,
+        [Description("Who it's with, e.g. xneelo.")] string? provider = null,
+        [Description("How many months each renewal covers. Default 12.")] int? period_months = null,
+        [Description("What it costs Eddie, in the app's currency.")] decimal? cost = null,
+        [Description("What the client pays, in the app's currency.")] decimal? price = null,
+        [Description("How many days before to remind Eddie. Default 30.")] int? remind_days_before = null,
+        [Description("Any detail.")] string? notes = null,
+        McpServer? server = null) =>
+        Write(server, $"Added the renewal {name}", () => business.AddRenewal(name, renews_on, kind, client, provider, period_months, cost, price, remind_days_before, notes));
 
+    [McpServerTool(Name = "update_renewal", Title = "Change a renewal", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Changes a renewal. " + Changes)]
+    public string UpdateRenewal(
+        [Description("Its name or id.")] string renewal,
+        [Description("A new name.")] string? name = null,
+        [Description("When it next renews. " + DateHint)] string? renews_on = null,
+        [Description("domain, hosting, ssl or other.")] string? kind = null,
+        [Description("The client it's for, or none.")] string? client = null,
+        [Description("Who it's with.")] string? provider = null,
+        [Description("How many months each renewal covers.")] int? period_months = null,
+        [Description("What it costs Eddie, in the app's currency.")] decimal? cost = null,
+        [Description("What the client pays, in the app's currency.")] decimal? price = null,
+        [Description("How many days before to remind Eddie.")] int? remind_days_before = null,
+        [Description("Notes, in place of the old ones.")] string? notes = null,
+        McpServer? server = null) =>
+        Write(server, $"Changed the renewal {renewal}", () => business.UpdateRenewal(renewal, name, renews_on, kind, client, provider, period_months, cost, price, remind_days_before, notes));
 
     [McpServerTool(Name = "list_retainers", Title = "List retainers", ReadOnly = true, OpenWorld = false)]
     [Description("Monthly retainers: client, what it's for, the monthly amount in the app's currency, the day it's invoiced, and whether it's paused.")]

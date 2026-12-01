@@ -22,13 +22,21 @@ Directory.CreateDirectory(output);
 var data = Directory.CreateTempSubdirectory("webignite-snapshot-").FullName;
 var snapshotKey = RandomNumberGenerator.GetBytes(32);
 var store = new LocalStore(Path.Combine(data, "snapshot.db"), new Vault(snapshotKey));
+// The DNS tool never reaches the network here: what it shows is handed to it below.
+var noDns = new Webignite.Services.DnsClient(
+    (_, _, _) => Task.FromException<byte[]>(new HttpRequestException("Couldn't look that up. Check the internet connection.")),
+    (_, _, _) => Task.FromException<byte[]>(new System.Net.Sockets.SocketException()));
+// Nor does the site crawler: its client answers every address with "no such server".
+var noWeb = new Webignite.Services.SiteCrawler(new HttpClient(new NoWeb()));
 // WebView2 is Windows only, so the web tools get a stand-in browser here, or none at all to see what they say then.
 var browserThere = false;
 StandInBrowser? standInBrowser = null;
+StandInReader? standInReader = null;
 var services = new AppServices(store)
 {
-    TokenStore = new MemoryTokenStore(), VaultKeySource = () => snapshotKey,
+    TokenStore = new MemoryTokenStore(), VaultKeySource = () => snapshotKey, Dns = noDns, Crawler = noWeb,
     NewBrowser = () => browserThere ? standInBrowser = new StandInBrowser() : null,
+    NewPageReader = () => browserThere ? standInReader = new StandInReader() : null,
 };
 services.Settings.Backups = new Webignite.Core.Backups.BackupSettings { Folder = Path.Combine(data, "OneDrive", "Webignite backups") };
 // Client folders as on Eddie's PC (C:\Projects), with a few files in them, for Files and the client pages.
@@ -633,9 +641,39 @@ Dispatcher.UIThread.RunJobs();
 Save("settings-chatgpt");
 window.Height = 860;
 Dispatcher.UIThread.RunJobs();
-// The people in the workspace come from the sync server, which the snapshot doesn't have: they are shown as they would be.
+settingsPage.Open("account");
+// Joining needs nothing but the invite: our own sync server is filled in, shown as a line with Change.
+settingsPage.Account.ShowAccountFormCommand.Execute("join");
+Dispatcher.UIThread.RunJobs();
+Check("Our own sync server is filled in and its box is folded away", settingsPage.Account.SyncServer == SyncAddress.Ours && !settingsPage.Account.ShowSyncServerBox);
+Save("settings-account-join");
+settingsPage.Account.ChangeSyncServerCommand.Execute(null);
+Check("Change opens the sync server's box", settingsPage.Account.ShowSyncServerBox);
+settingsPage.Account.ShowAccountFormCommand.Execute("new");
+settingsPage.Account.SyncServer = "http://sync.webignite.co.za";
+Wait(settingsPage.Account.CreateAccountCommand.ExecuteAsync(null), "Creating an account against a plain-http server");
+Check("The sync server must be https", settingsPage.Account.SyncProblem && settingsPage.Account.SyncMessage.Contains("https://", StringComparison.Ordinal));
+settingsPage.Account.SyncServer = "https://sync.webignite.co.za";
+settingsPage.Account.AccountEmail = "eddie@webignite.co.za";
+settingsPage.Account.NewWorkspaceName = "Webignite";
+Dispatcher.UIThread.RunJobs();
+Save("settings-account");
+settingsPage.Account.ShowAccountFormCommand.Execute("recover");
+Dispatcher.UIThread.RunJobs();
+Check("Forgot your password asks for the recovery key and a new password twice", settingsPage.Account.IsRecoverForm && settingsPage.Account.NeedsNewPassword);
+Save("settings-account-recover");
+settingsPage.Account.ShowAccountFormCommand.Execute("sign-in");
+// Signed in needs a running sync server, which the snapshot doesn't have: the screen is shown as it would be.
 void SetShown(string property, object value) =>
     typeof(SettingsAccountViewModel).GetProperty(property)!.SetValue(settingsPage.Account, value);
+SetShown(nameof(SettingsAccountViewModel.IsSignedIn), true);
+SetShown(nameof(SettingsAccountViewModel.HasWorkspaceKey), true);
+SetShown(nameof(SettingsAccountViewModel.IsWorkspaceOwner), true);
+SetShown(nameof(SettingsAccountViewModel.SignedInAs), "Signed in as eddie@webignite.co.za, in the workspace Webignite.");
+SetShown(nameof(SettingsAccountViewModel.LastSyncedText), $"Last synced {new DateTime(2026, 11, 8, 14, 32, 0):g}.");
+Dispatcher.UIThread.RunJobs();
+Check("Signed in shows Sync now and when it last synced", settingsPage.Account.SyncNowCommand is not null && settingsPage.Account.LastSyncedText.StartsWith("Last synced", StringComparison.Ordinal));
+Save("settings-account-signed-in");
 // Your organisation: who's in the workspace with their names, emails, roles and status; the owner can take a partner out, after a yes.
 settingsPage.Open("organisation");
 SetShown(nameof(SettingsAccountViewModel.OrganisationText), "Webignite: 2 people");
@@ -652,6 +690,27 @@ Check("Taking a partner out asks first", settingsPage.Account.ConfirmingRemove &
 Save("settings-organisation-take-out");
 settingsPage.Account.KeepMemberCommand.Execute(null);
 settingsPage.Account.Members.Clear();
+// A new password, or other PCs signed out.
+settingsPage.Open("account");
+settingsPage.Account.StartChangeAccountPasswordCommand.Execute(null);
+Dispatcher.UIThread.RunJobs();
+Check("Change password asks for the current one and the new one twice", settingsPage.Account.ChangingAccountPassword);
+Save("settings-account-people-and-password");
+settingsPage.Account.CancelChangeAccountPasswordCommand.Execute(null);
+// The invite: one message with the install link, the code and the steps, to copy or send by mail.
+SetShown(nameof(SettingsAccountViewModel.InviteText), "K7QM-2XRT-9WDF-HB4N-PZ6C");
+SetShown(nameof(SettingsAccountViewModel.InviteMessage), Webignite.Core.Accounts.InvitePackage.Message("K7QM-2XRT-9WDF-HB4N-PZ6C",
+    new DateTimeOffset(2026, 11, 17, 12, 0, 0, TimeSpan.Zero), "Eddie", System.Globalization.CultureInfo.GetCultureInfo("en-ZA")));
+window.Height = 1500;
+Dispatcher.UIThread.RunJobs();
+Check("An invite shows the whole message with the install link and the code, to copy or mail",
+    settingsPage.Account.HasInvite && settingsPage.Account.InviteMessage.Contains(Webignite.Core.Accounts.InvitePackage.InstallLink, StringComparison.Ordinal)
+    && settingsPage.Account.CopyInviteCommand is not null && settingsPage.Account.MailInviteCommand is not null);
+Save("settings-account-invite");
+window.Height = 860;
+SetShown(nameof(SettingsAccountViewModel.InviteText), "");
+SetShown(nameof(SettingsAccountViewModel.InviteMessage), "");
+Dispatcher.UIThread.RunJobs();
 SetShown(nameof(SettingsAccountViewModel.IsSignedIn), false);
 // The welcome screen: off while testing, so the app opens straight in; on, it asks to sign in when nobody has.
 Check("While testing, the app opens without asking to sign in", !vm.WelcomePart.ShowingWelcome);
@@ -1145,7 +1204,7 @@ vm.Clients.Detail!.BackCommand.Execute(null);
 
     // Each side has its own header: close either side, or send either into a window of its own.
     Open(Page.Invoices);
-    vm.OpenInNewTab(vm[Page.Retainers]);
+    vm.OpenInNewTab(vm[Page.Renewals]);
     var renewals = vm.Current;
     vm.ShowOnRightCommand.Execute(renewals);
     Dispatcher.UIThread.RunJobs();
@@ -1330,7 +1389,18 @@ retainersPage.Editor!.CancelCommand.Execute(null);
     retainersPage.Refresh();
 }
 
-// Income projection, once retainers exist, in each chart style and with typed-in amounts.
+Webignite.Core.Renewals.Renewal Renewal(string id, string name, Webignite.Core.Renewals.RenewalKind kind, string? client, string provider, DateOnly on, decimal? cost, decimal? price) =>
+    store.SaveRenewal(new Webignite.Core.Renewals.Renewal { Id = id, Name = name, Kind = kind, ClientName = client, Provider = provider, RenewsOn = on, Cost = cost, Price = price });
+var domain = Webignite.Core.Renewals.RenewalKind.Domain;
+Renewal("n1", "karoocoffee.co.za", domain, "Karoo Coffee Roasters", "domains.co.za", today.AddDays(12), 99m, 250m);
+Renewal("n2", "bosveldbuilders.co.za", domain, "Bosveld Builders", "domains.co.za", today.AddDays(-2), 99m, 250m);
+Renewal("n3", "webignite.co.za", domain, null, "xneelo", today.AddDays(140), 99m, null);
+Renewal("n4", "Fynbos Physio hosting", Webignite.Core.Renewals.RenewalKind.Hosting, "Fynbos Physio", "xneelo", today.AddDays(75), null, 1800m);
+Renewal("n5", "fynbosphysio.co.za", domain, "Fynbos Physio", "domains.co.za", today.AddDays(200), 99m, 250m);
+Open(Page.Renewals);
+Save("domains");
+
+// Income projection, once retainers and renewals exist, in each chart style and with typed-in amounts.
 Open(Page.Money);
 var moneyPage = (MoneyViewModel)vm.Current.Page;
 moneyPage.Refresh();
@@ -2479,6 +2549,9 @@ SaveLooks("overview");
 // Not every mail needs a reply: the × waves one off, and Undo brings it back.
 {
     var overview = (OverviewViewModel)vm[Page.Overview].Main.Page;
+    // Every line showing, so a line further down doesn't move up into view and keep the count the same.
+    if (overview.MoreSummaryText.StartsWith("Show ", StringComparison.Ordinal) && overview.MoreSummaryText != "Show fewer")
+        overview.ToggleSummaryCommand.Execute(null);
     var waiting = overview.Summary.Where(l => l.CanWaveOff).ToList();
     if (waiting.Count > 0)
     {
@@ -2491,6 +2564,8 @@ SaveLooks("overview");
         overview.Refresh();
         Check("Undoing it brings it back", overview.Summary.Count(l => l.CanWaveOff) == waiting.Count);
     }
+    if (overview.MoreSummaryText == "Show fewer")
+        overview.ToggleSummaryCommand.Execute(null);
 }
 
 // Tools: each opens in a small window of its own from the ribbon or the menu. The calculator, then its answer on an invoice.
@@ -2542,8 +2617,35 @@ void SaveWindow(Avalonia.Controls.Window shown, string name)
     Console.WriteLine("Saved " + name);
 }
 Check("A new install opens with the dock as its menu", startsWithDock);
+// The side menu, picked in Settings (Look and feel, Menu): the list down the left in place of the tabs and the dock.
+{
+    var placesBefore = services.Settings.Appearance.Places;
+    services.Settings.Appearance = services.Settings.Appearance with { Places = MenuPlaces.Side };
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+    Check("The side menu takes the place of the tabs across the top and the dock",
+        vm.MenuPart.IsSidebarMenu && !vm.MenuPart.HasTopTabs && !vm.MenuPart.IsDockMenu && vm.Sidebar.IsFull && vm.Sidebar.Items.Count > 0);
+    Save("menu-side");
+    Open(Page.Projects);
+    Dispatcher.UIThread.RunJobs();
+    Check("A Planner page brings up Planner's own list in the side menu", vm.Sidebar.IsPlanner && vm.Sidebar.PlannerItems.Count > 0);
+    Save("menu-side-planner");
+    vm.Sidebar.BackCommand.Execute(null);
+    Check("The arrow goes back to the main list and leaves the page on screen", !vm.Sidebar.IsPlanner && vm.Selected.Key == Page.Projects);
+    Open(Page.Overview);
+    vm.Sidebar.ToggleCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("The side menu folds to icons", vm.Sidebar.IsIcons && vm.Sidebar.IconPages.Count > 0);
+    Save("menu-side-icons");
+    vm.Sidebar.ToggleCommand.Execute(null);
+    Check("Then tucks away to a thin strip", vm.Sidebar.IsHidden);
+    vm.Sidebar.ToggleCommand.Execute(null);
+    Check("And comes back with its names", vm.Sidebar.IsFull);
+    services.Settings.Appearance = services.Settings.Appearance with { Places = placesBefore };
+    Dispatcher.UIThread.RunJobs();
+}
 Check("Tools pinned to the menu sit under the Computer and Tools tabs, as on the ribbon, beside Files and Notes",
-    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
+    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
     && vm[Page.Files].Group?.Key == "computer" && vm[Page.Notes].Group?.Key == "computer");
 vm.SelectedNav = vm.Sidebar.Items.OfType<ToolLink>().First(t => t.Kind == ToolKind.Calculator);
 var calculatorWindow = window.ShowTool(ToolKind.Calculator, services);
@@ -2560,6 +2662,87 @@ var qrWindow = window.ShowTool(ToolKind.Qr, services);
 qrWindow.Tools.Qr.QrInput = "kendalcoffee.co.uk/menu";
 SaveWindow(qrWindow, "tools-qr");
 qrWindow.Close();
+var helpersWindow = window.ShowTool(ToolKind.WebHelpers, services);
+var helpers = helpersWindow.Tools;
+Check("Web helpers opens on filler text, three paragraphs starting the usual way",
+    helpers.WebHelpers.IsLorem && helpers.WebHelpers.LoremText.StartsWith("Lorem ipsum dolor sit amet", StringComparison.Ordinal) && helpers.WebHelpers.LoremText.Split("\n\n").Length == 3);
+SaveWindow(helpersWindow, "tools-web-lorem");
+helpers.WebHelpers.ShowHelperCommand.Execute(WebHelper.Placeholder);
+Check("A placeholder picture is drawn at the size asked for",
+    helpers.WebHelpers.PlaceholderLabel == "1200 × 630" && helpers.WebHelpers.PlaceholderPng() is { Length: > 100 } placeholderPng
+    && new Avalonia.Media.Imaging.Bitmap(new MemoryStream(placeholderPng)).PixelSize == new Avalonia.PixelSize(1200, 630));
+SaveWindow(helpersWindow, "tools-web-placeholder");
+helpers.WebHelpers.ShowHelperCommand.Execute(WebHelper.Units);
+Check("px and rem answers as it's typed", helpers.WebHelpers.UnitSum == "24px = 1.5rem");
+SaveWindow(helpersWindow, "tools-web-units");
+helpers.WebHelpers.ShowHelperCommand.Execute(WebHelper.Minify);
+helpers.WebHelpers.MinifyInput = "/* The header */\n.site-header {\n    color: #333;\n    margin: 0 auto;\n}\n\n.site-header a:hover {\n    text-decoration: underline;\n}\n";
+Check("Minify makes a stylesheet smaller", helpers.WebHelpers.MinifyOutput == ".site-header{color:#333;margin:0 auto}.site-header a:hover{text-decoration:underline}");
+SaveWindow(helpersWindow, "tools-web-minify");
+helpers.WebHelpers.ShowHelperCommand.Execute(WebHelper.Json);
+helpers.WebHelpers.JsonInput = "{\"name\":\"Karoo Coffee\",\"open\":true,\"tags\":[\"coffee\",\"bakery\"]}";
+Check("JSON is laid out", helpers.WebHelpers.JsonOutput.StartsWith("{\n  \"name\": \"Karoo Coffee\"", StringComparison.Ordinal) && !helpers.WebHelpers.HasJsonProblem);
+SaveWindow(helpersWindow, "tools-web-json");
+helpers.WebHelpers.JsonInput = "{\"name\": oops}";
+Check("Broken JSON says so and shows nothing to copy", helpers.WebHelpers.HasJsonProblem && !helpers.WebHelpers.HasJsonOutput);
+helpers.WebHelpers.ShowHelperCommand.Execute(WebHelper.Cases);
+helpers.WebHelpers.CaseInput = "Karoo Coffee: Our Menu & Prices";
+Check("A heading becomes a slug", helpers.WebHelpers.Cases.First().Text == "karoo-coffee-our-menu-prices" && helpers.WebHelpers.Cases.Count == 9);
+SaveWindow(helpersWindow, "tools-web-cases");
+helpers.WebHelpers.ShowHelperCommand.Execute(WebHelper.Utm);
+helpers.WebHelpers.UtmAddress = "karoocoffee.co.za/specials";
+Check("A campaign link asks for its source", helpers.WebHelpers.HasUtmProblem && !helpers.WebHelpers.HasUtmLink);
+helpers.WebHelpers.UtmSource = "newsletter";
+helpers.WebHelpers.UtmMedium = "email";
+helpers.WebHelpers.UtmCampaign = "spring-sale";
+Check("A campaign link is built as it's typed",
+    helpers.WebHelpers.UtmLink == "https://karoocoffee.co.za/specials?utm_source=newsletter&utm_medium=email&utm_campaign=spring-sale");
+SaveWindow(helpersWindow, "tools-web-utm");
+helpersWindow.Close();
+var dnsWindow = window.ShowTool(ToolKind.Dns, services);
+var dns = dnsWindow.Tools;
+dns.Dns.LookUpDnsCommand.Execute(null);
+Check("A lookup with nothing typed asks for a domain", dns.Dns.DnsProblem && dns.Dns.DnsNote.StartsWith("Type a domain", StringComparison.Ordinal));
+dns.Dns.DnsName = "karoocoffee.co.za";
+dns.Dns.DnsTypeChoice = Webignite.Core.Web.DnsType.MX;
+Wait(dns.Dns.LookUpDnsCommand.ExecuteAsync(null), "The lookup finished");
+Check("With no internet a lookup says so and the tool carries on", dns.Dns.DnsProblem && dns.Dns.DnsNote.StartsWith("Couldn't look that up", StringComparison.Ordinal) && !dns.Dns.DnsBusy);
+dns.Dns.ShowDnsAnswer("karoocoffee.co.za", new Webignite.Core.Web.DnsAnswer(
+    [new("karoocoffee.co.za", Webignite.Core.Web.DnsType.MX, 7200, "10 mail.karoocoffee.co.za"), new("karoocoffee.co.za", Webignite.Core.Web.DnsType.MX, 7200, "20 mail2.karoocoffee.co.za")], 0, false));
+Check("A lookup lists its records with how long each is kept", dns.Dns.DnsRows.Count == 2 && dns.Dns.DnsRows[0].Kept == "kept 2 hours" && dns.Dns.DnsNote.Length == 0);
+SaveWindow(dnsWindow, "tools-dns-lookup");
+dns.Dns.ShowDnsAnswer("nothere.karoocoffee.co.za", new Webignite.Core.Web.DnsAnswer([], 3, false));
+Check("A name that doesn't exist says so", dns.Dns.DnsProblem && !dns.Dns.HasDnsRows && dns.Dns.DnsNote.Contains("doesn't exist", StringComparison.Ordinal));
+dns.Dns.ShowDnsPartCommand.Execute(DnsPart.Spread);
+dns.Dns.DnsName = "www.karoocoffee.co.za";
+dns.Dns.DnsTypeChoice = Webignite.Core.Web.DnsType.A;
+dns.Dns.ShowSpread(
+[
+    new("ns1.host-h.net", true, ["41.203.18.99"]),
+    new("ns2.dns-h.com", true, ["41.203.18.99"]),
+    new("Cloudflare (1.1.1.1)", false, ["41.203.18.99"]),
+    new("Google (8.8.8.8)", false, ["41.203.18.10"]),
+    new("Quad9 (9.9.9.9)", false, ["41.203.18.99"]),
+    new("OpenDNS", false, ["41.203.18.10"]),
+    new("AdGuard", false, [], "No answer."),
+], 3600);
+Check("The spread check says who is behind and how long it can take",
+    dns.Dns.SpreadVerdict.StartsWith("Still spreading: 2 of 4 resolvers", StringComparison.Ordinal) && dns.Dns.SpreadVerdict.Contains("1 hour", StringComparison.Ordinal)
+    && dns.Dns.SpreadRows.Count(r => r.Behind) == 2 && dns.Dns.SpreadRows.Count(r => r.State == "Up to date") == 2);
+SaveWindow(dnsWindow, "tools-dns-spread");
+dns.Dns.ShowDnsPartCommand.Execute(DnsPart.Mail);
+dns.Dns.MailDomain = "karoocoffee.co.za";
+dns.Dns.ShowMailNow(Webignite.Core.Web.MailRecords.Now(["v=spf1 include:spf.host-h.net ~all"], [], hasMail: true));
+dns.Dns.SpfSenders.First(s => s.Name == "xneelo").IsOn = true;
+dns.Dns.SpfSenders.First(s => s.Name == "Mailchimp").IsOn = true;
+dns.Dns.SpfWebServer = true;
+dns.Dns.DmarcReports = "dmarc@karoocoffee.co.za";
+dns.Dns.DkimSelector = "default";
+Check("The SPF record follows the ticks", dns.Dns.SpfRecord.Value == "v=spf1 mx a include:spf.host-h.net include:servers.mcsv.net ~all");
+Check("The DMARC record starts by watching, with where reports go", dns.Dns.DmarcRecord.Value == "v=DMARC1; p=none; rua=mailto:dmarc@karoocoffee.co.za");
+Check("What the domain has now is shown, with what's missing marked", dns.Dns.MailNow.Count == 2 && dns.Dns.MailNow[1].Problem && dns.Dns.DkimHost == "default._domainkey");
+SaveWindow(dnsWindow, "tools-dns-mail");
+dnsWindow.Close();
 // Page to PDF or picture, first on a PC with no browser to draw with, then with the stand-in.
 var noBrowserWindow = window.ShowTool(ToolKind.PageCapture, services);
 Check("Without a browser the page tool says why and offers nothing to save",
@@ -2811,6 +2994,13 @@ screenTextWindow.Tools.ScreenText.ScreenTextRead = "Kendal Coffee Roasters" + En
 Check("What was read is shown to check and copy from", screenTextWindow.Tools.ScreenText.HasScreenText);
 SaveWindow(screenTextWindow, "tools-screen-text");
 screenTextWindow.Close();
+var rulerWindow = window.ShowTool(ToolKind.Ruler, services);
+rulerWindow.Tools.Ruler.AddMeasurement("480 × 270 px (320 × 180 at 100%)");
+rulerWindow.Tools.Ruler.AddMeasurement("24 × 1080 px");
+Check("The ruler's window lists what was measured, newest first, and names its shortcut",
+    rulerWindow.Tools.Ruler.Measurements[0] == "24 × 1080 px" && rulerWindow.Tools.Ruler.HasMeasurements && rulerWindow.Tools.Ruler.RulerHint.StartsWith("Ctrl+Alt+M", StringComparison.Ordinal));
+SaveWindow(rulerWindow, "tools-ruler");
+rulerWindow.Close();
 var passwordWindow = window.ShowTool(ToolKind.Passwords, services);
 Check("The password generator makes a word password by default, like RedVelvetLantern47$",
     passwordWindow.Tools.Passwords.UseWords && System.Text.RegularExpressions.Regex.IsMatch(passwordWindow.Tools.Passwords.Password, "^([A-Z][a-z]+){3}[0-9]{2}[!@#$%&*?]$"));
@@ -3436,9 +3626,9 @@ Save("invoice-sum");
     Save("menu-edit");
     vm.MenuPart.DoneEditingMenuCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    // Clients and billing is all the Accounts tab has on the menus, so its heading goes with it.
+    // Studio is still on the menus under Accounts, so its heading stays.
     Check("Done goes back to the menu as it is used, and the menus no longer list what was taken off",
-        vm.MenuPart.IsMenuOpen && vm.MenuPart.IsMenuBrowsing && vm.Sidebar.Items.Count == before - 3 && vm.MenuPart.MenuColumns.All(c => c.Title != "Accounts") && !vm.Sidebar.Items.Contains(notes) && !vm.Sidebar.Items.Contains(billingEntry)
+        vm.MenuPart.IsMenuOpen && vm.MenuPart.IsMenuBrowsing && vm.Sidebar.Items.Count == before - 2 && vm.MenuPart.MenuColumns.Any(c => c.Title == "Accounts") && !vm.Sidebar.Items.Contains(notes) && !vm.Sidebar.Items.Contains(billingEntry)
         && !vm.Sidebar.OnMenus().Contains(notes) && !vm.Sidebar.OnMenus().Contains(billingEntry));
     vm.MenuPart.CloseMenuCommand.Execute(null);
     Check("A page taken off is still there to open, by search or a link", vm.Modules.Contains(billingEntry));
@@ -3468,6 +3658,158 @@ Save("invoice-sum");
     vm.Sidebar.ResetCommand.Execute(null);
     services.Settings.Appearance = was;
     Dispatcher.UIThread.RunJobs();
+}
+Open(Page.Crawler);
+{
+    var crawler = (CrawlerViewModel)vm[Page.Crawler].Main.Page;
+    Check("The crawler waits for a website before it can start", !crawler.StartCommand.CanExecute(null));
+    crawler.Address = "karoocoffee.co.za";
+    Wait(crawler.StartCommand.ExecuteAsync(null), "The crawl finished");
+    Check("With no internet the crawl says the site didn't answer, and is ready to go again",
+        crawler.MessageIsProblem && crawler.Message.StartsWith("The site didn't answer", StringComparison.Ordinal) && !crawler.IsCrawling && crawler.StartCommand.CanExecute(null));
+    // For a site built by JavaScript, with no browser to read it with and then with the stand-in.
+    crawler.RunScripts = true;
+    browserThere = false;
+    Wait(crawler.StartCommand.ExecuteAsync(null), "The crawl was tried without a browser");
+    Check("Without a browser a JavaScript crawl says what it needs and doesn't start",
+        crawler.MessageIsProblem && crawler.Message.Contains("WebView2", StringComparison.Ordinal) && !crawler.IsCrawling && crawler.StartCommand.CanExecute(null));
+    browserThere = true;
+    Wait(crawler.StartCommand.ExecuteAsync(null), "The crawl with a browser finished");
+    Check("A JavaScript crawl starts a browser for itself and shuts it down when it ends", standInReader is { Started: true, Disposed: true } && !crawler.IsCrawling);
+    crawler.RunScripts = false;
+    static Webignite.Core.Web.CrawledPage Found(string path, Webignite.Core.Web.PageFacts? facts = null, int status = 200, string? to = null, string? on = "/") => new()
+    {
+        Url = new Uri("https://karoocoffee.co.za" + path), Status = status, Facts = facts,
+        RedirectedTo = to is null ? null : new Uri("https://karoocoffee.co.za" + to), FoundOn = on is null ? null : new Uri("https://karoocoffee.co.za" + on),
+    };
+    var good = new Webignite.Core.Web.PageFacts { Title = "Karoo Coffee Roasters", Description = "Fresh roasts and rusks, baked daily in Graaff-Reinet.", Headings = ["Karoo Coffee"], Images = ["/cup.jpg"] };
+    var pages = new[]
+    {
+        Found("/", good, on: null),
+        Found("/menu", good with { Title = "Menu, prices and opening hours for the Karoo Coffee Roasters café in Graaff-Reinet", Description = "" , ImagesWithoutAlt = ["/a.jpg", "/b.jpg", "/c.jpg"] }),
+        Found("/about", good with { Title = "About us" }),
+        Found("/specials-2024", status: 404, on: "/menu"),
+        Found("/shop", status: 301, to: "/menu"),
+        Found("/contact", good with { Title = "Karoo Coffee Roasters", Headings = [] }),
+        Found("/thanks", good with { Title = "Thank you", NoIndex = true }),
+    };
+    var gone = new Webignite.Core.Web.CheckedLink(new Uri("https://karoocoffee.co.za/specials-2024"), 404, null);
+    var dead = new Webignite.Core.Web.CheckedLink(new Uri("https://oldsupplier.example/"), 0, "there is no such server");
+    var same = Webignite.Core.Web.SiteCrawl.SameTitles(pages);
+    var rows = pages.Select(p =>
+    {
+        IReadOnlyList<Webignite.Core.Web.CheckedLink> broken = p.Url.AbsolutePath == "/menu" ? [gone, dead] : [];
+        var problems = Webignite.Core.Web.SiteCrawl.Problems(p, broken).ToList();
+        if (same.Contains(p.Url))
+            problems.Add("Another page has the same title.");
+        return new Webignite.Core.Web.CrawlRow(p, problems, broken);
+    }).ToList();
+    crawler.ShowResult(new Webignite.Services.CrawlResult(rows, false, false));
+    Check("The crawl opens on the pages with something to fix, and counts them",
+        crawler.ShowsToFix && crawler.Rows.Count == 6 && crawler.Summary == "7 pages, 6 with something to fix, 2 broken links.");
+    Save("crawler");
+    crawler.ShowOnlyCommand.Execute(CrawlFilter.BrokenLinks);
+    Check("Broken links shows only the page that has them", crawler.Rows.Count == 1 && crawler.Rows[0].Path == "/menu");
+    crawler.ShowOnlyCommand.Execute(CrawlFilter.All);
+    Check("Every page shows them all, the good one included", crawler.Rows.Count == 7 && crawler.Rows[2].IsFine);
+    Check("The spreadsheet has a line for each page under its headings", crawler.Csv.Split("\r\n").Length == 10 && crawler.CsvName.StartsWith("karoocoffee.co.za crawl ", StringComparison.Ordinal));
+    crawler.ShowOnlyCommand.Execute(CrawlFilter.ToFix);
+}
+Open(Page.SiteCheck);
+services.Settings.SpeedHistory = new Dictionary<string, IReadOnlyList<Webignite.Core.Web.SpeedRun>>
+{
+    ["karoocoffee.co.za"] = [new(DateOnly.FromDateTime(DateTime.Today.AddDays(-29)), 38, "7.9 s")],
+};
+vm.SiteCheck.Show("karoocoffee.co.za", Webignite.Core.Web.DomainReport.Build(new Webignite.Core.Web.DomainLookup
+{
+    Domain = "karoocoffee.co.za",
+    Today = DateOnly.FromDateTime(DateTime.Today),
+    Addresses = ["41.203.18.10"],
+    NameServers = ["ns1.host-h.net", "ns2.dns-h.com"],
+    MailServers = ["10 karoocoffee-co-za.mail.host-h.net"],
+    Txt = ["v=spf1 include:spf.host-h.net ~all"],
+    CertificateExpires = DateTimeOffset.Now.AddDays(9),
+    CertificateIssuer = "Let's Encrypt",
+    Dkim = new Dictionary<string, IReadOnlyList<string>> { ["default"] = ["v=DKIM1; k=rsa; p=MIIBIjANBg"], ["google"] = [] },
+    RdapJson = $$"""{"events":[{"eventAction":"expiration","eventDate":"{{DateTime.Today.AddDays(200):yyyy-MM-dd}}T00:00:00Z"}],"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["fn",{},"text","xneelo (Pty) Ltd"]]]}]}""",
+}), "https://karoocoffee.co.za/", Webignite.Core.Web.SpeedReport.Parse("""
+    {"lighthouseResult":{"categories":{"performance":{"score":0.47}},"audits":{
+      "largest-contentful-paint":{"displayValue":"5.8 s","numericValue":5800},
+      "first-contentful-paint":{"displayValue":"1.6 s","numericValue":1600},
+      "total-blocking-time":{"displayValue":"280 ms","numericValue":280},
+      "cumulative-layout-shift":{"displayValue":"0.04","numericValue":0.04},
+      "speed-index":{"displayValue":"3.9 s","numericValue":3900},
+      "modern-image-formats":{"title":"Serve images in modern formats","details":{"type":"opportunity","overallSavingsMs":2400}},
+      "offscreen-images":{"title":"Defer offscreen images","details":{"type":"opportunity","overallSavingsMs":1100}},
+      "render-blocking-resources":{"title":"Eliminate render-blocking resources","details":{"type":"opportunity","overallSavingsMs":620}}}}}
+    """));
+Save("site-check");
+// Watched sites, with made-up visits.
+{
+    var now = DateTimeOffset.Now;
+    var day = DateOnly.FromDateTime(DateTime.Today);
+    var watch = services.Settings.Uptime with { Extra = ["webignite.co.za", "fynbosphysio.co.za", "karoocoffee.co.za"] };
+    var sites = new Dictionary<string, Webignite.Core.Web.WatchedSite>();
+    void Visit(string domain, params Webignite.Core.Web.UptimePing[] pings)
+    {
+        Webignite.Core.Web.WatchedSite? site = new() { Domain = domain, Days = [new(day.AddDays(-3), 96, 96), new(day.AddDays(-2), 96, 95), new(day.AddDays(-1), 96, 96)] };
+        foreach (var ping in pings)
+            site = Webignite.Core.Web.Uptime.Record(site, domain, ping, day).Site;
+        sites[domain] = site!;
+    }
+    Visit("bosveldbuilders.co.za", new Webignite.Core.Web.UptimePing(now, true, 200, 380, now.AddDays(71)));
+    Visit("webignite.co.za", new Webignite.Core.Web.UptimePing(now, true, 200, 290, now.AddDays(44)));
+    Visit("fynbosphysio.co.za", new Webignite.Core.Web.UptimePing(now.AddMinutes(-30), false, 503, 900, now.AddDays(40), "The site answered with a server error (503)."),
+        new(now.AddMinutes(-15), false, null, 20000, null, "The site took longer than 20 seconds to answer."));
+    Visit("karoocoffee.co.za", new Webignite.Core.Web.UptimePing(now, true, 200, 6100, now.AddDays(9)));
+    services.Settings.Uptime = watch with { Sites = sites };
+    vm.SiteCheck.RefreshWatched();
+    window.Height = 1500;
+    Save("site-watch");
+    window.Height = 860;
+}
+
+// Is a domain free? What the page shows for a name tried with the usual endings.
+{
+    Open(Page.SiteCheck);
+    vm.SiteCheck.WantedName = "Karoo Coffee";
+    foreach (var check in new Webignite.Core.Web.DomainCheck[]
+    {
+        new("karoocoffee.co.za", Webignite.Core.Web.DomainState.Taken, "Somebody has it: it has name servers. Its registry doesn't publish who or until when."),
+        new("karoocoffee.com", Webignite.Core.Web.DomainState.Taken, "Registered through GoDaddy.com, LLC until 14 March 2027 (122 days left)."),
+        new("karoocoffee.africa", Webignite.Core.Web.DomainState.Free, "The registry has no such name, so it can be registered."),
+        new("karoocoffee.org.za", Webignite.Core.Web.DomainState.LooksFree, "DNS has never heard of it, so it is almost certainly free. The registrar confirms when you order."),
+    })
+        vm.SiteCheck.FreeResults.Add(check);
+    vm.SiteCheck.FreeMessage = "2 of these are free.";
+    vm.SiteCheck.Refreshed();
+    Dispatcher.UIThread.RunJobs();
+    Check("A name is tried with .co.za first, then .com and the rest",
+        Webignite.Core.Web.DomainAvailability.Names("Karoo Coffee").Take(2).SequenceEqual(["karoocoffee.co.za", "karoocoffee.com"]) && vm.SiteCheck.HasFreeResults);
+    Save("site-domain-free");
+    vm.SiteCheck.FreeResults.Clear();
+    vm.SiteCheck.WantedName = vm.SiteCheck.FreeMessage = "";
+    vm.SiteCheck.Refreshed();
+}
+
+// The speed test out of Google's shared allowance: the reason, and where to put a free key of your own.
+{
+    Open(Page.SiteCheck);
+    vm.SiteCheck.SpeedTitle = "https://www.webignite.co.za/";
+    vm.SiteCheck.SpeedMessage = "Google only allows a few tests without a key, shared between everyone, and they are used up. Add a free key of your own below and it will work every time.";
+    vm.SiteCheck.SpeedMessageProblem = true;
+    vm.SiteCheck.AsksForSpeedKey = true;
+    Dispatcher.UIThread.RunJobs();
+    Check("Out of Google's allowance, the speed test asks for a key and offers where to get one",
+        vm.SiteCheck.AsksForSpeedKey && !vm.SiteCheck.HasSpeedKey && vm.SiteCheck.SpeedKeyLink == "Use my own Google key");
+    Save("site-speed-key");
+    vm.SiteCheck.SpeedKeyTyped = " AIzaExample ";
+    vm.SiteCheck.AsksForSpeedKey = false;
+    services.Settings.SpeedKey = vm.SiteCheck.SpeedKeyTyped;
+    Check("A saved key is kept trimmed", services.Settings.SpeedKey == "AIzaExample");
+    services.Settings.SpeedKey = "";
+    vm.SiteCheck.SpeedTitle = vm.SiteCheck.SpeedMessage = "";
+    vm.SiteCheck.SpeedMessageProblem = false;
 }
 
 // Mark-up: a made-up client home page with notes on it
@@ -3643,6 +3985,29 @@ Save("invoice-sum");
     dropStop.Show();
     dropStop.Canvas.Stop();
     Check("Esc stops the colour picker without a colour", dropStop.Picked.IsCompletedSuccessfully && dropStop.Picked.Result is null);
+
+    // The ruler over the same frozen screen: pointing measures the stretch under the pointer, dragging a box.
+    var ruler = new RulerWindow(frozen, screenArea, 1);
+    ruler.Show();
+    ruler.Canvas.Hover(new Point(370, 668));
+    Dispatcher.UIThread.RunJobs();
+    Check("Pointing measures across and down from the pointer", ruler.Canvas.Now is { Width: > 0, Height: > 0 });
+    using (var rulerFrame = ruler.CaptureRenderedFrame())
+    using (var rulerFile = File.Create(Path.Combine(output, "ruler-pointing.png")))
+        rulerFrame?.Save(rulerFile, new PngBitmapEncoderOptions());
+    ruler.Canvas.Press(new Point(100, 100));
+    ruler.Canvas.Hover(new Point(300, 220));
+    Dispatcher.UIThread.RunJobs();
+    Check("Dragging measures the box dragged", ruler.Canvas.Now == new Webignite.Core.Tools.Measured(201, 121));
+    using (var rulerFrame = ruler.CaptureRenderedFrame())
+    using (var rulerFile = File.Create(Path.Combine(output, "ruler-box.png")))
+        rulerFrame?.Save(rulerFile, new PngBitmapEncoderOptions());
+    ruler.Canvas.Release(new Point(300, 220));
+    Check("Letting go keeps the size", ruler.Kept.IsCompletedSuccessfully && ruler.Kept.Result == new Webignite.Core.Tools.Measured(201, 121));
+    var rulerStop = new RulerWindow(frozen, screenArea, 1);
+    rulerStop.Show();
+    rulerStop.Canvas.Stop();
+    Check("Esc stops the ruler without a size", rulerStop.Kept.IsCompletedSuccessfully && rulerStop.Kept.Result is null);
 
     var grabbed = ScreenGrabWindow.Crop(frozen, picker.Picked.Result!.Value);
     frozen.Dispose();
@@ -4403,8 +4768,10 @@ SaveLooks("projects");
 
         // The Calendar tab, as Asana's: a month of weeks with each task on its due date.
         projectsPage.CalendarViewCommand.Execute(null);
+        // Forward or back to the task's month: early in a month its due date can be in the one before.
         while (projectsPage.TimelinePart.CalendarMonth.Month != fiveDue.Month || projectsPage.TimelinePart.CalendarMonth.Year != fiveDue.Year)
-            projectsPage.TimelinePart.NextMonthCommand.Execute(null);
+            (new DateOnly(fiveDue.Year, fiveDue.Month, 1) > new DateOnly(projectsPage.TimelinePart.CalendarMonth.Year, projectsPage.TimelinePart.CalendarMonth.Month, 1)
+                ? projectsPage.TimelinePart.NextMonthCommand : projectsPage.TimelinePart.PreviousMonthCommand).Execute(null);
         Dispatcher.UIThread.RunJobs();
         Check("The Calendar tab shows six weeks with tasks on their due dates", projectsPage.IsCalendar && projectsPage.TimelinePart.CalendarCells.Count == 42
             && projectsPage.TimelinePart.CalendarCells.Any(c => c.Tasks.Any(t => t.Title == "Point the domain at the new site")));
@@ -4623,6 +4990,155 @@ SaveLooks("projects");
             into?.Run?.Invoke().GetAwaiter().GetResult();
             Check("A mail is added to a project as a task, with the mail linked", into is not null
                 && services.Projects.AllTasks(site.Id).Any(t => t.Mail?.Uid == projectMail.Summary.Uid && t.AssignedTo == team.Me.Id));
+        }
+
+        // Studio: every client a dot on a dark map, with its projects, websites and renewals circling.
+        {
+            Open(Page.Studio);
+            var studio = (StudioViewModel)vm.Current.Page;
+            Dispatcher.UIThread.RunJobs();
+            var map = window.GetVisualDescendants().OfType<Webignite.Desktop.Views.StudioView>().First().Canvas;
+            map.Settle();
+            Check("Studio has a dot for every client, and what is done for them around it",
+                studio.Stars.Count(p => p.Star.ParentId is null) >= services.Clients.List().Count && studio.Stars.Any(p => p.Star.Kind == Webignite.Core.Studio.StarKind.Project));
+            Save("studio-map");
+            var biggest = studio.Stars.Where(p => p.Star.ParentId is null).OrderByDescending(p => studio.Stars.Count(q => q.Star.ParentId == p.Star.Id)).First();
+            studio.SelectedId = biggest.Star.Id;
+            Dispatcher.UIThread.RunJobs();
+            map.Settle();
+            Check("Picking a client flies in to it and lists what circles it", studio.HasPicked && studio.PickedAround.Count > 0);
+            Save("studio-map-client");
+            studio.Demo = true;
+            Dispatcher.UIThread.RunJobs();
+            map.Settle();
+            Check("The demo studio is a full made-up one, with no real client on it",
+                studio.Stars.Count(p => p.Star.ParentId is null) == 27 && !studio.Stars.Any(p => services.Clients.List().Any(c => c.Name == p.Star.Name)));
+            Save("studio-map-demo");
+            studio.SelectedId = studio.Stars.First(p => p.Star.Name == "Modic Digital").Star.Id;
+            Dispatcher.UIThread.RunJobs();
+            map.Settle();
+            Save("studio-map-demo-client");
+            studio.ShowLinesCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            window.GetVisualDescendants().OfType<Webignite.Desktop.Views.StudioView>().First().LinesCanvas?.Settle();
+            Save("studio-lines-demo");
+            // Wall: a card for every client; the first turned over to show its back.
+            studio.ShowWallCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var wallPanel = window.GetVisualDescendants().OfType<Webignite.Desktop.Views.StudioView>().First().WallPanel;
+            wallPanel?.Settle();
+            wallPanel?.Turn(0, toBack: true);
+            Dispatcher.UIThread.RunJobs();
+            Check("The wall has a card for every client in the demo studio", studio.Wall.Count == 27 && wallPanel is { IsEffectivelyVisible: true }
+                && wallPanel.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Text == "G3" && t.IsEffectivelyVisible));
+            Save("studio-wall-demo");
+            // A planet dragged somewhere stays there, and Reset layout puts it back.
+            {
+                studio.ShowMapCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                var modic = studio.Stars.First(p => p.Star.Name == "Modic Digital");
+                map.Drag(modic.Star.Id, -0.7, -0.55);
+                Dispatcher.UIThread.RunJobs();
+                map.Settle();
+                var there = studio.Stars.First(p => p.Star.Name == "Modic Digital");
+                Check("A planet dragged to a place stays there, and a link offers to reset the layout",
+                    Math.Abs(there.X + 0.7) < 0.001 && Math.Abs(there.Y + 0.55) < 0.001 && studio.HasMoved
+                    && window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().Any(b => b.Content as string == "Reset layout" && b.IsEffectivelyVisible));
+                Save("studio-map-dragged");
+                studio.ResetLayoutCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                Check("Reset layout puts it back", studio.Stars.First(p => p.Star.Name == "Modic Digital") == modic && !studio.HasMoved);
+            }
+            // The same with a real pointer: press on a planet, drag, let go. It stays where it was dropped, and one
+            // click on a client does not fly in; a double click does.
+            {
+                studio.SelectedId = null;
+                Dispatcher.UIThread.RunJobs();
+                map.Settle();
+                Dispatcher.UIThread.RunJobs();
+                var g3 = studio.Stars.First(p => p.Star.Name == "G3");
+                Point OnWindow(string id) => map.TranslatePoint(map.PlaceOnScreen(id)!.Value, window)!.Value;
+                var from = OnWindow(g3.Star.Id);
+                var to = new Point(from.X + 140, from.Y - 90);
+                window.MouseDown(from, Avalonia.Input.MouseButton.Left);
+                for (var step = 1; step <= 6; step++)
+                    window.MouseMove(new Point(from.X + (to.X - from.X) * step / 6, from.Y + (to.Y - from.Y) * step / 6), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+                window.MouseUp(to, Avalonia.Input.MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                map.Settle();
+                Dispatcher.UIThread.RunJobs();
+                var dropped = studio.Stars.First(p => p.Star.Name == "G3");
+                var now = OnWindow(g3.Star.Id);
+                // Up by 90 pixels exactly, and well to the right. (How far right in pixels depends on the page's width,
+                // which in this narrow window grows when the Reset layout link appears.)
+                Check("A planet dragged with the pointer stays where it is dropped",
+                    studio.HasMoved && dropped.X > g3.X + 0.15 && dropped.Y < g3.Y - 0.15 && Math.Abs(now.Y - to.Y) < 4);
+                Check("Dragging a planet does not pick it", studio.SelectedId is null);
+                // One click: nothing. Two: flies in.
+                window.MouseDown(now, Avalonia.Input.MouseButton.Left);
+                window.MouseUp(now, Avalonia.Input.MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                var afterOne = studio.SelectedId;
+                window.MouseDown(now, Avalonia.Input.MouseButton.Left);
+                window.MouseUp(now, Avalonia.Input.MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                Check("One click on a client does nothing, and a double click flies in to it", afterOne is null && studio.SelectedId == g3.Star.Id);
+                map.Settle();
+                Save("studio-map-flown-in");
+                studio.SelectedId = null;
+                studio.ResetLayoutCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+            }
+            // Present: a copy filling the screen. Esc lets go of a picked client first, then closes it; so does Close.
+            {
+                studio.ShowMapCommand.Execute(null);
+                var presenting = Webignite.Desktop.Views.StudioView.PresentingWindow(services, studio);
+                var presentingClosed = false;
+                presenting.Closed += (_, _) => presentingClosed = true;
+                presenting.WindowState = Avalonia.Controls.WindowState.Normal;
+                presenting.Width = 1280;
+                presenting.Height = 760;
+                presenting.Show();
+                Dispatcher.UIThread.RunJobs();
+                var shownPage = (StudioViewModel)((Webignite.Desktop.Views.StudioView)presenting.Content!).DataContext!;
+                ((Webignite.Desktop.Views.StudioView)presenting.Content!).Canvas.Settle();
+                Check("Presenting shows the same picture, with the demo studio kept", shownPage.Presenting && shownPage.Demo && shownPage.IsMap);
+                SaveWindow(presenting, "studio-present");
+                void Esc() => presenting.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Escape });
+                shownPage.SelectedId = shownPage.Stars[0].Star.Id;
+                Esc();
+                Dispatcher.UIThread.RunJobs();
+                Check("While presenting, Esc with a client picked lets go of it and stays open", shownPage.SelectedId is null && !presentingClosed);
+                Esc();
+                Dispatcher.UIThread.RunJobs();
+                Check("While presenting, Esc with nothing picked closes the window", presentingClosed);
+                var again = Webignite.Desktop.Views.StudioView.PresentingWindow(services, studio);
+                var againClosed = false;
+                again.Closed += (_, _) => againClosed = true;
+                again.WindowState = Avalonia.Controls.WindowState.Normal;
+                again.Show();
+                Dispatcher.UIThread.RunJobs();
+                var closeButton = again.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.Name == "ClosePresenting");
+                closeButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                Check("While presenting, the Close button closes the window", closeButton.IsEffectivelyVisible || againClosed ? againClosed : false);
+            }
+            studio.ShowMapCommand.Execute(null);
+            studio.Demo = false;
+            studio.SelectedId = null;
+            Dispatcher.UIThread.RunJobs();
+            // Lines: each running project as a line, a stop for each heading, a marker where the work has got to.
+            studio.ShowLinesCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var studioView = window.GetVisualDescendants().OfType<Webignite.Desktop.Views.StudioView>().First();
+            studioView.LinesCanvas?.Settle();
+            Check("Lines draws each running project with its headings as stops",
+                studio.Lines.Count >= 1 && studio.Lines.Any(l => l.Stops.Count >= 4 && l.Stops[^1].Name == "Done")
+                && studioView.LinesCanvas is { IsEffectivelyVisible: true });
+            Save("studio-lines");
+            studio.ShowMapCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Check("Back on the map, the lines are let go", studioView.LinesCanvas is null);
         }
 
         // A repeating task ticked off comes back; a project kept as a template starts another.
@@ -5328,11 +5844,11 @@ SaveLooks("planner-home");
         // Any card in the app can be coloured the same way, by a right-click on its heading.
         {
             Webignite.Desktop.Controls.TileColours.Watch();
-            Open(Page.Reports);
+            Open(Page.SiteCheck);
             Dispatcher.UIThread.RunJobs();
             Avalonia.Controls.Border Card(string heading) => window.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
                 .First(b => b.Classes.Contains("card") && b.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Classes.Contains("h2") && t.Text == heading));
-            var free = Card("Month by month");
+            var free = Card("Is a domain free?");
             var before = free.Background;
             Avalonia.Controls.ResourceNodeExtensions.TryFindResource(window, "Surface", window.ActualThemeVariant, out var surfaceBrushNow);
             var surfaceNow = ((Avalonia.Media.ISolidColorBrush)surfaceBrushNow!).Color;
@@ -5351,9 +5867,9 @@ SaveLooks("planner-home");
             // Left and come back to: the page is built again and the card is painted as it comes on screen.
             var name = Webignite.Desktop.Controls.TileColours.Key(free);
             Open(Page.Overview);
-            Open(Page.Reports);
+            Open(Page.SiteCheck);
             Dispatcher.UIThread.RunJobs();
-            var again = Card("Month by month");
+            var again = Card("Is a domain free?");
             Check("The card is known by the same name each time its page is opened, and is painted again",
                 Webignite.Desktop.Controls.TileColours.Key(again) == name && again.Background is Avalonia.Media.LinearGradientBrush
                 && window.GetVisualDescendants().OfType<Avalonia.Controls.Border>().Count(b => b.Classes.Contains("card") && b.Background is Avalonia.Media.LinearGradientBrush) == 1);
@@ -7082,6 +7598,23 @@ sealed class StandInSpelling : Webignite.Core.Writing.ISpelling
     public void Ignore(string word) => Add(word);
 }
 
+/// <summary>A page reader with no browser behind it: it notes that it was started and shut down.</summary>
+sealed class StandInReader : Webignite.Desktop.Web.IPageReader
+{
+    public bool Started { get; private set; }
+    public bool Disposed { get; private set; }
+
+    public Task StartAsync()
+    {
+        Started = true;
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> ReadAsync(Uri address, CancellationToken cancel) => Task.FromResult<string?>(null);
+
+    public void Dispose() => Disposed = true;
+}
+
 /// <summary>A browser that opens nothing: it says a page opened, hands back a small picture, and notes what it was asked.</summary>
 sealed class StandInBrowser : Webignite.Desktop.Web.IWebEngine
 {
@@ -7172,4 +7705,11 @@ sealed class StandInVideo(SkiaSharp.SKBitmap picture) : IVideoTools
         Trimmed = (start, end);
         File.Copy(path, output, overwrite: true);
     }
+}
+
+/// <summary>A web with nothing on it: every request fails as it would with no internet.</summary>
+sealed class NoWeb : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromException<HttpResponseMessage>(new HttpRequestException(HttpRequestError.NameResolutionError));
 }

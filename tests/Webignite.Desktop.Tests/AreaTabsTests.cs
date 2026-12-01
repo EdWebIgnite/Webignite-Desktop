@@ -199,9 +199,9 @@ public sealed class AreaTabsTests
             var column = columns.Single(c => c.Title == ToolCatalogue.AreaTitle(area));
             var ribbon = main.DrawerPart.For(area).Where(i => i.Title != "Templates").Select(i => i.Title).ToList();
             var listed = column.Entries.Where(e => !e.IsLink).Select(e => e.Title).ToList();
-            // Accounts has one entry on the menus (Clients and billing); its ribbon shows that entry's five tabs.
+            // Accounts has one entry on the menus (Clients and billing); its ribbon shows that entry's five tabs, then Studio.
             if (area == AppArea.Business)
-                Assert.Equal(["Clients and billing"], listed);
+                Assert.Equal(["Clients and billing", "Studio"], listed);
             else if (area == AppArea.Planner)
             {
                 // Time is tucked away: under More, but off the ribbon.

@@ -28,6 +28,11 @@ public sealed record ScreenshotSettings
 
 
 
+    public const string DefaultRulerShortcut = "Ctrl+Alt+M";
+
+    /// <summary>The keys that measure anything on the screen. Empty turns it off.</summary>
+    public string RulerShortcut { get; init; } = DefaultRulerShortcut;
+
     public const string DefaultSnippetShortcut = "Ctrl+Alt+T";
 
     /// <summary>The keys that open the text snippets from any program, to paste one where you were typing. Empty turns it off.</summary>
@@ -40,7 +45,7 @@ public sealed record ScreenshotSettings
 }
 
 /// <summary>The shortcuts that work from any program, so one can't be given keys another already has.</summary>
-public enum GlobalShortcut { Screenshot, Recording, QuickNote, ColourPicker, Snippets, ScreenText }
+public enum GlobalShortcut { Screenshot, Recording, QuickNote, ColourPicker, Ruler, Snippets, ScreenText }
 
 /// <summary>
 /// Everything that differs between one global shortcut and the next, in one row: what Windows knows it by, what it
@@ -74,6 +79,9 @@ public static class GlobalShortcuts
         new(GlobalShortcut.ColourPicker, 0x574A, "colour picker", "the colour picker", "Colour picker shortcut not set", "screenshots", "Screenshots and screen tools",
             ScreenshotSettings.DefaultColourShortcut, "Press {0} in any program, then click a colour to copy its code.",
             "The colour picker shortcut is off. Pick colours from the Colours tool."),
+        new(GlobalShortcut.Ruler, 0x574C, "screen ruler", "the screen ruler", "Screen ruler shortcut not set", "screenshots", "Screenshots and screen tools",
+            ScreenshotSettings.DefaultRulerShortcut, "Press {0} in any program, then point at something or drag a box to measure it.",
+            "The screen ruler shortcut is off. Measure from the Screen ruler tool."),
         new(GlobalShortcut.Snippets, 0x574D, "text snippets", "text snippets", "Text snippets shortcut not set", "screenshots", "Screenshots and screen tools",
             ScreenshotSettings.DefaultSnippetShortcut, "Press {0} in any program, pick a snippet, and it is pasted where you were typing.",
             "The text snippets shortcut is off. Open them from the Computer tab."),
@@ -95,6 +103,7 @@ public static class GlobalShortcuts
         GlobalShortcut.Recording => shots.RecordShortcut,
         GlobalShortcut.QuickNote => quickNote,
         GlobalShortcut.ColourPicker => shots.ColourShortcut,
+        GlobalShortcut.Ruler => shots.RulerShortcut,
         GlobalShortcut.Snippets => shots.SnippetShortcut,
         GlobalShortcut.ScreenText => shots.TextShortcut,
         _ => throw new ArgumentOutOfRangeException(nameof(shortcut), shortcut, null),
@@ -106,6 +115,7 @@ public static class GlobalShortcuts
         GlobalShortcut.Screenshot => shots with { Shortcut = keys },
         GlobalShortcut.Recording => shots with { RecordShortcut = keys },
         GlobalShortcut.ColourPicker => shots with { ColourShortcut = keys },
+        GlobalShortcut.Ruler => shots with { RulerShortcut = keys },
         GlobalShortcut.Snippets => shots with { SnippetShortcut = keys },
         GlobalShortcut.ScreenText => shots with { TextShortcut = keys },
         _ => throw new ArgumentOutOfRangeException(nameof(shortcut), shortcut, null),

@@ -12,12 +12,14 @@ public enum Page
     Clients, Contacts, Files, Retainers, Renewals,
     Quotes, Invoices, Money, Reports,
     Home, Projects, Notes, Calendar, Planner, Time, MyPages,
-    Markup, Pdf,
+    SiteCheck, Crawler, Markup, Pdf,
     Business, Computer, Tools,
     Billing,
     Settings,
     Inbox,
     Diary,
+    Studio,
+    Domains,
     Trips,
     Family,
     Lists,
@@ -68,6 +70,7 @@ public sealed class Navigator
     internal Action<string?, string?>? OpenPersonAction { get; set; }
     internal Action<string>? OpenProjectTaskAction { get; set; }
     internal Action<DateOnly>? OpenDiaryAction { get; set; }
+    internal Action<string>? SiteCheckAction { get; set; }
     internal Action<string>? OpenProjectAction { get; set; }
     internal Action<string>? OpenProjectMessagesAction { get; set; }
     internal Action? MyTasksAction { get; set; }
@@ -187,6 +190,7 @@ public sealed class Navigator
     public void Person(string id) => OpenPersonAction?.Invoke(id, null);
 
     /// <summary>Opens Site check on a domain or web address and looks the domain over.</summary>
+    public void SiteCheck(string address) => SiteCheckAction?.Invoke(address);
 
     /// <summary>Opens the diary at a day.</summary>
     public void Diary(DateOnly day) => OpenDiaryAction?.Invoke(day);
@@ -373,6 +377,7 @@ public sealed class Navigator
         SummaryTarget.Renewals => Page.Renewals,
         SummaryTarget.Money => Page.Money,
         SummaryTarget.Clients => Page.Clients,
+        SummaryTarget.SiteCheck => Page.SiteCheck,
         _ => Page.Settings,
     };
 }

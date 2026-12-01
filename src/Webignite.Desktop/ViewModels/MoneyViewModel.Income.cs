@@ -105,7 +105,7 @@ public partial class MoneyViewModel
             var first = Projection.FirstMonth(Today);
             incomeData = (services.Documents.List(DocumentKind.Invoice),
                 services.Store.ListEntries(first, first.AddMonths(Projection.MonthCount).AddDays(-1)),
-                services.Store.ListRetainers(), [], services.Store.DraftsMade().Keys.ToHashSet());
+                services.Store.ListRetainers(), services.Store.ListRenewals(), services.Store.DraftsMade().Keys.ToHashSet());
         }
         var (documents, entries, retainers, renewals, drafted) = incomeData.Value;
 

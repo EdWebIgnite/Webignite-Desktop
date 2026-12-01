@@ -13,8 +13,8 @@ namespace Webignite.Desktop.ViewModels;
 public sealed partial class MainWelcomePart(AppServices services, MainViewModel main) : ViewModelBase
 {
     /// <summary>
-    /// Whether the welcome screen is used at all. Off in Webignite, which has no sync server to sign in to; the
-    /// screenshot tool switches it on to draw it.
+    /// Whether the welcome screen is used at all. The app switches it on as it starts; tests and the screenshot tool
+    /// leave it off, so they open straight in.
     /// </summary>
     public static bool AskToSignInAtStart { get; set; }
 
