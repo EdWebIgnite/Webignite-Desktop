@@ -55,6 +55,35 @@ public class ScreenRulerTests
     }
 
     [Fact]
+    public void A_width_or_a_height_can_be_measured_on_its_own()
+    {
+        Assert.Equal(new Measured(480, 0), ScreenRuler.In(RulerMode.Width, new Measured(480, 270)));
+        Assert.Equal(new Measured(0, 270), ScreenRuler.In(RulerMode.Height, new Measured(480, 270)));
+        Assert.Equal("480", ScreenRuler.Plain(new Measured(480, 0)));
+        Assert.Equal("480 px wide", ScreenRuler.Words(new Measured(480, 0), 1));
+        Assert.Equal("270 px high (180 at 100%)", ScreenRuler.Words(new Measured(0, 270), 1.5));
+    }
+
+    [Fact]
+    public void Point_to_point_keeps_only_the_way_being_measured()
+    {
+        // In Width mode the two points can be at different heights: only the distance across counts.
+        Assert.Equal(new Measured(201, 0), ScreenRuler.Between(100, 40, 300, 90, RulerMode.Width));
+        Assert.Equal(new Measured(0, 51), ScreenRuler.Between(100, 40, 300, 90, RulerMode.Height));
+        Assert.Equal(new Measured(201, 51), ScreenRuler.Between(300, 90, 100, 40, RulerMode.Both));
+        Assert.Equal(5, ScreenRuler.Straight(0, 0, 3, 4));
+    }
+
+    [Fact]
+    public void The_colour_under_the_pointer_reads_as_a_code_and_tab_goes_round_the_modes()
+    {
+        Assert.Equal("#E8590C", ScreenRuler.Hex(Orange));
+        Assert.Equal(RulerMode.Width, ScreenRuler.Next(RulerMode.Both));
+        Assert.Equal(RulerMode.Height, ScreenRuler.Next(RulerMode.Width));
+        Assert.Equal(RulerMode.Both, ScreenRuler.Next(RulerMode.Height));
+    }
+
+    [Fact]
     public void The_rulers_shortcut_cant_take_another_shortcuts_keys()
     {
         var shots = new ScreenshotSettings();

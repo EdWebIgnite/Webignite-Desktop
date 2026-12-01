@@ -4025,6 +4025,29 @@ Save("site-check");
         rulerFrame?.Save(rulerFile, new PngBitmapEncoderOptions());
     ruler.Canvas.Release(new Point(300, 220));
     Check("Letting go keeps the size", ruler.Kept.IsCompletedSuccessfully && ruler.Kept.Result == new Webignite.Core.Tools.Measured(201, 121));
+    // Width only, then point to point: two clicks, kept straight across in Width mode.
+    var rulerWidth = new RulerWindow(frozen, screenArea, 1);
+    rulerWidth.Show();
+    rulerWidth.Canvas.Use(Webignite.Core.Tools.RulerMode.Width);
+    rulerWidth.Canvas.Hover(new Point(370, 668));
+    Dispatcher.UIThread.RunJobs();
+    Check("Width only measures across and nothing down", rulerWidth.Canvas.Now is { Width: > 0, Height: 0 });
+    using (var rulerFrame = rulerWidth.CaptureRenderedFrame())
+    using (var rulerFile = File.Create(Path.Combine(output, "ruler-width.png")))
+        rulerFrame?.Save(rulerFile, new PngBitmapEncoderOptions());
+    rulerWidth.Canvas.UsePoints(true);
+    rulerWidth.Canvas.Press(new Point(120, 300));
+    rulerWidth.Canvas.Release(new Point(120, 300));
+    rulerWidth.Canvas.Hover(new Point(420, 340));
+    Dispatcher.UIThread.RunJobs();
+    Check("Point to point in Width mode measures only across, whatever the heights of the two points",
+        rulerWidth.Canvas.HasFirstPoint && rulerWidth.Canvas.Now == new Webignite.Core.Tools.Measured(301, 0));
+    using (var rulerFrame = rulerWidth.CaptureRenderedFrame())
+    using (var rulerFile = File.Create(Path.Combine(output, "ruler-points.png")))
+        rulerFrame?.Save(rulerFile, new PngBitmapEncoderOptions());
+    rulerWidth.Canvas.Press(new Point(420, 340));
+    rulerWidth.Canvas.Release(new Point(420, 340));
+    Check("The second point keeps the width", rulerWidth.Kept.IsCompletedSuccessfully && rulerWidth.Kept.Result == new Webignite.Core.Tools.Measured(301, 0));
     var rulerStop = new RulerWindow(frozen, screenArea, 1);
     rulerStop.Show();
     rulerStop.Canvas.Stop();
