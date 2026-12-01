@@ -144,10 +144,22 @@ public partial class BarTab(string title, string icon, Action pick, Action? popO
 }
 
 /// <summary>One of the areas across the top of the window.</summary>
-public sealed class AreaTab(AppArea area, Action<AppArea> pick, Action<AppArea>? popOut = null)
+public sealed class AreaTab(AppArea area, Action<AppArea> pick, Action<AppArea>? popOut = null, Action<AppArea>? peek = null)
     : BarTab(ToolCatalogue.AreaTitle(area), ToolCatalogue.AreaIcon(area), () => pick(area), popOut is null ? null : () => popOut(area))
 {
     public AppArea Area { get; } = area;
+
+    /// <summary>
+    /// A single click: shows the tab's ribbon of pages and tools without leaving the page on screen. A double click
+    /// opens the area's own page (<see cref="BarTab.PickCommand"/>). With nothing to show, a click opens the page.
+    /// </summary>
+    public void Peek()
+    {
+        if (peek is null)
+            PickCommand.Execute(null);
+        else
+            peek(Area);
+    }
 
     /// <summary>Each area's icon has its own colour from the palette (AreaMail, AreaPlanner, ...).</summary>
     public string AreaTint { get; } = ToolCatalogue.AreaTint(area);
