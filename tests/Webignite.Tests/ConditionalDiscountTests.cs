@@ -37,7 +37,7 @@ public sealed class ConditionalDiscountTests
         Assert.Equal(10000m, OwnInvoicing.Due(late));
         Assert.Null(ConditionalDiscount.IfLate(late));
         var sheet = DocumentSheets.Build(late, new MailBrand(), null);
-        Assert.Contains(sheet.Totals, t => t.Label == "Discount withdrawn (paid late)" && t.Value == Money.Show(1000m, "ZAR"));
+        Assert.Contains(sheet.Totals, t => t.Label == "Discount withdrawn" && t.Value == Money.Show(1000m, "ZAR"));
         Assert.Contains(sheet.Totals, t => t.Label == "Amount due" && t.Value == Money.Show(10000m, "ZAR"));
     }
 

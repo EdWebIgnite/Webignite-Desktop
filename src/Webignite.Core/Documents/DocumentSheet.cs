@@ -84,7 +84,7 @@ public static class DocumentSheets
         if (!quote && (paid != 0 || credited != 0 || voided || withdrawn != 0))
         {
             if (withdrawn != 0)
-                totals.Add(new("Discount withdrawn (paid late)", Show(withdrawn)));
+                totals.Add(new("Discount withdrawn", Show(withdrawn)));
             if (paid != 0)
                 totals.Add(new("Paid", Show(-paid)));
             if (credited != 0)
