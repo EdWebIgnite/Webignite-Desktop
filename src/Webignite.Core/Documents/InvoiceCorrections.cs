@@ -38,7 +38,7 @@ public static class InvoiceCorrections
     /// <summary>Why the amount typed can't be credited, or null when it can. No amount means all that's left.</summary>
     public static string? CheckAmount(StoredDocument s, decimal? amount) =>
         amount is null ? null
-        : amount <= 0 ? "Type an amount above R 0, or leave it empty to credit all of it."
+        : amount <= 0 ? $"Type an amount above {Money.Show(0)}, or leave it empty to credit all of it."
         : amount > Creditable(s) ? $"That's more than the {Money.Show(Creditable(s))} left to credit."
         : null;
 

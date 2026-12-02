@@ -58,6 +58,24 @@ public sealed class DocumentCopyAndFilterTests
         Assert.Equal("Bosveld site", invoice.Document.Reference);
     }
 
+    [Fact]
+    public void An_invoice_from_a_quote_keeps_its_company_vat_and_fields()
+    {
+        var quote = Quote("QU-0031");
+        quote = quote with
+        {
+            Document = DocumentFields.With(quote.Document with { CompanyId = "mercer", VatRate = 15m }, DocumentFields.Project, "Bosveld"),
+        };
+
+        var invoice = DocumentCopies.Copy(quote, DocumentKind.Invoice, Samples.Settings, Samples.Today).Document;
+
+        Assert.Equal("mercer", invoice.CompanyId);
+        Assert.Equal(15m, invoice.VatRate);
+        Assert.Equal(2175m, invoice.TaxTotal);
+        Assert.Equal(16675m, invoice.Total);
+        Assert.Equal("Bosveld", DocumentFields.Value(invoice, DocumentFields.Project));
+    }
+
     private static StoredDocument Invoice(string customer, decimal price, DateOnly date, bool inXero, string? number = null, string line = "Monthly SEO") => new()
     {
         Id = customer,

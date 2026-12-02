@@ -18,7 +18,7 @@ public static class Deposits
 
     /// <summary>Why the percentage typed can't be used, or null when it can.</summary>
     public static string? Check(decimal? percent) =>
-        percent is not > 0 or > 100 ? "Type a percentage from 1 to 100." : null;
+        percent is not > 0 or > 100 ? "Type a percentage above 0 and up to 100." : null;
 
     /// <summary>
     /// The deposit invoice: one line for the share of the quote's price, VAT as the quote has it, the quote's customer,

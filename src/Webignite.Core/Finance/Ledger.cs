@@ -1,4 +1,5 @@
 using Webignite.Core.Clients;
+using Webignite.Core.Documents;
 
 namespace Webignite.Core.Finance;
 
@@ -83,7 +84,7 @@ public static class Ledger
     {
         var problems = new List<string>();
         if (entry.Amount <= 0)
-            problems.Add("Type an amount more than R 0.");
+            problems.Add($"Type an amount more than {Money.Show(0)}.");
         else if (entry.Amount != Documents.Money.Cents(entry.Amount))
             problems.Add("Amounts go to cents, two decimals at most.");
         if (entry.Date > today.AddYears(1))

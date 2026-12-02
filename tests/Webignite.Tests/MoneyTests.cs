@@ -39,6 +39,11 @@ public class MoneyTests
     [InlineData("349,99", "349.99")]
     [InlineData("0,125", "0.125")]
     [InlineData("1250,500", "1250.500")]
+    [InlineData("£1,250", "1250")]
+    [InlineData("€80,50", "80.50")]
+    [InlineData("$15", "15")]
+    [InlineData("-R 100", "-100")]
+    [InlineData("R\u00a01\u00a0234.56", "1234.56")]
     public void Parse_reads_amounts_as_people_type_them(string text, string expected) =>
         Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), Money.Parse(text));
 
@@ -46,4 +51,11 @@ public class MoneyTests
     [InlineData("")]
     [InlineData("abc")]
     public void Parse_gives_null_for_non_numbers(string text) => Assert.Null(Money.Parse(text));
+
+    [Theory]
+    [InlineData(-5000, "-R 5k")]
+    [InlineData(-250, "-R 250")]
+    [InlineData(1_500_000, "R 1.5m")]
+    public void Short_amounts_keep_their_sign(int amount, string expected) =>
+        Assert.Equal(expected, Currencies.Short(amount, "ZAR"));
 }

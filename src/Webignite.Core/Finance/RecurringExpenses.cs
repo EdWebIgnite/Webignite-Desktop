@@ -1,4 +1,6 @@
 using System.Globalization;
+using Webignite.Core.Documents;
+
 namespace Webignite.Core.Finance;
 
 public static class RecurringExpenses
@@ -60,7 +62,7 @@ public static class RecurringExpenses
         if (string.IsNullOrWhiteSpace(recurring.Name))
             problems.Add("Give it a name, like Microsoft 365 or Adobe.");
         if (recurring.Amount <= 0)
-            problems.Add("Type an amount more than R 0.");
+            problems.Add($"Type an amount more than {Money.Show(0)}.");
         if (recurring.DayOfMonth is < 1 or > 31)
             problems.Add("The day of the month is 1 to 31.");
         if (MonthlySchedule.EndsBeforeStart(recurring.Starts, recurring.Ends))

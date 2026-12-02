@@ -116,7 +116,7 @@ public static class RetainerSchedule
         if (retainer.Lines.Count == 0)
             problems.Add("Add at least one line.");
         else if (retainer.MonthlyAmount <= 0)
-            problems.Add("The monthly amount must be more than R 0.");
+            problems.Add($"The monthly amount must be more than {Money.Show(0)}.");
         if (retainer.Lines.Any(l => string.IsNullOrWhiteSpace(l.Description)))
             problems.Add("Every line needs a description.");
         if (retainer.Lines.Any(l => l.Quantity is null || l.UnitPrice is null))
