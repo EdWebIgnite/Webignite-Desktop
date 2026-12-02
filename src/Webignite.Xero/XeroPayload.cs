@@ -107,6 +107,10 @@ public static class XeroPayload
             });
         var payload = Payload(invoice with { Date = date }, contactId, lines, quote: false);
         payload["Type"] = "ACCRECCREDIT";
+        // An amount typed is checked against the invoice's total, VAT and all, so it goes in as including VAT;
+        // otherwise Xero would add VAT on top and credit more than was asked.
+        if (amount is not null && invoice.VatRate is not null)
+            payload["LineAmountTypes"] = "Inclusive";
         payload["Reference"] = string.IsNullOrWhiteSpace(reason) ? invoiceNumber : invoiceNumber + ": " + reason.Trim();
         if (!string.IsNullOrEmpty(brandingThemeId))
             payload["BrandingThemeID"] = brandingThemeId;
@@ -157,8 +161,6 @@ public static class XeroPayload
         return lines;
     }
 
-
-    /// <summary>Compares what Xero saved with what was sent. An empty list means they match.</summary>
     /// <summary>
     /// Whether Xero kept the amounts the way they were sent. Xero doesn't always say "no tax" back the way it was
     /// sent on a quote (it can leave it out or give its own default), so a draft sent without tax counts as the same
@@ -175,6 +177,7 @@ public static class XeroPayload
         return noTax && lines.OfType<JsonObject>().All(l => Str(l["TaxType"]) is "" or "NONE" && (Dec(l["TaxAmount"]) ?? 0m) == 0m);
     }
 
+    /// <summary>Compares what Xero saved with what was sent. An empty list means they match.</summary>
     public static IReadOnlyList<string> Verify(Document doc, JsonObject sent, JsonObject received)
     {
         var errors = new List<string>();
