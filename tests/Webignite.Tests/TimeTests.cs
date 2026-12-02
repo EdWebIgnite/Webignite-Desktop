@@ -28,6 +28,11 @@ public sealed class TimeTests
     [InlineData("0")]
     [InlineData("17")]
     [InlineData("1:75")]
+    [InlineData("99999999999")]
+    [InlineData("99999999999m")]
+    [InlineData("99999999999h")]
+    [InlineData("1h999999999999999999999999999999")]
+    [InlineData("\u0661:\u0663\u0660")]
     public void Nonsense_zero_and_overlong_times_are_refused(string typed) => Assert.Null(TimeRules.ParseMinutes(typed));
 
     [Fact]

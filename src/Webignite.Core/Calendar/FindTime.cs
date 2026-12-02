@@ -187,7 +187,7 @@ public static partial class FindTime
     [GeneratedRegex(@"\b(?:option|number|no\.?)\s*([1-5])\b|^\s*([1-5])\s*(?:[.)]|$|\s)|\bthe\s+(first|second|third|fourth|fifth)\b", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex Numbered();
 
-    [GeneratedRegex(@"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(am|pm)?\b", RegexOptions.IgnoreCase)]
     private static partial Regex Clock();
 
     /// <summary>

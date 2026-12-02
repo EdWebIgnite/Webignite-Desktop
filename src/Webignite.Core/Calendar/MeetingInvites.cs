@@ -30,10 +30,10 @@ public static partial class MeetingInvites
     [GeneratedRegex(@"https://(?:teams\.microsoft\.com/(?:l/meetup-join|meet)/|teams\.live\.com/meet/|[\w.-]*zoom\.us/(?:j|my|w|s)/|meet\.google\.com/|[\w.-]*\.webex\.com/|(?:[\w-]+\.)?whereby\.com/|meet\.jit\.si/|meet\.goto\.com/|(?:global\.)?gotomeeting\.com/join/|gotomeet\.me/|meet\.zoho\.[a-z.]+/|[\w.-]*bluejeans\.com/|chime\.aws/|calendly\.com/events/)[^\s""'<>)\]]+", RegexOptions.IgnoreCase)]
     private static partial Regex Links();
 
-    [GeneratedRegex(@"\b(?<h>[01]?\d|2[0-3])\s?[:h]\s?(?<m>[0-5]\d)\s*(?<ap>am|pm)?\b|\b(?<h>1[0-2]|0?[1-9])\s?(?<ap>am|pm)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?<h>[01]?[0-9]|2[0-3])\s?[:h]\s?(?<m>[0-5][0-9])\s*(?<ap>am|pm)?\b|\b(?<h>1[0-2]|0?[1-9])\s?(?<ap>am|pm)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Times();
 
-    [GeneratedRegex(@"\b(?<d>[0-3]?\d)(?:st|nd|rd|th)?\s+(?:of\s+)?(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?(?:\s+(?<y>20\d\d))?|\b(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?<d>[0-3]?\d)(?:st|nd|rd|th)?(?:,?\s+(?<y>20\d\d))?|\b(?<y>20\d\d)-(?<mn>[01]\d)-(?<d>[0-3]\d)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?<d>[0-3]?[0-9])(?:st|nd|rd|th)?\s+(?:of\s+)?(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?(?:\s+(?<y>20[0-9][0-9]))?|\b(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?<d>[0-3]?[0-9])(?:st|nd|rd|th)?(?:,?\s+(?<y>20[0-9][0-9]))?|\b(?<y>20[0-9][0-9])-(?<mn>[01][0-9])-(?<d>[0-3][0-9])\b", RegexOptions.IgnoreCase)]
     private static partial Regex DatesIn();
 
     private static readonly string[] Months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];

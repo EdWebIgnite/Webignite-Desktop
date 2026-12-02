@@ -251,6 +251,7 @@ public sealed class WritingTests
     [InlineData("rgb(255, 0, 16)", "#ff0010")]
     [InlineData("Blue", "#0000ff")]
     [InlineData("nonsense", null)]
+    [InlineData("rgb(99999999999, 0, 0)", null)]
     public void Colours_read_from_mail_come_back_as_hex(string value, string? expected) => Assert.Equal(expected, RichHtml.Colour(value));
 
     [Fact]

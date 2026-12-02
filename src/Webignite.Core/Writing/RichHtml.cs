@@ -651,7 +651,8 @@ public static partial class RichHtml
     [GeneratedRegex(@"^#([0-9a-f]{6}|[0-9a-f]{3})$")]
     private static partial Regex HexColour();
 
-    [GeneratedRegex(@"^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)")]
+    // At most nine digits each, so a pasted rgb(99999999999, ...) can't overflow; the value is clamped to 255 anyway.
+    [GeneratedRegex(@"^rgba?\(\s*([0-9]{1,9})\s*,\s*([0-9]{1,9})\s*,\s*([0-9]{1,9})")]
     private static partial Regex RgbColour();
 
     [GeneratedRegex(@"^data:(image/[a-z+.-]+);base64,(.+)$", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
