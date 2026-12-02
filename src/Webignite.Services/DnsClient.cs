@@ -65,7 +65,7 @@ public sealed class DnsClient(
                 var answer = DnsMessage.Read(await overHttps(resolver.Address, DnsMessage.Question(name, type), cancel));
                 return new DnsSighting(resolver.Name, false, DnsSpread.ValuesOf(answer, type), answer.Refused ? "It wouldn't answer." : null);
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
             {
                 return new DnsSighting(resolver.Name, false, [], "No answer.");
             }

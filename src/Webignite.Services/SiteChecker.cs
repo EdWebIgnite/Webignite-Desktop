@@ -87,7 +87,7 @@ public sealed class SiteChecker(HttpClient http)
                 if (response.IsSuccessStatusCode)
                     return DomainReport.DnsAnswers(await response.Content.ReadAsStringAsync(cancel), code);
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException && !cancel.IsCancellationRequested)
             {
                 // Try the next server.
             }
@@ -127,7 +127,7 @@ public sealed class SiteChecker(HttpClient http)
                 if (response.IsSuccessStatusCode && DomainAvailability.Dns(await response.Content.ReadAsStringAsync(cancel)) is { Status: not null } answer)
                     return answer;
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
             {
                 // Try the next server.
             }
@@ -147,7 +147,7 @@ public sealed class SiteChecker(HttpClient http)
             var passedOn = response.RequestMessage?.RequestUri?.Host is { } host && !host.Equals("rdap.org", StringComparison.OrdinalIgnoreCase);
             return (null, response.StatusCode == HttpStatusCode.NotFound && passedOn);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
         {
             return (null, false);
         }
@@ -164,7 +164,7 @@ public sealed class SiteChecker(HttpClient http)
                 return (null, "The registry didn't answer. Try again later.");
             return (await response.Content.ReadAsStringAsync(cancel), null);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
         {
             return (null, "The registry didn't answer. Try again later.");
         }
