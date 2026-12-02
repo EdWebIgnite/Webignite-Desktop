@@ -38,7 +38,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
 
     [McpServerTool(Name = "prepare_document", Title = "Prepare a quote or invoice", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Prepares a quote or invoice for Eddie to check under To approve in Webignite. It does not go to Xero and is not "
-        + "sent to the customer; Eddie approves it in the app. Amounts are before VAT, in the company's currency (usually GBP); "
+        + "sent to the customer; Eddie approves it in the app. Amounts are before VAT, in the company's currency (usually Rand, ZAR); "
         + "a VAT registered company's VAT is added by the app. When more than one company is set up, say which it is from. "
         + "The date and due or expiry date are set from Eddie's settings. Call it once per document; calling again makes another. "
         + "To adjust one already prepared, use change_document, never a second prepare_document.")]

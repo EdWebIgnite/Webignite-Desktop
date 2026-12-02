@@ -45,7 +45,7 @@ public static partial class DocumentValidator
         if (doc.Date is { } date && doc.DueOrExpiryDate is { } due && due < date)
             errors.Add(doc.Kind == DocumentKind.Quote ? "Expiry date is before the quote date." : "Due date is before the invoice date.");
         if (doc.Currency is null || !CurrencyCode().IsMatch(doc.Currency))
-            errors.Add("Currency must be a three-letter code such as GBP.");
+            errors.Add("Currency must be a three-letter code such as ZAR.");
 
         if (doc.Subtotal is null || doc.TaxTotal is null || doc.Total is null)
         {
