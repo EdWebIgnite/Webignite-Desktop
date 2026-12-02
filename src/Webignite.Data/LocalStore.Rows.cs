@@ -65,10 +65,13 @@ public sealed partial class LocalStore
 
     /// <summary>
     /// Runs several writes as one: all of them land or none does. IMMEDIATE takes the write lock up front, so a
-    /// read inside can't be overtaken by the connector writing in between.
+    /// read inside can't be overtaken by the connector writing in between. Called inside another, it joins that one,
+    /// as SQLite can't start a transaction within a transaction.
     /// </summary>
     private T InOneGo<T>(Func<T> work)
     {
+        if (inOneGo.Value > 0)
+            return work();
         Execute("BEGIN IMMEDIATE");
         inOneGo.Value++;
         try
