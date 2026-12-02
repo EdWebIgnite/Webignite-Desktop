@@ -451,13 +451,22 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             await smtp.AuthenticateAsync(account.SignInName, password, cancel);
             handedOver = true;
             await smtp.SendAsync(message, cancel);
-            await smtp.DisconnectAsync(true, CancellationToken.None);
+            try
+            {
+                await smtp.DisconnectAsync(true, CancellationToken.None);
+            }
+            catch (Exception e)
+            {
+                // The server has the mail; saying goodbye is only manners, and a slow goodbye doesn't unsend it.
+                AppLog.Write("Closing the connection after sending", e);
+            }
         }
         catch (SmtpCommandException e) when (e.ErrorCode is SmtpErrorCode.RecipientNotAccepted)
         {
             throw new MailException($"The mail server refused {e.Mailbox?.Address ?? "one of the addresses"}. Nothing was sent.", e);
         }
-        catch (Exception e) when (e is not OperationCanceledException && handedOver && e is not SmtpCommandException)
+        // Stopped or dropped once the mail was being handed over: it may have gone either way, a cancel included.
+        catch (Exception e) when (handedOver && e is not SmtpCommandException)
         {
             throw new MailException("The connection dropped while sending, so it may or may not have gone. Check with the person or look in Sent before sending again.", e);
         }
