@@ -233,7 +233,7 @@ public sealed class ApprovalTests : IDisposable
 
         var listed = Assert.Single(documents.List("invoices", "karoo"));
         Assert.Equal("waiting for Eddie under To approve, not in Xero yet", listed.Status);
-        Assert.Contains("Content updates (hours): 3.5 x " + Money.Show(650m), listed.Lines);
+        Assert.Contains(listed.Lines, l => l.Description == "Content updates (hours)" && l.Quantity == 3.5m && l.UnitPrice == 650m);
     }
 
     [Theory]
