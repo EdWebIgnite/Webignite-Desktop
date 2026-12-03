@@ -14,6 +14,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     private ImagesToolViewModel? images;
     private WebHelpersToolViewModel? webHelpers;
     private DnsToolViewModel? dns;
+    private DomainsToolViewModel? domains;
     private PageCaptureToolViewModel? pageCapture;
     private BrowserToolViewModel? browser;
     private RulerToolViewModel? ruler;
@@ -31,6 +32,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     public ImagesToolViewModel Images => images ??= new(services);
     public WebHelpersToolViewModel WebHelpers => webHelpers ??= new();
     public DnsToolViewModel Dns => dns ??= new(services);
+    public DomainsToolViewModel Domains => domains ??= new(services);
     public PageCaptureToolViewModel PageCapture => pageCapture ??= new(services);
 
     /// <summary>The Browser: tabs, the web tools as its extensions, and the device viewer.</summary>
@@ -52,6 +54,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
         ToolKind.Qr => Qr,
         ToolKind.WebHelpers => WebHelpers,
         ToolKind.Dns => Dns,
+        ToolKind.Domains => Domains,
         ToolKind.PageCapture => PageCapture,
         ToolKind.Browser => Browser,
         ToolKind.Ruler => Ruler,

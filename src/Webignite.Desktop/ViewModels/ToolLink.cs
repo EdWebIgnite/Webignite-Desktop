@@ -22,6 +22,7 @@ public enum ToolKind
     Duplicates,
     Logos,
     Social,
+    Domains,
 }
 
 /// <summary>

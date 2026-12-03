@@ -22,7 +22,7 @@ public sealed class AreaDrawerTests
         Assert.Contains("Calculator", Titles(AppArea.Computer));
         // Mark-up is with the screen tools, next to Text from the screen.
         Assert.Equal(["Text from the screen", "Mark-up"], Titles(AppArea.Computer)[^2..]);
-        Assert.Equal(["Browser and phone preview", "Site check", "Site crawler", "Page to PDF or picture", "DNS records", "Web helpers", "QR code", "Smaller pictures", "Logos and brand sheet", "Social images", "Colours"],
+        Assert.Equal(["Browser and phone preview", "Site check", "Site crawler", "Page to PDF or picture", "Is a domain free?", "DNS records", "Web helpers", "QR code", "Smaller pictures", "Logos and brand sheet", "Social images", "Colours"],
             Titles(AppArea.Tools));
     });
 

@@ -46,7 +46,7 @@ public static class ToolCatalogue
     [
         new("Mail", "Mail", AppArea.Mail, "Mail", "Every mailbox in one place.", Page: Page.Mail, Starts: true),
 
-        new("Overview", "Overview", AppArea.Planner, Day, "What needs you today: diary problems, receipts to get in and decisions waiting.", Page: Page.Overview, Starts: true),
+        new("Overview", "Overview", AppArea.Planner, Day, "What needs you today: money owed, quotes waiting, overdue tasks and decisions.", Page: Page.Overview, Starts: true),
         new("Planner", "Planner", AppArea.Planner, "Planner", "Projects, tasks, your calendar, diary and time.", Section: "planner", Starts: true),
         new("My pages", "Tiles", AppArea.Planner, Day, "Pages you put together yourself from widgets.", Page: Page.MyPages),
         // A PA's contacts go with mail: they are on the Mail tab, beside Mail.
@@ -71,6 +71,7 @@ public static class ToolCatalogue
         new("Site check", "SiteCheck", AppArea.Tools, Sites, "Check that client websites are up and their certificates are in date.", Page: Page.SiteCheck),
         new("Site crawler", "Crawler", AppArea.Tools, Sites, "Go through a whole site for broken links and missing titles.", Page: Page.Crawler),
         new("Page to PDF or picture", "PageCapture", AppArea.Tools, Sites, "Save a whole web page as a PDF or a picture.", ToolKind.PageCapture),
+        new("Is a domain free?", "DomainFree", AppArea.Tools, Sites, "Try a name with .co.za, .com and the other endings to see which can still be had.", ToolKind.Domains),
         new("DNS records", "Dns", AppArea.Tools, Sites, "Look up where a domain points and who handles its mail.", ToolKind.Dns),
         new("Web helpers", "Code", AppArea.Tools, Sites, "Placeholder pictures, px to rem and other small helpers.", ToolKind.WebHelpers),
         new("QR code", "Qr", AppArea.Tools, Sites, "A QR code for a link, a Wi-Fi network or a phone number.", ToolKind.Qr),

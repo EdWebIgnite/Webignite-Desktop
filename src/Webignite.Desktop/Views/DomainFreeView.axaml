@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:web="using:Webignite.Core.Web"
+             x:Class="Webignite.Desktop.Views.DomainFreeView"
+             x:DataType="vm:DomainsToolViewModel">
+  <!-- Is a domain free? A name is tried with .co.za, .com and the other usual endings. -->
+  <StackPanel Spacing="12">
+    <TextBlock Classes="muted" Text="Type a name and see which endings can still be registered." TextWrapping="Wrap" />
+    <DockPanel>
+      <Button DockPanel.Dock="Right" Classes="primary" Content="Check names" Command="{Binding FindFreeCommand}" Margin="10,0,0,0" />
+      <TextBox x:Name="Wanted" Text="{Binding WantedName}" PlaceholderText="e.g. karoocoffee or karoocoffee.com">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding FindFreeCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+    </DockPanel>
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding FreeMessage}"
+               IsVisible="{Binding FreeMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ItemsControl ItemsSource="{Binding FreeResults}" IsVisible="{Binding HasFreeResults}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="web:DomainCheck">
+          <Grid ColumnDefinitions="*,90,100" RowDefinitions="Auto,Auto" Margin="0,5">
+            <TextBlock Text="{Binding Domain}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{Binding Verdict}" Classes.muted="{Binding !CanBeHad}" FontWeight="SemiBold" />
+            <Button Grid.Column="2" Classes="link" Content="Look it over" IsVisible="{Binding !CanBeHad}" Padding="0" Margin="10,0,0,0"
+                    Command="{Binding $parent[UserControl].((vm:DomainsToolViewModel)DataContext).LookOverCommand}" CommandParameter="{Binding}"
+                    ToolTip.Tip="Who has it, where it points and its mail set-up, on Site check" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,2,0,0" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>
