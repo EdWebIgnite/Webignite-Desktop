@@ -436,14 +436,21 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
 
-              <!-- Categories: your own, each with its colour dot -->
-              <DockPanel Margin="10,0,4,4">
+              <!-- Categories: your own and the sorting groups, each with its colour dot; folds up like Projects -->
+              <DockPanel Margin="4,0,4,4">
                 <Button DockPanel.Dock="Right" Classes="link" FontSize="{DynamicResource Text12}" Content="New" Command="{Binding EditorsPart.NewCategoryCommand}" ToolTip.Tip="Make a category" />
-                <TextBlock FontWeight="SemiBold" Text="Categories" />
+                <Button Classes="link" Padding="6,2" Command="{Binding ToggleCategoriesCommand}" HorizontalAlignment="Left"
+                        ToolTip.Tip="Fold the categories away, or show them">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding CategoriesOpen}" />
+                    <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding CategoriesFolded}" />
+                    <TextBlock FontWeight="SemiBold" Text="Categories" />
+                  </StackPanel>
+                </Button>
               </DockPanel>
               <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Margin="10,0,8,6" TextWrapping="Wrap" IsVisible="{Binding !HasCategories}"
                          Text="Make your own, like Waiting or Accounts, each with a colour. They show as dots on the mail." />
-              <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}">
+              <ItemsControl x:Name="CategoryList" ItemsSource="{Binding Categories}" IsVisible="{Binding CategoriesOpen}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:CategoryNodeViewModel">
                     <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Padding="8,3" Command="{Binding OpenCommand}"

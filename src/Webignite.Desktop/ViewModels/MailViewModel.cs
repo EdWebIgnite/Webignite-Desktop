@@ -208,6 +208,18 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     public ObservableCollection<MailProjectChoice> ProjectsToAdd { get; } = [];
     public bool HasProjectsToAdd => ProjectsToAdd.Count > 0;
 
+    /// <summary>The Categories list folded up to its heading (kept).</summary>
+    public bool CategoriesFolded => services.Settings.MailCategoriesFolded;
+    public bool CategoriesOpen => !CategoriesFolded;
+
+    [RelayCommand]
+    private void ToggleCategories()
+    {
+        services.Settings.MailCategoriesFolded = !CategoriesFolded;
+        OnPropertyChanged(nameof(CategoriesFolded));
+        OnPropertyChanged(nameof(CategoriesOpen));
+    }
+
     /// <summary>The Projects list folded up to its heading (kept).</summary>
     public bool ProjectsFolded => services.Settings.MailProjects.Folded;
     public bool ProjectsOpen => !ProjectsFolded;
