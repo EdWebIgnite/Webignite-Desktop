@@ -49,6 +49,26 @@ public sealed class ServiceLayerTests : IDisposable
     }
 
     [Fact]
+    public void A_bank_payment_of_more_than_an_own_invoice_owes_keeps_the_extra_in_the_books()
+    {
+        var documents = new DocumentService(store);
+        var import = new BankImport(store, documents);
+        var now = new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.FromHours(2));
+        var invoice = store.Save(OwnInvoicing.Issue(Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced("Hosting", 1, 1000m)))), [], now)!);
+        var line = new Webignite.Core.Finance.BankLine(new DateOnly(2026, 11, 27), 1200m, "FNB APP PAYMENT", "k");
+
+        import.Apply(line, new Webignite.Core.Finance.BankMatch(Webignite.Core.Finance.BankMatchKind.Invoice, invoice.Id, "", true), null, null, now);
+
+        Assert.Equal(Settlement.Paid, store.Get(invoice.Id)!.Settled?.As);
+        var entries = store.ListEntries(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
+        Assert.Contains(entries, e => e.DocumentId == invoice.Id && e.Amount == 1000m);
+        Assert.Contains(entries, e => e.DocumentId is null && e.Amount == 200m);
+        var chart = Webignite.Core.Books.ChartOfAccounts.Default;
+        var books = Webignite.Core.Books.Postings.Books(store.List(), entries, chart);
+        Assert.Equal(1200m, Webignite.Core.Books.BookReports.Balance(chart.First(a => a.Role == Webignite.Core.Books.AccountRole.Bank), books, DateOnly.MinValue, new DateOnly(2026, 11, 30)));
+    }
+
+    [Fact]
     public void A_clients_old_projects_move_into_the_Planner_once_and_time_keeps_seeing_them()
     {
         var clients = new ClientService(store);

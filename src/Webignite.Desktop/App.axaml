@@ -36,6 +36,7 @@
     <DataTemplate DataType="vm:CrawlerViewModel"><v:CrawlerView /></DataTemplate>
     <DataTemplate DataType="vm:MarkupViewModel"><v:MarkupView /></DataTemplate>
     <DataTemplate DataType="vm:ReportsViewModel"><v:ReportsView /></DataTemplate>
+    <DataTemplate DataType="vm:BooksViewModel"><v:BooksView /></DataTemplate>
     <DataTemplate DataType="vm:ExpectedIncomeViewModel"><v:ExpectedIncomeView /></DataTemplate>
     <DataTemplate DataType="vm:CardsViewModel"><v:CardsView /></DataTemplate>
     <DataTemplate DataType="vm:TripsViewModel"><v:TripsView /></DataTemplate>

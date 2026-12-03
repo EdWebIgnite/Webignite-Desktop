@@ -39,17 +39,31 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
             {
                 var number = OwnInvoicing.NumberOf(invoice);
                 string? documentId = null;
+                var paying = amount;
                 if (invoice.Status == DocumentStatus.Issued)
                 {
-                    var paying = Math.Min(amount, OwnInvoicing.Due(invoice));
+                    paying = Math.Min(amount, OwnInvoicing.Due(invoice));
                     if (paying > 0 && documents.Change(id, s => OwnInvoicing.Record(s, paying, line.Date, "Bank", now)) is not null)
                         documentId = id;
                 }
+                // Linked to the invoice, the entry is only what paid it: the books take that from the invoice. More than was
+                // owed is kept as an entry of its own, so it is in the bank and the books, not lost.
+                var linked = documentId is null ? amount : paying;
                 store.SaveEntry(new MoneyEntry
                 {
-                    Id = MoneyEntry.NewId(), Kind = EntryKind.Received, Date = line.Date, Amount = amount, Party = invoice.Document.Customer.Name,
+                    Id = MoneyEntry.NewId(), Kind = EntryKind.Received, Date = line.Date, Amount = linked, Party = invoice.Document.Customer.Name,
                     Original = MoneyEntry.OriginalFor(line.Description, invoice.Document.Customer.Name), Note = number, DocumentId = documentId, CompanyId = invoice.Document.CompanyId, Created = now,
                 });
+                if (documentId is not null && amount > paying)
+                {
+                    store.SaveEntry(new MoneyEntry
+                    {
+                        Id = MoneyEntry.NewId(), Kind = EntryKind.Received, Date = line.Date, Amount = Money.Cents(amount - paying), Party = invoice.Document.Customer.Name,
+                        Original = MoneyEntry.OriginalFor(line.Description, invoice.Document.Customer.Name), Note = $"Paid more than {number} owed",
+                        CompanyId = invoice.Document.CompanyId, Created = now,
+                    });
+                    return $"{number} paid, with {Money.Show(amount - paying, invoice.Document.Currency)} more than it owed kept as money received";
+                }
                 return $"{number} paid";
             }
             case BankMatchKind.Bill when match.Id is { } id && store.GetSupplierBill(id) is { } bill && SupplierBills.Pay(bill, line.Date, now) is { } paid:

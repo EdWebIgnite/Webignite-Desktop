@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.BooksView"
+             x:DataType="vm:BooksViewModel"
+             ClipToBounds="False">
+  <UserControl.Resources>
+    <DataTemplate x:Key="BookRowTemplate" x:DataType="vm:BookRow">
+      <Grid ColumnDefinitions="64,*,Auto" Margin="0,3">
+        <TextBlock Grid.Column="0" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Code}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="{Binding Strong, Converter={x:Static vm:MoneyViewModel.BoldIf}}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="2" Text="{Binding Amount}" FontWeight="{Binding Strong, Converter={x:Static vm:MoneyViewModel.BoldIf}}" HorizontalAlignment="Right" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel Spacing="18">
+    <!-- Shown inside Money, under its Books tab, which has the heading. -->
+    <Border Classes="card" IsVisible="{Binding NeedsCompany}">
+      <TextBlock TextWrapping="Wrap" Text="Each company keeps its own books. Pick one at the top of the page to see its books." />
+    </Border>
+
+    <StackPanel Spacing="18" IsVisible="{Binding ShowsBooks}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="primary" Content="Export for your accountant" Command="{Binding ExportCommand}"
+                ToolTip.Tip="Saves the journal, trial balance, profit and loss and balance sheet as files in Documents, Webignite" />
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Classes="label" Text="Tax year" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding Years}" SelectedItem="{Binding Year}" DisplayMemberBinding="{Binding Label}" MinWidth="160" />
+        </StackPanel>
+      </DockPanel>
+
+      <Border Classes="card" IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <TextBlock Classes="problem" TextWrapping="Wrap" Text="{Binding Problems}" />
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="{Binding ProfitTitle}" />
+          <ItemsControl ItemsSource="{Binding Profit}" ItemTemplate="{StaticResource BookRowTemplate}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="{Binding BalanceTitle}" />
+          <ItemsControl ItemsSource="{Binding Balances}" ItemTemplate="{StaticResource BookRowTemplate}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="Trial balance" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Each account's balance as a debit or a credit. The two columns add up to the same." />
+          <ItemsControl ItemsSource="{Binding Trial}" ItemTemplate="{StaticResource BookRowTemplate}" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Note}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

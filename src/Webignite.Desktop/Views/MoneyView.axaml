@@ -33,6 +33,7 @@
       <StackPanel Orientation="Horizontal">
         <Button Classes="tab" Classes.on="{Binding IsMonth}" Content="Month" Command="{Binding ShowMonthCommand}" ToolTip.Tip="What came in and went out in a month, and the bills to pay" />
         <Button Classes="tab" Classes.on="{Binding IsReports}" Content="Reports" Command="{Binding ShowReportsCommand}" ToolTip.Tip="The tax year, month by month, clients and costs" />
+        <Button Classes="tab" Classes.on="{Binding IsBooks}" Content="Books" Command="{Binding ShowBooksCommand}" ToolTip.Tip="Profit and loss, balance sheet and trial balance, and the files for your accountant" />
         <Button Classes="tab" Classes.on="{Binding IsExpected}" Content="Expected" Command="{Binding ShowExpectedCommand}" ToolTip.Tip="Money you think is coming, typed by hand. Only on this PC" />
         <Button Classes="tab" Classes.on="{Binding IsCards}" Content="Cards" Command="{Binding ShowCardsCommand}" IsVisible="{Binding ShowsCards}" ToolTip.Tip="Cards, budgets, the 24 hour receipt clock and spends on the wrong company" />
       </StackPanel>
@@ -40,6 +41,7 @@
 
     <ContentControl Content="{Binding Reports}" IsVisible="{Binding IsReports}" ClipToBounds="False" />
     <ContentControl Content="{Binding Expected}" IsVisible="{Binding IsExpected}" ClipToBounds="False" />
+    <ContentControl Content="{Binding Books}" IsVisible="{Binding IsBooks}" ClipToBounds="False" />
     <ContentControl Content="{Binding CardsTab}" IsVisible="{Binding IsCards}" ClipToBounds="False" />
 
     <StackPanel Spacing="18" IsVisible="{Binding IsMonth}">

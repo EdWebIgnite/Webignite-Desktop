@@ -1564,6 +1564,22 @@ Open(Page.Money);
     window.Height = 1300;
     Save("reports-tall");
     window.Height = 860;
+    // Books: profit and loss, balance sheet and trial balance, for one company at a time.
+    moneyReports.ShowBooksCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    var books = moneyReports.Books!;
+    if (books.NeedsCompany)
+    {
+        moneyReports.Companies.Picked = moneyReports.Companies.Choices.First(c => c.Value is not null);
+        Dispatcher.UIThread.RunJobs();
+        books.Refresh();
+    }
+    Check("Books is a tab on Money: the reports fill in and nothing is out of balance",
+        moneyReports is { IsBooks: true, IsReports: false } && books.ShowsBooks && books.Profit.Count > 0 && books.Balances.Count > 0 && books.Problems.Length == 0);
+    window.Height = 1300;
+    Save("money-books");
+    window.Height = 860;
+    moneyReports.Companies.Picked = moneyReports.Companies.Choices[0];
     // Expected: money that may come in, typed by hand, with how sure each line is. On this PC only.
     moneyReports.ShowExpectedCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
