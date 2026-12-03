@@ -83,17 +83,17 @@
       <StackPanel Spacing="10">
         <DockPanel>
           <TextBlock DockPanel.Dock="Right" Classes="h2" Text="{Binding PeriodTotal}" VerticalAlignment="Top" />
-          <!-- A draft invoice from a client's time for a month, at their hourly rates. -->
+          <!-- A draft invoice from a client's time not billed yet, or for a month, at their hourly rates. -->
           <Button DockPanel.Dock="Right" Classes="quiet" Content="Invoice this time" IsVisible="{Binding CanInvoice}" Margin="0,0,16,0" VerticalAlignment="Top">
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
                 <StackPanel Spacing="8" Width="260">
                   <TextBlock Classes="label" Text="Client" />
                   <ComboBox ItemsSource="{Binding InvoiceClients}" SelectedItem="{Binding InvoiceClient}" HorizontalAlignment="Stretch" />
-                  <TextBlock Classes="label" Text="Month" />
+                  <TextBlock Classes="label" Text="Time" />
                   <ComboBox ItemsSource="{Binding InvoiceMonths}" SelectedItem="{Binding InvoiceMonth}" HorizontalAlignment="Stretch" />
                   <Button Classes="primary" Content="Draft invoice" Command="{Binding DraftInvoiceCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                          ToolTip.Tip="Makes a draft invoice with a line per project, hours at the hourly rate. It opens for you to check." />
+                          ToolTip.Tip="Makes a draft invoice with a line per project, hours at the hourly rate. It opens for you to check. Time already on an invoice is left out." />
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
@@ -145,6 +145,8 @@
                         <StackPanel Grid.Column="0" Spacing="1">
                           <TextBlock Text="{Binding Who}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Billed" IsVisible="{Binding IsBilled}"
+                                     ToolTip.Tip="This time is on an invoice, so it won't be billed again. Void or delete that invoice to free it." />
                         </StackPanel>
                         <TextBlock Grid.Column="1" Classes="amount" Text="{Binding Time}" />
                         <Button Grid.Column="2" Classes="link" ToolTip.Tip="Remove" Command="{Binding DeleteCommand}" HorizontalAlignment="Right">

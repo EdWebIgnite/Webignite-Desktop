@@ -64,6 +64,11 @@ public static class Statements
         return string.Join("\n", text);
     }
 
+    /// <summary>The statement's lines, with a closing line for credit the client has with us (<see cref="ClientCredit"/>), when any.</summary>
+    public static string WithCredit(string lines, decimal credit, string? currency = null) =>
+        credit <= 0 ? lines
+        : lines + (lines.Length > 0 ? "\n\n" : "") + $"You also have {Money.Show(credit, currency)} credit with us from paying more than was owed. It will be taken off your next invoice.";
+
     private static string Days(int days) => Wording.Days(days);
 
     /// <summary>The contact to build a statement for: one already linked to Xero on a client or invoice, if any.</summary>

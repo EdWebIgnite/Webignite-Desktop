@@ -27,7 +27,8 @@ public sealed record OwnIssue
 public sealed record OwnCredit(string Number, DateOnly Date, decimal Amount, string? Reason = null, DateTimeOffset Recorded = default);
 
 /// <summary>Money received against an invoice made in Webignite: on a day, how much, and a note (EFT, PayFast).</summary>
-public sealed record OwnPayment(DateOnly Date, decimal Amount, string? Note = null, DateTimeOffset Recorded = default);
+/// <summary>A payment recorded here. <paramref name="FromCredit"/>: paid from credit the client had with us (<see cref="ClientCredit"/>), not new money.</summary>
+public sealed record OwnPayment(DateOnly Date, decimal Amount, string? Note = null, DateTimeOffset Recorded = default, bool FromCredit = false);
 
 /// <summary>
 /// Quotes and invoices made in Webignite instead of Xero, once Eddie switches that on: numbered carrying on from the
@@ -148,11 +149,11 @@ public static partial class OwnInvoicing
     /// Records a payment. Once nothing is owed the invoice is settled as paid, on the day of the last payment.
     /// Returns null when it can't be recorded.
     /// </summary>
-    public static StoredDocument? Record(StoredDocument s, decimal amount, DateOnly date, string? note, DateTimeOffset now)
+    public static StoredDocument? Record(StoredDocument s, decimal amount, DateOnly date, string? note, DateTimeOffset now, bool fromCredit = false)
     {
         if (!CanRecord(s) || Check(s, amount, date, DateOnly.FromDateTime(now.LocalDateTime)) is not null)
             return null;
-        var payments = s.Own!.Payments.Append(new OwnPayment(date, Money.Cents(amount), string.IsNullOrWhiteSpace(note) ? null : note.Trim(), now)).ToList();
+        var payments = s.Own!.Payments.Append(new OwnPayment(date, Money.Cents(amount), string.IsNullOrWhiteSpace(note) ? null : note.Trim(), now, fromCredit)).ToList();
         // A payment after the due date and the days of grace: the discount lapses as it is recorded.
         var recorded = ConditionalDiscount.Check(s with { Own = s.Own with { Payments = payments } }, DateOnly.FromDateTime(now.LocalDateTime));
         return Due(recorded) > 0 ? recorded : recorded with

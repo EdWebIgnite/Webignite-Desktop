@@ -135,4 +135,34 @@ public sealed class DocumentService(LocalStore store)
 
     /// <summary>Ticks off a document's open follow-up and reminder to-dos, once the mail went or it's settled.</summary>
     public void TickOffChasing(string id, DateTimeOffset now) => store.TickOffChasing(id, now);
+
+    // Credit held for clients (ClientCredit)
+
+    /// <summary>How much credit the client has with the company: paid over invoices and not yet used or paid back.</summary>
+    public decimal CreditHeld(string client, string? companyId) =>
+        ClientCredit.Held(client, companyId, store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice));
+
+    /// <summary>
+    /// Sets the client's credit against the invoice made here, as a payment from credit. No money entry is added, as no
+    /// money came in. Null when there was no credit to use or nothing owed.
+    /// </summary>
+    public StoredDocument? UseCredit(string id, DateOnly date, DateTimeOffset now)
+    {
+        if (store.Get(id) is not { } invoice)
+            return null;
+        var held = CreditHeld(invoice.Document.Customer.Name, invoice.Document.CompanyId);
+        return held > 0 ? store.Update(id, s => ClientCredit.Use(s, held, date, now)) : null;
+    }
+
+    /// <summary>Keeps an amount as credit for the client, e.g. what they paid over an invoice.</summary>
+    public Webignite.Core.Finance.MoneyEntry KeepCredit(string client, decimal amount, DateOnly date, string? companyId, string? note, DateTimeOffset now) =>
+        store.SaveEntry(ClientCredit.Keep(client, amount, date, companyId, note, now));
+
+    /// <summary>Records credit paid back to the client. Null, with the reason, when it can't be.</summary>
+    public (Webignite.Core.Finance.MoneyEntry? Entry, string? Problem) RefundCredit(string client, decimal? amount, DateOnly? date, string? companyId, DateTimeOffset now, string? currency = null)
+    {
+        if (ClientCredit.CheckRefund(amount, date, CreditHeld(client, companyId), DateOnly.FromDateTime(now.LocalDateTime), currency) is { } problem)
+            return (null, problem);
+        return (store.SaveEntry(ClientCredit.Refund(client, amount!.Value, date!.Value, companyId, now)), null);
+    }
 }

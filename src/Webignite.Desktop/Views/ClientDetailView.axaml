@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:sys="using:System"
              xmlns:app="using:Webignite.Desktop"
              xmlns:cc="using:Webignite.Core.Clients"
              x:Class="Webignite.Desktop.Views.ClientDetailView"
@@ -50,7 +51,7 @@
 
       <!-- Their money at a glance, from their invoices in Xero and in Webignite. -->
       <Border Classes="card" IsVisible="{Binding ShowMoney}">
-        <Grid ColumnDefinitions="*,*,*">
+        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto">
           <StackPanel Grid.Column="0" Spacing="4">
             <TextBlock Classes="label" Text="OWES YOU" />
             <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding OwesText}" /></Viewbox>
@@ -65,6 +66,23 @@
             <TextBlock Classes="label" Text="INVOICED THIS TAX YEAR" />
             <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding InvoicedThisYearText}" /></Viewbox>
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding TaxYearText}" />
+          </StackPanel>
+          <!-- Credit held for them, from paying more than they owed: used on the next invoice or paid back. -->
+          <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="8" Margin="0,14,0,0" IsVisible="{Binding HasCredit}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="quiet" Content="Pay it back" Command="{Binding StartRefundCommand}" IsVisible="{Binding !RefundingCredit}"
+                      VerticalAlignment="Center" Margin="12,0,0,0" ToolTip.Tip="Record credit you paid back to them" />
+              <TextBlock Text="{Binding CreditText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding RefundingCredit}" c:FormKeys.Enter="{Binding RefundCommand}" c:FormKeys.Escape="{Binding CancelRefundCommand}">
+              <Grid ColumnDefinitions="140,12,170,12,Auto,8,Auto">
+                <TextBox Text="{Binding RefundAmountText}" PlaceholderText="Amount" />
+                <c:DateBox Grid.Column="2" SelectedDate="{Binding RefundDay}" Latest="{x:Static sys:DateTime.Today}" HorizontalAlignment="Stretch" />
+                <Button Grid.Column="4" Classes="primary" Content="Record it" Command="{Binding RefundCommand}" />
+                <Button Grid.Column="6" Classes="quiet" Content="Cancel" Command="{Binding CancelRefundCommand}" />
+              </Grid>
+              <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding RefundProblem}" IsVisible="{Binding RefundProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
+            </StackPanel>
           </StackPanel>
         </Grid>
       </Border>

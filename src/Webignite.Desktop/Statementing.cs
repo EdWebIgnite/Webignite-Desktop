@@ -59,7 +59,7 @@ public static class Statementing
                 Number = "",
                 Total = Statements.TotalDue(ready.Lines),
                 AmountDue = Statements.TotalDue(ready.Lines),
-                StatementLines = Statements.Lines(ready.Lines, today, currency),
+                StatementLines = Statements.WithCredit(Statements.Lines(ready.Lines, today, currency), services.Documents.CreditHeld(customer, companyId), currency),
                 Currency = currency,
                 StatementDate = today,
                 TradingName = services.SenderName(companyId),

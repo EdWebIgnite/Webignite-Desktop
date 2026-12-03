@@ -20,6 +20,12 @@ public sealed record TimeEntry
 
     public DateTimeOffset Created { get; init; }
 
+    /// <summary>
+    /// The invoice this time was billed on (<see cref="TimeInvoice"/>), so it isn't billed twice. It counts only while
+    /// that invoice is still there and not voided; otherwise the time is free to bill again.
+    /// </summary>
+    public string? InvoiceId { get; init; }
+
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 

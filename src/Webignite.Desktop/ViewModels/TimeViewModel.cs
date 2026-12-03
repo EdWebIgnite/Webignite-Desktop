@@ -68,7 +68,7 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
         Day = wasToday ? DayChoices[0] : DayChoices.FirstOrDefault(c => c.Value == keep) ?? DayChoices[0];
 
         var month = Dates.MonthStart(today);
-        InvoiceMonths = [new("This month", month), new("Last month", month.AddMonths(-1))];
+        InvoiceMonths = [new("Everything not billed yet", DateOnly.MinValue), new("This month", month), new("Last month", month.AddMonths(-1))];
         OnPropertyChanged(nameof(InvoiceMonths));
         InvoiceMonth = InvoiceMonths.FirstOrDefault(c => c.Label == invoiceLabel) ?? InvoiceMonths[0];
     }
@@ -244,7 +244,7 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
             Days.Add(new TimeDayGroup(
                 day.Key == Today ? "Today" : day.Key == Today.AddDays(-1) ? "Yesterday" : day.Key.ToString("dddd d MMMM"),
                 TimeRules.Format(day.Sum(e => e.Minutes)),
-                day.Select(e => new TimeEntryRow(e, TimeRules.Describe(e, clients), this)).ToList()));
+                day.Select(e => new TimeEntryRow(e, TimeRules.Describe(e, clients), TimeInvoice.Billed(e, services.Documents.Get), this)).ToList()));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(RunningFor));
     }
@@ -267,9 +267,12 @@ public sealed record TimeTotalRow(TimeTotal Total, int PeriodMinutes)
 
 public sealed record TimeDayGroup(string Title, string Total, IReadOnlyList<TimeEntryRow> Entries);
 
-public sealed partial class TimeEntryRow(TimeEntry entry, string who, TimeViewModel owner) : ViewModelBase
+public sealed partial class TimeEntryRow(TimeEntry entry, string who, bool billed, TimeViewModel owner) : ViewModelBase
 {
     public string Who => who;
+
+    /// <summary>On an invoice that still stands, so it won't be billed again.</summary>
+    public bool IsBilled => billed;
     public string Note => entry.Note;
     public bool HasNote => entry.Note.Length > 0;
     public string Time => TimeRules.Format(entry.Minutes);

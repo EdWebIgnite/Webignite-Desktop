@@ -47,7 +47,7 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
                         documentId = id;
                 }
                 // Linked to the invoice, the entry is only what paid it: the books take that from the invoice. More than was
-                // owed is kept as an entry of its own, so it is in the bank and the books, not lost.
+                // owed is held as credit for the client, to set against their next invoice or pay back, not lost or taken as income.
                 var linked = documentId is null ? amount : paying;
                 store.SaveEntry(new MoneyEntry
                 {
@@ -56,13 +56,9 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
                 });
                 if (documentId is not null && amount > paying)
                 {
-                    store.SaveEntry(new MoneyEntry
-                    {
-                        Id = MoneyEntry.NewId(), Kind = EntryKind.Received, Date = line.Date, Amount = Money.Cents(amount - paying), Party = invoice.Document.Customer.Name,
-                        Original = MoneyEntry.OriginalFor(line.Description, invoice.Document.Customer.Name), Note = $"Paid more than {number} owed",
-                        CompanyId = invoice.Document.CompanyId, Created = now,
-                    });
-                    return $"{number} paid, with {Money.Show(amount - paying, invoice.Document.Currency)} more than it owed kept as money received";
+                    store.SaveEntry(ClientCredit.Keep(invoice.Document.Customer.Name, amount - paying, line.Date, invoice.Document.CompanyId,
+                        $"Paid more than {number} owed", now, line.Description));
+                    return $"{number} paid, with {Money.Show(amount - paying, invoice.Document.Currency)} more than it owed held as credit for {invoice.Document.Customer.Name}";
                 }
                 return $"{number} paid";
             }
