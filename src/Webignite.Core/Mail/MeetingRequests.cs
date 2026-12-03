@@ -1,52 +1,85 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
 using Webignite.Core.Calendar;
+using Webignite.Core.Clients;
+using Webignite.Core.Documents;
 
 namespace Webignite.Core.Mail;
 
-/// <summary>What to do with a request for time.</summary>
-public enum MeetingAnswer { Accept, SuggestTime, Delegate, Decline }
+/// <summary>How to answer a request for time.</summary>
+public enum MeetingAnswer { Accept, SuggestTime, Decline }
 
-/// <summary>A mail asking for time, how urgent and important it is, and the answer that gives.</summary>
-public sealed record MeetingAsk(MailSummary Mail, bool Urgent, bool Important, MeetingAnswer Answer, string Why);
+/// <summary>A mail asking for time, and who is asking, in a few words: a client, a new sender, a colleague.</summary>
+public sealed record MeetingAsk(MailSummary Mail, string Who);
+
+/// <summary>What is known about the people who write in, to say who a request is from.</summary>
+public sealed record MeetingPeople
+{
+    /// <summary>The colleagues' addresses (Settings, Your organisation).</summary>
+    public IReadOnlyCollection<string> Colleagues { get; init; } = [];
+
+    /// <summary>Every client by each address known for them: their own and their people's in Contacts.</summary>
+    public IReadOnlyDictionary<string, Client> Clients { get; init; } = new Dictionary<string, Client>();
+
+    /// <summary>Everyone in Contacts.</summary>
+    public IReadOnlyCollection<string> Contacts { get; init; } = [];
+
+    /// <summary>Quotes and invoices, to say when a client has a quote waiting or owes money.</summary>
+    public IReadOnlyCollection<StoredDocument> Documents { get; init; } = [];
+}
 
 /// <summary>
-/// The meeting request matrix: who is asking and how soon they want it give Accept (urgent and important),
-/// Suggest a time (important, not urgent), Delegate (urgent, not important) or Decline (neither), with a reply
-/// drafted for the person to read and send. Nothing is sent and nothing goes in a diary from here.
+/// Requests for time in the inbox, each with who it is from, so the person can answer it themselves: Accept,
+/// Suggest a time or Decline opens a reply to write. Nothing is suggested, sent or put in a diary from here.
 /// </summary>
-public static partial class MeetingRequests
+public static class MeetingRequests
 {
-    [GeneratedRegex(@"\b(today|tomorrow|asap|urgent(ly)?|this week|as soon as|first thing|end of (the )?day|time[- ]sensitive)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Soon();
-
     /// <summary>The working day free times are offered in, in the diaries' time.</summary>
     public static readonly TimeOnly DayStarts = new(9, 0), DayEnds = new(17, 30);
 
-    /// <summary>
-    /// Sorts a request: urgent when it asks for today, tomorrow or soon; important when it comes from someone who
-    /// matters (the people worked for, their clients and contacts, or marked Important).
-    /// </summary>
-    public static MeetingAsk Sort(MailSummary mail, IReadOnlyCollection<string> importantAddresses)
+    // Free mail services: a sender on one isn't from a client's company just because the client uses it too.
+    private static readonly HashSet<string> SharedDomains = new(StringComparer.OrdinalIgnoreCase)
     {
-        var urgent = Soon().IsMatch(mail.Subject + " " + mail.Preview);
-        var address = mail.From?.Address ?? "";
-        var important = mail.Flagged || (address.Length > 0 && importantAddresses.Contains(address, StringComparer.OrdinalIgnoreCase));
-        var (answer, why) = (urgent, important) switch
-        {
-            (true, true) => (MeetingAnswer.Accept, "Someone who matters, and soon"),
-            (false, true) => (MeetingAnswer.SuggestTime, "Someone who matters; it can wait for a good time"),
-            (true, false) => (MeetingAnswer.Delegate, "Soon, but someone else can take it"),
-            _ => (MeetingAnswer.Decline, "Neither soon nor from someone who matters"),
-        };
-        return new MeetingAsk(mail, urgent, important, answer, why);
+        "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "icloud.com", "me.com",
+        "mweb.co.za", "webmail.co.za", "telkomsa.net", "vodamail.co.za", "iafrica.com", "absamail.co.za", "lantic.net",
+    };
+
+    /// <summary>Says who a request is from, with what matters for the business: an open quote, money owed, or a possible new client.</summary>
+    public static MeetingAsk Sort(MailSummary mail, MeetingPeople people, DateOnly today) => new(mail, Who(mail, people, today));
+
+    private static string Who(MailSummary mail, MeetingPeople people, DateOnly today)
+    {
+        var address = (mail.From?.Address ?? "").Trim().ToLowerInvariant();
+        if (address.Length == 0)
+            return "No sender address";
+        if (people.Colleagues.Contains(address, StringComparer.OrdinalIgnoreCase))
+            return "Your colleague";
+        if (people.Clients.TryGetValue(address, out var client))
+            return ClientLine("Client", client, people, today);
+        if (Domain(address) is { } domain && !SharedDomains.Contains(domain)
+            && people.Clients.FirstOrDefault(c => Domain(c.Key) == domain).Value is { } colleagueOf)
+            return ClientLine("From the same company as a client", colleagueOf, people, today);
+        if (people.Contacts.Contains(address, StringComparer.OrdinalIgnoreCase))
+            return "In your contacts, not a client yet";
+        return "New to you: could be a new client";
     }
+
+    private static string ClientLine(string start, Client client, MeetingPeople people, DateOnly today)
+    {
+        var theirs = people.Documents.Where(d => ClientDirectory.Matches(client, d.Document.Customer.Name)).ToList();
+        var parts = new List<string> { $"{start}, {client.Called}" };
+        var quotes = theirs.Where(d => Receivables.IsOpenQuote(d, today)).ToList();
+        if (quotes.Count > 0)
+            parts.Add(quotes.Count == 1 ? $"a quote of {Money.Show(quotes[0].Document.Total ?? 0)} waiting for an answer" : $"{quotes.Count} quotes waiting for an answer");
+        if (Receivables.Owed(theirs) is > 0 and var owed)
+            parts.Add($"owes {Money.Show(owed)}");
+        return string.Join("; ", parts);
+    }
+
+    private static string? Domain(string address) => address.LastIndexOf('@') is var at and > 0 ? address[(at + 1)..] : null;
 
     public static string Label(MeetingAnswer answer) => answer switch
     {
         MeetingAnswer.Accept => "Accept",
         MeetingAnswer.SuggestTime => "Suggest a time",
-        MeetingAnswer.Delegate => "Delegate",
         _ => "Decline",
     };
 
@@ -77,21 +110,15 @@ public static partial class MeetingRequests
         return found;
     }
 
-    /// <summary>The reply to draft for an answer: polite, short, and signed by the assistant for the person they work for.</summary>
-    public static (string Subject, string Body) Reply(MeetingAsk ask, MeetingAnswer answer, string myName, string forName,
-        IReadOnlyList<(DateOnly Day, TimeOnly Start)> free, string zoneLabel)
+    /// <summary>The subject of the reply: the request's own, with Re: in front once.</summary>
+    public static string ReplySubject(MeetingAsk ask) =>
+        ask.Mail.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? ask.Mail.Subject : "Re: " + ask.Mail.Subject;
+
+    /// <summary>What the reply's bar says while it is written: the answer picked, and that nothing goes until Send.</summary>
+    public static string ReplyNote(MeetingAnswer answer) => answer switch
     {
-        var first = SavedReplies.FirstName(ask.Mail.From, null) ?? "there";
-        var subject = ask.Mail.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? ask.Mail.Subject : "Re: " + ask.Mail.Subject;
-        string Times() => free.Count == 0 ? "a time that suits you next week"
-            : string.Join("\n", free.Select(f => "- " + f.Day.ToString("dddd d MMMM", CultureInfo.InvariantCulture) + " at " + f.Start.ToString("HH:mm", CultureInfo.InvariantCulture) + " " + zoneLabel));
-        var body = answer switch
-        {
-            MeetingAnswer.Accept => $"Hi {first},\n\nThank you. {forName} can do that, and I'll send a calendar invitation to confirm.\n\nKind regards,\n{myName}\nfor {forName}",
-            MeetingAnswer.SuggestTime => $"Hi {first},\n\nThank you for getting in touch. {forName} would be glad to meet. Would one of these suit?\n\n{Times()}\n\nKind regards,\n{myName}\nfor {forName}",
-            MeetingAnswer.Delegate => $"Hi {first},\n\nThank you. {forName} isn't free for this, so I've passed it on to a colleague who can help, and they'll be in touch shortly.\n\nKind regards,\n{myName}\nfor {forName}",
-            _ => $"Hi {first},\n\nThank you for thinking of {forName}. Unfortunately they can't take this on at the moment, but please do keep in touch.\n\nKind regards,\n{myName}\nfor {forName}",
-        };
-        return (subject, body);
-    }
+        MeetingAnswer.Accept => "Accepting. Write your reply; nothing goes until you press Send.",
+        MeetingAnswer.SuggestTime => "Suggesting a time. Find a time, beside the request, shows when you're free. Nothing goes until you press Send.",
+        _ => "Declining. Write your reply; nothing goes until you press Send.",
+    };
 }

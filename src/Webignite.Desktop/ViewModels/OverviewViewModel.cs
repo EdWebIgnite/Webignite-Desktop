@@ -211,7 +211,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     /// <summary>What is waiting to be approved or emailed: a card at the top, there only while something waits.</summary>
     public ApprovalsViewModel Approvals { get; }
 
-    /// <summary>Requests for time in the inbox (the Wants time group), each with the answer the matrix gives.</summary>
+    /// <summary>Requests for time in the inbox (the Wants time group), each with who it is from.</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasRequests))]
     public partial IReadOnlyList<MeetingRequestRow> Requests { get; private set; } = [];
@@ -224,7 +224,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     public partial string RequestsMessage { get; private set; } = "";
 
     internal void Draft(Webignite.Core.Mail.MeetingAsk ask, Webignite.Core.Mail.MeetingAnswer answer) =>
-        RequestsMessage = MailTriage.DraftReply(services, ask, answer) ?? "The reply is open in Mail. Nothing goes until you press Send.";
+        RequestsMessage = MailTriage.DraftReply(services, ask, answer) ?? "Your reply is open in Mail. Nothing goes until you press Send.";
 
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     public partial string BriefMessage { get; private set; } = "";
@@ -463,17 +463,12 @@ public sealed partial class SummaryLineViewModel(SummaryLine line, AppServices s
     }
 }
 
-/// <summary>A request for time on Overview: who, what, the answer the matrix gives and why, and a draft for each answer.</summary>
+/// <summary>A request for time on Overview: who it is from and what about, and a reply to write for each answer.</summary>
 public sealed partial class MeetingRequestRow(Webignite.Core.Mail.MeetingAsk ask, OverviewViewModel owner)
 {
     public string From => ask.Mail.From?.Name is { Length: > 0 } name ? name : ask.Mail.From?.Address ?? "Someone";
     public string Subject => ask.Mail.Subject;
-    public string Answer => Webignite.Core.Mail.MeetingRequests.Label(ask.Answer);
-    public string Why => ask.Why + ".";
-    public bool IsAccept => ask.Answer == Webignite.Core.Mail.MeetingAnswer.Accept;
-    public bool IsSuggest => ask.Answer == Webignite.Core.Mail.MeetingAnswer.SuggestTime;
-    public bool IsDelegate => ask.Answer == Webignite.Core.Mail.MeetingAnswer.Delegate;
-    public bool IsDecline => ask.Answer == Webignite.Core.Mail.MeetingAnswer.Decline;
+    public string Who => ask.Who + ".";
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void Draft(string answer) => owner.Draft(ask, Enum.Parse<Webignite.Core.Mail.MeetingAnswer>(answer));

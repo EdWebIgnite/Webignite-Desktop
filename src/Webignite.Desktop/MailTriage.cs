@@ -13,11 +13,32 @@ public static class MailTriage
         [.. services.Store.ListContacts().Where(p => p.Groups.Any(g => g.Equals("Family", StringComparison.OrdinalIgnoreCase)))
             .SelectMany(p => p.Emails.Select(e => e.Value.Trim().ToLowerInvariant()))];
 
-    /// <summary>Addresses of people who matter for meeting requests: everyone in Contacts and every client's address.</summary>
-    public static IReadOnlyCollection<string> ImportantAddresses(AppServices services) =>
-        [.. services.Store.ListContacts().SelectMany(p => p.Emails.Select(e => e.Value.Trim().ToLowerInvariant()))
-            .Concat(services.Clients.List().Select(c => c.Email?.Trim().ToLowerInvariant()).OfType<string>().Where(a => a.Length > 0))
-            .Distinct()];
+    /// <summary>
+    /// Who writes in, for saying who a meeting request is from: the colleagues, every client by their own address and
+    /// their people's in Contacts, everyone in Contacts, and the quotes and invoices.
+    /// </summary>
+    public static MeetingPeople People(AppServices services)
+    {
+        static string Clean(string a) => a.Trim().ToLowerInvariant();
+        var contacts = services.Store.ListContacts();
+        var byId = contacts.ToDictionary(p => p.Id, p => p.Emails.Select(e => Clean(e.Value)).Where(a => a.Length > 0).ToList());
+        var clients = new Dictionary<string, Webignite.Core.Clients.Client>();
+        foreach (var client in services.Clients.List())
+        {
+            var own = (client.Email ?? "").Split([';', ','], StringSplitOptions.RemoveEmptyEntries).Select(Clean);
+            var theirPeople = new[] { client.MainContactId, client.BillingContactId, client.QuoteContactId, client.StatementContactId, client.ProjectContactId }
+                .OfType<string>().SelectMany(id => byId.TryGetValue(id, out var emails) ? emails : []);
+            foreach (var address in own.Concat(theirPeople).Where(a => a.Length > 0))
+                clients.TryAdd(address, client);
+        }
+        return new MeetingPeople
+        {
+            Colleagues = services.Team().Partner?.Email is { Length: > 0 } partner ? [Clean(partner)] : [],
+            Clients = clients,
+            Contacts = [.. byId.Values.SelectMany(e => e).Distinct()],
+            Documents = services.Documents.List(),
+        };
+    }
 
     /// <summary>The groups in use: Webignite's own, the person's own (Settings, Mail, Sorting groups), and Family with the personal assistant tools.</summary>
     public static IReadOnlyList<TriageGroupDef> Groups(AppServices services) =>
@@ -32,46 +53,31 @@ public static class MailTriage
         services.Settings.TriageLearned = learned;
     }
 
-    /// <summary>The inbox mail in Wants time, newest first, each sorted on the matrix.</summary>
+    /// <summary>The inbox mail in Wants time, newest first, each with who it is from.</summary>
     public static IReadOnlyList<MeetingAsk> Requests(AppServices services, int most)
     {
-        var important = ImportantAddresses(services);
-        var keyword = Triage.Meetings;
-        return [.. Summaries.Inbox(services, 200).Where(m => MailCategories.Has(m, keyword) && !m.Answered)
-            .OrderByDescending(m => m.Date).Take(most).Select(m => MeetingRequests.Sort(m, important))];
+        var mail = Summaries.Inbox(services, 200).Where(m => MailCategories.Has(m, Triage.Meetings) && !m.Answered)
+            .OrderByDescending(m => m.Date).Take(most).ToList();
+        if (mail.Count == 0)
+            return [];
+        var people = People(services);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        return [.. mail.Select(m => MeetingRequests.Sort(m, people, today))];
     }
 
     /// <summary>
-    /// Opens the reply for an answer in Mail, from the mailbox the request came to, with free times from the first
-    /// person's diary for Suggest a time (Find a time's rules; Overview's Find a time offers more people and days). Nothing is sent until Send. Returns a problem to show, or null.
+    /// Opens a reply to write in Mail, from the mailbox the request came to, with only the subject filled in. Nothing
+    /// is saved or sent until the person does so. Returns a problem to show, or null.
     /// </summary>
     public static string? DraftReply(AppServices services, MeetingAsk ask, MeetingAnswer answer)
     {
         var account = services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == ask.Mail.AccountId) ?? services.Drafts.EverydayMailbox;
         if (account is null)
             return MailDrafts.NoMailbox;
-        var diaries = services.Settings.Diaries;
-        var diary = diaries.Calendars.FirstOrDefault(c => !c.Family);
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        // Suggest a time uses Find a time's rules over the person's diary: the working day, gaps and travel around
-        // meetings, no day with an all-day entry, and the offers spread out.
-        var free = answer == MeetingAnswer.SuggestTime
-            ? Webignite.Core.Calendar.FindTime.Find(new Webignite.Core.Calendar.FindTimeAsk
-            {
-                Diaries = diary is null ? [] : [diary.Key],
-                From = today.AddDays(1),
-                To = today.AddDays(14),
-                DayStarts = MeetingRequests.DayStarts,
-                DayEnds = MeetingRequests.DayEnds,
-                TravelMinutes = diaries.TravelMinutes,
-                Count = 3,
-            }, services.Store.ListEvents(today.AddDays(1), today.AddDays(15))).Select(o => (o.Day, o.Start)).ToList()
-            : [];
-        var (subject, body) = MeetingRequests.Reply(ask, answer, services.Me().Name, diary?.Name ?? "they", free,
-            Webignite.Core.Calendar.Diaries.Label(diaries.TheirZone));
-        var opened = services.Drafts.Open(new MailDraft(account, ask.Mail.From?.Address, subject, body)
+        var opened = services.Drafts.Open(new MailDraft(account, ask.Mail.From?.Address, MeetingRequests.ReplySubject(ask), "")
         {
-            Note = $"{MeetingRequests.Label(answer)}: {ask.Why.ToLowerInvariant()}. Read it through and change anything before you send it.",
+            InReplyTo = ask.Mail.MessageId,
+            Note = MeetingRequests.ReplyNote(answer),
         });
         return opened ? null : MailDrafts.AnotherOpen;
     }

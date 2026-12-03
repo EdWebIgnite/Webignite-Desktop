@@ -6,8 +6,6 @@ namespace Webignite.Desktop.Tests;
 /// <summary>Step 11: meeting requests on Overview from the Wants time group, and learning from corrections.</summary>
 public sealed class MailTriageTests
 {
-    private static readonly string[] Answers = ["Accept", "Suggest a time", "Delegate", "Decline"];
-
     private static AppServices Demo(TestApp app)
     {
         var demo = AppServices.ForDemo(app.Store);
@@ -16,14 +14,14 @@ public sealed class MailTriageTests
     }
 
     [Fact]
-    public Task Overview_lists_the_demo_s_requests_for_time_each_with_an_answer() => Ui.Run(() =>
+    public Task Overview_lists_the_demo_s_requests_for_time_each_saying_who_it_is_from() => Ui.Run(() =>
     {
         using var app = new TestApp();
         var demo = Demo(app);
         var overview = new OverviewViewModel(demo);
 
         Assert.True(overview.HasRequests);
-        Assert.All(overview.Requests, r => Assert.Contains(r.Answer, Answers));
+        Assert.All(overview.Requests, r => Assert.False(string.IsNullOrWhiteSpace(r.Who)));
         overview.Dispose();
     });
 
