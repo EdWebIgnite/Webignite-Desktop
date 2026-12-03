@@ -1514,7 +1514,37 @@
           <Button Classes="quiet" Content="Save" Command="{Binding SaveDefaultsCommand}" />
           <TextBlock Classes="muted" Text="{Binding DefaultsMessage}" VerticalAlignment="Center" />
         </StackPanel>
-        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="There is no VAT on documents yet: each company gets its own VAT, currency and details later." />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowDocuments}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="VAT" />
+        <CheckBox IsChecked="{Binding VatRegistered}" Content="Webignite is registered for VAT" />
+        <WrapPanel ItemSpacing="24" LineSpacing="8" IsEnabled="{Binding VatRegistered}">
+          <StackPanel>
+            <TextBlock Classes="label" Text="Registered from" />
+            <c:DateBox SelectedDate="{Binding VatFrom}" Width="160" HorizontalAlignment="Left" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="label" Text="VAT number" />
+            <TextBox Text="{Binding VatNumber}" Width="160" PlaceholderText="4123456789" MaxLength="14" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="label" Text="Rate (%)" />
+            <TextBox Text="{Binding VatRate}" Width="80" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="label" Text="SARS returns (category)" />
+            <ComboBox ItemsSource="{Binding VatCategories}" SelectedItem="{Binding VatCategoryChoice}" DisplayMemberBinding="{Binding Label}" Width="380" />
+          </StackPanel>
+        </WrapPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="quiet" Content="Save" Command="{Binding SaveVatCommand}" />
+          <TextBlock Classes="muted" Classes.problem="{Binding VatProblem}" Text="{Binding VatMessage}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Quotes and invoices dated from this day carry VAT. Clients outside South Africa can be marked zero-rated on their page, so theirs carry 0%. A company set up under People keeps its own VAT." />
       </StackPanel>
     </Border>
 
@@ -1819,8 +1849,10 @@
               <TextBox Text="{Binding VatRateText}" Width="70" IsEnabled="{Binding VatRegistered}" ToolTip.Tip="The VAT rate in percent" />
               <TextBlock Text="%" VerticalAlignment="Center" />
               <TextBox Text="{Binding VatNumber}" Width="170" PlaceholderText="VAT number" IsEnabled="{Binding VatRegistered}" />
+              <c:DateBox SelectedDate="{Binding VatFrom}" Width="150" IsEnabled="{Binding VatRegistered}"
+                         ToolTip.Tip="The day its VAT registration took effect. Documents dated before it carry no VAT." />
               <TextBox Text="{Binding XeroTaxType}" Width="110" IsEnabled="{Binding VatRegistered}"
-                       ToolTip.Tip="Xero's tax rate for its sales. OUTPUT2 is the UK's 20% on income." />
+                       ToolTip.Tip="Xero's tax type for its sales, as its Xero organisation names it." />
             </StackPanel>
           </Grid>
           <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,8,Auto">

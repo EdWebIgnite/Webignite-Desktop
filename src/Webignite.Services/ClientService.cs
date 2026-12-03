@@ -59,6 +59,8 @@ public sealed class ClientService(LocalStore store, TimeProvider? clock = null)
             Address = Typed(c => c.Address, current),
             Notes = Typed(c => c.Notes, current),
             HourlyRate = Typed(c => c.HourlyRate, current),
+            VatNumber = Typed(c => c.VatNumber, current),
+            ZeroRated = Typed(c => c.ZeroRated, current),
         }) ?? store.SaveClient(edited with { Created = edited.Created == default ? clock.GetUtcNow() : edited.Created });
         KeepPeopleInStep(saved);
         return (saved, []);

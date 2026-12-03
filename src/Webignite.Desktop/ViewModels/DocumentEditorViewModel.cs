@@ -317,7 +317,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
             DocumentDiscountAmount = discount.Amount,
             Origin = stored?.Document.Origin ?? DocumentOrigin.New,
             // Keep the email and address an assistant or import supplied; only the name is edited here.
-            Customer = (stored?.Document.Customer ?? new Customer { Name = "" }) with { Name = CustomerName.Trim() },
+            Customer = VatRules.Stamp((stored?.Document.Customer ?? new Customer { Name = "" }) with { Name = CustomerName.Trim() }, ClientNamed(CustomerName.Trim())),
             Reference = string.IsNullOrWhiteSpace(Reference) ? null : Reference.Trim(),
             Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim(),
             Date = Day(DateValue) ?? stored?.Document.Date,
@@ -328,6 +328,16 @@ public partial class DocumentEditorViewModel : ViewModelBase
         }, documentSettings, DateOnly.FromDateTime(DateTime.Today), company);
         // One brought in keeps its figures; it still says which company it is from.
         return company is not null && doc.CompanyId != company.Id ? doc with { CompanyId = company.Id } : doc;
+    }
+
+    private (string Name, Webignite.Core.Clients.Client? Client)? clientNamed;
+
+    /// <summary>The client by this name, looked up again only when the name changes, as the totals are worked out on every key.</summary>
+    private Webignite.Core.Clients.Client? ClientNamed(string name)
+    {
+        if (clientNamed is not { } known || known.Name != name)
+            clientNamed = known = (name, name.Length == 0 ? null : services.Clients.Find(name));
+        return known.Client;
     }
 
     private LineRowViewModel NewRow() => new(Recalculate);

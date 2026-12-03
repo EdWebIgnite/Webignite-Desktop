@@ -171,6 +171,14 @@
             </StackPanel>
             <Grid ColumnDefinitions="*,12,*">
               <StackPanel Grid.Column="0">
+                <TextBlock Classes="label" Text="Their VAT number" />
+                <TextBox Text="{Binding VatNumber}" PlaceholderText="If they are VAT registered" MaxLength="30" />
+              </StackPanel>
+              <CheckBox Grid.Column="2" IsChecked="{Binding ZeroRated}" VerticalAlignment="Bottom" Content="Outside South Africa (zero-rated)"
+                        ToolTip.Tip="Once Webignite is VAT registered, their quotes and invoices carry VAT at 0% as exported services." />
+            </Grid>
+            <Grid ColumnDefinitions="*,12,*">
+              <StackPanel Grid.Column="0">
                 <TextBlock Classes="label" Text="Email" />
                 <TextBox Text="{Binding Email}" PlaceholderText="Where invoices go" ToolTip.Tip="More than one? Separate them with ; and the first gets the invoices." />
               </StackPanel>

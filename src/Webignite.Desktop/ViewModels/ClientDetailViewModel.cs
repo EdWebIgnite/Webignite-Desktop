@@ -43,6 +43,8 @@ public partial class ClientDetailViewModel : ViewModelBase
         Address = shown.Address ?? "";
         Notes = shown.Notes ?? "";
         HourlyRate = shown.HourlyRate is { } rate ? rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
+        VatNumber = shown.VatNumber ?? "";
+        ZeroRated = shown.ZeroRated;
         OnPropertyChanged(nameof(Facts));
         OnPropertyChanged(nameof(HasFacts));
         OnPropertyChanged(nameof(ShownNotes));
@@ -77,6 +79,12 @@ public partial class ClientDetailViewModel : ViewModelBase
 
     /// <summary>The client's hourly rate as typed, e.g. "650". Blank means none.</summary>
     [ObservableProperty] public partial string HourlyRate { get; set; } = "";
+
+    /// <summary>Their VAT number, printed on our tax invoices to them.</summary>
+    [ObservableProperty] public partial string VatNumber { get; set; } = "";
+
+    /// <summary>They are outside South Africa, so our VAT on their invoices is 0%.</summary>
+    [ObservableProperty] public partial bool ZeroRated { get; set; }
 
     public string Title => isNew ? "New client" : client.Called;
     public bool IsSaved => !isNew;
@@ -173,6 +181,8 @@ public partial class ClientDetailViewModel : ViewModelBase
         Address = Blank(Address),
         Notes = Blank(Notes),
         HourlyRate = TimeRules.TryParseRate(HourlyRate, out var rate) ? rate : client.HourlyRate,
+        VatNumber = Blank(VatNumber),
+        ZeroRated = ZeroRated,
         Created = client.Created == default ? DateTimeOffset.UtcNow : client.Created,
     };
 
@@ -393,7 +403,8 @@ public partial class ClientDetailViewModel : ViewModelBase
         var edited = Edited();
         return edited.Name != client.Name.Trim() || edited.Company != Blank(client.Company ?? "") || edited.Direct != client.Direct || edited.ContactPerson != Blank(client.ContactPerson ?? "") || edited.Email != Blank(client.Email ?? "")
             || edited.Phone != Blank(client.Phone ?? "") || edited.Website != Blank(client.Website ?? "") || edited.Address != Blank(client.Address ?? "")
-            || edited.Notes != Blank(client.Notes ?? "") || edited.HourlyRate != client.HourlyRate;
+            || edited.Notes != Blank(client.Notes ?? "") || edited.HourlyRate != client.HourlyRate
+            || edited.VatNumber != Blank(client.VatNumber ?? "") || edited.ZeroRated != client.ZeroRated;
     }
 
     public void Refresh()

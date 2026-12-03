@@ -26,6 +26,9 @@ public sealed record DocumentSettings
     /// <summary>The share of a quote billed as a deposit, as a percentage, offered on Bill a deposit (<see cref="Deposits"/>).</summary>
     public decimal DepositPercent { get; init; } = 50;
 
+    /// <summary>Webignite's VAT registration (<see cref="VatRules"/>); documents dated before it carry no VAT.</summary>
+    public VatRegistration Vat { get; init; } = new();
+
     /// <summary>The fields of Eddie's own that quotes and invoices offer (<see cref="DocumentFields"/>), Project to begin with.</summary>
     public IReadOnlyList<FieldDefinition> Fields { get; init; } = DocumentFields.Usual;
 }

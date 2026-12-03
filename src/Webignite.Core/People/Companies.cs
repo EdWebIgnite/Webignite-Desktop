@@ -19,13 +19,16 @@ public sealed record Company(string Id, string Name, string Colour)
     /// <summary>Whether it is VAT registered, so its quotes and invoices carry VAT at <see cref="VatRate"/>.</summary>
     public bool VatRegistered { get; init; }
 
+    /// <summary>The day its VAT registration took effect; documents dated before it carry no VAT. Null for always.</summary>
+    public DateOnly? VatFrom { get; init; }
+
     /// <summary>The VAT rate in percent: 15, South Africa's, unless changed.</summary>
     public decimal VatRate { get; init; } = 15m;
 
     /// <summary>Its VAT number, printed on its quotes and invoices.</summary>
     public string? VatNumber { get; init; }
 
-    /// <summary>Xero's tax rate for its sales when VAT registered: OUTPUT2 is the UK's 20% on income.</summary>
+    /// <summary>Xero's tax type for its sales when VAT registered, as its Xero organisation names it.</summary>
     public string XeroTaxType { get; init; } = "OUTPUT2";
 
     /// <summary>The start of its quote and invoice numbers, e.g. "MS-QU-"; null to use the usual QU- and INV-.</summary>

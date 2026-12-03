@@ -51,7 +51,7 @@ public static class TimeInvoice
         {
             Kind = DocumentKind.Invoice,
             Origin = DocumentOrigin.New,
-            Customer = new Customer { Name = client.Name, Email = client.Email },
+            Customer = VatRules.Stamp(new Customer { Name = client.Name, Email = client.Email }, client),
             Reference = "Time, " + Dates.MonthStart(month).ToString("MMMM yyyy", CultureInfo.InvariantCulture),
             Lines = lines,
         }, settings, today);

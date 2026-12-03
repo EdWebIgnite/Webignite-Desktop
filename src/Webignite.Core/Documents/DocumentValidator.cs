@@ -63,8 +63,8 @@ public static partial class DocumentValidator
 
         if (doc.VatRate is null && doc.TaxTotal != 0)
             errors.Add("This company isn't VAT registered, so its documents can't carry VAT. Don't take the tax off just to get one through.");
-        if (doc.VatRate is { } rate && (rate <= 0 || rate > 100))
-            errors.Add("The VAT rate must be more than 0% and at most 100%.");
+        if (doc.VatRate is { } rate && rate != 0 && !VatRules.IsRate(rate))
+            errors.Add("The VAT rate must be 0% (zero-rated) or more than 0% and at most 100%.");
         else if (doc.VatRate is not null && Money.Cents(doc.TaxTotal.Value) != CompanyBilling.Vat(doc))
             errors.Add("The VAT doesn't match the lines at the document's rate.");
         if (doc.DocumentDiscountAmount is not null && doc.DocumentDiscountPercent is not null)

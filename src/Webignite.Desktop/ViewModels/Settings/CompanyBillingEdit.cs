@@ -29,6 +29,7 @@ public sealed partial class CompanyBillingEdit : ObservableObject
         Organisations = company.XeroTenantId is { } id ? [connected, new Choice<string?>(company.XeroTenantName ?? id, id)] : [connected];
         Organisation = Organisations.FirstOrDefault(o => o.Value == company.XeroTenantId) ?? connected;
         VatRegistered = company.VatRegistered;
+        VatFrom = company.VatFrom?.ToDateTime(TimeOnly.MinValue);
         VatRateText = company.VatRate.ToString("0.##", CultureInfo.CurrentCulture);
         VatNumber = company.VatNumber ?? "";
         XeroTaxType = company.XeroTaxType;
@@ -51,6 +52,7 @@ public sealed partial class CompanyBillingEdit : ObservableObject
     [ObservableProperty] public partial Choice<string?> Currency { get; set; }
     [ObservableProperty] public partial Choice<string?> Mailbox { get; set; }
     [ObservableProperty] public partial bool VatRegistered { get; set; }
+    [ObservableProperty] public partial DateTime? VatFrom { get; set; }
     [ObservableProperty] public partial string VatRateText { get; set; }
     [ObservableProperty] public partial string VatNumber { get; set; }
     [ObservableProperty] public partial string XeroTaxType { get; set; }
@@ -95,6 +97,7 @@ public sealed partial class CompanyBillingEdit : ObservableObject
     partial void OnCurrencyChanged(Choice<string?> value) => Keep(c => c with { Currency = value?.Value });
     partial void OnMailboxChanged(Choice<string?> value) => Keep(c => c with { MailboxId = value?.Value });
     partial void OnVatRegisteredChanged(bool value) => Keep(c => c with { VatRegistered = value });
+    partial void OnVatFromChanged(DateTime? value) => Keep(c => c with { VatFrom = value is { } day ? DateOnly.FromDateTime(day) : null });
     partial void OnVatNumberChanged(string value) => Keep(c => c with { VatNumber = Blank(value) });
     partial void OnXeroTaxTypeChanged(string value) => Keep(c => c with { XeroTaxType = Blank(value)?.ToUpperInvariant() ?? "OUTPUT2" });
     partial void OnQuotePrefixChanged(string value) => Keep(c => c with { QuotePrefix = Blank(value) });

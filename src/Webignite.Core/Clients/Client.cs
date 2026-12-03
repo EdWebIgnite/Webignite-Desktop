@@ -44,6 +44,15 @@ public sealed record Client
     /// <summary>What an hour of work for this client is charged at, in Rand. Projects can set their own.</summary>
     public decimal? HourlyRate { get; init; }
 
+    /// <summary>Their VAT number, if they are VAT registered; printed on our tax invoices to them.</summary>
+    public string? VatNumber { get; init; }
+
+    /// <summary>
+    /// They are outside South Africa, so once Webignite is VAT registered their invoices are zero-rated (0%) as
+    /// exported services, instead of carrying VAT at the standard rate.
+    /// </summary>
+    public bool ZeroRated { get; init; }
+
     /// <summary>Dated notes: calls, meetings, decisions. Newest first.</summary>
     public IReadOnlyList<ClientNote> Log { get; init; } = [];
 

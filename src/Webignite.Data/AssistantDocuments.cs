@@ -64,7 +64,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         {
             Kind = parsed,
             Origin = DocumentOrigin.New,
-            Customer = new Customer { Name = client?.Name ?? name, Email = email },
+            Customer = VatRules.Stamp(new Customer { Name = client?.Name ?? name, Email = email }, client),
             Reference = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim(),
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             DocumentDiscountPercent = discountPercent,
