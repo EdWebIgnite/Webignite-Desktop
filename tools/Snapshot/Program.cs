@@ -1895,6 +1895,18 @@ Save("client-mail");
     Check("Folders come first, then files by name", files.Items.OfType<FileRowViewModel>().Select(r => r.Name).Take(3).SequenceEqual(["Logo", "Photos", "Bramley website brief.pdf"]));
     files.ShowAsCommand.Execute(Webignite.Core.Files.FileView.Details);
     Save("files-details");
+    // Two folders side by side: a second whole explorer opens beside the first, on the same folder, and goes again.
+    files.ToggleDualPaneCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    files.OtherPane?.GoTo(projects);
+    Dispatcher.UIThread.RunJobs();
+    Check("Two folders side by side: a second pane with its own folder, no places list and no third pane", files is { IsDualPane: true, OtherPane: { IsSecondPane: true, CanSplit: false } other }
+        && other.Folder == projects && files.Folder == site && services.Settings.Files.DualPane
+        && window.GetVisualDescendants().OfType<FilesView>().Count() == 2);
+    Save("files-two-panes");
+    files.ToggleDualPaneCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("And closes again", !files.IsDualPane && !services.Settings.Files.DualPane && window.GetVisualDescendants().OfType<FilesView>().Count() == 1);
     {
         // The right-click menus: on a picture, on a folder, and on empty space.
         var filesView = window.GetVisualDescendants().OfType<FilesView>().First();
@@ -4604,6 +4616,11 @@ Save("site-check");
             vm.Mail.ToggleProjectsCommand.Execute(null);
             Check("The Projects list folds up and stays folded", vm.Mail.ProjectsFolded && services.Settings.MailProjects.Folded);
             vm.Mail.ToggleProjectsCommand.Execute(null);
+            vm.Mail.ToggleCategoriesCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Check("The Categories list folds up and stays folded", vm.Mail.CategoriesFolded && services.Settings.MailCategoriesFolded);
+            Save("mail-categories-folded");
+            vm.Mail.ToggleCategoriesCommand.Execute(null);
             var siteNode = bramleyGroup!.Projects.First(p => p.Name == "Bramley Builders website");
             vm.Mail.Open(siteNode);
             Dispatcher.UIThread.RunJobs();

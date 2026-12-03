@@ -78,6 +78,30 @@ public partial class FilesView : FullBleedView
             watching.RenameStarted = FocusRename;
             watching.PropertyChanged += LookChanged;
         }
+        ShowSecondPane();
+    }
+
+    // The toolbar on one row when there's room; otherwise the view buttons go on a row of their own under the rest.
+    private void ToolbarSized(object? sender, SizeChangedEventArgs e)
+    {
+        ToolbarLeft.Measure(Size.Infinity);
+        ToolbarRight.Measure(Size.Infinity);
+        var twoRows = ToolbarLeft.DesiredSize.Width + ToolbarRight.DesiredSize.Width + 8 > e.NewSize.Width;
+        Grid.SetRow(ToolbarRight, twoRows ? 1 : 0);
+        Grid.SetColumn(ToolbarRight, twoRows ? 0 : 1);
+        ToolbarRight.HorizontalAlignment = twoRows ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Stretch;
+        ToolbarRight.Margin = twoRows ? new Thickness(0, 4, 0, 0) : default;
+    }
+
+    // The second pane, a whole explorer of its own, beside this one; the two share the width until the bar is dragged.
+    private void ShowSecondPane()
+    {
+        var other = Files?.OtherPane;
+        if ((SecondHost.Content as FilesView)?.DataContext == other && (other is null) == (SecondHost.Content is null))
+            return;
+        SecondHost.Content = other is null ? null : new FilesView { DataContext = other };
+        DualGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+        DualGrid.ColumnDefinitions[2].Width = other is null ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
     }
 
     // Selection
@@ -820,6 +844,8 @@ public partial class FilesView : FullBleedView
 
     private void LookChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(FilesViewModel.OtherPane))
+            ShowSecondPane();
         // Column view keeps the newest column in sight.
         if (e.PropertyName is nameof(FilesViewModel.Folder) or nameof(FilesViewModel.View) && Files is { IsColumns: true })
             Dispatcher.UIThread.Post(() => ColumnsScroller.Offset = new Vector(double.MaxValue, ColumnsScroller.Offset.Y), DispatcherPriority.Loaded);

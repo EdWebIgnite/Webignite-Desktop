@@ -260,6 +260,13 @@ public sealed class AppSettings(LocalStore store)
     }
 
     /// <summary>Whether the mail list shows a line of each mail under its subject. Off: sender and subject only, as Thunderbird.</summary>
+    /// <summary>Mail's Categories list folded up to its heading.</summary>
+    public bool MailCategoriesFolded
+    {
+        get => store.GetSetting<bool?>("mail-categories-folded") ?? false;
+        set => store.SetSetting("mail-categories-folded", value);
+    }
+
     public bool MailPreview
     {
         get => store.GetSetting<bool?>("mail-preview") ?? false;

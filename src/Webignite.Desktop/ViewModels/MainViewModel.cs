@@ -332,7 +332,7 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Studio, "Studio", () => new StudioViewModel(services), "Studio", fullBleed: true),
             Tab(AppArea.Computer, "computer"),
             new Module(Page.Computer, "Computer", () => new AreaViewModel(services, AppArea.Computer), "Folder") { IsArea = true },
-            new Module(Page.Files, "Files", () => new FilesViewModel(services), "Folder", fullBleed: true),
+            new Module(Page.Files, "Files", () => new FilesViewModel(services, offerSecondPane: true), "Folder", fullBleed: true),
             new Module(Page.Notes, "Notes", () => new NotesViewModel(services), "Notes", fullBleed: true),
             new Module(Page.Pdf, "PDF tools", () => new PdfViewModel(services), "Quotes", fullBleed: true),
             // The small tools live on their area's page; the ones pinned there show here too, under their heading.
