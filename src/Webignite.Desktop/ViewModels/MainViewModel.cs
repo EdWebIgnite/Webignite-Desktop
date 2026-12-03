@@ -350,6 +350,7 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.SiteCheck, "Site check", () => BuildSiteCheck(services), "SiteCheck"),
             new Module(Page.Crawler, "Site crawler", () => new CrawlerViewModel(services), "Crawler"),
             ToolCatalogue.Link(ToolKind.PageCapture),
+            ToolCatalogue.Link(ToolKind.Domains),
             ToolCatalogue.Link(ToolKind.Dns),
             ToolCatalogue.Link(ToolKind.WebHelpers),
             ToolCatalogue.Link(ToolKind.Qr),

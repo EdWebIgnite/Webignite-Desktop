@@ -2787,7 +2787,7 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Dispatcher.UIThread.RunJobs();
 }
 Check("Tools pinned to the menu sit under the Computer and Tools tabs, as on the ribbon, beside Files and Notes",
-    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
+    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
     && vm[Page.Files].Group?.Key == "computer" && vm[Page.Notes].Group?.Key == "computer");
 vm.SelectedNav = vm.Sidebar.Items.OfType<ToolLink>().First(t => t.Kind == ToolKind.Calculator);
 var calculatorWindow = window.ShowTool(ToolKind.Calculator, services);
@@ -3911,10 +3911,11 @@ Save("site-check");
     window.Height = 860;
 }
 
-// Is a domain free? What the page shows for a name tried with the usual endings.
+// Is a domain free? Its own small window now: a name tried with the usual endings.
 {
-    Open(Page.SiteCheck);
-    vm.SiteCheck.WantedName = "Karoo Coffee";
+    var domainsWindow = window.ShowTool(ToolKind.Domains, services);
+    var domains = domainsWindow.Tools.Domains;
+    domains.WantedName = "Karoo Coffee";
     foreach (var check in new Webignite.Core.Web.DomainCheck[]
     {
         new("karoocoffee.co.za", Webignite.Core.Web.DomainState.Taken, "Somebody has it: it has name servers. Its registry doesn't publish who or until when."),
@@ -3922,16 +3923,15 @@ Save("site-check");
         new("karoocoffee.africa", Webignite.Core.Web.DomainState.Free, "The registry has no such name, so it can be registered."),
         new("karoocoffee.org.za", Webignite.Core.Web.DomainState.LooksFree, "DNS has never heard of it, so it is almost certainly free. The registrar confirms when you order."),
     })
-        vm.SiteCheck.FreeResults.Add(check);
-    vm.SiteCheck.FreeMessage = "2 of these are free.";
-    vm.SiteCheck.Refreshed();
+        domains.FreeResults.Add(check);
+    domains.FreeMessage = "2 of these are free.";
+    domains.Refreshed();
     Dispatcher.UIThread.RunJobs();
-    Check("A name is tried with .co.za first, then .com and the rest",
-        Webignite.Core.Web.DomainAvailability.Names("Karoo Coffee").Take(2).SequenceEqual(["karoocoffee.co.za", "karoocoffee.com"]) && vm.SiteCheck.HasFreeResults);
-    Save("site-domain-free");
-    vm.SiteCheck.FreeResults.Clear();
-    vm.SiteCheck.WantedName = vm.SiteCheck.FreeMessage = "";
-    vm.SiteCheck.Refreshed();
+    Check("A name is tried with .co.za first, then .com and the rest, in a window of its own",
+        Webignite.Core.Web.DomainAvailability.Names("Karoo Coffee").Take(2).SequenceEqual(["karoocoffee.co.za", "karoocoffee.com"]) && domains.HasFreeResults
+        && domainsWindow.Width < 700);
+    SaveWindow(domainsWindow, "tools-domain-free");
+    domainsWindow.Close();
 }
 
 // The speed test out of Google's shared allowance: the reason, and where to put a free key of your own.
