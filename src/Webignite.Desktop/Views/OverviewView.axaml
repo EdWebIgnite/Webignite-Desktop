@@ -287,12 +287,11 @@
                 <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenCommand}" ToolTip.Tip="Open the mail">
                   <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Text}"><Run Text="{Binding From}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding Subject}" /></TextBlock>
                 </Button>
-                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"><Run Text="{Binding Answer}" FontWeight="SemiBold" /><Run Text=". " /><Run Text="{Binding Why}" /></TextBlock>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Who}" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Button Classes="filter" Classes.on="{Binding IsAccept}" Content="Accept" Command="{Binding DraftCommand}" CommandParameter="Accept" />
-                  <Button Classes="filter" Classes.on="{Binding IsSuggest}" Content="Suggest a time" Command="{Binding DraftCommand}" CommandParameter="SuggestTime" />
-                  <Button Classes="filter" Classes.on="{Binding IsDelegate}" Content="Delegate" Command="{Binding DraftCommand}" CommandParameter="Delegate" />
-                  <Button Classes="filter" Classes.on="{Binding IsDecline}" Content="Decline" Command="{Binding DraftCommand}" CommandParameter="Decline" />
+                  <Button Classes="filter" Content="Accept" Command="{Binding DraftCommand}" CommandParameter="Accept" ToolTip.Tip="Write a reply accepting" />
+                  <Button Classes="filter" Content="Suggest a time" Command="{Binding DraftCommand}" CommandParameter="SuggestTime" ToolTip.Tip="Write a reply suggesting another time" />
+                  <Button Classes="filter" Content="Decline" Command="{Binding DraftCommand}" CommandParameter="Decline" ToolTip.Tip="Write a reply declining" />
                   <Button Classes="link" Content="Find a time" Command="{Binding FindTimeCommand}" VerticalAlignment="Center" Margin="6,0,0,0"
                           ToolTip.Tip="Times free in every diary picked, to offer in the reply, then Book this when they answer" />
                 </StackPanel>

@@ -214,16 +214,6 @@
             <Button Classes="link" Content="Cancel" Command="{Binding CancelSendLaterCommand}" />
           </StackPanel>
         </Border>
-        <Border Classes="card" Padding="12,8" IsVisible="{Binding AskingToDiscard}">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-              <Button Classes="quiet" Content="Save draft" Command="{Binding SaveAndCloseCommand}" />
-              <Button Classes="quiet" Content="Throw away" Command="{Binding DiscardCommand}" />
-              <Button Classes="link" Content="Keep writing" Command="{Binding KeepWritingCommand}" />
-            </StackPanel>
-            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="Keep this as a draft?" />
-          </DockPanel>
-        </Border>
         <!-- Save draft on the left; Send far right with Send later beside it. -->
         <DockPanel>
           <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
@@ -463,6 +453,21 @@
       </Border>
     </DockPanel>
   </DockPanel>
+  <!-- Closing a mail with something typed asks in the middle of it, over everything, so the question can't be missed. -->
+  <Border IsVisible="{Binding AskingToDiscard}" Background="{DynamicResource Scrim}">
+    <Border Background="{DynamicResource Surface}" CornerRadius="10" BoxShadow="{DynamicResource OverlayShadow}" Padding="20,18"
+            MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="h2" Text="Save this mail as a draft?" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Saved, it waits in Drafts for you to finish. Thrown away, what you typed is gone." />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="link" Content="Keep writing" Command="{Binding KeepWritingCommand}" />
+          <Button Classes="quiet" Content="Throw away" Command="{Binding DiscardCommand}" />
+          <Button Classes="primary" Content="Save draft" Command="{Binding SaveAndCloseCommand}" IsEnabled="{Binding !IsWorking}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
   <!-- Suggestions under whichever address box is being typed in -->
   <Popup x:Name="SuggestionsPopup" IsOpen="{Binding HasSuggestions}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="False">
     <Border Classes="card" Padding="4" MinWidth="320" BoxShadow="{DynamicResource PopupShadow}">

@@ -6724,6 +6724,18 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         var composeView = composeWindow.GetVisualDescendants().OfType<ComposeView>().FirstOrDefault();
         Check("A mail's window made big stretches the mail to fill it",
             composeView is not null && composeView.Bounds.Width >= composeWindow.ClientSize.Width - 1 && composeView.Bounds.Height >= composeWindow.ClientSize.Height - 1);
+        composeWindow.WindowState = Avalonia.Controls.WindowState.Normal;
+        composeWindow.Width = 780;
+        composeWindow.Height = 720;
+        // Closing a mail with something typed asks in a pop-up over it; Keep writing leaves it as it was.
+        composeWindow.Close();
+        Dispatcher.UIThread.RunJobs();
+        Check("Closing a typed mail with the window's X asks whether to save it as a draft, and the window stays",
+            fresh.AskingToDiscard && window.ComposeWindows.Count == 1);
+        SaveWindow(composeWindow, "mail-compose-close-question");
+        fresh.KeepWritingCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("Keep writing goes back to the mail", !fresh.AskingToDiscard && window.ComposeWindows.Count == 1);
     }
     writing.Composer!.DiscardCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
@@ -7118,8 +7130,9 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         if (proposalsShot is not null)
             Avalonia.Controls.ControlExtensions.BringIntoView(proposalsShot);
         SaveDemo(Page.Overview, "demo-diary-proposals");
-        // Step 11: requests for time from the Wants time group, each with the matrix's answer.
-        Check("Overview lists the demo's meeting requests, each with an answer", sweptOverview.HasRequests);
+        // Step 11: requests for time from the Wants time group, each saying who it is from.
+        Check("Overview lists the demo's meeting requests, each saying who it is from", sweptOverview.HasRequests
+            && sweptOverview.Requests.All(r => r.Who.Length > 1));
         var requestsShot = demoWindow.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().FirstOrDefault(t => t.Text == "Meeting requests");
         if (requestsShot is not null)
             Avalonia.Controls.ControlExtensions.BringIntoView(requestsShot);
