@@ -120,10 +120,10 @@ public static partial class Trips
     [GeneratedRegex(@"(?:booking|confirmation|reservation|order)\s*(?:reference|ref|number|no\.?|code)?\s*[:#]?\s*(?<ref>[A-Z0-9]{5,12})\b", RegexOptions.IgnoreCase)]
     private static partial Regex ReferenceIn();
 
-    [GeneratedRegex(@"\b(?<d>\d{1,2})(?:st|nd|rd|th)?\s+(?<m>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:\s+(?<y>\d{4}))?", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?<d>[0-9]{1,2})(?:st|nd|rd|th)?\s+(?<m>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?(?:\s+(?<y>[0-9]{4}))?", RegexOptions.IgnoreCase)]
     private static partial Regex DateIn();
 
-    [GeneratedRegex(@"\b(?<h>[01]?\d|2[0-3])[:.](?<min>[0-5]\d)\b")]
+    [GeneratedRegex(@"\b(?<h>[01]?[0-9]|2[0-3])[:.](?<min>[0-5][0-9])\b")]
     private static partial Regex TimeIn();
 
     /// <summary>

@@ -80,12 +80,23 @@ public static class Postings
                 Lines = [.. shares.Select(x => JournalLine.Dr(x.Account, x.Amount, client)), JournalLine.Cr(debtors, credit.Amount, client)],
             });
         }
-        if (own.Voided is { } voided && total > 0)
-            entries.Add(new JournalEntry
-            {
-                Id = $"void-{s.Id}", Date = DateOnly.FromDateTime(voided.LocalDateTime), Memo = $"Invoice {number} voided, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
-                Lines = [.. income.Select(i => JournalLine.Dr(i.Account, i.Amount, client)), JournalLine.Cr(debtors, total, client)],
-            });
+        if (own.Voided is { } voided)
+        {
+            var day = DateOnly.FromDateTime(voided.LocalDateTime);
+            if (total > 0)
+                entries.Add(new JournalEntry
+                {
+                    Id = $"void-{s.Id}", Date = day, Memo = $"Invoice {number} voided, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
+                    Lines = [.. income.Select(i => JournalLine.Dr(i.Account, i.Amount, client)), JournalLine.Cr(debtors, total, client)],
+                });
+            // The deposits it took off go back to being held for the client, ready for the invoice that replaces it.
+            if (Deposits.Taken(s) is > 0 and var returned)
+                entries.Add(new JournalEntry
+                {
+                    Id = $"void-deposits-{s.Id}", Date = day, Memo = $"Deposits held again, {number} voided, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
+                    Lines = [JournalLine.Dr(debtors, returned, client), JournalLine.Cr(held, returned, client)],
+                });
+        }
         return entries;
     }
 

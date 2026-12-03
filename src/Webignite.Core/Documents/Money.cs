@@ -6,7 +6,7 @@ public static class Money
     public static decimal Cents(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>
-    /// The currency amounts are shown in: one of <see cref="Currencies.All"/>, GBP until Settings says otherwise.
+    /// The currency amounts are shown in: one of <see cref="Currencies.All"/>, Rand until Settings says otherwise.
     /// Set once by the app as it starts and when Settings changes it; until each company has its own currency, it
     /// is the same for the whole app.
     /// </summary>
@@ -24,7 +24,9 @@ public static class Money
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
-        var cleaned = text.Trim().TrimStart('R', 'r').Replace(" ", "").Replace(" ", "");
+        var cleaned = string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+        var sign = cleaned.StartsWith('-') ? "-" : "";
+        cleaned = sign + cleaned[sign.Length..].TrimStart('R', 'r', '£', '€', '$');
         // Accept a comma as the decimal mark when there is no dot, as many people type it, except where it
         // can only be grouping: "1,250" is R 1 250, while "1250,50" and "12,5" are decimals.
         if (!cleaned.Contains('.') && cleaned.Count(c => c == ',') == 1 && !IsThousands(cleaned))

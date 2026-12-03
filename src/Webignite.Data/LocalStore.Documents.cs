@@ -1,3 +1,4 @@
+using System.Globalization;
 using Webignite.Core.Documents;
 
 namespace Webignite.Data;
@@ -10,17 +11,10 @@ public sealed partial class LocalStore
     public StoredDocument Save(StoredDocument stored)
     {
         var now = clock.GetUtcNow();
-        var existing = Get(stored.Id);
-        stored = stored with { Created = existing?.Created ?? now, Updated = now };
-        Run("""
-            INSERT INTO documents (id, kind, status, created, updated, payload)
-            VALUES ($id, $kind, $status, $created, $updated, $payload)
-            ON CONFLICT (id) DO UPDATE SET kind = $kind, status = $status, updated = $updated, payload = $payload
-            """,
-            ("$id", stored.Id), ("$kind", stored.Document.Kind.ToString()), ("$status", stored.Status.ToString()),
-            ("$created", stored.Created.ToString("O")), ("$updated", stored.Updated.ToString("O")),
-            ("$payload", Seal(DocumentContext + stored.Id, stored)));
-        return stored;
+        // The created time is in its own column, so the document itself needn't be unlocked to keep it.
+        using var created = Command("SELECT created FROM documents WHERE id = $id", ("$id", stored.Id));
+        var first = created.ExecuteScalar() is string kept ? DateTimeOffset.Parse(kept, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) : now;
+        return Write(stored with { Created = first, Updated = now });
     }
 
     /// <summary>
@@ -46,15 +40,17 @@ public sealed partial class LocalStore
     });
 
     /// <summary>A document as it came from the other PC, kept with its own times.</summary>
-    public StoredDocument PutAsSynced(StoredDocument stored)
+    public StoredDocument PutAsSynced(StoredDocument stored) => Write(stored);
+
+    private StoredDocument Write(StoredDocument stored)
     {
         Run("""
             INSERT INTO documents (id, kind, status, created, updated, payload)
             VALUES ($id, $kind, $status, $created, $updated, $payload)
-            ON CONFLICT (id) DO UPDATE SET kind = $kind, status = $status, updated = $updated, payload = $payload
+            ON CONFLICT (id) DO UPDATE SET kind = $kind, status = $status, created = $created, updated = $updated, payload = $payload
             """,
             ("$id", stored.Id), ("$kind", stored.Document.Kind.ToString()), ("$status", stored.Status.ToString()),
-            ("$created", stored.Created.ToString("O")), ("$updated", stored.Updated.ToString("O")),
+            ("$created", stored.Created.ToString("O", CultureInfo.InvariantCulture)), ("$updated", stored.Updated.ToString("O", CultureInfo.InvariantCulture)),
             ("$payload", Seal(DocumentContext + stored.Id, stored)));
         return stored;
     }

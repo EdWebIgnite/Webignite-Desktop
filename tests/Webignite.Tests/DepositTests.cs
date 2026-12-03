@@ -79,6 +79,31 @@ public sealed class DepositTests
     }
 
     [Fact]
+    public void Voiding_the_final_invoice_leaves_nothing_owed_and_the_deposit_held_again()
+    {
+        var (_, deposit, final) = Billed();
+        var voided = OwnInvoicing.Void(final, On(Due.AddDays(-7)))!;
+        var chart = Webignite.Core.Books.ChartOfAccounts.Default;
+        var onFinal = Webignite.Core.Books.Postings.For(voided, chart).SelectMany(e => e.Lines).ToList();
+        Assert.Equal(0m, onFinal.Where(l => l.Account == "1100").Sum(l => l.Debit - l.Credit));
+        var both = Webignite.Core.Books.Postings.All([deposit, voided], chart).SelectMany(e => e.Lines);
+        Assert.Equal(4500m, both.Where(l => l.Account == "2400").Sum(l => l.Credit - l.Debit));
+    }
+
+    [Fact]
+    public void Voiding_an_invoice_whose_discount_lapsed_clears_the_lapse()
+    {
+        var (_, _, final) = Billed();
+        var lapsed = ConditionalDiscount.Check(final, Due.AddDays(4));
+        Assert.NotNull(lapsed.Own!.DiscountLapsed);
+        var voided = OwnInvoicing.Void(lapsed, On(Due.AddDays(5)))!;
+        Assert.Null(voided.Own!.DiscountLapsed);
+        var debtors = Webignite.Core.Books.Postings.For(voided, Webignite.Core.Books.ChartOfAccounts.Default)
+            .SelectMany(e => e.Lines).Where(l => l.Account == "1100").Sum(l => l.Debit - l.Credit);
+        Assert.Equal(0m, debtors);
+    }
+
+    [Fact]
     public void A_voided_deposit_is_not_taken_off_and_the_share_must_make_sense()
     {
         var quote = Quote();

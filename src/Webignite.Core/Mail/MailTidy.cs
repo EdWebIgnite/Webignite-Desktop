@@ -55,7 +55,7 @@ public static partial class MailTidy
     [GeneratedRegex(@"\s(?<name>width|height)\s*=\s*(?:""(?<v>[^""]*)""|'(?<v>[^']*)'|(?<v>[^\s>]+))", RegexOptions.IgnoreCase)]
     private static partial Regex SizeAttribute();
 
-    [GeneratedRegex(@"(?<![\w-])(?<name>(?:max-|min-)?(?:width|height))\s*:\s*(?<n>\d*\.?\d+)\s*(?<unit>in|cm|mm|pt|pc)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<![\w-])(?<name>(?:max-|min-)?(?:width|height))\s*:\s*(?<n>[0-9]*\.?[0-9]+)\s*(?<unit>in|cm|mm|pt|pc)\b", RegexOptions.IgnoreCase)]
     private static partial Regex OtherUnits();
 
     [GeneratedRegex(@"(?<![\w-])(?<name>width|height|max-width)\s*:\s*(?<v>[^;]+)", RegexOptions.IgnoreCase)]

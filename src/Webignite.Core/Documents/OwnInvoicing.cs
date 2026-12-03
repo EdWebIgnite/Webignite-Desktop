@@ -36,8 +36,16 @@ public sealed record OwnPayment(DateOnly Date, decimal Amount, string? Note = nu
 /// </summary>
 public static partial class OwnInvoicing
 {
-    [GeneratedRegex(@"^(?<prefix>.*?)(?<digits>\d+)$")]
+    // ASCII digits only, and at most 18 so the value always fits in a long.
+    [GeneratedRegex(@"^(?<prefix>.*?)(?<digits>[0-9]{1,18})$")]
     private static partial Regex Numbered();
+
+    private readonly record struct Numbering(string Prefix, string Digits, long Value);
+
+    /// <summary>Each number that ends in digits, split into its prefix and its digits.</summary>
+    private static List<Numbering> Split(IEnumerable<string?> numbers) =>
+        [.. numbers.OfType<string>().Select(n => Numbered().Match(n.Trim())).Where(m => m.Success)
+            .Select(m => new Numbering(m.Groups["prefix"].Value, m.Groups["digits"].Value, long.Parse(m.Groups["digits"].Value, CultureInfo.InvariantCulture)))];
 
     /// <summary>The number a quote or invoice shows: Xero's, else the one Webignite gave it.</summary>
     public static string? NumberOf(StoredDocument s) => s.Xero.Number ?? s.Own?.Number;
@@ -54,22 +62,15 @@ public static partial class OwnInvoicing
         {
             var setPrefix = set.Groups["prefix"].Value;
             var setDigits = set.Groups["digits"].Value;
-            var same = all.Where(s => s.Document.Kind == kind).Select(NumberOf).OfType<string>()
-                .Select(n => Numbered().Match(n.Trim()))
-                .Where(m => m.Success && string.Equals(m.Groups["prefix"].Value, setPrefix, StringComparison.OrdinalIgnoreCase))
-                .Select(m => (Value: long.Parse(m.Groups["digits"].Value, CultureInfo.InvariantCulture), Width: m.Groups["digits"].Value.Length))
+            var same = Split(all.Where(s => s.Document.Kind == kind).Select(NumberOf))
+                .Where(n => string.Equals(n.Prefix, setPrefix, StringComparison.OrdinalIgnoreCase))
                 .ToList();
             var value = Math.Max(long.Parse(setDigits, CultureInfo.InvariantCulture), same.Count == 0 ? 1 : same.Max(u => u.Value) + 1);
-            var setWidth = Math.Max(setDigits.Length, same.Count == 0 ? 0 : same.Max(u => u.Width));
+            var setWidth = Math.Max(setDigits.Length, same.Count == 0 ? 0 : same.Max(u => u.Digits.Length));
             return setPrefix + value.ToString(CultureInfo.InvariantCulture).PadLeft(setWidth, '0');
         }
         var fallback = kind == DocumentKind.Quote ? "QU-" : "INV-";
-        var used = all.Where(s => s.Document.Kind == kind)
-            .Select(NumberOf).OfType<string>()
-            .Select(n => Numbered().Match(n.Trim()))
-            .Where(m => m.Success)
-            .Select(m => (Prefix: m.Groups["prefix"].Value, Digits: m.Groups["digits"].Value, Value: long.Parse(m.Groups["digits"].Value, CultureInfo.InvariantCulture)))
-            .ToList();
+        var used = Split(all.Where(s => s.Document.Kind == kind).Select(NumberOf));
         if (used.Count == 0)
             return fallback + "0001";
         // The prefix used most, so one odd number (a test, a typo) doesn't change them all.
@@ -119,7 +120,7 @@ public static partial class OwnInvoicing
     /// <summary>Why a payment can't be recorded as typed, or null when it can.</summary>
     public static string? Check(StoredDocument s, decimal? amount, DateOnly? date, DateOnly today) =>
         amount is null ? "Type the amount paid, like 500 or 1 250.50."
-        : amount <= 0 ? "Type an amount above R 0."
+        : amount <= 0 ? $"Type an amount above {Money.Show(0)}."
         : amount > Due(s) ? $"That's more than the {Money.Show(Due(s))} still owed."
         : date is null ? "Pick the day it was paid."
         : date > today ? "The day it was paid can't be in the future."
@@ -164,7 +165,8 @@ public static partial class OwnInvoicing
 
     public static StoredDocument? Void(StoredDocument s, DateTimeOffset now) => !CanVoid(s) ? null : s with
     {
-        Own = s.Own! with { Voided = now },
+        // A voided invoice is owed nothing, so a discount that had lapsed on it no longer adds anything either.
+        Own = s.Own! with { Voided = now, DiscountLapsed = null },
         Settled = new SettledState { On = now, As = Settlement.Voided },
     };
 
@@ -175,10 +177,7 @@ public static partial class OwnInvoicing
     /// <summary>The next credit note number: CN-0001, then on from the highest made here or drafted in Xero.</summary>
     public static string NextCreditNumber(IEnumerable<StoredDocument> all)
     {
-        var numbers = all.SelectMany(d => (d.Own?.Credits.Select(c => c.Number) ?? []).Concat(d.CreditNotes.Select(c => c.Number).OfType<string>()))
-            .Select(n => Numbered().Match(n.Trim())).Where(m => m.Success)
-            .Select(m => (Prefix: m.Groups["prefix"].Value, Digits: m.Groups["digits"].Value, Value: long.Parse(m.Groups["digits"].Value, CultureInfo.InvariantCulture)))
-            .ToList();
+        var numbers = Split(all.SelectMany(d => (d.Own?.Credits.Select(c => c.Number) ?? []).Concat(d.CreditNotes.Select(c => c.Number))));
         if (numbers.Count == 0)
             return "CN-0001";
         var top = numbers.MaxBy(n => n.Value);
@@ -187,7 +186,7 @@ public static partial class OwnInvoicing
 
     /// <summary>Why a credit can't be made as typed, or null when it can. No amount means all that's still owed.</summary>
     public static string? CheckCredit(StoredDocument s, decimal? amount) =>
-        amount is <= 0 ? "Type an amount above R 0, or leave it empty to credit all that's owed."
+        amount is <= 0 ? $"Type an amount above {Money.Show(0)}, or leave it empty to credit all that's owed."
         : amount > Due(s) ? $"That's more than the {Money.Show(Due(s))} still owed."
         : null;
 

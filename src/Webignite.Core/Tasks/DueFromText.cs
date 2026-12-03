@@ -236,7 +236,7 @@ public static partial class DueFromText
     private const string Cue = @"(?<cue>by|before|until|till|til|for|due|no later than|not later than)";
     private const string DateCue = @"(?<cue>by|before|until|till|til|for|due|on|no later than|not later than)";
     private const string MonthName = @"(?<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-    private const string Ordinal = @"(?<day>\d{1,2})(?:st|nd|rd|th)?";
+    private const string Ordinal = @"(?<day>[0-9]{1,2})(?:st|nd|rd|th)?";
 
     [GeneratedRegex(@"\b(?:(?:by|before|until|for)\s+)?(?:eod|cob|close of play|close of business|(?:the\s+)?end of (?:the\s+|play\s+)?(?:work(?:ing)?\s+)?day|end of play)\b(?!\s+(?:on|tomorrow|friday|monday|tuesday|wednesday|thursday))", RegexOptions.IgnoreCase)]
     private static partial Regex EndOfDay();
@@ -250,19 +250,19 @@ public static partial class DueFromText
     [GeneratedRegex(@"\b(?<cue>by|before|until|till|til|for|due|this|next|no later than|not later than)\s+(?:this\s+)?(?<day>monday|mon|tuesday|tues?|wednesday|wed|thursday|thurs?|friday|fri|saturday|sat|sunday|sun)\b(?!\s+week)", RegexOptions.IgnoreCase)]
     private static partial Regex WeekdayCue();
 
-    [GeneratedRegex(Cue + @"\s+(?:the\s+)?(?<day>\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(Cue + @"\s+(?:the\s+)?(?<day>[0-9]{1,2})(?:st|nd|rd|th)\b(?!\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))", RegexOptions.IgnoreCase)]
     private static partial Regex DayOfMonthCue();
 
-    [GeneratedRegex(@"\b" + DateCue + @"\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:the\s+)?" + Ordinal + @"\s+(?:of\s+)?" + MonthName + @"\b(?:,?\s+(?<year>\d{4}))?", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b" + DateCue + @"\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:the\s+)?" + Ordinal + @"\s+(?:of\s+)?" + MonthName + @"\b(?:,?\s+(?<year>[0-9]{4}))?", RegexOptions.IgnoreCase)]
     private static partial Regex DayMonth();
 
-    [GeneratedRegex(@"\b" + DateCue + @"\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?" + MonthName + @"\s+(?:the\s+)?" + Ordinal + @"\b(?:,?\s+(?<year>\d{4}))?", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b" + DateCue + @"\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?" + MonthName + @"\s+(?:the\s+)?" + Ordinal + @"\b(?:,?\s+(?<year>[0-9]{4}))?", RegexOptions.IgnoreCase)]
     private static partial Regex MonthDay();
 
-    [GeneratedRegex(@"\b" + DateCue + @"\s+(?<a>\d{1,2})[/.](?<b>\d{1,2})(?:[/.](?<year>\d{4}|\d{2}))?\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b" + DateCue + @"\s+(?<a>[0-9]{1,2})[/.](?<b>[0-9]{1,2})(?:[/.](?<year>[0-9]{4}|[0-9]{2}))?\b", RegexOptions.IgnoreCase)]
     private static partial Regex Figures();
 
-    [GeneratedRegex(@"\b" + DateCue + @"\s+(?<date>\d{4}-\d{2}-\d{2})\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b" + DateCue + @"\s+(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})\b", RegexOptions.IgnoreCase)]
     private static partial Regex Iso();
 
     [GeneratedRegex(@"\b(?:(?:by|before|until|for)\s+)?(?:the\s+)?(?:end of (?:the\s+)?(?<next>next\s+)?month|month[- ]end|eom)\b", RegexOptions.IgnoreCase)]
@@ -277,6 +277,6 @@ public static partial class DueFromText
     [GeneratedRegex(@"\b(?:by|before|for|during|sometime|some time|later)\s+this week\b", RegexOptions.IgnoreCase)]
     private static partial Regex ThisWeek();
 
-    [GeneratedRegex(@"\b(?:within|in)\s+(?:the\s+next\s+)?(?<count>\d{1,2}|an?|one|two|three|four|five|six|seven|ten|a couple of)\s+(?<unit>(?:working\s+|business\s+)?days?|weeks?|hours?)(?:'|’)?(?:\s+time)?\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:within|in)\s+(?:the\s+next\s+)?(?<count>[0-9]{1,2}|an?|one|two|three|four|five|six|seven|ten|a couple of)\s+(?<unit>(?:working\s+|business\s+)?days?|weeks?|hours?)(?:'|’)?(?:\s+time)?\b", RegexOptions.IgnoreCase)]
     private static partial Regex Within();
 }

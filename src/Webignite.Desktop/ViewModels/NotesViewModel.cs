@@ -393,7 +393,6 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
     {
         Keep();
         services.Notes.Changed -= NotesChanged;
-        StopSaveTimer();
     }
 }
 

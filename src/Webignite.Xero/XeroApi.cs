@@ -36,6 +36,11 @@ public sealed class XeroApi(XeroSession session, HttpClient http, string tenantI
             {
                 throw new XeroException("Couldn't reach Xero. Check the internet connection and try again.", e);
             }
+            // HttpClient's timeout comes as a cancel; nobody asked for it, so it must not pass for one and be ignored.
+            catch (TaskCanceledException e) when (!cancel.IsCancellationRequested)
+            {
+                throw new XeroException("Xero took too long to answer. Try again in a minute.", e);
+            }
             using (response)
             {
                 if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt < 2)
@@ -102,7 +107,7 @@ public sealed class XeroApi(XeroSession session, HttpClient http, string tenantI
             var bytes = await response.Content.ReadAsByteArrayAsync(cancel);
             return bytes.Length > 4 && bytes[0] == '%' && bytes[1] == 'P' ? bytes : throw new XeroException("Xero didn't send a PDF.");
         }
-        catch (HttpRequestException e)
+        catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !cancel.IsCancellationRequested)
         {
             throw new XeroException("Couldn't download the PDF from Xero. Try again.", e);
         }

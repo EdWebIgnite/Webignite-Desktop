@@ -45,11 +45,17 @@ internal static class Pdfium
     /// <summary>An open PDF and the memory it reads from; both go when it's disposed.</summary>
     public sealed class Document(IntPtr handle, IntPtr memory) : IDisposable
     {
+        private bool closed;
+
         public IntPtr Handle => handle;
         public int PageCount => FPDF_GetPageCount(handle);
 
+        // Closing native memory twice would bring the whole app down, so a second call does nothing.
         public void Dispose()
         {
+            if (closed)
+                return;
+            closed = true;
             FPDF_CloseDocument(handle);
             if (memory != IntPtr.Zero)
                 Marshal.FreeHGlobal(memory);
@@ -132,25 +138,23 @@ internal static class Pdfium
     public static void PutJpeg(IntPtr document, IntPtr page, byte[] jpeg, double width, double height)
     {
         var image = FPDFPageObj_NewImageObj(document);
-        var pinned = GCHandle.Alloc(jpeg, GCHandleType.Pinned);
-        try
+        // PDFium reads the picture through this during the call ("inline"), copying from the array as it goes.
+        GetBlock read = (param, position, buffer, size) =>
         {
-            GetBlock read = (param, position, buffer, size) =>
-            {
-                var (from, length) = ((long)position.Value, (long)size.Value);
-                if (from < 0 || length < 0 || from + length > jpeg.Length)
-                    return 0;
-                Marshal.Copy(jpeg, (int)from, buffer, (int)length);
-                return 1;
-            };
-            var access = new FileAccess { FileLength = new CULong((nuint)jpeg.Length), GetBlock = Marshal.GetFunctionPointerForDelegate(read) };
-            if (!FPDFImageObj_LoadJpegFileInline([page], 1, image, ref access))
-                throw new IOException("A picture couldn't be put on the page.");
-            GC.KeepAlive(read);
-        }
-        finally
+            var (from, length) = ((long)position.Value, (long)size.Value);
+            if (from < 0 || length < 0 || from + length > jpeg.Length)
+                return 0;
+            Marshal.Copy(jpeg, (int)from, buffer, (int)length);
+            return 1;
+        };
+        var access = new FileAccess { FileLength = new CULong((nuint)jpeg.Length), GetBlock = Marshal.GetFunctionPointerForDelegate(read) };
+        var loaded = FPDFImageObj_LoadJpegFileInline([page], 1, image, ref access);
+        GC.KeepAlive(read);
+        if (!loaded)
         {
-            pinned.Free();
+            // Not on a page yet, so it is ours to free.
+            FPDFPageObj_Destroy(image);
+            throw new IOException("A picture couldn't be put on the page.");
         }
         FPDFImageObj_SetMatrix(image, width, 0, 0, height, 0, 0);
         FPDFPage_InsertObject(page, image);
@@ -237,6 +241,7 @@ internal static class Pdfium
     [DllImport(Library)] public static extern void FPDFPage_InsertObject(IntPtr page, IntPtr item);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPage_GenerateContent(IntPtr page);
     [DllImport(Library)] public static extern IntPtr FPDFPageObj_NewImageObj(IntPtr document);
+    [DllImport(Library)] private static extern void FPDFPageObj_Destroy(IntPtr item);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool FPDFImageObj_LoadJpegFileInline(IntPtr[] pages, int count, IntPtr image, ref FileAccess file);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFImageObj_SetBitmap(IntPtr[] pages, int count, IntPtr image, IntPtr bitmap);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFImageObj_SetMatrix(IntPtr image, double a, double b, double c, double d, double e, double f);

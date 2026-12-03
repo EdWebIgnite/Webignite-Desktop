@@ -19,6 +19,16 @@ public sealed class OwnInvoicingTests
     }
 
     [Fact]
+    public void A_very_long_or_odd_number_does_not_stop_numbering()
+    {
+        StoredDocument[] all = [Samples.InXero("a").WithXero(x => x with { Number = "INV-0107" }),
+            Samples.InXero("d").WithXero(x => x with { Number = "INV-0106" }),
+            Samples.InXero("b").WithXero(x => x with { Number = "ORDER-123456789012345678901234" }),
+            Samples.InXero("c").WithXero(x => x with { Number = "INV-\u0661\u0662" })];
+        Assert.Equal("INV-0108", OwnInvoicing.NextNumber(DocumentKind.Invoice, all));
+    }
+
+    [Fact]
     public void Issuing_gives_the_next_number_and_counts_it_as_owed()
     {
         var earlier = Samples.InXero("x").WithXero(x => x with { Number = "INV-0107" });

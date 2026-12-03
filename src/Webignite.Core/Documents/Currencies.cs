@@ -43,12 +43,14 @@ public static class Currencies
     {
         var currency = Of(code);
         var gap = currency.SpaceGrouping ? " " : "";
-        var number = amount switch
+        var sign = amount < 0 ? "-" : "";
+        var size = Math.Abs(amount);
+        var number = size switch
         {
-            >= 1_000_000 => (amount / 1_000_000).ToString("0.#", CultureInfo.InvariantCulture) + "m",
-            >= 1000 => (amount / 1000).ToString("0.#", CultureInfo.InvariantCulture) + "k",
-            _ => amount.ToString("0", CultureInfo.InvariantCulture),
+            >= 1_000_000 => (size / 1_000_000).ToString("0.#", CultureInfo.InvariantCulture) + "m",
+            >= 1000 => (size / 1000).ToString("0.#", CultureInfo.InvariantCulture) + "k",
+            _ => size.ToString("0", CultureInfo.InvariantCulture),
         };
-        return currency.Symbol + gap + number;
+        return sign + currency.Symbol + gap + number;
     }
 }

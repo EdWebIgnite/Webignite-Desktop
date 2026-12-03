@@ -65,7 +65,7 @@ public sealed class FinanceTests : IDisposable
     public void Check_wants_a_real_amount_and_a_payee()
     {
         Assert.Empty(Ledger.Check(In(Today, 450m), Today));
-        Assert.Contains("Type an amount more than R 0.", Ledger.Check(In(Today, 0m), Today));
+        Assert.Contains($"Type an amount more than {Webignite.Core.Documents.Money.Show(0)}.", Ledger.Check(In(Today, 0m), Today));
         Assert.Contains("Amounts go to cents, two decimals at most.", Ledger.Check(In(Today, 1.005m), Today));
         Assert.Contains("Say who it was paid to.", Ledger.Check(Out(Today, 10m) with { Party = null }, Today));
     }

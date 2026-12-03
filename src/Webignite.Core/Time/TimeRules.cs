@@ -24,23 +24,27 @@ public static partial class TimeRules
         var plain = text.Trim().ToLowerInvariant().Replace(" ", "");
         if (plain.Length == 0)
             return null;
-        int? minutes = null;
-        if (decimal.TryParse(plain.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var hours))
-            minutes = (int)Math.Round(hours * 60);
+        // Worked out in decimal and checked before it becomes a whole number, so a long number typed is just too much.
+        decimal? minutes = null;
+        if (Number(plain) is { } hours)
+            minutes = hours <= MaxMinutes ? hours * 60 : decimal.MaxValue;
         else if (Clock().Match(plain) is { Success: true } clock)
             minutes = int.Parse(clock.Groups[1].Value, CultureInfo.InvariantCulture) * 60 + int.Parse(clock.Groups[2].Value, CultureInfo.InvariantCulture);
-        else if (HoursAndMinutes().Match(plain) is { Success: true } hm && (hm.Groups[1].Success || hm.Groups[2].Success))
-            minutes = (int)Math.Round(Number(hm.Groups[1].Value) * 60 + Number(hm.Groups[2].Value));
-        return minutes is > 0 and <= MaxMinutes ? minutes : null;
+        else if (HoursAndMinutes().Match(plain) is { Success: true } hm && (hm.Groups[1].Success || hm.Groups[2].Success)
+            && Number(hm.Groups[1].Value, 0) is { } h && Number(hm.Groups[2].Value, 0) is { } m && h <= MaxMinutes && m <= MaxMinutes)
+            minutes = h * 60 + m;
+        return minutes is { } total && Math.Round(total) is > 0 and <= MaxMinutes and var whole ? (int)whole : null;
     }
 
-    private static decimal Number(string text) =>
-        text.Length == 0 ? 0 : decimal.Parse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
+    // A number as typed, with a comma or a dot; null when it isn't one or is too long to hold.
+    private static decimal? Number(string text, decimal? empty = null) =>
+        text.Length == 0 ? empty
+        : decimal.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
 
-    [GeneratedRegex(@"^(\d{1,2}):([0-5]\d)$")]
+    [GeneratedRegex(@"^([0-9]{1,2}):([0-5][0-9])$")]
     private static partial Regex Clock();
 
-    [GeneratedRegex(@"^(?:(\d+(?:[.,]\d+)?)(?:h|hr|hrs|hour|hours))?(?:(\d+)(?:m|min|mins|minutes)?)?$")]
+    [GeneratedRegex(@"^(?:([0-9]+(?:[.,][0-9]+)?)(?:h|hr|hrs|hour|hours))?(?:([0-9]+)(?:m|min|mins|minutes)?)?$")]
     private static partial Regex HoursAndMinutes();
 
     /// <summary>"45 min", "1 h", "2 h 15 min".</summary>

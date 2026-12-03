@@ -67,5 +67,5 @@ public static class ConditionalDiscount
             : null;
 
     /// <summary>"If paid after 15 Jan 2027", for the line on the PDF.</summary>
-    public static string IfLateLabel(DateOnly due) => "If paid after " + due.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+    public static string IfLateLabel(DateOnly due) => "If paid after " + due.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 }

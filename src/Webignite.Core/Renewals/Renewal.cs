@@ -386,7 +386,7 @@ public static class RenewalRules
         if (renewal.PeriodMonths is < 1 or > 120)
             problems.Add("Choose how often it renews.");
         if (renewal.Cost < 0 || renewal.Price < 0)
-            problems.Add("Amounts can't be less than R 0.");
+            problems.Add($"Amounts can't be less than {Money.Show(0)}.");
         if (renewal.Price > 0 && ClientDirectory.Key(renewal.ClientName).Length == 0)
             problems.Add("Choose the client to charge, or leave the charge empty.");
         if (renewal.RemindDaysBefore is < 0 or > 365)

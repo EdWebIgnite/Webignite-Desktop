@@ -75,7 +75,7 @@ public static class DocumentSheets
         if (discount != 0 || tax != 0)
             totals.Add(new("Subtotal", Show(doc.Subtotal ?? doc.LinesTotal())));
         if (discount != 0)
-            totals.Add(new(doc.DocumentDiscountPercent is { } percent ? $"Discount ({percent.ToString("0.##", CultureInfo.InvariantCulture)}%)" : "Discount", Show(-discount)));
+            totals.Add(new(DocumentDiscount.Label(doc), Show(-discount)));
         if (tax != 0 || doc.VatRate is not null)
             totals.Add(new(doc.VatRate is { } rate ? $"VAT ({rate.ToString("0.##", CultureInfo.InvariantCulture)}%)" : "VAT", Show(tax)));
         // Once the discount has lapsed, it is added back before what was paid.

@@ -11,6 +11,21 @@ public class XeroPayloadTests
         new Line { Description = "Thank you" }) with { Notes = "EFT to FNB", DocumentDiscountAmount = 100m, Total = null });
 
     [Fact]
+    public void A_part_credit_on_a_vat_invoice_is_the_amount_typed_vat_included()
+    {
+        var company = new Webignite.Core.People.Company("homes", "Northfield Homes Ltd", "orange") { VatRegistered = true };
+        var doc = DocumentDefaults.Complete(Samples.NewInvoice(Samples.Priced("Groundworks", 1, 1000m)), Samples.Settings, Samples.Today, company);
+        var tax = CompanyBilling.XeroTaxType(company);
+
+        var part = XeroPayload.CreditNote(doc, "INV-0010", "contact-1", "200", tax, Samples.Today, 115m, "Snag list");
+        var full = XeroPayload.CreditNote(doc, "INV-0010", "contact-1", "200", tax, Samples.Today, null, null);
+
+        Assert.Equal("Inclusive", (string?)part["LineAmountTypes"]);
+        Assert.Equal(115m, (decimal)part["LineItems"]![0]!["UnitAmount"]!);
+        Assert.Equal("Exclusive", (string?)full["LineAmountTypes"]);
+    }
+
+    [Fact]
     public void A_vat_registered_company_s_invoice_goes_in_with_prices_before_vat()
     {
         var company = new Webignite.Core.People.Company("homes", "Northfield Homes Ltd", "orange") { VatRegistered = true };
