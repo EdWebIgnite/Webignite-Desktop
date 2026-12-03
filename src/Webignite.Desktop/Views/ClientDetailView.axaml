@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:app="using:Webignite.Desktop"
              xmlns:cc="using:Webignite.Core.Clients"
              x:Class="Webignite.Desktop.Views.ClientDetailView"
              x:DataType="vm:ClientDetailViewModel"
@@ -352,15 +353,15 @@
                                 <DataTemplate x:DataType="vm:ClientPersonRow">
                                   <Border Classes="taskrow" Padding="0,6">
                                     <Border.ContextMenu>
-                                      <ContextMenu>
+                                      <ContextMenu app:Menus.Short="True">
                                         <MenuItem Header="Open in Contacts" Command="{Binding OpenCommand}" />
                                         <MenuItem Header="Write a mail" Command="{Binding WriteCommand}" IsEnabled="{Binding HasEmail}" />
                                         <Separator />
-                                        <MenuItem Header="Make the contact person" Command="{Binding MakeMainCommand}" IsEnabled="{Binding NotMain}" />
-                                        <MenuItem Header="Send quotes to them" Command="{Binding SendQuotesCommand}" IsEnabled="{Binding CanGetQuotes}" />
-                                        <MenuItem Header="Send invoices to them" Command="{Binding MakeBillingCommand}" IsEnabled="{Binding CanGetInvoices}" />
-                                        <MenuItem Header="Send statements and reminders to them" Command="{Binding SendStatementsCommand}" IsEnabled="{Binding CanGetStatements}" />
-                                        <MenuItem Header="Send project mail to them" Command="{Binding SendProjectsCommand}" IsEnabled="{Binding CanGetProjects}" />
+                                        <MenuItem Classes="extra" Header="Make the contact person" Command="{Binding MakeMainCommand}" IsEnabled="{Binding NotMain}" />
+                                        <MenuItem Classes="extra" Header="Send quotes to them" Command="{Binding SendQuotesCommand}" IsEnabled="{Binding CanGetQuotes}" />
+                                        <MenuItem Classes="extra" Header="Send invoices to them" Command="{Binding MakeBillingCommand}" IsEnabled="{Binding CanGetInvoices}" />
+                                        <MenuItem Classes="extra" Header="Send statements and reminders to them" Command="{Binding SendStatementsCommand}" IsEnabled="{Binding CanGetStatements}" />
+                                        <MenuItem Classes="extra" Header="Send project mail to them" Command="{Binding SendProjectsCommand}" IsEnabled="{Binding CanGetProjects}" />
                                         <Separator />
                                         <MenuItem Header="Not with this client any more" Command="{Binding UnlinkCommand}" />
                                       </ContextMenu>

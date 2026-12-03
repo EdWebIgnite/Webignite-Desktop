@@ -95,7 +95,7 @@ public partial class ProjectsViewModel
 
     private void ShowKit()
     {
-        if (!IsMyDay)
+        if (!IsMyDay || !services.Settings.PaTools)
             return;
         var due = Webignite.Core.Family.KitLists.Today(services.Settings.KitLists, services.Settings.Family, services.Settings.Trips, DateOnly.FromDateTime(DateTime.Today));
         KitToday = due.Count == 0 ? null : new KitTodayRow(due, () => services.Go.To(Page.Family));

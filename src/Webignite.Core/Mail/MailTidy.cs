@@ -72,7 +72,7 @@ public static partial class MailTidy
         tidy = ButtonLinks().Replace(tidy, AsButton);
         // Which of the tables we are inside were made to give way, innermost last: their cells give way with them.
         var tables = new Stack<bool>();
-        return SizedTags().Replace(tidy, m =>
+        var sized = SizedTags().Replace(tidy, m =>
         {
             if (m.Groups["end"].Success)
             {
@@ -87,6 +87,71 @@ public static partial class MailTidy
                 tables.Push(gaveWay);
             return before + "<" + m.Groups["tag"].Value + attributes + ">" + after;
         });
+        return sized.Contains(PictureWrapper, StringComparison.Ordinal) ? BlocksAroundPictures(sized) : sized;
+    }
+
+    // The start of the wrapper a wide picture is put in to shrink with the pane.
+    private const string PictureWrapper = "<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:";
+
+    private static readonly HashSet<string> Inline = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "span", "a", "b", "i", "u", "strong", "em", "font", "small", "big", "sub", "sup", "s", "strike", "mark", "label",
+    };
+
+    private static readonly HashSet<string> Empty = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "br", "img", "hr", "meta", "input", "link", "col", "area", "base", "wbr", "source",
+    };
+
+    [GeneratedRegex(@"<(?<close>/)?(?<name>[a-zA-Z][a-zA-Z0-9:]*)\b[^>]*?(?<self>/)?>|<!--.*?-->", RegexOptions.Singleline)]
+    private static partial Regex AnyTag();
+
+    /// <summary>
+    /// A wide picture's wrapper takes its width from what it sits in, and inside a span or link (Outlook puts a
+    /// signature's picture in a span in a paragraph) the viewer gives it none, so the picture vanished. Every inline
+    /// tag it sits in, up to the paragraph or cell, is made a block, which looks the same as the picture fills the line.
+    /// </summary>
+    private static string BlocksAroundPictures(string html)
+    {
+        var open = new List<(string Name, int At, int Length)>();
+        var widen = new SortedDictionary<int, int>();
+        foreach (Match m in AnyTag().Matches(html))
+        {
+            if (!m.Groups["name"].Success)
+                continue;
+            var name = m.Groups["name"].Value;
+            if (m.Groups["close"].Success)
+            {
+                var last = open.FindLastIndex(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (last >= 0)
+                    open.RemoveRange(last, open.Count - last);
+                continue;
+            }
+            if (string.CompareOrdinal(html, m.Index, PictureWrapper, 0, PictureWrapper.Length) == 0)
+                for (var i = open.Count - 1; i >= 0 && Inline.Contains(open[i].Name); i--)
+                    widen[open[i].At] = open[i].Length;
+            if (!m.Groups["self"].Success && !Empty.Contains(name))
+                open.Add((name, m.Index, m.Length));
+        }
+        if (widen.Count == 0)
+            return html;
+        var builder = new System.Text.StringBuilder(html);
+        foreach (var (at, length) in widen.Reverse())
+            builder.Remove(at, length).Insert(at, AsBlock(html.Substring(at, length)));
+        return builder.ToString();
+    }
+
+    // An opening tag with display:block added to its style, or a style holding only that.
+    private static string AsBlock(string tag)
+    {
+        if (StyleAttribute().Match(tag) is { Success: true } style)
+        {
+            var value = style.Groups["v"];
+            var joined = Join(value.Value, "display:block").Replace("\"", "'", StringComparison.Ordinal);
+            return tag[..style.Index] + " style=\"" + joined + "\"" + tag[(style.Index + style.Length)..];
+        }
+        var end = tag.EndsWith("/>", StringComparison.Ordinal) ? tag.Length - 2 : tag.Length - 1;
+        return tag[..end].TrimEnd() + " style=\"display:block\"" + tag[end..];
     }
 
     [GeneratedRegex(@"<a\b(?<attrs>[^>]*)>(?<inner>(?:(?!</?a\b|<table\b|<div\b|<p\b).)*?)</a\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]

@@ -67,7 +67,7 @@ public static class TaskMenus
 
     /// <summary>Send to ClickUp, as on the task panel: once ClickUp is set up and the task isn't there yet.</summary>
     public static bool CanSendToClickUp(AppServices services, ProjectTask task) =>
-        task.ClickUpId is null && task.ClickUpUrl is not { Length: > 0 } && services.Settings.ClickUp.ListId is not null && services.ClickUp.Client is not null;
+        services.Settings.PaTools && task.ClickUpId is null && task.ClickUpUrl is not { Length: > 0 } && services.Settings.ClickUp.ListId is not null && services.ClickUp.Client is not null;
 
     private static async Task SendToClickUp(AppServices services, ProjectTask task)
     {

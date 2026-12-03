@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:app="using:Webignite.Desktop"
              x:Class="Webignite.Desktop.Views.DocumentsView"
              x:DataType="vm:DocumentsViewModel"
              x:Name="Root"
@@ -130,21 +131,21 @@
                 <Button Classes="trow"
                         Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
                   <Button.ContextMenu>
-                    <ContextMenu>
+                    <ContextMenu app:Menus.Short="True">
                       <MenuItem Header="Open" InputGesture="Enter" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
-                      <MenuItem Header="Make a copy" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).MakeCopyOfCommand}" CommandParameter="{Binding}" />
+                      <MenuItem Classes="extra" Header="Make a copy" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).MakeCopyOfCommand}" CommandParameter="{Binding}" />
                       <MenuItem Header="Make an invoice from it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).MakeInvoiceFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsQuote}" />
                       <MenuItem Header="Email it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).EmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanEmail}" />
                       <MenuItem Header="Make final and email" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).IssueAndEmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanIssueAndEmail}"
                                 ToolTip.Tip="Gives it the next number and opens the mail with the PDF. Nothing is sent until you press Send." />
-                      <MenuItem Header="Open in Xero" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenInXeroForCommand}" CommandParameter="{Binding}" IsVisible="{Binding InXero}" />
+                      <MenuItem Classes="extra" Header="Open in Xero" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenInXeroForCommand}" CommandParameter="{Binding}" IsVisible="{Binding InXero}" />
                       <MenuItem Header="Draft a chase" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).ChaseForCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanChase}"
                                 ToolTip.Tip="A reminder about the overdue invoice, drafted in Mail with the PDF. Nothing goes until you press Send." />
                       <MenuItem Header="Record a payment" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).RecordPaymentForCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanRecordPayment}" />
                       <Separator />
-                      <MenuItem Header="Open the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenClientOfCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasClient}" />
-                      <MenuItem Header="Write a mail to the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).WriteToClientCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasClient}" />
-                      <MenuItem Header="Copy the number" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).CopyNumberCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasNumber}" />
+                      <MenuItem Classes="extra" Header="Open the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenClientOfCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasClient}" />
+                      <MenuItem Classes="extra" Header="Write a mail to the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).WriteToClientCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasClient}" />
+                      <MenuItem Classes="extra" Header="Copy the number" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).CopyNumberCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasNumber}" />
                       <Separator IsVisible="{Binding CanDelete}" />
                       <MenuItem Header="Delete" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteRowCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanDelete}"
                                 ToolTip.Tip="It has not gone to Xero, so it is only deleted here. A note lets you put it back." />

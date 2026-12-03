@@ -53,6 +53,7 @@ public sealed class ShowcaseTourPageTests
     public Task The_tour_plays_on_the_demo_opening_its_pages_with_its_captions() => Ui.Run(async () =>
     {
         using var app = new TestApp();
+        app.Services.Settings.PaTools = true; // the demo and its tour belong to the personal assistant tools
         var demo = AppServices.ForDemo(app.Store); // shares the test's store, which the test app closes
         demo.Settings.Appearance = new AppearanceSettings { Motion = Motion.Off };
         DemoLoader.LoadIfEmpty(demo, Today);

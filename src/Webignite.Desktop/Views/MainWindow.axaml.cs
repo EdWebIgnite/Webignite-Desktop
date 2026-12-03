@@ -171,7 +171,7 @@ public partial class MainWindow : Window
             main.RestoreTabs(tabs);
             Dispatcher.UIThread.Post(() => RestorePopOuts(main, tabs));
         }
-        else if (Enum.TryParse<Page>(placement.LastPage, out var key) && main.Modules.FirstOrDefault(m => m.Key == key) is { } page)
+        else if (Enum.TryParse<Page>(placement.LastPage, out var key) && main.Modules.FirstOrDefault(m => m.Key == key && !main.Sidebar.Hides(m)) is { } page)
             main.Selected = page;
     }
 

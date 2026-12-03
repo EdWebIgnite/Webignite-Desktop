@@ -140,7 +140,8 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
         // The diaries given a Google calendar are read every 15 minutes.
         services.GoogleDiaries.Tick(now);
         // Tasks assigned in ClickUp come into the Planner every 15 minutes.
-        services.ClickUp.Tick(now);
+        if (services.Settings.PaTools)
+            services.ClickUp.Tick(now);
         try
         {
             services.Sweep.Tick(now);

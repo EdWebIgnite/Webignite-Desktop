@@ -47,9 +47,12 @@
   <Style Selector="Window.look-airy Border.underbar">
     <Setter Property="Padding" Value="26,14" />
   </Style>
+  <Style Selector="Window.look-airy Border.underbar.attachbar">
+    <Setter Property="Padding" Value="26,5" />
+  </Style>
   <Style Selector="Window.look-airy Button.attachchip">
     <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Padding" Value="12,7,6,7" />
+    <Setter Property="Padding" Value="10,3,4,3" />
     <Setter Property="Background" Value="{DynamicResource Surface2}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>

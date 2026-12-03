@@ -26,8 +26,13 @@ public sealed partial class RulerToolViewModel : ViewModelBase
 
     public bool HasMeasurements => Measurements.Count > 0;
 
+    /// <summary>Measures what is behind the app: its windows get out of the way first.</summary>
     [RelayCommand]
     private void MeasureScreen() => services.Go.MeasureScreen(AddMeasurement);
+
+    /// <summary>Measures the app itself: only this window gets out of the way.</summary>
+    [RelayCommand]
+    private void MeasureApp() => services.Go.MeasureScreen(AddMeasurement, stepAside: false);
 
     /// <summary>Keeps a size that was measured, newest first, the last twelve.</summary>
     public void AddMeasurement(string words)

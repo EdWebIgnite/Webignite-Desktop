@@ -75,6 +75,30 @@ public class ScreenRulerTests
     }
 
     [Fact]
+    public void A_straight_line_stays_dead_level_or_plumb_when_the_hand_drifts()
+    {
+        // Both ways allowed: the way moved further wins, so a two pixel wobble down still measures only across.
+        Assert.Equal(new Measured(301, 0), ScreenRuler.Line(100, 300, 400, 302, RulerLine.Straight, RulerMode.Both));
+        Assert.Equal(new Measured(0, 201), ScreenRuler.Line(50, 100, 47, 300, RulerLine.Straight, RulerMode.Both));
+        // A mode set by hand wins over the way moved.
+        Assert.Equal(new Measured(0, 3), ScreenRuler.Line(100, 300, 400, 302, RulerLine.Straight, RulerMode.Height));
+        Assert.Equal("301 px wide", ScreenRuler.Words(ScreenRuler.Line(100, 300, 400, 302, RulerLine.Straight, RulerMode.Both), 1));
+    }
+
+    [Fact]
+    public void A_diagonal_line_measures_its_own_length_and_ignores_the_mode()
+    {
+        var line = ScreenRuler.Line(0, 0, 30, 40, RulerLine.Diagonal, RulerMode.Width);
+        Assert.Equal(51, line.Diagonal);
+        Assert.Equal(new Measured(31, 41) { Diagonal = 51 }, line);
+        Assert.Equal("51", ScreenRuler.Plain(line));
+        Assert.Equal("51 px diagonal", ScreenRuler.Words(line, 1));
+        Assert.Equal("51 px diagonal (34 at 100%)", ScreenRuler.Words(line, 1.5));
+        // Laid flat, a diagonal is as long as the straight line between the same points.
+        Assert.Equal(301, ScreenRuler.Line(100, 300, 400, 300, RulerLine.Diagonal, RulerMode.Both).Diagonal);
+    }
+
+    [Fact]
     public void The_colour_under_the_pointer_reads_as_a_code_and_tab_goes_round_the_modes()
     {
         Assert.Equal("#E8590C", ScreenRuler.Hex(Orange));

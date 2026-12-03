@@ -62,6 +62,7 @@ public sealed class PlannerPicksBPageTests
     public Task The_demo_has_renewals_with_one_due_soon_and_sam_s_passport_from_his_profile() => Ui.Run(() =>
     {
         using var app = new TestApp();
+        app.Services.Settings.PaTools = true; // the passport alert checks it against trips
         var demo = Demo(app);
         var page = new RenewalsViewModel(demo);
         Assert.Contains(page.Due, r => r.Title == "Sam's car insurance (the Volvo)" && r.DueWords == "Renews in 6 days");
@@ -189,6 +190,7 @@ public sealed class PlannerPicksBPageTests
     public Task Today_s_kit_shows_on_my_day_and_ticking_it_on_family_leaves_the_rest() => Ui.Run(() =>
     {
         using var app = new TestApp();
+        app.Services.Settings.PaTools = true; // kit lists come from Family, a personal assistant tool
         var demo = Demo(app);
         using (var myDay = new ProjectsViewModel(demo, myDay: true))
         {

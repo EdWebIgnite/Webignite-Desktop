@@ -1672,7 +1672,8 @@ SaveLooks("mail");
     Check("A mail's right-click menu has the new choices", menu.Contains("Open in a new window") && menu.Contains("Make a task of it")
         && menu.Contains("Save as a file…") && menu.Any(h => h.StartsWith("Write to", StringComparison.Ordinal)) && menu.Contains("Select all"));
     vm.Mail.Reader.ToggleAttachmentsCommand.Execute(null);
-    Check("The attachments fold up and stay folded", !vm.Mail.Reader.AttachmentsOpen && services.Settings.MailView.AttachmentsFolded);
+    Check("The attachments fold up to one line naming the files, and stay folded", !vm.Mail.Reader.AttachmentsOpen && services.Settings.MailView.AttachmentsFolded
+        && vm.Mail.Reader.AttachmentNames.Length > 0);
     vm.Mail.Reader.ToggleRecipientsCommand.Execute(null);
     Save("mail-folded-details");
     vm.Mail.Reader.ToggleAttachmentsCommand.Execute(null);
@@ -4156,6 +4157,35 @@ Save("site-check");
     rulerWidth.Canvas.Press(new Point(420, 340));
     rulerWidth.Canvas.Release(new Point(420, 340));
     Check("The second point keeps the width", rulerWidth.Kept.IsCompletedSuccessfully && rulerWidth.Kept.Result == new Webignite.Core.Tools.Measured(301, 0));
+    // Straight line with both ways allowed: a hand that drifts 6 pixels down still measures dead level.
+    var rulerStraight = new RulerWindow(frozen, screenArea, 1);
+    rulerStraight.Show();
+    rulerStraight.Canvas.Use(Webignite.Core.Tools.RulerLine.Straight);
+    rulerStraight.Canvas.Press(new Point(120, 300));
+    rulerStraight.Canvas.Release(new Point(120, 300));
+    rulerStraight.Canvas.Hover(new Point(420, 306));
+    Dispatcher.UIThread.RunJobs();
+    Check("A straight line stays level when the pointer drifts", rulerStraight.Canvas.Now == new Webignite.Core.Tools.Measured(301, 0));
+    using (var rulerFrame = rulerStraight.CaptureRenderedFrame())
+    using (var rulerFile = File.Create(Path.Combine(output, "ruler-straight.png")))
+        rulerFrame?.Save(rulerFile, new PngBitmapEncoderOptions());
+    rulerStraight.Canvas.Stop();
+    // Diagonal, picked from the bar at the top as a click would.
+    var rulerDiagonal = new RulerWindow(frozen, screenArea, 1);
+    rulerDiagonal.Show();
+    Dispatcher.UIThread.RunJobs();
+    var barHit = Enumerable.Range(0, 400).Select(i => new Point(screenArea.Width / 2.0 - 200 + i * 2, 30))
+        .FirstOrDefault(p => { rulerDiagonal.Canvas.ClickBar(p); return rulerDiagonal.Canvas.Line == Webignite.Core.Tools.RulerLine.Diagonal; });
+    Check("The bar at the top picks a diagonal line", rulerDiagonal.Canvas.Line == Webignite.Core.Tools.RulerLine.Diagonal);
+    rulerDiagonal.Canvas.Press(new Point(120, 300));
+    rulerDiagonal.Canvas.Release(new Point(120, 300));
+    rulerDiagonal.Canvas.Hover(new Point(150, 340));
+    Dispatcher.UIThread.RunJobs();
+    Check("A diagonal line measures its own length", rulerDiagonal.Canvas.Now?.Diagonal == 51);
+    using (var rulerFrame = rulerDiagonal.CaptureRenderedFrame())
+    using (var rulerFile = File.Create(Path.Combine(output, "ruler-diagonal.png")))
+        rulerFrame?.Save(rulerFile, new PngBitmapEncoderOptions());
+    rulerDiagonal.Canvas.Stop();
     var rulerStop = new RulerWindow(frozen, screenArea, 1);
     rulerStop.Show();
     rulerStop.Canvas.Stop();
@@ -6790,6 +6820,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
     var demoKey = RandomNumberGenerator.GetBytes(32);
     var demoStore = new LocalStore(Path.Combine(demoFolder, "demo.db"), new Vault(demoKey));
     var demoServices = AppServices.ForDemo(demoStore);
+    demoServices.Settings.PaTools = true; // the demo shows the personal assistant tools: trips, family and kit
     demoServices.Settings.Appearance = new AppearanceSettings { Motion = Motion.Off, Menu = Webignite.Core.Layout.MenuKind.Dock };
     var demoToday = DateOnly.FromDateTime(DateTime.Today);
     Check("The demo loads into its empty folder", DemoLoader.LoadIfEmpty(demoServices, demoToday));
