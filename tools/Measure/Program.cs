@@ -62,10 +62,12 @@ Check("The app starts with the tabs across the top and no dock",
     vm.MenuPart.HasTopTabs && !vm.MenuPart.IsDockMenu && vm.MenuPart.Dock.Count == 0);
 
 // Every page in turn: open it, draw it, leave it, let it go, and check it is really gone. The first round also
-// pays one-off costs (screens compiled, styles and fonts read); a second round shows whether anything is left
-// behind each time, which is what a leak looks like.
+// pays one-off costs (screens compiled, styles and fonts read), and on the build machine some of them land in the
+// second round instead (its first round once read -1.4 MB and its second +3.4 MB, the same 2 MB in all). So the
+// growth left behind each time is read between the second and third rounds, which is what a leak looks like.
 var firstRoundBytes = 0L;
-for (var round = 1; round <= 2; round++)
+var secondRoundBytes = 0L;
+for (var round = 1; round <= 3; round++)
 {
     // Every page: an entry that is several pages in one (Billing) has none of its own, and its tabs are in the list.
     foreach (var module in vm.Modules.Where(m => m.Key != Page.Overview && m.Tabs is null).ToList())
@@ -86,14 +88,16 @@ for (var round = 1; round <= 2; round++)
     }
     if (round == 1)
         firstRoundBytes = Settle();
+    if (round == 2)
+        secondRoundBytes = Settle();
 }
 
-// Measured straight after the second round, before the checks below open tabs of their own.
+// Measured straight after the third round, before the checks below open tabs of their own.
 var endBytes = Settle();
 var firstGrowth = firstRoundBytes - startBytes;
-var repeatGrowth = endBytes - firstRoundBytes;
+var repeatGrowth = endBytes - secondRoundBytes;
 Line("Growth after the first round of every page (one-off costs)", Mb(firstGrowth), $"{limits.FirstRoundGrowthMegabytes} MB");
-Line("Growth after a second round (left behind each time)", Mb(repeatGrowth), $"{limits.RepeatGrowthMegabytes} MB");
+Line("Growth after a third round (left behind each time)", Mb(repeatGrowth), $"{limits.RepeatGrowthMegabytes} MB");
 Check($"First round of every page grew memory by {Mb(firstGrowth)} (limit {limits.FirstRoundGrowthMegabytes} MB)",
     firstGrowth <= limits.FirstRoundGrowthMegabytes * 1024L * 1024);
 Check($"Opening and closing every page again left {Mb(repeatGrowth)} behind (limit {limits.RepeatGrowthMegabytes} MB)",
