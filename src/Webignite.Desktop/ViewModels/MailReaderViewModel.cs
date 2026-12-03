@@ -57,7 +57,10 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     /// <summary>"3 attachments".</summary>
     public string AttachmentsTitle => Attachments.Count == 1 ? "1 attachment" : $"{Attachments.Count} attachments";
 
-    /// <summary>The attachments' chips show; folded, only their heading does. Kept for the next mail too.</summary>
+    /// <summary>What the folded line names after the count: the one file and its size, or the files' names.</summary>
+    public string AttachmentNames => Attachments.Count == 1 ? $"{Attachments[0].Name}  {Attachments[0].Size}" : string.Join(", ", Attachments.Select(a => a.Name));
+
+    /// <summary>The attachments' chips show; folded, only one thin line does, so more of the mail is in view. Kept for the next mail too.</summary>
     public bool AttachmentsOpen => !services.Settings.MailView.AttachmentsFolded;
 
     [RelayCommand]
@@ -182,6 +185,7 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
             Attachments.Add(new AttachmentViewModel(attachment, this));
         OnPropertyChanged(nameof(HasAttachments));
         OnPropertyChanged(nameof(AttachmentsTitle));
+        OnPropertyChanged(nameof(AttachmentNames));
     }
 
     /// <summary>Pictures from the internet stay off until asked for, so senders can't tell when you read their mail.</summary>

@@ -156,10 +156,14 @@ public sealed class Navigator
     /// <summary>Freezes the screen to pick an area and copy the words in it. They are also handed to <paramref name="read"/> when given.</summary>
     public void ReadScreenText(Action<string>? read = null) => ReadScreenTextAction?.Invoke(read);
 
-    internal Action<Action<string>?>? MeasureScreenAction { get; set; }
+    internal Action<Action<string>?, bool>? MeasureScreenAction { get; set; }
 
-    /// <summary>Freezes the screen to measure something on it. The size is copied, and handed to <paramref name="measured"/> when given.</summary>
-    public void MeasureScreen(Action<string>? measured = null) => MeasureScreenAction?.Invoke(measured);
+    /// <summary>
+    /// Freezes the screen to measure something on it. The size is copied, and handed to <paramref name="measured"/>
+    /// when given. With <paramref name="stepAside"/> the app's windows get out of the way first, to measure what is
+    /// behind them; without, only the ruler's own window does, to measure the app itself.
+    /// </summary>
+    public void MeasureScreen(Action<string>? measured = null, bool stepAside = true) => MeasureScreenAction?.Invoke(measured, stepAside);
 
     /// <summary>Shows a picture in Webignite's own viewer, with the others in its folder a key away.</summary>
     public void Picture(string path) => OpenPictureAction?.Invoke(path);

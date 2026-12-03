@@ -7,9 +7,9 @@ using Webignite.Desktop.ViewModels;
 namespace Webignite.Desktop.Views;
 
 /// <summary>
-/// The screen ruler: a shortcut from any program (Ctrl+Alt+M) or Measure the screen in the Screen ruler tool
-/// freezes every monitor (the app steps aside first when it started it), and the size pointed at or dragged is
-/// copied. Windows only.
+/// The screen ruler: a shortcut from any program (Ctrl+Alt+M), or Measure behind the app or Measure the app in the
+/// Screen ruler tool, freezes every monitor and the size pointed at or dragged is copied. Behind the app, the app's
+/// windows step aside first; measuring the app, only the ruler's own window does. Windows only.
 /// </summary>
 public partial class MainWindow
 {
@@ -17,11 +17,11 @@ public partial class MainWindow
 
     private void WireRuler(AppServices services)
     {
-        services.Go.MeasureScreenAction = measured => MeasureScreen(services, measured).Forget("Measuring the screen", tell: true);
+        services.Go.MeasureScreenAction = (measured, stepAside) => MeasureScreen(services, measured, stepAside).Forget("Measuring the screen", tell: true);
         OnShortcut(Webignite.Core.Tools.GlobalShortcut.Ruler, () => services.Go.MeasureScreen());
     }
 
-    private async Task MeasureScreen(AppServices services, Action<string>? measured)
+    private async Task MeasureScreen(AppServices services, Action<string>? measured, bool stepAside = true)
     {
         if (!OperatingSystem.IsWindows() || measuring)
             return;
@@ -31,10 +31,14 @@ public partial class MainWindow
         var frozen = new List<Avalonia.Media.Imaging.Bitmap>();
         try
         {
-            // Started from inside the app, the app steps aside first, so what is measured is what's behind it.
+            // Started from inside the app, the app steps aside first, so what is measured is what's behind it. To
+            // measure the app itself, only the ruler's own window steps aside, so it doesn't cover what is measured.
             if (measured is not null || AppWindows().Any(w => w.IsActive))
             {
-                foreach (var window in AppWindows().Where(w => w.IsVisible && w.WindowState != WindowState.Minimized && w.Owner is null))
+                var aside = AppWindows().Where(w => w.IsVisible && w.WindowState != WindowState.Minimized && w.Owner is null);
+                if (!stepAside)
+                    aside = aside.Where(w => toolWindows.TryGetValue(ToolKind.Ruler, out var tool) && w == tool);
+                foreach (var window in aside.ToList())
                 {
                     steppedAside.Add((window, window.WindowState));
                     window.WindowState = WindowState.Minimized;

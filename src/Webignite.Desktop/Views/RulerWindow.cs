@@ -69,11 +69,12 @@ public sealed class RulerWindow : Window
 }
 
 /// <summary>
-/// Draws the frozen screen with the measuring lines; reads one row and one column of pixels each move. W measures
-/// only widths, H only heights, B both (Tab goes round them). P switches to point to point: a click sets the first
-/// point, the next the second, kept straight across in Width mode and straight down in Height mode. Dragging a box
-/// works in every mode. The arrow keys move a pixel at a time (Shift, ten); a magnifier shows the pixels round the
-/// pointer and their colour code.
+/// Draws the frozen screen with the measuring lines; reads one row and one column of pixels each move. A bar at the
+/// top picks how to measure: the stretch under the pointer, a straight line or a diagonal line between two clicks
+/// (U, S and D; P switches the straight line on and off). A straight line is only ever dead level or plumb: across
+/// or down as W and H say, or in B the way the pointer moved further. W measures only widths, H only heights, B
+/// both (Tab goes round them). Dragging a box works in every mode. The arrow keys move a pixel at a time (Shift,
+/// ten); a magnifier shows the pixels round the pointer and their colour code.
 /// </summary>
 public sealed class RulerCanvas : Control
 {
@@ -86,6 +87,7 @@ public sealed class RulerCanvas : Control
     private PixelRun down;
     private uint colour;
     private bool pointed;
+    private readonly List<(Rect Area, Action Pick)> bar = [];
 
     public RulerCanvas(Bitmap frozen, double scaling)
     {
@@ -101,8 +103,11 @@ public sealed class RulerCanvas : Control
     /// <summary>What is measured: both ways, only widths, or only heights.</summary>
     public RulerMode Mode { get; private set; }
 
-    /// <summary>Point to point: click the first point, then the second.</summary>
-    public bool Points { get; private set; }
+    /// <summary>How it measures: under the pointer, a straight line or a diagonal line.</summary>
+    public RulerLine Line { get; private set; }
+
+    /// <summary>Between two points: click the first point, then the second.</summary>
+    public bool Points => Line != RulerLine.UnderPointer;
 
     /// <summary>The first point while measuring point to point, before the second is clicked.</summary>
     public bool HasFirstPoint => firstPoint is not null;
@@ -110,7 +115,7 @@ public sealed class RulerCanvas : Control
     /// <summary>What a click would keep now: the box being dragged, the line from the first point, or the stretch under the pointer.</summary>
     public Measured? Now => !pointed ? null
         : dragFrom is { } from && IsDrag(from) ? ScreenRuler.In(Mode, ScreenRuler.Box(from.X, from.Y, pointer.X, pointer.Y).Size)
-        : firstPoint is { } first ? ScreenRuler.Between(first.X, first.Y, pointer.X, pointer.Y, Mode)
+        : firstPoint is { } first ? ScreenRuler.Line(first.X, first.Y, pointer.X, pointer.Y, Line, Mode)
         : Points ? null
         : ScreenRuler.In(Mode, new Measured(across.Length, down.Length));
 
@@ -171,18 +176,38 @@ public sealed class RulerCanvas : Control
         InvalidateVisual();
     }
 
-    /// <summary>Point to point on or off; switching drops a first point already set.</summary>
-    public void UsePoints(bool on)
+    /// <summary>How to measure; switching drops a first point already set.</summary>
+    public void Use(RulerLine line)
     {
-        Points = on;
+        Line = line;
         firstPoint = null;
         InvalidateVisual();
     }
 
+    /// <summary>A straight line between two points on or off.</summary>
+    public void UsePoints(bool on) => Use(on ? RulerLine.Straight : RulerLine.UnderPointer);
+
+    /// <summary>Clicks the bar at the top, as the mouse would: true when a button there was hit.</summary>
+    public bool ClickBar(Point at)
+    {
+        foreach (var (area, pick) in bar)
+        {
+            if (!area.Contains(at))
+                continue;
+            pick();
+            return true;
+        }
+        return false;
+    }
+
+    private bool OnBar(Point at) => bar.Any(b => b.Area.Contains(at));
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        Hover(e.GetPosition(this));
+        var at = e.GetPosition(this);
+        Cursor = OnBar(at) ? new Cursor(StandardCursorType.Hand) : null;
+        Hover(at);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -199,7 +224,7 @@ public sealed class RulerCanvas : Control
             else
                 Stop();
         }
-        else
+        else if (!ClickBar(e.GetPosition(this)))
             Press(e.GetPosition(this));
     }
 
@@ -243,7 +268,16 @@ public sealed class RulerCanvas : Control
                 Use(ScreenRuler.Next(Mode));
                 break;
             case Key.P:
-                UsePoints(!Points);
+                Use(Line == RulerLine.Straight ? RulerLine.UnderPointer : RulerLine.Straight);
+                break;
+            case Key.U:
+                Use(RulerLine.UnderPointer);
+                break;
+            case Key.S:
+                Use(RulerLine.Straight);
+                break;
+            case Key.D:
+                Use(RulerLine.Diagonal);
                 break;
             // The arrows move a pixel at a time, Shift ten, for edges too fine for the mouse.
             case Key.Left when pointed:
@@ -279,16 +313,23 @@ public sealed class RulerCanvas : Control
         return found;
     }
 
-    private string ModeWords => (Mode switch { RulerMode.Width => "Width only", RulerMode.Height => "Height only", _ => "Width and height" })
-        + (Points ? ", point to point" : "");
+    private string Help => Line switch
+    {
+        RulerLine.Straight => "Click two points: the line stays dead level or plumb.  W across · H down · B the way you move · arrows nudge · Esc to stop",
+        RulerLine.Diagonal => "Click two points: the line runs straight between them, at any angle.  Arrows nudge · Esc to stop",
+        _ => "Point at a gap or a block, or drag a box; a click copies.  W width · H height · B both · arrows nudge · Esc to stop",
+    };
 
     public override void Render(DrawingContext context)
     {
         var all = new Rect(Bounds.Size);
         context.DrawImage(frozen, all);
+        // While measuring near the top, the bar gets out of the way at the bottom.
+        var busy = dragFrom is not null || firstPoint is not null;
+        var barTop = busy && pointed && pointer.Y / scaling < 110 ? all.Height - 52 : 12;
+        var barBottom = Bar(context, all, barTop);
         if (ShowHelp)
-            Label(context, $"{ModeWords}.  W width · H height · B both · P point to point · arrows nudge · drag a box · click to copy · Esc to stop",
-                new Point(all.Width / 2, 24), all, centred: true);
+            Label(context, Help, new Point(all.Width / 2, barTop > 12 ? barTop - 34 : barBottom + 6), all, centred: true, size: 12);
         if (!pointed)
             return;
         var blue = Brush("MarkBlue", Colors.DodgerBlue);
@@ -308,16 +349,30 @@ public sealed class RulerCanvas : Control
         }
         if (firstPoint is { } first)
         {
-            // Point to point: a line from the first point, kept straight across or down in those modes.
             var a = new Point(first.X / scaling, first.Y / scaling);
-            var b = Mode switch { RulerMode.Width => new Point(x, a.Y), RulerMode.Height => new Point(a.X, y), _ => new Point(x, y) };
-            context.DrawLine(line, a, b);
-            Dot(context, blue, a);
-            Dot(context, blue, b);
-            var words = ScreenRuler.Words(ScreenRuler.Between(first.X, first.Y, pointer.X, pointer.Y, Mode), scaling);
-            if (Mode == RulerMode.Both)
-                words += $", {ScreenRuler.Straight(first.X, first.Y, pointer.X, pointer.Y).ToString(CultureInfo.InvariantCulture)} px straight";
-            Label(context, words, new Point(b.X + 14, b.Y + 14), all);
+            var size = ScreenRuler.Line(first.X, first.Y, pointer.X, pointer.Y, Line, Mode);
+            if (Line == RulerLine.Diagonal)
+            {
+                var end = new Point(x, y);
+                context.DrawLine(line, a, end);
+                Dot(context, blue, a);
+                Dot(context, blue, end);
+                Label(context, $"{ScreenRuler.Words(size, scaling)}, {ScreenRuler.Length(size.Width)} across and {ScreenRuler.Length(size.Height)} down",
+                    new Point(end.X + 14, end.Y + 14), all);
+                return;
+            }
+            // A straight line: locked level or plumb from the first point, whatever the pointer's wobble, with a
+            // tick across each end. A faint line to the pointer shows how far off the hand is.
+            var across = ScreenRuler.StraightWay(first.X, first.Y, pointer.X, pointer.Y, Mode) == RulerMode.Width;
+            var b = across ? new Point(x, a.Y) : new Point(a.X, y);
+            if (b != new Point(x, y))
+                using (context.PushOpacity(0.35))
+                    context.DrawLine(new Pen(blue, 1, new DashStyle([3, 3], 0)), b, new Point(x, y));
+            context.DrawLine(new Pen(blue, 2), a, b);
+            foreach (var end in new[] { a, b })
+                context.DrawLine(new Pen(blue, 2), across ? new Point(end.X, end.Y - 6) : new Point(end.X - 6, end.Y),
+                    across ? new Point(end.X, end.Y + 6) : new Point(end.X + 6, end.Y));
+            Label(context, ScreenRuler.Words(size, scaling) + (across ? ", dead level" : ", dead plumb"), new Point(b.X + 14, b.Y + 14), all);
             return;
         }
         if (Points)
@@ -346,6 +401,52 @@ public sealed class RulerCanvas : Control
             Label(context, ScreenRuler.Words(now, scaling), new Point(x + 14, y + 14), all);
     }
 
+    // The bar along the top: how to measure, which way, and Stop. Lays out its buttons for clicks and returns its bottom edge.
+    private double Bar(DrawingContext context, Rect all, double top)
+    {
+        bar.Clear();
+        var items = new (string Words, bool On, Action Pick)[]
+        {
+            ("Under the pointer", Line == RulerLine.UnderPointer, () => Use(RulerLine.UnderPointer)),
+            ("Straight line", Line == RulerLine.Straight, () => Use(RulerLine.Straight)),
+            ("Diagonal line", Line == RulerLine.Diagonal, () => Use(RulerLine.Diagonal)),
+            ("", false, () => { }),
+            ("Width", Mode == RulerMode.Width && Line != RulerLine.Diagonal, () => Use(RulerMode.Width)),
+            ("Height", Mode == RulerMode.Height && Line != RulerLine.Diagonal, () => Use(RulerMode.Height)),
+            ("Both", Mode == RulerMode.Both && Line != RulerLine.Diagonal, () => Use(RulerMode.Both)),
+            ("", false, () => { }),
+            ("Stop", false, Stop),
+        };
+        var ink = Brush("NavText", Colors.White);
+        var muted = Brush("NavMuted", Colors.LightGray);
+        var texts = items.Select(i => i.Words.Length == 0 ? null
+            : new FormattedText(i.Words, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 13,
+                i.Words is "Width" or "Height" or "Both" && Line == RulerLine.Diagonal ? muted : ink)).ToList();
+        const double pad = 12, gap = 4, divider = 13, height = 30;
+        var width = texts.Sum(t => t is null ? divider : t.Width + pad * 2 + gap) - gap + 8;
+        var plate = new Rect(Math.Max(0, (all.Width - width) / 2), top, width, height + 8);
+        context.FillRectangle(Brush("Nav", Colors.Black), plate, 8);
+        var left = plate.X + 4;
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (texts[i] is not { } text)
+            {
+                context.FillRectangle(muted, new Rect(left + divider / 2 - gap / 2 - 0.5, top + 10, 1, height - 12));
+                left += divider;
+                continue;
+            }
+            var button = new Rect(left, top + 4, text.Width + pad * 2, height);
+            if (items[i].On)
+                context.FillRectangle(Brush("NavSelected", Colors.DimGray), button, 6);
+            context.DrawText(text, new Point(button.X + pad, button.Y + (height - text.Height) / 2));
+            if (items[i].On)
+                context.FillRectangle(Brush("MarkBlue", Colors.DodgerBlue), new Rect(button.X + pad, button.Bottom - 3, text.Width, 2), 1);
+            bar.Add((button, items[i].Pick));
+            left += button.Width + gap;
+        }
+        return plate.Bottom;
+    }
+
     private static void Dot(DrawingContext context, IBrush brush, Point at) =>
         context.DrawEllipse(brush, new Pen(Brushes.White, 1), at, 3.5, 3.5);
 
@@ -370,9 +471,9 @@ public sealed class RulerCanvas : Control
         Label(context, ScreenRuler.Hex(colour), new Point(left, box.Bottom + 2), all);
     }
     // Words on a dark plate, kept on the screen: moved back inside when they would run off an edge.
-    private static void Label(DrawingContext context, string words, Point at, Rect all, bool centred = false)
+    private static void Label(DrawingContext context, string words, Point at, Rect all, bool centred = false, double size = 13)
     {
-        var text = new FormattedText(words, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 13, Brush("NavText", Colors.White));
+        var text = new FormattedText(words, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, Brush("NavText", Colors.White));
         var plate = new Size(text.Width + 20, text.Height + 12);
         var left = centred ? at.X - plate.Width / 2 : at.X;
         var top = at.Y;
@@ -384,6 +485,8 @@ public sealed class RulerCanvas : Control
         context.DrawText(text, new Point(left + 10, top + 6));
     }
 
+    // A brush or a colour from the palette (MarkBlue is a colour), else the fallback.
     private static IBrush Brush(string key, Color fallback) =>
-        Application.Current?.TryGetResource(key, null, out var found) == true && found is IBrush brush ? brush : new SolidColorBrush(fallback);
+        Application.Current?.TryGetResource(key, null, out var found) != true ? new SolidColorBrush(fallback)
+        : found switch { IBrush brush => brush, Color colour => new SolidColorBrush(colour), _ => new SolidColorBrush(fallback) };
 }

@@ -128,12 +128,16 @@
       <Setter Property="BorderThickness" Value="0,1,0,0" />
       <Setter Property="Padding" Value="20,8" />
     </Style>
+    <!-- The attachments' line is kept thin: folded, it is one line of small text. -->
+    <Style Selector="Border.underbar.attachbar">
+      <Setter Property="Padding" Value="16,3" />
+    </Style>
     <Style Selector="Button.attachchip">
       <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="10,4,4,4" />
+      <Setter Property="Padding" Value="8,1,2,1" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.threadhead">
@@ -898,35 +902,41 @@
 
             <!-- Under the mail: its attachments, then the rest of the conversation. Each folds up to a line. -->
             <StackPanel DockPanel.Dock="Bottom">
-              <Border Classes="underbar" IsVisible="{Binding HasAttachments}">
-                <StackPanel Spacing="6">
+              <!-- Folded, one thin line: the count and the files' names. Opened out: each file with its own download, and Save all. -->
+              <Border Classes="underbar attachbar" IsVisible="{Binding HasAttachments}">
+                <StackPanel Spacing="4">
                   <DockPanel>
-                    <Button DockPanel.Dock="Right" Classes="link" FontSize="{DynamicResource Text12}" Content="Save all to Downloads" Command="{Binding SaveAllCommand}" />
-                    <Button Classes="threadhead" Command="{Binding ToggleAttachmentsCommand}" HorizontalAlignment="Left" Padding="0,2"
+                    <Button DockPanel.Dock="Right" Classes="link" FontSize="{DynamicResource Text12}" Padding="6,0" Content="Save all to Downloads"
+                            Command="{Binding SaveAllCommand}" IsVisible="{Binding AttachmentsOpen}" VerticalAlignment="Center" />
+                    <Button Classes="threadhead" Command="{Binding ToggleAttachmentsCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="0,1"
                             ToolTip.Tip="Fold the attachments up or open them out">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding AttachmentsOpen}" VerticalAlignment="Center" />
-                        <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding !AttachmentsOpen}" VerticalAlignment="Center" />
-                        <c:Icon Data="{StaticResource Icon.Paperclip}" Size="13" VerticalAlignment="Center" />
-                        <TextBlock Classes="label" Text="{Binding AttachmentsTitle}" VerticalAlignment="Center" />
-                      </StackPanel>
+                      <DockPanel>
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding AttachmentsOpen}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding !AttachmentsOpen}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.Paperclip}" Size="13" VerticalAlignment="Center" />
+                          <TextBlock FontSize="{DynamicResource Text12}" FontWeight="SemiBold" Text="{Binding AttachmentsTitle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   Text="{Binding AttachmentNames}" IsVisible="{Binding !AttachmentsOpen}" />
+                      </DockPanel>
                     </Button>
                   </DockPanel>
                   <ScrollViewer MaxHeight="120" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding AttachmentsOpen}">
                     <ItemsControl ItemsSource="{Binding Attachments}">
                       <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:AttachmentViewModel">
                           <Button Classes="attachchip" Command="{Binding ActivateCommand}" ToolTip.Tip="Click to show it. Right-click for more"
                                   ContextRequested="AttachmentMenu">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <c:Icon Data="{StaticResource Icon.Paperclip}" Size="13" VerticalAlignment="Center" Opacity="0.7" />
-                              <TextBlock Text="{Binding Name}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <c:Icon Data="{StaticResource Icon.Paperclip}" Size="12" VerticalAlignment="Center" Opacity="0.7" />
+                              <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text12}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                               <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Size}" VerticalAlignment="Center" />
                               <Button Classes="sidebutton" Command="{Binding SaveCommand}" ToolTip.Tip="Save to Downloads" Padding="3">
-                                <c:Icon Data="{StaticResource Icon.Download}" Size="13" />
+                                <c:Icon Data="{StaticResource Icon.Download}" Size="12" />
                               </Button>
                             </StackPanel>
                           </Button>

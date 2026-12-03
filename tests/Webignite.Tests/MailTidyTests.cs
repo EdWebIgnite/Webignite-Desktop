@@ -22,9 +22,23 @@ public class MailTidyTests
     public void A_wide_picture_shrinks_to_fit_and_keeps_its_shape()
     {
         var tidy = MailTidy.Tidy("<a href=\"#\"><img src=\"a.png\" width=\"600\" height=\"250\" style=\"display:block;max-width:600px\" /></a>");
-        Assert.Equal("<a href=\"#\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:600px;border-collapse:collapse\"><tr><td style=\"padding:0\">"
+        Assert.Equal("<a href=\"#\" style=\"display:block\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:600px;border-collapse:collapse\"><tr><td style=\"padding:0\">"
             + "<img src=\"a.png\" style=\"display:block;width:100%;height:auto\"></td></tr></table></a>", tidy);
     }
+
+    [Fact]
+    public void A_wide_signature_picture_in_Outlooks_spans_is_not_lost()
+    {
+        // Outlook puts a signature's picture in spans in a paragraph; inside them the viewer gave its wrapper no width.
+        var tidy = MailTidy.Tidy("<p class=MsoNormal><span style='font-size:12.0pt'><b><img src=\"a.png\" width=930 height=239></b></span><span>after</span></p>");
+        Assert.Equal("<p class=MsoNormal><span style=\"font-size:12.0pt;display:block\"><b style=\"display:block\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
+            + "style=\"width:100%;max-width:930px;border-collapse:collapse\"><tr><td style=\"padding:0\"><img src=\"a.png\" style=\"width:100%;height:auto\"></td></tr></table></b></span>"
+            + "<span>after</span></p>", tidy);
+    }
+
+    [Fact]
+    public void A_wide_picture_straight_in_a_paragraph_or_cell_changes_nothing_round_it() =>
+        Assert.StartsWith("<td><table", MailTidy.Tidy("<td><img src=\"a.png\" width=900 height=300></td>"), StringComparison.Ordinal);
 
     [Fact]
     public void A_big_picture_pasted_in_with_no_size_given_is_measured_and_made_to_fit()
