@@ -25,10 +25,23 @@ public partial class DocumentEditorViewModel
     [ObservableProperty]
     public partial XeroBankAccount? PaymentAccount { get; set; }
 
+    /// <summary>For one made here: anything paid over what is owed is held as credit for the client instead of refused.</summary>
+    [ObservableProperty]
+    public partial bool KeepExtraAsCredit { get; set; }
+
+    /// <summary>Credit the client has with us that could go on this invoice made here, worked out when the payment form opens.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCreditToUse), nameof(UseCreditText), nameof(PaymentHint))]
+    public partial decimal CreditToUse { get; set; }
+
+    public bool HasCreditToUse => CreditToUse > 0;
+    public string UseCreditText => $"Use {Shown(CreditToUse)} credit";
+
     public bool CanRecordPayment => stored is not null && (InvoicePayments.CanRecord(stored) || OwnInvoicing.CanRecord(stored)) && !XeroBusy && !RecordingPayment;
 
     public string PaymentHint => stored is null ? ""
         : IsIssued ? $"{Shown(OwnInvoicing.Due(stored))} is still owed. It's recorded here against this invoice."
+            + (HasCreditToUse ? $" {stored.Document.Customer.Name} has credit with you from paying more before; Use credit sets it against this." : "")
         : $"{Shown(InvoicePayments.Due(stored))} is still owed. It's recorded in Xero against this invoice.";
 
     public string PaymentTitle => IsIssued ? "Record a payment" : "Record a payment in Xero";
@@ -43,6 +56,8 @@ public partial class DocumentEditorViewModel
         PaymentAmountText = (IsIssued ? OwnInvoicing.Due(stored) : InvoicePayments.Due(stored)).ToString("0.00", CultureInfo.CurrentCulture);
         PaymentDay = DateTime.Today;
         PaymentNote = "";
+        KeepExtraAsCredit = false;
+        CreditToUse = IsIssued ? ClientCredit.ToUse(stored, services.Documents.CreditHeld(stored.Document.Customer.Name, stored.Document.CompanyId), DateOnly.FromDateTime(DateTime.Today)) : 0;
         RecordingPayment = true;
         if (IsIssued || BankAccounts.Count > 0 || services.XeroApiFor(CompanyIdNow) is not { } api)
             return;
@@ -61,6 +76,28 @@ public partial class DocumentEditorViewModel
 
     [RelayCommand]
     private void CancelPayment() => RecordingPayment = false;
+
+    /// <summary>Sets the client's credit against this invoice made here: a payment from credit, with no money in.</summary>
+    [RelayCommand]
+    private void UseCredit()
+    {
+        if (stored is null || !IsIssued)
+            return;
+        var before = OwnInvoicing.Paid(stored);
+        var used = services.Documents.UseCredit(stored.Id, DateOnly.FromDateTime(DateTime.Today), DateTimeOffset.Now);
+        if (used is null || OwnInvoicing.Paid(used) == before)
+        {
+            ShowXero("The credit couldn't be used: it may have been used or paid back meanwhile.", problem: true);
+            return;
+        }
+        stored = used;
+        RecordingPayment = false;
+        var amount = OwnInvoicing.Paid(used) - before;
+        ShowXero(used.Settled?.As == Settlement.Paid
+            ? $"{Shown(amount)} of credit used. {used.Own!.Number} is paid."
+            : $"{Shown(amount)} of credit used. {Shown(OwnInvoicing.Due(used))} is still owed.", problem: false);
+        AfterOwnChange();
+    }
 
     [RelayCommand]
     private Task RecordPayment()

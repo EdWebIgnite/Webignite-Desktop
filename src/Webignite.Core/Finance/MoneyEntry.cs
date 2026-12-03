@@ -58,6 +58,13 @@ public sealed record MoneyEntry
     /// </summary>
     public string? BillId { get; init; }
 
+    /// <summary>
+    /// Money held for a client (<see cref="Party"/>) rather than earned: money in is paid more than they owed, kept to
+    /// set against their next invoice; money out is that credit paid back to them (<see cref="Documents.ClientCredit"/>).
+    /// The books put it in "Credit held for clients", not income or an expense.
+    /// </summary>
+    public bool ClientCredit { get; init; }
+
     /// <summary>The slip, invoice or photo that shows what was paid, kept in the receipts folder (<see cref="Receipts"/>).</summary>
     public EntryReceipt? Receipt { get; init; }
 

@@ -7,7 +7,7 @@ public enum AccountType { Asset, Liability, Equity, Income, Expense }
 /// What an account is for, where the app needs to find one by its job rather than its code: the bank, money clients
 /// owe, money owed to suppliers, the director's loan, and the shareholders' and earned equity. Most accounts are Other.
 /// </summary>
-public enum AccountRole { Other, Bank, Debtors, Creditors, DirectorsLoan, ShareCapital, Dividends, RetainedEarnings, DepositsReceived }
+public enum AccountRole { Other, Bank, Debtors, Creditors, DirectorsLoan, ShareCapital, Dividends, RetainedEarnings, DepositsReceived, ClientCredit }
 
 /// <summary>One account in the books. Eddie sees its name; the code is for the accountant and for sorting.</summary>
 public sealed record Account(string Code, string Name, AccountType Type, AccountRole Role = AccountRole.Other)
@@ -35,6 +35,7 @@ public static class ChartOfAccounts
         new("2200", "Director's loan account", AccountType.Liability, AccountRole.DirectorsLoan),
         new("2300", "Corporation tax owed", AccountType.Liability),
         new("2400", "Deposits received from clients", AccountType.Liability, AccountRole.DepositsReceived),
+        new("2450", "Credit held for clients", AccountType.Liability, AccountRole.ClientCredit),
 
         new("3000", "Share capital", AccountType.Equity, AccountRole.ShareCapital),
         new("3100", "Dividends paid", AccountType.Equity, AccountRole.Dividends),

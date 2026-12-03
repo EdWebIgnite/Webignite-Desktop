@@ -47,7 +47,7 @@ public partial class TimeViewModel
         {
             Say(unpriced > 0
                 ? $"{client.Name}'s time {when} has no hourly rate, so there is nothing to price. Set one on their page."
-                : $"No time for {client.Name} {when}.", problem: true);
+                : month == DateOnly.MinValue ? $"All of {client.Name}'s time is billed already." : $"No time for {client.Name} {when} that isn't billed already.", problem: true);
             return;
         }
         var stored = services.Documents.Create(draft);

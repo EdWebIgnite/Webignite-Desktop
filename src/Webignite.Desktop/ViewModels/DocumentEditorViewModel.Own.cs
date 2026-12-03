@@ -167,9 +167,13 @@ public partial class DocumentEditorViewModel
         if (stored is null)
             return;
         var today = DateOnly.FromDateTime(DateTime.Today);
+        // Paid more than owed: with the box ticked, the rest is held as credit for the client rather than refused.
+        var over = 0m;
+        if (KeepExtraAsCredit && amount is { } typed && day is { } paidOn)
+            (amount, over) = ClientCredit.Split(stored, typed, paidOn);
         if (OwnInvoicing.Check(stored, amount, day, today) is { } problem)
         {
-            ShowXero(problem, problem: true);
+            ShowXero(problem + (problem.StartsWith("That's more than", StringComparison.Ordinal) ? " Tick Keep the extra as credit to hold the rest for the client." : ""), problem: true);
             return;
         }
         var note = PaymentNote;
@@ -194,6 +198,14 @@ public partial class DocumentEditorViewModel
             CompanyId = recorded.Document.CompanyId,
             Created = DateTimeOffset.Now,
         });
+        if (over > 0)
+        {
+            services.Documents.KeepCredit(recorded.Document.Customer.Name, over, day!.Value, recorded.Document.CompanyId,
+                $"Paid more than {recorded.Own!.Number} owed", DateTimeOffset.Now);
+            ShowXero($"{Shown(amount!.Value)} recorded, and {Shown(over)} more held as credit for {recorded.Document.Customer.Name}. {recorded.Own!.Number} is paid.", problem: false);
+            AfterOwnChange();
+            return;
+        }
         ShowXero(recorded.Settled?.As == Settlement.Paid
             ? $"{Shown(amount!.Value)} recorded. {recorded.Own!.Number} is paid."
             : $"{Shown(amount!.Value)} recorded. {Shown(OwnInvoicing.Due(recorded))} is still owed.", problem: false);

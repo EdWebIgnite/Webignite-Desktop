@@ -51,6 +51,16 @@ The app is getting more than one style to try side by side, so we can see what w
 
 ## Later
 
+### Client portal
+
+A page online for each quote and invoice, linked from the mail, where the client can read it, accept a quote, and pay an invoice with Pay now. It also says when the client opened it, which covers the email tracking that is pinned for now.
+
+- Needs a small web service of ours to hold each page, as the app runs on the PC and can't be reached by clients. The page carries only that one document, behind a long random link, and expires.
+- Accept on the page marks the quote accepted the same way Client accepted does now, and tells the person; nothing is approved or sent on the client's click alone beyond what Client accepted already does.
+- Pay now goes through the payment provider already set up (PayFast), and the payment is matched back to the invoice.
+- "Opened" comes from the page being visited, not a tracking picture in the mail, so it works when mail apps block pictures.
+- Rules (what is shown, when a link expires, what a visit means) go in `Webignite.Core` with tests.
+
 ### WordPress connector
 
 One list of every client site that runs WordPress, showing the version of core, each theme and each plugin, and what has an update waiting. Updates are applied from the list, one site or several at once, only on the person's own click.

@@ -49,7 +49,7 @@ public sealed class ServiceLayerTests : IDisposable
     }
 
     [Fact]
-    public void A_bank_payment_of_more_than_an_own_invoice_owes_keeps_the_extra_in_the_books()
+    public void A_bank_payment_of_more_than_an_own_invoice_owes_holds_the_extra_as_credit_for_the_next_invoice()
     {
         var documents = new DocumentService(store);
         var import = new BankImport(store, documents);
@@ -62,10 +62,24 @@ public sealed class ServiceLayerTests : IDisposable
         Assert.Equal(Settlement.Paid, store.Get(invoice.Id)!.Settled?.As);
         var entries = store.ListEntries(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
         Assert.Contains(entries, e => e.DocumentId == invoice.Id && e.Amount == 1000m);
-        Assert.Contains(entries, e => e.DocumentId is null && e.Amount == 200m);
+        Assert.Contains(entries, e => e.DocumentId is null && e.Amount == 200m && e.ClientCredit);
         var chart = Webignite.Core.Books.ChartOfAccounts.Default;
         var books = Webignite.Core.Books.Postings.Books(store.List(), entries, chart);
         Assert.Equal(1200m, Webignite.Core.Books.BookReports.Balance(chart.First(a => a.Role == Webignite.Core.Books.AccountRole.Bank), books, DateOnly.MinValue, new DateOnly(2026, 11, 30)));
+        Assert.Equal(200m, Webignite.Core.Books.BookReports.Balance(chart.First(a => a.Role == Webignite.Core.Books.AccountRole.ClientCredit), books, DateOnly.MinValue, new DateOnly(2026, 11, 30)));
+
+        // The client's next invoice takes the credit off, with no money entry, as no money came in.
+        var customer = invoice.Document.Customer.Name;
+        Assert.Equal(200m, documents.CreditHeld(customer, null));
+        var next = store.Save(OwnInvoicing.Issue(Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced("Hosting", 1, 500m)))), [invoice], now)!);
+        var used = documents.UseCredit(next.Id, new DateOnly(2026, 11, 27), now)!;
+        Assert.Equal(300m, OwnInvoicing.Due(used));
+        Assert.Equal(0m, documents.CreditHeld(customer, null));
+        Assert.Equal(entries.Count, store.ListEntries(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)).Count);
+        Assert.Null(documents.UseCredit(next.Id, new DateOnly(2026, 11, 27), now));
+
+        // Paying back credit is checked against what is held.
+        Assert.NotNull(documents.RefundCredit(customer, 50m, new DateOnly(2026, 11, 27), null, now).Problem);
     }
 
     [Fact]

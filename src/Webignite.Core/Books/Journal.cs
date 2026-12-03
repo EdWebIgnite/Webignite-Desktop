@@ -49,11 +49,27 @@ public static class Journals
 
     /// <summary>
     /// The journal for an amount typed in on the money page. Money in that isn't an invoice payment is other income;
-    /// money out goes to the expense account for its category. Both through the bank.
+    /// money out goes to the expense account for its category. Both through the bank. Credit held for a client
+    /// (<see cref="Webignite.Core.Finance.MoneyEntry.ClientCredit"/>) is owed to them, so it goes to that liability instead.
     /// </summary>
     public static JournalEntry FromMoneyEntry(Webignite.Core.Finance.MoneyEntry entry, IReadOnlyCollection<Account> chart)
     {
         var bank = ChartOfAccounts.WithRole(chart, AccountRole.Bank)!.Code;
+        if (entry.ClientCredit)
+        {
+            var held = ChartOfAccounts.WithRole(chart, AccountRole.ClientCredit)?.Code ?? "2450";
+            return entry.Kind == Webignite.Core.Finance.EntryKind.Received
+                ? new JournalEntry
+                {
+                    Id = "money-" + entry.Id, Date = entry.Date, Memo = Memo("Credit held", entry), Source = JournalSource.MoneyIn, SourceId = entry.Id,
+                    Lines = [JournalLine.Dr(bank, entry.Amount, entry.Party), JournalLine.Cr(held, entry.Amount, entry.Party)],
+                }
+                : new JournalEntry
+                {
+                    Id = "money-" + entry.Id, Date = entry.Date, Memo = Memo("Credit refunded", entry), Source = JournalSource.MoneyOut, SourceId = entry.Id,
+                    Lines = [JournalLine.Dr(held, entry.Amount, entry.Party), JournalLine.Cr(bank, entry.Amount, entry.Party)],
+                };
+        }
         return entry.Kind == Webignite.Core.Finance.EntryKind.Received
             ? new JournalEntry
             {

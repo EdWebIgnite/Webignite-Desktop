@@ -37,7 +37,14 @@ Before you start: Settings, Quotes and invoices, Where quotes and invoices are m
 - [ ] **Make an invoice with a 10% discount** and a due date a few days back. Record a payment for the discounted amount dated on or before the due date. It is accepted and shows Paid.
 - [ ] **Try a payment of the full price** dated before the due date on another such invoice. It is refused with a note that the discount holds.
 
-## 6. Claude or ChatGPT
+## 6. Client credit and time
+
+- [ ] **Pay more than owed.** On an invoice made here, Record payment for R 200 more than owed with "Keep anything paid over as credit" ticked. It shows Paid, and Test Client's page says R 200 credit held.
+- [ ] **Use the credit.** Make the next invoice final, open Record payment and click Use R 200 credit. What's owed drops by R 200 and nothing new shows under Money.
+- [ ] **Pay credit back.** Make some credit again, then on Test Client's page click Pay it back and record it. The credit goes to nothing.
+- [ ] **Bill time.** Log an hour for Test Client (with an hourly rate), then on Time, Invoice this time, Everything not billed yet. A draft opens; the time shows Billed. Try again: it says all their time is billed already. Delete the draft and the time can be billed again.
+
+## 7. Claude or ChatGPT
 
 - [ ] **Ask for a quote by part of the client's name** ("make a quote for Test for a logo at R2 500"). It is for Test Client, with the price on the line (not R0), under To approve.
 - [ ] **Ask it to change one line's price.** Open the quote first and leave it open; press Back after the change. The change is still there.
@@ -45,10 +52,10 @@ Before you start: Settings, Quotes and invoices, Where quotes and invoices are m
 - [ ] **Ask it to bill last month's invoice again.** A copy with today's date waits under To approve.
 - [ ] **Check Settings, Claude and ChatGPT.** Each thing it did is listed.
 
-## 7. Two PCs (if you use both)
+## 8. Two PCs (if you use both)
 
 - [ ] **Record a payment on one PC**, wait for sync, open the invoice on the other. The payment is there and the amount owed matches.
 
-## 8. Clean up
+## 9. Clean up
 
 - [ ] Void the test invoices and decline the test quote so they don't count in your figures.

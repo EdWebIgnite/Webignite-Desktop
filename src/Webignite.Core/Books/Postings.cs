@@ -34,6 +34,7 @@ public static class Postings
         var date = s.Document.Date ?? DateOnly.FromDateTime(own.Issued.LocalDateTime);
         // A deposit is money held for the client until the work is invoiced, not income yet.
         var held = ChartOfAccounts.WithRole(chart, AccountRole.DepositsReceived)?.Code ?? "2400";
+        var clientCredit = ChartOfAccounts.WithRole(chart, AccountRole.ClientCredit)?.Code ?? "2450";
         var income = s.DepositFor is null ? Income(s.Document) : [.. Income(s.Document).Select(i => (Account: held, i.Amount)).GroupBy(i => i.Account).Select(g => (g.Key, g.Sum(i => i.Amount)))];
         var total = income.Sum(i => i.Amount);
         var entries = new List<JournalEntry>();
@@ -67,7 +68,8 @@ public static class Postings
             {
                 Id = $"payment-{s.Id}-{at}", Date = payment.Date, Memo = $"Payment for {number}, {client}" + (payment.Note is { } note ? $" ({note})" : ""),
                 Source = JournalSource.Payment, SourceId = s.Id,
-                Lines = [JournalLine.Dr(bank, payment.Amount, client), JournalLine.Cr(debtors, payment.Amount, client)],
+                // Paid from credit held for the client, no money came in: the credit owed to them goes down instead.
+                Lines = [JournalLine.Dr(payment.FromCredit ? clientCredit : bank, payment.Amount, client), JournalLine.Cr(debtors, payment.Amount, client)],
             });
         foreach (var credit in own.Credits)
         {
