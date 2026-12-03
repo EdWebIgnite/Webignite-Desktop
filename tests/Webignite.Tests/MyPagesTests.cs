@@ -218,4 +218,52 @@ public sealed class MyPagesTests
         var page = MyPages.Add(Empty, WidgetKind.Project, "proj1");
         Assert.Equal("proj1", At(page, 0).Target);
     }
+
+    [Fact]
+    public void On_a_project_page_mail_tasks_and_files_keep_to_the_project_until_switched_to_everything()
+    {
+        var page = MyPages.Add(MyPages.Add(MyPages.Add(Empty with { ProjectId = "bo", ClientId = "vivant" }, WidgetKind.Mail), WidgetKind.MyTasks), WidgetKind.Calculator);
+
+        Assert.Equal(new PageFocus("vivant", "bo"), MyPages.FocusOf(page, At(page, 0)));
+        Assert.NotNull(MyPages.FocusOf(page, At(page, 1)));
+        Assert.Null(MyPages.FocusOf(page, At(page, 2)));
+
+        var everything = MyPages.SetEverything(page, At(page, 0).Id, true);
+        Assert.Null(MyPages.FocusOf(everything, At(everything, 0)));
+        Assert.NotNull(MyPages.FocusOf(everything, At(everything, 1)));
+
+        // A page for nothing in particular shows everything, as before.
+        var plain = MyPages.Add(Empty, WidgetKind.Mail);
+        Assert.Null(MyPages.FocusOf(plain, At(plain, 0)));
+    }
+
+    [Fact]
+    public void A_project_focus_holds_only_mail_filed_under_the_project_and_its_own_tasks()
+    {
+        var focus = new PageFocus("vivant", "bo");
+        Webignite.Core.Mail.MailSummary Mail(params string[] keywords) => new() { AccountId = "a", Folder = "INBOX", Uid = 1, Keywords = keywords };
+
+        Assert.True(focus.Holds(Mail(Webignite.Core.Mail.MailProjects.Keyword("bo")), _ => false));
+        Assert.False(focus.Holds(Mail(Webignite.Core.Mail.MailProjects.Keyword("other")), _ => true));
+        Assert.False(focus.Holds(Mail(), _ => true));
+
+        Webignite.Core.Projects.ProjectTask Task(string project) => new() { Id = "t", ProjectId = project };
+        Assert.True(focus.Holds(Task("bo"), _ => "vivant"));
+        Assert.False(focus.Holds(Task("other"), _ => "vivant"));
+    }
+
+    [Fact]
+    public void A_client_focus_holds_their_mail_and_the_tasks_in_any_of_their_projects()
+    {
+        var focus = new PageFocus("vivant", null);
+        var mail = new Webignite.Core.Mail.MailSummary { AccountId = "a", Folder = "INBOX", Uid = 1 };
+
+        Assert.True(focus.Holds(mail, _ => true));
+        Assert.False(focus.Holds(mail, _ => false));
+        Assert.False(focus.Holds(mail, null));
+
+        var task = new Webignite.Core.Projects.ProjectTask { Id = "t", ProjectId = "site" };
+        Assert.True(focus.Holds(task, p => p == "site" ? "vivant" : null));
+        Assert.False(focus.Holds(task, _ => "someone else"));
+    }
 }

@@ -72,6 +72,33 @@ public sealed record Widget
     /// fields above.
     /// </summary>
     public TileLook? Look { get; init; }
+
+    /// <summary>
+    /// On a page for a project or client, true when this widget shows everything (the whole inbox, all my tasks)
+    /// rather than only what belongs to the page's project or client. Off by default, so it follows the page.
+    /// </summary>
+    public bool Everything { get; init; }
+}
+
+/// <summary>
+/// What a widget on a page for a project or client keeps to: with a project, the mail filed under it and its
+/// tasks; with only a client, their mail and the tasks in their projects. The page's client comes too when there
+/// is a project, for the Files widget's folder.
+/// </summary>
+public sealed record PageFocus(string? ClientId, string? ProjectId)
+{
+    /// <summary>A task in the page's project, or (with only a client) in one of the client's projects.</summary>
+    public bool Holds(Projects.ProjectTask task, Func<string, string?> clientOfProject) =>
+        ProjectId is { } project ? task.ProjectId == project : ClientId is { } client && clientOfProject(task.ProjectId) == client;
+
+    /// <summary>
+    /// A mail filed under the page's project; with only a client, mail to or from them (<paramref name="client"/>,
+    /// which is null when the client has gone or has no address to know them by).
+    /// </summary>
+    public bool Holds(Mail.MailSummary mail, Func<Mail.MailSummary, bool>? client) =>
+        ProjectId is { } project
+            ? Mail.MailProjects.Of(mail).Contains(project, StringComparer.OrdinalIgnoreCase)
+            : client?.Invoke(mail) == true;
 }
 
 /// <summary>What a group of pages in the sidebar is gathered under.</summary>
@@ -133,6 +160,21 @@ public static class MyPages
     };
 
     /// <summary>Widgets that show one project or one client, picked when added.</summary>
+    /// <summary>Kinds that keep to the page's project or client when the page is for one (<see cref="PageFocus"/>), unless switched to everything.</summary>
+    public static bool Follows(WidgetKind kind) => kind is WidgetKind.Mail or WidgetKind.MyTasks or WidgetKind.Files;
+
+    /// <summary>What a widget keeps to: the page's project or client, or null when it shows everything.</summary>
+    public static PageFocus? FocusOf(MyPage page, Widget widget) =>
+        !Follows(widget.Kind) || widget.Everything || (page.ProjectId is null && page.ClientId is null)
+            ? null
+            : new PageFocus(page.ClientId, page.ProjectId);
+
+    /// <summary>Switches a widget between keeping to the page's project or client and showing everything.</summary>
+    public static MyPage SetEverything(MyPage page, string id, bool everything) => page with
+    {
+        Widgets = [.. page.Widgets.Select(w => w.Id == id ? w with { Everything = everything } : w)],
+    };
+
     /// <summary>A kind of widget the app no longer has: not offered, and left out of pages saved with one.</summary>
     public static bool IsGone(WidgetKind kind) => kind == WidgetKind.Clipboard;
 

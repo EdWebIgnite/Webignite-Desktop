@@ -6062,6 +6062,33 @@ SaveLooks("planner-home");
             Check("No colours at all makes a widget plain again", !Painted(WidgetKind.Mail, Webignite.Desktop.Controls.TintPart.Head).Any(c => c != surface)
                 && services.Settings.MyPages.Single(p => p.Name == "Morning").Widgets.Single(w => w.Kind == WidgetKind.Mail).Look is null);
         }
+        // A page for a project: its mail widget lists only the mail filed under the project, and My tasks only
+        // the project's tasks, each with a switch in its heading to show everything again.
+        {
+            var project = services.Projects.Projects().First(p => p.ClientId is not null);
+            var inbox = services.Store.ListMailSummaries("m1", "INBOX").OrderByDescending(m => m.Date).ToList();
+            var filed = inbox.Take(2).Select(m => Webignite.Core.Mail.MailCategories.With(m, Webignite.Core.Mail.MailProjects.Keyword(project.Id), true)).ToList();
+            services.Store.SaveMailSummaries(filed);
+            myPages.NewPage();
+            myPages.EditName = project.Name;
+            myPages.SetProject(project.Id);
+            foreach (var kind in new[] { WidgetKind.Mail, WidgetKind.MyTasks, WidgetKind.Note })
+                myPages.AddWidget(kind);
+            Dispatcher.UIThread.RunJobs();
+            var pageMail = myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail);
+            var lines = ((MailBody)pageMail.Body).Lines.Select(l => l.Subject).ToList();
+            Check("On a project's page the mail widget lists only the mail filed under the project",
+                lines.Count == 2 && filed.All(f => lines.Contains(f.Subject.Length > 0 ? f.Subject : "(no subject)")) && pageMail.Title.StartsWith("Mail, " + project.Name, StringComparison.Ordinal)
+                && pageMail.CanKeepTo && !myPages.Widgets.Single(w => w.Kind == WidgetKind.Note).CanKeepTo);
+            Save("my-pages-for-project");
+            pageMail.ToggleKeepToCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Check("Switched to everything, the mail widget lists the whole inbox again",
+                myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail) is { KeepToText: "Everything", Body: MailBody { Lines.Count: > 2 } });
+            myPages.DeletePageCommand.Execute(null);
+            services.Store.SaveMailSummaries(inbox.Take(2));
+            Dispatcher.UIThread.RunJobs();
+        }
         // Any card in the app can be coloured the same way, by a right-click on its heading.
         {
             Webignite.Desktop.Controls.TileColours.Watch();

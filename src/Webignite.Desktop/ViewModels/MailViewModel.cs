@@ -456,6 +456,11 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         if (Categories.FirstOrDefault(c => string.Equals(c.Keyword, Triage.Normalize(keyword), StringComparison.OrdinalIgnoreCase)
                 || string.Equals(c.Keyword, keyword, StringComparison.OrdinalIgnoreCase)) is { } node)
             Open(node);
+        else if (MailProjects.ProjectId(keyword) is { } projectId)
+            // A project's mail: from the side list when the project is on it, else shown all the same.
+            Open(ProjectGroups.SelectMany(g => g.Projects).FirstOrDefault(p => p.ProjectId == projectId)
+                ?? new CategoryNodeViewModel(new MailCategory(keyword, services.Projects.Get(projectId) is { } project
+                    ? Webignite.Core.Clients.ClientPlanner.Title(project) : "A project", "grey"), this) { ProjectId = projectId });
     }
 
     private void OpenView()
