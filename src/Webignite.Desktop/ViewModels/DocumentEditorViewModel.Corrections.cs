@@ -17,22 +17,25 @@ public partial class DocumentEditorViewModel
     [ObservableProperty]
     public partial string CreditReason { get; set; } = "";
 
-    public bool CanVoid => stored is not null && (InvoiceCorrections.CanVoid(stored) || OwnInvoicing.CanVoid(stored)) && !XeroBusy;
+    public bool CanVoid => stored is not null && (InvoiceCorrections.CanVoid(stored) || OwnInvoicing.CanVoid(stored)) && !XeroBusy && DepositLock is null;
+
+    /// <summary>Why this deposit invoice can't be voided or credited: a final invoice already takes it off. Null otherwise.</summary>
+    public string? DepositLock => stored is { DepositFor: not null } ? Deposits.Locked(stored, services.Documents.List(DocumentKind.Invoice)) : null;
     public string VoidLabel => stored is null ? "" : IsIssued ? "Void" : InvoiceCorrections.VoidLabel(stored);
     public string VoidYes => stored is null ? "" : IsIssued ? OwnInvoicing.VoidYes : InvoiceCorrections.VoidYes(stored);
     public string VoidQuestion => stored is null ? "" : IsIssued ? OwnInvoicing.VoidQuestion(stored) : InvoiceCorrections.VoidQuestion(stored);
-    public bool CanCredit => stored is not null && (InvoiceCorrections.CanCredit(stored) || OwnInvoicing.CanCredit(stored)) && !XeroBusy && !Crediting;
+    public bool CanCredit => stored is not null && (InvoiceCorrections.CanCredit(stored) || OwnInvoicing.CanCredit(stored)) && !XeroBusy && !Crediting && DepositLock is null;
 
     public string CreditHint => stored is null ? ""
-        : IsIssued ? $"Leave the amount empty to credit all {Money.Show(OwnInvoicing.Due(stored))} still owed. It gets the next credit note number and takes the amount off what's owed."
-        : $"Leave the amount empty to credit all {Money.Show(InvoiceCorrections.Creditable(stored))} left. It goes into Xero as a draft for you to approve and allocate there.";
+        : IsIssued ? $"Leave the amount empty to credit all {Shown(OwnInvoicing.Due(stored))} still owed. It gets the next credit note number and takes the amount off what's owed."
+        : $"Leave the amount empty to credit all {Shown(InvoiceCorrections.Creditable(stored))} left. It goes into Xero as a draft for you to approve and allocate there.";
 
     public string CreditButtonText => IsIssued ? "Make the credit note" : "Draft credit note in Xero";
     public string CreditTitle => IsIssued ? "Make a credit note" : "Draft a credit note in Xero";
     public string CreditStartText => IsIssued ? "Make a credit note" : "Draft a credit note";
 
     public IReadOnlyList<string> CreditNotesText => stored is null ? []
-        : IsIssued ? [.. stored.Own!.Credits.Select(c => $"Credit note {c.Number}, {c.Date:d MMM yyyy}: {Money.Show(c.Amount)}" + (c.Reason is { } why ? $", {why}" : ""))]
+        : IsIssued ? [.. stored.Own!.Credits.Select(c => $"Credit note {c.Number}, {c.Date:d MMM yyyy}: {Shown(c.Amount)}" + (c.Reason is { } why ? $", {why}" : ""))]
         : InvoiceCorrections.Describe(stored, TimeZoneInfo.Local);
     public bool HasCreditNotes => CreditNotesText.Count > 0;
 
@@ -63,6 +66,11 @@ public partial class DocumentEditorViewModel
     [RelayCommand]
     private Task ConfirmVoid()
     {
+        if (DepositLock is { } locked)
+        {
+            ShowXero(locked, problem: true);
+            return Task.CompletedTask;
+        }
         if (IsIssued)
         {
             OwnChange(s => OwnInvoicing.Void(s, DateTimeOffset.Now), s => $"{s.Own!.Number} is void and no longer owed.");
@@ -110,8 +118,8 @@ public partial class DocumentEditorViewModel
             var all = services.Documents.List();
             Crediting = false;
             OwnChange(s => OwnInvoicing.Credit(s, amount, why, DateOnly.FromDateTime(DateTime.Today), all, DateTimeOffset.Now),
-                s => $"Credit note {s.Own!.Credits[^1].Number} for {Money.Show(s.Own.Credits[^1].Amount)} is made. "
-                    + (OwnInvoicing.Due(s) > 0 ? $"{Money.Show(OwnInvoicing.Due(s))} is still owed." : "Nothing is owed now."));
+                s => $"Credit note {s.Own!.Credits[^1].Number} for {Shown(s.Own.Credits[^1].Amount)} is made. "
+                    + (OwnInvoicing.Due(s) > 0 ? $"{Shown(OwnInvoicing.Due(s))} is still owed." : "Nothing is owed now."));
             return Task.CompletedTask;
         }
         if (stored is not null && InvoiceCorrections.CheckAmount(stored, amount) is { } problem)
@@ -131,7 +139,7 @@ public partial class DocumentEditorViewModel
         {
             stored = await corrections.DraftCreditNoteAsync(stored!, amount, reason, target);
             var note = stored.CreditNotes[^1];
-            return $"Credit note {note.Number} for {Money.Show(note.Amount)} is a draft in Xero. Approve it there and allocate it to {stored.Xero.Number}.";
+            return $"Credit note {note.Number} for {Shown(note.Amount)} is a draft in Xero. Approve it there and allocate it to {stored.Xero.Number}.";
         });
     }
 

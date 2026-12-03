@@ -37,7 +37,8 @@ public sealed class OwnInvoicingTests
         Assert.Equal((DocumentStatus.Issued, "INV-0108", "INV-0108"), (issued.Status, issued.Own!.Number, OwnInvoicing.NumberOf(issued)));
         Assert.True(Receivables.IsOpenInvoice(issued));
         Assert.Equal(1000m, Receivables.Outstanding(issued));
-        Assert.Equal("Sent", Receivables.StatusText(issued, Samples.Today));
+        Assert.Equal("Final, not emailed", Receivables.StatusText(issued, Samples.Today));
+        Assert.Equal("Sent", Receivables.StatusText(issued with { Delivery = new Delivery { Emailed = Now } }, Samples.Today));
         Assert.Null(OwnInvoicing.Issue(issued, [earlier], Now));
     }
 

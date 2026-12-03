@@ -20,17 +20,24 @@ public static class Statementing
         if (services.Drafts.InvoiceMailboxFor(companyId) is not { } mailbox)
             return (MailDrafts.NoInvoiceMailbox, true);
         var today = DateOnly.FromDateTime(DateTime.Today);
+        var currency = services.Settings.Companies.Companies.FirstOrDefault(c => c.Id == companyId)?.Currency is { Length: 3 } own3 ? own3 : null;
         // What is owed on invoices made final in Webignite comes from here; what is owed in Xero, from Xero when it's
         // connected. Both go on one statement.
-        var own = Statements.OwnLines(customer, services.Documents.List());
+        var own = Statements.OwnLines(customer, services.Documents.List(), companyId);
         var sending = services.XeroSendingFor(companyId);
         if (sending is null && own.Count == 0)
-            return ("Connect Xero in Settings first.", true);
+            return ($"{customer} owes nothing on invoices made here, so there's no statement to send.", false);
         try
         {
             var contactId = Statements.ContactIdFor(customer, services.Documents.List(), services.Clients.List());
             var client = services.Clients.Find(customer);
-            var fromXero = sending is null ? null : await sending.PrepareStatementAsync(customer, contactId);
+            // A client billed only from here may not be in Xero at all: then the statement has just what's owed here.
+            XeroSending.StatementReady? fromXero = null;
+            if (sending is not null)
+            {
+                try { fromXero = await sending.PrepareStatementAsync(customer, contactId); }
+                catch (XeroException) when (own.Count > 0 && contactId is null) { }
+            }
             var ready = new
             {
                 Lines = (IReadOnlyList<StatementLine>)[.. own, .. fromXero?.Lines ?? []],
@@ -52,7 +59,8 @@ public static class Statementing
                 Number = "",
                 Total = Statements.TotalDue(ready.Lines),
                 AmountDue = Statements.TotalDue(ready.Lines),
-                StatementLines = Statements.Lines(ready.Lines, today),
+                StatementLines = Statements.Lines(ready.Lines, today, currency),
+                Currency = currency,
                 StatementDate = today,
                 TradingName = services.SenderName(companyId),
             };

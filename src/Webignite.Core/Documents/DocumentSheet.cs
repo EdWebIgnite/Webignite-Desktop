@@ -49,7 +49,12 @@ public static class DocumentSheets
         var doc = stored.Document;
         string Show(decimal amount) => Money.Show(amount, doc.Currency);
         var quote = doc.Kind == DocumentKind.Quote;
-        var number = First(stored.Xero.Number, doc.Number);
+        // The number it was made final with here comes first: after the two PCs' copies are put together, the
+        // document's own number field can be the other PC's. A draft only typed here, not final and not in Xero,
+        // is a draft on the page too, whatever number is typed, with no Pay now link.
+        var number = First(stored.Own?.Number, stored.Xero.Number, doc.Number);
+        var draft = number is null || stored.Own is null && stored.Xero.Id is null && stored.Xero.Number is null && doc.Origin == DocumentOrigin.New
+            && stored.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval;
         var total = doc.Total ?? Money.Cents(doc.NetSubtotal() + (doc.TaxTotal ?? 0));
         // Made in Webignite: what was paid, credited and is still due are the ones recorded here, so a mail sent again
         // after a part payment asks only for the rest.
@@ -102,7 +107,7 @@ public static class DocumentSheets
         {
             Title = quote ? "QUOTE" : "INVOICE",
             Number = number ?? "Draft",
-            IsDraft = number is null,
+            IsDraft = draft,
             Logo = brand.Logo,
             From = Lines(brand.CompanyName, brand.Address, brand.Phone, brand.Email, brand.Website,
                 doc.VatRate is not null && Blank(vatNumber) is { } vat ? "VAT number " + vat : null),
@@ -113,7 +118,7 @@ public static class DocumentSheets
             Notes = Blank(doc.Notes),
             Terms = DiscountTerms.Terms(doc, Blank(doc.Terms) ?? (Blank(brand.TermsLink) is { } link ? "Terms and conditions: " + link : null)),
             Bank = quote ? [] : Lines(brand.BankDetails),
-            PayLink = quote || due <= 0 || number is null || !PayFast.Takes(doc.Currency) ? null : PayFast.Link(brand.PayFastMerchantId, due, "Invoice " + number, number),
+            PayLink = quote || due <= 0 || draft || number is null || !PayFast.Takes(doc.Currency) ? null : PayFast.Link(brand.PayFastMerchantId, due, "Invoice " + number, number),
             Footer = Blank(brand.CompanyName) is { } name ? "Thank you for your business. " + name : null,
             Stamp = voided ? "VOID" : own && due <= 0 && paid > 0 ? "PAID" : null,
         };

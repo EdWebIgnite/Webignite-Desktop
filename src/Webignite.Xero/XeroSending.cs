@@ -147,6 +147,7 @@ public sealed class XeroSending(XeroApi api, Func<StoredDocument, Func<StoredDoc
         var contact = contactId.Length > 0 ? (await api.GetAsync($"Contacts/{contactId}", cancel))["Contacts"]?[0] as JsonObject : null;
         var values = new DocumentEmailValues
         {
+            Currency = stored.Document.Currency,
             Kind = stored.Document.Kind,
             ContactName = XeroApi.Str(record["Contact"]?["Name"]) is { Length: > 0 } name ? name : stored.Document.Customer.Name,
             FirstName = contact is null ? null : XeroApi.Str(contact["FirstName"]),

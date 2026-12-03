@@ -129,6 +129,10 @@ public sealed class DocumentService(LocalStore store)
     /// <summary>Puts a rejected document back, for Undo.</summary>
     public StoredDocument Restore(StoredDocument stored) => store.Save(stored);
 
+    /// <summary>Records that a reminder or follow-up went now, so it isn't offered again until the next one is due.</summary>
+    public StoredDocument? MarkChased(string id, DateTimeOffset now) =>
+        store.Update(id, s => s with { Delivery = s.Delivery with { Chased = now, ChaseCount = s.Delivery.ChaseCount + 1 } });
+
     /// <summary>Ticks off a document's open follow-up and reminder to-dos, once the mail went or it's settled.</summary>
     public void TickOffChasing(string id, DateTimeOffset now) => store.TickOffChasing(id, now);
 }
