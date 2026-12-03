@@ -30,6 +30,9 @@ public sealed partial class PageCaptureToolViewModel
     {
         if (browser is not { } open || !browserStarted || CaptureWorking)
             return;
+        // WebView2 steps itself, at once; a browser that can't goes by its history through the developer tools.
+        if (open.Step(by))
+            return;
         if (Browsing.HistoryStep(await open.DevToolsAsync("Page.getNavigationHistory", "{}"), by) is { } entry)
             await open.DevToolsAsync("Page.navigateToHistoryEntry", Browsing.GoToMessage(entry));
     }
@@ -37,7 +40,7 @@ public sealed partial class PageCaptureToolViewModel
     [RelayCommand]
     private async Task Reload()
     {
-        if (browser is { } open && browserStarted && !CaptureWorking && capturePage is not null)
+        if (browser is { } open && browserStarted && !CaptureWorking && capturePage is not null && !open.Reload())
             await open.DevToolsAsync("Page.reload", "{}");
     }
 

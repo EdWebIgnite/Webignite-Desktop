@@ -69,6 +69,10 @@
       <Setter Property="Background" Value="{DynamicResource TableHead}" />
       <Setter Property="Foreground" Value="{DynamicResource Ink}" />
     </Style>
+    <!-- The star lit in the app's main colour when the page is in the bookmarks -->
+    <Style Selector="Button.ext.star.on">
+      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+    </Style>
     <Style Selector="Border.pagepane">
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
@@ -104,9 +108,17 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="210,12,*">
-    <!-- The tabs, down the side -->
-    <Border Grid.Column="0" Classes="tabside">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseCurrentCommand}" />
+    <KeyBinding Gesture="Ctrl+Tab" Command="{Binding NextTabCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+Tab" Command="{Binding NextTabCommand}" CommandParameter="back" />
+    <KeyBinding Gesture="Ctrl+Shift+T" Command="{Binding ReopenTabCommand}" />
+    <KeyBinding Gesture="Ctrl+D" Command="{Binding ToggleBookmarkCommand}" />
+  </UserControl.KeyBindings>
+
+  <Grid ColumnDefinitions="Auto,Auto,*">
+    <!-- The tabs, down the side; the button left of Back puts them away -->
+    <Border Grid.Column="0" Classes="tabside" Width="210" IsVisible="{Binding TabsShown}">
       <DockPanel>
         <Button DockPanel.Dock="Top" Classes="sidetab" Command="{Binding NewTabCommand}" IsEnabled="{Binding CanAddTab}" Margin="0,0,0,6"
                 ToolTip.Tip="Open another tab (Ctrl+T)" HotKey="Ctrl+T">
@@ -137,10 +149,21 @@
       </DockPanel>
     </Border>
 
+    <Border Grid.Column="1" Width="12" IsVisible="{Binding TabsShown}" />
+
     <DockPanel Grid.Column="2">
       <!-- Back, forward and reload, the address, and the web tools at its end as a browser has its extensions -->
       <DockPanel DockPanel.Dock="Top">
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0">
+          <Button Classes="ext" Command="{Binding ToggleTabsCommand}" ToolTip.Tip="{Binding TabsTip}">
+            <Panel>
+              <c:Icon Data="{StaticResource Icon.SidebarHide}" Size="16" IsVisible="{Binding TabsShown}" />
+              <c:Icon Data="{StaticResource Icon.SidebarShow}" Size="16" IsVisible="{Binding TabsHidden}" />
+            </Panel>
+          </Button>
+          <Button Classes="ext" Command="{Binding NewTabCommand}" IsEnabled="{Binding CanAddTab}" ToolTip.Tip="Open another tab (Ctrl+T)" IsVisible="{Binding TabsHidden}">
+            <c:Icon Data="{StaticResource Icon.Plus}" Size="15" />
+          </Button>
           <Button Classes="ext" Command="{Binding Page.BackCommand}" ToolTip.Tip="Back (Alt+Left)" HotKey="Alt+Left">
             <c:Icon Data="{StaticResource Icon.Back}" Size="16" />
           </Button>
@@ -171,18 +194,56 @@
             <c:Icon Data="{StaticResource Icon.Pipette}" Size="16" />
           </Button>
           <Border Width="1" Height="18" Background="{DynamicResource Line}" Margin="4,0" VerticalAlignment="Center" />
-          <Button Classes="ext" Command="{Binding Page.OpenOutsideCommand}" ToolTip.Tip="Open this page in your normal browser, where your saved passwords and extensions are">
+          <Button Classes="ext" Command="{Binding Page.OpenOutsideCommand}" ToolTip.Tip="Open this page in your normal browser">
             <c:Icon Data="{StaticResource Icon.NewWindow}" Size="16" />
           </Button>
         </StackPanel>
         <Border Classes="addressbar">
-          <TextBox x:Name="AddressBox" Classes="address" Text="{Binding Page.CaptureAddress}" PlaceholderText="Search, or type a web address">
-            <TextBox.KeyBindings>
-              <KeyBinding Gesture="Enter" Command="{Binding Page.BrowseCommand}" />
-            </TextBox.KeyBindings>
-          </TextBox>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="ext star" Classes.on="{Binding IsBookmarked}" Command="{Binding ToggleBookmarkCommand}" ToolTip.Tip="{Binding BookmarkTip}">
+              <c:Icon Data="{StaticResource Icon.Star}" Size="15" />
+            </Button>
+            <TextBox x:Name="AddressBox" Classes="address" Text="{Binding Page.CaptureAddress}" PlaceholderText="Search, or type a web address (Ctrl+L)">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding Page.BrowseCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+          </DockPanel>
         </Border>
       </DockPanel>
+
+      <!-- The bookmarks: a click opens one; a right-click opens it in a new tab, renames it or takes it out -->
+      <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Bookmarks}" IsVisible="{Binding HasBookmarks}" Margin="0,6,0,0" ClipToBounds="True">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:BookmarkItem">
+            <Button Classes="sidetab" Padding="8,4" MaxWidth="180" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Address}">
+              <Button.ContextFlyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel Spacing="8" Width="240">
+                    <TextBox x:Name="BookmarkName" Text="{Binding Title, Mode=OneTime}" PlaceholderText="Its name">
+                      <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding RenameCommand}" CommandParameter="{Binding #BookmarkName.Text}" />
+                      </TextBox.KeyBindings>
+                    </TextBox>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button Classes="quiet" Content="Rename" Command="{Binding RenameCommand}" CommandParameter="{Binding #BookmarkName.Text}" />
+                      <Button Classes="quiet" Content="Open in a new tab" Command="{Binding OpenInNewTabCommand}" />
+                    </StackPanel>
+                    <Button Classes="link" Content="Take it out of your bookmarks" Command="{Binding RemoveCommand}" Padding="0" />
+                  </StackPanel>
+                </Flyout>
+              </Button.ContextFlyout>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Icon Data="{StaticResource Icon.Star}" Size="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
 
       <!-- What the page is, or what went wrong, with what was last saved -->
       <DockPanel DockPanel.Dock="Top" Margin="4,6,0,0" MinHeight="18">

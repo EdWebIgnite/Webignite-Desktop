@@ -32,4 +32,27 @@ public interface IWebEngine : IDisposable
 
     /// <summary>Saves the open page as a PDF. False when the browser couldn't.</summary>
     Task<bool> SavePdfAsync(string path, PdfChoices choices);
+
+    /// <summary>The page's title, as soon as it has one. A stand-in may never say.</summary>
+    event Action<string>? Titled
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>A browser shortcut pressed inside the page, such as "Ctrl+W" (<see cref="WebView2Core.Shortcut"/>). A stand-in may never say.</summary>
+    event Action<string>? Shortcut
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
+    /// A step back (-1) or forward (1) through the browser's own history, done straight away. False when this
+    /// browser can't, or is at the end, so the caller can go through <see cref="DevToolsAsync"/> instead.
+    /// </summary>
+    bool Step(int by) => false;
+
+    /// <summary>Loads the page again straight away. False when this browser can't, so the caller can go another way.</summary>
+    bool Reload() => false;
 }

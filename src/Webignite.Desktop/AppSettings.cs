@@ -267,6 +267,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("card-layout", value);
     }
 
+    /// <summary>The Browser's bookmarks, and whether its tabs down the side are put away.</summary>
+    public Webignite.Core.Web.BrowserSettings Browser
+    {
+        get => store.GetSetting<Webignite.Core.Web.BrowserSettings>("browser") ?? new Webignite.Core.Web.BrowserSettings();
+        set => store.SetSetting("browser", value);
+    }
+
     /// <summary>Mail's Categories list folded up to its heading.</summary>
     public bool MailCategoriesFolded
     {

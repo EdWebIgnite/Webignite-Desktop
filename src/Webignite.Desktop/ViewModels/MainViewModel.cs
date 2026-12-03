@@ -880,6 +880,10 @@ public partial class MainViewModel : ViewModelBase
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenChat() => services.Go.ToggleChat();
 
+    /// <summary>The Browser, from the bar at the top: it opens in a window of its own, as from the Tools tab.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenBrowser() => services.Go.Tool(ToolKind.Browser);
+
     /// <summary>The key of the Planner tab's group on the menus; on the dock it is the whole of Planner.</summary>
     public const string PlannerKey = "planner";
 

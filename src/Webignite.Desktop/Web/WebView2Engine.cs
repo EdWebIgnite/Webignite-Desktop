@@ -33,6 +33,20 @@ public sealed class WebView2Engine : IWebEngine
 
     public event Action<PageOpened>? Opened;
 
+    public event Action<string>? Titled;
+
+    public event Action<string>? Shortcut;
+
+    public bool Step(int by) => core?.Step(by) ?? false;
+
+    public bool Reload()
+    {
+        if (core is null)
+            return false;
+        core.Reload();
+        return true;
+    }
+
     public async Task StartAsync()
     {
         if (core is not null || disposed)
@@ -48,6 +62,8 @@ public sealed class WebView2Engine : IWebEngine
         core = started;
         started.Loading += address => Loading?.Invoke(address);
         started.Opened += page => Opened?.Invoke(page);
+        started.Titled += title => Titled?.Invoke(title);
+        started.Shortcut += keys => Shortcut?.Invoke(keys);
         pane.Fit();
     }
 
