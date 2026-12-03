@@ -132,15 +132,7 @@ public sealed partial class OverviewViewModel
         }
     }
 
-    private FigureRow DocumentRow(StoredDocument d, string detail, string chase) => new(BusinessCards.DocumentTitle(d), detail, true,
-    [
-        new(chase, async () =>
-        {
-            var (message, problem) = await Chasing.DraftAsync(services, services.Documents.Get(d.Id) ?? d);
-            if (message is not null)
-                services.ShowNote?.Invoke(problem ? "Couldn't draft it" : "Nothing to chase", message, null);
-        }),
-    ], () => services.Go.Document(services.Documents.Get(d.Id) ?? d));
+    private FigureRow DocumentRow(StoredDocument d, string detail, string chase) => FigureRow.ForDocument(services, d, detail, true, chase);
 
     private IEnumerable<FigureRow> TaskRows(DateOnly today)
     {
@@ -194,6 +186,18 @@ public sealed partial class OverviewViewModel
 /// <summary>One line in a figure's list: what it is, a short line under it, and what can be done about it there.</summary>
 public sealed partial class FigureRow(string title, string detail, bool problem, IReadOnlyList<FigureAction> actions, Action open) : ObservableObject
 {
+    /// <summary>A quote or invoice: a click opens it; <paramref name="chase"/>, when given, drafts a reminder or follow-up to send.</summary>
+    public static FigureRow ForDocument(AppServices services, StoredDocument d, string detail, bool problem, string? chase) => new(BusinessCards.DocumentTitle(d), detail, problem,
+        chase is null ? [] :
+        [
+            new(chase, async () =>
+            {
+                var (message, trouble) = await Chasing.DraftAsync(services, services.Documents.Get(d.Id) ?? d);
+                if (message is not null)
+                    services.ShowNote?.Invoke(trouble ? "Couldn't draft it" : "Nothing to chase", message, null);
+            }),
+        ], () => services.Go.Document(services.Documents.Get(d.Id) ?? d));
+
     public string Title => title;
     public string Detail => detail;
     public bool Problem => problem;

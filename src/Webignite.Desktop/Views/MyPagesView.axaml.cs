@@ -236,7 +236,7 @@ public partial class MyPagesView : UserControl
                 }
                 item.IsEnabled = item.Items.Count > 0;
             }
-            else if (kind is WidgetKind.Client or WidgetKind.ClientMail)
+            else if (kind is WidgetKind.Client or WidgetKind.ClientMail or WidgetKind.ClientMoney)
             {
                 foreach (var (id, name) in pages.ClientChoices())
                 {

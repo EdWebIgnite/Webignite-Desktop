@@ -81,4 +81,23 @@ public sealed class BusinessCardsTests
 
         Assert.Equal([2u, 1u], BusinessCards.DecisionMail([Mail(1, 5), Mail(2, 1), Mail(3, 1, answered: true), Mail(4, 1, keyword: "fyi")], "decision").Select(m => m.Uid));
     }
+
+    [Fact]
+    public void A_clients_quotes_and_invoices_are_late_first_then_owed_then_quotes_waiting_then_drafts()
+    {
+        var bramley = new Webignite.Core.Clients.Client { Id = "b", Name = "Bramley Builders" };
+        var draft = Invoice(300m, Today.AddDays(30)) with { Status = DocumentStatus.Draft, Xero = new() };
+        StoredDocument[] docs =
+        [
+            Invoice(800m, Today.AddDays(5)), Invoice(500m, Today.AddDays(-3)), Invoice(999m, Today.AddDays(-3), "Fairfield"),
+            Quote(Today.AddDays(-4), Today.AddDays(20)), draft, Invoice(200m, Today.AddDays(-9), settledAs: Settlement.Paid),
+        ];
+
+        var rows = BusinessCards.ForClient(docs, bramley, Today);
+
+        Assert.Equal([ClientDocumentState.Late, ClientDocumentState.Owed, ClientDocumentState.QuoteWaiting, ClientDocumentState.Draft], rows.Select(r => r.State));
+        Assert.Equal(500m, Receivables.Outstanding(rows[0].Stored));
+        Assert.Equal($"{Money.Show(1300m)} owed, {Money.Show(500m)} of it late. 1 quote waiting.", BusinessCards.ClientLine(rows));
+        Assert.Equal("Nothing owed.", BusinessCards.ClientLine([]));
+    }
 }

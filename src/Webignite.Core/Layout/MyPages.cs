@@ -21,6 +21,9 @@ public enum WidgetKind
     Colours,
     Files,
     ClientMail,
+
+    /// <summary>A client's quotes and invoices that want something: owed, late, quotes waiting, drafts.</summary>
+    ClientMoney,
 }
 
 /// <summary>How a widget coloured before its parts could be picked apart wore its one colour. Kept only to read those widgets (<see cref="WidgetLooks.Of"/>).</summary>
@@ -156,6 +159,7 @@ public static class MyPages
         WidgetKind.Clipboard => "Clipboard history",
         WidgetKind.Files => "Files",
         WidgetKind.ClientMail => "A client's mail",
+        WidgetKind.ClientMoney => "A client's quotes and invoices",
         _ => "Colours",
     };
 
@@ -182,7 +186,7 @@ public static class MyPages
     /// <summary>A kind tucked away: not offered for a new widget (the timer, as the work isn't billed by the hour); one already on a page stays.</summary>
     public static bool IsTucked(WidgetKind kind) => kind == WidgetKind.Timer;
 
-    public static bool NeedsTarget(WidgetKind kind) => kind is WidgetKind.Project or WidgetKind.Client or WidgetKind.ClientMail;
+    public static bool NeedsTarget(WidgetKind kind) => kind is WidgetKind.Project or WidgetKind.Client or WidgetKind.ClientMail or WidgetKind.ClientMoney;
 
     /// <summary>The size a widget starts at, in fine columns and rows.</summary>
     public static (int Width, int Height) StartSize(WidgetKind kind)
@@ -190,7 +194,7 @@ public static class MyPages
         var (width, height) = kind switch
         {
             WidgetKind.Project or WidgetKind.Month or WidgetKind.Files => (6, 5),
-            WidgetKind.NeedsYou or WidgetKind.Mail or WidgetKind.ClientMail => (6, 4),
+            WidgetKind.NeedsYou or WidgetKind.Mail or WidgetKind.ClientMail or WidgetKind.ClientMoney => (6, 4),
             WidgetKind.Calculator => (3, 6),
             WidgetKind.Timer => (3, 2),
             WidgetKind.Note => (3, 3),
