@@ -43,7 +43,30 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     [NotifyPropertyChangedFor(nameof(IsMonth), nameof(Reports), nameof(Blurb))]
     public partial bool IsReports { get; set; }
 
-    public bool IsMonth => !IsReports && !IsExpected && !IsCards;
+    public bool IsMonth => !IsReports && !IsExpected && !IsCards && !IsBooks;
+
+    /// <summary>Showing the Books tab: profit and loss, balance sheet and trial balance, and the export for the accountant.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMonth), nameof(Books), nameof(Blurb))]
+    public partial bool IsBooks { get; set; }
+
+    private BooksViewModel? books;
+
+    /// <summary>The Books tab, built the first time it is asked for, for the company picked.</summary>
+    public BooksViewModel? Books => IsBooks ? books ??= new BooksViewModel(services, () => Companies.CompanyId) : null;
+
+    partial void OnIsBooksChanged(bool value)
+    {
+        if (value)
+        {
+            SaveTyped();
+            IsReports = IsExpected = IsCards = false;
+            books?.Refresh();
+        }
+    }
+
+    [RelayCommand]
+    private void ShowBooks() => IsBooks = true;
 
     /// <summary>Showing the Cards tab: cards, budgets, receipts due and spends that look like the other company's.</summary>
     [ObservableProperty]
@@ -63,7 +86,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         if (value)
         {
             SaveTyped();
-            IsReports = IsExpected = false;
+            IsReports = IsExpected = IsBooks = false;
             cards?.Refresh();
         }
     }
@@ -86,7 +109,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         if (value)
         {
             SaveTyped();
-            IsReports = IsCards = false;
+            IsReports = IsCards = IsBooks = false;
             expected?.Refresh();
         }
     }
@@ -99,7 +122,8 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     /// <summary>The reports, built the first time they are asked for.</summary>
     public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services, OpenMonth) : null;
 
-    public string Blurb => IsCards ? "The cards, their budgets this month, receipts still to get in and spends on the wrong company."
+    public string Blurb => IsBooks ? "The books, worked out from invoices made here, money in and out, and supplier bills. Nothing to type."
+        : IsCards ? "The cards, their budgets this month, receipts still to get in and spends on the wrong company."
         : IsExpected ? "What you think is coming, typed by hand. Only on this PC."
         : IsReports
         ? "Worked out from what you enter under Month."
@@ -110,13 +134,13 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         if (value)
         {
             SaveTyped();
-            IsExpected = IsCards = false;
+            IsExpected = IsCards = IsBooks = false;
             reports?.Refresh();
         }
     }
 
     [RelayCommand]
-    private void ShowMonth() => IsReports = IsExpected = IsCards = false;
+    private void ShowMonth() => IsReports = IsExpected = IsCards = IsBooks = false;
 
     [RelayCommand]
     private void ShowReports() => IsReports = true;
@@ -335,6 +359,8 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
             reports?.Refresh();
         if (IsExpected)
             expected?.Refresh();
+        if (IsBooks)
+            books?.Refresh();
         services.CatchUp();
         var entries = services.Store.ListEntries(Month, Month.AddMonths(1).AddDays(-1)).Where(e => Companies.Passes(e.CompanyId)).ToList();
         ShopList = services.Settings.Shops;
