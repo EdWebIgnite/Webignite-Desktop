@@ -1,4 +1,5 @@
 using Webignite.Core.Clients;
+using Webignite.Core.Documents;
 using Webignite.Core.Time;
 
 namespace Webignite.Tests;
@@ -76,5 +77,62 @@ public sealed class TimeInvoiceTests
         Assert.Equal("thandi@karoocoffee.co.za", draft.Customer.Email);
         Assert.Equal("Time, November 2026", draft.Reference);
         Assert.Equal(600m, draft.Total);
+    }
+
+    private static readonly DocumentSettings Settings = new();
+
+    private static StoredDocument Invoice(string id) =>
+        new() { Id = id, Document = new Document { Kind = DocumentKind.Invoice, Origin = DocumentOrigin.New, Customer = new() { Name = "Karoo" }, Lines = [] } };
+
+    [Fact]
+    public void Time_billed_on_an_invoice_that_stands_is_not_billed_again()
+    {
+        var billed = Entry(60, new(2026, 11, 2)) with { InvoiceId = "inv1" };
+        var loose = Entry(30, new(2026, 11, 3));
+        var docs = new Dictionary<string, StoredDocument> { ["inv1"] = Invoice("inv1") };
+
+        var (draft, covers, _) = TimeInvoice.Bill([billed, loose], docs.GetValueOrDefault, Karoo, DateOnly.MinValue, DateOnly.MaxValue, Settings, new(2026, 12, 3));
+
+        Assert.NotNull(draft);
+        Assert.Equal([loose.Id], covers.Select(e => e.Id));
+        Assert.Equal(300m, draft.Total);
+        Assert.Equal("Time, 3 Nov 2026", draft.Reference);
+    }
+
+    [Fact]
+    public void Voiding_or_deleting_the_invoice_frees_the_time()
+    {
+        var entry = Entry(60, new(2026, 11, 2)) with { InvoiceId = "inv1" };
+        Assert.False(TimeInvoice.Billed(entry, _ => null));
+        Assert.False(TimeInvoice.Billed(entry, _ => Invoice("inv1") with { Settled = new() { On = DateTimeOffset.Now, As = Settlement.Voided } }));
+        Assert.False(TimeInvoice.Billed(entry, _ => Invoice("inv1") with { Own = new() { Number = "INV-1", Issued = DateTimeOffset.Now, Voided = DateTimeOffset.Now } }));
+        Assert.True(TimeInvoice.Billed(entry, _ => Invoice("inv1")));
+        Assert.False(TimeInvoice.Billed(entry with { InvoiceId = null }, _ => Invoice("inv1")));
+    }
+
+    [Fact]
+    public void Everything_not_billed_spans_months_and_says_the_days()
+    {
+        TimeEntry[] entries = [Entry(60, new(2026, 10, 5), project: "p1"), Entry(60, new(2026, 11, 20), project: "p1")];
+        var (draft, covers, _) = TimeInvoice.Bill(entries, _ => null, Karoo, DateOnly.MinValue, DateOnly.MaxValue, Settings, new(2026, 12, 3));
+
+        Assert.Equal(2, covers.Count);
+        Assert.Equal("New website, 5 Oct to 20 Nov 2026 (2 h)", Assert.Single(draft!.Lines).Description);
+        Assert.Equal(1500m, draft.Total);
+    }
+
+    [Fact]
+    public void Marking_puts_the_invoice_on_each_entry()
+    {
+        var marked = TimeInvoice.Mark([Entry(60, new(2026, 11, 2)), Entry(30, new(2026, 11, 3))], "inv9");
+        Assert.All(marked, e => Assert.Equal("inv9", e.InvoiceId));
+    }
+
+    [Fact]
+    public void A_period_reads_as_the_month_only_when_the_whole_month_was_asked_for()
+    {
+        Assert.Equal("November 2026", TimeInvoice.Period(new(2026, 11, 3), new(2026, 11, 20), November, new(2026, 11, 30)));
+        Assert.Equal("3 Nov to 20 Nov 2026", TimeInvoice.Period(new(2026, 11, 3), new(2026, 11, 20), DateOnly.MinValue, DateOnly.MaxValue));
+        Assert.Equal("28 Dec 2025 to 3 Jan 2026", TimeInvoice.Period(new(2025, 12, 28), new(2026, 1, 3), DateOnly.MinValue, DateOnly.MaxValue));
     }
 }

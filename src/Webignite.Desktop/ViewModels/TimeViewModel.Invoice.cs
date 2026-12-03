@@ -6,14 +6,18 @@ using Webignite.Core.Time;
 
 namespace Webignite.Desktop.ViewModels;
 
-/// <summary>A draft invoice from a client's logged time for a month, at their hourly rates. It opens for checking; nothing goes to Xero.</summary>
+/// <summary>
+/// A draft invoice from a client's logged time not billed yet (or one month's), at their hourly rates. The time is
+/// marked with the invoice so it isn't billed twice; voiding or deleting the invoice frees it again. It opens for
+/// checking; nothing goes to Xero.
+/// </summary>
 public partial class TimeViewModel
 {
     /// <summary>Clients with an hourly rate on them or on one of their projects.</summary>
     public IReadOnlyList<Choice<Client>> InvoiceClients { get; private set; } = [];
     public bool CanInvoice => InvoiceClients.Count > 0;
 
-    /// <summary>This month and last month, built again after midnight by <see cref="CatchUpDays"/>.</summary>
+    /// <summary>Everything not billed yet (<see cref="DateOnly.MinValue"/>), this month and last month, built again after midnight by <see cref="CatchUpDays"/>.</summary>
     public IReadOnlyList<Choice<DateOnly>> InvoiceMonths { get; private set; } = [];
 
     [ObservableProperty] public partial Choice<Client>? InvoiceClient { get; set; }
@@ -35,16 +39,20 @@ public partial class TimeViewModel
         CatchUpDays();
         if (InvoiceClient?.Value is not { } client || InvoiceMonth?.Value is not { } month)
             return;
-        var entries = services.Store.ListTime(month, month.AddMonths(1).AddDays(-1));
-        var (_, unpriced) = TimeInvoice.Lines(entries, client, month);
-        if (TimeInvoice.Draft(entries, client, month, services.Settings.Documents, Today) is not { } draft)
+        var (from, to) = month == DateOnly.MinValue ? (DateOnly.MinValue, DateOnly.MaxValue) : (month, month.AddMonths(1).AddDays(-1));
+        var when = month == DateOnly.MinValue ? "not billed yet" : "in " + InvoiceMonth.Label.ToLowerInvariant();
+        var entries = services.Store.ListTime(from, to);
+        var (draft, covers, unpriced) = TimeInvoice.Bill(entries, services.Documents.Get, client, from, to, services.Settings.Documents, Today);
+        if (draft is null)
         {
             Say(unpriced > 0
-                ? $"{client.Name}'s time in {InvoiceMonth.Label.ToLowerInvariant()} has no hourly rate, so there is nothing to price. Set one on their page."
-                : $"No time for {client.Name} in {InvoiceMonth.Label.ToLowerInvariant()}.", problem: true);
+                ? $"{client.Name}'s time {when} has no hourly rate, so there is nothing to price. Set one on their page."
+                : $"No time for {client.Name} {when}.", problem: true);
             return;
         }
         var stored = services.Documents.Create(draft);
+        foreach (var entry in TimeInvoice.Mark(covers, stored.Id))
+            services.Store.SaveTime(entry);
         Say(unpriced > 0
             ? $"Draft invoice made. {TimeRules.Format(unpriced)} with no rate was left out."
             : "Draft invoice made. It is waiting under Invoices for you to check.");

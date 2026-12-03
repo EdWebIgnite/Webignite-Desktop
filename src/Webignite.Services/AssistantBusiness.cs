@@ -452,7 +452,7 @@ public sealed class AssistantBusiness
 
     // Time
 
-    public sealed record TimeLine(string Id, string Date, int Minutes, string Duration, string Note, string? Client, string? Project);
+    public sealed record TimeLine(string Id, string Date, int Minutes, string Duration, string Note, string? Client, string? Project, bool Billed = false);
 
     public IReadOnlyList<TimeLine> ListTime(string? from = null, string? to = null, string? client = null)
     {
@@ -661,11 +661,11 @@ public sealed class AssistantBusiness
 
     private static string? Clock(TimeOnly? time) => time?.ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    private static TimeLine Line(TimeEntry e, IReadOnlyList<Client> all)
+    private TimeLine Line(TimeEntry e, IReadOnlyList<Client> all)
     {
         var owner = e.ClientId is { } id ? all.FirstOrDefault(c => c.Id == id) : null;
         return new TimeLine(e.Id, AssistantLookup.Day(e.Date)!, e.Minutes, TimeRules.Format(e.Minutes), e.Note, owner?.Name,
-            owner?.Projects.FirstOrDefault(p => p.Id == e.ProjectId)?.Name);
+            owner?.Projects.FirstOrDefault(p => p.Id == e.ProjectId)?.Name, TimeInvoice.Billed(e, store.Get));
     }
 
     private RenewalLine Line(Renewal r) => new(r.Id, r.Name, RenewalRules.KindLabel(r.Kind), r.ClientName, r.Provider, AssistantLookup.Day(r.RenewsOn)!,

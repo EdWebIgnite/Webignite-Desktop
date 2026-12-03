@@ -191,7 +191,7 @@ public sealed class BusinessTools(AssistantBusiness business)
     // Time
 
     [McpServerTool(Name = "list_time", Title = "List time logged", ReadOnly = true, OpenWorld = false)]
-    [Description("Time Eddie logged between two days (both included), latest first. Default the last 30 days.")]
+    [Description("Time Eddie logged between two days (both included), latest first. Default the last 30 days. billed is true when the time is already on an invoice that still stands, so it should not be billed again.")]
     public string ListTime(
         [Description("The first day. " + DateHint)] string? from = null,
         [Description("The last day. " + DateHint + " Default today.")] string? to = null,
