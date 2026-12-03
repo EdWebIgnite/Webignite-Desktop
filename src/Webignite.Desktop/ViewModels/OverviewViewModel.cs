@@ -60,14 +60,6 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     /// <summary>The diaries on this page: the days ahead, and adding or changing an appointment.</summary>
     public OverviewDiaryPart DiaryPart { get; }
 
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-    public partial Webignite.Core.Overview.HeadlineCard DiaryCard { get; private set; } = new("0", "", false);
-
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-    public partial Webignite.Core.Overview.HeadlineCard ReceiptsCard { get; private set; } = new("0", "", false);
-
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-    public partial Webignite.Core.Overview.HeadlineCard DecisionsCard { get; private set; } = new("0", "", false);
 
     internal Navigator Go => services.Go;
 
@@ -77,14 +69,6 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     /// <summary>A double-click on one of Today's items: opens what it is about, or the diary at today.</summary>
     public void OpenAgenda(AgendaItemViewModel item) => AgendaLinks.Open(services, item.Item);
 
-    [RelayCommand]
-    private void OpenCalendar() => services.Go.To(Page.Calendar);
-
-    [RelayCommand]
-    private void OpenMoney() => services.Go.To(Page.Money);
-
-    [RelayCommand]
-    private void OpenMail() => services.Go.To(Page.Mail);
     /// <summary>The Needs you card shows while it is switched on, with a line saying so when nothing needs you.</summary>
     public bool ShowNeedsYou => Parts.NeedsYou;
     public bool ShowToday => Parts.Today;
@@ -359,17 +343,12 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         Proposals = [.. services.Proposals.Waiting.OrderBy(p => p.Created).Take(8).Select(p => new ProposalWaitingRow(p, this))];
         Approvals.Refresh();
         var today = DateOnly.FromDateTime(DateTime.Today);
-        // The assistant's headline cards: the diaries, receipts still to get in, and what waits on a decision.
         DiaryPart.Refresh();
-        DiaryCard = Webignite.Core.Overview.AssistantCards.Diary(DiaryPart.Flags, OverviewDiaryPart.DaysChecked);
-        ReceiptsCard = Webignite.Core.Overview.AssistantCards.Receipts(
-            services.Store.ListEntries(today.AddDays(-Webignite.Core.Overview.AssistantCards.ReceiptDays), today), DateTimeOffset.Now);
-        DecisionsCard = Webignite.Core.Overview.AssistantCards.DecisionKeyword(services.Settings.MailCategories) is { } decision
-            ? Webignite.Core.Overview.AssistantCards.Decisions(Summaries.Inbox(services, 300), decision)
-            : new Webignite.Core.Overview.HeadlineCard("0", "Add a mail group for decisions (Mail, Categories) to count them here.", false);
         services.Store.RaiseAutomaticTasks(services.Settings.Tasks, today);
         var tasks = services.Store.ListTasks();
         var documents = services.Documents.List();
+        // The headline figures: money past its date, quotes waiting, project tasks overdue, mail needing a decision.
+        FillFigures(documents, today);
 
         // Overview hears of a change through RepliesChanged, so the list needs nothing more from the item cleared.
         TodayRows.Set(TodayList.Items(services, () => { }));

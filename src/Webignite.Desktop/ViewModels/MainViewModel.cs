@@ -566,6 +566,11 @@ public partial class MainViewModel : ViewModelBase
             Selected = mailModule;
             Mail.Search = text;
         };
+        go.MailGroupAction = keyword =>
+        {
+            Selected = mailModule;
+            Mail.OpenGroup(keyword);
+        };
         go.NewDocumentForAction = (client, kind) =>
         {
             Selected = this[Page.Clients];

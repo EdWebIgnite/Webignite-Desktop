@@ -704,9 +704,8 @@
           <!-- Your month-end: each company's pack, what is missing and the accountant's mails, made only after a run. -->
           <ContentControl Content="{Binding MonthEnd}" ClipToBounds="False" />
           <!-- My day: today's meetings first, as the day is planned around them. -->
-          <Border Classes="card" Padding="16,12" IsVisible="{Binding HasTodayMeetings}">
+          <c:FoldCard Key="myday.meetings" Header="Today's meetings" Padding="16,12" Shows="{Binding HasTodayMeetings}">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Today's meetings" />
               <ItemsControl ItemsSource="{Binding TodayMeetings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:MyDayMeeting">
@@ -734,7 +733,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-          </Border>
+          </c:FoldCard>
           <!-- Who it's for and the company, to see one person's or one company's tasks. -->
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasWhoFilters}">
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Show" VerticalAlignment="Center" />
@@ -765,9 +764,8 @@
           <!-- Kit needed today, from Family's kit lists; made only on a day with some. -->
           <ContentControl Content="{Binding KitToday}" />
           <!-- Waiting on others: who, how long, a chase once it has been 3 days, and Got it. -->
-          <Border Classes="card" Padding="16,12" IsVisible="{Binding HasWaiting}">
+          <c:FoldCard Key="myday.waiting" Header="Waiting on others" Padding="16,12" Shows="{Binding HasWaiting}">
             <StackPanel Spacing="6">
-              <TextBlock Classes="h2" Text="Waiting on others" />
               <ItemsControl ItemsSource="{Binding WaitingRows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:WaitingRow">
@@ -785,7 +783,10 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-          </Border>
+          </c:FoldCard>
+          <!-- Cards hidden with their cross come back from here. -->
+          <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="{Binding HiddenCardsText}" Command="{Binding ShowHiddenCardsCommand}"
+                  IsVisible="{Binding HasHiddenCards}" ToolTip.Tip="Show the cards you hid on My day again" />
           <c:TabRow Classes="tabs-line">
             <StackPanel Orientation="Horizontal">
               <Button Classes="tab" Classes.on="{Binding MyDayAsList}" Content="List" Command="{Binding MyDayListCommand}" />

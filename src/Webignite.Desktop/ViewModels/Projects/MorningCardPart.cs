@@ -124,6 +124,25 @@ public sealed partial class MorningCardPart : ObservableObject
 
     // Gone quiet
 
+    /// <summary>The groups this morning's sort put mail in, each opening Mail at that group.</summary>
+    [ObservableProperty] public partial bool SortOpen { get; set; }
+    public ObservableCollection<MorningGroupRow> SortRows { get; } = [];
+    public bool CanOpenSort => !result.SortUndone && result.SortedCount > 0;
+
+    [RelayCommand]
+    private void ToggleSort()
+    {
+        SortOpen = !SortOpen;
+        SortRows.Clear();
+        if (!SortOpen)
+            return;
+        var groups = MailTriage.Groups(services);
+        foreach (var group in result.Groups.Where(g => g.Count > 0))
+            SortRows.Add(new MorningGroupRow(MorningLines.GroupWords(group.Keyword, group.Count, groups),
+                groups.FirstOrDefault(g => g.Keyword == Webignite.Core.Mail.Triage.Normalize(group.Keyword))?.Colour ?? "grey",
+                () => services.Go.MailGroup(group.Keyword)));
+    }
+
     [ObservableProperty] public partial bool QuietOpen { get; set; }
     public ObservableCollection<MorningQuietRow> QuietRows { get; } = [];
 
@@ -237,6 +256,16 @@ public sealed partial class MorningCardPart : ObservableObject
     internal void UseThis(ReceiptFound found) => services.MorningSweep.UseThis(found);
 
     internal void NotThis(ReceiptFound found) => services.MorningSweep.NotThis(found);
+}
+
+/// <summary>One group this morning's sort filled: "2 invoices and payments", its colour, and Open it in Mail.</summary>
+public sealed partial class MorningGroupRow(string words, string colour, Action open)
+{
+    public string Words => words;
+    public string Colour => colour;
+
+    [RelayCommand]
+    private void Open() => open();
 }
 
 /// <summary>A sent mail gone quiet: to whom, how long, and Draft a chase or Stop waiting.</summary>

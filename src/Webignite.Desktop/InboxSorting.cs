@@ -62,6 +62,29 @@ public static class InboxSorting
         return updated;
     }
 
+    /// <summary>
+    /// Takes one mail out of a group and, when <paramref name="to"/> is given, into another (learned for its sender, as
+    /// moving it in Mail is), from outside the Mail page. Returns the problem when its mailbox couldn't be reached.
+    /// </summary>
+    public static async Task<string?> RegroupAsync(AppServices services, MailSummary mail, string from, string? to)
+    {
+        if (services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == mail.AccountId) is not { } account)
+            return "Its mailbox isn't set up here any more.";
+        if (await SetAsync(services, account, [mail], from, false) is { } problem)
+            return problem;
+        if (!services.IsDemo)
+            services.Store.SaveMailSummaries([MailCategories.With(mail, from, false)]);
+        if (to is null)
+            return null;
+        var moved = MailCategories.With(mail, from, false);
+        if (await SetAsync(services, account, [moved], to, true) is { } second)
+            return second;
+        if (!services.IsDemo)
+            services.Store.SaveMailSummaries([MailCategories.With(moved, to, true)]);
+        MailTriage.Learn(services, [mail], to);
+        return null;
+    }
+
     private static async Task<string?> SetAsync(AppServices services, MailAccount account, IReadOnlyList<MailSummary> mail, string keyword, bool on)
     {
         if (services.IsDemo)

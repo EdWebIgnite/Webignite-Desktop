@@ -6882,8 +6882,32 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
     {
         // Every diary is changed from Overview: a new appointment, then an existing one opened to change.
         var demoOverview = (OverviewViewModel)demoVm[Page.Overview].Main.Page;
-        Check("Overview's cards are the assistant's: diary problems, receipts to get in, and decisions",
-            demoOverview.DiaryCard.Problem && demoOverview.ReceiptsCard.Problem && demoOverview.DecisionsCard.Figure == "5");
+        Check("Overview's figures are the business's: money owed, quotes waiting, tasks overdue and decisions",
+            demoOverview.DecisionsCard.Figure == "5" && demoOverview.OwedCard.Figure.Length > 0);
+        demoOverview.ToggleFigureCommand.Execute("Decisions");
+        Check("A click on Needs a decision shows those mails with what can be done there",
+            demoOverview.FigureRows.Count == 5 && demoOverview.FigureRows[0].Actions.Any(a => a.Label == "Not a decision"));
+        SaveDemo(Page.Overview, "demo-overview-decisions");
+        demoOverview.ToggleFigureCommand.Execute("Owed");
+        Check("Money owed shows the invoices past their date, each with Draft a reminder",
+            demoOverview.OwedOpen && demoOverview.FigureRows.All(r => r.Actions.Any(a => a.Label == "Draft a reminder")));
+        SaveDemo(Page.Overview, "demo-overview-owed");
+        demoOverview.CloseFigureCommand.Execute(null);
+        // Each card folds to its heading, takes a height, or hides until Customise brings it back.
+        CardLayouts.Change(l => l.Fold("overview.requests", true).Height("overview.sweep", 120));
+        Dispatcher.UIThread.RunJobs();
+        demoWindow.Height = 1900;
+        SaveDemo(Page.Overview, "demo-overview-cards-folded");
+        demoWindow.Height = 860;
+        var cards = demoWindow.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldCard>().ToList();
+        Check("A folded card shows only its heading, and a sized one keeps its height",
+            cards.Any(c => c.Key == "overview.requests") && services.Settings.CardLayout.IsFolded("overview.requests")
+            && services.Settings.CardLayout.HeightOf("overview.sweep") == 120);
+        CardLayouts.Change(l => l.Hide("overview.requests", true));
+        Dispatcher.UIThread.RunJobs();
+        Check("A hidden card goes", demoWindow.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldCard>().Single(c => c.Key == "overview.requests").IsVisible == false);
+        CardLayouts.Change(_ => new Webignite.Core.Layout.CardLayout());
+        Dispatcher.UIThread.RunJobs();
         demoOverview.DiaryPart.AddCommand.Execute(null);
         demoOverview.DiaryPart.Editor!.Title = "Call with the accountant";
         SaveDemo(Page.Overview, "demo-overview-new-appointment");
@@ -7120,7 +7144,16 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
             morning is { HasSortLine: true, HasQuietLine: true, HasDiaryLine: true, HasReceiptsLine: true, CanUndoSort: true, CanUndoReceipts: true }
             && morning.QuietRows.Count == 0 && morning.ReceiptsLine == "Matched 1 receipt to card spends, 1 to check");
         SaveDemo(Page.Home, "myday-morning");
-        morning!.ToggleQuietCommand.Execute(null);
+        morning!.ToggleSortCommand.Execute(null);
+        Check("The sort line opens the groups it filled, each opening Mail at that group",
+            morning.SortRows.Count > 0 && morning.SortRows.All(r => r.Words.Length > 0));
+        var firstGroup = demoServices.Settings.Morning.Groups.First(g => g.Count > 0).Keyword;
+        morning.SortRows[0].OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("Opening a group shows Mail at that group", demoVm.Selected?.Key == Page.Mail && demoVm.Mail.CurrentCategory?.Keyword == firstGroup);
+        demoVm.GoTo(Page.Home);
+        Dispatcher.UIThread.RunJobs();
+        morning.ToggleQuietCommand.Execute(null);
         morning.ToggleDiaryCommand.Execute(null);
         morning.ToggleReceiptsCommand.Execute(null);
         Check("Opening the lines lists the mail to chase, the diary fixes and the receipts to check",
@@ -7133,6 +7166,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         demoServices.Settings.Appearance = demoServices.Settings.Appearance with { Theme = Theme.Light };
         Palettes.Apply(demoServices.Settings.Appearance);
         demoWindow.Height = 860;
+        morning.ToggleSortCommand.Execute(null);
         morning.ToggleQuietCommand.Execute(null);
         morning.ToggleDiaryCommand.Execute(null);
         morning.ToggleReceiptsCommand.Execute(null);

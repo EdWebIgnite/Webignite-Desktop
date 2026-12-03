@@ -96,8 +96,25 @@ public partial class OverviewView : UserControl
             list.Children.Add(pick);
         }
         Pick("The four figures", overview.FiguresOn, overview.ToggleFiguresCommand);
-        Pick("Needs you", overview.NeedsYouOn, overview.ToggleNeedsYouCommand);
-        Pick("Today", overview.TodayOn, overview.ToggleTodayCommand);
+        // Every card, as the cross on it hides it; those with nothing to show today still come back for when they do.
+        foreach (var (key, words, part) in Cards)
+        {
+            var hidden = App.Services?.Settings.CardLayout.IsHidden(key) == true;
+            var shown = !hidden && part switch { "needsyou" => overview.NeedsYouOn, "today" => overview.TodayOn, _ => true };
+            var pick = new Avalonia.Controls.Primitives.ToggleButton { Content = words, IsChecked = shown };
+            pick.Classes.Add("pick");
+            pick.Click += (_, _) =>
+            {
+                var on = pick.IsChecked == true;
+                // Needs you and Today were switched off here before cards had their cross: on means both.
+                if (on && part == "needsyou" && !overview.NeedsYouOn)
+                    overview.ToggleNeedsYouCommand.Execute(null);
+                if (on && part == "today" && !overview.TodayOn)
+                    overview.ToggleTodayCommand.Execute(null);
+                CardLayouts.Change(l => l.Hide(key, !on));
+            };
+            list.Children.Add(pick);
+        }
         if (overview.NoBoard)
         {
             var add = new Button { Content = "Add widgets of your own", Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
@@ -119,6 +136,19 @@ public partial class OverviewView : UserControl
         flyout.Content = list;
         flyout.ShowAt(button);
     }
+
+    /// <summary>The cards Customise lists: their kept name, their words, and the part switch from before they had a cross.</summary>
+    private static readonly (string Key, string Words, string Part)[] Cards =
+    [
+        ("overview.approve", "To approve", ""),
+        ("overview.proposals", "Waiting for you to confirm", ""),
+        ("overview.touch", "Haven't been in touch", ""),
+        ("overview.sweep", "From the sweep", ""),
+        ("overview.requests", "Meeting requests", ""),
+        ("overview.diaries", "Diaries", ""),
+        ("overview.needsyou", "Needs you", "needsyou"),
+        ("overview.today", "Today", "today"),
+    ];
 
     private void Arrange()
     {

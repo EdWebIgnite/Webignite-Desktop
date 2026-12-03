@@ -38,6 +38,11 @@
     <Style Selector="Button.figurecard /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BoxShadow" Value="{DynamicResource ShadowCard}" />
     </Style>
+    <!-- The figure whose list is open under the row. -->
+    <Style Selector="Button.figurecard.open /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
     <Style Selector="Button.figurecard:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CardLine}" />
@@ -92,44 +97,90 @@
 
     <v:ApprovalsView DataContext="{Binding Approvals}" />
 
-    <!-- The assistant's headline cards: what needs fixing in the diaries, receipts still to get in, and what waits on a decision. Each opens where it is dealt with. -->
-    <UniformGrid x:Name="HeadlineCards" Columns="3" IsVisible="{Binding ShowFigures}">
-      <Button Classes="figurecard" Margin="0,0,8,0" Command="{Binding OpenCalendarCommand}" ToolTip.Tip="Open the Calendar">
-        <StackPanel Spacing="6">
-          <DockPanel>
-            <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Calendar}" />
-            <TextBlock Classes="label" Text="DIARY PROBLEMS" VerticalAlignment="Center" />
-          </DockPanel>
-          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding DiaryCard.Problem}" Text="{Binding DiaryCard.Figure}" /></Viewbox>
-          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DiaryCard.Line}" TextWrapping="Wrap" />
-        </StackPanel>
-      </Button>
-      <Button Classes="figurecard" Margin="4,0,4,0" Command="{Binding OpenMoneyCommand}" ToolTip.Tip="Open Money, where receipts go on their spends">
+    <!-- The headline figures: money past its date, quotes waiting, project tasks overdue, mail needing a decision.
+         A click opens what each counts under the row, with what can be done about it there. -->
+    <StackPanel Spacing="10" IsVisible="{Binding ShowFigures}">
+    <UniformGrid x:Name="HeadlineCards" Columns="4">
+      <Button Classes="figurecard" Classes.open="{Binding OwedOpen}" Margin="0,0,6,0" Command="{Binding ToggleFigureCommand}" CommandParameter="Owed" ToolTip.Tip="Show the invoices past their due date">
         <StackPanel Spacing="6">
           <DockPanel>
             <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Money}" />
-            <TextBlock Classes="label" Text="RECEIPTS TO GET IN" VerticalAlignment="Center" />
+            <TextBlock Classes="label" Text="MONEY OWED" VerticalAlignment="Center" />
           </DockPanel>
-          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding ReceiptsCard.Problem}" Text="{Binding ReceiptsCard.Figure}" /></Viewbox>
-          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ReceiptsCard.Line}" TextWrapping="Wrap" />
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding OwedCard.Problem}" Text="{Binding OwedCard.Figure}" /></Viewbox>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding OwedCard.Line}" TextWrapping="Wrap" />
         </StackPanel>
       </Button>
-      <Button Classes="figurecard" Margin="8,0,0,0" Command="{Binding OpenMailCommand}" ToolTip.Tip="Open Mail">
+      <Button Classes="figurecard" Classes.open="{Binding QuotesOpen}" Margin="3,0,3,0" Command="{Binding ToggleFigureCommand}" CommandParameter="Quotes" ToolTip.Tip="Show the quotes waiting on clients">
+        <StackPanel Spacing="6">
+          <DockPanel>
+            <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Quotes}" />
+            <TextBlock Classes="label" Text="QUOTES WAITING" VerticalAlignment="Center" />
+          </DockPanel>
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding QuotesCard.Problem}" Text="{Binding QuotesCard.Figure}" /></Viewbox>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding QuotesCard.Line}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Button>
+      <Button Classes="figurecard" Classes.open="{Binding TasksOpen}" Margin="3,0,3,0" Command="{Binding ToggleFigureCommand}" CommandParameter="Tasks" ToolTip.Tip="Show the project tasks past their date">
+        <StackPanel Spacing="6">
+          <DockPanel>
+            <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Projects}" />
+            <TextBlock Classes="label" Text="PROJECT TASKS OVERDUE" VerticalAlignment="Center" />
+          </DockPanel>
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding TasksCard.Problem}" Text="{Binding TasksCard.Figure}" /></Viewbox>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding TasksCard.Line}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Button>
+      <Button Classes="figurecard" Classes.open="{Binding DecisionsOpen}" Margin="6,0,0,0" Command="{Binding ToggleFigureCommand}" CommandParameter="Decisions" ToolTip.Tip="Show the mail that needs a decision">
         <StackPanel Spacing="6">
           <DockPanel>
             <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Alert}" />
             <TextBlock Classes="label" Text="NEEDS A DECISION" VerticalAlignment="Center" />
           </DockPanel>
-          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Text="{Binding DecisionsCard.Figure}" /></Viewbox>
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding DecisionsCard.Problem}" Text="{Binding DecisionsCard.Figure}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DecisionsCard.Line}" TextWrapping="Wrap" />
         </StackPanel>
       </Button>
     </UniformGrid>
+    <Border Classes="card" IsVisible="{Binding HasFigureList}">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="quiet" Content="Close" Command="{Binding CloseFigureCommand}" Margin="8,0,0,0" />
+          <Button DockPanel.Dock="Right" Classes="link" Content="Open the page" Command="{Binding OpenFigurePageCommand}" VerticalAlignment="Center" />
+          <TextBlock Classes="h2" Text="{Binding FigureHeading}" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock Classes="muted" Text="{Binding FigureEmpty}" IsVisible="{Binding NoFigureRows}" />
+        <ItemsControl ItemsSource="{Binding FigureRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FigureRow">
+              <DockPanel Margin="0,4">
+                <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Actions}" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FigureAction">
+                      <Button Classes="quiet" Content="{Binding Label}" Command="{Binding RunCommand}" IsEnabled="{Binding !Busy}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="link" Command="{Binding OpenCommand}" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Padding="0" ToolTip.Tip="Open it">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Classes.problem="{Binding Problem}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+    </StackPanel>
 
     <!-- What Claude and ChatGPT prepared: nothing happens until Confirm; a mail only opens in Mail. -->
-    <Border Classes="card" IsVisible="{Binding HasProposals}">
+    <c:FoldCard Key="overview.proposals" Header="Waiting for you to confirm" Icon="{StaticResource Icon.Check}" Shows="{Binding HasProposals}">
       <StackPanel Spacing="8">
-        <TextBlock Classes="h2" Text="Waiting for you to confirm" />
         <ItemsControl ItemsSource="{Binding Proposals}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ProposalWaitingRow">
@@ -149,7 +200,7 @@
         <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding ProposalsMessage}" TextWrapping="Wrap"
                    IsVisible="{Binding ProposalsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
-    </Border>
+    </c:FoldCard>
 
     <!-- The daily summary and the weekly agenda, drafted in Mail from what is in the app. -->
     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowBriefs}">
@@ -174,15 +225,11 @@
     </Button>
 
     <!-- What the sweep found: told in a note when found, kept here until it is dealt with. -->
-    <Border Classes="card" IsVisible="{Binding HasSweep}">
+    <c:FoldCard Key="overview.sweep" Header="From the sweep" Icon="{StaticResource Icon.Alert}" Shows="{Binding HasSweep}">
+      <c:FoldCard.Extra>
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding SweepLine}" />
+      </c:FoldCard.Extra>
       <StackPanel Spacing="8">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding SweepLine}" VerticalAlignment="Center" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:Icon Classes="cardicon" Data="{StaticResource Icon.Alert}" />
-            <TextBlock Classes="h2" Text="From the sweep" VerticalAlignment="Center" />
-          </StackPanel>
-        </DockPanel>
         <!-- A click on a find opens where it lives (the trip, the task, the diary, the cards), heard once for the whole list. -->
         <ItemsControl ItemsSource="{Binding SweepRows}" PointerPressed="AlertPressed">
           <ItemsControl.ItemTemplate>
@@ -195,18 +242,14 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>
-    </Border>
+    </c:FoldCard>
 
     <!-- Haven't been in touch: people with a Keep in touch choice, overdue. Built only when someone is due. -->
     <ContentControl Content="{Binding TouchCard}">
       <ContentControl.ContentTemplate>
         <DataTemplate x:DataType="vm:OverviewTouchCard">
-          <Border Classes="card">
+          <c:FoldCard Key="overview.touch" Header="{Binding Title}" Icon="{StaticResource Icon.Contacts}">
             <StackPanel Spacing="8">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <c:Icon Classes="cardicon" Data="{StaticResource Icon.Contacts}" />
-                <TextBlock Classes="h2" Text="{Binding Title}" VerticalAlignment="Center" />
-              </StackPanel>
               <ItemsControl x:Name="TouchRows" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:OverviewTouchRow">
@@ -229,18 +272,14 @@
               <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
                          IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
-          </Border>
+          </c:FoldCard>
         </DataTemplate>
       </ContentControl.ContentTemplate>
     </ContentControl>
 
     <!-- Requests for time (the Wants time group): Accept, Suggest a time, Delegate or Decline, each a reply drafted in Mail. -->
-    <Border Classes="card" IsVisible="{Binding HasRequests}">
+    <c:FoldCard Key="overview.requests" Header="Meeting requests" Icon="{StaticResource Icon.Calendar}" Shows="{Binding HasRequests}">
       <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <c:Icon Classes="cardicon" Data="{StaticResource Icon.Calendar}" />
-          <TextBlock Classes="h2" Text="Meeting requests" VerticalAlignment="Center" />
-        </StackPanel>
         <ItemsControl ItemsSource="{Binding Requests}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:MeetingRequestRow">
@@ -263,19 +302,17 @@
         </ItemsControl>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding RequestsMessage}" TextWrapping="Wrap" />
       </StackPanel>
-    </Border>
+    </c:FoldCard>
 
     <!-- The diaries: the week ahead across every calendar looked after, changed right here. -->
-    <Border Classes="card" IsVisible="{Binding DiaryPart.HasCalendars}">
+    <c:FoldCard Key="overview.diaries" Header="Diaries" Icon="{StaticResource Icon.Calendar}" Shows="{Binding DiaryPart.HasCalendars}">
+      <c:FoldCard.Extra>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DiaryPart.Hours}" VerticalAlignment="Center" />
+          <Button Classes="primary" Content="New appointment" Command="{Binding DiaryPart.AddCommand}" IsVisible="{Binding !DiaryPart.IsEditing}" />
+        </StackPanel>
+      </c:FoldCard.Extra>
       <StackPanel Spacing="10">
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="primary" Content="New appointment" Command="{Binding DiaryPart.AddCommand}" IsVisible="{Binding !DiaryPart.IsEditing}" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:Icon Classes="cardicon" Data="{StaticResource Icon.Calendar}" />
-            <TextBlock Classes="h2" Text="Diaries" VerticalAlignment="Center" />
-            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DiaryPart.Hours}" VerticalAlignment="Center" Margin="8,0,0,0" />
-          </StackPanel>
-        </DockPanel>
         <ContentControl Content="{Binding DiaryPart.Editor}" IsVisible="{Binding DiaryPart.IsEditing}" />
         <!-- Changes that would fix a clash or make room to travel: nothing moves until one is clicked, then Undo. -->
         <Border Classes="inset" Padding="12,10" CornerRadius="8" Background="{DynamicResource Surface2}" IsVisible="{Binding DiaryPart.HasProposals}">
@@ -331,16 +368,12 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>
-    </Border>
+    </c:FoldCard>
 
     <!-- One above the other; side by side on a wide screen (see the code). -->
     <Grid x:Name="Lower" ColumnDefinitions="*" RowDefinitions="Auto,Auto">
-    <Border x:Name="NeedsCard" Classes="card" IsVisible="{Binding ShowNeedsYou}" VerticalAlignment="Top">
+    <c:FoldCard x:Name="NeedsCard" Key="overview.needsyou" Header="Needs you" Icon="{StaticResource Icon.Bell}" Shows="{Binding ShowNeedsYou}" VerticalAlignment="Top">
       <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <c:Icon Classes="cardicon" Data="{StaticResource Icon.Bell}" />
-          <TextBlock Classes="h2" Text="Needs you" VerticalAlignment="Center" />
-        </StackPanel>
         <TextBlock Classes="muted" IsVisible="{Binding !HasSummary}" Text="Nothing needs you right now." />
         <ItemsControl ItemsSource="{Binding Summary}">
           <ItemsControl.ItemTemplate>
@@ -367,18 +400,13 @@
         <Button Classes="link" Content="{Binding MoreSummaryText}" Command="{Binding ToggleSummaryCommand}" IsVisible="{Binding HasMoreSummary}"
                 HorizontalAlignment="Left" Margin="10,2,0,0" />
       </StackPanel>
-    </Border>
+    </c:FoldCard>
 
-    <Border x:Name="TodayCard" Classes="card" Grid.Row="1" VerticalAlignment="Top" IsVisible="{Binding ShowToday}">
+    <c:FoldCard x:Name="TodayCard" Key="overview.today" Header="Today" Icon="{StaticResource Icon.Calendar}" Grid.Row="1" VerticalAlignment="Top" Shows="{Binding ShowToday}">
+      <c:FoldCard.Extra>
+        <TextBlock Text="{Binding OverdueText}" IsVisible="{Binding HasOverdue}" Foreground="{DynamicResource Attention}" FontWeight="SemiBold" />
+      </c:FoldCard.Extra>
       <StackPanel Spacing="10">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Right" Text="{Binding OverdueText}" IsVisible="{Binding HasOverdue}"
-                     Foreground="{DynamicResource Attention}" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:Icon Classes="cardicon" Data="{StaticResource Icon.Calendar}" />
-            <TextBlock Classes="h2" Text="Today" VerticalAlignment="Center" />
-          </StackPanel>
-        </DockPanel>
         <TextBlock Classes="muted" Text="Nothing booked or due today." IsVisible="{Binding TodayIsEmpty}" />
         <ItemsControl ItemsSource="{Binding Today}" PointerPressed="ClearPressed">
           <ItemsControl.ItemTemplate>
@@ -398,7 +426,7 @@
         <Button Classes="link" Content="{Binding TodayRows.MoreText}" Command="{Binding TodayRows.ToggleCommand}" IsVisible="{Binding TodayRows.HasMore}"
                 HorizontalAlignment="Left" Margin="10,0,0,0" />
       </StackPanel>
-    </Border>
+    </c:FoldCard>
     </Grid>
 
     <!-- The person's own widgets go here, under the page's own parts, once there are some (OverviewView.axaml.cs). -->
