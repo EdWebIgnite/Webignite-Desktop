@@ -234,6 +234,11 @@ public sealed class Navigator
     /// <summary>Opens Mail with a search typed in: a supplier's name, a client's address or domain.</summary>
     public void MailSearch(string text) => MailSearchAction?.Invoke(text);
 
+    internal Action<string>? MailGroupAction { get; set; }
+
+    /// <summary>Opens Mail at one category or sorting group (its keyword): its mail from every mailbox.</summary>
+    public void MailGroup(string keyword) => MailGroupAction?.Invoke(keyword);
+
     internal Action<Client, DocumentKind>? NewDocumentForAction { get; set; }
 
     /// <summary>Opens a client's page with a new quote or invoice for them started, a draft until it is sent.</summary>

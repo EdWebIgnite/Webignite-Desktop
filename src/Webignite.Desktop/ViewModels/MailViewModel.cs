@@ -450,6 +450,14 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         OpenView();
     }
 
+    /// <summary>Opens a category or sorting group by its keyword, as clicking it in the side list does.</summary>
+    public void OpenGroup(string keyword)
+    {
+        if (Categories.FirstOrDefault(c => string.Equals(c.Keyword, Triage.Normalize(keyword), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(c.Keyword, keyword, StringComparison.OrdinalIgnoreCase)) is { } node)
+            Open(node);
+    }
+
     private void OpenView()
     {
         MarkCurrent();

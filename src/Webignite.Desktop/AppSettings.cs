@@ -260,6 +260,13 @@ public sealed class AppSettings(LocalStore store)
     }
 
     /// <summary>Whether the mail list shows a line of each mail under its subject. Off: sender and subject only, as Thunderbird.</summary>
+    /// <summary>The cards on Overview and My day folded, hidden or sized by the person (on this PC).</summary>
+    public Webignite.Core.Layout.CardLayout CardLayout
+    {
+        get => store.GetSetting<Webignite.Core.Layout.CardLayout>("card-layout") ?? new Webignite.Core.Layout.CardLayout();
+        set => store.SetSetting("card-layout", value);
+    }
+
     /// <summary>Mail's Categories list folded up to its heading.</summary>
     public bool MailCategoriesFolded
     {

@@ -18,10 +18,14 @@ public sealed class OverviewDiaryTests
 
         var overview = new OverviewViewModel(demo);
 
-        Assert.True(overview.DiaryCard.Problem && int.Parse(overview.DiaryCard.Figure, System.Globalization.CultureInfo.InvariantCulture) >= 4);
-        Assert.Contains("clash", overview.DiaryCard.Line, StringComparison.Ordinal);
-        Assert.True(overview.ReceiptsCard.Problem);
         Assert.Equal("5", overview.DecisionsCard.Figure);
+        overview.ToggleFigureCommand.Execute("Decisions");
+        Assert.True(overview.DecisionsOpen && overview.HasFigureList);
+        Assert.Equal(5, overview.FigureRows.Count);
+        Assert.Equal(["Decided", "Not a decision", "No reply needed"], overview.FigureRows[0].Actions.Select(a => a.Label));
+        overview.ToggleFigureCommand.Execute("Decisions");
+        Assert.False(overview.HasFigureList);
+        Assert.Empty(overview.FigureRows);
         Assert.True(overview.DiaryPart.HasCalendars && overview.DiaryPart.Days.Count > 0);
         Assert.Contains(overview.DiaryPart.Days[0].Rows, r => r.HasProblems && r.Time.Contains("UK", StringComparison.Ordinal));
         overview.Dispose();

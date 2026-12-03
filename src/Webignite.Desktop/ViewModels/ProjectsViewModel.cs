@@ -40,6 +40,8 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     {
         this.services = services;
         IsMyDay = myDay;
+        if (myDay)
+            CardLayouts.Changed += CardsChanged;
         OverviewPart = new(services, this);
         TimelinePart = new(services, this);
         FieldsPart = new(services, this);
@@ -1438,6 +1440,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         services.MorningSweep.Changed -= MorningChanged;
         services.FridayReconcile.Changed -= FridayChanged;
         services.MonthEnd.Changed -= MonthEndChanged;
+        CardLayouts.Changed -= CardsChanged;
     }
 }
 
