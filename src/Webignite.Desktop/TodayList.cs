@@ -14,14 +14,15 @@ public static class TodayList
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{item.Date:yyyy-MM-dd}|{item.Kind}|{item.SourceId}");
 
     /// <summary>What is on today and not done or dismissed, each able to clear itself; <paramref name="changed"/> runs after one does.</summary>
-    public static IReadOnlyList<AgendaItemViewModel> Items(AppServices services, Action changed)
+    /// <param name="keep">On a page for a project or client, which items it keeps; null keeps all.</param>
+    public static IReadOnlyList<AgendaItemViewModel> Items(AppServices services, Action changed, Func<AgendaItem, bool>? keep = null)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var dismissed = services.Settings.TodayDismissed.ToHashSet(StringComparer.Ordinal);
         var painter = new ChipPainter(services);
         return [.. Agenda.Build(today, today, services.Store.ListEvents(today, today), services.Store.ListTasks(), services.Documents.List(),
                 services.Projects.Agenda(today, today, services.Me().Id))
-            .Where(i => !i.Done && !dismissed.Contains(Key(i)))
+            .Where(i => !i.Done && !dismissed.Contains(Key(i)) && (keep is null || keep(i)))
             .Select(i => new AgendaItemViewModel(i, clear: row => Clear(services, row.Item, changed)) { Look = painter.Look(i) })];
     }
 

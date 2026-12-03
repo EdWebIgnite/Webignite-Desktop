@@ -90,4 +90,28 @@ public sealed class MyPagesFocusTests
         Assert.Equal(site.Id, pages.ProjectChoices()[0].Id);
         Assert.Equal(vivant.Id, pages.ClientChoices()[0].Id);
     });
+
+    [Fact]
+    public Task Today_on_a_project_page_lists_the_projects_tasks_due_today_and_not_the_rest() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var me = app.Services.Me().Id;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var site = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Black Orange Website" }).Saved!;
+        var other = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Something else" }).Saved!;
+        app.Services.Projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = site.Id, Title = "Send the homepage", AssignedTo = me, Due = today });
+        app.Services.Projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = other.Id, Title = "Not this one", AssignedTo = me, Due = today });
+        var main = new MainViewModel(app.Services);
+        var pages = Pages(main);
+        pages.NewPage();
+        pages.SetProject(site.Id);
+        pages.AddWidget(WidgetKind.Today);
+
+        var widget = pages.Widgets.Single();
+        Assert.Contains("Send the homepage", ((TodayBody)widget.Body).Items.Single().Title, StringComparison.Ordinal);
+        Assert.Equal("Today, Black Orange Website", widget.Title);
+
+        widget.ToggleKeepToCommand.Execute(null);
+        Assert.Equal(2, ((TodayBody)pages.Widgets.Single().Body).Items.Count);
+    });
 }

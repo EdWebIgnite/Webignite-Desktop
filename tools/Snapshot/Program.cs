@@ -6072,7 +6072,7 @@ SaveLooks("planner-home");
             myPages.NewPage();
             myPages.EditName = project.Name;
             myPages.SetProject(project.Id);
-            foreach (var kind in new[] { WidgetKind.Mail, WidgetKind.MyTasks, WidgetKind.Note })
+            foreach (var kind in new[] { WidgetKind.Mail, WidgetKind.MyTasks, WidgetKind.Today, WidgetKind.NeedsYou, WidgetKind.Note })
                 myPages.AddWidget(kind);
             Dispatcher.UIThread.RunJobs();
             var pageMail = myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail);
@@ -6080,6 +6080,9 @@ SaveLooks("planner-home");
             Check("On a project's page the mail widget lists only the mail filed under the project",
                 lines.Count == 2 && filed.All(f => lines.Contains(f.Subject.Length > 0 ? f.Subject : "(no subject)")) && pageMail.Title.StartsWith("Mail, " + project.Name, StringComparison.Ordinal)
                 && pageMail.CanKeepTo && !myPages.Widgets.Single(w => w.Kind == WidgetKind.Note).CanKeepTo);
+            Check("Today and Needs you on a project's page say whose they are",
+                myPages.Widgets.Single(w => w.Kind == WidgetKind.Today).Title == "Today, " + project.Name
+                && myPages.Widgets.Single(w => w.Kind == WidgetKind.NeedsYou) is { CanKeepTo: true } needs && needs.Title == "Needs you, " + project.Name);
             Save("my-pages-for-project");
             pageMail.ToggleKeepToCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();

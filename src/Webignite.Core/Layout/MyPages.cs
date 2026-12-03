@@ -161,7 +161,8 @@ public static class MyPages
 
     /// <summary>Widgets that show one project or one client, picked when added.</summary>
     /// <summary>Kinds that keep to the page's project or client when the page is for one (<see cref="PageFocus"/>), unless switched to everything.</summary>
-    public static bool Follows(WidgetKind kind) => kind is WidgetKind.Mail or WidgetKind.MyTasks or WidgetKind.Files;
+    public static bool Follows(WidgetKind kind) =>
+        kind is WidgetKind.Mail or WidgetKind.MyTasks or WidgetKind.Files or WidgetKind.Today or WidgetKind.Month or WidgetKind.NeedsYou;
 
     /// <summary>What a widget keeps to: the page's project or client, or null when it shows everything.</summary>
     public static PageFocus? FocusOf(MyPage page, Widget widget) =>

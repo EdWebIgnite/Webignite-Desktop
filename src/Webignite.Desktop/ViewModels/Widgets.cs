@@ -37,19 +37,56 @@ public abstract partial class WidgetBody : ObservableObject, IDisposable
     {
         WidgetKind.MyTasks => new TasksBody(services, null, focus),
         WidgetKind.Project => new TasksBody(services, widget.Target),
-        WidgetKind.Today => new TodayBody(services),
-        WidgetKind.Month => new MonthBody(services),
+        WidgetKind.Today => new TodayBody(services, focus),
+        WidgetKind.Month => new MonthBody(services, focus),
         WidgetKind.Note => new NoteBody(widget, page),
         WidgetKind.Calculator => new CalculatorBody(page.Tools),
         WidgetKind.Colours => new ColoursBody(page.Tools),
         WidgetKind.Timer => new TimerBody(services),
         WidgetKind.Client => new ClientBody(services, widget.Target),
-        WidgetKind.NeedsYou => new NeedsYouBody(services),
+        WidgetKind.NeedsYou => new NeedsYouBody(services, focus),
         WidgetKind.Mail => focus is null ? new MailBody(services) : new MailBody(services, focus),
         WidgetKind.ClientMail => new MailBody(services, widget.Target),
         WidgetKind.Files => new FilesBody(widget, services, page, focus),
         _ => new SoonBody(),
     };
+}
+
+/// <summary>
+/// The page's project or client, looked up once for a widget's read: which diary items and Needs you lines belong
+/// to it (<see cref="FocusFilters"/>).
+/// </summary>
+public sealed class FocusLookup
+{
+    private readonly PageFocus focus;
+    private readonly Dictionary<string, Webignite.Core.Projects.ProjectTask> tasks;
+    private readonly Dictionary<string, string?> clientOf;
+    private readonly Dictionary<string, Webignite.Core.Calendar.CalendarEvent> events;
+    private readonly Dictionary<string, Webignite.Core.Documents.StoredDocument> documents;
+    private readonly Func<Webignite.Core.Mail.MailSummary, bool>? clientMail;
+
+    /// <param name="events">The diary entries in the dates being shown.</param>
+    public FocusLookup(AppServices services, PageFocus focus, IEnumerable<Webignite.Core.Calendar.CalendarEvent> events)
+    {
+        this.focus = focus;
+        var projects = services.Projects.Projects();
+        clientOf = projects.ToDictionary(p => p.Id, p => p.ClientId);
+        var clientId = focus.ClientId ?? (focus.ProjectId is { } id ? clientOf.GetValueOrDefault(id) : null);
+        Client = clientId is null ? null : services.Clients.Get(clientId);
+        tasks = services.Projects.Mine(services.Me().Id).ToDictionary(t => t.Id);
+        this.events = events.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
+        documents = services.Documents.List().ToDictionary(d => d.Id);
+        if (Client is { } client && new Webignite.Core.Mail.ClientMail(client) is { IsEmpty: false } theirs)
+            clientMail = theirs.Matches;
+    }
+
+    /// <summary>The page's client, or its project's; null when there is none.</summary>
+    public Client? Client { get; }
+
+    public bool Keeps(Webignite.Core.Calendar.AgendaItem item) => FocusFilters.Keeps(focus, item, Client,
+        tasks.GetValueOrDefault, id => clientOf.GetValueOrDefault(id), events.GetValueOrDefault, documents.GetValueOrDefault);
+
+    public bool Keeps(Webignite.Core.Overview.SummaryLine line) => FocusFilters.Keeps(focus, line, Client, clientMail);
 }
 
 /// <summary>A kind this version doesn't know (from a newer one); kept on the page so nothing is lost.</summary>
@@ -259,12 +296,18 @@ public sealed partial class TodayBody : WidgetBody
 {
     private readonly AppServices services;
 
-    public TodayBody(AppServices services)
+    private readonly PageFocus? focus;
+
+    /// <param name="focus">On a page for a project or client, only what is theirs today.</param>
+    public TodayBody(AppServices services, PageFocus? focus = null)
     {
         this.services = services;
+        this.focus = focus;
         Rows = new(Items, FirstShown);
         Refresh();
     }
+
+    public override string? Title => focus is null ? null : "Today, " + TasksBody.FocusName(services, focus);
 
     private const int FirstShown = 12;
 
@@ -277,7 +320,9 @@ public sealed partial class TodayBody : WidgetBody
 
     public override void Refresh()
     {
-        Rows.Set(TodayList.Items(services, Refresh));
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var keep = focus is null ? null : new FocusLookup(services, focus, services.Store.ListEvents(today, today));
+        Rows.Set(TodayList.Items(services, Refresh, keep is null ? null : keep.Keeps));
         IsEmpty = Items.Count == 0;
     }
 }
@@ -300,9 +345,13 @@ public sealed partial class MonthBody : WidgetBody
 {
     private readonly AppServices services;
 
-    public MonthBody(AppServices services)
+    private readonly PageFocus? focus;
+
+    /// <param name="focus">On a page for a project or client, only what is theirs counts.</param>
+    public MonthBody(AppServices services, PageFocus? focus = null)
     {
         this.services = services;
+        this.focus = focus;
         Refresh();
     }
 
@@ -318,13 +367,15 @@ public sealed partial class MonthBody : WidgetBody
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var (first, last) = Agenda.MonthGrid(today.Year, today.Month);
-        var counts = Agenda.Build(first, last, services.Store.ListEvents(first, last), services.Store.ListTasks(), services.Documents.List(),
+        var events = services.Store.ListEvents(first, last);
+        var keep = focus is null ? null : new FocusLookup(services, focus, events);
+        var counts = Agenda.Build(first, last, events, services.Store.ListTasks(), services.Documents.List(),
                 services.Projects.Agenda(first, last, services.Me().Id))
-            .Where(i => !i.Done).GroupBy(i => i.Date).ToDictionary(g => g.Key, g => g.Count());
+            .Where(i => !i.Done && (keep is null || keep.Keeps(i))).GroupBy(i => i.Date).ToDictionary(g => g.Key, g => g.Count());
         Days.Clear();
         for (var day = first; day <= last; day = day.AddDays(1))
             Days.Add(new MonthDay(day, day == today, day.Month != today.Month, counts.GetValueOrDefault(day)));
-        MonthTitle = today.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+        MonthTitle = today.ToString("MMMM yyyy", CultureInfo.CurrentCulture) + (focus is null ? "" : ", " + TasksBody.FocusName(services, focus));
         OnPropertyChanged(nameof(Title));
     }
 
@@ -483,9 +534,13 @@ public sealed partial class NeedsYouBody : WidgetBody
 {
     private readonly AppServices services;
 
-    public NeedsYouBody(AppServices services)
+    private readonly PageFocus? focus;
+
+    /// <param name="focus">On a page for a project or client, only the lines about them.</param>
+    public NeedsYouBody(AppServices services, PageFocus? focus = null)
     {
         this.services = services;
+        this.focus = focus;
         services.RepliesChanged += Refresh;
         Refresh();
     }
@@ -494,12 +549,17 @@ public sealed partial class NeedsYouBody : WidgetBody
 
     [ObservableProperty] public partial bool IsEmpty { get; private set; }
 
+    public override string? Title => focus is null ? null : "Needs you, " + TasksBody.FocusName(services, focus);
+
     public override void Refresh()
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         Lines.Clear();
+        var keep = focus is null ? null : new FocusLookup(services, focus, []);
         foreach (var line in Webignite.Core.Overview.MorningSummary.Build(Summaries.Input(services, today, services.Documents.List())))
-            Lines.Add(new SummaryLineViewModel(line, services));
+            if (keep is null || keep.Keeps(line))
+                Lines.Add(new SummaryLineViewModel(line, services));
+        OnPropertyChanged(nameof(Title));
         IsEmpty = Lines.Count == 0;
     }
 
