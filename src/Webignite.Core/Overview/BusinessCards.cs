@@ -1,9 +1,13 @@
 using System.Globalization;
+using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
 using Webignite.Core.Projects;
 
 namespace Webignite.Core.Overview;
+
+/// <summary>Where one of a client's quotes or invoices stands, in the client's Quotes and invoices widget.</summary>
+public enum ClientDocumentState { Late, Owed, QuoteWaiting, Draft }
 
 /// <summary>Which of Overview's headline figures is open, its list showing under the row.</summary>
 public enum FigureKind { None, Owed, Quotes, Tasks, Decisions }
@@ -100,6 +104,50 @@ public static class BusinessCards
     /// <summary>The heading of a quote or invoice in the lists: its number and who it is for.</summary>
     public static string DocumentTitle(StoredDocument d) =>
         (d.Document.Number is { Length: > 0 } number ? number + ", " : "") + d.Document.Customer.Name;
+
+    /// <summary>
+    /// A client's quotes and invoices that want something, in this order: invoices past their date (the latest
+    /// first), invoices owed and not yet due, quotes waiting on them (the longest first), then drafts not sent yet
+    /// (the newest first). Paid, accepted, declined and expired ones are left out.
+    /// </summary>
+    public static IReadOnlyList<(StoredDocument Stored, ClientDocumentState State)> ForClient(IEnumerable<StoredDocument> documents, Client client, DateOnly today)
+    {
+        var theirs = documents.Where(d => d.Document.Kind is DocumentKind.Invoice or DocumentKind.Quote && ClientDirectory.Matches(client, d.Document.Customer.Name)).ToList();
+        static bool IsDraft(StoredDocument d) => d.Settled is null
+            && (d.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval || d.Status == DocumentStatus.InXero && XeroStatuses.IsDraft(d.Xero.Status) && d.Delivery.Emailed is null);
+        return
+        [
+            .. theirs.Where(d => Receivables.IsOverdue(d, today)).OrderBy(d => d.Document.DueOrExpiryDate).Select(d => (d, ClientDocumentState.Late)),
+            .. theirs.Where(d => Receivables.Outstanding(d) > 0 && !Receivables.IsOverdue(d, today)).OrderBy(d => d.Document.DueOrExpiryDate).Select(d => (d, ClientDocumentState.Owed)),
+            .. theirs.Where(d => Receivables.IsOpenQuote(d, today)).OrderBy(d => Sent(d) ?? DateOnly.MaxValue).Select(d => (d, ClientDocumentState.QuoteWaiting)),
+            .. theirs.Where(IsDraft).OrderByDescending(d => d.Updated).Select(d => (d, ClientDocumentState.Draft)),
+        ];
+    }
+
+    /// <summary>"R 3 500.00 owed, R 1 500.00 of it late. 1 quote waiting." for the top of the client's widget.</summary>
+    public static string ClientLine(IReadOnlyList<(StoredDocument Stored, ClientDocumentState State)> rows)
+    {
+        var owed = rows.Where(r => r.State is ClientDocumentState.Late or ClientDocumentState.Owed).Sum(r => Receivables.Outstanding(r.Stored));
+        var late = rows.Where(r => r.State == ClientDocumentState.Late).Sum(r => Receivables.Outstanding(r.Stored));
+        var quotes = rows.Count(r => r.State == ClientDocumentState.QuoteWaiting);
+        var parts = new List<string>
+        {
+            owed == 0 ? "Nothing owed." : late > 0 ? $"{Money.Show(owed)} owed, {Money.Show(late)} of it late." : $"{Money.Show(owed)} owed, none of it late.",
+        };
+        if (quotes > 0)
+            parts.Add(quotes == 1 ? "1 quote waiting." : $"{Count(quotes)} quotes waiting.");
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>The line under one of a client's quotes or invoices.</summary>
+    public static string ClientDetail(StoredDocument d, ClientDocumentState state, DateOnly today) => state switch
+    {
+        ClientDocumentState.Late => "Invoice, " + InvoiceLine(d, today),
+        ClientDocumentState.Owed => $"Invoice, {Money.Show(Receivables.Outstanding(d))}"
+            + (d.Document.DueOrExpiryDate is { } due ? ", due " + due.ToString("d MMM", CultureInfo.CurrentCulture) : ""),
+        ClientDocumentState.QuoteWaiting => "Quote, " + QuoteLine(d, today),
+        _ => $"{(d.Document.Kind == DocumentKind.Quote ? "Quote" : "Invoice")} draft, {Money.Show(d.Document.Total ?? 0)}",
+    };
 
     private static string Count(int n) => n.ToString(CultureInfo.InvariantCulture);
 }

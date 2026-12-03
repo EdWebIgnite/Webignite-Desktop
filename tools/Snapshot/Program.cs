@@ -6074,7 +6074,11 @@ SaveLooks("planner-home");
             myPages.SetProject(project.Id);
             foreach (var kind in new[] { WidgetKind.Mail, WidgetKind.MyTasks, WidgetKind.Today, WidgetKind.NeedsYou, WidgetKind.Note })
                 myPages.AddWidget(kind);
+            myPages.AddWidget(WidgetKind.ClientMoney, project.ClientId);
             Dispatcher.UIThread.RunJobs();
+            var money = (ClientMoneyBody)myPages.Widgets.Single(w => w.Kind == WidgetKind.ClientMoney).Body;
+            Check("A client's quotes and invoices widget names the client and sums up what they owe",
+                money.Title == "Quotes and invoices, " + money.Client?.Name && money.Summary.Length > 0 && (money.IsEmpty || money.Rows.Count > 0));
             var pageMail = myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail);
             var lines = ((MailBody)pageMail.Body).Lines.Select(l => l.Subject).ToList();
             Check("On a project's page the mail widget lists only the mail filed under the project",

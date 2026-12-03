@@ -47,6 +47,7 @@ public abstract partial class WidgetBody : ObservableObject, IDisposable
         WidgetKind.NeedsYou => new NeedsYouBody(services, focus),
         WidgetKind.Mail => focus is null ? new MailBody(services) : new MailBody(services, focus),
         WidgetKind.ClientMail => new MailBody(services, widget.Target),
+        WidgetKind.ClientMoney => new ClientMoneyBody(services, widget.Target),
         WidgetKind.Files => new FilesBody(widget, services, page, focus),
         _ => new SoonBody(),
     };
@@ -526,6 +527,73 @@ public sealed partial class ClientBody : WidgetBody
     {
         if (Client is { Email: { Length: > 0 } email } client)
             services.Go.WriteMail([new Webignite.Core.Mail.MailPerson(client.ContactPerson ?? client.Name, email)]);
+    }
+}
+
+/// <summary>
+/// A client's quotes and invoices that want something: late and owed invoices with a reminder to draft, quotes
+/// waiting with a follow-up to draft, and drafts not sent yet. A click opens one. Nothing is sent from here.
+/// </summary>
+public sealed partial class ClientMoneyBody : WidgetBody
+{
+    private const int Shown = 20;
+    private readonly AppServices services;
+    private readonly string? clientId;
+
+    public ClientMoneyBody(AppServices services, string? clientId)
+    {
+        this.services = services;
+        this.clientId = clientId;
+        Refresh();
+    }
+
+    public ObservableCollection<FigureRow> Rows { get; } = [];
+
+    [ObservableProperty] public partial string Heading { get; private set; } = "A client's quotes and invoices";
+    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty] public partial bool IsEmpty { get; private set; }
+    [ObservableProperty] public partial string EmptyText { get; private set; } = "";
+
+    public Client? Client { get; private set; }
+
+    public override string? Title => Heading;
+
+    public override void Refresh()
+    {
+        Rows.Clear();
+        Client = clientId is null ? null : services.Clients.Get(clientId);
+        if (Client is not { } client)
+        {
+            Heading = "A client's quotes and invoices";
+            Summary = "";
+            EmptyText = "This client is no longer in the app.";
+            IsEmpty = true;
+            OnPropertyChanged(nameof(Title));
+            return;
+        }
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var rows = Webignite.Core.Overview.BusinessCards.ForClient(services.Documents.List(), client, today);
+        foreach (var (stored, state) in rows.Take(Shown))
+            Rows.Add(FigureRow.ForDocument(services, stored, Webignite.Core.Overview.BusinessCards.ClientDetail(stored, state, today),
+                state == Webignite.Core.Overview.ClientDocumentState.Late,
+                state switch
+                {
+                    Webignite.Core.Overview.ClientDocumentState.Late => "Draft a reminder",
+                    Webignite.Core.Overview.ClientDocumentState.QuoteWaiting => "Draft a follow-up",
+                    _ => null,
+                }));
+        Heading = "Quotes and invoices, " + client.Name;
+        Summary = Webignite.Core.Overview.BusinessCards.ClientLine(rows);
+        EmptyText = "Nothing owed, waiting or in draft for this client.";
+        IsEmpty = Rows.Count == 0;
+        OnPropertyChanged(nameof(Title));
+    }
+
+    [RelayCommand]
+    private void OpenClient()
+    {
+        if (Client is { } client)
+            services.Go.Client(client);
     }
 }
 
