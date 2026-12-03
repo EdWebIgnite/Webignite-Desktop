@@ -73,4 +73,21 @@ public sealed class MyPagesFocusTests
         Assert.Equal(["Homepage"], tasks.Lines.OfType<TaskLine>().Select(l => l.Task.Title));
         Assert.Equal("My tasks, Black Orange Website", pages.Widgets.Single().Title);
     });
+
+    [Fact]
+    public Task On_a_project_page_its_project_and_client_come_first_when_picking_one_for_a_widget() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        app.Services.Clients.Add("Aardvark Plumbing");
+        var vivant = app.Services.Clients.Add("Vivant");
+        app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Another site" });
+        var site = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Black Orange Website", ClientId = vivant.Id }).Saved!;
+        var main = new MainViewModel(app.Services);
+        var pages = Pages(main);
+        pages.NewPage();
+        pages.SetProject(site.Id);
+
+        Assert.Equal(site.Id, pages.ProjectChoices()[0].Id);
+        Assert.Equal(vivant.Id, pages.ClientChoices()[0].Id);
+    });
 }

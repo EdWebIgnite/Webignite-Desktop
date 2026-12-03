@@ -240,13 +240,14 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
         OnPropertyChanged(nameof(HasFor));
     }
 
-    /// <summary>The running projects, to pick one for a project widget.</summary>
+    /// <summary>The running projects, to pick one for a project widget; the page's own project first.</summary>
     public IReadOnlyList<(string Id, string Name)> ProjectChoices() =>
-        [.. Webignite.Core.Projects.ProjectRules.Listed(services.Projects.Projects(), showDone: false).Select(p => (p.Id, p.Name))];
+        [.. Webignite.Core.Projects.ProjectRules.Listed(services.Projects.Projects(), showDone: false)
+            .OrderBy(p => p.Id == page?.ProjectId ? 0 : 1).Select(p => (p.Id, p.Name))];
 
-    /// <summary>The clients by name, to pick one for a client widget.</summary>
+    /// <summary>The clients by name, to pick one for a client widget; the page's own client first.</summary>
     public IReadOnlyList<(string Id, string Name)> ClientChoices() =>
-        [.. services.Clients.List().OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).Select(c => (c.Id, c.Name))];
+        [.. services.Clients.List().OrderBy(c => c.Id == page?.ClientId ? 0 : 1).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).Select(c => (c.Id, c.Name))];
 
     /// <summary>Adds a widget in the first free spot, and shows it.</summary>
     public void AddWidget(WidgetKind kind, string? target = null)
