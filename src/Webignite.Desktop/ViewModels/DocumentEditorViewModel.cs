@@ -306,7 +306,8 @@ public partial class DocumentEditorViewModel : ViewModelBase
     private void Back()
     {
         StopSaveTimer();
-        if (HasContent && !deleted)
+        // Only what was typed is saved: an unchanged copy saved back would undo a change Claude or ChatGPT made meanwhile.
+        if ((changed || stored is null) && HasContent && !deleted)
             Save();
         close();
     }
