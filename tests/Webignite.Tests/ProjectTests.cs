@@ -315,6 +315,42 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void A_template_laid_on_a_project_replaces_its_board_once_and_undo_puts_the_old_board_back()
+    {
+        var project = NewProject("Black Orange Website");
+        projects.Change(project.Id, p => p with { ClientId = "vivant", Notes = "Their brief" });
+        var heading = projects.AddHeading(project.Id, "Ideas").Saved!;
+        var old = NewTask(project.Id, "Ask about the logo", heading.Id);
+        var web = BuiltInTemplates.Find("builtin-website-design-build")!;
+        var start = new DateOnly(2026, 12, 7);
+
+        var laid = projects.LayTemplate(project.Id, web.Template, start);
+
+        Assert.NotNull(laid);
+        var now = projects.Get(project.Id)!;
+        Assert.Equal("Website design and build", now.Template);
+        Assert.Equal("Black Orange Website", now.Name);
+        Assert.Equal("vivant", now.ClientId);
+        Assert.Equal("Their brief", now.Notes);
+        Assert.False(ProjectRules.CanTakeTemplate(now));
+        Assert.Equal(web.Template.Headings, projects.Headings(project.Id).OrderBy(h => h.Order).Select(h => h.Name));
+        var tasks = projects.AllTasks(project.Id);
+        Assert.DoesNotContain(tasks, t => t.Id == old.Id);
+        Assert.Equal(start.AddDays(2), tasks.Single(t => t.Title == "Kick-off call").Due);
+        // Once only: a second template is refused and changes nothing.
+        Assert.Null(projects.LayTemplate(project.Id, BuiltInTemplates.Find("builtin-website-build")!.Template, start));
+        Assert.Equal(tasks.Count, projects.AllTasks(project.Id).Count);
+
+        projects.UndoTemplate(laid!);
+
+        Assert.True(ProjectRules.CanTakeTemplate(projects.Get(project.Id)!));
+        Assert.Equal(["Ideas"], projects.Headings(project.Id).Select(h => h.Name));
+        var back = Assert.Single(projects.AllTasks(project.Id));
+        Assert.Equal(old.Id, back.Id);
+        Assert.Equal(heading.Id, back.HeadingId);
+    }
+
+    [Fact]
     public void Deleting_leaves_a_marker_with_who_and_when_and_undo_puts_it_all_back()
     {
         var project = NewProject();

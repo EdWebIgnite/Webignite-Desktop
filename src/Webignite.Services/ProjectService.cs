@@ -636,6 +636,39 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return saved;
     }
 
+    /// <summary>
+    /// Lays a template on a project already made, once: what was on its board (headings, tasks and subtasks) goes,
+    /// the template's comes. Returns what went and the project as it was, for Undo (<see cref="UndoTemplate"/>), or
+    /// null when the project is gone or already has a template.
+    /// </summary>
+    public TemplateLaid? LayTemplate(string projectId, ProjectTemplate template, DateOnly start)
+    {
+        if (Get(projectId) is not { } before || !ProjectRules.CanTakeTemplate(before))
+            return null;
+        var now = Now();
+        var oldHeadings = Headings(projectId);
+        var oldTasks = AllTasks(projectId);
+        var (project, headings, tasks) = ProjectRules.OntoProject(before, template, start);
+        store.SaveProjectWork(
+            [ProjectRules.Stamped(before, project, now)],
+            [.. oldHeadings.Select(h => Remove(h, now)), .. headings.Select(h => ProjectRules.Stamped(null, h, now))],
+            [.. oldTasks.Select(t => Remove(t, now)), .. tasks.Select(t => ProjectRules.Stamped(null, TaskTalk.Followed(null, t, now.By), now))]);
+        Changed?.Invoke(projectId);
+        return new TemplateLaid(before, new ProjectWork([], oldHeadings, oldTasks), headings, tasks);
+    }
+
+    /// <summary>Undo for <see cref="LayTemplate"/>: the template's board goes and the old one comes back, with the project as it was.</summary>
+    public void UndoTemplate(TemplateLaid laid)
+    {
+        var now = Now();
+        var project = store.GetProject(laid.Before.Id);
+        store.SaveProjectWork(
+            project is null ? [] : [ProjectRules.Stamped(project, project with { Template = laid.Before.Template, CustomFields = laid.Before.CustomFields }, now)],
+            laid.Headings.Select(h => store.GetHeading(h.Id) is { Deleted: null } stored ? Remove(stored, now) : null).OfType<Heading>(),
+            laid.Tasks.Select(t => store.GetProjectTask(t.Id) is { Deleted: null } stored ? Remove(stored, now) : null).OfType<ProjectTask>());
+        Restore(laid.Gone);
+    }
+
     /// <summary>A project as a template, to start others from.</summary>
     public ProjectTemplate TemplateOf(string projectId, string name) =>
         ProjectRules.TemplateOf(name, Headings(projectId), AllTasks(projectId), Get(projectId)?.CustomFields);
@@ -698,6 +731,9 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
     private static Dictionary<string, Stamp> With(IReadOnlyDictionary<string, Stamp> fields, Stamp now) =>
         new(fields) { ["deleted"] = now };
 }
+
+/// <summary>A template laid on a project: the project before, the board that went, and what the template made.</summary>
+public sealed record TemplateLaid(Project Before, ProjectWork Gone, IReadOnlyList<Heading> Headings, IReadOnlyList<ProjectTask> Tasks);
 
 /// <summary>What a delete took away, or moved, so Undo can put it back.</summary>
 public sealed record ProjectWork(IReadOnlyList<Project> Projects, IReadOnlyList<Heading> Headings, IReadOnlyList<ProjectTask> Tasks)

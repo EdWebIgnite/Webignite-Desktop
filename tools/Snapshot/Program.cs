@@ -5398,6 +5398,28 @@ SaveLooks("projects");
             && services.Projects.Headings(fromGallery.Id).Count == 5 && services.Projects.AllTasks(fromGallery.Id).Count > 15
             && fromGallery is { Icon: "PageLayout", Colour: "Blue" });
         services.Projects.Delete(fromGallery.Id);
+        // A project made blank (as from a client's page) takes a template once: Use a template opens the gallery
+        // for it, and the template lays its columns and tasks on the board; then the button goes.
+        var blank = services.Projects.Add(new Webignite.Core.Projects.Project { Id = Webignite.Core.Projects.ProjectRules.NewId(), Name = "Black Orange Website" }).Saved!;
+        projectsPage.OpenProject(blank.Id);
+        Dispatcher.UIThread.RunJobs();
+        Check("A blank project offers Use a template", projectsPage.CanUseTemplate);
+        projectsPage.UseTemplateHereCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("Use a template opens the gallery for that project, websites first", projectsPage.GalleryPart is { IsGallery: true, IsApplying: true, ApplyHeading: "Pick a template for Black Orange Website" }
+            && Webignite.Core.Projects.BuiltInTemplates.Categories[0] == "Websites");
+        Save("template-gallery-for-a-project");
+        projectsPage.GalleryPart.GalleryCards.First(c => c.Name == "Website design and build").OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("The opened template offers Use on the project, with no name to type and no question on an empty board",
+            projectsPage.GalleryPart is { ApplyWords: "Use on Black Orange Website", ApplyEmpty: true, IsStartingNew: false });
+        Save("template-preview-for-a-project");
+        projectsPage.GalleryPart.UseTemplateCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("The template is laid on the project's board, once: the button goes", projectsPage.EditName == "Black Orange Website" && !projectsPage.CanUseTemplate
+            && services.Projects.Headings(blank.Id).Count == 8 && services.Projects.Get(blank.Id)?.Template == "Website design and build");
+        Save("template-laid-on-a-project");
+        services.Projects.Delete(blank.Id);
         window.Width = 1280;
         window.Height = 860;
         Dispatcher.UIThread.RunJobs();

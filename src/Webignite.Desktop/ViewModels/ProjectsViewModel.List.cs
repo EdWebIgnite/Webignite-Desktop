@@ -26,7 +26,7 @@ public sealed partial class ProjectsViewModel
     public static IReadOnlyList<TaskSort> SortChoices { get; } = Enum.GetValues<TaskSort>();
     public static IReadOnlyList<TaskGroup> GroupChoices { get; } = Enum.GetValues<TaskGroup>();
 
-    private ProjectLayout LayoutOf(string projectId) =>
+    internal ProjectLayout LayoutOf(string projectId) =>
         services.Settings.ProjectLayouts.TryGetValue(projectId, out var layout) ? layout : new ProjectLayout { Board = services.Settings.ProjectView.Board };
 
     private void SaveLayout(ProjectLayout layout)

@@ -247,6 +247,12 @@ public sealed record Project : ITracked
     /// <summary>The fields it adds to its tasks, as Asana's custom fields, in the order they show.</summary>
     public IReadOnlyList<CustomField> CustomFields { get; init; } = [];
 
+    /// <summary>
+    /// The template laid on its board after it was made (a project for a client started blank), by name; a project
+    /// takes one only once, so Use a template goes once this is set.
+    /// </summary>
+    public string? Template { get; init; }
+
     /// <summary>Its picture in the sidebar and on Home: an icon's name from <see cref="ProjectLooks.Icons"/>.</summary>
     public string Icon { get; init; } = "";
 
@@ -961,6 +967,27 @@ public static class ProjectRules
         };
     }
 
+    /// <summary>Use a template shows on a project only until one has been laid on it.</summary>
+    public static bool CanTakeTemplate(Project project) => string.IsNullOrWhiteSpace(project.Template);
+
+    /// <summary>
+    /// A template laid on a project that already exists, as Use a template does: its board becomes the template's
+    /// (new headings and tasks, dates counted from <paramref name="start"/>), the template's fields are added to the
+    /// project's own, and the project remembers the template so it takes one only once. Its name, client, notes,
+    /// links, files and mail stay. What was on the board before is for the caller to take away (with Undo).
+    /// </summary>
+    public static (Project Project, IReadOnlyList<Heading> Headings, IReadOnlyList<ProjectTask> Tasks) OntoProject(
+        Project project, ProjectTemplate template, DateOnly start)
+    {
+        var (made, headings, tasks) = FromTemplate(template, project.Name, start, project.Order);
+        var onto = project with
+        {
+            Template = template.Name,
+            CustomFields = [.. project.CustomFields, .. made.CustomFields],
+        };
+        return (onto, [.. headings.Select(h => h with { ProjectId = project.Id })], [.. tasks.Select(t => t with { ProjectId = project.Id })]);
+    }
+
     /// <summary>
     /// A new project from a template, starting on a day: its headings, tasks and subtasks, all new, waiting on each
     /// other as in the template.
@@ -1099,7 +1126,7 @@ public static class ProjectRules
         ("icon", p => p.Icon), ("colour", p => p.Colour), ("health", p => p.Health), ("favourite", p => p.Favourite),
         ("name", p => p.Name), ("shared", p => p.Shared), ("client", p => p.ClientId), ("status", p => p.Status),
         ("due", p => p.Due), ("notes", p => p.Notes), ("order", p => p.Order),
-        ("noteshtml", p => p.NotesHtml), ("links", p => p.Links), ("updates", p => p.Updates), ("customfields", p => p.CustomFields),
+        ("noteshtml", p => p.NotesHtml), ("links", p => p.Links), ("updates", p => p.Updates), ("customfields", p => p.CustomFields), ("template", p => p.Template),
     ];
 
     private static readonly (string Name, Func<Heading, object?> Value)[] HeadingFields =
