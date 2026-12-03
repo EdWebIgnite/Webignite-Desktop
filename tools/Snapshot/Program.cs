@@ -6069,7 +6069,7 @@ SaveLooks("planner-home");
             Dispatcher.UIThread.RunJobs();
             Avalonia.Controls.Border Card(string heading) => window.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
                 .First(b => b.Classes.Contains("card") && b.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Classes.Contains("h2") && t.Text == heading));
-            var free = Card("Is a domain free?");
+            var free = Card("Watched sites");
             var before = free.Background;
             Avalonia.Controls.ResourceNodeExtensions.TryFindResource(window, "Surface", window.ActualThemeVariant, out var surfaceBrushNow);
             var surfaceNow = ((Avalonia.Media.ISolidColorBrush)surfaceBrushNow!).Color;
@@ -6090,7 +6090,7 @@ SaveLooks("planner-home");
             Open(Page.Overview);
             Open(Page.SiteCheck);
             Dispatcher.UIThread.RunJobs();
-            var again = Card("Is a domain free?");
+            var again = Card("Watched sites");
             Check("The card is known by the same name each time its page is opened, and is painted again",
                 Webignite.Desktop.Controls.TileColours.Key(again) == name && again.Background is Avalonia.Media.LinearGradientBrush
                 && window.GetVisualDescendants().OfType<Avalonia.Controls.Border>().Count(b => b.Classes.Contains("card") && b.Background is Avalonia.Media.LinearGradientBrush) == 1);
