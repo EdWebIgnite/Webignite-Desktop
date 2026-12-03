@@ -59,11 +59,29 @@ public static class Deposits
             && (d.Own is { Voided: null } && d.Status == DocumentStatus.Issued || d.Xero.Id is not null && d.Settled?.As is not (Settlement.Voided or Settlement.Deleted)))
             .OrderBy(d => d.Created)];
 
-    /// <summary>A final invoice from the quote, with the quote's deposits to take off.</summary>
-    public static StoredDocument Take(StoredDocument invoice, StoredDocument quote, IEnumerable<StoredDocument> all) => invoice with
+    /// <summary>
+    /// The live invoice (not voided or deleted) that already takes this deposit off, or null. Such a deposit can't be
+    /// voided or credited, or nobody would be billed for it; and a second invoice from the quote doesn't take it again.
+    /// </summary>
+    public static StoredDocument? TakenBy(StoredDocument deposit, IEnumerable<StoredDocument> all) =>
+        all.FirstOrDefault(i => i.Id != deposit.Id && i.Settled?.As is not (Settlement.Voided or Settlement.Deleted)
+            && i.DepositsTaken.Any(t => t.InvoiceId == deposit.Id));
+
+    /// <summary>Why a deposit invoice can't be voided or credited, or null when nothing stops it.</summary>
+    public static string? Locked(StoredDocument deposit, IEnumerable<StoredDocument> all) =>
+        TakenBy(deposit, all) is { } final
+            ? $"{OwnInvoicing.NumberOf(final) ?? "The final invoice"} already takes this deposit off. Void or credit that invoice first, or nobody is billed for it."
+            : null;
+
+    /// <summary>A final invoice from the quote, with the quote's deposits to take off: those no other live invoice takes already.</summary>
+    public static StoredDocument Take(StoredDocument invoice, StoredDocument quote, IEnumerable<StoredDocument> all)
     {
-        DepositsTaken = [.. On(quote, all).Select(d => new DepositTaken(d.Id, OwnInvoicing.NumberOf(d) ?? "the deposit", d.Document.Total ?? 0))],
-    };
+        var everything = all as IReadOnlyCollection<StoredDocument> ?? [.. all];
+        return invoice with
+        {
+            DepositsTaken = [.. On(quote, everything).Where(d => TakenBy(d, everything.Where(o => o.Id != invoice.Id)) is null).Select(d => new DepositTaken(d.Id, OwnInvoicing.NumberOf(d) ?? "the deposit", d.Document.Total ?? 0))],
+        };
+    }
 
     /// <summary>What the deposits taken off come to.</summary>
     public static decimal Taken(StoredDocument s) => s.DepositsTaken.Sum(d => d.Amount);

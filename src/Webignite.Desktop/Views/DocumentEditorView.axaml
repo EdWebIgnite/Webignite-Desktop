@@ -364,6 +364,8 @@
                   Content="{Binding VoidLabel}" IsVisible="{Binding CanVoid}" Name="VoidButton"
                   c:ConfirmFlyout.Question="{Binding VoidQuestion}" c:ConfirmFlyout.Yes="{Binding VoidYes}"
                   c:ConfirmFlyout.Command="{Binding ConfirmVoidCommand}" />
+          <TextBlock TextWrapping="Wrap" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DepositLock}"
+                     IsVisible="{Binding DepositLock, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}"
                   ToolTip.Tip="It has not gone to Xero, so it is only deleted here. A note lets you put it back." />

@@ -86,10 +86,11 @@ public sealed class MailDrafts(AppServices services)
             InReplyTo = draft.InReplyTo,
             References = draft.InReplyTo is { Length: > 0 } answered ? [answered] : [],
         };
-        var beforeSend = draft.Layout is not { } layout ? draft.BeforeSend : async m =>
+        // Only a step given in BeforeSend tells Xero anything; putting on the branded layout doesn't.
+        Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = draft.Layout is null && draft.BeforeSend is null ? null : async m =>
         {
-            var ready = draft.BeforeSend is { } before ? await before(m) : m;
-            return ready with { Layout = layout() };
+            var ready = draft.BeforeSend is { } before ? await before(m) with { ToldXeroSent = true } : m;
+            return draft.Layout is { } layout ? ready with { Layout = layout() } : ready;
         };
         return services.Go.ComposeMail(mail, DraftNotes.For(to.People.Count, draft.NoAddress, draft.Unfilled, draft.Note), draft.AfterSent, beforeSend);
     }

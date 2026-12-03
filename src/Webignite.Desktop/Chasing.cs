@@ -73,6 +73,7 @@ public static class Chasing
             var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
             var values = new DocumentEmailValues
             {
+                Currency = stored.Document.Currency,
                 Kind = kind,
                 ContactName = client?.Called ?? stored.Document.Customer.Name,
                 FirstName = client?.ContactPerson is { Length: > 0 } person ? PlannerPicks.FirstName(person) : null,
@@ -97,6 +98,7 @@ public static class Chasing
                 Layout = () => DocumentMailLayout.Build(values, brand, brand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address),
                 AfterSent = _ =>
                 {
+                    services.Documents.MarkChased(id, DateTimeOffset.UtcNow);
                     services.Documents.TickOffChasing(id, DateTimeOffset.Now);
                     return Task.CompletedTask;
                 },

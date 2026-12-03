@@ -116,7 +116,8 @@ public static class Projection
                 continue;
             if ((d.Document.DueOrExpiryDate ?? d.Document.Date) is not { } due || !Ledger.InMonth(due, first))
                 continue;
-            var total = d.Document.Total ?? Money.Cents(d.Document.NetSubtotal() + (d.Document.TaxTotal ?? 0));
+            // A final invoice that takes deposits off brings in only the rest: the deposits are their own invoices.
+            var total = (d.Document.Total ?? Money.Cents(d.Document.NetSubtotal() + (d.Document.TaxTotal ?? 0))) - Webignite.Core.Documents.Deposits.Taken(d);
             if (total > 0)
                 items.Add(new ExpectedItem(due, Name(d.Document.Customer.Name, Webignite.Core.Documents.OwnInvoicing.NumberOf(d) ?? d.Document.Reference), total));
         }

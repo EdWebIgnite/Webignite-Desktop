@@ -33,11 +33,13 @@ public static class Statements
     /// The customer's unpaid invoices made final in Webignite, as statement lines: what is still due after the
     /// payments and credit notes recorded here.
     /// </summary>
-    public static IReadOnlyList<StatementLine> OwnLines(string customer, IEnumerable<StoredDocument> documents)
+    /// <remarks>With a company, only that company's invoices (and those with none), as the statement goes out in its name.</remarks>
+    public static IReadOnlyList<StatementLine> OwnLines(string customer, IEnumerable<StoredDocument> documents, string? companyId = null)
     {
         var key = Key(customer);
         return [.. documents
-            .Where(d => d.Own is { Voided: null } && d.Document.Kind == DocumentKind.Invoice && Key(d.Document.Customer.Name) == key && OwnInvoicing.Due(d) > 0)
+            .Where(d => d.Own is { Voided: null } && d.Document.Kind == DocumentKind.Invoice && Key(d.Document.Customer.Name) == key && OwnInvoicing.Due(d) > 0
+                && (companyId is null || d.Document.CompanyId is null || d.Document.CompanyId == companyId))
             .Select(d => new StatementLine(OwnInvoicing.NumberOf(d) ?? "", d.Document.Date, d.Document.DueOrExpiryDate, d.Document.Total ?? 0, OwnInvoicing.Due(d), d.Document.Reference))];
     }
 
@@ -45,7 +47,7 @@ public static class Statements
     public static string Key(string customer) => Clients.ClientDirectory.Key(customer);
 
     /// <summary>The invoices as text for the mail, oldest first, with how late each one is.</summary>
-    public static string Lines(IEnumerable<StatementLine> lines, DateOnly today)
+    public static string Lines(IEnumerable<StatementLine> lines, DateOnly today, string? currency = null)
     {
         var text = new List<string>();
         foreach (var line in lines.Where(l => l.AmountDue > 0).OrderBy(l => l.Date))
@@ -57,7 +59,7 @@ public static class Statements
                 parts.Add(reference);
             var late = line.Due is { } due && due < today ? $", {Days(today.DayNumber - due.DayNumber)} overdue"
                 : line.Due is { } d ? $", due {d.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : "";
-            text.Add($"- {string.Join(", ", parts)}: {Money.Show(line.AmountDue)}{late}");
+            text.Add($"- {string.Join(", ", parts)}: {Money.Show(line.AmountDue, currency)}{late}");
         }
         return string.Join("\n", text);
     }

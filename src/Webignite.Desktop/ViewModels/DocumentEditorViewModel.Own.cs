@@ -47,7 +47,12 @@ public partial class DocumentEditorViewModel
     private Task IssueThen(bool email)
     {
         if (!CanIssue)
+        {
+            // Opened from the list's right-click menu on a draft that isn't finished: say why nothing happened.
+            if (ShowIssue && !IsReady)
+                ShowXero("It can't be made final yet. " + IssueHint, problem: true);
             return Task.CompletedTask;
+        }
         if (ClientToCheck() is { } check)
         {
             ShowXero(check, problem: true);
@@ -57,7 +62,7 @@ public partial class DocumentEditorViewModel
         if (stored is null)
             return Task.CompletedTask;
         var all = services.Documents.List(Kind);
-        var issued = services.Documents.Change(stored.Id, s => CompanyBilling.Issue(WithDeposits(s), all, DateTimeOffset.Now, PickedCompany, documentSettings.NextNumberFor(Kind)));
+        var issued = services.Documents.Change(stored.Id, s => CompanyBilling.Issue(WithDeposits(s), all, DateTimeOffset.Now, PickedCompany, documentSettings.NextNumberFor(Kind), documentSettings.QuoteExpiryDays));
         if (issued is not { Status: DocumentStatus.Issued })
         {
             ShowXero("It couldn't be made final: it may have gone to Xero from another page meanwhile.", problem: true);
@@ -68,6 +73,8 @@ public partial class DocumentEditorViewModel
         if (issued.FromQuote is { } quoteId)
             services.Documents.Change(quoteId, q => OwnInvoicing.MarkInvoiced(q, DateTimeOffset.Now));
         NumberText = issued.Own!.Number;
+        ShowDates(issued.Document);
+        DueText = issued.Document.DueOrExpiryDate?.ToString("d MMM yyyy") ?? "";
         changed = false;
         AfterOwnChange();
         if (!email)
@@ -99,6 +106,7 @@ public partial class DocumentEditorViewModel
             var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
             var values = new DocumentEmailValues
             {
+                Currency = stored.Document.Currency,
                 Kind = Kind,
                 ContactName = client?.Called ?? stored.Document.Customer.Name,
                 FirstName = FirstName(client?.ContactPerson),
@@ -187,8 +195,8 @@ public partial class DocumentEditorViewModel
             Created = DateTimeOffset.Now,
         });
         ShowXero(recorded.Settled?.As == Settlement.Paid
-            ? $"{Money.Show(amount!.Value)} recorded. {recorded.Own!.Number} is paid."
-            : $"{Money.Show(amount!.Value)} recorded. {Money.Show(OwnInvoicing.Due(recorded))} is still owed.", problem: false);
+            ? $"{Shown(amount!.Value)} recorded. {recorded.Own!.Number} is paid."
+            : $"{Shown(amount!.Value)} recorded. {Shown(OwnInvoicing.Due(recorded))} is still owed.", problem: false);
         AfterOwnChange();
     }
 

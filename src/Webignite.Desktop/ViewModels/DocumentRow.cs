@@ -35,7 +35,8 @@ public sealed record DocumentRow(StoredDocument Stored, DateOnly Today)
     public bool IsOverdue => Receivables.IsOverdue(Stored, Today);
 
     /// <summary>What's still owed, for part-paid invoices.</summary>
-    public string? Owing => Stored.Xero.AmountPaid > 0 && Receivables.Outstanding(Stored) > 0 ? Money.Show(Receivables.Outstanding(Stored)) + " still owed" : null;
+    public string? Owing => (Stored.Xero.AmountPaid > 0 || OwnInvoicing.Paid(Stored) + OwnInvoicing.Credited(Stored) > 0) && Receivables.Outstanding(Stored) > 0
+        ? Money.Show(Receivables.Outstanding(Stored), Stored.Document.Currency) + " still owed" : null;
 
     public bool IsInXero => Stored.Status is DocumentStatus.InXero or DocumentStatus.Issued;
 

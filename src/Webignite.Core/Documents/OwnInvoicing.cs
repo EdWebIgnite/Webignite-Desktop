@@ -89,7 +89,7 @@ public static partial class OwnInvoicing
     /// Makes a draft final here: it gets the next number (or the one typed on it, if no other document has that), and
     /// can no longer be changed. Returns null when it can't be issued.
     /// </summary>
-    public static StoredDocument? Issue(StoredDocument s, IReadOnlyCollection<StoredDocument> all, DateTimeOffset now, string? from = null)
+    public static StoredDocument? Issue(StoredDocument s, IReadOnlyCollection<StoredDocument> all, DateTimeOffset now, string? from = null, int? quoteExpiryDays = null)
     {
         if (!CanIssue(s))
             return null;
@@ -97,13 +97,22 @@ public static partial class OwnInvoicing
         var taken = all.Where(o => o.Id != s.Id && o.Document.Kind == s.Document.Kind).Select(NumberOf).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var number = !string.IsNullOrEmpty(typed) && !taken.Contains(typed) ? typed : NextNumber(s.Document.Kind, all.Where(o => o.Id != s.Id), from);
-        return s with
+        var issued = s with
         {
             Status = DocumentStatus.Issued,
-            Document = s.Document with { Number = number },
+            // A quote stays valid from the day it goes final, as Xero does from the day it's sent, unless a date was picked by hand.
+            Document = s.Document with
+            {
+                Number = number,
+                DueOrExpiryDate = s.Document.Kind == DocumentKind.Quote && quoteExpiryDays is { } days
+                    ? DocumentDefaults.QuoteExpiryOnSending(s.Document.DueOrExpiryDate, s.Document.Date, DateOnly.FromDateTime(now.LocalDateTime), days)
+                    : s.Document.DueOrExpiryDate,
+            },
             Own = new OwnIssue { Number = number, Issued = now },
             OffApprovals = null,
         };
+        // A final invoice the deposits already cover owes nothing from the start: it's paid.
+        return Deposits.Taken(issued) > 0 ? Settle(issued) : issued;
     }
 
     public static decimal Paid(StoredDocument s) => s.Own?.Payments.Sum(p => p.Amount) ?? 0;
@@ -120,11 +129,20 @@ public static partial class OwnInvoicing
     /// <summary>Why a payment can't be recorded as typed, or null when it can.</summary>
     public static string? Check(StoredDocument s, decimal? amount, DateOnly? date, DateOnly today) =>
         amount is null ? "Type the amount paid, like 500 or 1 250.50."
-        : amount <= 0 ? $"Type an amount above {Money.Show(0)}."
-        : amount > Due(s) ? $"That's more than the {Money.Show(Due(s))} still owed."
+        : amount <= 0 ? $"Type an amount above {Money.Show(0, s.Document.Currency)}."
         : date is null ? "Pick the day it was paid."
+        : amount > OwedOn(s, date.Value) ? $"That's more than the {Money.Show(OwedOn(s, date.Value), s.Document.Currency)} still owed"
+            + (OwedOn(s, date.Value) < Due(s) ? " if paid by then, as the discount holds." : ".")
         : date > today ? "The day it was paid can't be in the future."
         : null;
+
+    /// <summary>
+    /// What a payment made on <paramref name="date"/> can be at most: a lapsed discount comes back for one dated by the
+    /// deadline, so it can't be more than what's owed with the discount.
+    /// </summary>
+    public static decimal OwedOn(StoredDocument s, DateOnly date) =>
+        ConditionalDiscount.Added(s) > 0 && ConditionalDiscount.Deadline(s.Document) is { } last && date <= last
+            ? Math.Max(0, Due(s) - ConditionalDiscount.Added(s)) : Due(s);
 
     /// <summary>
     /// Records a payment. Once nothing is owed the invoice is settled as paid, on the day of the last payment.
@@ -149,6 +167,8 @@ public static partial class OwnInvoicing
         s.Settled?.As is { } settled ? Settlements.Label(settled)
         : s.Document.Kind == DocumentKind.Invoice && Paid(s) > 0 ? "Part paid"
         : s.Document.Kind == DocumentKind.Invoice && Credited(s) > 0 ? "Part credited"
+        // Made final but the mail was closed unsent (or it went another way): not "Sent", so it isn't taken for gone.
+        : s.Delivery.Emailed is null ? "Final, not emailed"
         : "Sent";
 
     // Void and credit notes
@@ -236,7 +256,8 @@ public static partial class OwnInvoicing
         var paid = Paid(s);
         if (Due(s) > 0)
             return s.Settled?.As is Settlement.Paid or Settlement.Credited ? s with { Settled = null } : s;
-        var how = paid > 0 ? Settlement.Paid : Settlement.Credited;
+        // Covered by payments or by deposits taken off is paid; only credit notes alone make it credited.
+        var how = paid > 0 || Deposits.Taken(s) > 0 ? Settlement.Paid : Settlement.Credited;
         if (s.Settled?.As == how)
             return s;
         var on = own.Payments.Select(p => p.Recorded).Concat(own.Credits.Select(c => c.Recorded)).DefaultIfEmpty(own.Issued).Max();

@@ -226,6 +226,14 @@ public partial class DocumentEditorViewModel : ViewModelBase
             SaveState = "Not saved: it went to Xero from another page while this was open, so Xero holds it now.";
             return;
         }
+        if (latest.Status == DocumentStatus.Issued)
+        {
+            // Made final from another page or the other PC while this was open: what was typed here isn't kept.
+            stored = latest;
+            AfterOwnChange();
+            SaveState = "Not saved: it was made final from another page or PC while this was open, so it can't be changed now.";
+            return;
+        }
         stored = latest;
         OnPropertyChanged(nameof(CanDelete));
         changed = false;

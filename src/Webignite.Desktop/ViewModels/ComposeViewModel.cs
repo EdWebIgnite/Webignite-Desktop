@@ -294,7 +294,7 @@ public partial class ComposeViewModel : ViewModelBase
                 try
                 {
                     mail = await beforeSend(mail);
-                    told = true;
+                    told = mail.ToldXeroSent;
                 }
                 catch (Exception e) when (e is Webignite.Xero.XeroException or HttpRequestException or InvalidOperationException or TaskCanceledException)
                 {
@@ -322,6 +322,12 @@ public partial class ComposeViewModel : ViewModelBase
                 catch (Exception e) when (e is Webignite.Xero.XeroException or HttpRequestException or InvalidOperationException)
                 {
                     note = "Sent, but Xero wasn't told: " + e.Message + " Mark it as sent in Xero.";
+                }
+                catch (Exception e)
+                {
+                    // The mail went: it must not come back as not sent, or it would be sent twice.
+                    Webignite.Data.AppLog.Write("Recording a mail that was sent", e);
+                    note = "Sent, but it couldn't be noted here: " + e.Message;
                 }
             }
             owner.Sent(this, note ?? $"Sent to {Recipients.Format(mail.To.Concat(mail.Cc).Concat(mail.Bcc).Select(p => p with { Name = null }))}.");

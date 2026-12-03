@@ -466,7 +466,7 @@ public partial class DocumentEditorViewModel
                 return [];
             if (Kind == DocumentKind.Quote)
                 return QuoteOutcomes.InvoicesFrom(stored, services.Documents.List(DocumentKind.Invoice))
-                    .Select(i => new DocumentLink(i.Xero.Number is { } n ? "Invoiced as " + n : "Draft invoice made from it", i)).ToList();
+                    .Select(i => new DocumentLink(i.Status == DocumentStatus.Issued && OwnInvoicing.NumberOf(i) is { } own ? "Invoiced as " + own : i.Xero.Number is { } n ? "Invoiced as " + n : "Draft invoice made from it", i)).ToList();
             return stored.FromQuote is { } id && services.Documents.Get(id) is { } quote
                 ? [new DocumentLink("Made from quote " + QuoteOutcomes.Name(quote), quote)]
                 : [];

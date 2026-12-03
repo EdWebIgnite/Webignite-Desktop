@@ -100,6 +100,9 @@ public sealed record DocumentEmailValues
     public required string Number { get; init; }
     public required decimal Total { get; init; }
     public decimal? AmountDue { get; init; }
+
+    /// <summary>The document's currency, so the mail shows the amounts as the PDF does. Null means the one in Settings.</summary>
+    public string? Currency { get; init; }
     public DateOnly? DueOrExpiryDate { get; init; }
     public string? Reference { get; init; }
     public string? OnlineLink { get; init; }
@@ -148,8 +151,8 @@ public static partial class DocumentEmail
                 "contact name" => v.ContactName,
                 "contact first name" => string.IsNullOrWhiteSpace(v.FirstName) ? v.ContactName : v.FirstName.Trim(),
                 "invoice number" or "quote number" or "document number" => v.Number,
-                "invoice total" or "quote total" or "total" => Money.Show(v.Total),
-                "amount due" => Money.Show(v.AmountDue ?? v.Total),
+                "invoice total" or "quote total" or "total" => Money.Show(v.Total, v.Currency),
+                "amount due" => Money.Show(v.AmountDue ?? v.Total, v.Currency),
                 "due date" or "expiry date" => v.DueOrExpiryDate?.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
                 "reference" => v.Reference ?? "",
                 "online invoice link" or "online quote link" => v.OnlineLink,

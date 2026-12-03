@@ -24,6 +24,13 @@ public sealed record OutgoingMail
     public string Subject { get; init; } = "";
 
     /// <summary>
+    /// Set by a step run just before sending that already told Xero the mail went (a quote marked sent), so a send
+    /// that then fails says so. Never stored.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ToldXeroSent { get; init; }
+
+    /// <summary>
     /// What was typed, signature included, as plain text. Without <see cref="Html"/> it may carry the light
     /// marks (**bold**) and the HTML version is made from it.
     /// </summary>
