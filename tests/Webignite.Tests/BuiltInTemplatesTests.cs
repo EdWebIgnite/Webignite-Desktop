@@ -8,8 +8,8 @@ public sealed class BuiltInTemplatesTests
     [Fact]
     public void Every_template_is_whole_and_files_its_tasks_under_its_own_headings()
     {
-        Assert.Equal(16, BuiltInTemplates.All.Count);
-        Assert.Equal(BuiltInTemplates.Assistant, BuiltInTemplates.Categories[0]); // an assistant's routines first
+        Assert.Equal(19, BuiltInTemplates.All.Count);
+        Assert.Equal(BuiltInTemplates.Websites, BuiltInTemplates.Categories[0]); // the website boards first, the business's own work
         Assert.Equal(BuiltInTemplates.All.Count, BuiltInTemplates.All.Select(t => t.Id).Distinct().Count());
         foreach (var template in BuiltInTemplates.All)
         {
@@ -38,5 +38,27 @@ public sealed class BuiltInTemplatesTests
         Assert.All(tasks, t => Assert.False(t.Done));
         Assert.Equal(["Design", "Marketing", "Operations"], BuiltInTemplates.Categories.Where(c => c is "Design" or "Marketing" or "Operations").Order());
         Assert.Equal(4, BuiltInTemplates.In(BuiltInTemplates.Operations).Count);
+    }
+
+    [Fact]
+    public void The_website_templates_are_boards_with_the_same_last_stages_and_a_deposit_and_final_invoice()
+    {
+        var websites = BuiltInTemplates.In(BuiltInTemplates.Websites);
+        Assert.Equal(["Website build", "Website design and build", "Website copy, design and build"], websites.Select(t => t.Name));
+        Assert.Equal(BuiltInTemplates.Websites, BuiltInTemplates.Categories[0]);
+        foreach (var site in websites)
+        {
+            Assert.True(site.Board);
+            Assert.Equal(["Check and test", "Launch", "Aftercare"], site.Template.Headings.TakeLast(3));
+            Assert.Contains(site.Template.Tasks, t => t.Title == "Deposit invoice sent and paid");
+            Assert.Contains(site.Template.Tasks, t => t.Title == "Final invoice");
+            Assert.Contains(site.Template.Tasks, t => t.Title.Contains("POPIA", StringComparison.Ordinal));
+            // Every task sits under one of the template's columns, and none is due before it can start.
+            Assert.All(site.Template.Tasks, t => Assert.Contains(t.Heading, site.Template.Headings));
+            Assert.All(site.Template.Tasks, t => Assert.True(t.StartDay is null || t.DueDay >= t.StartDay));
+            Assert.All(site.Template.Tasks, t => Assert.DoesNotContain('—', t.Title + t.Notes));
+        }
+        Assert.Contains("Copy", BuiltInTemplates.Find("builtin-website-copy-design-build")!.Template.Headings);
+        Assert.DoesNotContain("Design", BuiltInTemplates.Find("builtin-website-build")!.Template.Headings);
     }
 }

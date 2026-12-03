@@ -584,8 +584,9 @@
                       Text="Its headings and tasks show here. Give each task a day, and it shows in My day and the Calendar." VerticalAlignment="Top" />
         <!-- The template gallery, as Asana's: categories along the top, a card per template, a blank project -->
         <StackPanel Spacing="18" IsVisible="{Binding GalleryPart.IsGallery}">
+          <TextBlock Classes="h2" Text="{Binding GalleryPart.ApplyHeading}" IsVisible="{Binding GalleryPart.IsApplying}" />
           <DockPanel>
-            <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding GalleryPart.BlankProjectCommand}" VerticalAlignment="Center">
+            <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding GalleryPart.BlankProjectCommand}" VerticalAlignment="Center" IsVisible="{Binding GalleryPart.IsStartingNew}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <c:Icon Data="{StaticResource Icon.Plus}" Size="14" VerticalAlignment="Center" />
                 <TextBlock Text="Blank project" VerticalAlignment="Center" />
@@ -654,9 +655,13 @@
             <StackPanel Spacing="12">
               <TextBlock Classes="h2" Text="Use this template" />
               <StackPanel Orientation="Horizontal" Spacing="10">
-                <TextBox Text="{Binding GalleryPart.PreviewName}" PlaceholderText="Project name" Width="320" />
+                <TextBox Text="{Binding GalleryPart.PreviewName}" PlaceholderText="Project name" Width="320" IsVisible="{Binding GalleryPart.IsStartingNew}" />
                 <c:DateBox SelectedDate="{Binding GalleryPart.PreviewStart}" PlaceholderText="Starts on" Width="160" ToolTip.Tip="Its tasks' dates count from this day" />
-                <Button Classes="primary" Content="Use template" Command="{Binding GalleryPart.UseTemplateCommand}" />
+                <Button Classes="primary" Content="Use template" Command="{Binding GalleryPart.UseTemplateCommand}" IsVisible="{Binding GalleryPart.IsStartingNew}" />
+                <Button Classes="primary" Content="{Binding GalleryPart.ApplyWords}" Command="{Binding GalleryPart.UseTemplateCommand}" IsVisible="{Binding GalleryPart.ApplyEmpty}" />
+                <Button Classes="primary" Content="{Binding GalleryPart.ApplyWords}" IsVisible="{Binding GalleryPart.ApplyReplaces}"
+                        c:ConfirmFlyout.Question="Replace the board?" c:ConfirmFlyout.Detail="{Binding GalleryPart.ApplyQuestion}"
+                        c:ConfirmFlyout.Yes="Yes, replace it" c:ConfirmFlyout.Command="{Binding GalleryPart.UseTemplateCommand}" />
                 <Button Classes="link" Content="Remove the template" Command="{Binding GalleryPart.RemovePreviewedCommand}" IsVisible="{Binding GalleryPart.Previewing.IsMine, FallbackValue=False}"
                         VerticalAlignment="Center" />
               </StackPanel>
@@ -986,6 +991,14 @@
                     <MenuItem Header="Close" Command="{Binding CloseCommand}" />
                   </MenuFlyout>
                 </Button.Flyout>
+              </Button>
+              <!-- Once only: a project made blank (from a client's page, say) takes a template's board, then this goes. -->
+              <Button Classes="quiet" VerticalAlignment="Center" Padding="10,4" Command="{Binding UseTemplateHereCommand}" IsVisible="{Binding CanUseTemplate}"
+                      ToolTip.Tip="Lay a template's columns and tasks on this board. A project takes one template, once.">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:Icon Data="{StaticResource Icon.Tiles}" Size="14" VerticalAlignment="Center" />
+                  <TextBlock Text="Use a template" VerticalAlignment="Center" />
+                </StackPanel>
               </Button>
               <Button Classes="quiet" Padding="6" VerticalAlignment="Center" Command="{Binding ToggleFavouriteCommand}"
                       ToolTip.Tip="Star it: starred projects come first in the list">

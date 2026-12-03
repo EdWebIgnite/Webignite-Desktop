@@ -35,6 +35,33 @@ public sealed partial class ProjectGalleryPart(AppServices services, ProjectsVie
 
     public ObservableCollection<GalleryCard> GalleryCards { get; } = [];
 
+    /// <summary>
+    /// The project a template is being picked for (Use a template on a project made blank), or null when the gallery
+    /// starts a new project. Picking one lays it on that project's board instead.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsApplying), nameof(IsStartingNew), nameof(ApplyWords), nameof(ApplyHeading), nameof(ApplyReplaces), nameof(ApplyEmpty), nameof(ApplyQuestion))]
+    public partial ApplyTarget? ApplyTo { get; internal set; }
+
+    public bool IsApplying => ApplyTo is not null;
+    public bool IsStartingNew => ApplyTo is null;
+
+    /// <summary>Over the gallery while picking for a project: "Pick a template for Black Orange Website".</summary>
+    public string ApplyHeading => ApplyTo is { } to ? $"Pick a template for {to.Project.Name}" : "";
+
+    /// <summary>The button in an opened template, picking for a project: "Use on Black Orange Website".</summary>
+    public string ApplyWords => ApplyTo is { } to ? $"Use on {to.Project.Name}" : "";
+
+    /// <summary>The project has nothing on its board yet, so the template goes on without a question.</summary>
+    public bool ApplyEmpty => ApplyTo is { Tasks: 0, Headings: 0 };
+
+    /// <summary>The project has tasks or columns already: the button asks first, as they are replaced.</summary>
+    public bool ApplyReplaces => ApplyTo is not null && !ApplyEmpty;
+
+    public string ApplyQuestion => ApplyTo is { } to
+        ? $"Replace what's on the board ({Webignite.Core.Wording.Count(to.Tasks, "task")}, {Webignite.Core.Wording.Count(to.Headings, "column")})? Files, mail and notes stay. Undo puts the board back."
+        : "";
+
     public bool GalleryEmpty => page.IsTemplates && Previewing is null && GalleryCards.Count == 0;
 
     /// <summary>The template opened to look at, or null for the gallery.</summary>
@@ -62,7 +89,8 @@ public sealed partial class ProjectGalleryPart(AppServices services, ProjectsVie
     {
         GalleryCards.Clear();
         var mine = page.Templates.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).Select(t => GalleryCard.Mine(t, page));
-        var builtIn = BuiltInTemplates.All.Select(t => GalleryCard.Of(t, page));
+        // The assistant's routines only while the personal assistant tools are on.
+        var builtIn = BuiltInTemplates.All.Where(t => t.Category != BuiltInTemplates.Assistant || services.Settings.PaTools).Select(t => GalleryCard.Of(t, page));
         var shown = GalleryCategory switch
         {
             AllTemplates => mine.Concat(builtIn),
@@ -98,6 +126,11 @@ public sealed partial class ProjectGalleryPart(AppServices services, ProjectsVie
             return;
         page.SaveTyped();
         var start = DateOnly.FromDateTime(PreviewStart ?? DateTime.Today);
+        if (ApplyTo is { } to)
+        {
+            LayOn(to.Project, card, start);
+            return;
+        }
         var saved = page.Ours(() => services.Projects.AddFromTemplate(card.Template, PreviewName, start));
         // A board template opens on its board.
         if (card.Board)
@@ -110,6 +143,26 @@ public sealed partial class ProjectGalleryPart(AppServices services, ProjectsVie
         page.ListMessage = "";
         page.ShowList();
         page.Show(saved);
+    }
+
+    // Use a template on a project made blank: its board becomes the template's, once, with Undo; it opens on the
+    // board when the template is a board.
+    private void LayOn(Project project, GalleryCard card, DateOnly start)
+    {
+        var laid = page.Ours(() => services.Projects.LayTemplate(project.Id, card.Template, start));
+        Previewing = null;
+        ApplyTo = null;
+        if (laid is null)
+        {
+            page.ListMessage = $"{project.Name} has a template already.";
+            return;
+        }
+        if (card.Board)
+            page.StartLayout(project.Id, page.LayoutOf(project.Id) with { Board = true });
+        page.ShowList();
+        if (services.Projects.Get(project.Id) is { } now)
+            page.Show(now);
+        services.OfferUndo($"Used the template {card.Name}", () => services.Projects.UndoTemplate(laid));
     }
 
     [RelayCommand]
@@ -126,6 +179,9 @@ public sealed partial class ProjectGalleryPart(AppServices services, ProjectsVie
     [RelayCommand]
     private void BlankProject() => page.NewProjectCommand.Execute(null);
 }
+
+/// <summary>The project a template is being picked for, with how much is on its board now (for the question).</summary>
+public sealed record ApplyTarget(Project Project, int Tasks, int Headings);
 
 /// <summary>A template in the gallery: its square, name and what it's for.</summary>
 public sealed partial class GalleryCard(ProjectTemplate template, string category, string description, string? icon, string? colour, bool board, ProjectsViewModel page)

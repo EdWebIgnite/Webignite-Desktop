@@ -227,9 +227,24 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     partial void OnIsTemplatesChanged(bool value) => GalleryPart.GalleryShownChanged();
 
+    /// <summary>Use a template on the open project: shown until one has been laid on it (a project takes one once).</summary>
+    public bool CanUseTemplate => open is { } project && ProjectRules.CanTakeTemplate(project);
+
+    /// <summary>The gallery, picking a template for the open project rather than starting a new one.</summary>
+    [RelayCommand]
+    private void UseTemplateHere()
+    {
+        if (open is not { } project || !ProjectRules.CanTakeTemplate(project))
+            return;
+        var target = new ApplyTarget(project, services.Projects.AllTasks(project.Id).Count, services.Projects.Headings(project.Id).Count);
+        ShowTemplates();
+        GalleryPart.ApplyTo = target;
+    }
+
     /// <summary>Shows the template gallery on the right, to start a project from a template or a blank one.</summary>
     public void ShowTemplates()
     {
+        GalleryPart.ApplyTo = null;
         SaveTyped();
         CloseProject();
         IsMyTasks = false;
@@ -459,6 +474,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             if (open?.Id == project.Id)
             {
                 open = services.Projects.Projects().FirstOrDefault(p => p.Id == project.Id) ?? open;
+                OnPropertyChanged(nameof(CanUseTemplate));
                 EditColour = ProjectLooks.ColourOf(open);
                 ShowList();
             }
@@ -768,6 +784,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         loading = false;
         Message = "";
         IsOpen = true;
+        OnPropertyChanged(nameof(CanUseTemplate));
         LoadProjectFolder();
         LoadProjectNotes();
         foreach (var row in SharedProjects.Concat(PersonalProjects))
@@ -938,6 +955,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             return;
         }
         open = saved;
+        OnPropertyChanged(nameof(CanUseTemplate));
         Message = "";
         ShowList();
     }
@@ -1391,6 +1409,12 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         {
             refreshWaiting = true;
             return;
+        }
+        // The open project as stored now, so Use a template comes back after its Undo.
+        if (open is { } shown && projectId == shown.Id && services.Projects.Get(shown.Id) is { } fresh)
+        {
+            open = fresh;
+            OnPropertyChanged(nameof(CanUseTemplate));
         }
         // My tasks and an open task can show tasks from any project.
         if (projectId is null || projectId == open?.Id || IsMyTasks || Detail is not null)
