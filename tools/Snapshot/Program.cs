@@ -2983,6 +2983,17 @@ Check("Closing the page tool's window shuts its browser down", standInBrowser!.D
     Check("An address typed in the Browser opens, and the tab takes the page's name",
         browser.Page.CaptureAddress == "https://kendalcoffee.co.uk/menu" && browser.Page.CaptureNote == "Menu | Kendal Coffee" && browser.Current.Title == "Menu | Kendal Coffee");
     SaveWindow(browserWindow, "tools-browser");
+    // The star keeps the page in the bookmarks under the address bar; the button left of Back puts the tabs away.
+    services.Settings.Browser = services.Settings.Browser.Keep("Karoo Coffee Roasters", "https://karoocoffee.co.za/").Keep("Bramley Builders", "https://bramleybuilders.co.za/");
+    browser.ToggleBookmarkCommand.Execute(null);
+    browser.ToggleTabsCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("The star keeps the page in the bookmarks, named by its title, and the tabs can be put away",
+        browser.IsBookmarked && browser.Bookmarks.Select(b => b.Title).SequenceEqual(["Karoo Coffee Roasters", "Bramley Builders", "Menu | Kendal Coffee"]) && browser.TabsHidden
+        && services.Settings.Browser.TabsHidden);
+    SaveWindow(browserWindow, "tools-browser-bookmarks");
+    browser.ToggleTabsCommand.Execute(null);
+    services.Settings.Browser = new Webignite.Core.Web.BrowserSettings();
     browser.NewTabCommand.Execute(null);
     Check("A new tab is a page of its own with its own browser, and the first stays alive behind it",
         browser.Tabs.Count == 2 && browser.Current == browser.Tabs[1] && !browser.Tabs[0].IsCurrent

@@ -18,7 +18,7 @@ public partial class MenuBarView : UserControl
     /// </summary>
     public void Squeeze(int step)
     {
-        foreach (var word in new Control[] { WorkWord, MyPagesWord, SearchWord, SearchKeys, ChatWord })
+        foreach (var word in new Control[] { WorkWord, BrowserWord, MyPagesWord, SearchWord, SearchKeys, ChatWord })
             word.IsVisible = step < 1;
         SearchButton.IsVisible = ChatButton.IsVisible = step < 3;
         SearchInMore.IsVisible = ChatInMore.IsVisible = step >= 3;

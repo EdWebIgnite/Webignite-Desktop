@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Web.WebView2.Core;
 using Webignite.Core.Web;
@@ -26,6 +27,78 @@ public sealed class WebView2Core : IDisposable
         controller.CoreWebView2.NavigationStarting += OnStarting;
         controller.CoreWebView2.NavigationCompleted += OnCompleted;
         controller.CoreWebView2.NewWindowRequested += OnNewWindow;
+        controller.CoreWebView2.DocumentTitleChanged += OnTitleChanged;
+        controller.AcceleratorKeyPressed += OnKey;
+        // As in Edge: it offers to keep a password typed into a site, fills it in next time, and fills forms in.
+        // They are kept, encrypted for this Windows user, in the browser's own folder, apart from Edge's.
+        controller.CoreWebView2.Settings.IsPasswordAutosaveEnabled = true;
+        controller.CoreWebView2.Settings.IsGeneralAutofillEnabled = true;
+    }
+
+    /// <summary>The page's title changed: usually as soon as it starts coming in, well before it has all loaded.</summary>
+    public event Action<string>? Titled;
+
+    private void OnTitleChanged(object? sender, object e)
+    {
+        if (!closed && controller.CoreWebView2.DocumentTitle is { Length: > 0 } title)
+            Titled?.Invoke(title);
+    }
+
+    /// <summary>
+    /// A browser shortcut pressed while the page has the keyboard, which it keeps from the window: "Ctrl+T",
+    /// "Ctrl+W", "Ctrl+Tab", "Ctrl+Shift+Tab", "Ctrl+Shift+T", "Ctrl+D" or "Ctrl+L". Only taken from the page
+    /// when someone listens.
+    /// </summary>
+    public event Action<string>? Shortcut;
+
+    private void OnKey(object? sender, CoreWebView2AcceleratorKeyPressedEventArgs e)
+    {
+        if (closed || Shortcut is null || e.KeyEventKind != CoreWebView2KeyEventKind.KeyDown || !Down(ControlKey))
+            return;
+        var shift = Down(ShiftKey);
+        var name = e.VirtualKey switch
+        {
+            0x54 => shift ? "Ctrl+Shift+T" : "Ctrl+T",
+            0x57 when !shift => "Ctrl+W",
+            0x09 => shift ? "Ctrl+Shift+Tab" : "Ctrl+Tab",
+            0x44 when !shift => "Ctrl+D",
+            0x4C when !shift => "Ctrl+L",
+            _ => null,
+        };
+        if (name is null)
+            return;
+        e.Handled = true;
+        Shortcut(name);
+    }
+
+    private const int ControlKey = 0x11;
+    private const int ShiftKey = 0x10;
+
+    private static bool Down(int key) => (GetKeyState(key) & 0x8000) != 0;
+
+    [DllImport("user32.dll")]
+    private static extern short GetKeyState(int key);
+
+    /// <summary>A step back (-1) or forward (1) through the pages this tab has been on. False at either end.</summary>
+    public bool Step(int by)
+    {
+        if (closed)
+            return false;
+        var web = controller.CoreWebView2;
+        if (by < 0 && web.CanGoBack)
+            web.GoBack();
+        else if (by > 0 && web.CanGoForward)
+            web.GoForward();
+        else
+            return false;
+        return true;
+    }
+
+    /// <summary>Loads the page again.</summary>
+    public void Reload()
+    {
+        if (!closed)
+            controller.CoreWebView2.Reload();
     }
 
     /// <summary>The version of WebView2 on this PC, or null when there is none.</summary>

@@ -206,6 +206,8 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         browser = made;
         made.Loading += OnCaptureLoading;
         made.Opened += OnCaptureOpened;
+        made.Titled += OnCaptureTitled;
+        made.Shortcut += OnShortcut;
         CaptureView = made.View;
         CaptureNote = "Starting the browser…";
         try
@@ -248,6 +250,8 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         shownAs = (null, false, 1.0);
         open.Loading -= OnCaptureLoading;
         open.Opened -= OnCaptureOpened;
+        open.Titled -= OnCaptureTitled;
+        open.Shortcut -= OnShortcut;
         CaptureView = null;
         CaptureReady = false;
         capturePage = null;
@@ -276,6 +280,19 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         CaptureProblem = false;
         CaptureAddress = address.AbsoluteUri;
         CaptureNote = "Opening…";
+    }
+
+    /// <summary>A browser shortcut pressed inside the page, for the Browser around it to act on.</summary>
+    public event Action<string>? Shortcut;
+
+    private void OnShortcut(string keys) => Shortcut?.Invoke(keys);
+
+    // The tab and the line under the address show the page's name as soon as it has one, not once it has all loaded.
+    private void OnCaptureTitled(string title)
+    {
+        PageTitle = title;
+        if (!CaptureProblem)
+            CaptureNote = title;
     }
 
     private void OnCaptureOpened(PageOpened page)

@@ -57,6 +57,13 @@
             <TextBlock Text="{Binding Timer.Clock}" FontFeatures="+tnum" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
+        <!-- The Browser, a click away from anywhere: it opens in its own window. -->
+        <Button Classes="barbutton" Command="{Binding OpenBrowserCommand}" ToolTip.Tip="Browser: open a website in a window of its own">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:Icon Data="{StaticResource Icon.Browser}" Size="15" VerticalAlignment="Center" />
+            <TextBlock x:Name="BrowserWord" Text="Browser" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <!-- What the sidebar held besides its pages: My pages, notifications, Settings, and More with every page. -->
         <Button Classes="barbutton" ToolTip.Tip="My pages: your own pages">
           <Button.Flyout>
