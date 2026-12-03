@@ -18,7 +18,11 @@ public static class CompanyBilling
 
     /// <summary>The VAT rate its documents carry: its rate when VAT registered, else none.</summary>
     public static decimal? VatRate(Company? company) =>
-        company is { VatRegistered: true, VatRate: > 0 and <= 100 } c ? c.VatRate : null;
+        company is { VatRegistered: true } c && VatRules.IsRate(c.VatRate) ? c.VatRate : null;
+
+    /// <summary>The VAT rate on a document of its dated <paramref name="date"/>: none before its registration took effect.</summary>
+    public static decimal? VatRate(Company? company, DateOnly date) =>
+        company?.VatFrom is { } from && date < from ? null : VatRate(company);
 
     /// <summary>The Xero tax rate on its lines: its sales rate when VAT registered, else NONE.</summary>
     public static string XeroTaxType(Company? company) =>

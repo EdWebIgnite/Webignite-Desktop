@@ -1,3 +1,4 @@
+using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Finance;
 using Webignite.Core.Renewals;
@@ -48,6 +49,8 @@ public sealed partial class LocalStore
     // The same draft on both PCs (its id comes from its key): one made, or deleted, on the other PC already is left be.
     private StoredDocument? SaveAutomaticDraft(string key, Document invoice) => InOneGo(() =>
     {
+        // Retainers and renewals name the client only; their VAT number and zero-rating come from the client.
+        invoice = VatRules.ForClient(invoice, ClientDirectory.Find(ListClients(), invoice.Customer.Name));
         var id = StoredDocument.IdFor(key);
         var stored = Get(id) is null && GoneAt("document", id) is null ? Save(new StoredDocument { Id = id, Document = invoice }) : null;
         Run("INSERT INTO drafts_made (key, document_id) VALUES ($key, $id) ON CONFLICT DO NOTHING", ("$key", key), ("$id", id));

@@ -25,6 +25,9 @@ public static class ClientFacts
         Add("Address", client.Address);
         if (client.HourlyRate is { } rate)
             Add("Hourly rate", Money.Show(rate));
+        Add("VAT number", client.VatNumber);
+        if (client.ZeroRated)
+            Add("VAT", "Zero-rated, outside South Africa");
         if (client.Direct)
             Add("Works with us", "Directly, not through another studio");
         return facts;

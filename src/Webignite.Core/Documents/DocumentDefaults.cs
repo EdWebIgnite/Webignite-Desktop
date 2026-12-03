@@ -24,20 +24,29 @@ public static class DocumentDefaults
 
     /// <summary>
     /// The same for a company's document: its currency and, when it is VAT registered, VAT at its rate
-    /// (<see cref="CompanyBilling"/>). A document with no company, or one not found, is completed as above.
+    /// (<see cref="CompanyBilling"/>). A document with no company, or one not found, carries Webignite's own VAT from
+    /// the date in Settings (<see cref="VatRules"/>). A zero-rated customer gets 0%.
     /// </summary>
     public static Document Complete(Document document, DocumentSettings settings, DateOnly today, People.Company? company)
     {
         if (document.Origin != DocumentOrigin.New)
             return document;
-        if (company is not null)
-            document = CompanyBilling.Apply(document with { CompanyId = company.Id }, company);
 
         var date = document.Date ?? today;
+        if (company is not null)
+            document = CompanyBilling.Apply(document with { CompanyId = company.Id }, company);
+        // A company's document completed without the company to hand keeps the VAT it was given.
+        var rate = company is not null ? CompanyBilling.VatRate(company, date)
+            : document.CompanyId is not null ? document.VatRate
+            : VatRules.RateOn(settings.Vat, date);
+        rate = VatRules.ForCustomer(rate, document.Customer);
+        document = document with { VatRate = rate };
+
         var days = document.Kind == DocumentKind.Quote ? settings.QuoteExpiryDays : settings.InvoiceDueDays;
         var subtotal = document.Subtotal ?? Money.Cents(document.LinesTotal());
         var withSubtotal = document with { Subtotal = subtotal };
-        var tax = document.VatRate is not null ? CompanyBilling.Vat(withSubtotal) : document.TaxTotal ?? 0m;
+        // Tax on a document without VAT is kept, so the validator refuses it rather than it quietly going.
+        var tax = rate is not null ? CompanyBilling.Vat(withSubtotal) : document.TaxTotal ?? 0m;
 
         return withSubtotal with
         {
@@ -45,7 +54,7 @@ public static class DocumentDefaults
             DueOrExpiryDate = document.DueOrExpiryDate ?? date.AddDays(days),
             Currency = string.IsNullOrWhiteSpace(document.Currency) ? settings.Currency : document.Currency,
             TaxTotal = tax,
-            Total = document.VatRate is not null || document.Total is null ? Money.Cents(subtotal - withSubtotal.Discount() + tax) : document.Total,
+            Total = rate is not null || document.Total is null ? Money.Cents(subtotal - withSubtotal.Discount() + tax) : document.Total,
         };
     }
 }

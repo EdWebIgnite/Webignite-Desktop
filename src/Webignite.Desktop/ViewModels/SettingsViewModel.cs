@@ -311,6 +311,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         QuoteExpiryDays = documents.QuoteExpiryDays.ToString();
         CurrencyChoice = Currencies.Of(documents.Currency);
         LoadFields();
+        LoadVat();
         ClientId = services.Settings.Xero.ClientId ?? "";
         UpdateXeroStatus();
         LoadTemplates(services.Settings.EmailTemplates);

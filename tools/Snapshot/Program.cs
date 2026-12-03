@@ -598,6 +598,24 @@ Check("Fields of your own on quotes and invoices: Project to begin with, more ad
     services.Settings.Documents.Fields.Select(f => (f.Name, f.Print)).SequenceEqual([("Project", true), ("PO number", false)]));
 Save("settings-documents");
 settingsPage.DocumentFieldRows.Single(f => f.Name == "PO number").RemoveCommand.Execute(null);
+// VAT from a date: a wrong number is refused, a right one saved, and new documents from that day carry VAT.
+settingsPage.VatRegistered = true;
+settingsPage.VatFrom = new DateTime(2026, 11, 1);
+settingsPage.VatNumber = "5123";
+settingsPage.SaveVatCommand.Execute(null);
+Check("A VAT number that isn't SARS's shape is refused", settingsPage.VatProblem && services.Settings.Documents.Vat.From is null);
+settingsPage.VatNumber = "4123456789";
+settingsPage.SaveVatCommand.Execute(null);
+Check("VAT registration is saved with its date", !settingsPage.VatProblem && services.Settings.Documents.Vat.From == new DateOnly(2026, 11, 1)
+    && DocumentDefaults.Complete(new Document { Kind = DocumentKind.Invoice, Origin = DocumentOrigin.New, Customer = new Customer { Name = "Acme" }, Date = new DateOnly(2026, 11, 2),
+        Lines = [new Line { Description = "Hosting", Quantity = 1, UnitPrice = 100m }] }, services.Settings.Documents, new DateOnly(2026, 11, 2)).Total == 115m);
+window.Height = 2400;
+Dispatcher.UIThread.RunJobs();
+Save("settings-documents-vat");
+window.Height = 860;
+settingsPage.VatRegistered = false;
+settingsPage.SaveVatCommand.Execute(null);
+Dispatcher.UIThread.RunJobs();
 settingsPage.Open("emails");
 Save("settings-emails");
 // How quote and invoice mails look: the details for the branded layout, below the wording.
