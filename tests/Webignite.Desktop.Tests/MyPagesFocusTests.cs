@@ -1,0 +1,76 @@
+using Webignite.Core.Layout;
+using Webignite.Core.Mail;
+using Webignite.Core.Projects;
+using Webignite.Desktop.ViewModels;
+
+namespace Webignite.Desktop.Tests;
+
+/// <summary>On a page for a project, the mail and task widgets keep to that project until switched to everything.</summary>
+public sealed class MyPagesFocusTests
+{
+    private static MyPagesViewModel Pages(MainViewModel main)
+    {
+        main.Selected = main[Page.MyPages];
+        return (MyPagesViewModel)main.Current.Page;
+    }
+
+    private static MailSummary Mail(uint uid, string subject, params string[] keywords) => new()
+    {
+        AccountId = "work", Folder = "INBOX", Uid = uid, Subject = subject, Date = DateTimeOffset.Now.AddMinutes(-uid),
+        From = new MailPerson("Someone", "someone@example.com"), Keywords = keywords,
+    };
+
+    [Fact]
+    public Task The_mail_widget_on_a_project_page_shows_only_mail_filed_under_the_project() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        app.Store.SaveMailAccount(new MailAccount { Id = "work", DisplayName = "Work", Address = "me@example.com", ImapHost = "mail.example", SmtpHost = "mail.example" });
+        app.Store.SaveMailFolder(new MailFolder { AccountId = "work", Path = "INBOX", Name = "Inbox", Role = FolderRole.Inbox });
+        var vivant = app.Services.Clients.Add("Vivant");
+        var site = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Black Orange Website", ClientId = vivant.Id }).Saved!;
+        app.Store.SaveMailSummaries([
+            Mail(1, "Homepage copy", MailProjects.Keyword(site.Id)),
+            Mail(2, "Your electricity bill"),
+            Mail(3, "Logo files", MailProjects.Keyword(site.Id), "wi_fyi"),
+        ]);
+        var main = new MainViewModel(app.Services);
+        var pages = Pages(main);
+        pages.NewPage();
+        pages.SetProject(site.Id);
+        pages.AddWidget(WidgetKind.Mail);
+
+        var widget = pages.Widgets.Single();
+        var mail = (ViewModels.MailBody)widget.Body;
+        Assert.Equal(["Homepage copy", "Logo files"], mail.Lines.Select(l => l.Subject));
+        Assert.Equal("Mail, Black Orange Website, 2 unread", widget.Title);
+        Assert.True(widget.CanKeepTo);
+        Assert.Equal("Just this project", widget.KeepToText);
+
+        // Switched to everything, it is the whole inbox again, and stays so when the page is read back.
+        widget.ToggleKeepToCommand.Execute(null);
+        var all = pages.Widgets.Single();
+        Assert.Equal("Everything", all.KeepToText);
+        Assert.Equal(3, ((ViewModels.MailBody)all.Body).Lines.Count);
+        Assert.True(app.Services.Settings.MyPages.Single(p => p.ProjectId == site.Id).Widgets.Single().Everything);
+    });
+
+    [Fact]
+    public Task My_tasks_on_a_project_page_lists_only_that_projects_tasks() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var me = app.Services.Me().Id;
+        var site = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Black Orange Website" }).Saved!;
+        var other = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Something else" }).Saved!;
+        app.Services.Projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = site.Id, Title = "Homepage", AssignedTo = me });
+        app.Services.Projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = other.Id, Title = "Not this one", AssignedTo = me });
+        var main = new MainViewModel(app.Services);
+        var pages = Pages(main);
+        pages.NewPage();
+        pages.SetProject(site.Id);
+        pages.AddWidget(WidgetKind.MyTasks);
+
+        var tasks = (TasksBody)pages.Widgets.Single().Body;
+        Assert.Equal(["Homepage"], tasks.Lines.OfType<TaskLine>().Select(l => l.Task.Title));
+        Assert.Equal("My tasks, Black Orange Website", pages.Widgets.Single().Title);
+    });
+}

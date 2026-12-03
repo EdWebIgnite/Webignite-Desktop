@@ -32,9 +32,10 @@ public abstract partial class WidgetBody : ObservableObject, IDisposable
 
     public virtual void Dispose() => GC.SuppressFinalize(this);
 
-    public static WidgetBody For(Widget widget, AppServices services, MyPagesViewModel page) => widget.Kind switch
+    /// <param name="focus">The page's project or client, for the widgets that keep to it; null shows everything.</param>
+    public static WidgetBody For(Widget widget, PageFocus? focus, AppServices services, MyPagesViewModel page) => widget.Kind switch
     {
-        WidgetKind.MyTasks => new TasksBody(services, null),
+        WidgetKind.MyTasks => new TasksBody(services, null, focus),
         WidgetKind.Project => new TasksBody(services, widget.Target),
         WidgetKind.Today => new TodayBody(services),
         WidgetKind.Month => new MonthBody(services),
@@ -44,9 +45,9 @@ public abstract partial class WidgetBody : ObservableObject, IDisposable
         WidgetKind.Timer => new TimerBody(services),
         WidgetKind.Client => new ClientBody(services, widget.Target),
         WidgetKind.NeedsYou => new NeedsYouBody(services),
-        WidgetKind.Mail => new MailBody(services),
+        WidgetKind.Mail => focus is null ? new MailBody(services) : new MailBody(services, focus),
         WidgetKind.ClientMail => new MailBody(services, widget.Target),
-        WidgetKind.Files => new FilesBody(widget, services, page),
+        WidgetKind.Files => new FilesBody(widget, services, page, focus),
         _ => new SoonBody(),
     };
 }
@@ -161,11 +162,14 @@ public sealed partial class TasksBody : WidgetBody
 {
     private readonly AppServices services;
     private readonly string? projectId;
+    private readonly PageFocus? focus;
 
-    public TasksBody(AppServices services, string? projectId)
+    /// <param name="focus">On a page for a project or client, my tasks only there.</param>
+    public TasksBody(AppServices services, string? projectId, PageFocus? focus = null)
     {
         this.services = services;
         this.projectId = projectId;
+        this.focus = projectId is null ? focus : null;
         services.Projects.Changed += ProjectsChanged;
         Refresh();
     }
@@ -175,7 +179,7 @@ public sealed partial class TasksBody : WidgetBody
     [ObservableProperty] public partial string Heading { get; private set; } = "";
     [ObservableProperty] public partial string Empty { get; private set; } = "";
 
-    public override string? Title => projectId is null ? null : Heading;
+    public override string? Title => projectId is null && focus is null ? null : Heading;
 
     private void ProjectsChanged(string? id)
     {
@@ -196,15 +200,28 @@ public sealed partial class TasksBody : WidgetBody
 
     private void ShowMine(DateOnly today)
     {
-        var names = services.Projects.Projects().ToDictionary(p => p.Id, p => p.Name);
-        foreach (var (group, tasks) in ProjectRules.ByWhen(services.Projects.Mine(services.Me().Id), today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
+        var projects = services.Projects.Projects().ToDictionary(p => p.Id);
+        var mine = services.Projects.Mine(services.Me().Id);
+        if (focus is { } only)
+        {
+            mine = [.. mine.Where(t => only.Holds(t, id => projects.GetValueOrDefault(id)?.ClientId))];
+            Heading = "My tasks, " + FocusName(services, only);
+        }
+        foreach (var (group, tasks) in ProjectRules.ByWhen(mine, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
         {
             Lines.Add(new TaskHeadingLine(group));
             foreach (var task in tasks)
-                Lines.Add(new TaskLine(task, names.GetValueOrDefault(task.ProjectId) ?? "", group == "Overdue", services));
+                // On a project's page every task is that project's, so it isn't named on each line.
+                Lines.Add(new TaskLine(task, focus?.ProjectId is null ? projects.GetValueOrDefault(task.ProjectId)?.Name ?? "" : "", group == "Overdue", services));
         }
-        Empty = Lines.Count == 0 ? "Nothing given to you right now." : "";
+        Empty = Lines.Count > 0 ? "" : focus is null ? "Nothing given to you right now." : "Nothing given to you here right now.";
     }
+
+    /// <summary>The page's project by name, or its client's.</summary>
+    public static string FocusName(AppServices services, PageFocus focus) =>
+        (focus.ProjectId is { } project ? services.Projects.Get(project)?.Name : null)
+        ?? (focus.ClientId is { } client ? services.Clients.Get(client)?.Name : null)
+        ?? "this page";
 
     private void ShowProject(DateOnly today)
     {
@@ -515,10 +532,24 @@ public sealed partial class MailBody : WidgetBody
     private readonly AppServices services;
     private readonly string? clientId;
     private readonly bool forClient;
+    private readonly string? projectId;
 
     public MailBody(AppServices services)
     {
         this.services = services;
+        Refresh();
+    }
+
+    /// <summary>
+    /// The inbox widget on a page for a project or client: the mail filed under the project, or with only a
+    /// client, the mail to and from them.
+    /// </summary>
+    public MailBody(AppServices services, PageFocus focus)
+    {
+        this.services = services;
+        projectId = focus.ProjectId;
+        clientId = focus.ClientId;
+        forClient = projectId is null;
         Refresh();
     }
 
@@ -542,14 +573,16 @@ public sealed partial class MailBody : WidgetBody
     public Client? Client { get; private set; }
     public bool IsForClient => forClient;
     public bool CanWrite => Client is { Email.Length: > 0 };
-    public string OpenText => forClient ? "Open the client" : "Open Mail";
+    public string OpenText => projectId is not null ? "Open in Mail" : forClient ? "Open the client" : "Open Mail";
 
     public override string? Title => Heading;
 
     public override void Refresh()
     {
         Lines.Clear();
-        if (forClient)
+        if (projectId is not null)
+            ShowProject();
+        else if (forClient)
             ShowClient();
         else
         {
@@ -562,6 +595,23 @@ public sealed partial class MailBody : WidgetBody
         IsEmpty = Lines.Count == 0;
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(CanWrite));
+    }
+
+    // Mail filed under the project, in whichever folder it sits, newest first.
+    private void ShowProject()
+    {
+        Client = clientId is null ? null : services.Clients.Get(clientId);
+        var project = services.Projects.Get(projectId!);
+        var name = project?.Name ?? "this project";
+        var focus = new PageFocus(clientId, projectId);
+        var found = services.Store.FindMail(services.Store.ListMailAccounts().Select(a => a.Id), m => focus.Holds(m, null), Shown);
+        foreach (var mail in found.OrderByDescending(m => m.Date).Take(Shown))
+            Lines.Add(new MailLine(mail, services));
+        var unread = found.Count(m => !m.Seen);
+        Heading = unread == 0 ? $"Mail, {name}" : $"Mail, {name}, {unread} unread";
+        EmptyText = project is null
+            ? "This project is no longer in the app."
+            : "No mail filed under this project yet. In Mail, right-click a mail and pick File under a project.";
     }
 
     // Mail to or from the client's own addresses and domain, wherever it was filed, newest first.
@@ -588,7 +638,9 @@ public sealed partial class MailBody : WidgetBody
     [RelayCommand]
     private void OpenMail()
     {
-        if (!forClient)
+        if (projectId is not null)
+            services.Go.MailGroup(Webignite.Core.Mail.MailProjects.Keyword(projectId));
+        else if (!forClient)
             services.Go.To(Page.Mail);
         else if (Client is { } client)
             services.Go.Client(client);
@@ -621,7 +673,8 @@ public sealed partial class FilesBody : WidgetBody
     // then do nothing, so the timer isn't started again after it's been stopped.
     private bool disposed;
 
-    public FilesBody(Widget widget, AppServices services, MyPagesViewModel page)
+    /// <param name="focus">On a page for a project or client, a new widget starts in the project's or client's folder.</param>
+    public FilesBody(Widget widget, AppServices services, MyPagesViewModel page, PageFocus? focus = null)
     {
         widgetId = widget.Id;
         this.services = services;
@@ -632,10 +685,21 @@ public sealed partial class FilesBody : WidgetBody
             if (!disposed)
                 Refresh();
         };
-        Folder = MyPages.StartFolder(widget.Target, Directory.Exists, Webignite.Desktop.Files.FileOps.ClientRoot(services.Settings.Files),
+        Folder = MyPages.StartFolder(widget.Target, Directory.Exists, FocusFolder(services, focus) ?? Webignite.Desktop.Files.FileOps.ClientRoot(services.Settings.Files),
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         Watch();
         Refresh();
+    }
+
+    // The project's folder when it is known for sure, else its client's.
+    private static string? FocusFolder(AppServices services, PageFocus? focus)
+    {
+        if (focus is null)
+            return null;
+        if (focus.ProjectId is { } id && services.Projects.Get(id) is { } project
+            && Webignite.Desktop.Files.FolderOffers.Of(services, project) is { Fit: Webignite.Core.Files.ClientFolders.Fit.Sure, Folder: { } folder } && Directory.Exists(folder))
+            return folder;
+        return Webignite.Desktop.Files.FolderOffers.FolderOf(services, focus.ClientId is { } client ? services.Clients.Get(client) : null);
     }
 
     public ObservableCollection<FileLine> Lines { get; } = [];

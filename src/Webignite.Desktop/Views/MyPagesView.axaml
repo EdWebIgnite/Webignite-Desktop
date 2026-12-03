@@ -422,6 +422,9 @@
                             IsVisible="{Binding #Root.((vm:MyPagesViewModel)DataContext).IsEditing}">
                       <c:CategoryDot Colour="{Binding Dot}" Size="12" />
                     </Button>
+                    <!-- On a page for a project or client: keep to it, or show everything -->
+                    <Button DockPanel.Dock="Right" Classes="link" Padding="6,0" Command="{Binding ToggleKeepToCommand}" ToolTip.Tip="{Binding KeepToTip}"
+                            IsVisible="{Binding CanKeepTo}" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}" Content="{Binding KeepToText}" />
                     <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Grip}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,6,0"
                             VerticalAlignment="Center" IsVisible="{Binding #Root.((vm:MyPagesViewModel)DataContext).IsEditing}" />
                     <TextBlock Classes="h2" FontSize="{DynamicResource Text14}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

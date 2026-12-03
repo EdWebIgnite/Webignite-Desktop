@@ -138,7 +138,7 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
         EditName = page.Name;
         loading = false;
         foreach (var widget in page.Widgets.Where(w => !MyPages.IsGone(w.Kind)))
-            Widgets.Add(new WidgetViewModel(widget, WidgetBody.For(widget, services, this), this));
+            Widgets.Add(Made(page, widget));
         Changed();
     }
 
@@ -207,7 +207,7 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
         if (page is null)
             return;
         Save(MyPages.For(page, clientId, page.ProjectId));
-        ForChanged();
+        ShowAgain();
     }
 
     /// <summary>
@@ -220,7 +220,16 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
             return;
         var client = page.ClientId ?? (projectId is null ? null : services.Projects.Get(projectId)?.ClientId);
         Save(MyPages.For(page, client, projectId));
-        ForChanged();
+        ShowAgain();
+    }
+
+    // The page is now for another project or client: its widgets that keep to one are built again.
+    private void ShowAgain()
+    {
+        if (page is null)
+            return;
+        KeepAll();
+        Show(page);
     }
 
     private void ForChanged()
@@ -246,9 +255,30 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
             return;
         var added = MyPages.Add(page, kind, target);
         var widget = added.Widgets[^1];
-        Widgets.Add(new WidgetViewModel(widget, WidgetBody.For(widget, services, this), this));
+        Widgets.Add(Made(added, widget));
         Save(added);
         OnPropertyChanged(nameof(IsEmptyPage));
+    }
+
+    // A widget on screen, keeping to the page's project or client where it does.
+    private WidgetViewModel Made(MyPage on, Widget widget) =>
+        new(widget, WidgetBody.For(widget, MyPages.FocusOf(on, widget), services, this), this,
+            on.ProjectId is not null ? "this project" : on.ClientId is not null ? "this client" : null);
+
+    /// <summary>
+    /// Switches a widget between keeping to the page's project or client and showing everything, and builds it
+    /// again to show the other.
+    /// </summary>
+    public void SetEverything(WidgetViewModel shown, bool everything)
+    {
+        if (page is null || Widgets.IndexOf(shown) is var at && at < 0)
+            return;
+        shown.Body.Keep();
+        Save(MyPages.SetEverything(page, shown.Id, everything));
+        if (page.Widgets.FirstOrDefault(w => w.Id == shown.Id) is not { } widget)
+            return;
+        Widgets[at] = Made(page, widget);
+        shown.Dispose();
     }
 
     public void RemoveWidget(WidgetViewModel widget)
@@ -440,13 +470,18 @@ public sealed partial class PageCard(MyPage page, MyPagesViewModel pages)
 public sealed partial class WidgetViewModel : ObservableObject, IDisposable
 {
     private readonly MyPagesViewModel page;
+    private readonly string pageIsFor;
 
-    public WidgetViewModel(Widget widget, WidgetBody body, MyPagesViewModel page)
+    /// <param name="pageIsFor">"this project" or "this client" on a page for one, so the widget can keep to it; null otherwise.</param>
+    public WidgetViewModel(Widget widget, WidgetBody body, MyPagesViewModel page, string? pageIsFor = null)
     {
         this.page = page;
         Body = body;
         Id = widget.Id;
         Kind = widget.Kind;
+        CanKeepTo = pageIsFor is not null && MyPages.Follows(widget.Kind);
+        this.pageIsFor = pageIsFor ?? "";
+        Everything = widget.Everything;
         Place(widget);
         body.PropertyChanged += (_, e) =>
         {
@@ -460,6 +495,22 @@ public sealed partial class WidgetViewModel : ObservableObject, IDisposable
     public WidgetBody Body { get; }
 
     public string Title => Body.Title ?? MyPages.Label(Kind);
+
+    /// <summary>On a page for a project or client, a widget that can keep to it or show everything.</summary>
+    public bool CanKeepTo { get; }
+
+    /// <summary>Shows everything rather than only the page's project or client.</summary>
+    public bool Everything { get; }
+
+    /// <summary>The switch in its heading: what it shows now.</summary>
+    public string KeepToText => Everything ? "Everything" : "Just " + pageIsFor;
+
+    public string KeepToTip => Everything
+        ? $"Showing everything. Click to show just what is for {pageIsFor}."
+        : $"Showing just what is for {pageIsFor}. Click to show everything.";
+
+    [RelayCommand]
+    private void ToggleKeepTo() => page.SetEverything(this, !Everything);
 
     [ObservableProperty] public partial int Column { get; private set; }
     [ObservableProperty] public partial int Row { get; private set; }
