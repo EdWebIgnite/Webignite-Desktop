@@ -293,6 +293,9 @@
     </DataTemplate>
   </UserControl.Resources>
 
+  <!-- Two folders side by side: the page's own explorer on the left, a second whole one on the right when it's open
+       (FilesViewModel.Dual.cs), with a bar between them to drag. -->
+  <Grid x:Name="DualGrid" ColumnDefinitions="*,Auto,0">
   <DockPanel Background="{DynamicResource FilesTint}">
     <!-- Tabs, as File Explorer and the Files app have them: each its own place with its own Back and Forward
          (FilesViewModel.Tabs.cs). The tab on screen joins the row under it; + opens a new one; a middle click on a
@@ -459,8 +462,10 @@
       <DockPanel c:PanelGrid.Pane="files" c:PanelGrid.DefaultWidth="640" Margin="0,0,10,0">
         <!-- The toolbar card: New, then what can be done to what is picked, then how the folder is shown. -->
         <Border DockPanel.Dock="Top" Classes="fcard" Padding="5,5" Margin="0,0,0,6">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+          <!-- One row; in a narrow pane (two folders side by side) the view buttons drop to a second row rather than
+               run over the others (ToolbarSized). -->
+          <Grid x:Name="ToolbarGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" SizeChanged="ToolbarSized">
+            <StackPanel x:Name="ToolbarRight" Grid.Column="1" Orientation="Horizontal" Spacing="2">
               <CheckBox Content="Words inside files" IsChecked="{Binding SearchInside}" IsVisible="{Binding IsSearching}" VerticalAlignment="Center" Margin="0,0,8,0"
                         ToolTip.Tip="Also look inside PDFs, Word documents and text files. Slower." />
               <Slider Width="90" Height="32" MinHeight="0" Minimum="64" Maximum="256" Value="{Binding ThumbnailSize}" IsVisible="{Binding IsThumbnails}" VerticalAlignment="Center"
@@ -524,8 +529,12 @@
               <Button Classes="fbtn" Classes.on="{Binding ShowDetails}" Command="{Binding ToggleDetailsCommand}" ToolTip.Tip="Details pane: preview, size and dates">
                 <c:Icon Data="{StaticResource Icon.PanelRight}" Size="16" />
               </Button>
+              <Button Classes="fbtn" Classes.on="{Binding IsDualPane}" Command="{Binding ToggleDualPaneCommand}" IsVisible="{Binding CanSplit}"
+                      ToolTip.Tip="Two folders side by side: drag files from one to the other">
+                <c:Icon Data="{StaticResource Icon.Columns}" Size="16" />
+              </Button>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="2">
+            <StackPanel x:Name="ToolbarLeft" Orientation="Horizontal" Spacing="2">
               <Button Classes="fbtn" IsVisible="{Binding !IsGathered}" ToolTip.Tip="New folder or tab">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                   <c:Icon Data="{StaticResource Icon.CirclePlus}" Size="16" VerticalAlignment="Center" />
@@ -546,7 +555,7 @@
               <Border Classes="fdivider" />
               <Button Classes="fbtn" Command="{Binding UndoCommand}" ToolTip.Tip="{Binding UndoText}"><c:Icon Data="{StaticResource Icon.Undo}" Size="16" /></Button>
             </StackPanel>
-          </DockPanel>
+          </Grid>
         </Border>
 
         <!-- What's here, and anything to say about the last thing done: under the card, on the tint. -->
@@ -913,4 +922,7 @@
       </DockPanel>
     </c:PanelGrid>
   </DockPanel>
+  <GridSplitter Grid.Column="1" Width="5" Background="{DynamicResource FilesCardLine}" ResizeDirection="Columns" IsVisible="{Binding IsDualPane}" />
+  <ContentControl x:Name="SecondHost" Grid.Column="2" />
+  </Grid>
 </UserControl>

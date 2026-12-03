@@ -23,10 +23,16 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
     private bool loaded;
     private bool disposed;
 
-    public FilesViewModel(AppServices services, string? start = null)
+    public FilesViewModel(AppServices services, string? start = null, bool secondPane = false, bool offerSecondPane = false)
     {
         this.services = services;
-        Panels = new PanelsViewModel(services.Settings, "files", [("places", "Places"), ("files", "Files")]);
+        IsSecondPane = secondPane;
+        // Only the Files page itself offers two folders side by side; a box picking a file never does.
+        CanSplit = offerSecondPane && !secondPane;
+        // The second pane keeps its own widths, and starts without the places list, which the first pane has.
+        Panels = new PanelsViewModel(services.Settings, secondPane ? "files2" : "files", [("places", "Places"), ("files", "Files")]);
+        if (secondPane && Panels["places"].IsShown && Panels.CanHide("places"))
+            Panels["places"].IsShown = false;
         var settings = services.Settings.Files;
         View = settings.View;
         Sort = settings.Sort;
@@ -45,6 +51,9 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         services.FileTags.Changed += TagsChanged;
         loaded = true;
         GoTo(start ?? DefaultStart());
+        // Two folders side by side when they were last time.
+        if (CanSplit && services.Settings.Files.DualPane)
+            OtherPane = new FilesViewModel(services, Folder, secondPane: true);
     }
 
     /// <summary>
@@ -601,6 +610,8 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
     public void Dispose()
     {
         disposed = true;
+        OtherPane?.Dispose();
+        OtherPane = null;
         StopCounting();
         StopWatchingJobs();
         services.FileTags.Changed -= TagsChanged;

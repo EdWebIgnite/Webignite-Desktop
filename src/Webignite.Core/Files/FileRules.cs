@@ -473,6 +473,9 @@ public sealed record FileSettings
     /// <summary>Whether the details pane (preview, size, dates) shows beside the list.</summary>
     public bool ShowDetails { get; init; }
 
+    /// <summary>Two folders side by side: the second pane opens again next time.</summary>
+    public bool DualPane { get; init; }
+
     /// <summary>The side list's headings folded up (Clients, Favourites, Tags, Folders, This PC), by heading.</summary>
     public IReadOnlyList<string> FoldedPlaces { get; init; } = [];
 
