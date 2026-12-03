@@ -18,7 +18,36 @@ public sealed record MailMenuItem(string Header, Func<Task>? Run = null)
     public bool IsEnabled { get; init; } = true;
     public bool IsSeparator { get; init; }
 
+    /// <summary>On the short menu that opens first; the rest wait behind More options.</summary>
+    public bool Main { get; init; }
+
+    /// <summary>In the row of big buttons along the top, icon over the words.</summary>
+    public bool Quick { get; init; }
+
     public static MailMenuItem Separator { get; } = new("-") { IsSeparator = true };
+
+    /// <summary>The header of the line on the short menu that opens the whole menu in its place.</summary>
+    public const string MoreOptions = "More options";
+
+    /// <summary>
+    /// The short menu: only the main lines, separators tidied, with More options at the end when anything was left
+    /// out. <paramref name="more"/> opens the whole menu.
+    /// </summary>
+    public static IReadOnlyList<MailMenuItem> Short(IReadOnlyList<MailMenuItem> all, Func<Task> more)
+    {
+        var kept = new List<MailMenuItem>();
+        foreach (var item in all.Where(i => i.Main || i.Quick || i.IsSeparator))
+            if (!item.IsSeparator || kept.Count > 0 && !kept[^1].IsSeparator)
+                kept.Add(item);
+        while (kept.Count > 0 && kept[^1].IsSeparator)
+            kept.RemoveAt(kept.Count - 1);
+        if (kept.Count < all.Count(i => !i.IsSeparator))
+        {
+            kept.Add(Separator);
+            kept.Add(new(MoreOptions, more) { Icon = "More" });
+        }
+        return kept;
+    }
 }
 
 /// <summary>What you can do to the selected mail: read marks, Important, categories, move, archive and delete.</summary>
@@ -230,20 +259,20 @@ public partial class MailViewModel
         var items = new List<MailMenuItem>();
         if (mail.Count == 1 && Reader is { CanWrite: true, IsNotDraft: true } reader)
         {
-            items.Add(new("Reply", () => Do(reader.ReplyCommand)) { Gesture = "R" });
-            items.Add(new("Reply all", () => Do(reader.ReplyAllCommand)) { Gesture = "Shift+R" });
-            items.Add(new("Forward", () => Do(reader.ForwardCommand)) { Gesture = "F" });
+            items.Add(new("Reply", () => Do(reader.ReplyCommand)) { Gesture = "R", Icon = "Reply", Quick = true });
+            items.Add(new("Reply all", () => Do(reader.ReplyAllCommand)) { Gesture = "Shift+R", Icon = "ReplyAll", Quick = true });
+            items.Add(new("Forward", () => Do(reader.ForwardCommand)) { Gesture = "F", Icon = "MailForward", Quick = true });
             items.Add(MailMenuItem.Separator);
         }
         var unread = mail.Any(m => !m.Seen);
-        items.Add(new(unread ? "Mark as read" : "Mark as unread", () => Mark(MailMark.Read, unread)) { Icon = "MailOpen", Gesture = "U" });
+        items.Add(new(unread ? "Mark as read" : "Mark as unread", () => Mark(MailMark.Read, unread)) { Icon = "MailOpen", Gesture = "U", Main = true });
         var important = mail.All(m => m.Flagged);
-        items.Add(new(important ? "Not important" : "Mark important", () => Mark(MailMark.Important, !important)) { Icon = "Flag", Gesture = "I" });
-        items.Add(new("Categories") { Icon = "Tag", Items = CategoryMenu() });
-        items.Add(new("File under a project") { Icon = "Projects", Items = ProjectMenu() });
-        items.Add(new("Move to") { Icon = "FolderMove", Items = MoveMenu() });
+        items.Add(new(important ? "Not important" : "Mark important", () => Mark(MailMark.Important, !important)) { Icon = "Flag", Gesture = "I", Main = true });
+        items.Add(new("Categories") { Icon = "Tag", Items = CategoryMenu(), Main = true });
+        items.Add(new("File under a project") { Icon = "Projects", Items = ProjectMenu(), Main = true });
+        items.Add(new("Move to") { Icon = "FolderMove", Items = MoveMenu(), Main = true });
         items.Add(new("Snooze") { Icon = "Snooze", Items = SnoozePart.SnoozeMenu() });
-        items.Add(new("Archive", () => Do(ArchiveCommand)) { Icon = "Archive", Gesture = "E" });
+        items.Add(new("Archive", () => Do(ArchiveCommand)) { Icon = "Archive", Gesture = "E", Main = true });
         // One row picked (a conversation counts as one): these act on the mail open from it.
         var one = Selection.SelectedItems.Count <= 1 && Reader is { } open ? open.Summary : mail.Count == 1 ? mail[0] : null;
         if (one is not null)
@@ -264,7 +293,7 @@ public partial class MailViewModel
             SelectAll?.Invoke();
             return Task.CompletedTask;
         }) { Gesture = "Ctrl+A" });
-        items.Add(new("Delete", () => Do(DeleteCommand)) { Icon = "Trash", Gesture = "Delete" });
+        items.Add(new("Delete", () => Do(DeleteCommand)) { Icon = "Trash", Gesture = "Delete", Main = true });
         return items;
     }
 

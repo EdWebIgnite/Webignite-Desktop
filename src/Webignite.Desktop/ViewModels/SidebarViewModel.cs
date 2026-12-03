@@ -258,7 +258,8 @@ public sealed partial class SidebarViewModel : ObservableObject
 
     public bool CanTakeOff(object item) => item is Module or ToolLink or SectionLink && byKey.ContainsKey(Key(item)) && Sidebar.CanTakeOff(Key(item));
 
-    public bool IsOff(object item) => item is Module or ToolLink or SectionLink && layout.IsOff(Key(item));
+    /// <summary>Taken off the menus, or hidden (the personal assistant tools while they are switched off).</summary>
+    public bool IsOff(object item) => item is Module or ToolLink or SectionLink && (layout.IsOff(Key(item)) || hides(item));
 
     public void TakeOff(object item)
     {
@@ -279,7 +280,7 @@ public sealed partial class SidebarViewModel : ObservableObject
     public bool HasTakenOff => Sidebar.HasTakenOff(layout, defaults, tools);
 
     /// <summary>Every entry that is on the menus, headings too, in the person's order, whether its group is folded or not.</summary>
-    public IReadOnlyList<object> OnMenus() => [.. Sidebar.Shown(layout, defaults).Select(key => byKey[key])];
+    public IReadOnlyList<object> OnMenus() => [.. Sidebar.Shown(layout, defaults).Select(key => byKey[key]).Where(item => !hides(item))];
 
     /// <summary>
     /// Everything on the menus as the sidebar lists it with every group open: headings, pages, tools and the links
@@ -305,7 +306,7 @@ public sealed partial class SidebarViewModel : ObservableObject
     }
 
     /// <summary>What has been taken off, in the app's own order.</summary>
-    public IReadOnlyList<object> TakenOff() => [.. Sidebar.TakenOff(layout, defaults).Select(key => byKey[key])];
+    public IReadOnlyList<object> TakenOff() => [.. Sidebar.TakenOff(layout, defaults).Select(key => byKey[key]).Where(item => !hides(item))];
 
     private void Change(SidebarLayout changed)
     {

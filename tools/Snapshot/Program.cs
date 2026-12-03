@@ -6820,6 +6820,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
     var demoKey = RandomNumberGenerator.GetBytes(32);
     var demoStore = new LocalStore(Path.Combine(demoFolder, "demo.db"), new Vault(demoKey));
     var demoServices = AppServices.ForDemo(demoStore);
+    demoServices.Settings.PaTools = true; // the demo shows the personal assistant tools: trips, family and kit
     demoServices.Settings.Appearance = new AppearanceSettings { Motion = Motion.Off, Menu = Webignite.Core.Layout.MenuKind.Dock };
     var demoToday = DateOnly.FromDateTime(DateTime.Today);
     Check("The demo loads into its empty folder", DemoLoader.LoadIfEmpty(demoServices, demoToday));

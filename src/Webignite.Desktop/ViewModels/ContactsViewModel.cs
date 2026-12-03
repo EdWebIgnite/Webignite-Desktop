@@ -340,11 +340,11 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
     public IReadOnlyList<MenuLine> RowMenu(ContactRow row)
     {
         var person = row.Person;
-        var lines = new List<MenuLine> { new("Open", () => Open(row)) { Shortcut = "Enter" } };
+        var lines = new List<MenuLine> { new("Open", () => Open(row)) { Shortcut = "Enter", Main = true } };
         if (person.Email is { } email)
-            lines.Add(new("Write a mail", () => services.Go.WriteMail([new MailPerson(person.Name, email)])));
+            lines.Add(new("Write a mail", () => services.Go.WriteMail([new MailPerson(person.Name, email)])) { Main = true });
         if (row.Client is { } client)
-            lines.Add(new($"Open {client.Name}", () => services.Go.Client(client)));
+            lines.Add(new($"Open {client.Name}", () => services.Go.Client(client)) { Main = true });
         lines.Add(new("Find a time", () => services.Go.FindTime(new FindTimeStart { Others = [new MailPerson(person.Name, person.Email ?? "")] }))
             { Tip = "Times free in the diaries of the people you work for, to offer them by mail" });
         lines.Add(MenuLine.Separator);
@@ -353,7 +353,7 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
         if (person.Phone is { } phone)
             lines.Add(new("Copy phone number", () => CopyText?.Invoke(phone).Forget("Copying a number")));
         lines.Add(MenuLine.Separator);
-        lines.Add(new("Remove", () => Remove(row)) { Tip = "Takes them out of Contacts. A note lets you put them back." });
+        lines.Add(new("Remove", () => Remove(row)) { Tip = "Takes them out of Contacts. A note lets you put them back.", Main = true });
         return lines;
     }
 

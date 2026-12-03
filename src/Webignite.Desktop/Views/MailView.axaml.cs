@@ -86,6 +86,16 @@ public partial class MailView : FullBleedView
             e.Handled = Menus.Show(sender as Control, attachment.Menu());
     }
 
+    // A click on the sender's address copies it.
+    private void CopySenderAddress(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not MailReaderViewModel { FromAddress: { Length: > 0 } address } || Mail is not { } mail)
+            return;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, address).Forget("Copying the address");
+        mail.Status = $"Copied {address}.";
+    }
+
     private void MessageMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (Mail is not { } mail || sender is not ContextMenu menu)
@@ -96,8 +106,23 @@ public partial class MailView : FullBleedView
             e.Cancel = true;
             return;
         }
-        Fill(menu.Items, items);
+        // The short menu first, as Windows does; More options opens the whole menu in its place.
+        var full = wholeMenu;
+        wholeMenu = false;
+        Fill(menu.Items, menu.Close, full ? items : MailMenuItem.Short(items, () =>
+        {
+            var target = menu.PlacementTarget ?? (menu.Parent as Control);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                wholeMenu = true;
+                menu.Open(target);
+            });
+            return Task.CompletedTask;
+        }));
     }
+
+    // Set by More options, so the menu that opens next is the whole one.
+    private bool wholeMenu;
 
     private void CategoryFlyoutOpening(object? sender, EventArgs e)
     {
@@ -118,11 +143,21 @@ public partial class MailView : FullBleedView
     }
 
     /// <summary>Turns the view model's menu lines into menu items.</summary>
-    private static void Fill(ItemCollection target, IReadOnlyList<MailMenuItem> items)
+    private static void Fill(ItemCollection target, IReadOnlyList<MailMenuItem> items) => Fill(target, null, items);
+
+    // The quick lines (Reply, Reply all, Forward) go in a row of big buttons along the top, as Windows 11 does.
+    private static void Fill(ItemCollection target, Action? close, IReadOnlyList<MailMenuItem> items)
     {
         target.Clear();
-        foreach (var item in items)
-            target.Add(Build(item));
+        var quick = items.Where(i => i.Quick && i.Run is not null).ToList();
+        if (quick.Count > 0)
+        {
+            target.Add(Menus.QuickRow([.. quick.Select(i => (i.Header, i.Icon, (Action)(() => i.Run!().Forget("Doing something to mail")), i.Gesture))], close));
+            target.Add(new Separator());
+        }
+        foreach (var item in items.Where(i => !(i.Quick && i.Run is not null)))
+            if (!item.IsSeparator || target.Count > 0 && target[^1] is not Separator)
+                target.Add(Build(item));
     }
 
     private static Control Build(MailMenuItem item)

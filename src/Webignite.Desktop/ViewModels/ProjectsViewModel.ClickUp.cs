@@ -10,7 +10,7 @@ public sealed partial class TaskDetail
     public bool InClickUp => Task.ClickUpUrl is { Length: > 0 };
 
     /// <summary>Send to ClickUp shows once ClickUp is set up (Settings, ClickUp) and the task isn't there yet.</summary>
-    public bool CanSendToClickUp => !InClickUp && Task.ClickUpId is null && services.ClickUp.Client is not null && services.Settings.ClickUp.ListId is not null;
+    public bool CanSendToClickUp => services.Settings.PaTools && !InClickUp && Task.ClickUpId is null && services.ClickUp.Client is not null && services.Settings.ClickUp.ListId is not null;
 
     [ObservableProperty] public partial string ClickUpMessage { get; private set; } = "";
 

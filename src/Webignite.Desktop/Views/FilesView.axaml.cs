@@ -355,8 +355,9 @@ public partial class FilesView : FullBleedView
         else if (!files.Selected.Contains(row))
             Restore([row]);
         files.Selected = [.. FileList.Selection.SelectedItems.OfType<FileRowViewModel>()];
-        var menu = new ContextMenu { ItemsSource = MenuItems(files) };
-        menu.Open(FileList);
+        // Short first, as Windows 11 does: Cut, Copy, Rename and Delete as big buttons along the top, the everyday
+        // lines under them, and More options for the rest.
+        Menus.OpenShort(FileList, MenuItems(files));
     }
 
     /// <summary>The right-click menu for what is picked, or for the folder when nothing is. Public for the screenshot checks.</summary>
@@ -369,54 +370,54 @@ public partial class FilesView : FullBleedView
         {
             items.Add(Item("Open", "Enter", () => files.OpenPickedCommand.Execute(null)));
             if (picked.Any(r => r.IsFolder))
-                items.Add(Item("Open in a new tab (Ctrl+double-click)", null, () => files.OpenPickedInNewTabCommand.Execute(null)));
+                items.Add(Extra(Item("Open in a new tab (Ctrl+double-click)", null, () => files.OpenPickedInNewTabCommand.Execute(null))));
             if (picked is [{ IsFolder: true } newWindow])
-                items.Add(Item("Open in a new window", null, () => files.OpenInNewWindow(newWindow)));
+                items.Add(Extra(Item("Open in a new window", null, () => files.OpenInNewWindow(newWindow))));
             if (windows && picked.Count == 1 && !picked[0].IsFolder)
                 items.Add(Item("Open with…", null, () => files.OpenWithCommand.Execute(null)));
-            items.Add(Item("Quick Look", "Space", files.ToggleQuickLook));
+            items.Add(Extra(Item("Quick Look", "Space", files.ToggleQuickLook)));
             if (files.CanMarkup)
-                items.Add(Item("Draw on it in Mark-up", null, files.MarkupPicked));
+                items.Add(Extra(Item("Draw on it in Mark-up", null, files.MarkupPicked)));
             if (picked.All(r => !r.IsFolder && (Webignite.Core.Files.FileKinds.IsPdf(r.Name) || Webignite.Core.Files.QuickActions.CanRotate(r.Name))) && picked.Any(r => Webignite.Core.Files.FileKinds.IsPdf(r.Name)))
-                items.Add(Item("PDF tools", null, () => App.Services?.Go.Pdf([.. picked.Select(r => r.Entry.Path)])));
+                items.Add(Extra(Item("PDF tools", null, () => App.Services?.Go.Pdf([.. picked.Select(r => r.Entry.Path)]))));
             if (files.IsGathered && picked.Count == 1)
                 items.Add(Item("Show in its folder", null, () => files.ShowInItsFolder(picked[0])));
             // Two files, or two folders: side by side. One folder: the copies inside it.
             if (picked.Count == 2 && picked[0].IsFolder == picked[1].IsFolder)
-                items.Add(Item("Compare the two", null, () => App.Services?.Go.Compare(picked[0].Entry.Path, picked[1].Entry.Path)));
+                items.Add(Extra(Item("Compare the two", null, () => App.Services?.Go.Compare(picked[0].Entry.Path, picked[1].Entry.Path))));
             if (picked is [{ IsFolder: true } lookIn])
-                items.Add(Item("Find duplicate files in it", null, () => App.Services?.Go.Duplicates(lookIn.Entry.Path)));
+                items.Add(Extra(Item("Find duplicate files in it", null, () => App.Services?.Go.Duplicates(lookIn.Entry.Path))));
             items.Add(TagsMenu(files));
             if (picked.Any(r => !r.IsFolder))
                 items.Add(Item(picked.Count(r => !r.IsFolder) == 1 ? "Mail it" : "Mail them", null, () => files.MailPicked().Forget("Putting the files in a mail", tell: true)));
             items.Add(LinkToClientMenu(files));
             if (QuickActionsMenu(files) is { } quick)
-                items.Add(quick);
+                items.Add(Extra(quick));
             if (picked is [{ IsFolder: false } one] && App.Services is { } services)
-                items.AddRange(Menus.Build(OneFileLines(services, one.Entry.Path)));
+                items.AddRange(Menus.Build(OneFileLines(services, one.Entry.Path)).Select(Extra));
             if (picked is [{ IsFolder: true } pin])
-                items.Add(files.IsFavourite(pin.Entry.Path)
+                items.Add(Extra(files.IsFavourite(pin.Entry.Path)
                     ? Item("Remove from Favourites", null, () => files.RemoveFavourite(pin.Entry.Path))
-                    : Item("Add to Favourites", null, () => files.AddFavourite(pin.Entry.Path)));
+                    : Item("Add to Favourites", null, () => files.AddFavourite(pin.Entry.Path))));
             items.Add(new Separator());
-            items.Add(Item("Cut", "Ctrl+X", () =>
+            items.Add(Quick("Cut", Item("Cut", "Ctrl+X", () =>
             {
                 files.CutCommand.Execute(null);
                 ShareWithWindows().Forget("Cutting the files");
-            }));
-            items.Add(Item("Copy", "Ctrl+C", () =>
+            })));
+            items.Add(Quick("Copy", Item("Copy", "Ctrl+C", () =>
             {
                 files.CopyCommand.Execute(null);
                 ShareWithWindows().Forget("Copying the files");
-            }));
+            })));
         }
         items.Add(Item("Paste", "Ctrl+V", () => PasteAsync().Forget("Pasting the files", tell: true)));
-        items.Add(Item("Copy as path", "Ctrl+Shift+C", CopyPath));
+        items.Add(Extra(Item("Copy as path", "Ctrl+Shift+C", CopyPath)));
         items.Add(new Separator());
         if (picked.Count > 0)
         {
-            items.Add(Item(picked.Count == 1 ? "Rename" : $"Rename {picked.Count} items…", "F2", files.StartBulkRename));
-            items.Add(Item("Delete", "Delete", () => files.DeleteCommand.Execute(null)));
+            items.Add(Quick("Rename", Item(picked.Count == 1 ? "Rename" : $"Rename {picked.Count} items…", "F2", files.StartBulkRename)));
+            items.Add(Quick("Trash", Item("Delete", "Delete", () => files.DeleteCommand.Execute(null))));
             items.Add(new Separator());
         }
         items.Add(Item("New folder", "Ctrl+Shift+N", () => files.NewFolderCommand.Execute(null)));
@@ -429,18 +430,18 @@ public partial class FilesView : FullBleedView
             items.Add(ViewMenu(files));
             items.Add(Item("Refresh", "F5", files.Refresh));
             if (System.IO.Directory.Exists(files.Folder))
-                items.Add(files.FolderIsFavourite
+                items.Add(Extra(files.FolderIsFavourite
                     ? Item("Remove this folder from Favourites", null, () => files.RemoveFavourite(files.Folder))
-                    : Item("Add this folder to Favourites", null, () => files.AddFavourite(files.Folder)));
+                    : Item("Add this folder to Favourites", null, () => files.AddFavourite(files.Folder))));
             if (windows)
-                items.Add(Item("Open in Terminal", null, files.OpenTerminal));
+                items.Add(Extra(Item("Open in Terminal", null, files.OpenTerminal)));
         }
         if (windows)
         {
             items.Add(new Separator());
-            items.Add(Item("Show in Explorer", null, () => files.ShowInExplorerCommand.Execute(null)));
-            items.Add(Item("Properties", "Alt+Enter", () => files.PropertiesCommand.Execute(null)));
-            items.Add(Item("More options", null, () => WindowsMenu(files)));
+            items.Add(Extra(Item("Show in Explorer", null, () => files.ShowInExplorerCommand.Execute(null))));
+            items.Add(Extra(Item("Properties", "Alt+Enter", () => files.PropertiesCommand.Execute(null))));
+            items.Add(Extra(Item("Windows' own menu", null, () => WindowsMenu(files))));
         }
         return items;
     }
@@ -466,8 +467,9 @@ public partial class FilesView : FullBleedView
                     return null;
                 }
             }, "Use as a receipt"),
-            TripLegs.FileMenu(services, path),
         };
+        if (services.Settings.PaTools)
+            lines.Add(TripLegs.FileMenu(services, path));
         if (Webignite.Core.Files.FileKinds.IsPicture(path) && services.ReadPictureText is not null)
             lines.Add(new MenuLine("Read the text", () => services.Go.ReadPictureText(path)) { Tip = "Copies the words in the picture and shows them in Text from the screen" });
         return lines;
@@ -606,6 +608,21 @@ public partial class FilesView : FullBleedView
         }
         flyout.Items.Add(new Separator());
         flyout.Items.Add(Item("Make or change tags…", null, () => App.Services?.Go.Settings("files")));
+    }
+
+    // A line that waits behind More options on the short menu.
+    private static Control Extra(Control item)
+    {
+        item.Classes.Add("extra");
+        return item;
+    }
+
+    // A line that is a big button along the top of the short menu, with its icon.
+    private static MenuItem Quick(string icon, MenuItem item)
+    {
+        item.Classes.Add("quick");
+        item.Tag = icon;
+        return item;
     }
 
     private static MenuItem Item(string header, string? keys, Action run)

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:app="using:Webignite.Desktop"
              x:Class="Webignite.Desktop.Views.ClientsView"
              x:DataType="vm:ClientsViewModel"
              x:Name="Root">
@@ -85,21 +86,21 @@
                       <Button Classes="trow" Classes.open="{Binding IsOpen}"
                               Command="{Binding #Root.((vm:ClientsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
                         <Button.ContextMenu>
-                          <ContextMenu>
+                          <ContextMenu app:Menus.Short="True">
                             <MenuItem Header="Open" InputGesture="Enter" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
-                            <MenuItem Header="Open in a new tab" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).OpenInNewTabCommand}" CommandParameter="{Binding}" />
-                            <MenuItem Header="Open in a new window" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).OpenInNewWindowCommand}" CommandParameter="{Binding}" />
+                            <MenuItem Classes="extra" Header="Open in a new tab" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).OpenInNewTabCommand}" CommandParameter="{Binding}" />
+                            <MenuItem Classes="extra" Header="Open in a new window" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).OpenInNewWindowCommand}" CommandParameter="{Binding}" />
                             <Separator />
                             <MenuItem Header="Write a mail" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).WriteToCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasEmail}" />
                             <MenuItem Header="Their mail" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).MailOfCommand}" CommandParameter="{Binding}" />
                             <MenuItem Header="New task for them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NewTaskForCommand}" CommandParameter="{Binding}" />
                             <MenuItem Header="New quote for them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NewQuoteForCommand}" CommandParameter="{Binding}" />
                             <MenuItem Header="New invoice for them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NewInvoiceForCommand}" CommandParameter="{Binding}" />
-                            <MenuItem Header="Notes about them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NotesForCommand}" CommandParameter="{Binding}" />
-                            <MenuItem Header="Their folder" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).FolderForCommand}" CommandParameter="{Binding}" />
+                            <MenuItem Classes="extra" Header="Notes about them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NotesForCommand}" CommandParameter="{Binding}" />
+                            <MenuItem Classes="extra" Header="Their folder" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).FolderForCommand}" CommandParameter="{Binding}" />
                             <Separator />
-                            <MenuItem Header="Copy email address" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).CopyEmailCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasEmail}" />
-                            <MenuItem Header="Copy phone number" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).CopyPhoneCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasPhone}" />
+                            <MenuItem Classes="extra" Header="Copy email address" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).CopyEmailCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasEmail}" />
+                            <MenuItem Classes="extra" Header="Copy phone number" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).CopyPhoneCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasPhone}" />
                           </ContextMenu>
                         </Button.ContextMenu>
                         <Panel>

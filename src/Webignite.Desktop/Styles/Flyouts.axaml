@@ -153,6 +153,28 @@
   <Style Selector="MenuItem:not(:empty) /template/ Path#PART_ChevronPath">
     <Setter Property="IsVisible" Value="True" />
   </Style>
+  <!-- The row of big buttons along the top of a menu (Reply, Reply all, Forward), icon over the words, as Windows 11
+       does: the row itself takes no hover, each button does. -->
+  <Style Selector="MenuItem.quickrow">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="MenuItem.quickrow:pointerover /template/ Border#PART_LayoutRoot, MenuItem.quickrow:selected /template/ Border#PART_LayoutRoot, MenuItem.quickrow:pressed /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.menuquick">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="MinWidth" Value="62" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.menuquick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FlyoutItemHover}" />
+  </Style>
+  <Style Selector="Button.menuquick:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FlyoutItemPressed}" />
+  </Style>
   <!-- A line that can't be clicked: greyed, words and shortcut alike. -->
   <Style Selector="MenuItem:disabled">
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />

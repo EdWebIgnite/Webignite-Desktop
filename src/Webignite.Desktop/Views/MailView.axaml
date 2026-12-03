@@ -129,7 +129,21 @@
       <Setter Property="Padding" Value="20,8" />
     </Style>
     <!-- The attachments' line is kept thin: folded, it is one line of small text. -->
-    <Style Selector="Border.underbar.attachbar">
+    <!-- The sender's address beside their name: muted words, a hand and a soft fill under the mouse, copied on a click. -->
+  <Style Selector="Button.copyaddress">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.copyaddress:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="Border.underbar.attachbar">
       <Setter Property="Padding" Value="16,3" />
     </Style>
     <Style Selector="Button.attachchip">
@@ -761,9 +775,12 @@
                     </DataTemplate>
                   </ContentControl.ContentTemplate>
                 </ContentControl>
-                <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding From}">
-                  <Run Text="{Binding FromName}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding FromAddress}" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource Text12}" />
-                </TextBlock>
+                <!-- The address copies with a click, so there's no Copy email address on the menu. -->
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding From}" Text="{Binding FromName}" FontWeight="SemiBold" />
+                  <Button Classes="copyaddress" Content="{Binding FromAddress}" IsVisible="{Binding FromAddress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Left"
+                          Click="CopySenderAddress" ToolTip.Tip="Click to copy the address" VerticalAlignment="Center" Margin="4,0,0,0" />
+                </DockPanel>
               </DockPanel>
               <DockPanel>
                 <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Flag}" Size="15" Margin="8,2,0,0" VerticalAlignment="Top"

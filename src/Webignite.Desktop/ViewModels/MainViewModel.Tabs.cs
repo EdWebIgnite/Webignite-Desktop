@@ -122,7 +122,7 @@ public partial class MainViewModel
     /// <summary>Puts the tabs back as they were. Only the one showing is built; the rest wait to be clicked.</summary>
     public void RestoreTabs(TabSettings saved)
     {
-        var known = Modules.Select(m => m.Key.ToString()).ToHashSet();
+        var known = Modules.Where(m => !Sidebar.Hides(m)).Select(m => m.Key.ToString()).ToHashSet();
         var back = TabRules.Restore(saved, known, nameof(Page.Overview));
         var hosts = new List<PageHost>();
         foreach (var name in back.Pages)
@@ -146,7 +146,7 @@ public partial class MainViewModel
     /// <summary>The popped-out pages to open again in windows of their own, each with where it was.</summary>
     public IReadOnlyList<(PageHost Host, PopOutPlacement Where)> RestorePoppedOut(TabSettings saved)
     {
-        var known = Modules.Select(m => m.Key.ToString()).ToHashSet();
+        var known = Modules.Where(m => !Sidebar.Hides(m)).Select(m => m.Key.ToString()).ToHashSet();
         var back = new List<(PageHost, PopOutPlacement)>();
         foreach (var place in TabRules.Restore(saved, known, nameof(Page.Overview)).PoppedOut)
         {

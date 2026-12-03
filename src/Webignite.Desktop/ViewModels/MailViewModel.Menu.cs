@@ -39,7 +39,6 @@ public partial class MailViewModel
                 services.Go.WriteMail([new MailPerson(from.Name, from.Address)]);
                 return Task.CompletedTask;
             }) { Icon = "Send" };
-            yield return new("Copy email address", () => CopyText?.Invoke(from.Address) ?? Task.CompletedTask);
             var client = ClientMail.For(services.Clients.List(), from.Address);
             yield return client is not null
                 ? new($"Open {client.Name}", () =>
@@ -77,20 +76,21 @@ public partial class MailViewModel
             {
                 services.NoReplyNeeded(mail);
                 return Task.CompletedTask;
-            }) { Icon = "Check" };
+            }) { Icon = "Check", Main = true };
         yield return new("Make a task of it", () =>
         {
             MakeTodo(mail);
             return Task.CompletedTask;
-        }) { Icon = "Todo" };
+        }) { Icon = "Todo", Main = true };
         var projects = Webignite.Core.Projects.ProjectRules.Listed(services.Projects.Projects(), showDone: false);
         if (projects.Count > 0)
-            yield return new("Make a task in a project") { Icon = "Projects", Items = [.. projects.Select(p => new MailMenuItem(p.Name, () =>
+            yield return new("Make a task in a project") { Icon = "Projects", Main = true, Items = [.. projects.Select(p => new MailMenuItem(p.Name, () =>
             {
                 AddToProject(mail, p);
                 return Task.CompletedTask;
             }))] };
-        yield return new("Make a trip leg from this mail") { Icon = "Plane", Items = TripMenu(mail) };
+        if (services.Settings.PaTools)
+            yield return new("Make a trip leg from this mail") { Icon = "Plane", Items = TripMenu(mail) };
         if (OpenReader(mail) is { CanOfferMeeting: true } reader)
             yield return new("Add to the diary…", () =>
             {

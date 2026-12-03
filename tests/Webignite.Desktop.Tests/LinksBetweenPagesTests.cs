@@ -72,6 +72,7 @@ public sealed class LinksBetweenPagesTests
     public Task Typing_a_page_or_a_settings_section_in_search_goes_there() => Ui.Run(() =>
     {
         using var app = new TestApp();
+        app.Services.Settings.PaTools = true; // Trips is one of the personal assistant tools
         var main = new MainViewModel(app.Services);
 
         main.Search.Show();
