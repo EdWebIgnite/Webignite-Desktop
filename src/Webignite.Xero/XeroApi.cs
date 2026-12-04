@@ -20,6 +20,9 @@ public sealed class XeroUncertainException(string message, Exception? inner = nu
 /// </summary>
 public sealed class XeroApi(XeroSession session, HttpClient http, string tenantId)
 {
+    /// <summary>The Xero organisation this reads and writes.</summary>
+    public string TenantId => tenantId;
+
     private static readonly Uri Base = new("https://api.xero.com/api.xro/2.0/");
 
     public async Task<JsonObject> GetAsync(string path, CancellationToken cancel = default)

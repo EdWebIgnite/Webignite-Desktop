@@ -14,8 +14,13 @@ public sealed partial class LocalStore
 
     public void DeleteClient(string id) => InOneGo(() =>
     {
+        var client = GetClient(id);
         Remove("clients", id);
         MarkGone("client", id);
+        // Linked to a Xero customer under another id: the id the Xero check would bring it in under is gone too, so a
+        // client deleted here isn't brought back from Xero.
+        if (client?.XeroContactId is { Length: > 0 } contact && XeroClients.IdFor(contact) is var fromXero && fromXero != id)
+            MarkGone("client", fromXero);
         return 0;
     });
 

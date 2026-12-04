@@ -25,6 +25,17 @@ public static class Receivables
     public static bool NeedsChecking(StoredDocument d) =>
         d.Status == DocumentStatus.InXero && d.Xero.Id is not null && d.Settled is null;
 
+    /// <summary>How long after its expiry a quote in Xero is still read for the client's answer.</summary>
+    public const int QuoteDaysAfterExpiry = 30;
+
+    /// <summary>
+    /// Worth reading from Xero now (<see cref="NeedsChecking"/>): a quote only until a month after it expired (or half a
+    /// year after its date, with no expiry), as one never answered would otherwise be read every half hour for ever.
+    /// </summary>
+    public static bool NeedsChecking(StoredDocument d, DateOnly today) =>
+        NeedsChecking(d) && (d.Document.Kind != DocumentKind.Quote
+            || (d.Document.DueOrExpiryDate?.AddDays(QuoteDaysAfterExpiry) ?? d.Document.Date?.AddMonths(6) ?? today) >= today);
+
     /// <summary>An invoice the customer has and hasn't settled. Drafts still waiting for approval in Xero don't count.</summary>
     public static bool IsOpenInvoice(StoredDocument d) =>
         d.Document.Kind == DocumentKind.Invoice && d.Settled is null

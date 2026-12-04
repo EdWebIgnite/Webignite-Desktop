@@ -11,8 +11,12 @@ namespace Webignite.Xero;
 /// </summary>
 public sealed class XeroCorrections(XeroApi api, Func<StoredDocument, Func<StoredDocument, StoredDocument>, StoredDocument> update)
 {
-    /// <summary>Voids an approved invoice without payments, or deletes a draft, after reading where it stands in Xero.</summary>
-    public async Task<StoredDocument> VoidAsync(StoredDocument stored, CancellationToken cancel = default)
+    /// <summary>
+    /// Voids an approved invoice without payments, or deletes a draft, after reading where it stands in Xero.
+    /// <paramref name="agreedToDelete"/> is what the person said yes to (delete the draft, or void it): when Xero has
+    /// moved on since (the draft approved in Xero, say), nothing is done and the question is asked again.
+    /// </summary>
+    public async Task<StoredDocument> VoidAsync(StoredDocument stored, bool agreedToDelete, CancellationToken cancel = default)
     {
         if (!InvoiceCorrections.CanVoid(stored))
             throw new XeroException("Only an unpaid invoice in Xero can be voided.");
@@ -23,7 +27,14 @@ public sealed class XeroCorrections(XeroApi api, Func<StoredDocument, Func<Store
         if (status == XeroStatuses.Paid || Amount(record["AmountPaid"]) > 0 || Amount(record["AmountCredited"]) > 0)
             throw new XeroException("It has a payment or credit in Xero, so Xero won't void it. Remove that in Xero first, or draft a credit note instead.");
 
-        var wanted = XeroStatuses.IsDraft(status) ? XeroStatuses.Deleted : XeroStatuses.Voided;
+        if (XeroStatuses.IsDraft(status) != agreedToDelete)
+        {
+            update(stored, s => s with { Xero = s.Xero with { Status = status } });
+            throw new XeroException(agreedToDelete
+                ? "It was approved in Xero since, so it would be voided, not deleted. Nothing was changed; look again and void it if you still want to."
+                : "It is a draft in Xero, so it would be deleted, not voided. Nothing was changed; look again and delete it if you still want to.");
+        }
+        var wanted = agreedToDelete ? XeroStatuses.Deleted : XeroStatuses.Voided;
         try
         {
             await api.PostAsync($"Invoices/{stored.Xero.Id}", new JsonObject { ["InvoiceID"] = stored.Xero.Id, ["Status"] = wanted },

@@ -68,12 +68,19 @@ public static class XeroRepeating
             Lines = r.Lines.Select(l => l with { SourceLineTotal = null }).ToList(),
             DayOfMonth = next.Day,
             Starts = new DateOnly(next.Year, next.Month, 1),
-            Ends = r.EndDate,
+            Ends = LastMonth(r.EndDate, next.Day),
             Paused = true,
             Created = now,
             FromXeroRepeating = r.Id,
         };
     }
+
+    // A retainer ends with a month; Xero ends on a day. The last month is the last one whose invoice day falls by the end
+    // date: ending on 15 June with invoices on the 20th, the last invoice is May's, as Xero would make it.
+    private static DateOnly? LastMonth(DateOnly? endDate, int day) =>
+        endDate is not { } end ? null
+        : MonthlySchedule.DateIn(day, end) <= end ? Dates.MonthStart(end)
+        : Dates.MonthStart(end).AddMonths(-1);
 
     public static string Made(Retainer retainer) =>
         $"{retainer.Title} for {retainer.ClientName} is a retainer now, paused. Stop the repeating invoice in Xero, "

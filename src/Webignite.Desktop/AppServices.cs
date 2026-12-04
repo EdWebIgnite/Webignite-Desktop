@@ -40,7 +40,7 @@ public sealed class AppServices : IDisposable
         Contacts.Changed += () => addressBook = null;
         Settings = new AppSettings(store);
         Settings.XeroClientChanged += () => xero = null;
-        Payments = new PaymentWatch(store, () => XeroApi);
+        Payments = new PaymentWatch(store, XeroApiFor);
         XeroClients = new XeroClientWatch(store, () => XeroApi);
         XeroDocuments = new XeroDocumentWatch(store, () => XeroApi);
         XeroBills = new XeroBillWatch(store, () => XeroApi);

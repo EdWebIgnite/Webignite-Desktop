@@ -86,6 +86,75 @@ public sealed class ServicesTests : IDisposable
         Assert.Null(watch.LastRun);
     }
 
+    private static XeroApi Api(HttpMessageHandler handler, string tenant)
+    {
+        var tokens = new MemoryTokenStore();
+        tokens.WriteRefreshToken("refresh");
+        var http = new HttpClient(handler);
+        return new XeroApi(new XeroSession(new XeroOptions { ClientId = "abc" }, http, tokens), http, tenant);
+    }
+
+    private StoredDocument InXero(string id, DocumentKind kind, string xeroId, string? company = null, DateOnly? expires = null) =>
+        store.Save(new StoredDocument
+        {
+            Id = id,
+            Document = Samples.Completed(Samples.NewInvoice(Samples.Priced("Work", 1, 1000m))) with
+                { Kind = kind, CompanyId = company, DueOrExpiryDate = expires ?? new DateOnly(2026, 11, 30) },
+            Status = DocumentStatus.InXero,
+            Xero = new() { Id = xeroId, Number = id.ToUpperInvariant(), Checked = Now.AddHours(-1), AmountDue = 1000m },
+        });
+
+    [Fact]
+    public async Task Each_company_is_read_from_its_own_xero_and_a_quote_xero_turns_down_doesnt_stop_the_rest()
+    {
+        InXero("inv1", DocumentKind.Invoice, "x1");
+        InXero("inv2", DocumentKind.Invoice, "x2", company: "other");
+        InXero("q1", DocumentKind.Quote, "gone");
+        InXero("q2", DocumentKind.Quote, "q2");
+        InXero("q3", DocumentKind.Quote, "old", expires: DateOnly.FromDateTime(Now.Date).AddDays(-Receivables.QuoteDaysAfterExpiry - 1));
+        var xero = new RoutedXero();
+        var watch = new PaymentWatch(store, company => Api(xero, company ?? "main"), new FixedClock(Now));
+
+        var (news, problem) = await watch.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(problem);
+        Assert.Equal(2, news.Count);
+        Assert.Equal(Settlement.Paid, store.Get("inv1")!.Settled?.As);
+        Assert.Equal(Settlement.Paid, store.Get("inv2")!.Settled?.As);
+        Assert.Equal(Settlement.Accepted, store.Get("q2")!.Settled?.As);
+        Assert.Contains(("main", "Invoices?IDs=x1"), xero.Asked);
+        Assert.Contains(("other", "Invoices?IDs=x2"), xero.Asked);
+        Assert.DoesNotContain(xero.Asked, a => a.Path.Contains("old", StringComparison.Ordinal));
+    }
+
+    // Answers by path, and notes which organisation each request was for.
+    private sealed class RoutedXero : HttpMessageHandler
+    {
+        public List<(string Tenant, string Path)> Asked { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            if (request.RequestUri!.Host == "identity.xero.com")
+                return Task.FromResult(Json("""{"access_token":"a","refresh_token":"r","expires_in":1800}"""));
+            var path = Uri.UnescapeDataString(request.RequestUri.PathAndQuery["/api.xro/2.0/".Length..]);
+            var tenant = request.Headers.GetValues("xero-tenant-id").Single();
+            lock (Asked)
+                Asked.Add((tenant, path.Split("&page=")[0].Replace("?page=1&", "?", StringComparison.Ordinal)));
+            if (path.StartsWith("Invoices", StringComparison.Ordinal))
+            {
+                var ids = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["IDs"]!.Split(',');
+                var rows = new JsonArray([.. ids.Select(id => JsonNode.Parse($$"""{"InvoiceID":"{{id}}","Status":"PAID","AmountDue":0,"AmountPaid":1000}"""))]);
+                return Task.FromResult(Json(new JsonObject { ["Invoices"] = rows }.ToJsonString()));
+            }
+            if (path == "Quotes/q2")
+                return Task.FromResult(Json("""{"Quotes":[{"QuoteID":"q2","Status":"ACCEPTED"}]}"""));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        private static HttpResponseMessage Json(string json) =>
+            new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+    }
+
     private sealed class FakeXero(string? invoiceJson) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)

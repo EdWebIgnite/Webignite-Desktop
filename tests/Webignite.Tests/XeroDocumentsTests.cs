@@ -201,6 +201,22 @@ public sealed class XeroDocumentsTests : IDisposable
     }
 
     [Fact]
+    public async Task An_invoice_brought_in_as_a_draft_and_sent_from_xero_later_counts_as_sent()
+    {
+        using var store = new LocalStore(Path.Combine(folder, "app.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        IReadOnlyList<XeroSalesDocument> rows = [Invoice("x1", "DRAFT", sent: false)];
+        var watch = new XeroDocumentWatch(store, (_, _, _) => Task.FromResult(rows));
+        await watch.RunAsync(cancel: TestContext.Current.CancellationToken);
+        Assert.Null(store.List(DocumentKind.Invoice).Single().Delivery.Emailed);
+
+        rows = [Invoice("x1")];
+        await watch.RunAsync(cancel: TestContext.Current.CancellationToken);
+        var sent = store.List(DocumentKind.Invoice).Single();
+        Assert.NotNull(sent.Delivery.Emailed);
+        Assert.NotNull(sent.Delivery.Approved);
+    }
+
+    [Fact]
     public async Task Without_xero_it_says_to_connect()
     {
         using var store = new LocalStore(Path.Combine(folder, "app.db"), new Vault(RandomNumberGenerator.GetBytes(32)));

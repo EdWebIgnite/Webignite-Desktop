@@ -35,6 +35,9 @@ public sealed record XeroClientPlan(IReadOnlyList<XeroCustomer> ToAdd, IReadOnly
 /// </summary>
 public static class XeroClients
 {
+    /// <summary>The id a client brought in from Xero gets, made from the Xero contact's, so both PCs make the same one.</summary>
+    public static string IdFor(string contactId) => "xc-" + contactId.ToLowerInvariant();
+
     public static XeroClientPlan Plan(IReadOnlyList<Client> clients, IEnumerable<XeroCustomer> contacts)
     {
         var toAdd = new List<XeroCustomer>();
