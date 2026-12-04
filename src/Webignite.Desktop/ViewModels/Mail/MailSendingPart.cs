@@ -31,7 +31,8 @@ public sealed partial class MailSendingPart(AppServices services, MailViewModel 
         secondsLeft = SendLater.UndoSeconds;
         PendingSendText = SendLater.Countdown(to, secondsLeft);
         OnPropertyChanged(nameof(HasPendingSend));
-        services.ShowNote?.Invoke($"Sending to {to}", "Click here to undo.", () => UndoSendCommand.Execute(null));
+        // The note undoes this mail only: by the time it is clicked another may be waiting in its place.
+        services.ShowNote?.Invoke($"Sending to {to}", "Click here to undo.", () => Undo(composer));
         countdown?.Stop();
         countdown = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         countdown.Tick += (_, _) => Tick();
@@ -60,15 +61,18 @@ public sealed partial class MailSendingPart(AppServices services, MailViewModel 
         pending = null;
         PendingSendText = "";
         OnPropertyChanged(nameof(HasPendingSend));
-        going = send();
-        going.Forget("Sending a mail", tell: true);
+        var sending = send();
+        going.RemoveAll(g => g.IsCompleted);
+        going.Add(sending);
+        sending.Forget("Sending a mail", tell: true);
     }
 
-    // The send under way once the undo wait is over, so the page isn't let go and the app waits for it before closing.
-    private Task? going;
+    // The sends under way once the undo wait is over, so the page isn't let go and the app waits for them all before
+    // closing: a second mail can be released while the first is still on its way.
+    private readonly List<Task> going = [];
 
     /// <summary>A mail is on its way to the server now (after its undo wait).</summary>
-    internal bool IsSending => going is { IsCompleted: false };
+    internal bool IsSending => going.Exists(g => !g.IsCompleted);
 
     /// <summary>
     /// Before the app closes: a mail still in its undo wait is sent now, and the open editor is saved to Drafts.
@@ -84,11 +88,12 @@ public sealed partial class MailSendingPart(AppServices services, MailViewModel 
             OnPropertyChanged(nameof(HasPendingSend));
             await waiting.Send(); // a refused mail comes back in the editor, which is saved below
         }
-        if (going is { IsCompleted: false } sending)
+        foreach (var sending in going.ToList())
         {
             try { await sending; }
             catch (Exception e) { Webignite.Data.AppLog.Write("Sending a mail as the app closed", e); }
         }
+        going.Clear();
         if (page.Composer is { } open && !await open.KeepAsync())
             return $"The mail you're writing couldn't be saved to Drafts. {open.Message}".TrimEnd();
         return null;
@@ -96,9 +101,12 @@ public sealed partial class MailSendingPart(AppServices services, MailViewModel 
 
     /// <summary>Takes the waiting mail back and opens it in the editor again, as it was.</summary>
     [RelayCommand]
-    private void UndoSend()
+    private void UndoSend() => Undo(null);
+
+    // Only the mail waiting now, and only if it is the one asked for (null: whichever is waiting).
+    private void Undo(ComposeViewModel? which)
     {
-        if (pending is not { } waiting)
+        if (pending is not { } waiting || (which is not null && waiting.Composer != which))
             return;
         countdown?.Stop();
         pending = null;

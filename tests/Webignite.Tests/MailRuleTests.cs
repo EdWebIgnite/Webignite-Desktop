@@ -83,6 +83,28 @@ public sealed class MailRuleTests
     }
 
     [Fact]
+    public void After_the_inbox_is_numbered_afresh_new_mail_is_seen_again()
+    {
+        // The rules were up to 4417; the server numbered the inbox from 1 again.
+        var (none, mark) = MailRules.Arrived([Mail("a@x.co.za", uid: 1), Mail("b@x.co.za", uid: 2)], 4417);
+        Assert.Empty(none);
+        Assert.Equal(2u, mark);
+        var (fresh, _) = MailRules.Arrived([Mail("a@x.co.za", uid: 1), Mail("b@x.co.za", uid: 2), Mail("c@x.co.za", uid: 3)], mark);
+        Assert.Equal([3u], fresh.Select(m => m.Uid));
+    }
+
+    [Fact]
+    public void Mail_moved_back_to_the_inbox_isnt_worked_on_by_the_rules_again()
+    {
+        var statement = Mail("statements@fnb.co.za", uid: 12) with { MessageId = "<s1@fnb>" };
+        var (first, ranOn) = MailRules.NotRunOn([statement], []);
+        Assert.Single(first);
+        // Moved back by hand: a new number, the same Message-ID.
+        var (again, _) = MailRules.NotRunOn([statement with { Uid = 40 }, Mail("b@x.co.za", uid: 41) with { MessageId = "<b1@x>" }], ranOn);
+        Assert.Equal([41u], again.Select(m => m.Uid));
+    }
+
+    [Fact]
     public void A_rule_needs_words_something_to_do_and_one_mailbox_to_move()
     {
         Assert.Equal(2, MailRules.Check(Rule(RuleMatch.Domain, " ")).Count);

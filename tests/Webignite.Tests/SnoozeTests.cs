@@ -24,6 +24,18 @@ public sealed class SnoozeTests
     }
 
     [Fact]
+    public void A_time_after_the_clocks_change_is_that_clock_time_on_the_day()
+    {
+        // London, 4 Dec (GMT): 08:00 on 1 April is 08:00 summer time, not 09:00.
+        var london = TimeZoneInfo.FindSystemTimeZoneById("Europe/London");
+        var now = new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new DateTimeOffset(2027, 4, 1, 8, 0, 0, TimeSpan.FromHours(1)), Snooze.At(new DateOnly(2027, 4, 1), 8, now, london));
+        // The Saturday before the clocks go forward: Monday morning is in summer time.
+        var saturday = new DateTimeOffset(2027, 3, 27, 10, 0, 0, TimeSpan.Zero);
+        Assert.Equal(TimeSpan.FromHours(1), Snooze.Choices(saturday, london).Single(c => c.Label.StartsWith("Next week", StringComparison.Ordinal)).When.Offset);
+    }
+
+    [Fact]
     public void Late_in_the_day_only_tomorrow_and_next_week_are_left()
     {
         var choices = Snooze.Choices(At(3, 17, 30));

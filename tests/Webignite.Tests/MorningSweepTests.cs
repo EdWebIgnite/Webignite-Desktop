@@ -129,6 +129,14 @@ public sealed class MorningSweepTests
     }
 
     [Fact]
+    public void An_out_of_office_answer_doesnt_end_the_wait()
+    {
+        var asked = Sent(1, "Snagging dates", "Could you send me two dates?", 5);
+        Assert.Single(Find([asked], [Reply(9, "Automatic reply: Snagging dates", 4, Daniel, inReplyTo: asked.MessageId)]));
+        Assert.Single(Find([asked], [Reply(9, "Out of Office: Snagging dates", 4, Daniel)]));
+    }
+
+    [Fact]
     public void A_later_chase_in_the_same_conversation_is_the_one_waited_on()
     {
         var first = Sent(1, "Snagging dates", "Could you send me two dates?", 10);

@@ -15,7 +15,7 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
     public IReadOnlyList<MailMenuItem> SnoozeMenu()
     {
         var mail = page.Targets();
-        var items = Snooze.Choices(DateTimeOffset.Now)
+        var items = Snooze.Choices(DateTimeOffset.Now, TimeZoneInfo.Local)
             .Select(c => new MailMenuItem(c.Label, () => SnoozeUntil(c.When, mail)) { IsEnabled = mail.Count > 0 })
             .ToList();
         items.Add(MailMenuItem.Separator);
@@ -48,7 +48,7 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
     {
         if (SnoozeDay is not { } day)
             return;
-        if (Snooze.At(DateOnly.FromDateTime(day), SnoozeHour, DateTimeOffset.Now) is not { } when)
+        if (Snooze.At(DateOnly.FromDateTime(day), SnoozeHour, DateTimeOffset.Now, TimeZoneInfo.Local) is not { } when)
         {
             page.SetStatus("That time has already passed. Pick a later one.", true);
             return;

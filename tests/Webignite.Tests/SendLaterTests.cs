@@ -27,6 +27,17 @@ public sealed class SendLaterTests
     }
 
     [Fact]
+    public void Another_mail_at_the_draft_s_number_is_not_the_one_set_to_go()
+    {
+        var set = Scheduled(3, At(4, 8)) with { MessageId = "abc@webignite.co.za" };
+        Assert.True(SendLater.IsSame(set, "abc@webignite.co.za"));
+        Assert.False(SendLater.IsSame(set, "other@webignite.co.za"));
+        Assert.False(SendLater.IsSame(set, null));
+        // Set before the Message-ID was kept: the number alone, as then.
+        Assert.True(SendLater.IsSame(Scheduled(3, At(4, 8)), "anything@webignite.co.za"));
+    }
+
+    [Fact]
     public void When_reads_plainly()
     {
         var now = At(3, 10);

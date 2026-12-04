@@ -24,6 +24,16 @@ public sealed class MailWritingTests
     }
 
     [Fact]
+    public void A_name_with_a_comma_written_back_into_the_box_is_still_one_person()
+    {
+        MailPerson[] people = [new("Mokoena, Thandi", "thandi@karoocoffee.co.za"), new("Pieter", "pieter@bosveld.co.za")];
+        var (again, bad) = Recipients.Parse(Recipients.Format(people));
+        Assert.Equal(people, again);
+        Assert.Empty(bad);
+        Assert.Equal("Pieter <pieter@bosveld.co.za>", people[1].ToString());
+    }
+
+    [Fact]
     public void Reply_goes_to_reply_to_and_reply_all_leaves_out_my_mailboxes()
     {
         var from = new MailPerson("Lerato", "lerato@fynbosphysio.co.za");

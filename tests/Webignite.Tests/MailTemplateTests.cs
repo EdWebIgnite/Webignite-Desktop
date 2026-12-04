@@ -50,6 +50,18 @@ public sealed class MailTemplateTests
     }
 
     [Fact]
+    public void A_client_name_with_an_ampersand_or_angle_brackets_goes_in_as_written()
+    {
+        var template = MailTemplates.From("Report", "", "", "Your {client} site", RichText.FromText("Hi {name},\n\nNews for {client}."), "t1");
+
+        var text = RichText.ToText(MailTemplates.Writing(template, "<Thandi>", "Smith & Sons", []));
+
+        Assert.StartsWith("Hi <Thandi>,", text);
+        Assert.Contains("News for Smith & Sons.", text);
+        Assert.Equal("Your Smith & Sons site", MailTemplates.Subject(template, null, "Smith & Sons"));
+    }
+
+    [Fact]
     public void A_template_needs_a_name_of_its_own_and_something_written()
     {
         var existing = new[] { new MailTemplate("t1", "Monthly report", "", "", "", "") };

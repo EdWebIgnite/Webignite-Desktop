@@ -20,7 +20,10 @@ public enum MailMark
 }
 
 /// <summary>A mail problem worded for a person, e.g. a wrong password or no internet.</summary>
-public sealed class MailException(string message, Exception? inner = null) : Exception(message, inner);
+public class MailException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>The connection broke while the mail was being handed over: it may or may not have gone. Never sent again on its own.</summary>
+public sealed class MailMayHaveGoneException(string message, Exception? inner = null) : MailException(message, inner);
 
 /// <summary>
 /// Talks to the mail servers and keeps the copy on this PC up to date. One connection per mailbox,
@@ -279,7 +282,10 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                 }
                 finally
                 {
-                    await folder.CloseAsync(true, cancel);
+                    // A server with MOVE or UIDPLUS has taken away just the mail moved. Only an old one without either
+                    // leaves it marked deleted, and closing with expunge is then the only way to take it away, though it
+                    // also takes mail another program marked deleted there.
+                    await folder.CloseAsync(!imap.Capabilities.HasFlag(ImapCapabilities.Move) && !imap.Capabilities.HasFlag(ImapCapabilities.UidPlus), cancel);
                 }
             }
             // A server that doesn't say the new numbers: the mail is found in the folder by its Message-ID.
@@ -468,7 +474,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         // Stopped or dropped once the mail was being handed over: it may have gone either way, a cancel included.
         catch (Exception e) when (handedOver && e is not SmtpCommandException)
         {
-            throw new MailException("The connection dropped while sending, so it may or may not have gone. Check with the person or look in Sent before sending again.", e);
+            throw new MailMayHaveGoneException("The connection dropped while sending, so it may or may not have gone. Check with the person or look in Sent before sending again.", e);
         }
         catch (Exception e) when (e is not OperationCanceledException and not MailException)
         {
@@ -484,15 +490,21 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         {
             notes.Add("Sent, but a copy couldn't be saved in Sent: " + e.Message);
         }
+        // The mail has gone: nothing after this may say otherwise, or the person would send it again. A problem on
+        // this PC's copy (not only the server's) is a note, not a failure.
         if (answering is not null)
         {
             try { await MarkAsync(account, [answering], MailMark.Answered, true, cancel); }
-            catch (MailException) { /* The answered mark is a nicety; the mail has gone. */ }
+            catch (Exception e) when (e is not OperationCanceledException) { AppLog.Write("Marking a mail answered after sending", e); }
         }
         if (draftUid is { } uid)
         {
             try { await DeleteDraftAsync(account, uid, cancel); }
-            catch (MailException) { notes.Add("Sent, but the draft is still in Drafts."); }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                AppLog.Write("Deleting the draft after sending", e);
+                notes.Add("Sent, but the draft is still in Drafts.");
+            }
         }
         return notes.Count == 0 ? null : string.Join(" ", notes);
     }
@@ -501,8 +513,13 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     public async Task<uint?> SaveDraftAsync(MailAccount account, MimeMessage message, uint? replacing = null, CancellationToken cancel = default)
     {
         var uid = await AppendAsync(account, FolderRole.Drafts, message, MessageFlags.Seen | MessageFlags.Draft, cancel);
+        // The new copy is safe now: if the old one can't be removed it stays behind as a spare, rather than the new
+        // uid being lost and the next save adding yet another copy.
         if (replacing is { } old && old != uid)
-            await DeleteDraftAsync(account, old, cancel);
+        {
+            try { await DeleteDraftAsync(account, old, cancel); }
+            catch (Exception e) when (e is not OperationCanceledException) { AppLog.Write("Removing the earlier copy of a draft", e); }
+        }
         if (Folder(account, FolderRole.Drafts) is { } drafts)
         {
             if (uid is { } saved)

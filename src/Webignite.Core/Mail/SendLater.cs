@@ -14,6 +14,12 @@ public sealed record ScheduledSend
     /// <summary>The draft's number in the Drafts folder.</summary>
     public required uint DraftUid { get; init; }
 
+    /// <summary>
+    /// The draft's Message-ID when it was set, so a different mail found at that number (the server numbered the
+    /// folder afresh) is never sent in its place. Empty on sends set before this was kept.
+    /// </summary>
+    public string MessageId { get; init; } = "";
+
     public required DateTimeOffset SendAt { get; init; }
     public string To { get; init; } = "";
     public string Subject { get; init; } = "";
@@ -32,7 +38,7 @@ public static class SendLater
     public const int UndoSeconds = 10;
 
     /// <summary>The quick times to send at: the same ones snooze offers.</summary>
-    public static IReadOnlyList<(string Label, DateTimeOffset When)> Choices(DateTimeOffset now) => Snooze.Choices(now);
+    public static IReadOnlyList<(string Label, DateTimeOffset When)> Choices(DateTimeOffset now, TimeZoneInfo? zone = null) => Snooze.Choices(now, zone);
 
     /// <summary>Mail whose time to go has come, oldest first.</summary>
     public static IReadOnlyList<ScheduledSend> Due(IEnumerable<ScheduledSend> scheduled, DateTimeOffset now) =>
@@ -41,6 +47,10 @@ public static class SendLater
     /// <summary>The send set for a draft, if any.</summary>
     public static ScheduledSend? For(IEnumerable<ScheduledSend> scheduled, string accountId, uint draftUid) =>
         scheduled.FirstOrDefault(s => s.AccountId == accountId && s.DraftUid == draftUid);
+
+    /// <summary>Whether the draft found at the set number is the mail that was set to go.</summary>
+    public static bool IsSame(ScheduledSend item, string? messageId) =>
+        item.MessageId.Length == 0 || string.Equals(item.MessageId, messageId, StringComparison.Ordinal);
 
     /// <summary>"today at 15:00", "tomorrow at 08:00" or "Mon 9 Nov at 08:00".</summary>
     public static string When(DateTimeOffset when, DateTimeOffset now) =>

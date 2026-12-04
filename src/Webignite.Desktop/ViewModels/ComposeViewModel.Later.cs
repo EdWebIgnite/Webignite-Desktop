@@ -26,7 +26,7 @@ public partial class ComposeViewModel
             services.Settings.Waiting = Unanswered.Nudge(services.Settings.Waiting, messageId, Unanswered.DefaultDays, DateTimeOffset.Now);
     }
 
-    public IReadOnlyList<(string Label, DateTimeOffset When)> SendLaterChoices() => SendLater.Choices(DateTimeOffset.Now);
+    public IReadOnlyList<(string Label, DateTimeOffset When)> SendLaterChoices() => SendLater.Choices(DateTimeOffset.Now, TimeZoneInfo.Local);
 
     public void StartPickSendTime()
     {
@@ -43,7 +43,7 @@ public partial class ComposeViewModel
     {
         if (SendDay is not { } day)
             return Task.CompletedTask;
-        if (Snooze.At(DateOnly.FromDateTime(day), SendHour, DateTimeOffset.Now) is not { } when)
+        if (Snooze.At(DateOnly.FromDateTime(day), SendHour, DateTimeOffset.Now, TimeZoneInfo.Local) is not { } when)
         {
             Say("That time has already passed. Pick a later one.", true);
             return Task.CompletedTask;
@@ -51,6 +51,9 @@ public partial class ComposeViewModel
         PickingSendTime = false;
         return SendAt(when);
     }
+
+    // The Message-ID of the copy last saved to Drafts, kept with a send set for later.
+    private string draftMessageId = "";
 
     /// <summary>Saves the mail as a draft and sets it to go at that time.</summary>
     public async Task SendAt(DateTimeOffset when)
@@ -65,7 +68,7 @@ public partial class ComposeViewModel
         {
             Scheduled = [.. settings.Scheduled, new ScheduledSend
             {
-                Id = ScheduledSend.NewId(), AccountId = From.Id, DraftUid = uid, SendAt = when,
+                Id = ScheduledSend.NewId(), AccountId = From.Id, DraftUid = uid, MessageId = draftMessageId, SendAt = when,
                 To = Recipients.Short(mail.To.Concat(mail.Cc).Concat(mail.Bcc).ToList()), Subject = mail.Subject,
             }],
         };

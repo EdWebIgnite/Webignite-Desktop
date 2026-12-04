@@ -66,6 +66,19 @@ public static class Unanswered
         return AutomaticNames.Any(n => local == n || local.StartsWith(n, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// An out-of-office or other automatic answer, by the words its mail program puts first ("Automatic reply:",
+    /// "Out of Office:", "Autoreply"): it isn't the person answering, so the mail is still waited on.
+    /// </summary>
+    public static bool IsAutoReply(MailSummary mail)
+    {
+        var subject = mail.Subject.TrimStart();
+        return AutoReplyWords.Any(w => subject.StartsWith(w, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static readonly string[] AutoReplyWords =
+        ["Automatic reply", "Auto reply", "Auto-reply", "Autoreply", "Auto:", "Out of office", "Out of the office", "Abwesenheitsnotiz", "Automatisch antwoord", "Réponse automatique"];
+
     /// <summary>A mailing rather than a mail to someone: many people on it, or the words a newsletter carries.</summary>
     public static bool IsMailing(MailSummary mail, string text) =>
         mail.To.Count + mail.Cc.Count > MostRecipients || NewsletterWords.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
@@ -104,7 +117,7 @@ public static class Unanswered
                 (id.Length > 0 && string.Equals(other.InReplyTo?.Trim(), id, StringComparison.Ordinal))
                 || (topic.Length > 0 && MailThreads.Topic(other.Subject) == topic);
             // An answer from anyone it went to, or a later mail of yours in the same conversation that is now the one waited on.
-            if (incoming.Any(r => r.Date > mail.Date && to.Contains(Key(r.From!.Address)) && SameConversation(r)))
+            if (incoming.Any(r => r.Date > mail.Date && to.Contains(Key(r.From!.Address)) && SameConversation(r) && !IsAutoReply(r)))
                 continue;
             if (mine.Any(m => m.Date > mail.Date && !ReferenceEquals(m, mail) && SameConversation(m) && m.To.Concat(m.Cc).Any(p => to.Contains(Key(p.Address)))))
                 continue;
