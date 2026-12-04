@@ -54,6 +54,18 @@ public sealed class OwnInvoicingStep2Tests
     }
 
     [Fact]
+    public void A_line_given_back_free_makes_a_debit_and_the_books_still_balance()
+    {
+        var invoice = Issued(Samples.Priced("Six page website", 1, 10000m), Samples.Priced("Hosting, first year free", 1, -1200m));
+        invoice = OwnInvoicing.Credit(invoice, 800m, "Discount agreed", Samples.Today, [invoice], Now)!;
+        var entries = Postings.For(invoice, Chart);
+        Assert.All(entries, e => Assert.Null(Journals.Problem(e, Chart)));
+        var made = entries.Single(e => e.Id == $"invoice-{invoice.Id}");
+        Assert.Equal((1200m, 0m), made.Lines.Where(l => l.Account == "4100").Select(l => (l.Debit, l.Credit)).Single());
+        Assert.True(BookReports.Trial(Chart, entries, Samples.Today.AddDays(30)).Balances);
+    }
+
+    [Fact]
     public void The_books_balance_and_what_clients_owe_matches_the_invoices()
     {
         var invoice = Issued(Samples.Priced("Six page website", 1, 9000m), Samples.Priced("Website hosting, a year", 1, 1000m));

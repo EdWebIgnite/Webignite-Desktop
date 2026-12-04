@@ -72,6 +72,26 @@ public static partial class BankMatching
     }
 
     /// <summary>
+    /// What each of a statement's lines is, as <see cref="Suggest"/>, oldest line first, with each entry already on the
+    /// money page standing for one line only: two equal payments a few days apart and one typed in by hand are one
+    /// already in and one new, not both already in.
+    /// </summary>
+    public static IReadOnlyList<(BankLine Line, BankMatch Match)> SuggestAll(IEnumerable<BankLine> lines, IReadOnlyList<StoredDocument> documents,
+        IReadOnlyList<SupplierBill> bills, IReadOnlyList<MoneyEntry> entries, IReadOnlyList<BankRule> rules)
+    {
+        var left = entries.ToList();
+        var matched = new List<(BankLine, BankMatch)>();
+        foreach (var line in lines.OrderBy(l => l.Date))
+        {
+            var match = Suggest(line, documents, bills, left, rules);
+            if (match.Kind == BankMatchKind.AlreadyEntered)
+                left.RemoveAll(e => e.Id == match.Id);
+            matched.Add((line, match));
+        }
+        return matched;
+    }
+
+    /// <summary>
     /// The rules with one more: next time a line with the same words comes, it gets this kind and name. A rule for
     /// the same words is replaced.
     /// </summary>

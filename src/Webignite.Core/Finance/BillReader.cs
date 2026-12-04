@@ -117,7 +117,7 @@ public static partial class BillReader
     [GeneratedRegex(@"^(?:tax\s+)?invoice\b|^statement\b|^page\b|^bill\s+to\b|^vat\b|^\d", RegexOptions.IgnoreCase)]
     private static partial Regex NotAName();
 
-    [GeneratedRegex(@"(?:invoice|document|tax\s+point|issue)?\s*date\b(?!.*due)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<!\bdue\s*)(?:invoice|document|tax\s+point|issue)?\s*date\b(?!\s*(?:due|of\s+payment))", RegexOptions.IgnoreCase)]
     private static partial Regex DateLabel();
 
     [GeneratedRegex(@"\b(?:due\s*(?:date|by|on)?|payment\s+due|pay\s+by)\b", RegexOptions.IgnoreCase)]

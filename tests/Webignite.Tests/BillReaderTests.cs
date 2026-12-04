@@ -31,6 +31,14 @@ public sealed class BillReaderTests
     }
 
     [Fact]
+    public void Both_dates_on_one_line_are_each_read_as_what_they_are()
+    {
+        var bill = BillReader.Read("xneelo (Pty) Ltd\nInvoice Date: 01/11/2026   Due Date: 08/11/2026\nAmount Due R 1 899.00", ["xneelo"]);
+        Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 8)), (bill.Date, bill.Due));
+        Assert.Equal(new DateOnly(2026, 11, 1), BillReader.Read("Acme\nDate due: 08/11/2026\nDate: 01/11/2026\nTotal 10.00", []).Date);
+    }
+
+    [Fact]
     public void A_supplier_xero_doesnt_know_takes_the_first_line_and_word_dates_are_read()
     {
         var bill = BillReader.Read("""

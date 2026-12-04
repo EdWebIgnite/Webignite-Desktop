@@ -43,7 +43,7 @@ public static class Postings
             entries.Add(new JournalEntry
             {
                 Id = $"invoice-{s.Id}", Date = date, Memo = $"Invoice {number}, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
-                Lines = [JournalLine.Dr(debtors, total, client), .. income.Select(i => JournalLine.Cr(i.Account, i.Amount, client))],
+                Lines = [JournalLine.Dr(debtors, total, client), .. income.Select(i => Earned(i.Account, i.Amount, client))],
             });
         }
         // The final invoice takes its deposits off what the client owes: the money held is now set against it.
@@ -60,7 +60,7 @@ public static class Postings
             entries.Add(new JournalEntry
             {
                 Id = $"discount-lapsed-{s.Id}", Date = lapsed, Memo = $"Discount withdrawn on {number}, paid late, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
-                Lines = [JournalLine.Dr(debtors, withdrawn, client), .. shares.Select(x => JournalLine.Cr(x.Account, x.Amount, client))],
+                Lines = [JournalLine.Dr(debtors, withdrawn, client), .. shares.Select(x => Earned(x.Account, x.Amount, client))],
             });
         }
         foreach (var (payment, at) in own.Payments.Select((p, i) => (p, i)))
@@ -79,7 +79,7 @@ public static class Postings
             {
                 Id = $"credit-{s.Id}-{credit.Number}", Date = credit.Date, Memo = $"Credit note {credit.Number} on {number}, {client}",
                 Source = JournalSource.CreditNote, SourceId = s.Id,
-                Lines = [.. shares.Select(x => JournalLine.Dr(x.Account, x.Amount, client)), JournalLine.Cr(debtors, credit.Amount, client)],
+                Lines = [.. shares.Select(x => TakenBack(x.Account, x.Amount, client)), JournalLine.Cr(debtors, credit.Amount, client)],
             });
         }
         if (own.Voided is { } voided)
@@ -89,7 +89,7 @@ public static class Postings
                 entries.Add(new JournalEntry
                 {
                     Id = $"void-{s.Id}", Date = day, Memo = $"Invoice {number} voided, {client}", Source = JournalSource.Invoice, SourceId = s.Id,
-                    Lines = [.. income.Select(i => JournalLine.Dr(i.Account, i.Amount, client)), JournalLine.Cr(debtors, total, client)],
+                    Lines = [.. income.Select(i => TakenBack(i.Account, i.Amount, client)), JournalLine.Cr(debtors, total, client)],
                 });
             // The deposits it took off go back to being held for the client, ready for the invoice that replaces it.
             if (Deposits.Taken(s) is > 0 and var returned)
@@ -120,6 +120,15 @@ public static class Postings
             .Concat(money.Where(m => m.DocumentId is null && m.BillId is null).Select(m => Journals.FromMoneyEntry(m, chart)))
             .Concat(bills.SelectMany(b => Webignite.Core.Finance.SupplierBills.Postings(b, chart)))
             .OrderBy(e => e.Date).ThenBy(e => e.Id, StringComparer.Ordinal)];
+
+    // Income earned on an account, a credit. An account can come out below nothing when a line is a give-back, such as
+    // "Hosting, first year free" at minus its price: that is a debit to the account, never a credit of less than nothing.
+    private static JournalLine Earned(string account, decimal amount, string? party) =>
+        amount >= 0 ? JournalLine.Cr(account, amount, party) : JournalLine.Dr(account, -amount, party);
+
+    // Income taken back off an account (a credit note or a void): the other way round from Earned.
+    private static JournalLine TakenBack(string account, decimal amount, string? party) =>
+        amount >= 0 ? JournalLine.Dr(account, amount, party) : JournalLine.Cr(account, -amount, party);
 
     // The invoice's income by account, after its discount, summing to its total.
     private static List<(string Account, decimal Amount)> Income(Document doc)

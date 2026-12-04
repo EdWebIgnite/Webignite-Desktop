@@ -15,7 +15,7 @@ public static class Trends
         Received(entries, Dates.MonthStart(today), today);
 
     /// <summary>
-    /// "R 2 800.00 more than by 3 Oct." or "R 500.00 less than by 3 Oct." or "The same as by 3 Oct." Last month
+    /// "R 2 800.00 more than by 3 Oct." or "R 500.00 less than by 3 Oct." or "The same as by 3 Oct.", the date as this PC writes it. Last month
     /// counts up to the same day, or its last day when it was shorter. Null when nothing came in either time.
     /// </summary>
     public static string? AgainstLastMonth(IEnumerable<MoneyEntry> entries, DateOnly today)
@@ -24,7 +24,7 @@ public static class Trends
         var lastStart = Dates.MonthStart(today).AddMonths(-1);
         var sameDay = lastStart.AddDays(Math.Min(today.Day, DateTime.DaysInMonth(lastStart.Year, lastStart.Month)) - 1);
         return Compare(Received(list, Dates.MonthStart(today), today), Received(list, lastStart, sameDay),
-            "by " + sameDay.ToString("d MMM", CultureInfo.InvariantCulture));
+            "by " + sameDay.ToString("d MMM", CultureInfo.CurrentCulture));
     }
 
     /// <summary>
