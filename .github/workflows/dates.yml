@@ -1,0 +1,34 @@
+name: Tests on other days
+
+# The tests again, as if today were each of the next seven days and the awkward ones (the ends of months and of the
+# tax year, a leap day, either side of midnight): tools/Dates/run-on-dates.sh. A test or a rule that only breaks on
+# some dates then shows up a week before it would, not on the morning it does. It runs on every pull request, on
+# main, and every night, so a date coming up is caught even when nothing is being changed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 2 * * *" # 04:17 in South Africa
+  workflow_dispatch:
+
+concurrency:
+  group: dates-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: sudo apt-get update -q && sudo apt-get install -y -q faketime
+      - run: dotnet build Webignite.slnx -c Release
+      - run: tools/Dates/run-on-dates.sh Release
