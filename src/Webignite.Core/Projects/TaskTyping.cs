@@ -38,6 +38,23 @@ public static class TaskTyping
 {
     private static readonly string[] Weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
     private static readonly string[] Months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    private static readonly string[] FullMonths = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+    // Short day names that are everyday words too ("sun cream", "sat nav").
+    private static readonly string[] ShortDaysThatAreWords = ["sun", "sat", "wed"];
+
+    // Words before a day that only say when, taken out of the title with it: "by Friday", "next Tuesday", "due on 4 Dec".
+    private static readonly string[] DayCues = ["on", "by", "before", "this", "next", "until", "till", "due"];
+
+    // One cue only ("Finish this by Friday" keeps "this"), and a "due" before it ("due on Friday").
+    private static void DropCues(List<string> kept)
+    {
+        if (kept.Count == 0 || !DayCues.Contains(kept[^1].ToLowerInvariant()))
+            return;
+        kept.RemoveAt(kept.Count - 1);
+        if (kept.Count > 0 && kept[^1].Equals("due", StringComparison.OrdinalIgnoreCase))
+            kept.RemoveAt(kept.Count - 1);
+    }
 
     public static TypedTask Read(string typed, DateOnly today, IReadOnlyList<(string Id, string Name)> people, IReadOnlyList<(string Id, string Name)> projects,
         IReadOnlyList<(string Id, string Name)>? principals = null, IReadOnlyList<(string Id, string Name)>? companies = null)
@@ -108,11 +125,10 @@ public static class TaskTyping
                 i++;
                 continue;
             }
-            if (due is null && Weekday(lower) is { } weekday)
+            if (due is null && Weekday(lower, kept.Count > 0 ? kept[^1].ToLowerInvariant() : null, last: next is null) is { } weekday)
             {
-                // "on Friday": the "on" goes too.
-                if (kept.Count > 0 && kept[^1].Equals("on", StringComparison.OrdinalIgnoreCase))
-                    kept.RemoveAt(kept.Count - 1);
+                // "on Friday", "by Friday", "next Friday": the word before goes too.
+                DropCues(kept);
                 due = NextWeekday(today, weekday);
                 continue;
             }
@@ -136,8 +152,7 @@ public static class TaskTyping
             }
             if (due is null && DayAndMonth(lower, next, today) is { } dated)
             {
-                if (kept.Count > 0 && kept[^1].Equals("on", StringComparison.OrdinalIgnoreCase))
-                    kept.RemoveAt(kept.Count - 1);
+                DropCues(kept);
                 due = dated;
                 i++;
                 continue;
@@ -201,12 +216,16 @@ public static class TaskTyping
         return starts.Count == 1 && flat.Length >= 3 ? starts[0].Id : null;
     }
 
-    private static DayOfWeek? Weekday(string word)
+    // "friday", or "fri"/"thur" for short; "sun", "sat" and "wed" only last ("Book the train wed") or after a word
+    // like "on" or "by", not in the middle of words ("Buy sun cream").
+    private static DayOfWeek? Weekday(string word, string? before, bool last)
     {
         if (word.Length < 3)
             return null;
+        if (ShortDaysThatAreWords.Contains(word) && !last && (before is null || !DayCues.Contains(before)))
+            return null;
         for (var d = 0; d < 7; d++)
-            if (Weekdays[d].StartsWith(word, StringComparison.Ordinal) && (word.Length >= 3) && (word.Length == Weekdays[d].Length || word.Length <= 4))
+            if (Weekdays[d].StartsWith(word, StringComparison.Ordinal) && (word.Length == Weekdays[d].Length || word.Length <= 4))
                 return (DayOfWeek)d;
         return null;
     }
@@ -223,7 +242,10 @@ public static class TaskTyping
     {
         if (next is null)
             return null;
-        int? Month(string s) => s.Length >= 3 && Array.FindIndex(Months, m => s.StartsWith(m, StringComparison.Ordinal)) is var m and >= 0 ? m + 1 : null;
+        // A month's short or full name ("dec", "december", "sept"), not any word that starts like one ("marketing").
+        int? Month(string s) => Array.IndexOf(Months, s) is var m and >= 0 ? m + 1
+            : Array.IndexOf(FullMonths, s) is var f and >= 0 ? f + 1
+            : s == "sept" ? 9 : null;
         int? Day(string s)
         {
             var digits = s.TrimEnd('s', 't', 'n', 'd', 'r', 'h');

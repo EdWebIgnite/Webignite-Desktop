@@ -250,7 +250,8 @@ public static partial class DueFromText
     [GeneratedRegex(@"\b(?<cue>by|before|until|till|til|for|due|this|next|no later than|not later than)\s+(?:this\s+)?(?<day>monday|mon|tuesday|tues?|wednesday|wed|thursday|thurs?|friday|fri|saturday|sat|sunday|sun)\b(?!\s+week)", RegexOptions.IgnoreCase)]
     private static partial Regex WeekdayCue();
 
-    [GeneratedRegex(Cue + @"\s+(?:the\s+)?(?<day>[0-9]{1,2})(?:st|nd|rd|th)\b(?!\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))", RegexOptions.IgnoreCase)]
+    // "by the 12th"; not "lobby 2nd" or "for the 3rd time".
+    [GeneratedRegex(@"\b" + Cue + @"\s+(?:the\s+)?(?<day>[0-9]{1,2})(?:st|nd|rd|th)\b(?!\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(?!\s+(?:time|times|floor|year|place|round|attempt|try|reminder|request|week|quarter|term|edition|draft|version|person|party)\b)", RegexOptions.IgnoreCase)]
     private static partial Regex DayOfMonthCue();
 
     [GeneratedRegex(@"\b" + DateCue + @"\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:the\s+)?" + Ordinal + @"\s+(?:of\s+)?" + MonthName + @"\b(?:,?\s+(?<year>[0-9]{4}))?", RegexOptions.IgnoreCase)]
@@ -259,7 +260,8 @@ public static partial class DueFromText
     [GeneratedRegex(@"\b" + DateCue + @"\s+(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?" + MonthName + @"\s+(?:the\s+)?" + Ordinal + @"\b(?:,?\s+(?<year>[0-9]{4}))?", RegexOptions.IgnoreCase)]
     private static partial Regex MonthDay();
 
-    [GeneratedRegex(@"\b" + DateCue + @"\s+(?<a>[0-9]{1,2})[/.](?<b>[0-9]{1,2})(?:[/.](?<year>[0-9]{4}|[0-9]{2}))?\b", RegexOptions.IgnoreCase)]
+    // "by 12/12" or "on 5.1.2027"; not an amount with a unit ("for 1.5 days", "for 2.5 hours", "by 0.5%").
+    [GeneratedRegex(@"\b" + DateCue + @"\s+(?<a>[0-9]{1,2})[/.](?<b>[0-9]{1,2})(?:[/.](?<year>[0-9]{4}|[0-9]{2}))?\b(?!\s*(?:%|percent\b|days?\b|hours?\b|hrs?\b|weeks?\b|months?\b|years?\b|minutes?\b|mins?\b|times?\b|x\b))", RegexOptions.IgnoreCase)]
     private static partial Regex Figures();
 
     [GeneratedRegex(@"\b" + DateCue + @"\s+(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})\b", RegexOptions.IgnoreCase)]
@@ -268,7 +270,8 @@ public static partial class DueFromText
     [GeneratedRegex(@"\b(?:(?:by|before|until|for)\s+)?(?:the\s+)?(?:end of (?:the\s+)?(?<next>next\s+)?month|month[- ]end|eom)\b", RegexOptions.IgnoreCase)]
     private static partial Regex EndOfMonth();
 
-    [GeneratedRegex(@"\b(?:(?:by|before|until|for)\s+)?(?:the\s+)?(?:end of (?:the\s+)?(?<next>next\s+)?(?:working\s+)?week|eow|weekend)\b", RegexOptions.IgnoreCase)]
+    // "by the end of the week", "EOW", "by the weekend"; a weekend with no cue ("a good weekend") is no deadline.
+    [GeneratedRegex(@"\b(?:(?:by|before|until|for)\s+)?(?:the\s+)?(?:end of (?:the\s+)?(?<next>next\s+)?(?:working\s+)?week|eow)\b|\b(?:by|before|until|for)\s+(?:the\s+|this\s+)?weekend\b", RegexOptions.IgnoreCase)]
     private static partial Regex EndOfWeek();
 
     [GeneratedRegex(@"\b(?:(?:by|before|for|during|sometime|some time|early|later)\s+)?next week\b", RegexOptions.IgnoreCase)]

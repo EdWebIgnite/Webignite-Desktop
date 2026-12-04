@@ -66,6 +66,13 @@ public static class DayPlan
             .ThenBy(t => t.DueTime ?? TimeOnly.MaxValue)
             .ThenBy(t => t.Order)];
 
+    /// <summary>
+    /// Whether today still has working time to plan: at least half an hour before the day ends. Counted without
+    /// going round the clock, so 23:45 isn't taken for a quarter past midnight.
+    /// </summary>
+    public static bool TimeLeftToday(TimeOnly now, TimeOnly workEnd) =>
+        now.ToTimeSpan() + TimeSpan.FromMinutes(30) < workEnd.ToTimeSpan();
+
     /// <summary>The ids of tasks that already have a block on the day.</summary>
     public static IReadOnlySet<string> Blocked(IEnumerable<CalendarEvent> events, DateOnly day) =>
         events.Where(e => e.Date == day && e.TaskId is { Length: > 0 }).Select(e => e.TaskId!).ToHashSet(StringComparer.Ordinal);

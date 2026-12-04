@@ -42,13 +42,14 @@ public sealed class ClickUpSync(AppServices services)
         {
             var read = await client.AssignedAsync(team, user, cancel);
             var project = Project();
-            var changed = ClickUp.Merge(services.Projects.AllTasks(project.Id), read, project.Id, ProjectRules.NewId);
+            var changed = ClickUp.Merge(services.Projects.LinkedToClickUp(), read, project.Id, ProjectRules.NewId);
             foreach (var task in changed)
             {
-                if (services.Projects.GetTask(task.Id) is not null)
-                    services.Projects.ChangeTask(task.Id, _ => task);
-                else
-                    services.Projects.AddTask(task);
+                var problems = services.Projects.GetTask(task.Id) is not null
+                    ? services.Projects.ChangeTask(task.Id, _ => task).Problems
+                    : services.Projects.AddTask(task).Problems;
+                if (problems.Count > 0)
+                    Webignite.Data.AppLog.Write($"A task from ClickUp wasn't taken in, \"{task.Title}\": {string.Join(" ", problems)}");
             }
             LastRead = DateTimeOffset.Now;
             Problem = null;
@@ -61,10 +62,19 @@ public sealed class ClickUpSync(AppServices services)
         return Problem;
     }
 
-    // The Planner project ClickUp's tasks are kept in, made the first time.
-    private Project Project() =>
-        services.Projects.Projects().FirstOrDefault(p => p.Name == ClickUp.ProjectName)
-        ?? services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = ClickUp.ProjectName }).Saved!;
+    // The Planner project ClickUp's tasks are kept in, made the first time. Known by its id once made, so a project
+    // renamed is still the one (by name only for one made before the id was kept).
+    private Project Project()
+    {
+        var all = services.Projects.Projects();
+        var settings = services.Settings.ClickUp;
+        var project = all.FirstOrDefault(p => p.Id == settings.ProjectId)
+            ?? all.FirstOrDefault(p => p.Name == ClickUp.ProjectName)
+            ?? services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = ClickUp.ProjectName }).Saved!;
+        if (settings.ProjectId != project.Id)
+            services.Settings.ClickUp = services.Settings.ClickUp with { ProjectId = project.Id };
+        return project;
+    }
 
     /// <summary>Makes the task in ClickUp, in the list picked in Settings, and links it. Returns a problem, or null.</summary>
     public async Task<string?> SendAsync(ProjectTask task)

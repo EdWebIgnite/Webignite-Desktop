@@ -375,6 +375,24 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void Undoing_a_task_s_delete_after_its_project_went_does_not_bring_it_back_into_the_deleted_project()
+    {
+        var project = NewProject();
+        var task = NewTask(project.Id, "Wireframes");
+        var taskGone = projects.DeleteTask(task.Id)!;
+        var projectGone = projects.Delete(project.Id)!;
+
+        projects.Restore(taskGone);
+        Assert.Null(projects.GetTask(task.Id));
+        Assert.DoesNotContain(projects.EveryTask(), t => t.Id == task.Id);
+
+        // Bringing the project back, then the task, puts both back.
+        projects.Restore(projectGone);
+        projects.Restore(taskGone);
+        Assert.NotNull(projects.GetTask(task.Id));
+    }
+
+    [Fact]
     public void Deleting_a_heading_keeps_its_tasks_under_no_heading_until_undone()
     {
         var project = NewProject();
@@ -1012,10 +1030,19 @@ public sealed class ProjectRepeatServiceTests : IDisposable
     private readonly LocalStore store;
     private readonly ProjectService projects;
 
+    // A fixed day, so a run that crosses midnight can't see two different todays.
+    private static readonly DateOnly Today = new(2026, 11, 18);
+
+    private sealed class FixedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 11, 18, 8, 0, 0, TimeSpan.Zero);
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    }
+
     public ProjectRepeatServiceTests()
     {
         store = new LocalStore(Path.Combine(folder, "webignite.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
-        projects = new ProjectService(store, () => "me");
+        projects = new ProjectService(store, () => "me", new FixedClock());
     }
 
     public void Dispose()
@@ -1029,7 +1056,7 @@ public sealed class ProjectRepeatServiceTests : IDisposable
     public void Ticking_off_a_repeating_task_keeps_the_one_task_done_until_it_comes_back()
     {
         var project = projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Hosting" }).Saved!;
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Today;
         var task = projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, Title = "Monthly maintenance", Repeat = TaskRepeat.Monthly, Due = today, Start = today.AddDays(-1) }).Saved!;
         var sub = projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, ParentId = task.Id, Title = "Update plugins", Due = today }).Saved!;
         projects.ChangeTask(sub.Id, t => t with { Done = true });
@@ -1088,7 +1115,7 @@ public sealed class ProjectRepeatServiceTests : IDisposable
     public void Unticking_one_that_is_waiting_brings_it_back_now_on_its_next_date()
     {
         var project = projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Hosting" }).Saved!;
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Today;
         var task = projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, Title = "Monthly maintenance", Repeat = TaskRepeat.Monthly, Due = today }).Saved!;
         projects.ChangeTask(task.Id, t => t with { Done = true });
 
@@ -1129,7 +1156,7 @@ public sealed class ProjectRepeatServiceTests : IDisposable
         var ticked = projects.ChangeTask(task.Id, t => t with { Done = true }).Saved!;
 
         Assert.True(ticked.Done);
-        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(7), ticked.Due);
+        Assert.Equal(Today.AddDays(7), ticked.Due);
         Assert.Equal(ticked.Due, ticked.BackOn);
         Assert.StartsWith("ticked this off; it repeats", TaskTalk.Describe(Assert.Single(projects.Activity(task.Id), a => a.Kind == ActivityKind.DoneThisTime), _ => "", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }

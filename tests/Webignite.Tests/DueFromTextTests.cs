@@ -118,4 +118,19 @@ public sealed class DueFromTextTests
         Assert.Equal(Monday, TaskTyping.Read("Pay the invoice end of the month", Monday, [], []).Due);
         Assert.Equal("Call the school", TaskTyping.Read("Call the school Friday", Monday, [], []).Title);
     }
+
+    [Theory]
+    [InlineData("Hope you had a good weekend.")]
+    [InlineData("I'm asking for the 3rd time now.")]
+    [InlineData("We're in the lobby 2nd floor.")]
+    [InlineData("Please quote for 1.5 days of work.")]
+    [InlineData("Allow for 2.5 hours on site.")]
+    public void Ordinary_words_and_amounts_are_not_deadlines(string text) => Assert.Null(Due(text));
+
+    [Theory]
+    [InlineData("Can you have it done by the weekend?", 2026, 12, 4)]
+    [InlineData("by the 3rd please", 2026, 12, 3)]
+    [InlineData("by 5.12 please", 2026, 12, 5)]
+    public void The_deadlines_beside_them_still_are(string text, int year, int month, int day) =>
+        Assert.Equal(new DateOnly(year, month, day), Due(text));
 }

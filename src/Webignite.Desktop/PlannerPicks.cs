@@ -64,7 +64,8 @@ public static class PlannerPicks
             WorkEnd = diaries.WorkEnd,
             TravelMinutes = diaries.TravelMinutes,
             Events = WorkEvents(services, day),
-            Tasks = services.Projects.EveryTask(),
+            // My day: tasks given to me or nobody, in projects still going; not the partner's, nor a finished project's.
+            Tasks = services.Projects.Mine(services.Me().Id),
         };
     }
 

@@ -40,6 +40,22 @@ public sealed partial class LocalStore
         Run("INSERT INTO task_activity (id, task_id, payload) VALUES ($id, $task, $payload) ON CONFLICT (id) DO UPDATE SET task_id = $task, payload = $payload",
             ("$id", activity.Id), ("$task", activity.TaskId), ("$payload", Seal(ActivityContext + activity.Id, activity)));
 
+    /// <summary>
+    /// A task moved to another project takes its comments and history with it, so they sync (or stop syncing) with
+    /// the project it is in now.
+    /// </summary>
+    public void MoveTaskTalk(IReadOnlyCollection<string> taskIds, string projectId) => InOneGo(() =>
+    {
+        foreach (var taskId in taskIds)
+        {
+            foreach (var comment in ListComments(taskId).Where(c => c.ProjectId != projectId))
+                SaveComment(comment with { ProjectId = projectId });
+            foreach (var line in ListActivity(taskId).Where(a => a.ProjectId != projectId))
+                ReplaceActivity(line with { ProjectId = projectId });
+        }
+        return true;
+    });
+
     public IReadOnlyList<TaskComment> ListAllComments() => ReadAll<TaskComment>(CommentContext, "SELECT id, payload FROM task_comments");
 
     public IReadOnlyList<TaskActivity> ListAllActivity() => ReadAll<TaskActivity>(ActivityContext, "SELECT id, payload FROM task_activity");

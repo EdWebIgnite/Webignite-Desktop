@@ -241,8 +241,12 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
     public IReadOnlyList<ProjectTask> EveryTask()
     {
         BringBackIfNewDay();
-        return [.. store.ListProjectTasks().Where(t => t.Deleted is null)];
+        var live = store.ListProjects().Where(p => p.Deleted is null).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. store.ListProjectTasks().Where(t => t.Deleted is null && live.Contains(t.ProjectId))];
     }
+
+    /// <summary>Every task linked to ClickUp, in any project and deleted ones too, for matching what ClickUp sends.</summary>
+    public IReadOnlyList<ProjectTask> LinkedToClickUp() => [.. store.ListProjectTasks().Where(t => t.ClickUpId is not null)];
 
     public ProjectTask? GetTask(string id) => store.GetProjectTask(id) is { Deleted: null } task ? task : null;
 
@@ -446,6 +450,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
             ? AllTasks(current.ProjectId).Where(t => t.ParentId == id).Select(t => ProjectRules.Stamped(t, t with { ProjectId = projectId, HeadingId = null }, now)).ToList()
             : [];
         store.SaveProjectWork([], [], [moved, .. subtasks]);
+        store.MoveTaskTalk([moved.Id, .. subtasks.Select(t => t.Id)], projectId);
         Record(current, moved, now);
         Changed?.Invoke(current.ProjectId);
         Changed?.Invoke(projectId);
@@ -694,10 +699,13 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
     public void Restore(ProjectWork work)
     {
         var now = Now();
+        // Only into a project that is there (or comes back with this): a task deleted, then its project, and the
+        // task's Undo clicked after, would otherwise come back inside the deleted project.
+        var live = store.ListProjects().Where(p => p.Deleted is null).Select(p => p.Id).Concat(work.Projects.Select(p => p.Id)).ToHashSet(StringComparer.Ordinal);
         store.SaveProjectWork(
             work.Projects.Select(p => Back(store.GetProject(p.Id), p, now)),
-            work.Headings.Select(h => Back(store.GetHeading(h.Id), h, now)),
-            work.Tasks.Select(t => Back(store.GetProjectTask(t.Id), t, now)));
+            work.Headings.Where(h => live.Contains(h.ProjectId)).Select(h => Back(store.GetHeading(h.Id), h, now)),
+            work.Tasks.Where(t => live.Contains(t.ProjectId)).Select(t => Back(store.GetProjectTask(t.Id), t, now)));
         foreach (var (taskId, headingId) in work.MovedOff)
             if (store.GetHeading(headingId) is { Deleted: null } heading && GetTask(taskId) is { } task
                 && !ReferenceEquals(ProjectRules.BackOnHeading(task, heading), task))

@@ -75,7 +75,7 @@ public partial class ProjectsViewModel
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         WaitingRows.Clear();
-        foreach (var task in services.Projects.EveryTask().Where(Waiting.IsWaiting).OrderByDescending(t => Waiting.DaysWaiting(t, today)).Take(MatrixShown))
+        foreach (var task in services.Projects.Mine(services.Me().Id).Where(Waiting.IsWaiting).OrderByDescending(t => Waiting.DaysWaiting(t, today)).Take(MatrixShown))
             WaitingRows.Add(new WaitingRow(task, today, this));
         OnPropertyChanged(nameof(HasWaiting));
         var found = services.Settings.SweepFound.Alerts;

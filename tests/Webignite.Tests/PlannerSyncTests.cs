@@ -298,6 +298,27 @@ public sealed class PlannerSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_task_moved_into_a_shared_project_brings_its_comments_and_history()
+    {
+        var (owner, member) = await TwoPcs();
+        var personal = Shared(owner, "My own admin", shared: false);
+        var project = Shared(owner, "Kloof Street Dental site");
+        var task = Task(owner, personal, "Draft the welcome mail");
+        owner.Projects.AddComment(task.Id, "Use the new logo.");
+        await Sync(owner);
+        await Sync(member);
+
+        clock.Now = clock.Now.AddMinutes(1);
+        owner.Projects.MoveTask(task.Id, project.Id);
+        await Sync(owner);
+        await Sync(member);
+
+        Assert.Equal("Draft the welcome mail", member.Projects.GetTask(task.Id)!.Title);
+        Assert.Equal("Use the new logo.", Assert.Single(member.Projects.Comments(task.Id)).Text);
+        Assert.NotEmpty(member.Projects.Activity(task.Id));
+    }
+
+    [Fact]
     public async Task Tasks_given_to_someone_stay_given_to_the_right_person_on_the_partners_pc()
     {
         var (owner, member) = await TwoPcs();

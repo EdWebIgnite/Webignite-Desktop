@@ -79,7 +79,7 @@ public static class TaskMenus
     /// <summary>Opens a short chase to the person waited on, by name from Contacts when there; nothing is sent until Send.</summary>
     public static void Chase(AppServices services, ProjectTask task)
     {
-        var (subject, body) = Waiting.Chase(task, services.Me().Name, DateOnly.FromDateTime(DateTime.Today), System.Globalization.CultureInfo.CurrentCulture);
+        var (subject, body) = Waiting.Chase(task, services.Me().Name, DateOnly.FromDateTime(DateTime.Today), System.Globalization.CultureInfo.InvariantCulture); // the mail is in English, whatever the PC
         if (services.Drafts.EverydayMailbox is not { } from)
         {
             services.ShowNote?.Invoke("No mailbox yet", MailDrafts.NoMailbox, null);
