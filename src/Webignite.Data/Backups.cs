@@ -216,5 +216,5 @@ public static class Backups
 
 /// <summary>A restore can't be swapped in while another program (usually Claude Desktop's connector) has the data open.</summary>
 public sealed class BackupInUseException() : IOException(
-    "The restored backup is waiting, but Claude Desktop still has Webignite's data open. " +
-    "Quit Claude Desktop fully from the tray, then start Webignite again to finish the restore. Nothing was changed.");
+    "The restored backup is waiting, but Claude Desktop still has Ignis's data open. " +
+    "Quit Claude Desktop fully from the tray, then start Ignis again to finish the restore. Nothing was changed.");

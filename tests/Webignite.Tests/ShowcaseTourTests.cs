@@ -84,6 +84,6 @@ public sealed class ShowcaseTourTests
     [Fact]
     public void The_progress_line_names_the_section_and_the_step()
     {
-        Assert.Equal($"Webignite · 1 of {Steps.Count}", TourScript.Progress(Steps, 0));
+        Assert.Equal($"Ignis · 1 of {Steps.Count}", TourScript.Progress(Steps, 0));
     }
 }

@@ -50,7 +50,7 @@ public sealed class LicenceTests : IDisposable
 
         var grace = Licences.Standing(trial, trial.ValidUntil.AddDays(3));
         Assert.Equal(LicenceState.Grace, grace.State);
-        Assert.Equal("The free trial has ended. 11 days left before Webignite locks.", grace.Text);
+        Assert.Equal("The free trial has ended. 11 days left before Ignis locks.", grace.Text);
 
         var locked = Licences.Standing(trial, trial.ValidUntil + Licences.Grace);
         Assert.Equal(LicenceState.Locked, locked.State);
@@ -59,7 +59,7 @@ public sealed class LicenceTests : IDisposable
 
         var paid = Licences.For("w", LicencePlans.Active, Now.AddYears(-1), Now.AddDays(10), Now);
         Assert.Equal(LicenceState.Active, Licences.Standing(paid, Now).State);
-        Assert.Equal("The subscription has run out. 1 day left before Webignite locks.", Licences.Standing(paid, Now.AddDays(23)).Text);
+        Assert.Equal("The subscription has run out. 1 day left before Ignis locks.", Licences.Standing(paid, Now.AddDays(23)).Text);
 
         Assert.Equal(LicenceState.Active, Licences.Standing(Licences.For("w", LicencePlans.Complimentary, Now.AddYears(-3), null, Now), Now.AddYears(5)).State);
         Assert.Equal(LicenceState.None, Licences.Standing(null, Now).State);

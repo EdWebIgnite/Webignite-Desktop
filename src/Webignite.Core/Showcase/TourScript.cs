@@ -10,10 +10,10 @@ public static class TourScript
 {
     public static IReadOnlyList<TourStep> Steps { get; } =
     [
-        TourStep.Card("Webignite", "Webignite", "A PA's desk for two businesses and a family. Everything here is invented demo data."),
-        TourStep.On("Webignite", "Overview", "Overview: diary problems, receipts to get in and decisions, across Sam, Alex and both companies.",
+        TourStep.Card("Ignis", "Ignis", "A PA's desk for two businesses and a family. Everything here is invented demo data."),
+        TourStep.On("Ignis", "Overview", "Overview: diary problems, receipts to get in and decisions, across Sam, Alex and both companies.",
             "HeadlineCards"),
-        TourStep.On("Webignite", "Overview", "Claude and ChatGPT can prepare tasks and replies, but each one waits here for you to confirm.",
+        TourStep.On("Ignis", "Overview", "Claude and ChatGPT can prepare tasks and replies, but each one waits here for you to confirm.",
             "card:Waiting for you to confirm"),
 
         TourStep.Card("Morning", "Morning", "The routine has run before you start."),

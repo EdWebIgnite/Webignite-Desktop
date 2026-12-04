@@ -39,7 +39,7 @@ public sealed partial class SiteCheckViewModel
         WatchSummary = Watched.Count == 0 ? "Add a website to a client page, or watch one from the box above."
             : down > 0 ? (down == 1 ? "1 site is down." : $"{down} sites are down.")
             : certificates > 0 ? (certificates == 1 ? "1 certificate runs out soon." : $"{certificates} certificates run out soon.")
-            : services.SiteWatch.LastRun is { } last ? $"All up. Last checked at {last:HH:mm}." : "Checked every 15 minutes while Webignite is open.";
+            : services.SiteWatch.LastRun is { } last ? $"All up. Last checked at {last:HH:mm}." : "Checked every 15 minutes while Ignis is open.";
         OnPropertyChanged(nameof(HasWatched));
         OnPropertyChanged(nameof(WatchOn));
     }

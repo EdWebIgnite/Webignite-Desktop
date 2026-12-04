@@ -17,7 +17,7 @@ namespace Webignite.Connector;
 [McpServerToolType]
 public sealed class PaTools(AssistantPa pa, LocalStore store)
 {
-    private const string Waits = " It only waits in Webignite for Eddie to Confirm or Decline; nothing happens until he does. Check waiting_for_eddie first so it isn't prepared twice.";
+    private const string Waits = " It only waits in Ignis for Eddie to Confirm or Decline; nothing happens until he does. Check waiting_for_eddie first so it isn't prepared twice.";
 
     [McpServerTool(Name = "my_day", Title = "My day", ReadOnly = true, OpenWorld = false)]
     [Description("Today: meetings with any diary problems, tasks due and overdue, who is being waited on, and what the sweep found.")]
@@ -57,18 +57,18 @@ public sealed class PaTools(AssistantPa pa, LocalStore store)
     public string Family() => Run(pa.Family);
 
     [McpServerTool(Name = "morning_sweep", Title = "Today's morning sweep", ReadOnly = true, OpenWorld = false)]
-    [Description("What today's morning sweep did in Webignite: the inbox sorted into groups, sent mail gone quiet (no answer after a few days), diary "
+    [Description("What today's morning sweep did in Ignis: the inbox sorted into groups, sent mail gone quiet (no answer after a few days), diary "
         + "problems for today and tomorrow and clashes ahead, receipts it kept from mail and ones still to check. Read it first for the morning routine.")]
     public string MorningSweep() => Run(pa.MorningSweep);
 
     [McpServerTool(Name = "friday_reconcile", Title = "This week's Friday reconcile", ReadOnly = true, OpenWorld = false)]
-    [Description("What this week's Friday reconcile found in Webignite: every card spend since the last one, receipts still missing, receipts it kept from mail "
+    [Description("What this week's Friday reconcile found in Ignis: every card spend since the last one, receipts still missing, receipts it kept from mail "
         + "and ones to check, spends that look like the other company's, categories it set and ones to choose, budgets over or near their limit, overdue "
         + "invoices and payments in. Read it first for the reconcile routine.")]
     public string FridayReconcile() => Run(pa.FridayReconcile);
 
     [McpServerTool(Name = "month_end", Title = "The last month-end", ReadOnly = true, OpenWorld = false)]
-    [Description("What Webignite's last month-end did: each company's pack for the month (its folder, card spend totals, receipts, bills and statements "
+    [Description("What Ignis's last month-end did: each company's pack for the month (its folder, card spend totals, receipts, bills and statements "
         + "copied in, receipts missing, personal spends, the accountant), the receipts still missing, spends that look like the other company's, and "
         + "categories set and to choose. Read it first for the month-end routine.")]
     public string MonthEnd() => Run(pa.MonthEnd);
@@ -98,7 +98,7 @@ public sealed class PaTools(AssistantPa pa, LocalStore store)
         Prepare(server, () => pa.DraftReply(account, folder, uid, body, why));
 
     [McpServerTool(Name = "draft_summary", Title = "Draft today's summary or the weekly agenda", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Writes today's summary (done today, tomorrow, decisions) or the agenda for Monday's call from what is in Webignite, with your own opening words first. On Confirm it opens in Mail." + Waits)]
+    [Description("Writes today's summary (done today, tomorrow, decisions) or the agenda for Monday's call from what is in Ignis, with your own opening words first. On Confirm it opens in Mail." + Waits)]
     public string DraftSummary([Description("A line or two of your own to open with, e.g. a highlight of the day.")] string? opening = null,
         [Description("True for the weekly agenda instead of today's summary.")] bool weekly = false, McpServer? server = null) =>
         Prepare(server, () => pa.DraftSummary(opening, weekly));

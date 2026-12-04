@@ -30,7 +30,7 @@ public sealed class LoopbackReceiver : IDisposable
             // could open this address, and mustn't be able to cancel the sign-in or slip in a code.
             if (query["state"] != expectedState)
             {
-                await Reply(context, query["code"] is null && query["error"] is null ? $"Waiting for {service}." : "This sign-in link doesn't match. Start again from Webignite.",
+                await Reply(context, query["code"] is null && query["error"] is null ? $"Waiting for {service}." : "This sign-in link doesn't match. Start again from Ignis.",
                     query["code"] is null && query["error"] is null ? 404 : 400);
                 continue;
             }
@@ -44,7 +44,7 @@ public sealed class LoopbackReceiver : IDisposable
                 await Reply(context, $"Waiting for {service}.", 404);
                 continue;
             }
-            await Reply(context, $"Signed in to {service}. You can close this tab and go back to Webignite.");
+            await Reply(context, $"Signed in to {service}. You can close this tab and go back to Ignis.");
             return code;
         }
     }
@@ -53,7 +53,7 @@ public sealed class LoopbackReceiver : IDisposable
 
     private static async Task Reply(HttpListenerContext context, string message, int status = 200)
     {
-        var html = $"<!doctype html><meta charset=utf-8><title>Webignite</title><body style=\"font:16px system-ui;margin:3rem\">{WebUtility.HtmlEncode(message)}</body>";
+        var html = $"<!doctype html><meta charset=utf-8><title>Ignis</title><body style=\"font:16px system-ui;margin:3rem\">{WebUtility.HtmlEncode(message)}</body>";
         var bytes = Encoding.UTF8.GetBytes(html);
         context.Response.StatusCode = status;
         context.Response.ContentType = "text/html; charset=utf-8";

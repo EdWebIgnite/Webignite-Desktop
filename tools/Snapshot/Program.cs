@@ -2775,6 +2775,39 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Open(Page.Overview);
     Dispatcher.UIThread.RunJobs();
 }
+// A double click on the ribbon's empty space folds it away; on the strip left behind, it comes back. A double click
+// on a page in the ribbon only opens the page.
+{
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+    var ribbon = window.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("ribbon"));
+    void DoubleClick(Point at)
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(at, Avalonia.Input.MouseButton.Left);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+    var items = window.GetVisualDescendants().OfType<Avalonia.Controls.ItemsControl>().First(c => c.Name == "Ribbon");
+    // Open: just past the last page in it. Folded: the middle of the strip.
+    Point Empty() => vm.DrawerPart.ShowsRibbon
+        ? items.TranslatePoint(new Point(items.Bounds.Width + 30, items.Bounds.Height / 2), window)!.Value
+        : ribbon.TranslatePoint(new Point(ribbon.Bounds.Width / 2, ribbon.Bounds.Height / 2), window)!.Value;
+    var item = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.Classes.Contains("ribbonitem"));
+    DoubleClick(item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value);
+    Check("A double click on a page in the ribbon leaves the ribbon open", vm.DrawerPart.ShowsRibbon);
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+    DoubleClick(Empty());
+    Check("A double click on the ribbon's empty space folds it away", !vm.DrawerPart.ShowsRibbon && services.Settings.Appearance.RibbonFolded);
+    Save("ribbon-folded-by-double-click");
+    DoubleClick(Empty());
+    Check("And a double click on the strip left brings it back", vm.DrawerPart.ShowsRibbon && !services.Settings.Appearance.RibbonFolded);
+    window.MouseMove(new Point(-10, -10)); // the pointer off the window again, so nothing later starts out hovered
+    Dispatcher.UIThread.RunJobs();
+}
 // The side menu, picked in Settings (Look and feel, Menu): the list down the left in place of the tabs and the dock.
 {
     var placesBefore = services.Settings.Appearance.Places;
@@ -3561,7 +3594,7 @@ Save("invoice-sum");
         && !window.GetVisualDescendants().OfType<MenuBarView>().Single().GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Text == "Menu"));
     vm.MenuPart.ToggleMenuCommand.Execute(null);
     Check("The menu lists the ribbon's tabs in their order, named as the tabs are, then Settings",
-        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"])
+        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
         && vm.MenuPart.MenuColumns.Single(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "Home")
         && vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Count(e => e.IsCurrent) == 1);
     Check("The menu says how things stand beside its pages", vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Any(e => e.HasFigure));
@@ -3652,13 +3685,13 @@ Save("invoice-sum");
         Dispatcher.UIThread.RunJobs();
         var titles = vm.MenuPart.MenuColumns.Select(c => c.Title).ToList();
         Check("Each tab is in the menu, with everything its ribbon has",
-            titles.SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"])
+            titles.SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Business").Entries.Any(e => e.PageKey == "Billing")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Mail").Entries.Any(e => e.PageKey == "Contacts")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "MyPages"));
         var plannerHead = vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Heading;
         Check("Planner's heading can go on the dock, and the columns that aren't a group can't",
-            plannerHead is { CanAdd: true, OnDock: false } && vm.MenuPart.MenuColumns.First(c => c.Title == "Webignite").Heading is null);
+            plannerHead is { CanAdd: true, OnDock: false } && vm.MenuPart.MenuColumns.First(c => c.Title == "Ignis").Heading is null);
         vm.MenuPart.AddToDockCommand.Execute(plannerHead);
         Dispatcher.UIThread.RunJobs();
         Save("menu-dock-more");

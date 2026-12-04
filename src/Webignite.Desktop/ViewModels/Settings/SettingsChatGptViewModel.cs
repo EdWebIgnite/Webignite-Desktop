@@ -109,7 +109,7 @@ public sealed partial class SettingsChatGptViewModel : ViewModelBase
     {
         services.ChatGpt.Disconnect();
         ChatGptConnected = false;
-        SayChatGpt("Stopped. ChatGPT can't reach Webignite on this PC until you connect again.", problem: false);
+        SayChatGpt("Stopped. ChatGPT can't reach Ignis on this PC until you connect again.", problem: false);
     }
 
     // Waits a little for the tunnel to reach OpenAI, then says how it stands.

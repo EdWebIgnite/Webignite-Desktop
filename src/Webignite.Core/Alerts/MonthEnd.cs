@@ -372,7 +372,7 @@ public static class MonthEnd
         if (statements.Count > 0)
             sections.Add(("Card statements", statements));
         return ($"{pack.Name}: month-end for {MonthName(month)}",
-            $"{Wording.Count(pack.Spends, "card spend")}, {Money.Show(pack.Total)}. {pack.Receipts} {(pack.Receipts == 1 ? "receipt" : "receipts")} in, {pack.Missing} missing. Made by Webignite on {made.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}.",
+            $"{Wording.Count(pack.Spends, "card spend")}, {Money.Show(pack.Total)}. {pack.Receipts} {(pack.Receipts == 1 ? "receipt" : "receipts")} in, {pack.Missing} missing. Made by Ignis on {made.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}.",
             sections);
     }
 

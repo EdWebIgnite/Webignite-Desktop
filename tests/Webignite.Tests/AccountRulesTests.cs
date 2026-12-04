@@ -31,7 +31,7 @@ public sealed class AccountRulesTests
         Assert.NotNull(Totp.Verify(secret, Totp.Code(key, Totp.StepOf(now) - 1), now));
         Assert.Null(Totp.Verify(secret, Totp.Code(key, Totp.StepOf(now) - 3), now));
         Assert.Null(Totp.Verify(secret, "12345", now));
-        Assert.StartsWith("otpauth://totp/Webignite:eddie%40webignite.co.za?secret=", Totp.Uri(secret, "eddie@webignite.co.za"), StringComparison.Ordinal);
+        Assert.StartsWith("otpauth://totp/Ignis:eddie%40webignite.co.za?secret=", Totp.Uri(secret, "eddie@webignite.co.za"), StringComparison.Ordinal);
     }
 
     [Fact]

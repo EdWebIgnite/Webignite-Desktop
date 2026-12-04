@@ -325,7 +325,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         var trash = store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Trash)
             ?? await CreateFolderAsync(account, null, "Trash", cancel);
         if (trash.Role != FolderRole.Trash)
-            throw new MailException("This mailbox has no Trash folder Webignite can use, so nothing was deleted.");
+            throw new MailException("This mailbox has no Trash folder Ignis can use, so nothing was deleted.");
         var toTrash = mail.Where(m => m.Folder != trash.Path).ToList();
         IReadOnlyList<MailMoved> trashed = toTrash.Count > 0 ? await MoveAsync(account, toTrash, trash.Path, cancel) : [];
         var forGood = mail.Except(toTrash).ToList();

@@ -14,7 +14,7 @@ public static class InvitePackage
     /// <summary>Always the newest installer for Windows.</summary>
     public const string InstallLink = Releases + "/releases/latest/download/WebigniteDesktop-win-Setup.exe";
 
-    public const string Subject = "Your Webignite setup";
+    public const string Subject = "Your Ignis setup";
 
     /// <summary>The message: install, join with the code, then the guide takes over. Signed with the inviter's name when known.</summary>
     public static string Message(string code, DateTimeOffset expires, string? from, IFormatProvider culture)
@@ -24,13 +24,13 @@ public static class InvitePackage
         return $"""
             Hi,
 
-            Here's everything to get Webignite going on your PC.
+            Here's everything to get Ignis going on your PC.
 
-            1. Download Webignite and open the file to install it:
+            1. Download Ignis and open the file to install it:
             {InstallLink}
             If Windows says it protected your PC, click More info, then Run anyway.
 
-            2. When Webignite opens, click Join with an invite code.
+            2. When Ignis opens, click Join with an invite code.
 
             3. Type this invite code:
             {code}

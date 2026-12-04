@@ -7,7 +7,7 @@
         x:Class="Webignite.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/icon.png"
-        Title="Webignite"
+        Title="Ignis"
         Width="1200" Height="780" MinWidth="680" MinHeight="560"
         WindowStartupLocation="CenterScreen">
 
@@ -157,7 +157,7 @@
                     ToolTip.Tip="{Binding Sidebar.ToggleTip}">
               <c:Icon Data="{StaticResource Icon.SidebarHide}" Size="18" />
             </Button>
-            <TextBlock Text="Webignite" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
+            <TextBlock Text="Ignis" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
           </DockPanel>
           <TextBlock Text="Quotes, invoices and more" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource NavMuted}" />
           <Button Classes="navsearch" Margin="0,12,0,0" HorizontalAlignment="Stretch" Command="{Binding Search.ShowCommand}">
@@ -366,7 +366,8 @@
            while it shows (MainWindow.Menu.cs). -->
       <!-- As Word has it: the tabs across the top (Mail, Planner, Accounts, Computer, Tools) with search, chat,
            the bell and Settings at the right end of the same row (Views/MenuBarView), and under them the ribbon: the
-           pages and tools of the tab whose page is on screen, the page marked (MainDrawerPart). Ctrl+F1 folds it. -->
+           pages and tools of the tab whose page is on screen, the page marked (MainDrawerPart). Ctrl+F1, the arrow or a
+           double click on its empty space folds it, and a double click on the strip left brings it back. -->
       <Border DockPanel.Dock="Top" Classes="areabar" IsVisible="{Binding MenuPart.HasTopTabs}">
         <!-- Never overlapping: as the window narrows, the buttons lose their words, then the tabs, then Search and
              Chat move into the ... menu (MainWindow.Menu.cs, SqueezeTop). -->
@@ -375,12 +376,12 @@
           <ContentControl x:Name="MenuBarHost" VerticalAlignment="Center" ClipToBounds="False" />
         </c:SqueezeRow>
       </Border>
-      <Border DockPanel.Dock="Top" Classes="ribbon" IsVisible="{Binding MenuPart.HasTopTabs}"
+      <Border DockPanel.Dock="Top" Classes="ribbon" IsVisible="{Binding MenuPart.HasTopTabs}" DoubleTapped="RibbonDoubleTapped"
               Classes.mail="{Binding DrawerPart.RibbonIsMail}" Classes.planner="{Binding DrawerPart.RibbonIsPlanner}" Classes.accounts="{Binding DrawerPart.RibbonIsAccounts}"
               Classes.computer="{Binding DrawerPart.RibbonIsComputer}" Classes.tools="{Binding DrawerPart.RibbonIsTools}">
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="ribbonfold" Command="{Binding DrawerPart.ToggleRibbonCommand}" VerticalAlignment="Top"
-                  ToolTip.Tip="Fold the ribbon away, or bring it back (Ctrl+F1)">
+                  ToolTip.Tip="Fold the ribbon away, or bring it back (Ctrl+F1, or double-click an empty part of it)">
             <Panel>
               <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" IsVisible="{Binding !DrawerPart.RibbonFolded}" />
               <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding DrawerPart.RibbonFolded}" />
@@ -599,7 +600,7 @@
       <Border Classes="card" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="32" BoxShadow="{DynamicResource OverlayShadow}">
         <StackPanel Spacing="14">
           <Image Source="/Assets/icon.png" Height="48" HorizontalAlignment="Left" />
-          <TextBlock Classes="h1" Text="Welcome to Webignite" />
+          <TextBlock Classes="h1" Text="Welcome to Ignis" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="A short guide takes you through joining, Xero and ChatGPT, then shows you round. Your password never leaves this PC, and what's shared is locked here first." />
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Join with an invite code" Command="{Binding WelcomePart.WelcomeJoinCommand}" />

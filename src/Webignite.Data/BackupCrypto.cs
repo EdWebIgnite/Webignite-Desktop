@@ -68,7 +68,7 @@ public static class BackupCrypto
         if (ReadFull(input, header) != HeaderSize || !header.AsSpan(0, 4).SequenceEqual(Magic))
             throw new InvalidDataException("This isn't a Webignite backup file.");
         if (header[4] != Version)
-            throw new InvalidDataException("This backup was made by a newer version of Webignite. Update the app first.");
+            throw new InvalidDataException("This backup was made by a newer version of Ignis. Update the app first.");
         var iterations = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(5));
         if (iterations is < 1 or > MaxIterations)
             throw new InvalidDataException("This backup file is damaged.");

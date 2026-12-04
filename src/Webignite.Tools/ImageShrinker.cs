@@ -24,7 +24,7 @@ public static class ImageShrinker
             before = new FileInfo(path).Length;
             using var codec = SKCodec.Create(path);
             if (codec is null)
-                return Failed("It isn't an image Webignite can read.");
+                return Failed("It isn't an image Ignis can read.");
             using var decoded = SKBitmap.Decode(codec);
             if (decoded is null)
                 return Failed("Couldn't read the picture in it.");

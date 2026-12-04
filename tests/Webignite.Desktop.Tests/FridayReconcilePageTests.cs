@@ -98,6 +98,8 @@ public sealed class FridayReconcilePageTests
         demo.Settings.Friday = demo.Settings.Friday with
         {
             ReceiptsChecked = true,
+            // Only the kept receipt: on a Friday one of the demo's mails falls in the week and would be one to check.
+            ToCheck = [],
             Kept = [new ReceiptFound { EntryId = trainline.Id, EntryDate = trainline.Date, Party = "Trainline", Amount = trainline.Amount, AccountId = "a", Folder = "INBOX", FileName = receipt.FileName }],
         };
         demo.FridayReconcile.Refresh();

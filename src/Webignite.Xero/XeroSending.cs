@@ -22,7 +22,7 @@ public sealed class XeroSending(XeroApi api, Func<StoredDocument, Func<StoredDoc
     /// <summary>Whether it can be emailed yet, or why not.</summary>
     public static string? CannotSend(StoredDocument stored) =>
         stored.Xero.Id is null || stored.Xero.State is not (XeroWriteState.Verified or XeroWriteState.Mismatch)
-            ? "Create it in Xero first, and let Webignite check it."
+            ? "Create it in Xero first, and let Ignis check it."
             : null;
 
     /// <summary>

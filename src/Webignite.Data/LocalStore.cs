@@ -301,7 +301,7 @@ public sealed partial class LocalStore : IDisposable
         {
             store.Dispose();
             throw new InvalidOperationException(
-                "Webignite's data on this PC can't be unlocked with the key on this PC. Nothing was changed. " +
+                "Ignis's data on this PC can't be unlocked with the key on this PC. Nothing was changed. " +
                 "Restore your latest backup, which carries the right key.", e);
         }
         return store;

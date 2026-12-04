@@ -156,6 +156,6 @@ public sealed class DocumentUpgradeTests : IDisposable
         }
 
         var error = Assert.Throws<NewerDataException>(() => new LocalStore(DbPath, new Vault(key)));
-        Assert.Contains("Update Webignite", error.Message);
+        Assert.Contains("Update Ignis", error.Message);
     }
 }

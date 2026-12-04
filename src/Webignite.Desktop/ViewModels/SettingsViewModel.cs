@@ -494,7 +494,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             var made = await Task.Run(() => Backups.Stage(file, password, root, OperatingSystem.IsWindows() ? VaultKey.Protect : null));
             RestorePassword = "";
             RestoreReady = true;
-            Say($"The backup from {made.ToLocalTime():d MMMM yyyy} at {made.ToLocalTime():HH:mm} is unlocked. Restart Webignite to switch to it. Your current data is kept in a \"before-restore\" folder.");
+            Say($"The backup from {made.ToLocalTime():d MMMM yyyy} at {made.ToLocalTime():HH:mm} is unlocked. Restart Ignis to switch to it. Your current data is kept in a \"before-restore\" folder.");
         }
         catch (Exception e) when (e is BackupPasswordException or InvalidDataException or IOException
                                       or System.Security.Cryptography.CryptographicException)
@@ -599,7 +599,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             }
             ClaudeConnected = true;
             ClaudeProblem = false;
-            ClaudeStatus = "Connected. Quit Claude Desktop completely (also from the tray by the clock) and open it again to load Webignite.";
+            ClaudeStatus = "Connected. Quit Claude Desktop completely (also from the tray by the clock) and open it again to load Ignis.";
         }
         catch (Exception e) when (e is FormatException or IOException or UnauthorizedAccessException)
         {
@@ -816,7 +816,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         var xero = services.Settings.Xero;
         IsConnected = xero.TenantId is not null && services.Xero?.HasSavedSignIn == true;
         XeroStatus = IsConnected
-            ? $"Connected to {xero.TenantName}. Webignite can create drafts only. Approving, sending and payments stay in your hands."
+            ? $"Connected to {xero.TenantName}. Ignis can create drafts only. Approving, sending and payments stay in your hands."
             : "Not connected.";
     }
 }

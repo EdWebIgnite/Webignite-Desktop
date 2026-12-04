@@ -69,7 +69,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         var email = saved ?? given;
         var notes2 = new List<string>();
         if (client is null)
-            notes2.Add($"{name} isn't a client in Webignite yet, so it's for a new customer.");
+            notes2.Add($"{name} isn't a client in Ignis yet, so it's for a new customer.");
         else if (!string.Equals(client.Name, name, StringComparison.OrdinalIgnoreCase))
             notes2.Add($"It's for the client {client.Name}.");
         if (saved is not null && given is not null && !string.Equals(saved, given, StringComparison.OrdinalIgnoreCase))
@@ -111,7 +111,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         AssistantSignal.Touch(store, "documents", clock);
         return new Prepared(stored.Id, kind.Trim().ToLowerInvariant(), document.Customer.Name, document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(document.Total ?? 0), problems,
-            "Saved in Webignite under To approve for Eddie to check. Nothing has gone to Xero, and it is not sent to the customer."
+            "Saved in Ignis under To approve for Eddie to check. Nothing has gone to Xero, and it is not sent to the customer."
             + (notes2.Count > 0 ? " " + string.Join(" ", notes2) : "")
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
     }
@@ -139,10 +139,10 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         if (store.Get((id ?? "").Trim()) is not { } found)
             throw new ArgumentException("No quote or invoice has that id. Use list_documents to find it.");
         if (found.Own is not null)
-            throw new ArgumentException($"That {Word(found)} has been made final in Webignite ({found.Own.Number}), so it can't be changed: it is voided or credited instead. Tell Eddie what should change; a copy can be prepared with prepare_document.");
+            throw new ArgumentException($"That {Word(found)} has been made final in Ignis ({found.Own.Number}), so it can't be changed: it is voided or credited instead. Tell Eddie what should change; a copy can be prepared with prepare_document.");
         if (!Approvals.AssistantMayChange(found))
             throw new ArgumentException(found.Xero.State == XeroWriteState.Editing
-                ? $"Eddie is changing that {Word(found)} in Webignite right now, so it wasn't changed. Tell Eddie what should change."
+                ? $"Eddie is changing that {Word(found)} in Ignis right now, so it wasn't changed. Tell Eddie what should change."
                 : $"That {Word(found)} is already in Xero ({StatusText(found)}), so it can't be changed: once approved or emailed, Xero keeps it as it is. Tell Eddie what should change; a copy can be prepared with prepare_document.");
         var xeroDraft = !Approvals.AssistantMayChangeHere(found);
 
@@ -197,8 +197,8 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         return new Prepared(saved.Id, Word(saved), saved.Document.Customer.Name, saved.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             saved.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(saved.Document.Total ?? 0), problems,
             (xeroDraft
-                ? $"Changed in Webignite. Xero still has the old copy of draft {saved.Xero.Number}: it waits under To approve for Eddie to check, then he clicks Update draft in Xero (or Discard changes to keep Xero's). It is not sent to the customer."
-                : "Changed in Webignite. It waits under To approve for Eddie to check, marked as changed. Nothing has gone to Xero, and it is not sent to the customer.")
+                ? $"Changed in Ignis. Xero still has the old copy of draft {saved.Xero.Number}: it waits under To approve for Eddie to check, then he clicks Update draft in Xero (or Discard changes to keep Xero's). It is not sent to the customer."
+                : "Changed in Ignis. It waits under To approve for Eddie to check, marked as changed. Nothing has gone to Xero, and it is not sent to the customer.")
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
     }
 
@@ -240,7 +240,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         AssistantSignal.Touch(store, "documents", clock);
         return new Prepared(stored.Id, what, stored.Document.Customer.Name, stored.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             stored.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(stored.Document.Total ?? 0, stored.Document.Currency), problems,
-            "Copied in Webignite under To approve for Eddie to check, with today's date. Change it with change_document if anything differs. "
+            "Copied in Ignis under To approve for Eddie to check, with today's date. Change it with change_document if anything differs. "
             + "Nothing has gone to Xero, and it is not sent to the customer."
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
     }
@@ -337,8 +337,8 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         { Settled.As: Settlement.Deleted } => "deleted",
         { Settled.As: { } how } => Settlements.Label(how).ToLowerInvariant(),
         { Status: DocumentStatus.Issued, Delivery.Emailed: not null } => s.Document.Kind == DocumentKind.Invoice && OwnInvoicing.Due(s) > 0
-            ? $"made final in Webignite and emailed, {Money.Show(OwnInvoicing.Due(s), s.Document.Currency)} still owed" : "made final in Webignite and emailed",
-        { Status: DocumentStatus.Issued } => "made final in Webignite, not emailed yet",
+            ? $"made final in Ignis and emailed, {Money.Show(OwnInvoicing.Due(s), s.Document.Currency)} still owed" : "made final in Ignis and emailed",
+        { Status: DocumentStatus.Issued } => "made final in Ignis, not emailed yet",
         { Delivery.Emailed: not null } => "emailed to the customer",
         { Delivery.Approved: not null } => "approved in Xero, not emailed",
         { Xero.State: XeroWriteState.Verified } => "draft in Xero",

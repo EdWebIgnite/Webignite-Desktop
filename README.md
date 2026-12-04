@@ -1,6 +1,6 @@
-# Webignite Desktop
+# Ignis
 
-Native Windows software for running Webignite: quotes, invoices, clients, mail and the small web tools the work needs. It runs on your PC and keeps your data there. No browser engine, no Electron, no server.
+Native Windows software for running Webignite (the app is called Ignis): quotes, invoices, clients, mail and the small web tools the work needs. It runs on your PC and keeps your data there. No browser engine, no Electron, no server.
 
 ![New invoice](docs/screenshot-invoice.png)
 

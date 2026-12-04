@@ -28,7 +28,7 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Xero" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Sign-in happens in your own browser on Xero's site. Webignite never sees your Xero password, and the sign-in is kept in Windows Credential Manager." />
+                   Text="Sign-in happens in your own browser on Xero's site. Ignis never sees your Xero password, and the sign-in is kept in Windows Credential Manager." />
         <StackPanel IsVisible="{Binding !IsConnected}" Spacing="10">
           <StackPanel>
             <TextBlock Classes="label" Text="Client ID from your app at developer.xero.com" />
@@ -65,7 +65,7 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Backups" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Once a day Webignite saves an encrypted copy of everything to the folder below and keeps the last 14. Pick a folder in OneDrive or on another drive, so a broken PC doesn't take the backups with it." />
+                   Text="Once a day Ignis saves an encrypted copy of everything to the folder below and keeps the last 14. Pick a folder in OneDrive or on another drive, so a broken PC doesn't take the backups with it." />
         <Border Classes.ready="{Binding !BackupProblem}" Classes.pending="{Binding BackupProblem}">
           <TextBlock Text="{Binding BackupStatus}" TextWrapping="Wrap" Classes.problem="{Binding BackupProblem}" />
         </Border>
@@ -108,7 +108,7 @@
           <StackPanel Spacing="8">
             <TextBlock FontWeight="SemiBold" Text="{Binding RestoreFileName, StringFormat='Restore {0}'}" TextWrapping="Wrap" />
             <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                       Text="This replaces everything in Webignite with what's in the backup. Your current data is kept aside first, so nothing is lost." />
+                       Text="This replaces everything in Ignis with what's in the backup. Your current data is kept aside first, so nothing is lost." />
             <StackPanel Orientation="Horizontal" Spacing="12">
               <TextBox Width="240" PasswordChar="•" Text="{Binding RestorePassword}" PlaceholderText="Password of that backup" />
               <Button Classes="primary" Content="Unlock backup" Command="{Binding RestoreCommand}" />
@@ -214,7 +214,7 @@
           </StackPanel>
         </Border>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="The shape of the app: spacing, corners and edges. Classic is the look Webignite has always had. Airy gives everything more room, with flat cards, soft boxes and slightly larger small text. Any style goes with any colours below." />
+                   Text="The shape of the app: spacing, corners and edges. Classic is the look Ignis has always had. Airy gives everything more room, with flat cards, soft boxes and slightly larger small text. Any style goes with any colours below." />
       </StackPanel>
     </Border>
 
@@ -587,12 +587,12 @@
           <TextBlock Text="minutes" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="New mail also shows within seconds of arriving, when your mail server can tell Webignite (most can). The check above is the backup." />
+                   Text="New mail also shows within seconds of arriving, when your mail server can tell Ignis (most can). The check above is the backup." />
         <CheckBox IsChecked="{Binding NotifyNewMail}" Content="Show a note in the corner when new mail arrives" />
         <CheckBox IsChecked="{Binding ComposeInWindow}" Content="Write mail in a window of its own"
                   ToolTip.Tip="A new mail, a reply or a forward opens in its own window, so the mail you are reading stays in view. Off keeps it inside the Mail page." />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Mail is checked while Webignite is open, on any page. The taskbar button flashes when mail comes in while the app is behind other windows." />
+                   Text="Mail is checked while Ignis is open, on any page. The taskbar button flashes when mail comes in while the app is behind other windows." />
       </StackPanel>
     </Border>
 
@@ -602,7 +602,7 @@
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
                    Text="Sort into groups (and the morning sweep) puts inbox mail into these. Move a mail to another group and it learns that sender. Add your own with the words that put a mail there; the groups show as categories in Mail." />
         <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap">
-          <Run Text="Webignite's own: " FontWeight="SemiBold" /><Run Text="{Binding Triage.BuiltInText}" />
+          <Run Text="Ignis's own: " FontWeight="SemiBold" /><Run Text="{Binding Triage.BuiltInText}" />
         </TextBlock>
         <ItemsControl ItemsSource="{Binding Triage.Own}" IsVisible="{Binding Triage.HasOwn}">
           <ItemsControl.ItemTemplate>
@@ -666,7 +666,7 @@
 
         <TextBlock FontWeight="SemiBold" Text="ChatGPT" Margin="0,6,0,0" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="ChatGPT reaches Webignite on this PC through OpenAI's tunnel. Webignite runs the tunnel in the background while it's open; you make a tunnel and a key on OpenAI's site once, then add it in ChatGPT. Each PC has its own tunnel." />
+                   Text="ChatGPT reaches Ignis on this PC through OpenAI's tunnel. Ignis runs the tunnel in the background while it's open; you make a tunnel and a key on OpenAI's site once, then add it in ChatGPT. Each PC has its own tunnel." />
         <StackPanel Spacing="10">
           <!-- 1. A tunnel on OpenAI's site -->
           <DockPanel>
@@ -709,7 +709,7 @@
             <TextBlock DockPanel.Dock="Left" Text="4" Width="22" FontWeight="SemiBold" VerticalAlignment="Top" />
             <StackPanel Spacing="6">
               <TextBlock TextWrapping="Wrap"
-                         Text="In ChatGPT, open Plugins, click +, then Add custom MCP server. Name it Webignite, set Connection to Tunnel, pick this tunnel, set Authentication to None, accept the warning and create it." />
+                         Text="In ChatGPT, open Plugins, click +, then Add custom MCP server. Name it Ignis, set Connection to Tunnel, pick this tunnel, set Authentication to None, accept the warning and create it." />
               <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button Classes="link" Content="Open ChatGPT's settings" Command="{Binding ChatGpt.OpenChatGptPluginsCommand}" />
                 <Button Classes="link" Content="OpenAI's guide" Command="{Binding OpenTunnelGuideCommand}" />
@@ -721,7 +721,7 @@
             <StackPanel Spacing="6">
               <TextBlock FontWeight="SemiBold" Text="Using the ChatGPT app on this PC instead?" />
               <TextBlock TextWrapping="Wrap" Classes="muted"
-                         Text="It doesn't need a tunnel or a key. In the ChatGPT app choose Connect to a custom MCP, name it Webignite, set Type to STDIO, paste this into Command and leave the rest empty." />
+                         Text="It doesn't need a tunnel or a key. In the ChatGPT app choose Connect to a custom MCP, name it Ignis, set Type to STDIO, paste this into Command and leave the rest empty." />
               <SelectableTextBlock Text="{Binding ChatGpt.ConnectorPath}" FontFamily="Consolas, Menlo, monospace" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Classes="quiet" Content="Copy the connector's path" Command="{Binding ChatGpt.CopyConnectorPathCommand}" CommandParameter="{Binding $parent[TopLevel]}" />
@@ -869,7 +869,7 @@
           <TextBox Text="{Binding MailBrand.BrandTerms}" PlaceholderText="https://" />
         </StackPanel>
         <StackPanel IsVisible="{Binding OffersPayFast}">
-          <TextBlock Classes="label" Text="PayFast merchant ID (for Pay now on Webignite's own invoice PDFs in Rand)" />
+          <TextBlock Classes="label" Text="PayFast merchant ID (for Pay now on Ignis's own invoice PDFs in Rand)" />
           <TextBox Text="{Binding MailBrand.BrandPayFast}" PlaceholderText="For example 10012345" MaxWidth="240" HorizontalAlignment="Left" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="12">
@@ -921,11 +921,11 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Pictures" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Open pictures from Windows Explorer in Webignite's picture viewer. Windows lets only you choose the default, so this puts Webignite on the list and opens Default apps, where you pick it for JPG, PNG, WebP and the rest." />
+                   Text="Open pictures from Windows Explorer in Ignis's picture viewer. Windows lets only you choose the default, so this puts Ignis on the list and opens Default apps, where you pick it for JPG, PNG, WebP and the rest." />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding !Pictures.CanOfferForPictures}"
                    Text="This needs Windows." />
         <WrapPanel IsVisible="{Binding Pictures.CanOfferForPictures}" ItemSpacing="8" LineSpacing="8">
-          <Button Classes="quiet" Content="Offer Webignite for pictures" Command="{Binding Pictures.OfferForPicturesCommand}" IsVisible="{Binding Pictures.NotOfferedForPictures}" />
+          <Button Classes="quiet" Content="Offer Ignis for pictures" Command="{Binding Pictures.OfferForPicturesCommand}" IsVisible="{Binding Pictures.NotOfferedForPictures}" />
           <Button Classes="quiet" Content="Choose it in Default apps" Command="{Binding Pictures.OpenDefaultAppsCommand}" IsVisible="{Binding Pictures.OfferedForPictures}" />
           <Button Classes="link" Content="Stop offering it" Command="{Binding Pictures.StopOfferingForPicturesCommand}" IsVisible="{Binding Pictures.OfferedForPictures}" />
         </WrapPanel>
@@ -938,7 +938,7 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Tags" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Tag files and folders in Files by right-clicking them. Each tag has a spot in Files' side list showing everything with it, from every client. Tags stay in Webignite, so Windows Explorer doesn't show them, and they follow a file renamed or moved on the same drive." />
+                   Text="Tag files and folders in Files by right-clicking them. Each tag has a spot in Files' side list showing everything with it, from every client. Tags stay in Ignis, so Windows Explorer doesn't show them, and they follow a file renamed or moved on the same drive." />
         <StackPanel c:Table.Columns="250>160,*>200,=100" c:Table.Key="settings-file-tags" Margin="-20,0">
         <Border Classes="tablehead">
           <c:TableHead>
@@ -1066,7 +1066,7 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Account and sync" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="An account on your Webignite sync server lets you and your partner share projects. Your password never leaves this PC, and what's synced is locked here first, so the server can't read it." />
+                   Text="An account on your Ignis sync server lets you and your partner share projects. Your password never leaves this PC, and what's synced is locked here first, so the server can't read it." />
 
         <StackPanel IsVisible="{Binding Account.ShowSyncServerBox}">
           <TextBlock Classes="label" Text="Sync server" />
@@ -1146,7 +1146,7 @@
 
           <TextBlock FontWeight="SemiBold" Text="Shared projects" Margin="0,6,0,0" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Projects ticked Shared, with their sections, tasks, comments and activity, sync every 15 minutes while you're signed in, and when you click Sync now or close Webignite. Chat and your status go every minute. When you both change the same task, each field keeps whoever changed it last. Personal projects stay on this PC. Files attached to tasks go too (up to 25 MB each)." />
+                     Text="Projects ticked Shared, with their sections, tasks, comments and activity, sync every 15 minutes while you're signed in, and when you click Sync now or close Ignis. Chat and your status go every minute. When you both change the same task, each field keeps whoever changed it last. Personal projects stay on this PC. Files attached to tasks go too (up to 25 MB each)." />
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Classes="quiet" Content="Sync now" Command="{Binding Account.SyncNowCommand}" IsEnabled="{Binding !Account.AccountBusy}" />
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" Text="{Binding Account.LastSyncedText}" />
@@ -1182,11 +1182,11 @@
           <StackPanel Spacing="8" IsVisible="{Binding Account.IsWorkspaceOwner}">
             <TextBlock FontWeight="SemiBold" Text="Your partner" Margin="0,6,0,0" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Makes one message with everything your partner needs: the link to install Webignite, an invite code and the few steps. Send it only to them." />
+                       Text="Makes one message with everything your partner needs: the link to install Ignis, an invite code and the few steps. Send it only to them." />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Classes="quiet" Content="Make an invite" Command="{Binding Account.InvitePartnerCommand}" IsEnabled="{Binding !Account.AccountBusy}" />
               <Button Classes="link" Content="Copy the install link" Command="{Binding Account.CopyInstallLinkCommand}" CommandParameter="{Binding $parent[TopLevel]}"
-                      ToolTip.Tip="Always the newest Webignite for Windows" VerticalAlignment="Center" />
+                      ToolTip.Tip="Always the newest Ignis for Windows" VerticalAlignment="Center" />
             </StackPanel>
             <Border Classes="pending" Padding="14" IsVisible="{Binding Account.HasInvite}">
               <StackPanel Spacing="10">
@@ -1291,9 +1291,9 @@
           <TextBlock Classes="label" Text="When" />
           <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.ReminderLeads}" SelectedItem="{Binding ReminderLead}" MinWidth="220" HorizontalAlignment="Left" />
         </StackPanel>
-        <CheckBox Content="Also show Windows notifications when Webignite is behind other windows" IsChecked="{Binding WindowsNotes}" />
+        <CheckBox Content="Also show Windows notifications when Ignis is behind other windows" IsChecked="{Binding WindowsNotes}" />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="For reminders, new mail, chat messages, a website going down and payments coming in. They show at the corner of the screen and wait in Windows' notification list; a click brings Webignite forward. Windows' Do not disturb holds them back." />
+                   Text="For reminders, new mail, chat messages, a website going down and payments coming in. They show at the corner of the screen and wait in Windows' notification list; a click brings Ignis forward. Windows' Do not disturb holds them back." />
         <Button Classes="quiet" Content="Show me one now" Command="{Binding TryNotificationCommand}" HorizontalAlignment="Left"
                 ToolTip.Tip="Shows a reminder here and, if switched on, as a Windows notification" />
         <CheckBox Content="Offer a daily summary and a weekly update on Overview" IsChecked="{Binding Briefs}"
@@ -1306,7 +1306,7 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Sweeps" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="At the times below Webignite checks the diaries for the next two days, receipts past their 24 hours, overdue invoices and tasks, and people due a chase, and tells you in a note (and a Windows notification when it is behind). A clash or a call with no link today is told straight away. What it finds waits on Overview and My day." />
+                   Text="At the times below Ignis checks the diaries for the next two days, receipts past their 24 hours, overdue invoices and tasks, and people due a chase, and tells you in a note (and a Windows notification when it is behind). A clash or a call with no link today is told straight away. What it finds waits on Overview and My day." />
         <CheckBox Content="Sweep at these times" IsChecked="{Binding SweepOn}" />
         <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding SweepOn}">
           <TextBox Text="{Binding SweepTimes}" Width="220" PlaceholderText="07:00, 12:00, 16:00" ToolTip.Tip="Times on this PC's clock, with commas between" />
@@ -1326,7 +1326,7 @@
       <StackPanel Spacing="12" DataContext="{Binding MorningSweep}" x:DataType="vm:SettingsMorningSweepViewModel">
         <TextBlock Classes="h2" Text="Morning sweep" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Once a day Webignite does the morning's routine for you and puts what it did at the top of My day, for you to check. If Webignite isn't open at the time, it runs when you next open it that day. It never sends anything: a chase only opens in Mail for you to send." />
+                   Text="Once a day Ignis does the morning's routine for you and puts what it did at the top of My day, for you to check. If Ignis isn't open at the time, it runs when you next open it that day. It never sends anything: a chase only opens in Mail for you to send." />
         <CheckBox Content="Run the morning sweep" IsChecked="{Binding On}" />
         <StackPanel Spacing="12" IsEnabled="{Binding On}">
           <StackPanel Orientation="Horizontal" Spacing="12">
@@ -1378,7 +1378,7 @@
       <StackPanel Spacing="12" DataContext="{Binding FridayReconcile}" x:DataType="vm:SettingsFridayReconcileViewModel">
         <TextBlock Classes="h2" Text="Friday reconcile" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Once a week Webignite goes over every card spend since the last reconcile and puts what it did and found on My day, for you to check. If Webignite isn't open at the time, it runs when you next open it that day or on the next working day. It never sends, pays or writes to Xero: chases and the weekly summary only open in Mail for you to send." />
+                   Text="Once a week Ignis goes over every card spend since the last reconcile and puts what it did and found on My day, for you to check. If Ignis isn't open at the time, it runs when you next open it that day or on the next working day. It never sends, pays or writes to Xero: chases and the weekly summary only open in Mail for you to send." />
         <CheckBox Content="Run the Friday reconcile" IsChecked="{Binding On}" />
         <StackPanel Spacing="12" IsEnabled="{Binding On}">
           <StackPanel Orientation="Horizontal" Spacing="12">
@@ -1412,7 +1412,7 @@
       <StackPanel Spacing="12" DataContext="{Binding MonthEnd}" x:DataType="vm:SettingsMonthEndViewModel">
         <TextBlock Classes="h2" Text="Month-end" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Once a month Webignite gets the month just ended ready for the accountant: a pack in each company's folder with every receipt, bill and card statement copied in (the originals stay where they are), a spends sheet and a one-page summary, and a list of what is still missing. If Webignite isn't open at the time, it runs when you next open it that month. It never sends, pays or writes to Xero: the chases and the accountant's mails only open in Mail for you to send." />
+                   Text="Once a month Ignis gets the month just ended ready for the accountant: a pack in each company's folder with every receipt, bill and card statement copied in (the originals stay where they are), a spends sheet and a one-page summary, and a list of what is still missing. If Ignis isn't open at the time, it runs when you next open it that month. It never sends, pays or writes to Xero: the chases and the accountant's mails only open in Mail for you to send." />
         <CheckBox Content="Run the month-end" IsChecked="{Binding On}" />
         <StackPanel Spacing="12" IsEnabled="{Binding On}">
           <StackPanel Orientation="Horizontal" Spacing="12">
@@ -1567,7 +1567,7 @@
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
                    Text="They carry on from the highest number you have, Xero's included. Type another to jump ahead or start a new run. A number typed on a draft is used for that one if no other document has it." />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Ticked, a quote or invoice gets its number here, carrying on from the numbers you have, when you approve or email it. It goes out with Webignite's own PDF from your invoice mailbox, and payments are recorded here. Nothing new goes to Xero. Ones already in Xero carry on there. Leave it off while you still use Xero for new ones." />
+                   Text="Ticked, a quote or invoice gets its number here, carrying on from the numbers you have, when you approve or email it. It goes out with Ignis's own PDF from your invoice mailbox, and payments are recorded here. Nothing new goes to Xero. Ones already in Xero carry on there. Leave it off while you still use Xero for new ones." />
       </StackPanel>
     </Border>
 
@@ -1795,7 +1795,7 @@
         <TextBlock Classes="h2" Text="Demo data" />
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Demo.State}" />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Webignite closes and opens again to switch. Anything you have open is saved first." />
+                   Text="Ignis closes and opens again to switch. Anything you have open is saved first." />
         <Button Classes="quiet" Content="{Binding Demo.SwitchText}" Command="{Binding Demo.SwitchCommand}" HorizontalAlignment="Left" />
         <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
         <TextBlock FontWeight="SemiBold" Text="Showcase tour" />

@@ -12,7 +12,7 @@
       <TextBlock Classes="h2" Text="Notifications" VerticalAlignment="Center" />
     </DockPanel>
     <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NoNotifications}"
-               Text="Nothing here. What Webignite tells you in the corner is kept here until you dismiss it." />
+               Text="Nothing here. What Ignis tells you in the corner is kept here until you dismiss it." />
     <ScrollViewer MaxHeight="440" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasNotifications}">
       <ItemsControl ItemsSource="{Binding Notifications}">
         <ItemsControl.ItemTemplate>

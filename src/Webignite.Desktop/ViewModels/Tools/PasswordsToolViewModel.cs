@@ -86,6 +86,6 @@ public sealed partial class PasswordsToolViewModel : ViewModelBase
             return;
         // Kept out of Windows' clipboard history, the cloud clipboard and Webignite's own, and cleared after a while.
         await SecretClipboard.CopyAsync(clipboard, Password);
-        PasswordMessage = "Copied. Paste it where it's needed; Webignite doesn't keep it, and it's cleared from the clipboard shortly.";
+        PasswordMessage = "Copied. Paste it where it's needed; Ignis doesn't keep it, and it's cleared from the clipboard shortly.";
     }
 }

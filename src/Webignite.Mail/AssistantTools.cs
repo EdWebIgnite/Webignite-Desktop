@@ -46,14 +46,14 @@ public sealed class AssistantTools(LocalStore store, MailService mail, TimeProvi
             var match = clients.FirstOrDefault(c => c.Name.Equals(client.Trim(), StringComparison.OrdinalIgnoreCase))
                 ?? clients.FirstOrDefault(c => c.Name.Contains(client.Trim(), StringComparison.OrdinalIgnoreCase));
             if (match is null)
-                return new SearchResult([], $"No client called {client} in Webignite.");
+                return new SearchResult([], $"No client called {client} in Ignis.");
             withClient = new ClientMail(match);
             if (withClient.IsEmpty)
-                return new SearchResult([], $"{match.Name} has no email address or website in Webignite, so their mail can't be found by client. Search by name instead.");
+                return new SearchResult([], $"{match.Name} has no email address or website in Ignis, so their mail can't be found by client. Search by name instead.");
         }
         var visible = Visible();
         if (visible.Count == 0)
-            return new SearchResult([], "No mailboxes are shared with assistants. Eddie can allow it per mailbox in Webignite, under Mail, Manage mailboxes.");
+            return new SearchResult([], "No mailboxes are shared with assistants. Eddie can allow it per mailbox in Ignis, under Mail, Manage mailboxes.");
         var accounts = visible;
         if (!string.IsNullOrWhiteSpace(mailbox))
         {
@@ -92,7 +92,7 @@ public sealed class AssistantTools(LocalStore store, MailService mail, TimeProvi
     /// <summary>What the assistant is asked to write from a conversation: a summary only.</summary>
     public const string SummaryInstructions =
         "Write a short summary of this conversation for Eddie: who is in it, who wants what, what was agreed, what is still open, and any dates. "
-        + "A summary only: don't reply, draft or send anything unless Eddie asks. SummaryFromThePc is what Webignite worked out by itself; write a better one.";
+        + "A summary only: don't reply, draft or send anything unless Eddie asks. SummaryFromThePc is what Ignis worked out by itself; write a better one.";
 
     /// <summary>
     /// The whole conversation a mail is in (in every folder of its mailbox, oldest first), each mail's newest words,
@@ -165,7 +165,7 @@ public sealed class AssistantTools(LocalStore store, MailService mail, TimeProvi
             catch (MailException e) { AppLog.Write("Removing an older assistant draft", e); }
         }
         return new DraftSaved(account.Address, draft.Subject, Recipients.Format(draft.To),
-            $"Saved in the Drafts folder of {account.Address}. It has not been sent: Eddie reads it and sends it from Webignite or the phone.");
+            $"Saved in the Drafts folder of {account.Address}. It has not been sent: Eddie reads it and sends it from Ignis or the phone.");
     }
 
     /// <summary>Earlier drafts of the same mail that an assistant saved (never ones Eddie wrote), newest first.</summary>

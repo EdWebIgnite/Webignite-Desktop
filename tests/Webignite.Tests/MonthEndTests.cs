@@ -164,7 +164,7 @@ public sealed class MonthEndTests
         var pack = new MonthPack { Name = "Mercer Studio Ltd", Folder = "/p", Spends = 3, Total = 74.29m, Cards = cards, Categories = categories, Receipts = 1, Missing = 1 };
         var (title, subtitle, sections) = MonthEnd.Summary(pack, November, spends, Cards, [], ["Capital on Tap Nov.csv"], new DateOnly(2026, 12, 1));
         Assert.Equal("Mercer Studio Ltd: month-end for November 2026", title);
-        Assert.Equal("3 card spends, R\u00a074.29. 1 receipt in, 1 missing. Made by Webignite on 1 December 2026.", subtitle);
+        Assert.Equal("3 card spends, R\u00a074.29. 1 receipt in, 1 missing. Made by Ignis on 1 December 2026.", subtitle);
         Assert.Equal(["Totals per card", "Totals per category", "Receipts missing", "Personal spends", "Card statements"], sections.Select(s => s.Heading));
         Assert.Equal(["LNER, York, 30 November, R\u00a042.80"], sections[2].Lines);
         Assert.Equal(["Boots, 12 November, R\u00a012.50", "Total to pay back: R\u00a012.50"], sections[3].Lines);

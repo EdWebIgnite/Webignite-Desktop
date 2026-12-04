@@ -112,7 +112,7 @@ public static class PictureTools
     /// <summary>The picture decoded and turned the way the camera meant it.</summary>
     internal static SKBitmap Upright(string path)
     {
-        using var codec = SKCodec.Create(path) ?? throw new IOException($"{Path.GetFileName(path)} isn't a picture Webignite can read.");
+        using var codec = SKCodec.Create(path) ?? throw new IOException($"{Path.GetFileName(path)} isn't a picture Ignis can read.");
         using var decoded = SKBitmap.Decode(codec) ?? throw new IOException($"Couldn't read the picture in {Path.GetFileName(path)}.");
         return ImageShrinker.Upright(decoded, codec.EncodedOrigin);
     }

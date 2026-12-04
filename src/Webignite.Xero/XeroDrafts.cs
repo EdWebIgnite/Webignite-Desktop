@@ -73,7 +73,7 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
             }
             catch (XeroException e)
             {
-                return new Result.Stopped(stored, "Xero didn't let Webignite add the items to Products and Services. If Xero was connected "
+                return new Result.Stopped(stored, "Xero didn't let Ignis add the items to Products and Services. If Xero was connected "
                     + "before items were added, disconnect and connect Xero again in Settings, so it may manage items, then try again. (" + e.Message + ")");
             }
             stored = save(stored with { Document = doc });
@@ -151,7 +151,7 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
         if (XeroRules.MatchContact(doc.Customer.Name, null, [new XeroContact(contactId, contactName, null, true)]) is not ContactMatch.Use)
         {
             if (XeroRules.MatchContact(doc.Customer.Name, customerEmail ?? doc.Customer.Email, await api.ContactsAsync(cancel)) is not ContactMatch.Use use)
-                return new Result.Stopped(stored, $"Xero has no single contact Webignite can be sure is {doc.Customer.Name}. Put the customer back to {contactName}, or change the customer in Xero.");
+                return new Result.Stopped(stored, $"Xero has no single contact Ignis can be sure is {doc.Customer.Name}. Put the customer back to {contactName}, or change the customer in Xero.");
             contactId = use.Contact.Id;
         }
 
@@ -163,7 +163,7 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
             }
             catch (XeroException e)
             {
-                return new Result.Stopped(stored, "Xero didn't let Webignite add the items to Products and Services. Disconnect and connect Xero again in Settings, then try again. (" + e.Message + ")");
+                return new Result.Stopped(stored, "Xero didn't let Ignis add the items to Products and Services. Disconnect and connect Xero again in Settings, then try again. (" + e.Message + ")");
             }
             stored = save(stored with { Document = doc });
         }
