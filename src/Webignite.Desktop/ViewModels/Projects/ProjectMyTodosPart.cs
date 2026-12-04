@@ -57,6 +57,8 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
 
     internal void DeleteTodo(TaskItem todo)
     {
+        // Kept as stored now, not as the row last showed it, so Undo doesn't put back an older copy.
+        todo = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
         services.Store.DeleteTask(todo.Id);
         page.ShowMyTasks();
         services.OfferUndo($"Removed \"{todo.Title}\"", () =>

@@ -40,7 +40,8 @@ public static class AutomaticTasks
         foreach (var stored in all)
         {
             var doc = stored.Document;
-            var created = DateOnly.FromDateTime(stored.Created.UtcDateTime);
+            // The day it was made here, as today is (a draft made at 00:30 is that day's, not the day before in UTC).
+            var created = DateOnly.FromDateTime(stored.Created.ToLocalTime().DateTime);
             if (stored.Status == DocumentStatus.Draft && created.AddDays(settings.StaleDraftDays) <= today)
                 Add(stored, CustomerOf(stored), $"stale-draft:{stored.Id}",
                     $"Finish the draft {(doc.Kind == DocumentKind.Quote ? "quote" : "invoice")}{For(CustomerOf(stored))}", today);

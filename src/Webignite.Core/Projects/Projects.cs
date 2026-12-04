@@ -872,13 +872,14 @@ public static class ProjectRules
                 month = month.AddMonths(every);
                 next = WeekdayIn(month.Year, month.Month, on);
             }
-            while (next < today); // ticked off late: skip ahead so the next one isn't already overdue
+            while (next <= today); // ticked off late: skip ahead so the next one isn't already overdue, or due the day it was done
             return (next, null);
         }
         var anchor = done.RepeatFrom is { } kept && Steps(kept, from, done.Repeat) is not null ? kept : from;
         var due = StepAfter(anchor, from, done.Repeat, every);
-        // Ticked off late: skip ahead so the next one isn't already overdue.
-        while (due < today)
+        // Ticked off late: skip ahead so the next one isn't already overdue. A step landing on today goes on too:
+        // it was done today, and would otherwise be hidden as done today and back tomorrow as overdue.
+        while (due <= today)
             due = StepAfter(anchor, due, done.Repeat, every);
         return (due, done.Repeat is TaskRepeat.Monthly or TaskRepeat.Yearly ? anchor : null);
     }
@@ -1127,6 +1128,7 @@ public static class ProjectRules
         ("name", p => p.Name), ("shared", p => p.Shared), ("client", p => p.ClientId), ("status", p => p.Status),
         ("due", p => p.Due), ("notes", p => p.Notes), ("order", p => p.Order),
         ("noteshtml", p => p.NotesHtml), ("links", p => p.Links), ("updates", p => p.Updates), ("customfields", p => p.CustomFields), ("template", p => p.Template),
+        ("for", p => p.For), ("rate", p => p.HourlyRate),
     ];
 
     private static readonly (string Name, Func<Heading, object?> Value)[] HeadingFields =
@@ -1137,10 +1139,15 @@ public static class ProjectRules
     private static readonly (string Name, Func<ProjectTask, object?> Value)[] TaskFields =
     [
         ("project", t => t.ProjectId), ("heading", t => t.HeadingId), ("parent", t => t.ParentId), ("title", t => t.Title), ("notes", t => t.Notes), ("noteshtml", t => t.NotesHtml),
-        ("assigned", t => t.AssignedTo), ("start", t => t.Start), ("due", t => t.Due), ("done", t => t.Done), ("order", t => t.Order),
-        ("client", t => t.ClientId), ("document", t => t.DocumentId), ("mail", t => t.Mail), ("priority", t => t.Priority), ("tags", t => t.Tags), ("repeat", t => t.Repeat),
+        // A field stamp covers what is merged with it (RecordMerge's map): the due date with its time, how often with
+        // the rest of the repeat. A change only to the time or the every-so-many is then sent to the other PC too.
+        ("assigned", t => t.AssignedTo), ("start", t => t.Start), ("due", t => (t.Due, t.DueTime)), ("done", t => t.Done), ("order", t => t.Order),
+        ("client", t => t.ClientId), ("document", t => t.DocumentId), ("mail", t => t.Mail), ("priority", t => t.Priority), ("tags", t => t.Tags),
+        ("repeat", t => (t.Repeat, t.RepeatEvery, t.RepeatOn)),
         ("attachments", t => t.Attachments), ("cover", t => t.CoverId), ("milestone", t => t.Milestone), ("blockedby", t => t.BlockedBy), ("values", t => t.Values),
         ("repeatof", t => t.RepeatOf), ("repeatfrom", t => t.RepeatFrom), ("backon", t => t.BackOn),
+        ("urgent", t => t.Urgent), ("for", t => t.For), ("company", t => t.CompanyId), ("waiting", t => (t.WaitingFor, t.WaitingSince)),
+        ("minutes", t => t.Minutes), ("clickup", t => (t.ClickUpId, t.ClickUpUrl)),
     ];
 
     // Lists of people (who follows, who liked) are stamped per person, as "follower:{id}", so two people joining

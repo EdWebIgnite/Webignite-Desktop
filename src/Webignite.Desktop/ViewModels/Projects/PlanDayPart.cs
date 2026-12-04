@@ -22,7 +22,7 @@ public sealed partial class PlanDayPart : ObservableObject
         // Today while there is working time left; otherwise the next working day.
         var today = PlannerPicks.Today;
         var now = PlannerPicks.TheirNow(services);
-        Day = DateOnly.FromDateTime(now) <= today && TimeOnly.FromDateTime(now).AddMinutes(30) < services.Settings.Diaries.WorkEnd
+        Day = DateOnly.FromDateTime(now) <= today && DayPlan.TimeLeftToday(TimeOnly.FromDateTime(now), services.Settings.Diaries.WorkEnd)
             ? today : MeetingBriefs.NextWorkingDay(today);
         Suggest();
     }

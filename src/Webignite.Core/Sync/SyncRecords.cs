@@ -146,7 +146,7 @@ public static class RecordMerge
         ["icon"] = ["Icon"], ["colour"] = ["Colour"], ["health"] = ["Health"], ["favourite"] = ["Favourite"], ["name"] = ["Name"],
         ["shared"] = ["Shared"], ["client"] = ["ClientId"], ["status"] = ["Status"], ["due"] = ["Due"], ["notes"] = ["Notes"],
         ["order"] = ["Order"], ["noteshtml"] = ["NotesHtml"], ["links"] = ["Links"], ["updates"] = ["Updates"], ["customfields"] = ["CustomFields"],
-        ["template"] = ["Template"],
+        ["template"] = ["Template"], ["for"] = ["For"], ["rate"] = ["HourlyRate"],
     };
 
     private static readonly Dictionary<string, string[]> HeadingMap = new(StringComparer.Ordinal)
@@ -161,6 +161,8 @@ public static class RecordMerge
         ["order"] = ["Order"], ["client"] = ["ClientId"], ["document"] = ["DocumentId"], ["mail"] = ["Mail"], ["priority"] = ["Priority"],
         ["tags"] = ["Tags"], ["repeat"] = ["Repeat", "RepeatEvery", "RepeatOn"], ["attachments"] = ["Attachments"], ["cover"] = ["CoverId"], ["milestone"] = ["Milestone"],
         ["blockedby"] = ["BlockedBy"], ["values"] = ["Values"], ["repeatof"] = ["RepeatOf"], ["repeatfrom"] = ["RepeatFrom"], ["backon"] = ["BackOn"],
+        ["urgent"] = ["Urgent"], ["for"] = ["For"], ["company"] = ["CompanyId"], ["waiting"] = ["WaitingFor", "WaitingSince"],
+        ["minutes"] = ["Minutes"], ["clickup"] = ["ClickUpId", "ClickUpUrl"],
     };
 
     private static readonly Dictionary<string, string[]> CommentMap = new(StringComparer.Ordinal) { ["text"] = ["Text", "Mentions"] };

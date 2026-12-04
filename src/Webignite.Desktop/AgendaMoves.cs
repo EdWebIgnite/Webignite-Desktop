@@ -23,7 +23,10 @@ public static class AgendaMoves
                 services.TodayChanged();
                 services.OfferUndo($"Moved {was.Title} to {Wording.Day(day, today)}", () =>
                 {
-                    services.Store.SaveEvent(was);
+                    // Only the move is undone: whatever changed on it since (its title, notes, people) stays.
+                    if (services.Store.GetEvent(was.Id) is not { } now)
+                        return;
+                    services.Store.SaveEvent(now with { Date = was.Date, Start = was.Start, End = was.End });
                     services.TodayChanged();
                     refresh();
                 });

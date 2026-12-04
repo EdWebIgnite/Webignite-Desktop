@@ -84,4 +84,31 @@ public sealed class TaskTypingTests
         var both = TaskTyping.Read("Pay the deposit @Alex @me #Family", Today, People, Projects, principals, companies);
         Assert.Equal(("alex", "me", "fam"), (both.For, both.AssignedTo, both.ProjectId));
     }
+
+    [Theory]
+    [InlineData("Write 2 marketing emails")]
+    [InlineData("Order 3 decks")]
+    [InlineData("Book 2 junior tickets")]
+    [InlineData("Buy sun cream")]
+    [InlineData("Fix sat nav")]
+    public void Everyday_words_that_start_like_a_month_or_day_are_not_dates(string typed)
+    {
+        var task = Read(typed);
+        Assert.Null(task.Due);
+        Assert.Equal(typed, task.Title);
+    }
+
+    [Theory]
+    [InlineData("Send invoice by Friday", "Send invoice")]
+    [InlineData("Call school next Friday", "Call school")]
+    [InlineData("Pay rates due on 4 Dec", "Pay rates")]
+    [InlineData("Finish this by Friday", "Finish this")]
+    [InlineData("Braai on sat", "Braai")]
+    [InlineData("Renew licence 2 september", "Renew licence")]
+    public void The_word_saying_when_goes_with_the_day(string typed, string title)
+    {
+        var task = Read(typed);
+        Assert.NotNull(task.Due);
+        Assert.Equal(title, task.Title);
+    }
 }

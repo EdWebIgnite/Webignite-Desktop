@@ -15,6 +15,9 @@ public sealed record ClickUpSettings
 
     /// <summary>The person's own ClickUp user id: tasks assigned to them come into the Planner.</summary>
     public long? UserId { get; init; }
+
+    /// <summary>The Planner project new tasks from ClickUp go into, so renaming it doesn't make another.</summary>
+    public string? ProjectId { get; init; }
 }
 
 /// <summary>A task in ClickUp, as much of it as the Planner keeps.</summary>
@@ -43,19 +46,29 @@ public static class ClickUp
     }
 
     /// <summary>
-    /// What reading ClickUp changes in the Planner's ClickUp project: a new task for each one not seen before, and the
-    /// name, notes, due date and done of one seen before brought up to date. A task worked on here keeps its
-    /// person, company and priority; one no longer assigned is left as it is.
+    /// What reading ClickUp changes in the Planner: a new task in the ClickUp project for each one not seen before,
+    /// and the name, notes, due date and done of one seen before brought up to date, in whichever project it is now.
+    /// <paramref name="existing"/> is every task linked to ClickUp, deleted ones too: one sent from another project,
+    /// or moved out, is still known, and one deleted here stays deleted. A task worked on here keeps its person,
+    /// company and priority; one no longer assigned is left as it is.
     /// </summary>
     public static IReadOnlyList<ProjectTask> Merge(IReadOnlyList<ProjectTask> existing, IReadOnlyList<ClickUpTask> read, string projectId, Func<string> newId)
     {
-        var byClickUp = existing.Where(t => t.ClickUpId is not null).ToDictionary(t => t.ClickUpId!, StringComparer.Ordinal);
+        // A task deleted and made again here can share an id with its old copy: the live one counts.
+        var byClickUp = existing.Where(t => t.ClickUpId is not null)
+            .GroupBy(t => t.ClickUpId!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderBy(t => t.Deleted is null ? 0 : 1).First(), StringComparer.Ordinal);
         var changed = new List<ProjectTask>();
         foreach (var task in read)
         {
             if (byClickUp.TryGetValue(task.Id, out var have))
             {
-                var updated = have with { Title = task.Name, Notes = task.Description ?? have.Notes, Due = task.Due ?? have.Due, Done = task.Closed || have.Done, ClickUpUrl = task.Url };
+                if (have.Deleted is not null)
+                    continue;
+                var due = task.Due ?? have.Due;
+                // A due date moved before the start here brings the start with it; the Planner turns it down otherwise.
+                var start = have.Start is { } s && due is { } d && d < s ? d : have.Start;
+                var updated = have with { Title = task.Name, Notes = task.Description ?? have.Notes, Due = due, Start = start, Done = task.Closed || have.Done, ClickUpUrl = task.Url };
                 if (updated != have)
                     changed.Add(updated);
             }

@@ -131,7 +131,7 @@ public sealed class AssistantPlanner
     public TaskDetail GetTask(string task, string? project = null)
     {
         var found = FindTask(task, project);
-        var owner = projects.Get(found.ProjectId)!;
+        var owner = projects.Get(found.ProjectId) ?? throw new ArgumentException("That task's project has been deleted.");
         var tasks = projects.AllTasks(owner.Id);
         return new TaskDetail(
             Line(found, owner, tasks),
@@ -327,39 +327,43 @@ public sealed class AssistantPlanner
         var (startGiven, startDate, startProblem) = AssistantLookup.Date(start, "start");
         if (dueProblem.Length > 0 || startProblem.Length > 0)
             throw new ArgumentException(dueProblem.Length > 0 ? dueProblem : startProblem);
-        if (notes is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
-            KeepOld(found.Id, $"Replaced the description of {found.Title}", "task-notes", found.Notes, found.NotesHtml);
-        if (moveToProject is { Length: > 0 })
-        {
-            var target = FindProject(moveToProject);
-            if (target.Id != found.ProjectId)
-            {
-                var (moved, moveProblems) = projects.MoveTask(found.Id, target.Id);
-                found = moved ?? throw new ArgumentException(string.Join(" ", moveProblems));
-            }
-        }
-        string? headingId = found.HeadingId;
-        if (heading is { Length: > 0 })
-            headingId = heading.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindHeading(found.ProjectId, heading).Id;
-        string? assignedTo = found.AssignedTo;
-        if (assignee is { Length: > 0 })
-            assignedTo = Assignee(assignee, allowAnyone: false).Id;
+        // Everything is looked up and checked before anything changes, so a call turned down changes nothing (a move
+        // made, then a bad priority, would leave half of it done and none of it in the assistant's log).
+        var target = moveToProject is { Length: > 0 } ? FindProject(moveToProject) : null;
+        var moving = target is not null && target.Id != found.ProjectId;
+        var projectId = moving ? target!.Id : found.ProjectId;
+        var headingGiven = heading is { Length: > 0 };
+        var headingId = headingGiven && !heading!.Equals("none", StringComparison.OrdinalIgnoreCase) ? FindHeading(projectId, heading).Id : null;
+        var assignedTo = assignee is { Length: > 0 } ? Assignee(assignee, allowAnyone: false).Id : null;
         var picked = Priority(priority);
-        var known = ProjectRules.AllTags(projects.AllTasks(found.ProjectId));
-        var (saved, problems) = projects.ChangeTask(found.Id, t => t with
+        var known = ProjectRules.AllTags(projects.AllTasks(projectId));
+        // Applied to the task as stored when it is changed: only what was given replaces what is there.
+        ProjectTask Change(ProjectTask t) => t with
         {
             Title = string.IsNullOrWhiteSpace(title) ? t.Title : title.Trim(),
             Notes = notes is null ? t.Notes : notes.Trim(),
             NotesHtml = notes is null ? t.NotesHtml : "",
-            HeadingId = headingId,
-            AssignedTo = assignedTo,
+            HeadingId = headingGiven ? headingId : t.HeadingId,
+            AssignedTo = assignedTo ?? t.AssignedTo,
             Due = dueGiven ? dueDate : t.Due,
             Start = startGiven ? startDate : t.Start,
             Priority = picked ?? t.Priority,
             Tags = tags is null ? t.Tags : ProjectRules.Tags(string.Join(",", tags), known),
             Done = done ?? t.Done,
             Milestone = milestone ?? t.Milestone,
-        });
+        };
+        // As it will be: a move takes it out from under a heading or task, into the other project.
+        var after = moving ? found with { ProjectId = projectId, HeadingId = null, ParentId = null } : found;
+        if (ProjectRules.Check(Change(after), after.ParentId is { } parent ? projects.GetTask(parent) : null) is { Count: > 0 } wrong)
+            throw new ArgumentException(string.Join(" ", wrong));
+        if (notes is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
+            KeepOld(found.Id, $"Replaced the description of {found.Title}", "task-notes", found.Notes, found.NotesHtml);
+        if (moving)
+        {
+            var (moved, moveProblems) = projects.MoveTask(found.Id, target!.Id);
+            found = moved ?? throw new ArgumentException(string.Join(" ", moveProblems));
+        }
+        var (saved, problems) = projects.ChangeTask(found.Id, Change);
         return saved is null ? throw new ArgumentException(string.Join(" ", problems)) : GetTask(saved.Id);
     }
 
@@ -381,7 +385,7 @@ public sealed class AssistantPlanner
     {
         Check(AssistantLimits.TooLong(value, "the value", AssistantLimits.Text));
         var found = FindTask(task, project);
-        var owner = projects.Get(found.ProjectId)!;
+        var owner = projects.Get(found.ProjectId) ?? throw new ArgumentException("That task's project has been deleted.");
         var (picked, problem) = AssistantLookup.Find(owner.CustomFields, field, f => f.Id, f => f.Name, "field");
         if (picked is null)
             throw new ArgumentException(problem + " Add it with add_custom_field first.");

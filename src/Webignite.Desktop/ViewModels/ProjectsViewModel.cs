@@ -294,11 +294,17 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     public void RemoveTemplate(ProjectTemplate template)
     {
         var before = Templates;
+        var place = Math.Max(0, before.ToList().FindIndex(t => t.Id == template.Id));
         services.Settings.ProjectTemplates = [.. before.Where(t => t.Id != template.Id)];
         TemplatesChanged();
+        // Undo puts back only the one removed, into the list as it is now: templates saved since are kept.
         services.OfferUndo($"Removed the template {template.Name}", () =>
         {
-            services.Settings.ProjectTemplates = before;
+            var now = services.Settings.ProjectTemplates.ToList();
+            if (now.Any(t => t.Id == template.Id))
+                return;
+            now.Insert(Math.Min(place, now.Count), template);
+            services.Settings.ProjectTemplates = now;
             TemplatesChanged();
         });
     }

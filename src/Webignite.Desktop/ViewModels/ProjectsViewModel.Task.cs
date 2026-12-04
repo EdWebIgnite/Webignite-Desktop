@@ -343,17 +343,24 @@ public sealed partial class TaskDetail : ObservableObject
 
     partial void OnProblemChanged(string value) => OnPropertyChanged(nameof(HasProblem));
 
-    /// <summary>Shows the task as stored now, with its subtasks.</summary>
+    /// <summary>
+    /// Shows the task as stored now, with its subtasks. A title, description or tags still being typed are left as
+    /// typed, to be saved a moment later as usual: another change in the pane (a tick, a date, a person) reloads it,
+    /// and would otherwise throw the typing away.
+    /// </summary>
     public void Reload()
     {
         if (services.Projects.GetTask(Task.Id) is { } fresh)
             Task = fresh;
         loading = true;
-        (titleTyped, descriptionTyped, tagsTyped) = (false, false, false);
-        Title = Task.Title;
+        if (!titleTyped)
+            Title = Task.Title;
         Done = Task.Done;
-        Description = ProjectRules.Description(Task);
-        DescriptionRevision = 0;
+        if (!descriptionTyped)
+        {
+            Description = ProjectRules.Description(Task);
+            DescriptionRevision = 0;
+        }
         AssignedTo = People.FirstOrDefault(p => p.Value == Task.AssignedTo) ?? People.FirstOrDefault();
         For = ForChoices.FirstOrDefault(p => p.Value == Task.For) ?? ForChoices.FirstOrDefault();
         Company = CompanyChoices.FirstOrDefault(c => c.Value == Task.CompanyId) ?? CompanyChoices.FirstOrDefault();
@@ -368,7 +375,8 @@ public sealed partial class TaskDetail : ObservableObject
         RepeatByWeekday = Task.RepeatOn is not null;
         DueTimeText = Task.DueTime is { } time ? time.ToString("t", System.Globalization.CultureInfo.CurrentCulture) : "";
         DueTimeProblem = "";
-        TagsText = string.Join(", ", Task.Tags);
+        if (!tagsTyped)
+            TagsText = string.Join(", ", Task.Tags);
         ShowOtherTags();
         Headings = page.HeadingChoices(Task.ProjectId);
         OnPropertyChanged(nameof(Headings));

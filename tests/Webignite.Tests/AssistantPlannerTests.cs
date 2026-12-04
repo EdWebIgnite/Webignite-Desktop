@@ -72,6 +72,25 @@ public sealed class AssistantPlannerTests : IDisposable
     }
 
     [Fact]
+    public void An_update_turned_down_changes_nothing_not_even_the_move()
+    {
+        planner.CreateProject("Brochure site");
+        planner.CreateProject("Website");
+        planner.AddTask("Brochure site", "Contact form", due: "2026-11-10");
+
+        Assert.Throws<ArgumentException>(() => planner.UpdateTask("contact form", moveToProject: "Website", priority: "urgent"));
+        Assert.Throws<ArgumentException>(() => planner.UpdateTask("contact form", moveToProject: "Website", start: "2026-11-20"));
+
+        var task = planner.GetTask("contact form").Task;
+        Assert.Equal("Brochure site", task.Project);
+        Assert.Equal("Normal", task.Priority);
+
+        // Given right, the move and the change both happen.
+        var moved = planner.UpdateTask("contact form", moveToProject: "Website", priority: "high");
+        Assert.Equal(("Website", "High"), (moved.Task.Project, moved.Task.Priority));
+    }
+
+    [Fact]
     public void Subtasks_comments_fields_and_dependencies()
     {
         planner.CreateProject("Shop");
