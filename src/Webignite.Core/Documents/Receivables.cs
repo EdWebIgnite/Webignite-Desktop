@@ -36,6 +36,13 @@ public static class Receivables
         : d.Status == DocumentStatus.Issued ? OwnInvoicing.Due(d)
         : Math.Max(0, d.Xero.AmountDue ?? d.Document.Total ?? 0);
 
+    /// <summary>
+    /// What was paid on an invoice: for one made here, its payments (not what credit notes or deposits taken off
+    /// covered, which were not paid on it); for one in Xero, Xero's amount paid, else its total.
+    /// </summary>
+    public static decimal PaidAmount(StoredDocument d) =>
+        d.Own is not null ? OwnInvoicing.Paid(d) : d.Xero.AmountPaid ?? d.Document.Total ?? 0;
+
     public static bool IsOverdue(StoredDocument d, DateOnly today) =>
         Outstanding(d) > 0 && d.Document.DueOrExpiryDate is { } due && due < today;
 

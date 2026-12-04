@@ -25,7 +25,7 @@ public static class DocumentTiles
             [
                 new("Owed to you", Money.Show(Receivables.Owed(owing)), Count(owing.Count, "invoice"), DocumentShow.Owing),
                 new("Overdue", Money.Show(Receivables.Overdue(overdue, today)), Count(overdue.Count, "invoice"), DocumentShow.Overdue, Problem: overdue.Count > 0),
-                new($"Paid in {month}", Money.Show(paid.Sum(d => d.Document.Total ?? 0)), Count(paid.Count, "invoice"), DocumentShow.Settled),
+                new($"Paid in {month}", Money.Show(paid.Sum(Receivables.PaidAmount)), Count(paid.Count, "invoice"), DocumentShow.Settled),
             ];
         }
         var waiting = mine.Where(d => Receivables.IsOpenQuote(d, today)).ToList();

@@ -28,6 +28,51 @@ public sealed class DepositTests
     }
 
     [Fact]
+    public void A_deposit_credited_in_full_isnt_taken_off_the_final_invoice()
+    {
+        var quote = Quote();
+        var deposit = OwnInvoicing.Issue(Deposits.Make(quote, 50m, Samples.Settings, Due.AddDays(-50)), [quote], On(Due.AddDays(-50)))!;
+        deposit = OwnInvoicing.Credit(deposit, null, "Client changed their mind", Due.AddDays(-40), [quote, deposit], On(Due.AddDays(-40)))!;
+        var draft = DocumentCopies.Copy(quote, DocumentKind.Invoice, Samples.Settings, Due.AddDays(-14));
+        var final = OwnInvoicing.Issue(Deposits.Take(draft, quote, [quote, deposit]), [quote, deposit], On(Due.AddDays(-14)))!;
+        Assert.Empty(final.DepositsTaken);
+        Assert.Equal(9000m, OwnInvoicing.Due(final));
+        Assert.Equal(100m, Deposits.Left(quote, [quote, deposit]));
+    }
+
+    [Fact]
+    public void Deposits_never_add_up_to_more_than_the_quote()
+    {
+        var quote = Quote();
+        var deposit = OwnInvoicing.Issue(Deposits.Make(quote, 70m, Samples.Settings, Due.AddDays(-50)), [quote], On(Due.AddDays(-50)))!;
+        var left = Deposits.Left(quote, [quote, deposit]);
+        Assert.Equal(30m, left);
+        Assert.NotNull(Deposits.Check(70m, left));
+        Assert.Null(Deposits.Check(30m, left));
+        Assert.Null(Deposits.Check(70m));
+    }
+
+    [Fact]
+    public void A_final_invoice_cut_below_the_deposits_takes_off_no_more_than_its_total()
+    {
+        var quote = Quote();
+        var deposit = OwnInvoicing.Issue(Deposits.Make(quote, 50m, Samples.Settings, Due.AddDays(-50)), [quote], On(Due.AddDays(-50)))!;
+        var draft = DocumentCopies.Copy(quote, DocumentKind.Invoice, Samples.Settings, Due.AddDays(-14));
+        draft = draft with { Document = DocumentDefaults.Complete(draft.Document with { Lines = [Samples.Priced("Website, cut down", 1, 3000m)], DocumentDiscountPercent = null, Total = null, Subtotal = null }, Samples.Settings, Due.AddDays(-14)) };
+        var taken = Deposits.Take(draft, quote, [quote, deposit]);
+        Assert.Equal(3000m, Deposits.Taken(taken));
+    }
+
+    [Fact]
+    public void Credited_for_the_rest_after_its_deposit_it_is_paid_as_settling_says()
+    {
+        var (quote, deposit, final) = Billed();
+        var credited = OwnInvoicing.Credit(final, null, "Rest of the job dropped", Due, [quote, deposit, final], On(Due))!;
+        Assert.Equal(Settlement.Paid, credited.Settled!.As);
+        Assert.Equal(Settlement.Paid, OwnInvoicing.Settle(credited).Settled!.As);
+    }
+
+    [Fact]
     public void The_deposit_is_a_share_of_the_discounted_price_and_carries_no_discount_clause()
     {
         var (quote, deposit, _) = Billed();

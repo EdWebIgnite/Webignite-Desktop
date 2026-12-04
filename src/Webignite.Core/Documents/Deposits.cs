@@ -16,9 +16,31 @@ public static class Deposits
         quote.Document.Kind == DocumentKind.Quote && (quote.Document.Total ?? 0) > 0
         && quote.Settled?.As is null or Settlement.Accepted;
 
-    /// <summary>Why the percentage typed can't be used, or null when it can.</summary>
-    public static string? Check(decimal? percent) =>
-        percent is not > 0 or > 100 ? "Type a percentage above 0 and up to 100." : null;
+    /// <summary>
+    /// Why the percentage typed can't be used, or null when it can. <paramref name="left"/> is the share of the quote
+    /// not billed as deposits yet (<see cref="Left"/>): deposits never add up to more than the quote.
+    /// </summary>
+    public static string? Check(decimal? percent, decimal left = 100) =>
+        left <= 0 ? "The deposits billed already come to the whole quote."
+        : percent is not > 0 || percent > left
+            ? left < 100 ? $"Deposits billed already come to {Share(100 - left)}% of the quote. Type a percentage above 0 and up to {Share(left)}."
+            : "Type a percentage above 0 and up to 100."
+        : null;
+
+    /// <summary>The share of the quote, in percent, not billed as deposits yet.</summary>
+    public static decimal Left(StoredDocument quote, IEnumerable<StoredDocument> all) =>
+        quote.Document.Total is > 0 and var total ? Math.Max(0, Math.Round(100 - On(quote, all).Sum(Counts) * 100 / total, 2)) : 0;
+
+    /// <summary>
+    /// What a deposit invoice stands for: its total less what was credited on it. A deposit credited in full stands for
+    /// nothing, so a final invoice doesn't take it off. In Xero only the settlement is known: credited, it is nothing.
+    /// </summary>
+    public static decimal Counts(StoredDocument deposit) =>
+        deposit.Xero.Id is not null && deposit.Own is null
+            ? deposit.Settled?.As == Settlement.Credited ? 0 : deposit.Document.Total ?? 0
+            : Math.Max(0, (deposit.Document.Total ?? 0) - OwnInvoicing.Credited(deposit));
+
+    private static string Share(decimal percent) => percent.ToString("0.##", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The deposit invoice: one line for the share of the quote's price, VAT as the quote has it, the quote's customer,
@@ -53,10 +75,11 @@ public static class Deposits
         };
     }
 
-    /// <summary>The deposit invoices on a quote that count: made final (not voided) or in Xero.</summary>
+    /// <summary>The deposit invoices on a quote that count: made final (not voided) or in Xero, and not credited in full.</summary>
     public static IReadOnlyList<StoredDocument> On(StoredDocument quote, IEnumerable<StoredDocument> all) =>
         [.. all.Where(d => d.DepositFor == quote.Id && d.Document.Kind == DocumentKind.Invoice
-            && (d.Own is { Voided: null } && d.Status == DocumentStatus.Issued || d.Xero.Id is not null && d.Settled?.As is not (Settlement.Voided or Settlement.Deleted)))
+            && (d.Own is { Voided: null } && d.Status == DocumentStatus.Issued || d.Xero.Id is not null && d.Settled?.As is not (Settlement.Voided or Settlement.Deleted))
+            && Counts(d) > 0)
             .OrderBy(d => d.Created)];
 
     /// <summary>
@@ -73,14 +96,24 @@ public static class Deposits
             ? $"{OwnInvoicing.NumberOf(final) ?? "The final invoice"} already takes this deposit off. Void or credit that invoice first, or nobody is billed for it."
             : null;
 
-    /// <summary>A final invoice from the quote, with the quote's deposits to take off: those no other live invoice takes already.</summary>
+    /// <summary>
+    /// A final invoice from the quote, with the quote's deposits to take off: those no other live invoice takes already,
+    /// each for what it stands for (<see cref="Counts"/>), and never more in all than the invoice's total.
+    /// </summary>
     public static StoredDocument Take(StoredDocument invoice, StoredDocument quote, IEnumerable<StoredDocument> all)
     {
         var everything = all as IReadOnlyCollection<StoredDocument> ?? [.. all];
-        return invoice with
+        var room = Math.Max(0, invoice.Document.Total ?? 0);
+        var taken = new List<DepositTaken>();
+        foreach (var d in On(quote, everything).Where(d => TakenBy(d, everything.Where(o => o.Id != invoice.Id)) is null))
         {
-            DepositsTaken = [.. On(quote, everything).Where(d => TakenBy(d, everything.Where(o => o.Id != invoice.Id)) is null).Select(d => new DepositTaken(d.Id, OwnInvoicing.NumberOf(d) ?? "the deposit", d.Document.Total ?? 0))],
-        };
+            var amount = Math.Min(Counts(d), room);
+            if (amount <= 0)
+                break;
+            taken.Add(new DepositTaken(d.Id, OwnInvoicing.NumberOf(d) ?? "the deposit", amount));
+            room -= amount;
+        }
+        return invoice with { DepositsTaken = taken };
     }
 
     /// <summary>What the deposits taken off come to.</summary>

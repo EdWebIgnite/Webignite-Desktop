@@ -221,10 +221,7 @@ public static partial class OwnInvoicing
             return null;
         var credit = new OwnCredit(NextCreditNumber(all), date, Money.Cents(amount ?? Due(s)), string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(), now);
         var credited = s with { Own = s.Own! with { Credits = [.. s.Own.Credits, credit] } };
-        return Due(credited) > 0 ? credited : credited with
-        {
-            Settled = new SettledState { On = now, As = Paid(credited) > 0 ? Settlement.Paid : Settlement.Credited },
-        };
+        return Due(credited) > 0 ? credited : PaidDay(credited with { Settled = new SettledState { On = now, As = SettledAs(credited) } });
     }
 
     // Quotes
@@ -254,16 +251,24 @@ public static partial class OwnInvoicing
             return s;
         if (own.Voided is { } voided)
             return s.Settled?.As == Settlement.Voided ? s : s with { Settled = new SettledState { On = voided, As = Settlement.Voided } };
-        var paid = Paid(s);
         if (Due(s) > 0)
             return s.Settled?.As is Settlement.Paid or Settlement.Credited ? s with { Settled = null } : s;
-        // Covered by payments or by deposits taken off is paid; only credit notes alone make it credited.
-        var how = paid > 0 || Deposits.Taken(s) > 0 ? Settlement.Paid : Settlement.Credited;
+        var how = SettledAs(s);
         if (s.Settled?.As == how)
-            return s;
+            return PaidDay(s);
         var on = own.Payments.Select(p => p.Recorded).Concat(own.Credits.Select(c => c.Recorded)).DefaultIfEmpty(own.Issued).Max();
-        return s with { Settled = new SettledState { On = on, As = how } };
+        return PaidDay(s with { Settled = new SettledState { On = on, As = how } });
     }
+
+    // Nothing left owed: covered by payments or by deposits taken off is paid; only credit notes alone make it credited.
+    private static Settlement SettledAs(StoredDocument s) => Paid(s) > 0 || Deposits.Taken(s) > 0 ? Settlement.Paid : Settlement.Credited;
+
+    // Paid with payments recorded: the day of the last one, as Record gives it, so it counts in "Paid in" the month and
+    // in days to pay, however the rest was settled (a credit note for the balance, say).
+    private static StoredDocument PaidDay(StoredDocument s) =>
+        s.Settled?.As == Settlement.Paid && s.Xero.PaidOn is null && s.Own?.Payments is { Count: > 0 } payments
+            ? s with { Xero = s.Xero with { PaidOn = payments.Max(p => p.Date) } }
+            : s;
 
     /// <summary>
     /// Numbers given to more than one quote or invoice made here, as when both PCs made one final before either heard

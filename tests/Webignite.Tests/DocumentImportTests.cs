@@ -63,6 +63,23 @@ public class DocumentImportTests
     }
 
     [Fact]
+    public void Lines_with_only_an_amount_come_to_that_amount_and_quantities_read_thousands()
+    {
+        const string csv = """
+            Type,Number,Client,Date,Description,Quantity,Line Amount,Total
+            Invoice,WI-80,Modics,1 Dec 2024,Banners,3,100.00,"1,100.00"
+            Invoice,WI-80,Modics,1 Dec 2024,Flyers,"1,000",1000.00,"1,100.00"
+            """;
+
+        var plan = DocumentImport.Plan(csv, null, [], Now);
+
+        Assert.Empty(plan.Problems);
+        var lines = plan.Documents.Single().Document.Lines;
+        Assert.Equal([100m, 1000m], lines.Select(l => l.Amount()));
+        Assert.Equal([3m, 1000m], lines.Select(l => l.Quantity ?? 0));
+    }
+
+    [Fact]
     public void Numbers_already_here_are_left_out_so_a_file_can_come_in_twice()
     {
         const string csv = "Invoice number,Customer,Total\nINV-0050,G3,100\nINV-0052,G3,200\n";
