@@ -229,7 +229,10 @@ dotnet build Webignite.slnx
 dotnet test --solution Webignite.slnx
 dotnet run --project tools/Snapshot -- shots
 dotnet run --project tools/Measure -c Release
+tools/Dates/run-on-dates.sh Release   # Linux, needs faketime: the tests on the next seven days and the awkward ones
 ```
+
+Tests on other days (`tools/Dates/run-on-dates.sh`, the "Tests on other days" workflow, also every night) run the tests as if today were each of the next seven days, the ends of months and of the tax year, a leap day and either side of midnight. A test built on the demo data, which is laid out around today, must not assume which day of the week or month today is or which month a spend falls in: set up what it relies on itself, as `MonthEndPageTests` adds the earlier spend it needs. A rule in Core takes the day as a parameter, so its own test picks the day.
 
 Measure fails when start-up time or memory passes `tools/Measure/limits.json`, or when a page or its screen is still in memory after it is let go. A screen that puts a handler on the window (or anything else that outlives it) keeps the window holding the screen; remember what it was put on and take it off when the screen is taken off screen, as `MarkupView` does. A new tool that opens and closes (a viewer, the file explorer) gets the same open-and-let-go check there. Raise a limit only on purpose, in the PR that needs it, saying why.
 

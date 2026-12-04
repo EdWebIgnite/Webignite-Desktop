@@ -99,7 +99,9 @@ A mail in its own window (`ComposeWindow`) didn't lay itself out again when it g
 
 ## Bugs for the next bug run (noted 4 Dec 2026)
 
-- Fixed in #414: `MonthEndPageTests` and `FridayReconcilePageTests` failed on Fridays early in a month. The tests assumed where the demo's spends and mail fall, which moves with the day; the app was right. A sweep for other tests that read `DateTime.Today` is the first job of the bug run.
+- Fixed in #414: `MonthEndPageTests` and `FridayReconcilePageTests` failed on Fridays early in a month (the Friday one on every Friday). The tests assumed where the demo's spends and mail fall, which moves with the day; the app was right.
+- Swept: every test run as if it were each of 14 awkward days (month starts and ends, Fridays, 28 Feb and 1 Mar, a leap day, either side of midnight). Nothing else breaks. That check now runs in CI on every PR and every night, a week ahead (`tools/Dates/run-on-dates.sh`, workflow "Tests on other days").
+- Next in the bug run: a review pass area by area (billing, books, mail, Planner) for real bugs, not only tests.
 - After the first update as Ignis, check that the Start menu and desktop shortcuts are renamed Ignis with the new icon (Velopack should move them over when the title changes; if not, they need renaming by hand once).
 
 ## Still open
