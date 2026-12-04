@@ -153,7 +153,7 @@ public static class DocumentImport
             if (description.Length == 0 && price is null && amount is null)
                 continue;
             if (price is null && amount is not null)
-                (quantity, price) = (quantity is > 0 ? quantity : 1, quantity is > 0 ? Money.Cents(amount.Value / quantity.Value) : amount);
+                (quantity, price) = FromAmount(amount.Value, quantity);
             lines.Add(price is null
                 ? new Line { Description = description }
                 : new Line { Description = description.Length > 0 ? description : "As quoted", Quantity = quantity ?? 1, UnitPrice = price, SourceLineTotal = amount });
@@ -280,8 +280,19 @@ public static class DocumentImport
         text.Length > 0 && DateTime.TryParseExact(text.Trim(), DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var when)
             ? DateOnly.FromDateTime(when) : null;
 
-    private static decimal? Number(string text) =>
-        decimal.TryParse(text.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
+    // A quantity as people type it: "3", "2,5" or "1,000" (a thousand, not one), as Money.Parse reads amounts.
+    private static decimal? Number(string text) => Money.Parse(text);
+
+    // A row with only the line's amount: the unit price is the amount shared over the quantity, to four places as Xero
+    // keeps them, so the line still comes to the amount (R 100 for 3 is 3 at 33.3333, not 3 at 33.33, R 99.99). When it
+    // can't come to the amount exactly, it is one at the amount.
+    private static (decimal Quantity, decimal Price) FromAmount(decimal amount, decimal? quantity)
+    {
+        if (quantity is not { } q || q <= 0)
+            return (1, amount);
+        var price = Math.Round(amount / q, 4, MidpointRounding.AwayFromZero);
+        return Money.Cents(q * price) == Money.Cents(amount) ? (q, price) : (1, amount);
+    }
 
     private static string Count(int n, string noun) => n == 0 ? "" : n == 1 ? $"1 {noun}" : $"{n} {noun}s";
 

@@ -54,6 +54,15 @@ public sealed class OwnInvoicingStep2Tests
     }
 
     [Fact]
+    public void Part_paid_then_credited_for_the_rest_it_is_paid_on_the_day_of_the_payment()
+    {
+        var invoice = OwnInvoicing.Record(Issued(), 600m, Samples.Today.AddDays(-3), "EFT", Now)!;
+        var settled = OwnInvoicing.Credit(invoice, null, "Rest written off", Samples.Today, [invoice], Now)!;
+        Assert.Equal((Settlement.Paid, Samples.Today.AddDays(-3)), (settled.Settled!.As, settled.Xero.PaidOn));
+        Assert.Equal(600m, Receivables.PaidAmount(settled));
+    }
+
+    [Fact]
     public void A_line_given_back_free_makes_a_debit_and_the_books_still_balance()
     {
         var invoice = Issued(Samples.Priced("Six page website", 1, 10000m), Samples.Priced("Hosting, first year free", 1, -1200m));

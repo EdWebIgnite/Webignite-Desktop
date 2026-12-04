@@ -155,7 +155,7 @@ public static class Projection
             ? Ledger.Sum(entries.Where(e => Ledger.InMonth(e.Date, month)), EntryKind.Received)
             : documents
                 .Where(d => d.Document.Kind == DocumentKind.Invoice && d.Xero.PaidOn is { } paid && Ledger.InMonth(paid, month))
-                .Sum(d => d.Xero.AmountPaid ?? d.Document.Total ?? 0);
+                .Sum(Receivables.PaidAmount);
 
     /// <summary>The 12 months the chart and table show, oldest first.</summary>
     public static IReadOnlyList<ProjectionMonth> Months(IncomePlan plan, IEnumerable<MoneyEntry> entries,

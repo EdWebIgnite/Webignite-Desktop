@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Documents;
@@ -20,7 +19,7 @@ public partial class DocumentEditorViewModel
     public partial string DepositProblem { get; set; } = "";
 
     /// <summary>What the deposit comes to at the share typed, e.g. "R 4 500.00", or empty when the share isn't a number.</summary>
-    public string DepositAmountText => stored is { } quote && Percent(DepositPercentText) is { } percent && Deposits.Check(percent) is null
+    public string DepositAmountText => stored is { } quote && Percent(DepositPercentText) is { } percent && Deposits.Check(percent, Deposits.Left(quote, services.Documents.List())) is null
         ? Money.Show(Money.Cents(quote.Document.NetSubtotal() * percent / 100m) * (1 + (quote.Document.VatRate ?? 0) / 100m), quote.Document.Currency)
         : "";
 
@@ -33,7 +32,7 @@ public partial class DocumentEditorViewModel
     /// <summary>The deposits on this invoice's quote, taken off what's owed when it is made final: "Less deposit, INV-0120: R 4 500.00".</summary>
     public string DepositsNote => stored is { FromQuote: { } quoteId, Status: not DocumentStatus.Issued } && OwnMode && services.Documents.Get(quoteId) is { } quote
         && Deposits.On(quote, services.Documents.List()) is { Count: > 0 } deposits
-        ? string.Join("\n", deposits.Select(d => $"Less deposit, {OwnInvoicing.NumberOf(d)}: {Money.Show(d.Document.Total ?? 0, d.Document.Currency)}")) + "\nThese come off what's owed when it is made final."
+        ? string.Join("\n", deposits.Select(d => $"Less deposit, {OwnInvoicing.NumberOf(d)}: {Money.Show(Deposits.Counts(d), d.Document.Currency)}")) + "\nThese come off what's owed when it is made final."
         : "";
 
     public bool HasDepositsNote => DepositsNote.Length > 0;
@@ -45,7 +44,7 @@ public partial class DocumentEditorViewModel
         if (stored is not { } quote || !CanBillDeposit)
             return;
         var percent = Percent(DepositPercentText);
-        if (Deposits.Check(percent) is { } problem)
+        if (Deposits.Check(percent, Deposits.Left(quote, services.Documents.List())) is { } problem)
         {
             DepositProblem = problem;
             return;
@@ -59,9 +58,8 @@ public partial class DocumentEditorViewModel
         services.Go.Document(deposit);
     }
 
-    private static decimal? Percent(string? typed) =>
-        decimal.TryParse(typed?.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.CurrentCulture, out var value)
-        || decimal.TryParse(typed?.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.InvariantCulture, out value) ? value : null;
+    // "50", "2.5" or "2,5", the same on any PC: not read by the PC's region, where "2.5" can mean 25.
+    private static decimal? Percent(string? typed) => Money.Parse(typed?.Trim().TrimEnd('%'));
 
     // A final invoice from a quote takes the quote's deposits off, as they stand when it is made final.
     private StoredDocument WithDeposits(StoredDocument invoice) =>
