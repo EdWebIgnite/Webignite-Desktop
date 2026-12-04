@@ -10,8 +10,16 @@ internal sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        // Lets the installer and updater do their part (shortcuts, clean upgrades) before the window opens.
-        VelopackApp.Build().Run();
+        // Lets the installer and updater do their part (shortcuts, clean upgrades) before the window opens. After an
+        // update, Ignis pinned to the taskbar is given the new version's icon (Windows would keep the old one).
+        var velopack = VelopackApp.Build();
+        if (OperatingSystem.IsWindows())
+            velopack = velopack.OnAfterUpdateFastCallback(_ =>
+            {
+                if (OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe && Path.GetDirectoryName(Path.GetDirectoryName(exe)) is { } root)
+                    TaskbarPin.Refresh(root, exe);
+            });
+        velopack.Run();
         // A second start hands over to the copy already running (and what it was asked to open) and stops here.
         if (OperatingSystem.IsWindows() && !SingleCopy.Claim(args))
             return;
