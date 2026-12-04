@@ -115,6 +115,7 @@ flowchart BT
 | `tools/Measure` | Opens the app on a year of made-up work and measures start-up time and memory, then opens and lets go of every page twice, checking each page and its screen are freed and nothing is left behind. Fails past `limits.json`; CI runs it and puts the numbers in the run's summary. | Avalonia.Headless |
 | `tools/Snapshot` | Builds sample data in a throwaway database, saves a screenshot of each screen and runs checks along the way (a failed check fails the run). CI runs it on every pull request and keeps the pictures. | Avalonia.Headless |
 | `tools/Dates` | `run-on-dates.sh`: the two test projects run as if today were each of the next seven days and the awkward ones (month ends, the tax year's end, a leap day, either side of midnight), through libfaketime on Linux. The "Tests on other days" workflow runs it on every pull request, on main and every night. |
+| `tools/Icon` | `draw.py`: draws the Ignis icon (the swirl, flat, on a transparent background) and writes `Assets/ignis.ico` and `Assets/icon.png`. Change the points in it to change the icon; Python with Pillow and numpy. |
 | `tools/IconImport` | A Python script, not part of the build, that turns Iconoir SVGs (from `npm pack iconoir`, unpacked outside the repository) into the paths in `Styles/Icons.axaml`, and `map.txt`, which Iconoir icon each key shows. |
 
 ## 3. Inside the projects
