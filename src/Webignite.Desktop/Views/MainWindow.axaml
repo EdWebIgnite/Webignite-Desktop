@@ -366,7 +366,8 @@
            while it shows (MainWindow.Menu.cs). -->
       <!-- As Word has it: the tabs across the top (Mail, Planner, Accounts, Computer, Tools) with search, chat,
            the bell and Settings at the right end of the same row (Views/MenuBarView), and under them the ribbon: the
-           pages and tools of the tab whose page is on screen, the page marked (MainDrawerPart). Ctrl+F1 folds it. -->
+           pages and tools of the tab whose page is on screen, the page marked (MainDrawerPart). Ctrl+F1, the arrow or a
+           double click on its empty space folds it, and a double click on the strip left brings it back. -->
       <Border DockPanel.Dock="Top" Classes="areabar" IsVisible="{Binding MenuPart.HasTopTabs}">
         <!-- Never overlapping: as the window narrows, the buttons lose their words, then the tabs, then Search and
              Chat move into the ... menu (MainWindow.Menu.cs, SqueezeTop). -->
@@ -375,12 +376,12 @@
           <ContentControl x:Name="MenuBarHost" VerticalAlignment="Center" ClipToBounds="False" />
         </c:SqueezeRow>
       </Border>
-      <Border DockPanel.Dock="Top" Classes="ribbon" IsVisible="{Binding MenuPart.HasTopTabs}"
+      <Border DockPanel.Dock="Top" Classes="ribbon" IsVisible="{Binding MenuPart.HasTopTabs}" DoubleTapped="RibbonDoubleTapped"
               Classes.mail="{Binding DrawerPart.RibbonIsMail}" Classes.planner="{Binding DrawerPart.RibbonIsPlanner}" Classes.accounts="{Binding DrawerPart.RibbonIsAccounts}"
               Classes.computer="{Binding DrawerPart.RibbonIsComputer}" Classes.tools="{Binding DrawerPart.RibbonIsTools}">
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="ribbonfold" Command="{Binding DrawerPart.ToggleRibbonCommand}" VerticalAlignment="Top"
-                  ToolTip.Tip="Fold the ribbon away, or bring it back (Ctrl+F1)">
+                  ToolTip.Tip="Fold the ribbon away, or bring it back (Ctrl+F1, or double-click an empty part of it)">
             <Panel>
               <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" IsVisible="{Binding !DrawerPart.RibbonFolded}" />
               <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding DrawerPart.RibbonFolded}" />

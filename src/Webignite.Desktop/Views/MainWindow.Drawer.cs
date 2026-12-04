@@ -22,6 +22,22 @@ public partial class MainWindow
         }
     }
 
+    // A double click on the ribbon's empty space folds it away, and on the strip left behind brings it back, as in
+    // Word. A double click on a page, the fold arrow or the scroll bar is theirs, not the ribbon's.
+    private void RibbonDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        for (var at = e.Source as Visual; at is not null && at != sender; at = at.GetVisualParent())
+        {
+            if (at is Button or Avalonia.Controls.Primitives.ScrollBar)
+                return;
+        }
+        if (DataContext is MainViewModel main)
+        {
+            main.DrawerPart.ToggleRibbonCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     public Border DrawerCard(IReadOnlyList<DrawerItem> items)
     {
         var row = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = 92 * 6 };
