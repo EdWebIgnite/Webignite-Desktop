@@ -23,13 +23,26 @@ public sealed class XeroStandings(XeroApi api)
         return found;
     }
 
-    /// <summary>Quotes by Xero ID, one at a time: Xero can't fetch quotes by a list of IDs.</summary>
+    /// <summary>
+    /// Quotes by Xero ID, one at a time: Xero can't fetch quotes by a list of IDs. One Xero turns down (gone, or in
+    /// another organisation) is left out, like an invoice Xero doesn't return, so the others are still read; not
+    /// reaching Xero at all stops it.
+    /// </summary>
     public async Task<IReadOnlyDictionary<string, XeroStanding>> QuotesAsync(IEnumerable<string> ids, CancellationToken cancel = default)
     {
         var found = new Dictionary<string, XeroStanding>(StringComparer.OrdinalIgnoreCase);
         foreach (var id in ids.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if ((await api.GetAsync($"Quotes/{id}", cancel))["Quotes"]?[0] is JsonObject row)
+            JsonObject answer;
+            try
+            {
+                answer = await api.GetAsync($"Quotes/{id}", cancel);
+            }
+            catch (XeroException e) when (e.InnerException is null)
+            {
+                continue;
+            }
+            if (answer["Quotes"]?[0] is JsonObject row)
                 found[id] = ToStanding(row);
         }
         return found;

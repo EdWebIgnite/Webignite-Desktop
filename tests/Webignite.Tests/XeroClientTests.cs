@@ -115,6 +115,26 @@ public sealed class XeroClientTests : IDisposable
     }
 
     [Fact]
+    public async Task A_client_from_xero_deleted_here_isnt_brought_back()
+    {
+        var watch = new XeroClientWatch(store, _ => Task.FromResult<IReadOnlyList<XeroCustomer>>([
+            new XeroCustomer("X1", "Bosveld Builders", "pieter@bosveldbuilders.co.za"),
+            new XeroCustomer("X2", "Karoo Coffee Roasters", "thandi@karoocoffee.co.za"),
+        ]), new FixedClock(Now));
+        await watch.RunAsync(TestContext.Current.CancellationToken);
+        store.DeleteClient(XeroClients.IdFor("X1"));
+        // Linked by hand to its Xero customer under its own id, then deleted.
+        var karoo = store.ListClients().Single(c => c.Name == "Karoo Coffee Roasters");
+        store.DeleteClient(karoo.Id);
+        store.SaveClient(Client("c9", "Karoo Coffee Roasters") with { XeroContactId = "X2" });
+        store.DeleteClient("c9");
+
+        var again = await watch.RunAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, again.Added);
+        Assert.Empty(store.ListClients());
+    }
+
+    [Fact]
     public async Task Without_xero_it_says_so_and_changes_nothing()
     {
         var watch = new XeroClientWatch(store, _ => null, new FixedClock(Now));

@@ -58,22 +58,31 @@ public sealed class XeroCorrectionsTests
     {
         var xero = new FakeXero();
         var corrections = Make(xero);
-        var voided = await corrections.VoidAsync(Approved(), Cancel);
+        var voided = await corrections.VoidAsync(Approved(), agreedToDelete: false, Cancel);
         Assert.Equal("VOIDED", Assert.Single(xero.Posts).Body["Status"]!.GetValue<string>());
         Assert.Equal(Settlement.Voided, voided.Settled?.As);
         Assert.Equal(0m, voided.Xero.AmountDue);
 
         var other = new FakeXero { Status = "DRAFT" };
-        var deleted = await Make(other).VoidAsync(Approved() with { Delivery = new() }, Cancel);
+        var deleted = await Make(other).VoidAsync(Approved() with { Delivery = new() }, agreedToDelete: true, Cancel);
         Assert.Equal("DELETED", Assert.Single(other.Posts).Body["Status"]!.GetValue<string>());
         Assert.Equal(Settlement.Deleted, deleted.Settled?.As);
+    }
+
+    [Fact]
+    public async Task A_draft_approved_in_xero_since_the_yes_to_delete_it_is_not_voided()
+    {
+        var xero = new FakeXero();
+        var e = await Assert.ThrowsAsync<XeroException>(() => Make(xero).VoidAsync(Approved(), agreedToDelete: true, Cancel));
+        Assert.Contains("approved in Xero since", e.Message, StringComparison.Ordinal);
+        Assert.Empty(xero.Posts);
     }
 
     [Fact]
     public async Task An_invoice_paid_in_xero_meanwhile_is_not_voided()
     {
         var xero = new FakeXero { AmountPaid = 200m };
-        var e = await Assert.ThrowsAsync<XeroException>(() => Make(xero).VoidAsync(Approved(), Cancel));
+        var e = await Assert.ThrowsAsync<XeroException>(() => Make(xero).VoidAsync(Approved(), agreedToDelete: false, Cancel));
         Assert.Contains("payment or credit", e.Message, StringComparison.Ordinal);
         Assert.Empty(xero.Posts);
     }

@@ -52,7 +52,11 @@ public sealed class XeroClientWatch(LocalStore store, Func<CancellationToken, Ta
                 if (ClientDirectory.Find(store.ListClients(), contact.Name) is not null)
                     continue;
                 // The id is made from Xero's, so both PCs bringing in the same customer keep one client when they sync.
-                store.SaveClient(XeroClients.New(contact, "xc-" + contact.Id.ToLowerInvariant(), now));
+                // One deleted here stays deleted: Xero still has the customer, but the person chose not to keep them.
+                var id = XeroClients.IdFor(contact.Id);
+                if (store.GoneAt("client", id) is not null)
+                    continue;
+                store.SaveClient(XeroClients.New(contact, id, now));
                 added++;
             }
             var filled = 0;

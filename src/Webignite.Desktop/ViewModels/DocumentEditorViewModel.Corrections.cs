@@ -76,9 +76,11 @@ public partial class DocumentEditorViewModel
             OwnChange(s => OwnInvoicing.Void(s, DateTimeOffset.Now), s => $"{s.Own!.Number} is void and no longer owed.");
             return Task.CompletedTask;
         }
+        // What the question said, delete the draft or void it, as the person saw it: Xero may have moved on since.
+        var agreedToDelete = stored is not null && InvoiceCorrections.IsXeroDraft(stored);
         return Correct(async corrections =>
         {
-            stored = await corrections.VoidAsync(stored!);
+            stored = await corrections.VoidAsync(stored!, agreedToDelete);
             return stored.Settled?.As == Settlement.Deleted ? "Deleted in Xero." : $"{stored.Xero.Number} is void in Xero and no longer owed.";
         });
     }

@@ -31,6 +31,15 @@ public sealed class XeroRepeatingTests
     }
 
     [Fact]
+    public void Ending_before_its_day_in_the_last_month_bills_no_invoice_that_month()
+    {
+        var before = XeroRepeating.ToRetainer(Hosting() with { EndDate = new DateOnly(2027, 6, 15) }, Today, DateTimeOffset.UtcNow);
+        Assert.Equal(new DateOnly(2027, 5, 1), before.Ends);
+        var after = XeroRepeating.ToRetainer(Hosting() with { EndDate = new DateOnly(2027, 6, 25) }, Today, DateTimeOffset.UtcNow);
+        Assert.Equal(new DateOnly(2027, 6, 1), after.Ends);
+    }
+
+    [Fact]
     public void Only_running_monthly_ones_not_brought_over_already_can_become_retainers()
     {
         var made = XeroRepeating.ToRetainer(Hosting(), Today, DateTimeOffset.UtcNow);

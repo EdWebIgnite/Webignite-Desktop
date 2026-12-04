@@ -80,7 +80,13 @@ public sealed class XeroDocumentWatch(LocalStore store, Func<CancellationToken, 
                 if (store.Update(fresh.Id, current => current.Document.Origin == DocumentOrigin.Xero
                         ? fresh with
                         {
-                            Delivery = current.Delivery, Settled = fresh.Settled ?? current.Settled, Created = current.Created,
+                            // Approved or sent in Xero since it came in counts too, so a quote sent from Xero is chased.
+                            Delivery = current.Delivery with
+                            {
+                                Approved = current.Delivery.Approved ?? fresh.Delivery.Approved,
+                                Emailed = current.Delivery.Emailed ?? fresh.Delivery.Emailed,
+                            },
+                            Settled = fresh.Settled ?? current.Settled, Created = current.Created,
                             CreditNotes = current.CreditNotes, Attachments = current.Attachments, FromQuote = current.FromQuote,
                         }
                         : null) is not null)
