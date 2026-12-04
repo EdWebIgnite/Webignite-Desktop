@@ -41,6 +41,16 @@ public sealed class BankMatchingTests
     }
 
     [Fact]
+    public void One_entry_typed_in_stands_for_one_statement_line_only()
+    {
+        // Two R 500 payments two days apart and one typed in by hand between them: one is already in, the other is new.
+        var typed = new MoneyEntry { Id = "e1", Kind = EntryKind.Expense, Date = Day.AddDays(1), Amount = 500m, Party = "Builders" };
+        var matched = BankMatching.SuggestAll([Line(-500m, "POS BUILDERS"), Line(-500m, "POS BUILDERS ", days: 2)], [], [], [typed], []);
+        Assert.Equal([BankMatchKind.AlreadyEntered, BankMatchKind.NewExpense], matched.Select(m => m.Match.Kind));
+        Assert.Equal("e1", matched[0].Match.Id);
+    }
+
+    [Fact]
     public void Money_out_matching_a_bill_owed_pays_the_bill()
     {
         var bill = new SupplierBill { Id = "b1", Supplier = "xneelo (Pty) Ltd", Date = Day.AddDays(-9), Total = 1899m, Number = "INV-7790" };

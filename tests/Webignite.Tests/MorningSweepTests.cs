@@ -188,6 +188,7 @@ public sealed class MorningSweepTests
     {
         Assert.Equal([64.50m, 1250.00m, 42.80m], ReceiptMatching.AmountsIn("Total £64.50, was GBP 1,250.00 and 42.80 today"));
         Assert.Empty(ReceiptMatching.AmountsIn("Booking 4471 on 28/11/2026, table for 4"));
+        Assert.Equal([1234.56m, 12500.00m], ReceiptMatching.AmountsIn("Total paid R 1 234.56, deposit R\u00a012\u00a0500.00"));
     }
 
     [Theory]

@@ -48,7 +48,7 @@ public static partial class BankStatements
             var id = OfxField(body, "FITID");
             lines.Add(new BankLine(date, value, Tidy(description), id is { Length: > 0 } ? "ofx:" + id : KeyOf(date, value, description, null)));
         }
-        return lines.Count == 0 ? new BankStatement([], "No transactions in this file. Download it again as OFX or CSV.") : new BankStatement(lines, null);
+        return lines.Count == 0 ? new BankStatement([], "No transactions in this file. Download it again as OFX or CSV.") : new BankStatement(Numbered(lines), null);
     }
 
     public static BankStatement ReadCsv(string text)
@@ -88,7 +88,23 @@ public static partial class BankStatements
             var description = Tidy(string.Join(" ", descriptionAt.Select(i => Cell(row, i)).Where(s => !string.IsNullOrWhiteSpace(s))));
             lines.Add(new BankLine(date, value, description, KeyOf(date, value, description, Cell(row, balanceAt))));
         }
-        return lines.Count == 0 ? new BankStatement([], "No transactions under the heading row.") : new BankStatement(lines, null);
+        return lines.Count == 0 ? new BankStatement([], "No transactions under the heading row.") : new BankStatement(Numbered(lines), null);
+    }
+
+    // Two lines alike in everything (two coffees of the same price on one day, on a card export with no balance column)
+    // are two spends: the second and later get the number of their turn on the end of the key, so neither is taken for
+    // the other. The first keeps the plain key, as lines brought in before were keyed, and the same file brought in
+    // again numbers them the same way.
+    private static List<BankLine> Numbered(List<BankLine> lines)
+    {
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        var numbered = new List<BankLine>(lines.Count);
+        foreach (var line in lines)
+        {
+            var turn = seen[line.Key] = seen.GetValueOrDefault(line.Key) + 1;
+            numbered.Add(turn == 1 || !line.Key.StartsWith("line:", StringComparison.Ordinal) ? line : line with { Key = $"{line.Key}:{turn}" });
+        }
+        return numbered;
     }
 
     /// <summary>Only the lines not brought in before, by their keys.</summary>

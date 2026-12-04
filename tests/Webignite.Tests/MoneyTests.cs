@@ -31,6 +31,8 @@ public class MoneyTests
     [InlineData("R1 250", "1250")]
     [InlineData("1250,50", "1250.50")]
     [InlineData("1,250.50", "1250.50")]
+    [InlineData("1.250,50", "1250.50")]
+    [InlineData("R 1.250.000,75", "1250000.75")]
     [InlineData(" r 99 ", "99")]
     [InlineData("1,250", "1250")]
     [InlineData("R 12,500", "12500")]

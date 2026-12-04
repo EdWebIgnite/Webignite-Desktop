@@ -19,7 +19,7 @@ public static class Money
     public static string Show(decimal value, string? currency) =>
         Currencies.Format(value, currency is { Length: 3 } ? currency : Currency);
 
-    /// <summary>Reads an amount the way people type it: "£1,250", "R1 250", "1,250", "1250,50" or "1,250.50". Null if it isn't a number.</summary>
+    /// <summary>Reads an amount the way people type it: "£1,250", "R1 250", "1,250", "1250,50", "1,250.50" or "1.250,50". Null if it isn't a number.</summary>
     public static decimal? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -29,7 +29,10 @@ public static class Money
         cleaned = sign + cleaned[sign.Length..].TrimStart('R', 'r', '£', '€', '$');
         // Accept a comma as the decimal mark when there is no dot, as many people type it, except where it
         // can only be grouping: "1,250" is R 1 250, while "1250,50" and "12,5" are decimals.
-        if (!cleaned.Contains('.') && cleaned.Count(c => c == ',') == 1 && !IsThousands(cleaned))
+        // Dots for thousands and a comma for the decimals, as much of Europe writes it: "1.250,50" is 1250.50.
+        if (cleaned.LastIndexOf(',') > cleaned.LastIndexOf('.') && cleaned.Contains('.'))
+            cleaned = cleaned.Replace(".", "").Replace(',', '.');
+        else if (!cleaned.Contains('.') && cleaned.Count(c => c == ',') == 1 && !IsThousands(cleaned))
             cleaned = cleaned.Replace(',', '.');
         else
             cleaned = cleaned.Replace(",", "");

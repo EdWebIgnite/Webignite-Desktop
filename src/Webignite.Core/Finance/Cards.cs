@@ -162,10 +162,10 @@ public static class Cards
     public static IReadOnlyList<MoneyEntry> FromStatement(IEnumerable<BankLine> lines, Card card, IReadOnlyList<BankRule> rules,
         IReadOnlyList<MoneyEntry> entered, DateTimeOffset now)
     {
+        // Each spend already entered stands for one line only, so two equal spends a few days apart both come in.
         var made = new List<MoneyEntry>();
-        foreach (var line in lines.Where(l => !l.IsIn))
+        foreach (var (line, match) in BankMatching.SuggestAll(lines.Where(l => !l.IsIn), [], [], entered, rules))
         {
-            var match = BankMatching.Suggest(line, [], [], [.. entered, .. made], rules);
             if (match.Kind == BankMatchKind.AlreadyEntered)
                 continue;
             made.Add(OnCard(new MoneyEntry

@@ -21,7 +21,7 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
         var entries = store.ListEntries(from, to);
         var invoices = documents.List().Where(d => d.Document.Kind == DocumentKind.Invoice).ToList();
         var bills = store.ListSupplierBills();
-        return [.. fresh.OrderByDescending(l => l.Date).Select(l => (l, BankMatching.Suggest(l, invoices, bills, entries, settings.Rules)))];
+        return [.. BankMatching.SuggestAll(fresh, invoices, bills, entries, settings.Rules).OrderByDescending(m => m.Line.Date)];
     }
 
     /// <summary>

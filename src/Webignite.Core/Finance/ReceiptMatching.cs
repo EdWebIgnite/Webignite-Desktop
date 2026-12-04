@@ -51,7 +51,7 @@ public static partial class ReceiptMatching
         return ReceiptWords.Any(w => all.Contains(w, StringComparison.Ordinal));
     }
 
-    /// <summary>Every amount written with pence in the words: "£64.50", "GBP 1,250.00", "Total 42.80".</summary>
+    /// <summary>Every amount written with pence in the words: "£64.50", "GBP 1,250.00", "R 1 250.00", "Total 42.80".</summary>
     public static IReadOnlyList<decimal> AmountsIn(string text)
     {
         var amounts = new List<decimal>();
@@ -167,8 +167,9 @@ public static partial class ReceiptMatching
     [GeneratedRegex(@"[\p{L}\p{N}]+")]
     private static partial Regex WordPattern();
 
-    // Pence are needed, so a date or a reference isn't taken for an amount.
-    [GeneratedRegex(@"(?<![\w.,])(?:£|GBP\s?|€|EUR\s?|\$|USD\s?|R\s?)?(?<a>\d{1,3}(?:,\d{3})+\.\d{2}|\d+\.\d{2})(?![\d])", RegexOptions.IgnoreCase)]
+    // Pence are needed, so a date or a reference isn't taken for an amount. Thousands may be grouped with a comma or a
+    // space ("R 1 234.56", as South African receipts and Money.Show write them).
+    [GeneratedRegex(@"(?<![\w.,])(?:£|GBP\s?|€|EUR\s?|\$|USD\s?|R\s?)?(?<a>\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:[   ]\d{3})+\.\d{2}|\d+\.\d{2})(?![\d])", RegexOptions.IgnoreCase)]
     private static partial Regex AmountPattern();
 }
 

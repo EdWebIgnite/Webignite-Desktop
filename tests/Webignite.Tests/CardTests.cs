@@ -125,4 +125,24 @@ public sealed class CardStatementTests
         Assert.Equal(("LNER", "Travel", 42.80m, "homes-debit", "homes"), (spend.Party, spend.Category, spend.Amount, spend.CardId, spend.CompanyId));
         Assert.Empty(Cards.FromStatement(lines, card, rules, made, DateTimeOffset.Now));
     }
+
+    [Fact]
+    public void Two_equal_spends_a_few_days_apart_both_come_in()
+    {
+        var card = new Card("homes-debit", "Debit card");
+        BankLine[] lines = [new(new DateOnly(2026, 11, 3), -85m, "UBER TRIP", "k1"), new(new DateOnly(2026, 11, 5), -85m, "UBER TRIP", "k2")];
+        Assert.Equal(2, Cards.FromStatement(lines, card, [], [], DateTimeOffset.Now).Count);
+        // One of them typed in already: only the other comes in.
+        var typed = new MoneyEntry { Id = "t1", Kind = EntryKind.Expense, Date = new DateOnly(2026, 11, 3), Amount = 85m, Party = "Uber" };
+        Assert.Single(Cards.FromStatement(lines, card, [], [typed], DateTimeOffset.Now));
+    }
+
+    [Fact]
+    public void Two_lines_alike_on_a_card_export_are_two_spends_and_come_in_once()
+    {
+        const string csv = "Transaction Date,Merchant Name,Amount,Type\n2026-11-28,PRET,35.00,Purchase\n2026-11-28,PRET,35.00,Purchase\n";
+        var first = BankStatements.ReadCsv(csv).Lines;
+        Assert.Equal(2, BankStatements.New(first, new HashSet<string>(StringComparer.Ordinal)).Count);
+        Assert.Empty(BankStatements.New(BankStatements.ReadCsv(csv).Lines, first.Select(l => l.Key).ToHashSet(StringComparer.Ordinal)));
+    }
 }
