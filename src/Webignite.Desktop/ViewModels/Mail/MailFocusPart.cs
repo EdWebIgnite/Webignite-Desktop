@@ -167,7 +167,7 @@ public sealed partial class MailFocusPart(AppServices services, MailViewModel pa
             return;
         DelegateOpen = false;
         SnoozeChoices.Clear();
-        foreach (var (label, when) in Webignite.Core.Mail.Snooze.Choices(DateTimeOffset.Now))
+        foreach (var (label, when) in Webignite.Core.Mail.Snooze.Choices(DateTimeOffset.Now, TimeZoneInfo.Local))
             SnoozeChoices.Add(new FocusSnoozeChoice(label, when, this));
         SnoozeOpen = !SnoozeOpen;
     }

@@ -49,6 +49,13 @@ public sealed record MailRuleSettings
 
     /// <summary>Per mailbox id, the highest inbox UID the rules have seen. New mail is anything above it.</summary>
     public IReadOnlyDictionary<string, uint> RanUpTo { get; init; } = new Dictionary<string, uint>();
+
+    /// <summary>
+    /// The Message-IDs of the mail the rules last ran on, newest last (<see cref="MailRules.RanOnKept"/> of them). Mail
+    /// coming back to the inbox (moved back by hand, Undo, woken from snooze) gets a new number, so without this the
+    /// rules would run on it again and move it straight back out.
+    /// </summary>
+    public IReadOnlyList<string> RanOn { get; init; } = [];
 }
 
 /// <summary>What the rules want done to one mail. Marks first, the move last, since moving gives the mail a new number.</summary>
@@ -128,7 +135,26 @@ public static class MailRules
         var highest = inbox.Count == 0 ? 0 : inbox.Max(m => m.Uid);
         if (ranUpTo is not { } mark)
             return ([], highest);
-        return (inbox.Where(m => m.Uid > mark).ToList(), Math.Max(mark, highest));
+        // An empty inbox keeps its mark: it may be this PC's copy being fetched again.
+        if (inbox.Count == 0)
+            return ([], mark);
+        // Nothing above the mark, and the newest below it: the newest went elsewhere, or the server numbered the inbox
+        // afresh (from 1 again). The mark comes down to the newest here, so mail arriving after either is seen.
+        if (highest < mark)
+            return ([], highest);
+        return (inbox.Where(m => m.Uid > mark).ToList(), highest);
+    }
+
+    /// <summary>How many Message-IDs the rules remember having run on (<see cref="MailRuleSettings.RanOn"/>).</summary>
+    public const int RanOnKept = 500;
+
+    /// <summary>Fresh mail the rules haven't run on before, and the remembered list with it added.</summary>
+    public static (IReadOnlyList<MailSummary> Fresh, IReadOnlyList<string> RanOn) NotRunOn(IReadOnlyList<MailSummary> fresh, IReadOnlyList<string> ranOn)
+    {
+        var before = ranOn.ToHashSet(StringComparer.Ordinal);
+        var left = fresh.Where(m => string.IsNullOrEmpty(m.MessageId) || !before.Contains(m.MessageId)).ToList();
+        var kept = ranOn.Concat(left.Select(m => m.MessageId).OfType<string>().Where(id => id.Length > 0)).Distinct(StringComparer.Ordinal).ToList();
+        return (left, kept.Count > RanOnKept ? kept[^RanOnKept..] : kept);
     }
 
     /// <summary>

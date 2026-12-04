@@ -12,6 +12,9 @@ public sealed class MailCheck(AppServices services)
 {
     private bool running;
 
+    // Mail set for later that couldn't go, already told about, so the note isn't shown at every check.
+    private readonly HashSet<string> toldNotSent = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Checks every mailbox. Returns what went wrong, one line per problem (empty when all went well), or null
     /// when a check was already running.
@@ -77,6 +80,7 @@ public sealed class MailCheck(AppServices services)
             var account = accounts.FirstOrDefault(a => a.Id == item.AccountId);
             var drafts = account is null ? null : services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Drafts);
             var sent = false;
+            string? mayHaveGone = null;
             // Drafts is read at every check, so a draft missing from it was sent or deleted elsewhere.
             var gone = account is null || drafts is null || !services.Store.KnownMailUids(account.Id, drafts.Path).Contains(item.DraftUid);
             if (!gone)
@@ -86,24 +90,43 @@ public sealed class MailCheck(AppServices services)
                     var mime = await services.Mail.GetMessageAsync(account!, drafts!.Path, item.DraftUid);
                     using var stream = new MemoryStream(mime);
                     var message = await MimeKit.MimeMessage.LoadAsync(stream);
-                    message.Date = DateTimeOffset.Now;
-                    await services.Mail.SendAsync(account!, message, null, item.DraftUid);
-                    sent = true;
+                    // Another mail at that number (the folder was numbered afresh): the one set is taken as gone.
+                    if (!SendLater.IsSame(item, message.MessageId))
+                        gone = true;
+                    else
+                    {
+                        message.Date = DateTimeOffset.Now;
+                        await services.Mail.SendAsync(account!, message, null, item.DraftUid);
+                        sent = true;
+                    }
+                }
+                catch (MailMayHaveGoneException e)
+                {
+                    // It may have gone: never sent again on its own, or the person could get it twice.
+                    AppLog.Write("Sending a mail set for later", e);
+                    mayHaveGone = e.Message;
                 }
                 catch (MailException e)
                 {
-                    // Most likely no internet: it is tried again at the next check.
+                    // Not sent (no internet, a refused address, no password): tried again at the next check, and the
+                    // person is told the first time, so a mail that can't go isn't taken for gone.
                     AppLog.Write("Sending a mail set for later", e);
+                    if (toldNotSent.Add(item.Id))
+                        services.ShowNote?.Invoke("A mail set for later hasn't gone yet", $"\"{item.Subject}\" to {item.To}: {e.Message} It will be tried again.", null);
                 }
             }
-            if (!sent && !gone)
+            if (!sent && !gone && mayHaveGone is null)
                 continue;
             services.Settings.SendLater = services.Settings.SendLater with
             {
                 Scheduled = services.Settings.SendLater.Scheduled.Where(s => s.Id != item.Id).ToList(),
             };
-            services.ShowNote?.Invoke(sent ? $"Sent to {item.To}" : "A mail set for later wasn't sent",
-                sent ? $"\"{item.Subject}\" went at {DateTime.Now:HH:mm}, as set." : $"\"{item.Subject}\" was no longer in Drafts.", null);
+            toldNotSent.Remove(item.Id);
+            if (mayHaveGone is not null)
+                services.ShowNote?.Invoke("A mail set for later may not have gone", $"\"{item.Subject}\" to {item.To}: {mayHaveGone} It is still in Drafts.", null);
+            else
+                services.ShowNote?.Invoke(sent ? $"Sent to {item.To}" : "A mail set for later wasn't sent",
+                    sent ? $"\"{item.Subject}\" went at {DateTime.Now:HH:mm}, as set." : $"\"{item.Subject}\" was no longer in Drafts.", null);
         }
     }
 
@@ -166,6 +189,7 @@ public sealed class MailCheck(AppServices services)
     {
         var settings = services.Settings.MailRules;
         var marks = settings.RanUpTo.ToDictionary();
+        var ranOn = settings.RanOn;
         var outcomes = new List<RuleOutcome>();
         foreach (var account in accounts)
         {
@@ -174,9 +198,10 @@ public sealed class MailCheck(AppServices services)
             var (fresh, ranUpTo) = MailRules.Arrived(services.Store.ListMailSummaries(account.Id, inbox.Path, 500),
                 settings.RanUpTo.TryGetValue(account.Id, out var mark) ? mark : null);
             marks[account.Id] = ranUpTo;
+            (fresh, ranOn) = MailRules.NotRunOn(fresh, ranOn);
             outcomes.AddRange(MailRules.Apply(settings.Rules, fresh));
         }
-        services.Settings.MailRules = services.Settings.MailRules with { RanUpTo = marks };
+        services.Settings.MailRules = services.Settings.MailRules with { RanUpTo = marks, RanOn = ranOn };
         if (outcomes.Count > 0)
             await CarryAsync(outcomes, e => failed.Add("A mail rule couldn't finish: " + e));
     }

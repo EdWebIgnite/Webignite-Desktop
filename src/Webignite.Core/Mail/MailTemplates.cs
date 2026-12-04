@@ -42,7 +42,7 @@ public static class MailTemplates
     /// </summary>
     public static RichDocument Writing(MailTemplate template, string? firstName, string? clientName, IReadOnlyList<Block> signature)
     {
-        var document = RichHtml.Read(SavedReplies.Fill(template.Html, firstName, clientName), RichHtml.DataAddress);
+        var document = RichHtml.Read(SavedReplies.FillHtml(template.Html, firstName, clientName), RichHtml.DataAddress);
         if (signature.Count > 0)
         {
             document.Blocks.Add(new TextBlock());

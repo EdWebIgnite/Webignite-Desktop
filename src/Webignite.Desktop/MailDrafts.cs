@@ -62,14 +62,41 @@ public sealed class MailDrafts(AppServices services)
     /// <summary>The mailbox everyday mail goes from.</summary>
     public MailAccount? EverydayMailbox => MailAccounts.ForEveryday(services.Store.ListMailAccounts());
 
-    /// <summary>Saves a file to attach in the outgoing folder, with a name Windows accepts.</summary>
+    /// <summary>
+    /// Saves a file to attach in the outgoing folder, with a name Windows accepts, in a folder of its own: two mails
+    /// with a "report.pdf" each (or two companies' INV-0001) each keep their own file until they go. Ones older
+    /// than a month are cleared away as they come.
+    /// </summary>
     public async Task<OutgoingAttachment> AttachAsync(string fileName, byte[] data)
     {
-        var folder = Path.Combine(DataPaths.Root(), "outgoing");
+        var outgoing = Path.Combine(DataPaths.Root(), "outgoing");
+        ClearOld(outgoing);
+        var folder = Path.Combine(outgoing, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, string.Join("_", fileName.Split(Path.GetInvalidFileNameChars())));
         await File.WriteAllBytesAsync(path, data);
         return new OutgoingAttachment(fileName, data.Length, FilePath: path);
+    }
+
+    private static void ClearOld(string outgoing)
+    {
+        if (!Directory.Exists(outgoing))
+            return;
+        var before = DateTime.UtcNow.AddDays(-30);
+        foreach (var entry in new DirectoryInfo(outgoing).EnumerateFileSystemInfos().Where(e => e.LastWriteTimeUtc < before))
+        {
+            try
+            {
+                if (entry is DirectoryInfo dir)
+                    dir.Delete(recursive: true);
+                else
+                    entry.Delete();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write("Clearing an old attachment", e);
+            }
+        }
     }
 
     /// <summary>Opens the draft in Mail. False when another mail with changes is still open there.</summary>

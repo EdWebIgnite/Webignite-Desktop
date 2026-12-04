@@ -43,32 +43,39 @@ public static class Snooze
     /// The quick choices for now: later today (in three hours, on the hour) while it is before 3 in the afternoon,
     /// this evening while it is before 5, tomorrow morning, and next Monday morning.
     /// </summary>
-    public static IReadOnlyList<(string Label, DateTimeOffset When)> Choices(DateTimeOffset now)
+    /// <remarks>
+    /// Each time is the clock time on that day in <paramref name="zone"/> (the PC's, as callers pass it), so 08:00 on
+    /// a day after the clocks change is still 08:00 there. Without a zone, now's offset is kept.
+    /// </remarks>
+    public static IReadOnlyList<(string Label, DateTimeOffset When)> Choices(DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         var choices = new List<(string, DateTimeOffset)>();
-        var today = new DateTimeOffset(now.Date, now.Offset);
         if (now.TimeOfDay < TimeSpan.FromHours(15))
         {
-            var later = today.AddHours(now.Hour + 3);
+            var later = InZone(now.Date.AddHours(now.Hour + 3), now, zone);
             choices.Add(($"Later today, {later.ToString("HH:mm", CultureInfo.InvariantCulture)}", later));
         }
         if (now.TimeOfDay < TimeSpan.FromHours(17))
-            choices.Add(("This evening, 18:00", today + Evening));
-        var tomorrow = today.AddDays(1) + Morning;
+            choices.Add(("This evening, 18:00", InZone(now.Date + Evening, now, zone)));
+        var tomorrow = InZone(now.Date.AddDays(1) + Morning, now, zone);
         choices.Add(($"Tomorrow morning, {Day(tomorrow)}", tomorrow));
         var toMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
-        var monday = today.AddDays(toMonday == 0 ? 7 : toMonday) + Morning;
+        var monday = InZone(now.Date.AddDays(toMonday == 0 ? 7 : toMonday) + Morning, now, zone);
         if (monday.Date != tomorrow.Date)
             choices.Add(($"Next week, {Day(monday)}", monday));
         return choices;
     }
 
-    /// <summary>A picked day at a picked hour, in the same time zone as now. Null when that time has already passed.</summary>
-    public static DateTimeOffset? At(DateOnly day, int hour, DateTimeOffset now)
+    /// <summary>A picked day at a picked hour, by the clock in <paramref name="zone"/> on that day (else now's offset). Null when that time has already passed.</summary>
+    public static DateTimeOffset? At(DateOnly day, int hour, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
-        var when = new DateTimeOffset(day.ToDateTime(new TimeOnly(Math.Clamp(hour, 0, 23), 0)), now.Offset);
+        var when = InZone(day.ToDateTime(new TimeOnly(Math.Clamp(hour, 0, 23), 0)), now, zone);
         return when > now ? when : null;
     }
+
+    // A clock time on a day, with that day's offset in the zone: across a change of the clocks it differs from today's.
+    private static DateTimeOffset InZone(DateTime clock, DateTimeOffset now, TimeZoneInfo? zone) =>
+        new(DateTime.SpecifyKind(clock, DateTimeKind.Unspecified), zone?.GetUtcOffset(DateTime.SpecifyKind(clock, DateTimeKind.Unspecified)) ?? now.Offset);
 
     /// <summary>"until tomorrow at 08:00" or "until Mon 9 Nov at 08:00", for the note after snoozing.</summary>
     public static string Until(DateTimeOffset when, DateTimeOffset now) =>

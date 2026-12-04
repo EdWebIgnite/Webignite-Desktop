@@ -32,7 +32,17 @@ public sealed record MailFolder
 public sealed record MailPerson(string? Name, string Address)
 {
     public string Display => string.IsNullOrWhiteSpace(Name) ? Address : Name.Trim();
-    public override string ToString() => string.IsNullOrWhiteSpace(Name) ? Address : $"{Name.Trim()} <{Address}>";
+    /// <summary>
+    /// "Thandi Mokoena &lt;thandi@k.co.za&gt;", for an address box. A name with a comma, semicolon or angle bracket in
+    /// it ("Mokoena, Thandi", as Outlook writes names) is put in quotes, so the box reads it back as one person.
+    /// </summary>
+    public override string ToString()
+    {
+        if (string.IsNullOrWhiteSpace(Name))
+            return Address;
+        var name = Name.Trim().Replace("\"", "", StringComparison.Ordinal);
+        return name.AsSpan().IndexOfAny(",;<>") >= 0 ? $"\"{name}\" <{Address}>" : $"{name} <{Address}>";
+    }
 }
 
 /// <summary>What the message list needs to know about one mail, without its body.</summary>

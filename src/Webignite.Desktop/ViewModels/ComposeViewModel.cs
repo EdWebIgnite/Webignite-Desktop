@@ -380,16 +380,20 @@ public partial class ComposeViewModel : ViewModelBase
             var (mail, _) = Current();
             var message = MailComposer.Build(mail, From, source);
             var previous = draftUid;
-            // A draft moved to another mailbox is saved there and removed from the one it was in.
-            if (previous is not null && draftAccountId != From.Id && Accounts.FirstOrDefault(a => a.Id == draftAccountId) is { } first)
-            {
-                await services.Mail.DeleteDraftAsync(first, previous.Value);
+            // A draft moved to another mailbox is saved there first, then removed from the one it was in.
+            var movedFrom = previous is not null && draftAccountId != From.Id ? Accounts.FirstOrDefault(a => a.Id == draftAccountId) : null;
+            if (movedFrom is not null)
                 previous = null;
-            }
             var replacedIn = draftAccountId;
             var replaced = draftUid;
             draftUid = await services.Mail.SaveDraftAsync(From, message, previous);
             draftAccountId = From.Id;
+            draftMessageId = message.MessageId ?? "";
+            if (movedFrom is not null && replaced is { } left)
+            {
+                try { await services.Mail.DeleteDraftAsync(movedFrom, left); }
+                catch (MailException e) { Webignite.Data.AppLog.Write("Removing a draft from the mailbox it moved out of", e); }
+            }
             savedState = State();
             // A quote, invoice, statement or chaser mail is only marked sent (and its PDF made fresh) when it goes
             // from this editor; sent later from Drafts it is an ordinary mail.

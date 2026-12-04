@@ -50,6 +50,12 @@ public static class SavedReplies
         return Put(filled, ClientField, clientName);
     }
 
+    /// <summary>The same for a template's HTML: the names go in as text, so "Smith & Sons" or a stray "<" can't break it.</summary>
+    public static string FillHtml(string html, string? firstName, string? clientName) =>
+        Fill(html, Escape(firstName), Escape(clientName));
+
+    private static string? Escape(string? value) => value is null ? null : System.Net.WebUtility.HtmlEncode(value);
+
     private static string Put(string text, string field, string? value)
     {
         if (!string.IsNullOrWhiteSpace(value))
