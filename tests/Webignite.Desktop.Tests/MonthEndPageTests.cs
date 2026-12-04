@@ -156,6 +156,10 @@ public sealed class MonthEndPageTests
         if (pret is null)
             return; // early in a month the demo's week falls in the month before
         demo.Store.SaveEntry(pret with { Category = "Other" });
+        // Two earlier Office spends make the category sure. Which of the demo's Pret spends fall in the month moves with
+        // the day (on a Friday early in a month the week's Pret is already in the new month, leaving only one), so one
+        // more is put well before the month, where it changes none of the month's spends.
+        demo.Store.SaveEntry(pret with { Id = "test-pret-earlier", Date = Month.AddDays(-20), Category = "Office", Receipt = null });
         var nine = Today.ToDateTime(new TimeOnly(9, 0));
         demo.MonthEnd.SeedDemo(new DateTimeOffset(nine, TimeZoneInfo.Local.GetUtcOffset(nine)), Month);
         string Category() => demo.Store.ListEntries(pret.Date, pret.Date).Single(e => e.Id == pret.Id).Category!;

@@ -99,9 +99,7 @@ A mail in its own window (`ComposeWindow`) didn't lay itself out again when it g
 
 ## Bugs for the next bug run (noted 4 Dec 2026)
 
-- `MonthEndPageTests.Undo_puts_back_the_categories_set_and_move_has_undo_too` fails on main: after Undo a category reads "Other" where "Office" is expected.
-- `FridayReconcilePageTests.Undo_puts_back_the_categories_set_and_takes_off_a_kept_receipt` fails on main: the line says "Matched 1 receipt in this week's mail, 1 to check" where the test expects no "1 to check".
-- Both likely depend on today's date or on demo mail; check whether the page or the test is wrong.
+- Fixed in #414: `MonthEndPageTests` and `FridayReconcilePageTests` failed on Fridays early in a month. The tests assumed where the demo's spends and mail fall, which moves with the day; the app was right. A sweep for other tests that read `DateTime.Today` is the first job of the bug run.
 - After the first update as Ignis, check that the Start menu and desktop shortcuts are renamed Ignis with the new icon (Velopack should move them over when the title changes; if not, they need renaming by hand once).
 
 ## Still open
