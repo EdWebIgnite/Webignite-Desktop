@@ -8,7 +8,7 @@
     <Border Classes="card" Width="520" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="32" BoxShadow="{DynamicResource OverlayShadow}">
       <StackPanel Spacing="12">
         <Image Source="/Assets/icon.png" Height="44" HorizontalAlignment="Left" />
-        <TextBlock Classes="h1" Text="Welcome to Webignite" />
+        <TextBlock Classes="h1" Text="Welcome to Ignis" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="A few things so the diaries and your day are set up for the people you work for. You can change all of it later in Settings." />
         <TextBlock Classes="label" Text="Your name" />
@@ -37,7 +37,7 @@
         <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Start" Command="{Binding SaveCommand}" />
         <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
           <Button Classes="link" Content="Show me the demo first" Command="{Binding ShowDemoCommand}"
-                  ToolTip.Tip="Invented companies and people, in a folder of their own. Webignite restarts in it; Settings, Demo data brings you back." />
+                  ToolTip.Tip="Invented companies and people, in a folder of their own. Ignis restarts in it; Settings, Demo data brings you back." />
           <Button Classes="link" Content="Skip for now" Command="{Binding SkipCommand}" />
         </StackPanel>
       </StackPanel>

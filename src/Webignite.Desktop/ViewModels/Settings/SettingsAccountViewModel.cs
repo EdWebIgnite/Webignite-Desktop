@@ -114,7 +114,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
     {
         if (!services.Account.ChecksLicences)
         {
-            LicenceText = "Licences aren't set up in this copy of Webignite yet.";
+            LicenceText = "Licences aren't set up in this copy of Ignis yet.";
             LicenceProblem = false;
             return;
         }
@@ -402,7 +402,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
         if (top?.Clipboard is not { } clipboard)
             return;
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, InvitePackage.InstallLink);
-        SaySync("The install link is copied. It always gives the newest Webignite.");
+        SaySync("The install link is copied. It always gives the newest Ignis.");
     }
 
     /// <summary>Opens the invite as a new mail in Mail, from your first mailbox; you add your partner's address.</summary>

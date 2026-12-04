@@ -43,7 +43,7 @@ public static class Background
     public static void Report(string what, Exception error)
     {
         AppLog.Write(what + " failed", error);
-        var text = $"{error.Message} Webignite carried on; the details are in the log.";
+        var text = $"{error.Message} Ignis carried on; the details are in the log.";
         var now = DateTimeOffset.Now;
         if (text == lastNote && now - lastNoteAt < TimeSpan.FromSeconds(10))
             return;

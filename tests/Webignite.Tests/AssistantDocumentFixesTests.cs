@@ -47,7 +47,7 @@ public sealed class AssistantDocumentFixesTests : IDisposable
     public void A_new_customer_is_said_to_be_new_and_a_client_with_no_address_takes_the_one_given()
     {
         var fresh = documents.Draft("quote", "Blue Crane Studio", [new("Logo", 1, 2500m)], DocumentSource.Claude, customerEmail: "hi@bluecrane.co.za");
-        Assert.Contains("isn't a client in Webignite yet", fresh.Message, StringComparison.Ordinal);
+        Assert.Contains("isn't a client in Ignis yet", fresh.Message, StringComparison.Ordinal);
 
         store.SaveClient(new Client { Id = "c", Name = "Sea Point Dental" });
         var known = documents.Draft("invoice", "Sea Point Dental", [new("Hosting", 1, 450m)], DocumentSource.Claude, customerEmail: "admin@seapointdental.co.za");
@@ -94,7 +94,7 @@ public sealed class AssistantDocumentFixesTests : IDisposable
         store.Update(made.Id, s => OwnInvoicing.Issue(s with { Status = DocumentStatus.Draft }, [], DateTimeOffset.Now));
 
         var listed = Assert.Single(documents.List("invoice"));
-        Assert.Equal("made final in Webignite, not emailed yet", listed.Status);
+        Assert.Equal("made final in Ignis, not emailed yet", listed.Status);
         Assert.False(listed.CanChange);
         Assert.NotNull(listed.AmountDue);
         Assert.Equal(3.333m, Assert.Single(listed.Lines).Quantity);

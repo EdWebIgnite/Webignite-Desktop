@@ -14,7 +14,7 @@
           <StackPanel Spacing="4">
             <TextBlock Classes="h1" Text="Mail rules" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Rules sort new inbox mail as it arrives: move it, give it a category, mark it Important or mark it read. They are kept on this PC, so they work while Webignite is open." />
+                       Text="Rules sort new inbox mail as it arrives: move it, give it a category, mark it Important or mark it read. They are kept on this PC, so they work while Ignis is open." />
           </StackPanel>
         </DockPanel>
 

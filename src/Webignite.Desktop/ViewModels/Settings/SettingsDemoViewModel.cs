@@ -10,8 +10,8 @@ public sealed partial class SettingsDemoViewModel(AppServices services) : ViewMo
     public bool IsDemo => services.IsDemo;
 
     public string State => IsDemo
-        ? "Webignite is showing demo data: two invented companies, their diary, mail, quotes, invoices and card spends. Nothing connects to Xero, mail or anything else real, and nothing is sent."
-        : "Demo data fills Webignite with two invented companies, their diary, mail, quotes, invoices and card spends, to show what it does. It is kept in a folder of its own; your own data is left exactly as it is.";
+        ? "Ignis is showing demo data: two invented companies, their diary, mail, quotes, invoices and card spends. Nothing connects to Xero, mail or anything else real, and nothing is sent."
+        : "Demo data fills Ignis with two invented companies, their diary, mail, quotes, invoices and card spends, to show what it does. It is kept in a folder of its own; your own data is left exactly as it is.";
 
     public string SwitchText => IsDemo ? "Back to my own data" : "Show demo data";
 

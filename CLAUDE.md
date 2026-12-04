@@ -1,4 +1,6 @@
-# Webignite Desktop
+# Ignis (Webignite Desktop)
+
+The app is called Ignis on screen; the business that uses it is Webignite (Pty) Ltd. Only what people see says Ignis (window and menu titles, messages, the installer, the exe's title and icon, `Assets/ignis.ico`). Code, projects, namespaces, the data folder, Credential Manager names, backup file names, the update feed and pack id (`WebigniteDesktop`, `Webignite.exe`) and the connector's id (`webignite`) keep the old name, so existing installs update and keep their data. Where text means the business (VAT, its own domains, Webignite (Pty) Ltd, the brand palettes), it stays Webignite.
 
 Native Windows app (C#, .NET 10, Avalonia 12, MVVM with CommunityToolkit.Mvvm). Chromium, Electron and Tauri are off the table: the owner wants no browser engine in the app, to keep it small and light on memory. The one exception is WebView2 (the copy Windows already has, never one shipped with the app), and only inside the web tools that need a page drawn (page to PDF, website screenshots, responsive and phone preview, crawling a site that needs JavaScript): it starts when such a tool's window opens, is shut down when it closes so no `msedgewebview2.exe` is left, and is never touched at start-up. Mail and everything else stay off it.
 

@@ -193,7 +193,7 @@ public sealed class AreaTabsTests
         main.MenuPart.ToggleMenuCommand.Execute(null);
 
         var columns = main.MenuPart.MenuColumns;
-        Assert.Equal(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"], columns.Select(c => c.Title));
+        Assert.Equal(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"], columns.Select(c => c.Title));
         foreach (var area in ToolCatalogue.TabOrder)
         {
             var column = columns.Single(c => c.Title == ToolCatalogue.AreaTitle(area));

@@ -526,7 +526,7 @@ public sealed class AppServices : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
                                       or System.Security.Cryptography.CryptographicException or PlatformNotSupportedException)
         {
-            var problem = e is UnauthorizedAccessException ? "Webignite can't write to the backup folder." : e.Message;
+            var problem = e is UnauthorizedAccessException ? "Ignis can't write to the backup folder." : e.Message;
             Settings.Backups = Settings.Backups with { LastProblem = problem, LastProblemAt = DateTimeOffset.Now };
             return new(false, problem);
         }

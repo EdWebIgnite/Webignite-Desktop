@@ -49,7 +49,7 @@ public sealed class PlannerTools(AssistantPlanner planner)
         Run(() => planner.GetTask(task, project));
 
     [McpServerTool(Name = "list_templates", Title = "List project templates", ReadOnly = true, OpenWorld = false)]
-    [Description("Templates a new project can start from: Eddie's own and the ones that come with Webignite.")]
+    [Description("Templates a new project can start from: Eddie's own and the ones that come with Ignis.")]
     public string ListTemplates() => Json(planner.ListTemplates());
 
     // Projects

@@ -35,7 +35,7 @@ public sealed partial class SettingsPicturesViewModel : ViewModelBase
         {
             Files.PictureDefault.Offer();
             OfferedForPictures = true;
-            PicturesMessage = "Webignite is in Windows' Open with list for pictures. To open them with it on a double-click, choose it in Default apps.";
+            PicturesMessage = "Ignis is in Windows' Open with list for pictures. To open them with it on a double-click, choose it in Default apps.";
         }
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException or InvalidOperationException)
         {
@@ -52,7 +52,7 @@ public sealed partial class SettingsPicturesViewModel : ViewModelBase
         {
             Files.PictureDefault.StopOffering();
             OfferedForPictures = false;
-            PicturesMessage = "Webignite is off Windows' list for pictures. Pictures open as they did before.";
+            PicturesMessage = "Ignis is off Windows' list for pictures. Pictures open as they did before.";
         }
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {

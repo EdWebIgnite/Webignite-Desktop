@@ -2,9 +2,11 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>Webignite.Desktop</RootNamespace>
+    <!-- The program file keeps its name (Webignite.exe), so updates find it; Windows shows the title. -->
     <AssemblyName>Webignite</AssemblyName>
+    <AssemblyTitle>Ignis</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\webignite.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\ignis.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Kept light on memory. Background GC holds extra heap for an app that is mostly idle; without it the app
          runs about 30 MB smaller, and its pauses are still far too short to notice. ConserveMemory has the GC
@@ -15,7 +17,7 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Only the window icon is read at run time. webignite.ico is the exe icon (above); the logo is for the screenshot tool. -->
+    <!-- Only the window icon is read at run time. ignis.ico is the exe icon (above); the logo is for the screenshot tool. -->
     <AvaloniaResource Include="Assets\icon.png" />
   </ItemGroup>
   <ItemGroup>

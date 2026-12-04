@@ -178,7 +178,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         store.SetSetting("assistant-proposals", Proposals.With(List<AssistantProposal>("assistant-proposals"), proposal));
         AssistantSignal.Touch(store, "proposals", clock);
         return new Prepared(proposal.Id, proposal.Kind.ToString(), proposal.Title,
-            "It waits in Webignite, on Overview under Waiting for you to confirm, for Eddie to Confirm or Decline. Nothing has happened yet.");
+            "It waits in Ignis, on Overview under Waiting for you to confirm, for Eddie to Confirm or Decline. Nothing has happened yet.");
     }
 
     private AssistantProposal New(ProposalKind kind, string title, string? why) =>

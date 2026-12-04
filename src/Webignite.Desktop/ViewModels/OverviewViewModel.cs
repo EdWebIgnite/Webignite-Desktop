@@ -255,7 +255,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void DraftSummary() =>
         BriefMessage = BriefDrafts.Open(services, Webignite.Core.Overview.Briefs.Daily(BriefDrafts.Facts(services), services.Me().Name),
-            "Today's summary, written from what is in Webignite. Read it through and add anything it can't know.") ?? "Today's summary is open in Mail.";
+            "Today's summary, written from what is in Ignis. Read it through and add anything it can't know.") ?? "Today's summary is open in Mail.";
 
     /// <summary>The agenda for the next weekly call (Monday), drafted in Mail.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
@@ -263,7 +263,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     {
         var facts = BriefDrafts.Facts(services);
         BriefMessage = BriefDrafts.Open(services, Webignite.Core.Overview.Briefs.Weekly(facts, services.Me().Name, BriefDrafts.NextCall(facts.Today)),
-            "The agenda for the weekly call, written from what is in Webignite. Add anything else to talk about.") ?? "The weekly agenda is open in Mail.";
+            "The agenda for the weekly call, written from what is in Ignis. Add anything else to talk about.") ?? "The weekly agenda is open in Mail.";
     }
 
     /// <summary>What the sweep found, the first few (urgent first); empty when nothing needs doing.</summary>

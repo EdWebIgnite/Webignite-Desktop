@@ -51,6 +51,10 @@ The app is getting more than one style to try side by side, so we can see what w
 
 ## Later
 
+### A rewrite before others use it
+
+Ignis is built for Webignite: Eddie and Jaco, one business, South African defaults, and names such as Eddie in the assistant instructions. Before it is offered to other people it needs a proper rewrite, not a rename: the Webignite names left in code, data paths, the pack id, update feed and connector id; the business-specific wording and defaults; and licences, sign-up and support (Task #90 is on hold). Decide then what carries over and what starts fresh.
+
 ### Client portal
 
 A page online for each quote and invoice, linked from the mail, where the client can read it, accept a quote, and pay an invoice with Pay now. It also says when the client opened it, which covers the email tracking that is pinned for now.

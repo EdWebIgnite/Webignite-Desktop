@@ -71,7 +71,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
     public string DueLabel => Kind == DocumentKind.Quote ? "Expires" : "Due";
     public string NumberNote =>
         stored?.Document.Origin == DocumentOrigin.Xero ? "Made in Xero and brought in here. Change it in Xero; it updates here every few hours."
-        : stored is { Status: DocumentStatus.Issued, Own: { } own } ? $"Made final in Webignite on {own.Issued.ToLocalTime():d MMM yyyy}, so it can't be changed. Make a copy to start a new one."
+        : stored is { Status: DocumentStatus.Issued, Own: { } own } ? $"Made final in Ignis on {own.Issued.ToLocalTime():d MMM yyyy}, so it can't be changed. Make a copy to start a new one."
         : OwnMode && stored?.Xero.Number is null ? "It gets the next number when you approve or email it."
         : stored is { Xero.State: XeroWriteState.Editing, ChangedByAssistant: not null }
             ? $"{(stored.Source == DocumentSource.ChatGpt ? "ChatGPT" : "Claude")} changed draft {stored.Xero.Number}; Xero still has the old copy. Check it, then Update draft in Xero puts the change in, or Discard changes keeps Xero's."

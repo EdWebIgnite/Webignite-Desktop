@@ -314,7 +314,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         _ => null,
     };
 
-    private const string AboutTheApp = "Webignite";
+    private const string AboutTheApp = "Ignis";
 
     /// <summary>Folds a group of the open menu shut, or opens it again; kept, so the menu opens as it was left.</summary>
     [RelayCommand]

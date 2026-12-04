@@ -52,7 +52,7 @@ public static class Totp
     }
 
     /// <summary>The link an authenticator app reads from a QR code.</summary>
-    public static string Uri(string secret, string account, string issuer = "Webignite") =>
+    public static string Uri(string secret, string account, string issuer = "Ignis") =>
         $"otpauth://totp/{System.Uri.EscapeDataString(issuer)}:{System.Uri.EscapeDataString(account)}?secret={secret}&issuer={System.Uri.EscapeDataString(issuer)}&digits={Digits}&period={(int)Step.TotalSeconds}";
 }
 

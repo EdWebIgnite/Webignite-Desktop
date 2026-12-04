@@ -16,7 +16,7 @@ public static class AssistantLimits
     /// <summary>A problem when writing that has something in it would be emptied; empty when it's fine.</summary>
     public static string Emptying(string? before, string? after, string what) =>
         after is not null && after.Trim().Length == 0 && !string.IsNullOrWhiteSpace(before)
-            ? $"You can't clear {what}. Eddie can do that in Webignite if it should go."
+            ? $"You can't clear {what}. Eddie can do that in Ignis if it should go."
             : "";
 
     /// <summary>The first problem among several, or empty.</summary>

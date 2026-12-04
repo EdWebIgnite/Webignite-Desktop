@@ -8,7 +8,9 @@ namespace Webignite.Core.Files;
 public static class PictureAssociation
 {
     public const string ProgId = "Webignite.Picture";
+    // The key Windows knows the app by stays as it was registered; the name it shows is the app's name now.
     public const string AppName = "Webignite";
+    public const string DisplayName = "Ignis";
     public const string CapabilitiesKey = @"Software\Webignite\Desktop\Capabilities";
 
     /// <summary>The kinds of picture the viewer opens, as Windows names them.</summary>
@@ -44,7 +46,7 @@ public static class PictureAssociation
             new($@"Software\Classes\{ProgId}", "FriendlyTypeName", "Picture"),
             new($@"Software\Classes\{ProgId}\DefaultIcon", null, $"\"{exe}\",0"),
             new($@"Software\Classes\{ProgId}\shell\open\command", null, Command(exe)),
-            new(CapabilitiesKey, "ApplicationName", AppName),
+            new(CapabilitiesKey, "ApplicationName", DisplayName),
             new(CapabilitiesKey, "ApplicationDescription", "Quotes, invoices and more, with a picture viewer"),
             new(@"Software\RegisteredApplications", AppName, CapabilitiesKey),
         };

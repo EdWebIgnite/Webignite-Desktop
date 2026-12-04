@@ -221,7 +221,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
         if (kdf.Value is not { } info)
             return new Reply<AccountInfo>(default, kdf.Problem);
         if (info.Rounds < AccountKeys.FewestRounds)
-            return new Reply<AccountInfo>(default, "The sync server asked for weaker password protection than Webignite allows, so it wasn't trusted.");
+            return new Reply<AccountInfo>(default, "The sync server asked for weaker password protection than Ignis allows, so it wasn't trusted.");
         var keys = await Task.Run(() => AccountKeys.Derive(password, Convert.FromBase64String(info.Salt), info.Rounds), cancel);
         var reply = await Send<SessionInfo>(HttpMethod.Post, "api/sessions",
             new SignInRequest(AccountRules.Normal(email), keys.SignInKey, string.IsNullOrWhiteSpace(code) ? null : code, DeviceName), signedIn: false, cancel);
@@ -311,7 +311,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
         if (kdf.Value is not { } info)
             return new Reply<bool>(false, kdf.Problem);
         if (info.Rounds < AccountKeys.FewestRounds)
-            return new Reply<bool>(false, "The sync server asked for weaker password protection than Webignite allows, so it wasn't trusted.");
+            return new Reply<bool>(false, "The sync server asked for weaker password protection than Ignis allows, so it wasn't trusted.");
         var current = await Task.Run(() => AccountKeys.Derive(currentPassword, Convert.FromBase64String(info.Salt), info.Rounds), cancel);
         var salt = AccountKeys.NewSalt();
         var keys = await Task.Run(() => AccountKeys.Derive(newPassword, salt, AccountKeys.Rounds), cancel);
@@ -412,7 +412,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     public async Task<Reply<Licence>> RefreshLicenceAsync(TimeSpan every, DateTimeOffset now, CancellationToken cancel = default)
     {
         if (!ChecksLicences)
-            return new Reply<Licence>(default, "Licences aren't set up in this copy of Webignite yet.");
+            return new Reply<Licence>(default, "Licences aren't set up in this copy of Ignis yet.");
         if (store.GetSetting<KeptLicence>(LicenceName) is { } kept && now - kept.Fetched < every && Licence is { } fresh)
             return new Reply<Licence>(fresh);
         var reply = await Send<LicenceReply>(HttpMethod.Get, "api/licence", null, signedIn: true, cancel);

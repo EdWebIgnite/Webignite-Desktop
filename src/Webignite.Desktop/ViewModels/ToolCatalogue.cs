@@ -60,7 +60,7 @@ public static class ToolCatalogue
         new("PDF tools", "Quotes", AppArea.Computer, Kept, "Join, split, reorder and shrink PDF files.", Page: Page.Pdf),
         new("Compare", "Compare", AppArea.Computer, Small, "See what differs between two files or two pieces of text.", ToolKind.Compare),
         new("Duplicate files", "Duplicates", AppArea.Computer, Small, "Find copies of the same file in a folder.", ToolKind.Duplicates),
-        new("Calculator", "Calculator", AppArea.Computer, Small, "Quick sums without leaving Webignite.", ToolKind.Calculator),
+        new("Calculator", "Calculator", AppArea.Computer, Small, "Quick sums without leaving Ignis.", ToolKind.Calculator),
         new("Password generator", "Key", AppArea.Computer, Small, "Word or random passwords, made on this PC and never saved.", ToolKind.Passwords),
         new("Text snippets", "Snippets", AppArea.Computer, Small, "Bits of text you type often, ready to paste.", ToolKind.Snippets),
         new("Screen ruler", "Ruler", AppArea.Computer, Small, "Measure anything on screen in pixels.", ToolKind.Ruler),

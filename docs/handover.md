@@ -97,6 +97,13 @@ Answers Eddie gave:
 
 A mail in its own window (`ComposeWindow`) didn't lay itself out again when it grew, maximised or dragged. Logs showed no layout or drawing errors; the one difference from a popped-out page (which works) was that the draft window was owned by the main window (`Show(this)`). #369 shows it as a window of its own (`Show()`, own taskbar button, placed near the main window). Eddie: still there on 0.2.334, only with Edit draft, and X never closes it (the Keep this as a draft? bar never shows, so the window stops redrawing altogether). The Chat window is fine. A draft differs from a new mail by its earlier message, which the HTML viewer (`HtmlPanel`) was handed as soon as the draft opened, though folded away; #370 hands it over only on Show the earlier message (`ShownQuoteHtml`). If it still happens, ask Eddie to edit a draft with no earlier message: if that one's fine, the viewer is confirmed; if not, look at what `RichHtml.Read` makes of the draft's HTML.
 
+## Bugs for the next bug run (noted 4 Dec 2026)
+
+- `MonthEndPageTests.Undo_puts_back_the_categories_set_and_move_has_undo_too` fails on main: after Undo a category reads "Other" where "Office" is expected.
+- `FridayReconcilePageTests.Undo_puts_back_the_categories_set_and_takes_off_a_kept_receipt` fails on main: the line says "Matched 1 receipt in this week's mail, 1 to check" where the test expects no "1 to check".
+- Both likely depend on today's date or on demo mail; check whether the page or the test is wrong.
+- After the first update as Ignis, check that the Start menu and desktop shortcuts are renamed Ignis with the new icon (Velopack should move them over when the title changes; if not, they need renaming by hand once).
+
 ## Still open
 
 - Clerkwell (`EdWebIgnite/Clerkwell-Desktop`) is a copy of Webignite being built for PA work, with many changes across the app (Planner, mail and more). When it has moved on, Eddie will compare the two, decide which is the bigger build, and port tools across from there. Until then, keep big changes in Webignite to a minimum so the two don't drift further apart than needed.

@@ -3594,7 +3594,7 @@ Save("invoice-sum");
         && !window.GetVisualDescendants().OfType<MenuBarView>().Single().GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Text == "Menu"));
     vm.MenuPart.ToggleMenuCommand.Execute(null);
     Check("The menu lists the ribbon's tabs in their order, named as the tabs are, then Settings",
-        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"])
+        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
         && vm.MenuPart.MenuColumns.Single(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "Home")
         && vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Count(e => e.IsCurrent) == 1);
     Check("The menu says how things stand beside its pages", vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Any(e => e.HasFigure));
@@ -3685,13 +3685,13 @@ Save("invoice-sum");
         Dispatcher.UIThread.RunJobs();
         var titles = vm.MenuPart.MenuColumns.Select(c => c.Title).ToList();
         Check("Each tab is in the menu, with everything its ribbon has",
-            titles.SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Webignite"])
+            titles.SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Business").Entries.Any(e => e.PageKey == "Billing")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Mail").Entries.Any(e => e.PageKey == "Contacts")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "MyPages"));
         var plannerHead = vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Heading;
         Check("Planner's heading can go on the dock, and the columns that aren't a group can't",
-            plannerHead is { CanAdd: true, OnDock: false } && vm.MenuPart.MenuColumns.First(c => c.Title == "Webignite").Heading is null);
+            plannerHead is { CanAdd: true, OnDock: false } && vm.MenuPart.MenuColumns.First(c => c.Title == "Ignis").Heading is null);
         vm.MenuPart.AddToDockCommand.Execute(plannerHead);
         Dispatcher.UIThread.RunJobs();
         Save("menu-dock-more");

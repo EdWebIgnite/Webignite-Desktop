@@ -16,9 +16,9 @@ namespace Webignite.Connector;
 public sealed class DocumentTools(AssistantDocuments documents)
 {
     [McpServerTool(Name = "list_documents", Title = "List quotes and invoices", ReadOnly = true, OpenWorld = false)]
-    [Description("Lists quotes and invoices kept in Webignite, newest first, with their id, lines (item, description, quantity, unit_price), "
+    [Description("Lists quotes and invoices kept in Ignis, newest first, with their id, lines (item, description, quantity, unit_price), "
         + "notes, discount, totals, due or expiry date, amount_due on an unpaid invoice, and where they stand (waiting for Eddie, draft, made final in "
-        + "Webignite, in Xero, emailed, paid, void, accepted, declined). can_change is true for one still a draft: change_document can adjust that "
+        + "Ignis, in Xero, emailed, paid, void, accepted, declined). can_change is true for one still a draft: change_document can adjust that "
         + "one, so a new one needn't be made. To bill the same again or turn a quote into an invoice, use copy_document.")]
     public string ListDocuments(
         [Description("quote or invoice. Leave out for both.")] string? kind = null,
@@ -38,14 +38,14 @@ public sealed class DocumentTools(AssistantDocuments documents)
         }));
 
     [McpServerTool(Name = "prepare_document", Title = "Prepare a quote or invoice", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Prepares a quote or invoice for Eddie to check under To approve in Webignite. It does not go to Xero and is not "
+    [Description("Prepares a quote or invoice for Eddie to check under To approve in Ignis. It does not go to Xero and is not "
         + "sent to the customer; Eddie approves it in the app. Amounts are before VAT, in the company's currency (usually Rand, ZAR); "
         + "a VAT registered company's VAT is added by the app. When more than one company is set up, say which it is from. "
         + "The date and due or expiry date are set from Eddie's settings. Call it once per document; calling again makes another. "
         + "To adjust one already prepared, use change_document, never a second prepare_document.")]
     public string PrepareDocument(
         [Description("quote or invoice.")] string kind,
-        [Description("The client's name as saved in Webignite, e.g. Karoo Coffee Roasters. Part of the name finds the client when only one fits; a name that fits none starts a new customer.")] string customer,
+        [Description("The client's name as saved in Ignis, e.g. Karoo Coffee Roasters. Part of the name finds the client when only one fits; a name that fits none starts a new customer.")] string customer,
         [Description("The lines. Each has a short item name (e.g. WordPress setup), a description of what's included, and for priced lines a quantity and unit_price in the app's currency, without VAT. A line with no price is a heading or note.")] DraftLineInput[] lines,
         [Description("The customer's email address, if known. A client with one saved keeps theirs; this is used for a new customer or a client with none.")] string? customer_email = null,
         [Description("Reference shown on the document, e.g. Website November.")] string? reference = null,
@@ -76,7 +76,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
         + "list_documents first and change only what Eddie asked for. The customer can't be changed here. "
         + "It works on one not in Xero yet, and on a draft in Xero nobody has approved or emailed; for a draft in Xero, Xero keeps its copy "
         + "until Eddie checks the change and clicks Update draft in Xero. Either way it waits under To approve, marked as changed, and "
-        + "nothing goes to Xero or the customer from here. One already approved, emailed or made final in Webignite is refused: use copy_document instead.")]
+        + "nothing goes to Xero or the customer from here. One already approved, emailed or made final in Ignis is refused: use copy_document instead.")]
     public string ChangeDocument(
         [Description("The document's id, from list_documents or prepare_document.")] string id,
         [Description("Every line the document should have, replacing the ones it has. Leave out to keep the lines as they are.")] DraftLineInput[]? lines = null,
@@ -120,12 +120,12 @@ public sealed class DocumentTools(AssistantDocuments documents)
     }
 
     [McpServerTool(Name = "prepare_import", Title = "Bring in old quotes and invoices from a CSV", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Gets old quotes and invoices ready to bring into Webignite as a record, from CSV text: a heading line, then a row per document "
+    [Description("Gets old quotes and invoices ready to bring into Ignis as a record, from CSV text: a heading line, then a row per document "
         + "or per line (rows with the same number are lines of one document). Headings understood: Type (quote or invoice), Number, Client, "
         + "Email, Date, Due date, Reference, Description, Quantity, Unit price, Line amount, Total, Amount paid, Amount due, Paid date, Status "
         + "(Sent, Paid, Accepted, Declined, Invoiced, Void or Draft). Xero and QuickBooks exports work as they are. Dates like 2025-03-01 or "
         + "01/03/2025 (day first). Use this when Eddie gives you a list or file of old ones to put in. Nothing is added from here: it waits on "
-        + "the Quotes and Invoices pages for Eddie to bring in or throw away, and numbers already in Webignite are left out. Nothing is "
+        + "the Quotes and Invoices pages for Eddie to bring in or throw away, and numbers already in Ignis are left out. Nothing is "
         + "mailed and nothing goes to Xero.")]
     public string PrepareImport(
         [Description("The CSV text, heading line first. Commas or semicolons.")] string csv,

@@ -124,7 +124,7 @@ public partial class SettingsViewModel
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void TryNotification()
     {
-        const string title = "This is a reminder", text = "This is how a reminder from Webignite looks.";
+        const string title = "This is a reminder", text = "This is how a reminder from Ignis looks.";
         services.ShowNote?.Invoke(title, text, null);
         if (WindowsNotes)
             services.ShowWindowsNote?.Invoke(title, text, null);

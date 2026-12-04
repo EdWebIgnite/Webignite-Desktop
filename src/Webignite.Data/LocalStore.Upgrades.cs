@@ -73,5 +73,5 @@ public static class StoredDocumentUpgrade
 
 /// <summary>The data was saved by a newer Webignite than this one, which would misread it.</summary>
 public sealed class NewerDataException() : InvalidOperationException(
-    "Webignite's data on this PC was saved by a newer version of Webignite. Nothing was changed. " +
-    "Update Webignite, then open it again.");
+    "Ignis's data on this PC was saved by a newer version of Ignis. Nothing was changed. " +
+    "Update Ignis, then open it again.");

@@ -79,7 +79,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             Created = clock.GetUtcNow(),
         });
         return new Added(task.Id, task.Title, task.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), task.Customer, false,
-            "Added to Eddie's to-do list in Webignite, marked as from you.");
+            "Added to Eddie's to-do list in Ignis, marked as from you.");
     }
 
     /// <summary>Changes a to-do, found by id or title, and ticks it off or opens it again. What's left out stays as it is.</summary>

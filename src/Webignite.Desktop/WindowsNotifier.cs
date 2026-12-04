@@ -77,7 +77,7 @@ public sealed class WindowsNotifier : IDisposable
         Flags = flags,
         CallbackMessage = Callback,
         Icon = OperatingSystem.IsWindows() ? AppIcon() : IntPtr.Zero,
-        Tip = "Webignite",
+        Tip = "Ignis",
         Info = "",
         InfoTitle = "",
     };
@@ -124,7 +124,7 @@ public sealed class WindowsNotifier : IDisposable
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
         {
-            AppLog.Write("Taking Webignite's icon away from the clock", e);
+            AppLog.Write("Taking Ignis's icon away from the clock", e);
         }
     }
 

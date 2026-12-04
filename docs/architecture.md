@@ -1,4 +1,6 @@
-# How Webignite is put together
+# How Ignis is put together
+
+Ignis is the app's name on screen; in code, projects and data it is still Webignite (see the note at the top of [CLAUDE.md](../CLAUDE.md)), so this map uses the code's names.
 
 A map of the app in four levels, using the C4 model: what Webignite talks to, the programs it is made of, the parts inside each, and how the main jobs flow through them. The diagrams are Mermaid, so GitHub draws them. Keep this file up to date in the same PR when a project, a page, a store or an outside service is added or removed.
 

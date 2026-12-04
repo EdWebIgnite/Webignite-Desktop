@@ -6,7 +6,7 @@
         x:Class="Webignite.Desktop.Views.PageWindow"
         x:DataType="vm:PageHost"
         Icon="/Assets/icon.png"
-        Title="{Binding Title, StringFormat='{}{0} · Webignite'}"
+        Title="{Binding Title, StringFormat='{}{0} · Ignis'}"
         Width="1000" Height="760" MinWidth="600" MinHeight="400">
   <DockPanel>
     <Border x:Name="Header" DockPanel.Dock="Top" Classes="tabstrip" Cursor="SizeAll"

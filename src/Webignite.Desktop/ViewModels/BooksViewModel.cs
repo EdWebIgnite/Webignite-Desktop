@@ -112,8 +112,8 @@ public partial class BooksViewModel : ViewModelBase, IRefreshable
         var problems = BookExport.Problems(entries, chart, asOf);
         Problems = problems.Count == 0 ? "" : string.Join("\n", problems.Take(10));
         Note = entries.Count == 0
-            ? "Nothing in the books yet. Invoices made final in Webignite, money in and out, and supplier bills all post here by themselves."
-            : $"{entries.Count} entries, from invoices made final in Webignite, payments, credit notes, money in and out, and supplier bills. "
+            ? "Nothing in the books yet. Invoices made final in Ignis, money in and out, and supplier bills all post here by themselves."
+            : $"{entries.Count} entries, from invoices made final in Ignis, payments, credit notes, money in and out, and supplier bills. "
               + (trial.Balances && sheet.Balances ? "Everything balances." : "Something doesn't balance: see above.");
     }
 

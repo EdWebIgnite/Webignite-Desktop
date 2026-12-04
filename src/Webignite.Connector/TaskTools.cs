@@ -13,8 +13,8 @@ namespace Webignite.Connector;
 public sealed class TaskTools(AssistantTasks tasks)
 {
     [McpServerTool(Name = "list_todos", Title = "List to-dos", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's to-do list in Webignite, soonest due first: title, notes, due date (yyyy-MM-dd), client, whether it's "
-        + "overdue, and who added it (Eddie, Webignite, Claude or ChatGPT).")]
+    [Description("Eddie's to-do list in Ignis, soonest due first: title, notes, due date (yyyy-MM-dd), client, whether it's "
+        + "overdue, and who added it (Eddie, Ignis, Claude or ChatGPT).")]
     public string ListTodos(
         [Description("true to include finished ones. Default false.")] bool include_done = false,
         [Description("Part of a client's name, e.g. Karoo, to see only theirs.")] string? customer = null,
@@ -22,7 +22,7 @@ public sealed class TaskTools(AssistantTasks tasks)
         Json(tasks.List(include_done, customer, limit));
 
     [McpServerTool(Name = "add_todo", Title = "Add a to-do", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Adds a to-do to Eddie's list in Webignite, marked as from you. If an open to-do with the same title is already "
+    [Description("Adds a to-do to Eddie's list in Ignis, marked as from you. If an open to-do with the same title is already "
         + "there, nothing new is added.")]
     public string AddTodo(
         [Description("What needs doing, short, e.g. Send Karoo Coffee the sitemap.")] string title,

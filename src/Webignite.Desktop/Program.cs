@@ -25,7 +25,7 @@ internal sealed class Program
         }
         catch (Exception e)
         {
-            ReportCrash("Webignite stopped", e);
+            ReportCrash("Ignis stopped", e);
             throw;
         }
     }
@@ -52,7 +52,7 @@ internal sealed class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception error)
-                ReportCrash("Webignite stopped", error);
+                ReportCrash("Ignis stopped", error);
         };
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
@@ -74,8 +74,8 @@ internal sealed class Program
         AppLog.Write(what, error);
         if (OperatingSystem.IsWindows())
         {
-            var text = $"Something went wrong and Webignite has to close.\n\nWhat happened is written in\n{AppLog.CurrentFile(DateTimeOffset.Now)}\n\n{error.GetType().Name}: {error.Message}";
-            if (MessageBoxW(IntPtr.Zero, text, "Webignite", 0x10 /* MB_ICONERROR */) == 0)
+            var text = $"Something went wrong and Ignis has to close.\n\nWhat happened is written in\n{AppLog.CurrentFile(DateTimeOffset.Now)}\n\n{error.GetType().Name}: {error.Message}";
+            if (MessageBoxW(IntPtr.Zero, text, "Ignis", 0x10 /* MB_ICONERROR */) == 0)
                 AppLog.Write("The crash message couldn't be shown", error);
         }
     }

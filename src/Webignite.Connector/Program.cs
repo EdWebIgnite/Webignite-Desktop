@@ -25,7 +25,7 @@ builder.Services.AddSingleton(sp => new AssistantTools(sp.GetRequiredService<Loc
 builder.Services
     .AddMcpServer(options =>
     {
-        options.ServerInfo = new Implementation { Name = "webignite", Title = "Webignite", Version = "1.0.0" };
+        options.ServerInfo = new Implementation { Name = "webignite", Title = "Ignis", Version = "1.0.0" };
         options.ServerInstructions = Instructions.Text;
     })
     .WithStdioServerTransport()

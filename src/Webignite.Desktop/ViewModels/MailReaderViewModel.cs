@@ -481,7 +481,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
             if (reader.Save(attachment, folder) is not { } path)
                 return;
             if (Webignite.Core.Files.FileKinds.IsPicture(path))
-                reader.Services.Go.Picture(path); // Webignite's own viewer
+                reader.Services.Go.Picture(path); // Ignis's own viewer
             else
                 AppServices.OpenFile(path);
         }

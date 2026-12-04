@@ -65,8 +65,8 @@ public static class PresenceRules
     public static string Tip(Presence? presence, DateTimeOffset? mySync, DateTimeOffset now, TimeZoneInfo zone, IFormatProvider culture)
     {
         var theirs = presence is null ? "Nothing has come from their PC yet."
-            : presence.Version is { Length: > 0 } version ? $"On Webignite {version}."
-            : "On an older Webignite, from before it said its version: ask them to update.";
+            : presence.Version is { Length: > 0 } version ? $"On Ignis {version}."
+            : "On an older Ignis, from before it said its version: ask them to update.";
         var mine = mySync is { } synced ? $"Your PC last synced {Lower(ChatRules.When(synced, now, zone, culture))}." : "Your PC hasn't synced yet.";
         return theirs + " " + mine;
     }

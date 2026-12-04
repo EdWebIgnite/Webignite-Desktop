@@ -7,7 +7,7 @@
         x:Class="Webignite.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/icon.png"
-        Title="Webignite"
+        Title="Ignis"
         Width="1200" Height="780" MinWidth="680" MinHeight="560"
         WindowStartupLocation="CenterScreen">
 
@@ -157,7 +157,7 @@
                     ToolTip.Tip="{Binding Sidebar.ToggleTip}">
               <c:Icon Data="{StaticResource Icon.SidebarHide}" Size="18" />
             </Button>
-            <TextBlock Text="Webignite" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
+            <TextBlock Text="Ignis" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
           </DockPanel>
           <TextBlock Text="Quotes, invoices and more" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource NavMuted}" />
           <Button Classes="navsearch" Margin="0,12,0,0" HorizontalAlignment="Stretch" Command="{Binding Search.ShowCommand}">
@@ -600,7 +600,7 @@
       <Border Classes="card" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="32" BoxShadow="{DynamicResource OverlayShadow}">
         <StackPanel Spacing="14">
           <Image Source="/Assets/icon.png" Height="48" HorizontalAlignment="Left" />
-          <TextBlock Classes="h1" Text="Welcome to Webignite" />
+          <TextBlock Classes="h1" Text="Welcome to Ignis" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="A short guide takes you through joining, Xero and ChatGPT, then shows you round. Your password never leaves this PC, and what's shared is locked here first." />
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Join with an invite code" Command="{Binding WelcomePart.WelcomeJoinCommand}" />

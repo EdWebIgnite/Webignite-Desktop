@@ -91,8 +91,8 @@ public static class Licences
         var graceLeft = DaysBetween(now, licence.ValidUntil + Grace);
         return now < licence.ValidUntil + Grace
             ? new(LicenceState.Grace, graceLeft, (licence.Plan == LicencePlans.Trial ? "The free trial has ended." : "The subscription has run out.")
-                + (graceLeft == 1 ? " 1 day left before Webignite locks." : $" {graceLeft} days left before Webignite locks."))
-            : new(LicenceState.Locked, 0, "The licence has run out. Renew to carry on using Webignite.");
+                + (graceLeft == 1 ? " 1 day left before Ignis locks." : $" {graceLeft} days left before Ignis locks."))
+            : new(LicenceState.Locked, 0, "The licence has run out. Renew to carry on using Ignis.");
     }
 
     private static int DaysBetween(DateTimeOffset from, DateTimeOffset to) => Math.Max(0, (int)Math.Ceiling((to - from).TotalDays));
