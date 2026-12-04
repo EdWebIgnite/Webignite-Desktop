@@ -18,7 +18,9 @@ concurrency:
 
 jobs:
   dates:
-    runs-on: ubuntu-latest
+    # 24.04's libfaketime (0.9.10-2.1): the newer build on later Ubuntu crashes the desktop tests at start
+    # (free(): invalid pointer), so stay here until that is fixed.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
