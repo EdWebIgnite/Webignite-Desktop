@@ -392,6 +392,9 @@ public partial class MainViewModel : ViewModelBase
             DrawerPart.Refresh();
             MenuPart.FillDock();
         };
+        // Xero switched on or off, here or on the other PC: pages built already are let go so they're built again
+        // with or without Xero's parts, and the one on screen reads again.
+        services.Settings.XeroSwitched += () => Avalonia.Threading.Dispatcher.UIThread.Post(XeroSwitched);
         services.Go.IsOnMenusAsked = Sidebar.IsOnMenus;
         services.Go.ShowOnMenusAction = Sidebar.ShowOnMenus;
         AreaTabs = [.. ToolCatalogue.TabOrder.Select(area => new AreaTab(area, a => GoTo(ToolCatalogue.AreaPage(a)), a => OpenInWindow(this[ToolCatalogue.AreaPage(a)]), PeekArea))];
@@ -776,6 +779,14 @@ public partial class MainViewModel : ViewModelBase
             Current = LastUsed(host.Module);
         OnPropertyChanged(nameof(ShowTabs));
         return true;
+    }
+
+    private void XeroSwitched()
+    {
+        foreach (var host in Open.Where(h => h != Current && !IsElsewhere(h) && h.IsBuilt).ToList())
+            host.Release();
+        if (Current.IsBuilt && Current.Page is IRefreshable page and not IHoldsWork { HoldsWork: true })
+            page.Refresh();
     }
 
     /// <summary>Lets go of pages nobody has looked at for a while, unless they hold open work.</summary>

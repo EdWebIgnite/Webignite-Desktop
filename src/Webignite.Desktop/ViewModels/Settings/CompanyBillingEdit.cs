@@ -40,9 +40,12 @@ public sealed partial class CompanyBillingEdit : ObservableObject
         Folder = company.Folder ?? "";
         FolderHint = services.MonthEnd.CompanyFolder(company with { Folder = null }, company.Name);
         loading = false;
-        if (services.Xero is { HasSavedSignIn: true } && !services.IsDemo)
+        if (services.UsesXero && services.Xero is { HasSavedSignIn: true } && !services.IsDemo)
             ReadOrganisations(company).Forget("Reading the Xero organisations");
     }
+
+    /// <summary>Whether Xero is used: off, its organisation and tax type are hidden.</summary>
+    public bool UsesXero => services.UsesXero;
 
     public IReadOnlyList<Choice<string?>> Currencies { get; }
     public IReadOnlyList<Choice<string?>> Mailboxes { get; }

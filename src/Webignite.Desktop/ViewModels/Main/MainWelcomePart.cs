@@ -28,7 +28,7 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
     {
         ShowingWelcome = StartRules.AskToSignIn(AskToSignInAtStart, services.MaySync);
         if (!ShowingWelcome && AskToSignInAtStart && services.Settings.SetupGuide is { Finished: false } left)
-            ShowGuide(Math.Max(0, SetupGuide.Steps.ToList().FindIndex(s => s.Key == left.At)), null);
+            ShowGuide(Math.Max(0, GuideSteps.ToList().FindIndex(s => s.Key == left.At)), null);
     }
 
     [RelayCommand]
@@ -54,23 +54,26 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
 
     [ObservableProperty] public partial bool ShowingGuide { get; private set; }
 
-    public SetupStep GuideStep => SetupGuide.Steps[GuideAt];
-    public string GuideProgress => SetupGuide.Progress(GuideAt);
-    public double GuideFraction => 100.0 * (GuideAt + 1) / SetupGuide.Steps.Count;
+    /// <summary>The guide's steps: Connect Xero only while Xero is used.</summary>
+    private IReadOnlyList<SetupStep> GuideSteps => SetupGuide.Steps(services.Settings.UsesXero);
+
+    public SetupStep GuideStep => GuideSteps[Math.Min(GuideAt, GuideSteps.Count - 1)];
+    public string GuideProgress => SetupGuide.Progress(GuideSteps, GuideAt);
+    public double GuideFraction => 100.0 * (GuideAt + 1) / GuideSteps.Count;
     public bool GuideCanGoBack => GuideAt > 0;
     public bool GuideStepDone => GuideStep.Check != SetupCheck.None && IsDone(GuideStep.Check);
-    public string GuideNextLabel => SetupGuide.NextLabel(GuideAt, IsDone(GuideStep.Check));
+    public string GuideNextLabel => SetupGuide.NextLabel(GuideSteps, GuideAt, IsDone(GuideStep.Check));
 
-    /// <summary>Starts the guide from the beginning, or from Xero when this PC is signed in already.</summary>
+    /// <summary>Starts the guide from the beginning, or from the step after joining when this PC is signed in already.</summary>
     public void StartGuide(string? form = null) => ShowGuide(SetupGuide.Start(services.Account.IsSignedIn), form);
 
     [RelayCommand]
     private void GuideNext()
     {
-        if (SetupGuide.IsLast(GuideAt))
+        if (SetupGuide.IsLast(GuideSteps, GuideAt))
             EndGuide();
         else
-            GoToStep(SetupGuide.Next(GuideAt), null);
+            GoToStep(SetupGuide.Next(GuideSteps, GuideAt), null);
     }
 
     [RelayCommand]
@@ -81,7 +84,7 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
     private void EndGuide()
     {
         ShowingGuide = false;
-        services.Settings.SetupGuide = new SetupProgress(SetupGuide.Steps[GuideAt].Key, Finished: true);
+        services.Settings.SetupGuide = new SetupProgress(GuideStep.Key, Finished: true);
         if (watched is not null)
             watched.PropertyChanged -= SettingsChanged;
         watched = null;

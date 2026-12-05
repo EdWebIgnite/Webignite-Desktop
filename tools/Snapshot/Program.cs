@@ -45,6 +45,8 @@ services.Settings.Files = new Webignite.Core.Files.FileSettings { ClientRoot = p
 // Mail is written inside the Mail page for these pictures; its own window is tried once, further down.
 services.Settings.ComposeInWindow = false;
 App.Services = services;
+// Xero is used in these pictures, as it is on Eddie's PCs; it is switched off near the end to see what changes.
+services.Settings.Documents = services.Settings.Documents with { UseXero = true };
 
 AppBuilder.Configure<App>()
     .UseSkia()
@@ -6330,6 +6332,35 @@ for (var tick = 0; tick < 40; tick++)
 }
 Save("mail-new-note");
 
+// Settings, Xero, Use Xero: unticked it asks first; off, what was open in Xero is Ignis's own and Xero's parts hide.
+vm.Selected = vm[Page.Settings];
+var xeroSettings = (SettingsViewModel)vm.Current.Page;
+xeroSettings.Open("xero");
+var openInXero = Webignite.Core.Xero.XeroSwitch.ToTakeOver(store.List());
+xeroSettings.UseXero = false;
+Dispatcher.UIThread.RunJobs();
+Check("Unticking Use Xero asks first and changes nothing until the yes", xeroSettings.AskingXeroOff && services.UsesXero && openInXero > 0
+    && xeroSettings.XeroOffQuestion.Contains($"The {openInXero} quotes and invoices", StringComparison.Ordinal));
+Save("settings-xero-asking-off");
+xeroSettings.StopXeroCommand.Execute(null);
+Dispatcher.UIThread.RunJobs();
+Check("Off, nothing reaches Xero and nothing is left open in it", !services.UsesXero && services.XeroApi is null && Webignite.Core.Xero.XeroSwitch.ToTakeOver(store.List()) == 0);
+Check("Off, Settings keeps only the switch for Xero and numbers quotes and invoices itself", !xeroSettings.UsesXero && xeroSettings.NumbersTitle == "Quote and invoice numbers");
+Save("settings-xero-off");
+vm.Selected = vm[Page.Invoices];
+Dispatcher.UIThread.RunJobs();
+Check("Without Xero the invoices have no Bring in from Xero, and drafts are not sent yet rather than not in Xero",
+    !vm.Invoices.UsesXero && !vm.Invoices.Headline.Contains("Xero", StringComparison.Ordinal));
+Save("invoices-without-xero");
+var takenOver = store.List(DocumentKind.Invoice).First(d => d.FromXero is not null && d.Status == DocumentStatus.Issued);
+vm.Invoices.Editor = new DocumentEditorViewModel(takenOver, services, () => vm.Invoices.Editor = null);
+Dispatcher.UIThread.RunJobs();
+Check("An invoice taken over from Xero is paid off here, with no Xero buttons",
+    vm.Invoices.Editor.CanRecordPayment && !vm.Invoices.Editor.HasXeroLink && !vm.Invoices.Editor.ShowCheck && vm.Invoices.Editor.NumberNote.StartsWith("Taken over from Xero", StringComparison.Ordinal));
+Save("invoice-taken-over-from-xero");
+vm.Invoices.Editor = null;
+services.Settings.Documents = services.Settings.Documents with { UseXero = true };
+
 void SeedMail()
 {
     var now = DateTimeOffset.Now;
@@ -6421,7 +6452,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
 
 // Nothing typed is lost: an invoice replaced by another one, and one left open when the app closes, are both saved.
 {
-    var invoices = store.List(DocumentKind.Invoice).Where(d => d.Xero.State == Webignite.Core.Xero.XeroWriteState.None).Take(2).ToList();
+    var invoices = store.List(DocumentKind.Invoice).Where(d => d.Xero.State == Webignite.Core.Xero.XeroWriteState.None && d.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval).Take(2).ToList();
     vm.Invoices.OpenDocument(invoices[0]);
     vm.Invoices.Editor!.Reference = "Typed before another opened";
     vm.Invoices.OpenDocument(invoices[1]);

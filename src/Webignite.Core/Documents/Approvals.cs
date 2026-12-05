@@ -23,8 +23,8 @@ public sealed record WaitingItem(StoredDocument Stored, WaitingKind Kind, string
 public static class Approvals
 {
     /// <summary>Everything that needs Eddie, most urgent first and oldest first within each kind.</summary>
-    public static IReadOnlyList<WaitingItem> Waiting(IEnumerable<StoredDocument> documents) =>
-        documents.Select(Why).OfType<WaitingItem>()
+    public static IReadOnlyList<WaitingItem> Waiting(IEnumerable<StoredDocument> documents, bool own = false) =>
+        documents.Select(d => Why(d, own)).OfType<WaitingItem>()
             .OrderBy(w => w.Kind)
             .ThenBy(w => w.Stored.Created)
             .ToList();
@@ -73,7 +73,11 @@ public static class Approvals
         // An old one brought in from a spreadsheet is only a record here, whatever became of it.
         || s is { Document.Origin: DocumentOrigin.Import, Xero.Id: null };
 
-    public static WaitingItem? Why(StoredDocument s)
+    /// <summary>
+    /// Why it waits under To approve, or null when it doesn't. <paramref name="own"/>: quotes and invoices are made
+    /// final here rather than in Xero (always without Xero), so the next step is to email it, not to create it in Xero.
+    /// </summary>
+    public static WaitingItem? Why(StoredDocument s, bool own = false)
     {
         var what = s.Document.Kind == DocumentKind.Quote ? "quote" : "invoice";
         var by = s.Source == DocumentSource.ChatGpt ? "ChatGPT" : "Claude";
@@ -92,9 +96,8 @@ public static class Approvals
             // Drafts made in Xero itself are dealt with in Xero.
             { Document.Origin: DocumentOrigin.Xero, Delivery.Emailed: null } => null,
             { Xero.State: XeroWriteState.None, Status: DocumentStatus.AwaitingApproval } =>
-                new(s, WaitingKind.FromAssistant, s.ChangedByAssistant is null
-                    ? $"{by} prepared this {what}. Check it, then create it in Xero or reject it."
-                    : $"{by} changed this {what}. Check it, then create it in Xero or reject it."),
+                new(s, WaitingKind.FromAssistant, $"{by} {(s.ChangedByAssistant is null ? "prepared" : "changed")} this {what}. Check it, then "
+                    + (!own ? "create it in Xero" : what == "quote" ? "email it" : "approve and email it") + " or reject it."),
             { Xero.State: XeroWriteState.Verified, Delivery: { Emailed: null, Approved: null } } =>
                 new(s, WaitingKind.XeroDraft, s.Document.Kind == DocumentKind.Quote
                     ? "Draft quote in Xero, not emailed yet."

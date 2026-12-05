@@ -58,7 +58,8 @@ public static class SharedMerge
         },
         Settled = newer.Settled ?? older.Settled,
         OffApprovals = newer.OffApprovals ?? older.OffApprovals,
-        Xero = Further(older.Xero, newer.Xero),
+        Xero = Link(older, newer),
+        FromXero = newer.FromXero ?? older.FromXero,
         CreditNotes = [.. newer.CreditNotes.Concat(older.CreditNotes).DistinctBy(c => c.Id, StringComparer.OrdinalIgnoreCase)],
         // Made final in Webignite on either PC: it stays so, with its number, and payments recorded on either PC all kept.
         Status = (newer.Own ?? older.Own) is null ? newer.Status : DocumentStatus.Issued,
@@ -82,6 +83,15 @@ public static class SharedMerge
     };
 
     private static DateTimeOffset? Latest(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null ? a : a > b ? a : b;
+
+    // Taken over from Xero on one PC only: that copy's link stands, as Xero was let go there, so the other's old link
+    // doesn't tie it to Xero again.
+    private static XeroLink Link(StoredDocument older, StoredDocument newer) => (older.FromXero, newer.FromXero) switch
+    {
+        (null, not null) => newer.Xero,
+        (not null, null) => older.Xero,
+        _ => Further(older.Xero, newer.Xero),
+    };
 
     // The newer link to Xero, unless the older one got further (it has Xero's id and the newer one doesn't).
     private static XeroLink Further(XeroLink older, XeroLink newer) => newer.Id is null && older.Id is not null ? older : newer;

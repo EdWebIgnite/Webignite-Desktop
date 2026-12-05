@@ -24,6 +24,9 @@ public sealed partial class SettingsPeopleViewModel : ObservableObject
 
     public IReadOnlyList<string> Colours => WhoFor.Colours;
 
+    /// <summary>Whether Xero is used, for what a company's Billing says it holds.</summary>
+    public bool UsesXero => services.UsesXero;
+
     public ObservableCollection<PersonEditRow> People { get; } = [];
     public ObservableCollection<CompanyEditRow> Companies { get; } = [];
 
@@ -199,6 +202,10 @@ public sealed partial class CompanyEditRow : ObservableObject
     }
 
     public IReadOnlyList<string> Colours => owner.Colours;
+
+    public string BillingTip => owner.UsesXero
+        ? "Its Xero organisation, currency, VAT, numbering, mailbox, accountant and folder"
+        : "Its currency, VAT, numbering, mailbox, accountant and folder";
 
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial string Colour { get; set; }

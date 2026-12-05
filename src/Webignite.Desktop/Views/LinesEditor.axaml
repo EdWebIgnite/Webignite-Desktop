@@ -25,7 +25,7 @@
           <!-- Boxes to type in, so no lines or fill under the pointer: only the columns are the table's. -->
           <c:TableRow Classes="lines">
             <TextBox Grid.Column="0" Text="{Binding Item}" PlaceholderText="{Binding ItemHint}" MaxLength="50" VerticalAlignment="Top"
-                     ToolTip.Tip="Shown in Xero's Item column. Ignis adds it to Xero's Products and Services if it isn't there yet." />
+                     ToolTip.Tip="A short name for the line. With Xero, it is Xero's Item column, and Ignis adds it to Xero's Products and Services if it isn't there yet." />
             <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="{Binding $parent[v:LinesEditor].Placeholder}" TextWrapping="Wrap" VerticalAlignment="Top" />
             <TextBox Grid.Column="2" Text="{Binding Quantity}" LostFocus="SettleSum" HorizontalContentAlignment="Right" VerticalAlignment="Top" />
             <TextBox Grid.Column="3" Text="{Binding Price}" PlaceholderText="0.00" LostFocus="SettleSum" VerticalAlignment="Top"

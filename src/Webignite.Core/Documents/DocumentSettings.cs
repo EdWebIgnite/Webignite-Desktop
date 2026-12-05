@@ -9,6 +9,12 @@ public sealed record DocumentSettings
     public int QuoteExpiryDays { get; init; } = 30;
 
     /// <summary>
+    /// Whether Xero is used at all (<see cref="Xero.XeroSwitch"/>); null until chosen, meaning on where Xero was set
+    /// up before the switch existed and off otherwise. Shared with the other PC and read by the connector.
+    /// </summary>
+    public bool? UseXero { get; init; }
+
+    /// <summary>
     /// Quotes and invoices are made final in Webignite itself, numbered here and sent with Webignite's own PDF, instead
     /// of going to Xero (<see cref="OwnInvoicing"/>). Off until Eddie switches over; Xero runs alongside until then.
     /// </summary>

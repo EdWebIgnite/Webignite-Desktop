@@ -42,7 +42,7 @@
                   <TextBlock Classes="amount" FontSize="{DynamicResource Text16}" FontWeight="SemiBold" Text="{Binding Total}" />
                   <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                     <Button Classes="link" Content="Reject" IsVisible="{Binding CanReject}"
-                            c:ConfirmFlyout.Question="Throw this away?" c:ConfirmFlyout.Detail="It never went to Xero, so it only goes from here. Undo brings it back."
+                            c:ConfirmFlyout.Question="Throw this away?" c:ConfirmFlyout.Detail="It was never sent, so it only goes from here. Undo brings it back."
                             c:ConfirmFlyout.Yes="Yes, throw it away" c:ConfirmFlyout.Command="{Binding RejectCommand}" />
                     <Button Classes="link" Content="Remove" IsVisible="{Binding CanRemove}"
                             c:ConfirmFlyout.Question="Take it off this list?" c:ConfirmFlyout.Detail="It stays in its list here, and nothing changes in Xero."

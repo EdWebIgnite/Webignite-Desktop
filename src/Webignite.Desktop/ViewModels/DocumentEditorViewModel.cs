@@ -70,14 +70,19 @@ public partial class DocumentEditorViewModel : ViewModelBase
     public string Title => (stored is null ? null : OwnInvoicing.NumberOf(stored)) ?? (stored is null ? (Kind == DocumentKind.Quote ? "New quote" : "New invoice") : (Kind == DocumentKind.Quote ? "Draft quote" : "Draft invoice"));
     public string DueLabel => Kind == DocumentKind.Quote ? "Expires" : "Due";
     public string NumberNote =>
-        stored?.Document.Origin == DocumentOrigin.Xero ? "Made in Xero and brought in here. Change it in Xero; it updates here every few hours."
+        stored?.Document.Origin == DocumentOrigin.Xero
+            ? UsesXero ? "Made in Xero and brought in here. Change it in Xero; it updates here every few hours." : "Made in Xero and brought in here before Xero was switched off."
+        : stored is { Status: DocumentStatus.Issued, Own: { } taken, FromXero: not null } ? $"Taken over from Xero, where it was {taken.Number}. Payments, reminders, voids and credit notes happen here now."
+        : stored is { FromXero: not null, Own: null } && OwnMode ? (stored.Document.Number is { Length: > 0 } kept
+            ? $"A draft taken over from Xero. It keeps {kept} when you approve or email it."
+            : "A draft taken over from Xero. It gets the next number when you approve or email it.")
         : stored is { Status: DocumentStatus.Issued, Own: { } own } ? $"Made final in Ignis on {own.Issued.ToLocalTime():d MMM yyyy}, so it can't be changed. Make a copy to start a new one."
         : OwnMode && stored?.Xero.Number is null ? "It gets the next number when you approve or email it."
         : stored is { Xero.State: XeroWriteState.Editing, ChangedByAssistant: not null }
             ? $"{(stored.Source == DocumentSource.ChatGpt ? "ChatGPT" : "Claude")} changed draft {stored.Xero.Number}; Xero still has the old copy. Check it, then Update draft in Xero puts the change in, or Discard changes keeps Xero's."
         : stored?.Xero.State == XeroWriteState.Editing ? $"Changing draft {stored.Xero.Number} here. Update draft in Xero puts the change in."
         : stored is not null && XeroEdits.CanChange(stored) ? "A draft in Xero. Change this draft to edit it here and update Xero."
-        : stored?.Xero.Number is not null ? "Created in Xero. Changes are made in Xero from here on."
+        : stored?.Xero.Number is not null ? (UsesXero ? "Created in Xero. Changes are made in Xero from here on." : "Created in Xero before Xero was switched off.")
         : stored is { Status: DocumentStatus.AwaitingApproval } ? $"{(stored.Source == DocumentSource.ChatGpt ? "ChatGPT" : "Claude")} prepared this. Check it, change anything, then create it in Xero."
         : NumberText.Trim().Length > 0 ? $"It goes into Xero as {NumberText.Trim()}."
         : "Xero gives it the next number when it is created.";
@@ -286,6 +291,8 @@ public partial class DocumentEditorViewModel : ViewModelBase
     public Action<string>? DeleteIt { get; set; }
 
     /// <summary>A saved quote or invoice that has never reached Xero can be deleted here.</summary>
+    public string DeleteTip => UsesXero ? "It has not gone to Xero, so it is only deleted here. A note lets you put it back." : "It hasn't been sent, so it is only deleted here. A note lets you put it back.";
+
     public bool CanDelete => DeleteIt is not null && stored is not null && Approvals.CanDelete(services.Documents.Get(stored.Id) ?? stored);
 
     [RelayCommand]

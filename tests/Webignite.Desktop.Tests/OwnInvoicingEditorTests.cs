@@ -98,6 +98,7 @@ public sealed class OwnInvoicingEditorTests
     public Task With_the_setting_off_it_still_goes_to_Xero() => Ui.Run(() =>
     {
         using var app = new TestApp();
+        app.Services.Settings.Documents = app.Services.Settings.Documents with { UseXero = true };
         var editor = new DocumentEditorViewModel(DocumentKind.Invoice, app.Services, () => { });
         Assert.False(editor.ShowIssue);
         Assert.True(editor.ShowCreate);

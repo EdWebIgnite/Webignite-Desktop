@@ -17,14 +17,14 @@ public partial class DocumentEditorViewModel
     [ObservableProperty]
     public partial string CreditReason { get; set; } = "";
 
-    public bool CanVoid => stored is not null && (InvoiceCorrections.CanVoid(stored) || OwnInvoicing.CanVoid(stored)) && !XeroBusy && DepositLock is null;
+    public bool CanVoid => stored is not null && (UsesXero && InvoiceCorrections.CanVoid(stored) || OwnInvoicing.CanVoid(stored)) && !XeroBusy && DepositLock is null;
 
     /// <summary>Why this deposit invoice can't be voided or credited: a final invoice already takes it off. Null otherwise.</summary>
     public string? DepositLock => stored is { DepositFor: not null } ? Deposits.Locked(stored, services.Documents.List(DocumentKind.Invoice)) : null;
     public string VoidLabel => stored is null ? "" : IsIssued ? "Void" : InvoiceCorrections.VoidLabel(stored);
     public string VoidYes => stored is null ? "" : IsIssued ? OwnInvoicing.VoidYes : InvoiceCorrections.VoidYes(stored);
     public string VoidQuestion => stored is null ? "" : IsIssued ? OwnInvoicing.VoidQuestion(stored) : InvoiceCorrections.VoidQuestion(stored);
-    public bool CanCredit => stored is not null && (InvoiceCorrections.CanCredit(stored) || OwnInvoicing.CanCredit(stored)) && !XeroBusy && !Crediting && DepositLock is null;
+    public bool CanCredit => stored is not null && (UsesXero && InvoiceCorrections.CanCredit(stored) || OwnInvoicing.CanCredit(stored)) && !XeroBusy && !Crediting && DepositLock is null;
 
     public string CreditHint => stored is null ? ""
         : IsIssued ? $"Leave the amount empty to credit all {Shown(OwnInvoicing.Due(stored))} still owed. It gets the next credit note number and takes the amount off what's owed."
@@ -42,7 +42,7 @@ public partial class DocumentEditorViewModel
     /// <summary>The credit notes as lines; one drafted in Xero is a link that opens it there.</summary>
     public IReadOnlyList<CreditNoteRow> CreditNoteRows => stored is null || IsIssued
         ? [.. CreditNotesText.Select(t => new CreditNoteRow(t, null))]
-        : [.. stored.CreditNotes.Zip(CreditNotesText, (c, t) => new CreditNoteRow(t, c.Id))];
+        : [.. stored.CreditNotes.Zip(CreditNotesText, (c, t) => new CreditNoteRow(t, UsesXero ? c.Id : null))];
 
     /// <summary>A credit note under the invoice: what it says, and its id in Xero when it was drafted there.</summary>
     public sealed partial class CreditNoteRow(string text, string? xeroId)
@@ -149,7 +149,7 @@ public partial class DocumentEditorViewModel
     [ObservableProperty]
     public partial bool AttachOnline { get; set; }
 
-    public bool CanAttach => stored is not null && DocumentAttachments.CanAttach(stored) && !XeroBusy;
+    public bool CanAttach => UsesXero && stored is not null && DocumentAttachments.CanAttach(stored) && !XeroBusy;
     public IReadOnlyList<string> AttachmentsText => stored is null ? [] : DocumentAttachments.Describe(stored);
     public bool HasAttachments => AttachmentsText.Count > 0;
 

@@ -23,7 +23,7 @@
             </StackPanel>
           </Button>
           <Button Classes="quiet" Content="Draft statement" Command="{Binding DraftStatementCommand}" IsVisible="{Binding HasOwed}"
-                  ToolTip.Tip="Lists their unpaid invoices from Xero in a mail for you to check and send" />
+                  ToolTip.Tip="Lists their unpaid invoices in a mail for you to check and send" />
           <Button Classes="quiet" Command="{Binding NewQuoteCommand}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <c:Icon Data="{StaticResource Icon.Plus}" Size="16" VerticalAlignment="Center" />

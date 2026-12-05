@@ -65,7 +65,7 @@ public sealed class XeroDocumentWatch(LocalStore store, Func<CancellationToken, 
             // document: a first import can bring thousands.
             var linked = plan.ToAdd.Count == 0
                 ? []
-                : store.List().Select(d => d.Xero.Id).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+                : store.List().SelectMany(d => new[] { d.Xero.Id, d.FromXero?.Id }).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var document in plan.ToAdd)
             {
                 if (document.Xero.Id is { } id && !linked.Add(id))

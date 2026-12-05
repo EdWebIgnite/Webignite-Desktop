@@ -28,7 +28,7 @@
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding XeroMessage}" TextWrapping="Wrap"
                        IsVisible="{Binding XeroMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <WrapPanel ItemSpacing="6" LineSpacing="6">
-              <Button Classes="quiet" Content="Bring in from Xero" Command="{Binding BringInFromXeroCommand}" IsEnabled="{Binding !BringingIn}"
+              <Button Classes="quiet" Content="Bring in from Xero" Command="{Binding BringInFromXeroCommand}" IsEnabled="{Binding !BringingIn}" IsVisible="{Binding UsesXero}"
                       ToolTip.Tip="Xero's customers become clients here, and blank details are filled in. Xero isn't changed. This also happens every few hours." />
               <Button Classes="primary" Command="{Binding NewCommand}" ToolTip.Tip="New client (Ctrl+N)">
                 <StackPanel Orientation="Horizontal" Spacing="6">

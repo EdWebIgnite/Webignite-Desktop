@@ -17,6 +17,9 @@ public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork,
     private readonly AppServices services;
     private List<ClientRow> all = [];
 
+    /// <summary>Whether Xero is used: off, Bring in from Xero is hidden.</summary>
+    public bool UsesXero => services.UsesXero;
+
     public ClientsViewModel(AppServices services)
     {
         this.services = services;

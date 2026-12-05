@@ -63,10 +63,10 @@ public partial class DocumentEditorViewModel
     public bool CanUpdate => IsChangingInXero && !XeroBusy && XeroHint.Length == 0;
 
     /// <summary>A draft Webignite put in Xero that nobody has approved or emailed: Change this draft unlocks it.</summary>
-    public bool CanChangeDraft => stored is not null && XeroEdits.CanChange(stored) && !XeroBusy;
-    public bool ShowCheck => XeroState is XeroWriteState.Writing or XeroWriteState.Uncertain or XeroWriteState.CreatedUnverified or XeroWriteState.Mismatch;
-    public bool ShowStartOver => XeroState is XeroWriteState.Writing or XeroWriteState.Uncertain && stored?.Xero.Id is null;
-    public bool HasXeroLink => Kind == DocumentKind.Invoice && stored?.Xero.Id is not null;
+    public bool CanChangeDraft => UsesXero && stored is not null && XeroEdits.CanChange(stored) && !XeroBusy;
+    public bool ShowCheck => UsesXero && XeroState is XeroWriteState.Writing or XeroWriteState.Uncertain or XeroWriteState.CreatedUnverified or XeroWriteState.Mismatch;
+    public bool ShowStartOver => UsesXero && XeroState is XeroWriteState.Writing or XeroWriteState.Uncertain && stored?.Xero.Id is null;
+    public bool HasXeroLink => UsesXero && Kind == DocumentKind.Invoice && stored?.Xero.Id is not null;
 
     partial void OnIsReadyChanged(bool value) => RefreshXero();
 
@@ -259,7 +259,7 @@ public partial class DocumentEditorViewModel
     }
 
     /// <summary>What to say about the document's place in Xero, from what was saved on this PC.</summary>
-    public string XeroStatus => stored is null ? "" : XeroState switch
+    public string XeroStatus => stored is null ? "" : !UsesXero ? OutcomeWithoutXero : XeroState switch
     {
         XeroWriteState.Editing => $"Changing draft {stored.Xero.Number} here. Xero still has the old copy until Update draft in Xero."
             + (stored.Xero.Problems.Count > 0 ? " Xero turned the last change down: " + string.Join(" ", stored.Xero.Problems) : ""),
@@ -279,7 +279,19 @@ public partial class DocumentEditorViewModel
         _ => stored.Xero.Problems.Count > 0 ? "Xero turned it down: " + string.Join(" ", stored.Xero.Problems) : "",
     };
 
+    // Without Xero, one from Xero is history: only how the client answered a quote is said.
+    private string OutcomeWithoutXero => stored is not { Xero.Number: { } number } || Kind != DocumentKind.Quote ? "" : stored.Settled?.As switch
+    {
+        Settlement.Accepted => $"The client accepted {number}.",
+        Settlement.Declined => $"The client declined {number}.",
+        Settlement.Invoiced => $"{number} has been invoiced.",
+        _ => "",
+    };
+
     public bool HasXeroStatus => XeroStatus.Length > 0;
+
+    /// <summary>The note once everything adds up: Xero is next only while it is used for these.</summary>
+    public string ReadyText => OwnMode ? "Everything adds up." : "Everything adds up. Ready for Xero.";
     public bool XeroStatusIsProblem => XeroState is not (XeroWriteState.Verified or XeroWriteState.CreatedUnverified)
         && !(XeroState == XeroWriteState.Editing && stored?.Xero.Problems.Count == 0);
 
@@ -311,7 +323,7 @@ public partial class DocumentEditorViewModel
     public partial bool ConfirmingApprove { get; set; }
 
     // A voided invoice made in Webignite is not mailed again: there is nothing to pay.
-    public bool ShowEmail => stored is not null && stored.Own?.Voided is null && (IsIssued || XeroSending.CannotSend(stored) is null);
+    public bool ShowEmail => stored is not null && stored.Own?.Voided is null && (IsIssued || UsesXero && XeroSending.CannotSend(stored) is null);
 
     public string EmailButtonText =>
         stored?.Delivery.Emailed is not null ? "Email again"

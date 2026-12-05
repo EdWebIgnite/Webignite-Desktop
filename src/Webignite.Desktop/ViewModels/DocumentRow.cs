@@ -49,8 +49,14 @@ public sealed record DocumentRow(StoredDocument Stored, DateOnly Today)
     /// <summary>Quotes and invoices are being made in Webignite (Settings) and this one is still a draft here.</summary>
     public bool OwnMode { get; init; }
 
+    /// <summary>Whether Xero is used: off, one from Xero is history, not emailed or opened there. Set by the list.</summary>
+    public bool UsesXero { get; init; } = true;
+
+    /// <summary>The menu's Open in Xero.</summary>
+    public bool ShowOpenInXero => InXero && UsesXero;
+
     /// <summary>The menu's Email it: in Xero, or made final here, the mail opens with its PDF.</summary>
-    public bool CanEmail => InXero || IsOwnIssued;
+    public bool CanEmail => InXero && UsesXero || IsOwnIssued;
 
     /// <summary>A draft here while quotes and invoices are made in Webignite: Make final and email, as the editor's button.</summary>
     public bool CanIssueAndEmail => OwnMode && !InXero && Stored.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval;

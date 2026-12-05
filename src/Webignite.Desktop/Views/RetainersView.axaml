@@ -17,7 +17,7 @@
           </StackPanel>
         </Button>
         <Button DockPanel.Dock="Right" Classes="quiet" Content="From Xero's repeating invoices" Command="{Binding ShowXeroRepeatingCommand}"
-                VerticalAlignment="Center" Margin="0,0,8,0" IsEnabled="{Binding !ReadingRepeating}" IsVisible="{Binding IsRetainers}"
+                VerticalAlignment="Center" Margin="0,0,8,0" IsEnabled="{Binding !ReadingRepeating}" IsVisible="{Binding OffersXeroRepeating}"
                 ToolTip.Tip="Brings repeating invoices set up in Xero over as retainers, so Ignis drafts them instead." />
         <StackPanel Spacing="4">
           <TextBlock Classes="h1" Text="Recurring" />

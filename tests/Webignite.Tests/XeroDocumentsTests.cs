@@ -62,6 +62,21 @@ public sealed class XeroDocumentsTests : IDisposable
     }
 
     [Fact]
+    public void One_taken_over_when_xero_was_switched_off_is_not_brought_in_again()
+    {
+        var draft = Webignite.Core.Xero.XeroSwitch.TakeOver(new StoredDocument
+        {
+            Id = "mine", Document = Samples.NewInvoice(), Status = DocumentStatus.InXero,
+            Xero = new XeroLink { Id = "x-draft", Number = "INV-0300", State = XeroWriteState.Verified, Status = XeroStatuses.Draft },
+        }, Now)!;
+
+        var plan = XeroDocuments.Plan([draft], [Invoice("x-draft", "DRAFT")], Now);
+
+        Assert.Empty(plan.ToAdd);
+        Assert.Empty(plan.ToRefresh);
+    }
+
+    [Fact]
     public void New_ones_come_in_as_made_in_xero_and_webignites_own_are_left_alone()
     {
         var ours = new StoredDocument

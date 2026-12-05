@@ -372,6 +372,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         CameInTrend = Trends.ReceivedByMonth(entries, today).Select(m => (double)m).ToList();
         PaymentsText = services.Payments.LastRun is { } checkedAt
             ? $"Payments from Xero, checked at {checkedAt.ToLocalTime():HH:mm}."
+            : !services.UsesXero ? "Payments are recorded in Ignis."
             : services.XeroApi is null ? "Connect Xero to see payments." : "Checking Xero for payments.";
 
         allSummary = [.. MorningSummary.Build(Summaries.Input(services, today, documents))

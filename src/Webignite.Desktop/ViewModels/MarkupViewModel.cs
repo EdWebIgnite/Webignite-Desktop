@@ -258,7 +258,7 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
         if (Png() is not { } png)
             return;
         var picture = await services.Drafts.AttachAsync(FileName, png);
-        var (subject, body) = Markup.Mail(Client?.Name, Client?.ContactPerson, Page, Marks, services.Settings.Xero.TenantName ?? "Webignite");
+        var (subject, body) = Markup.Mail(Client?.Name, Client?.ContactPerson, Page, Marks, services.SenderName(null));
         var unwritten = Marks.Count(m => m.Kind == MarkKind.Pin && string.IsNullOrWhiteSpace(m.Comment));
         var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(Client, Webignite.Core.Clients.MailFor.Projects) ?? Client?.Email, subject, body)
         {

@@ -289,7 +289,7 @@
               <Binding Path="IsEditable" />
             </MultiBinding>
           </Border.IsVisible>
-          <TextBlock Foreground="{DynamicResource Ok}" FontWeight="SemiBold" Text="Everything adds up. Ready for Xero." />
+          <TextBlock Foreground="{DynamicResource Ok}" FontWeight="SemiBold" Text="{Binding ReadyText}" />
         </Border>
       </StackPanel>
 
@@ -360,7 +360,7 @@
           </Grid>
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="Record a payment" Command="{Binding StartPaymentCommand}" IsVisible="{Binding CanRecordPayment}"
-                  ToolTip.Tip="Records money the client paid against this invoice in Xero." />
+                  ToolTip.Tip="{Binding PaymentTip}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="{Binding CreditStartText}" Command="{Binding StartCreditCommand}" IsVisible="{Binding CanCredit}"
                   ToolTip.Tip="A credit note against this invoice, taking its amount off what is owed." />
@@ -372,7 +372,7 @@
                      IsVisible="{Binding DepositLock, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}"
-                  ToolTip.Tip="It has not gone to Xero, so it is only deleted here. A note lets you put it back." />
+                  ToolTip.Tip="{Binding DeleteTip}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="Change this draft" Command="{Binding ChangeDraftCommand}" IsVisible="{Binding CanChangeDraft}"
                   ToolTip.Tip="Unlocks it to change here. Update draft in Xero then puts the change in Xero." />
