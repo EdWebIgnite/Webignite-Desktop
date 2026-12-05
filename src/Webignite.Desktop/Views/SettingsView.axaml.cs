@@ -109,6 +109,16 @@ public partial class SettingsView : UserControl
             settings.SetScreenshotFolder(path);
     }
 
+    private void AddAssistantFolder(object? sender, RoutedEventArgs e) => AddAssistantFolderAsync().Forget("Adding a folder Claude and ChatGPT may use", tell: true);
+
+    private async Task AddAssistantFolderAsync()
+    {
+        if (DataContext is not SettingsViewModel settings)
+            return;
+        if (await Picker.Folder(this, "Which folder may Claude and ChatGPT use?") is { } path)
+            settings.AssistantFolders.Add(path);
+    }
+
     private void ChooseClientRoot(object? sender, RoutedEventArgs e) => ChooseClientRootAsync().Forget("Choosing the client folders", tell: true);
 
     private async Task ChooseClientRootAsync()

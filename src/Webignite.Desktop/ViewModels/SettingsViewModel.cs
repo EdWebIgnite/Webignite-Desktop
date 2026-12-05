@@ -27,6 +27,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public SettingsAccountViewModel Account { get; }
     public SettingsAssistantChangesViewModel AssistantChanges { get; }
 
+    /// <summary>The folders Claude and ChatGPT may attach files from and save attachments into.</summary>
+    public SettingsAssistantFoldersViewModel AssistantFolders { get; }
+
     public SettingsViewModel(AppServices services)
     {
         this.services = services;
@@ -40,12 +43,14 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         ChatGpt = new(services);
         Account = new(services);
         AssistantChanges = new(services);
+        AssistantFolders = new(services);
         // The setup guide watches the page for these two, so the page says when its parts change them.
         Account.PropertyChanged += Forward;
         ChatGpt.PropertyChanged += Forward;
         LoadShared();
         UpdateAssistantStatus();
         ChatGpt.LoadChatGpt();
+        AssistantFolders.Load();
         UpdateBackupStatus();
         FileTags.LoadFileTags();
         LoadScreenshots();
@@ -296,6 +301,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         UpdateAssistantStatus();
         ChatGpt.LoadChatGpt();
         AssistantChanges.LoadAssistantChanges();
+        AssistantFolders.Load();
         Account.LoadAccount();
         UpdateBackupStatus();
     }

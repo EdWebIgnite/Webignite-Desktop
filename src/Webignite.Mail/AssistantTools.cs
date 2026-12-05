@@ -7,7 +7,7 @@ namespace Webignite.Mail;
 /// What Claude and ChatGPT can do with mail, through the connector: list mailboxes, search, read, and
 /// save drafts. There is deliberately no way to send, delete or move mail here.
 /// </summary>
-public sealed class AssistantTools(LocalStore store, MailService mail, TimeProvider? clock = null)
+public sealed partial class AssistantTools(LocalStore store, MailService mail, TimeProvider? clock = null, IAssistantFileHelp? files = null)
 {
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
 
@@ -151,10 +151,13 @@ public sealed class AssistantTools(LocalStore store, MailService mail, TimeProvi
     /// (or Reply all), quoting the original. The mailbox's signature is added. Nothing is sent.
     /// </summary>
     public async Task<DraftSaved> CreateDraftAsync(string? mailbox, string? replyToId, bool replyAll, IReadOnlyList<string>? to,
-        IReadOnlyList<string>? cc, string? subject, string body, string draftedBy, CancellationToken cancel = default)
+        IReadOnlyList<string>? cc, string? subject, string body, string draftedBy, IReadOnlyList<DraftFile>? attachments = null,
+        CancellationToken cancel = default)
     {
         var (account, draft) = await BuildDraftAsync(mailbox, replyToId, replyAll, to, cc, subject, body, cancel);
-        var message = MailComposer.Build(draft, account);
+        // Every file is found and checked before anything is saved, so a refused one leaves Drafts as it was.
+        var attached = await DraftFilesAsync(attachments, cancel);
+        var message = MailComposer.Build(draft, account, files: attached);
         message.Headers.Add(MailComposer.DraftedByHeader, draftedBy);
         // A second go at the same mail replaces the first, so Drafts doesn't fill with copies of one reply.
         var earlier = await EarlierAssistantDraftsAsync(account, draft, cancel);
@@ -165,7 +168,9 @@ public sealed class AssistantTools(LocalStore store, MailService mail, TimeProvi
             catch (MailException e) { AppLog.Write("Removing an older assistant draft", e); }
         }
         return new DraftSaved(account.Address, draft.Subject, Recipients.Format(draft.To),
-            $"Saved in the Drafts folder of {account.Address}. It has not been sent: Eddie reads it and sends it from Ignis or the phone.");
+            $"Saved in the Drafts folder of {account.Address}"
+            + (attached.Count > 0 ? $", with {string.Join(", ", attached.Select(f => f.Name))} attached" : "")
+            + ". It has not been sent: Eddie reads it and sends it from Ignis or the phone.");
     }
 
     /// <summary>Earlier drafts of the same mail that an assistant saved (never ones Eddie wrote), newest first.</summary>

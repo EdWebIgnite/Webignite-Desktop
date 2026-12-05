@@ -365,6 +365,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("sidebar", value);
     }
 
+    /// <summary>The folders Claude and ChatGPT may attach files from and save attachments into. Kept on this PC only.</summary>
+    public AssistantFolders AssistantFolders
+    {
+        get => store.GetSetting<AssistantFolders>(AssistantFiles.SettingName) ?? new AssistantFolders();
+        set => store.SetSetting(AssistantFiles.SettingName, value);
+    }
+
     /// <summary>The file explorer: where client folders live, and how folders are shown.</summary>
     public Webignite.Core.Files.FileSettings Files
     {

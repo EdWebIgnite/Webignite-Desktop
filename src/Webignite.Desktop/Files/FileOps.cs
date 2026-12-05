@@ -54,23 +54,10 @@ public static class FileOps
     }
 
     /// <summary>Where client folders live: the one set in Settings, else C:\Projects when it exists.</summary>
-    public static string? ClientRoot(FileSettings settings)
-    {
-        if (!string.IsNullOrWhiteSpace(settings.ClientRoot) && Directory.Exists(settings.ClientRoot))
-            return settings.ClientRoot;
-        if (!OperatingSystem.IsWindows())
-            return null;
-        return Directory.Exists(@"C:\Projects\Clients") ? @"C:\Projects\Clients" : Directory.Exists(@"C:\Projects") ? @"C:\Projects" : null;
-    }
+    public static string? ClientRoot(FileSettings settings) => Webignite.Data.ClientFolderPlaces.Root(settings);
 
     /// <summary>The folders a client's could be: those in the main client folder, and those kept together for direct clients.</summary>
-    public static IReadOnlyList<string> ClientFolderChoices(FileSettings settings)
-    {
-        if (ClientRoot(settings) is not { } root)
-            return [];
-        var direct = WorkFolders.DirectPath(root, settings);
-        return direct is not null && Directory.Exists(direct) ? [.. Folders(root), .. Folders(direct)] : Folders(root);
-    }
+    public static IReadOnlyList<string> ClientFolderChoices(FileSettings settings) => Webignite.Data.ClientFolderPlaces.Choices(settings);
 
     /// <summary>Copies everything in one folder into another, for a new project folder started from a template.</summary>
     public static void CopyContents(string from, string into)
@@ -80,17 +67,7 @@ public static class FileOps
     }
 
     /// <summary>The folders directly in a folder, or none when it can't be read.</summary>
-    public static IReadOnlyList<string> Folders(string folder)
-    {
-        try
-        {
-            return [.. Directory.EnumerateDirectories(folder)];
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
+    public static IReadOnlyList<string> Folders(string folder) => Webignite.Data.ClientFolderPlaces.Folders(folder);
 
     /// <summary>The usual folders, in the order the side list shows them.</summary>
     public static IReadOnlyList<(string Name, string Path)> UsualFolders()

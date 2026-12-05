@@ -20,7 +20,7 @@ builder.Services.AddSingleton(sp => new AssistantTasks(sp.GetRequiredService<Loc
 builder.Services.AddSingleton(sp => new AssistantPlanner(sp.GetRequiredService<LocalStore>()));
 builder.Services.AddSingleton(sp => new AssistantBusiness(sp.GetRequiredService<LocalStore>()));
 builder.Services.AddSingleton(sp => new AssistantPa(sp.GetRequiredService<LocalStore>()));
-builder.Services.AddSingleton(sp => new AssistantTools(sp.GetRequiredService<LocalStore>(), sp.GetRequiredService<MailService>()));
+builder.Services.AddSingleton(sp => new AssistantTools(sp.GetRequiredService<LocalStore>(), sp.GetRequiredService<MailService>(), files: new FileHelp()));
 
 builder.Services
     .AddMcpServer(options =>
