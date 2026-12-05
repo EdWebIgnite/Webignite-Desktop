@@ -101,6 +101,9 @@ public static class Receivables
     /// </summary>
     public static (StoredDocument? Changed, PaymentNews? News) Apply(StoredDocument stored, XeroStanding xero, DateTimeOffset now)
     {
+        // Taken over from Xero while Xero was being read: run here now, so what Xero says no longer counts.
+        if (stored.Xero.Id is null)
+            return (null, null);
         // A draft invoice says nothing about payment, even when its total is nil.
         var settledAs = XeroStatuses.IsDraft(xero.Status) ? null : Chasers.SettledBy(stored.Document.Kind, xero.Status, xero.AmountDue);
 

@@ -64,6 +64,8 @@ public static class XeroDocuments
         var unsure = existing.Where(d => d.Xero.Id is null && d.Xero.State is XeroWriteState.Writing or XeroWriteState.Uncertain).ToList();
         // Made final here or brought in from a spreadsheet with the number Xero has: the same document, so not brought in twice.
         var numberedHere = existing.Where(d => d.Xero.Id is null && d.Own?.Number is not null).ToList();
+        // Taken over from Xero when it was switched off: run here now, whatever Xero still has.
+        var takenOver = existing.Select(d => d.FromXero?.Id).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var add = new List<StoredDocument>();
         var refresh = new List<StoredDocument>();
         var gone = new List<(string, Settlement)>();
@@ -77,7 +79,7 @@ public static class XeroDocuments
                     gone.Add((known.Id, row.Status == XeroStatuses.Voided ? Settlement.Voided : Settlement.Deleted));
                 continue;
             }
-            if (row.Status is XeroStatuses.Deleted or XeroStatuses.Voided || unsure.Any(d => MaybeSame(d, row))
+            if (takenOver.Contains(row.Id) || row.Status is XeroStatuses.Deleted or XeroStatuses.Voided || unsure.Any(d => MaybeSame(d, row))
                 || numberedHere.Any(d => d.Document.Kind == row.Kind && Same(d.Own!.Number, row.Number)))
                 continue;
             add.Add(ToStored(row, now, null));

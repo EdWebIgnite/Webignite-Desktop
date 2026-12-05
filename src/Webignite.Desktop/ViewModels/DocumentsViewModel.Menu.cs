@@ -25,7 +25,9 @@ public partial class DocumentsViewModel
     {
         if (services.Documents.Delete(id) is not { } gone)
         {
-            services.ShowNote?.Invoke("It can't be deleted here", "It has gone to Xero, so it is voided or deleted from there: open it and use Void in Xero.", null);
+            services.ShowNote?.Invoke("It can't be deleted here", services.UsesXero
+                ? "It has gone to Xero, so it is voided or deleted from there: open it and use Void in Xero."
+                : "It has been sent, so it stays as a record. Open it and use Void if it is no longer owed.", null);
             Refresh();
             return;
         }

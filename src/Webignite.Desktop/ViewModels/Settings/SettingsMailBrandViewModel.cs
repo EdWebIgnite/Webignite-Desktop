@@ -144,11 +144,11 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             Total = 1000m,
             AmountDue = 1000m,
             DueOrExpiryDate = DateOnly.FromDateTime(DateTime.Today).AddDays(7),
-            OnlineLink = "https://www.xero.com",
+            OnlineLink = services.UsesXero ? "https://www.xero.com" : null,
             TradingName = services.SenderName(BrandCompanyId),
         };
         var opened = services.Drafts.Open(new MailDraft(mailbox, mailbox.Address, "Test: how our invoice mails look",
-            "Hi,\n\nThis is how an invoice mail looks. The button would open the invoice in Xero.\n\nThanks")
+            services.UsesXero ? "Hi,\n\nThis is how an invoice mail looks. The button would open the invoice in Xero.\n\nThanks" : "Hi,\n\nThis is how an invoice mail looks.\n\nThanks")
         {
             Note = "A test to yourself. It goes out in the branded layout, so you see what clients see.",
             Layout = () => DocumentMailLayout.Build(sample, services.Settings.BrandFor(BrandCompanyId), mailbox.Address),

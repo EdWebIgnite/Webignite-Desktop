@@ -15,10 +15,13 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     /// <summary>Showing domains and hosting (the old page of that name) in place of the retainers.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRetainers), nameof(Renewals))]
+    [NotifyPropertyChangedFor(nameof(IsRetainers), nameof(Renewals), nameof(OffersXeroRepeating))]
     public partial bool IsRenewals { get; set; }
 
     public bool IsRetainers => !IsRenewals;
+
+    /// <summary>From Xero's repeating invoices: on the retainers, while Xero is used.</summary>
+    public bool OffersXeroRepeating => IsRetainers && services.UsesXero;
 
     private DomainsViewModel? renewals;
 

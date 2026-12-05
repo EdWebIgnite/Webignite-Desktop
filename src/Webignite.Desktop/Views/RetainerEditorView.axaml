@@ -12,7 +12,7 @@
       <Button Classes="link" Content="← Back to retainers" Command="{Binding CancelCommand}" Padding="0,2" Margin="0,0,0,6" />
       <TextBlock Classes="h1" Text="{Binding Heading}" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Each month an invoice is drafted on this PC on the day you choose. Nothing goes to Xero or the client until you send it." />
+                 Text="Each month an invoice is drafted on this PC on the day you choose. Nothing goes to the client until you send it." />
     </StackPanel>
 
     <Border Classes="card" c:FormKeys.Enter="{Binding SaveCommand}">

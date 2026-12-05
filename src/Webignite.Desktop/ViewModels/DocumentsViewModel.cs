@@ -19,7 +19,7 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
     {
         Kind = kind;
         this.services = services;
-        ShowChips = ShowChoices(kind, services.Settings.Documents.MakeInWebignite).Select(c => new FilterChip(c.Label, () => Show = c.Value) { IsOn = c.Value == DocumentShow.All }).ToList();
+        ShowChips = ShowChoices(kind, services.OwnBilling).Select(c => new FilterChip(c.Label, () => Show = c.Value) { IsOn = c.Value == DocumentShow.All }).ToList();
         Companies = new CompanySwitch(services, Refresh);
         Refresh();
     }
@@ -28,7 +28,12 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
     public string Title => Kind == DocumentKind.Quote ? "Quotes" : "Invoices";
     public string NewLabel => Kind == DocumentKind.Quote ? "New quote" : "New invoice";
     public string EmptyTitle => Kind == DocumentKind.Quote ? "No quotes yet" : "No invoices yet";
-    public string EmptyText => "Start one here, or ask Claude or ChatGPT to prepare one. It waits on this PC until you send it to Xero.";
+    public string EmptyText => services.OwnBilling
+        ? "Start one here, or ask Claude or ChatGPT to prepare one. It waits on this PC until you email it."
+        : "Start one here, or ask Claude or ChatGPT to prepare one. It waits on this PC until you send it to Xero.";
+
+    /// <summary>Whether Xero is used: off, Bring in from Xero is hidden.</summary>
+    public bool UsesXero => services.UsesXero;
     public string EmptyIcon => Kind == DocumentKind.Quote ? "Quotes" : "Invoices";
 
     public ObservableCollection<DocumentRow> Rows { get; } = [];
@@ -212,16 +217,17 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
             Rows.Add(new DocumentRow(stored, today)
             {
                 Badge = Companies?.Badge(stored.Document.CompanyId),
-                OwnMode = services.Settings.Documents.MakeInWebignite,
+                OwnMode = services.OwnBilling,
+                UsesXero = services.UsesXero,
                 HasClient = clients.Contains(Webignite.Core.Clients.ClientDirectory.Key(stored.Document.Customer.Name)),
             });
         IsEmpty = all.Count == 0;
         Clash = OwnInvoicing.Clashes(all) is { Count: > 0 } clashes
             ? $"{string.Join(", ", clashes)} {(clashes.Count == 1 ? "is" : "are")} on two {(Kind == DocumentKind.Quote ? "quotes" : "invoices")}: both PCs made one final at the same time. Void one{(clashes.Count == 1 ? "" : " of each")} and make it final again, so it gets a new number."
             : null;
-        Headline = DocumentHeadline.For(Kind, all, today);
+        Headline = DocumentHeadline.For(Kind, all, today, services.OwnBilling);
         Tiles = [.. DocumentTiles.For(Kind, all, today).Select(t => new DocumentTileRow(t, Show == t.Show, () => Show = Show == t.Show ? DocumentShow.All : t.Show))];
-        Hint = ListHints.Shows(Rows.Count, Filter.IsActive) ? DocumentHeadline.Hint(Kind, all, today) : null;
+        Hint = ListHints.Shows(Rows.Count, Filter.IsActive) ? DocumentHeadline.Hint(Kind, all, today, services.OwnBilling) : null;
         Summary = Filter.IsActive ? $"{shown.Count} of {all.Count}, {Money.Show(shown.Sum(d => d.Document.Total ?? 0))}" : "";
         OnPropertyChanged(nameof(NoMatches));
         OnPropertyChanged(nameof(ShowTable));

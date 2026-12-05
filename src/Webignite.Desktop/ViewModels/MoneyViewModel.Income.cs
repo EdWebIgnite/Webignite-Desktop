@@ -30,6 +30,10 @@ public partial class MoneyViewModel
     public bool IsAuto => plan.Expected == ExpectedSource.Auto;
     public bool IsManual => !IsAuto;
     public bool FromXero => plan.CameIn == CameInSource.Xero;
+
+    /// <summary>The choice that counts invoices paid: Xero's payments while Xero is used, else those recorded here.</summary>
+    public string PaidInvoicesLabel => services.UsesXero ? "Xero payments" : "Invoices paid";
+    public string PaidInvoicesTip => services.UsesXero ? "Invoices Xero says were paid, on the day they were paid." : "Invoices paid off with payments recorded here, on the day they were paid.";
     public bool FromMoney => !FromXero;
     public bool ChartBars => plan.ChartShown == ChartStyle.Bars;
     public bool ChartFilled => plan.ChartShown == ChartStyle.Filled;

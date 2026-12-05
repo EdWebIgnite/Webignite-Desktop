@@ -15,11 +15,15 @@ public sealed record SetupStep(string Key, string Title, string Text, string Pag
 
 /// <summary>
 /// The setup guide: a strip across the top of the app that takes a new person through joining the workspace,
-/// connecting Xero and ChatGPT, then round the main pages. It shows the real pages, so nothing is set up twice.
+/// connecting Xero (when Xero is used) and ChatGPT, then round the main pages. It shows the real pages, so nothing is
+/// set up twice.
 /// </summary>
 public static class SetupGuide
 {
-    public static readonly IReadOnlyList<SetupStep> Steps =
+    /// <summary>The steps, with Connect Xero and Xero's part in quotes and invoices only when Xero is used (<see cref="Xero.XeroSwitch"/>).</summary>
+    public static IReadOnlyList<SetupStep> Steps(bool xero) => xero ? WithXero : WithoutXero;
+
+    private static readonly IReadOnlyList<SetupStep> WithXero =
     [
         new("join", "Join the workspace",
             "Type the invite code you were sent, your email and a password of your own, then click Create the account. Your password never leaves this PC. Keep the recovery key it shows you somewhere safe: it's the only way back in if you forget the password.",
@@ -59,19 +63,30 @@ public static class SetupGuide
             "Overview"),
     ];
 
-    /// <summary>Where the guide starts: joining, unless this PC is signed in already, then Xero.</summary>
+    // Billing on its own: no Xero step, and quotes and invoices are followed up here.
+    private static readonly IReadOnlyList<SetupStep> WithoutXero =
+    [
+        .. WithXero.Where(s => s.Key != "xero").Select(s => s.Key switch
+        {
+            "quotes" => s with { Text = "Every quote and where it stands. Open one to change it, then email it from Ignis. Click Client accepted or Client declined when they answer." },
+            "invoices" => s with { Text = "Every invoice, what's paid and what's late. Record payments as they come in, and Ignis can chase late ones for you." },
+            _ => s,
+        }),
+    ];
+
+    /// <summary>Where the guide starts: joining, unless this PC is signed in already, then the step after it.</summary>
     public static int Start(bool signedIn) => signedIn ? 1 : 0;
 
-    public static int Next(int at) => Math.Min(at + 1, Steps.Count - 1);
+    public static int Next(IReadOnlyList<SetupStep> steps, int at) => Math.Min(at + 1, steps.Count - 1);
 
     public static int Back(int at) => Math.Max(at - 1, 0);
 
-    public static bool IsLast(int at) => at == Steps.Count - 1;
+    public static bool IsLast(IReadOnlyList<SetupStep> steps, int at) => at == steps.Count - 1;
 
     /// <summary>"Step 2 of 12".</summary>
-    public static string Progress(int at) => $"Step {at + 1} of {Steps.Count}";
+    public static string Progress(IReadOnlyList<SetupStep> steps, int at) => $"Step {at + 1} of {steps.Count}";
 
     /// <summary>The main button: Next, Skip for now while a step isn't done yet, or Finish on the last.</summary>
-    public static string NextLabel(int at, bool done) =>
-        IsLast(at) ? "Finish" : Steps[at].Check != SetupCheck.None && !done ? "Skip for now" : "Next";
+    public static string NextLabel(IReadOnlyList<SetupStep> steps, int at, bool done) =>
+        IsLast(steps, at) ? "Finish" : steps[at].Check != SetupCheck.None && !done ? "Skip for now" : "Next";
 }

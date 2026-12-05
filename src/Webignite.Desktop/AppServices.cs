@@ -185,6 +185,7 @@ public sealed class AppServices : IDisposable
     public async Task<SyncResult> SyncNowAsync(bool byHand = false, bool full = false)
     {
         var xeroApp = Settings.Xero.ClientId;
+        var usedXero = Settings.UsesXero;
         var quick = !byHand && !full && !Webignite.Core.Sync.SyncTiming.FullDue(lastFullSync, DateTimeOffset.UtcNow);
         var result = await Task.Run(() => Sync.SyncAsync(quick));
         if (!quick && result.Worked)
@@ -192,6 +193,13 @@ public sealed class AppServices : IDisposable
         // The Xero app can arrive from the other PC: a sign-in for another app is started afresh.
         if (Settings.Xero.ClientId != xeroApp)
             xero = null;
+        // Xero switched on or off on the other PC: its parts show or hide here too, and anything open in Xero is taken over.
+        if (Settings.UsesXero != usedXero)
+        {
+            if (!Settings.UsesXero)
+                TakeOverFromXero();
+            Settings.SayXeroSwitched();
+        }
         // The licence is fetched again twice a day while signed in, and at once from Sync now, so a renewal, a lapse or a
         // change of plan reaches this PC.
         if (!result.Skipped && result.Problem is null)
@@ -684,12 +692,39 @@ public sealed class AppServices : IDisposable
     /// <summary>A company set up in Settings, People and companies, by its id; null for none or one not found.</summary>
     public Webignite.Core.People.Company? CompanyOf(string? id) => CompanyBilling.Of(Settings.Companies, id);
 
+    /// <summary>Whether Xero is used at all (Settings, Xero, Use Xero). Off, nothing reaches Xero and its parts are hidden.</summary>
+    public bool UsesXero => Settings.UsesXero;
+
+    /// <summary>
+    /// Quotes and invoices are numbered, sent and paid in Ignis (<see cref="Webignite.Core.Documents.OwnInvoicing"/>):
+    /// always without Xero, and with Xero once Make quotes and invoices in Ignis is ticked.
+    /// </summary>
+    public bool OwnBilling => !UsesXero || Settings.Documents.MakeInWebignite;
+
+    /// <summary>
+    /// Hands every quote and invoice still open in Xero to Ignis, as Xero is switched off
+    /// (<see cref="Webignite.Core.Xero.XeroSwitch.TakeOver"/>). Each is changed as stored now, and it is safe to run
+    /// again: one taken over already isn't open in Xero any more. Returns how many were taken over.
+    /// </summary>
+    public int TakeOverFromXero()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var taken = 0;
+        foreach (var open in Documents.List().Where(Webignite.Core.Xero.XeroSwitch.CanTakeOver))
+        {
+            if (Documents.Change(open.Id, s => Webignite.Core.Xero.XeroSwitch.TakeOver(s, now)) is not null)
+                taken++;
+        }
+        return taken;
+    }
+
     /// <summary>
     /// Xero's API for a company's own organisation (<see cref="Webignite.Core.People.Company.XeroTenantId"/>), or the
-    /// one connected in Settings when it has none. One sign-in reaches every organisation it was given.
+    /// one connected in Settings when it has none. One sign-in reaches every organisation it was given. Null while
+    /// Xero is switched off, so nothing is read from or written to it.
     /// </summary>
     public Webignite.Xero.XeroApi? XeroApiFor(string? companyId) =>
-        !IsDemo && Xero is { HasSavedSignIn: true } session && (CompanyOf(companyId)?.XeroTenantId ?? Settings.Xero.TenantId) is { Length: > 0 } tenant
+        !IsDemo && UsesXero && Xero is { HasSavedSignIn: true } session && (CompanyOf(companyId)?.XeroTenantId ?? Settings.Xero.TenantId) is { Length: > 0 } tenant
             ? new Webignite.Xero.XeroApi(session, XeroHttp, tenant) : null;
 
     /// <summary>Creates Xero drafts, saving each step to this PC as it goes.</summary>
@@ -711,9 +746,13 @@ public sealed class AppServices : IDisposable
     public Webignite.Xero.XeroSending? XeroSendingFor(string? companyId) =>
         XeroApiFor(companyId) is { } api ? new Webignite.Xero.XeroSending(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
 
-    /// <summary>The name a company's mails and PDFs go out under: its Xero organisation's, else the connected one's.</summary>
+    /// <summary>
+    /// The name a company's mails and PDFs go out under: its Xero organisation's, else the connected one's. Without
+    /// Xero, the company's own name, else the name on the mail brand.
+    /// </summary>
     public string SenderName(string? companyId) =>
-        CompanyOf(companyId) is { } company ? company.XeroTenantName ?? company.Name : Settings.Xero.TenantName ?? "Webignite";
+        CompanyOf(companyId) is { } company ? (UsesXero ? company.XeroTenantName : null) ?? company.Name
+        : (UsesXero ? Settings.Xero.TenantName : null) ?? (Settings.MailBrand.CompanyName.Trim() is { Length: > 0 } own ? own : "Webignite");
 
     // The PC
 
@@ -741,6 +780,9 @@ public sealed class AppServices : IDisposable
         Store.RaiseRenewals(documents, today);
         LapseLateDiscounts(today);
         Projects.MergeClientProjects(Clients.List());
+        // Without Xero, anything still open in it (from the other PC, or a sync that came late) is run here.
+        if (!UsesXero)
+            TakeOverFromXero();
     }
 
     // Invoices made here not paid in full by the due date and the days of grace: their discount lapses, so the full

@@ -72,7 +72,7 @@ public partial class ClientDetailViewModel
             OnboardingMessage = MailDrafts.NoMailbox;
             return;
         }
-        var (subject, body) = Onboarding.Reminder(client, services.Settings.Xero.TenantName ?? "Webignite");
+        var (subject, body) = Onboarding.Reminder(client, services.SenderName(null));
         var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(client, MailFor.Projects) ?? client.Email, subject, body)
         {
             NoAddress = "This client has no email address. Type it in To.",

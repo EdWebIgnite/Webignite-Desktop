@@ -63,7 +63,7 @@ public partial class DocumentsViewModel
             return;
         }
         var what = ids.Count == 1 ? "1 old quote or invoice" : $"{ids.Count} old quotes and invoices";
-        XeroMessage = $"Brought in {what}. Nothing was mailed, and nothing went to Xero.";
+        XeroMessage = $"Brought in {what}. Nothing was mailed or sent anywhere.";
         services.OfferUndo($"Brought in {what}.", () =>
         {
             services.Documents.Unimport(ids);

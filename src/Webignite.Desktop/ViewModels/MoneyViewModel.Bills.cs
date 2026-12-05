@@ -14,7 +14,7 @@ namespace Webignite.Desktop.ViewModels;
 public partial class MoneyViewModel
 {
     /// <summary>Bills are kept in Webignite, as quotes and invoices are (the switch in Settings, Quotes and invoices).</summary>
-    public bool OwnBills => services.Settings.Documents.MakeInWebignite;
+    public bool OwnBills => services.OwnBilling;
     public bool ShowXeroBills => !OwnBills;
 
     public ObservableCollection<OwnBillRowViewModel> OwnBillRows { get; } = [];

@@ -349,8 +349,26 @@ public sealed class AppSettings(LocalStore store)
     public DocumentSettings Documents
     {
         get => store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
-        set => store.SetSetting("documents", value);
+        set
+        {
+            var was = UsesXero;
+            store.SetSetting("documents", value);
+            if (UsesXero != was)
+                XeroSwitched?.Invoke();
+        }
     }
+
+    /// <summary>
+    /// Whether Xero is used (Settings, Xero, Use Xero; <see cref="Webignite.Core.Xero.XeroSwitch"/>): never chosen,
+    /// on where a Xero app was set up and off on a new install. Off, nothing is read from or written to Xero.
+    /// </summary>
+    public bool UsesXero => Webignite.Core.Xero.XeroSwitch.IsOn(Documents.UseXero, Xero.ClientId is { Length: > 0 } || Xero.TenantId is { Length: > 0 });
+
+    /// <summary>Raised when Xero is switched on or off, here or on the other PC once its settings arrive; Xero's parts show or hide at once.</summary>
+    public event Action? XeroSwitched;
+
+    /// <summary>Tells everything showing Xero's parts to look again, as when the other PC's settings arrive.</summary>
+    public void SayXeroSwitched() => XeroSwitched?.Invoke();
 
     public TaskSettings Tasks
     {

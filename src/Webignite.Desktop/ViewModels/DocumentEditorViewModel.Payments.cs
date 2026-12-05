@@ -37,7 +37,10 @@ public partial class DocumentEditorViewModel
     public bool HasCreditToUse => CreditToUse > 0;
     public string UseCreditText => $"Use {Shown(CreditToUse)} credit";
 
-    public bool CanRecordPayment => stored is not null && (InvoicePayments.CanRecord(stored) || OwnInvoicing.CanRecord(stored)) && !XeroBusy && !RecordingPayment;
+    /// <summary>What Record a payment does, by where the invoice is paid off.</summary>
+    public string PaymentTip => IsIssued ? "Records money the client paid against this invoice." : "Records money the client paid against this invoice in Xero.";
+
+    public bool CanRecordPayment => stored is not null && (UsesXero && InvoicePayments.CanRecord(stored) || OwnInvoicing.CanRecord(stored)) && !XeroBusy && !RecordingPayment;
 
     public string PaymentHint => stored is null ? ""
         : IsIssued ? $"{Shown(OwnInvoicing.Due(stored))} is still owed. It's recorded here against this invoice."

@@ -428,7 +428,7 @@ public partial class ClientDetailViewModel : ViewModelBase
             var summary = ClientDirectory.Summarise(client, services.Documents.List(), services.Store.ListTasks(),
                 services.Store.ListEvents(Today, Today.AddDays(90)), Today);
             foreach (var doc in summary.Documents)
-                Documents.Add(new DocumentRow(doc, Today));
+                Documents.Add(new DocumentRow(doc, Today) { UsesXero = services.UsesXero });
             foreach (var task in summary.OpenTasks)
                 Tasks.Add(new ClientTaskViewModel(task, this));
             foreach (var ev in summary.UpcomingEvents)

@@ -319,7 +319,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         LoadFields();
         LoadVat();
         ClientId = services.Settings.Xero.ClientId ?? "";
-        UpdateXeroStatus();
+        XeroSwitched();
         LoadTemplates(services.Settings.EmailTemplates);
         LoadPrices();
         MailBrand.LoadBrand();

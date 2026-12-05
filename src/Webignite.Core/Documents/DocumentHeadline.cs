@@ -10,9 +10,10 @@ public static class DocumentHeadline
 {
     /// <summary>
     /// "4 invoices, R 5 600.00 owed, 1 overdue, 1 not in Xero yet" or "3 quotes, R 14 500.00 waiting on clients,
-    /// 1 accepted". Parts with nothing to say are left out.
+    /// 1 accepted". Parts with nothing to say are left out. <paramref name="own"/>: made final here rather than in
+    /// Xero, so a draft is "not sent yet".
     /// </summary>
-    public static string For(DocumentKind kind, IReadOnlyCollection<StoredDocument> documents, DateOnly today)
+    public static string For(DocumentKind kind, IReadOnlyCollection<StoredDocument> documents, DateOnly today, bool own = false)
     {
         var mine = documents.Where(d => d.Document.Kind == kind).ToList();
         var noun = kind == DocumentKind.Quote ? "quote" : "invoice";
@@ -39,7 +40,7 @@ public static class DocumentHeadline
 
         var onThisPc = mine.Count(d => d.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval);
         if (onThisPc > 0)
-            parts.Add($"{onThisPc} not in Xero yet");
+            parts.Add(own ? $"{onThisPc} not sent yet" : $"{onThisPc} not in Xero yet");
         return string.Join(", ", parts);
     }
 
@@ -93,7 +94,7 @@ public static class DocumentHeadline
     /// PC, then drafts waiting for approval in Xero, then accepted quotes with no invoice yet. With nothing to
     /// sort out it offers a new one. Returns null when there are none at all; the empty state covers that.
     /// </summary>
-    public static DocumentHint? Hint(DocumentKind kind, IReadOnlyCollection<StoredDocument> documents, DateOnly today)
+    public static DocumentHint? Hint(DocumentKind kind, IReadOnlyCollection<StoredDocument> documents, DateOnly today, bool own = false)
     {
         var mine = documents.Where(d => d.Document.Kind == kind).ToList();
         if (mine.Count == 0)
@@ -110,6 +111,12 @@ public static class DocumentHeadline
         }
 
         var onThisPc = mine.Count(d => d.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval);
+        var next = kind == DocumentKind.Quote ? "email it" : "approve and email it";
+        if (onThisPc > 0 && own)
+            return new(onThisPc == 1
+                ? $"1 {noun} is still a draft. Open it and {next} when it's ready."
+                : $"{onThisPc} {noun}s are still drafts. Open one and {next} when it's ready.",
+                onThisPc == 1 ? "Show it" : "Show them", DocumentShow.NotInXero);
         if (onThisPc > 0)
             return new(onThisPc == 1
                 ? $"1 {noun} is still on this PC. Open it and send it to Xero as a draft when it's ready."
@@ -131,7 +138,7 @@ public static class DocumentHeadline
 
         return kind == DocumentKind.Quote
             ? new("Nothing to sort out. Quotes waiting on a client turn up as tasks when it's time to follow up.", "New quote", null)
-            : new("Nothing to sort out. Every invoice is in Xero and none is overdue.", "New invoice", null);
+            : new(own ? "Nothing to sort out. No invoice is overdue." : "Nothing to sort out. Every invoice is in Xero and none is overdue.", "New invoice", null);
     }
 
     private static string Count(int n, string noun) => Wording.Count(n, noun);

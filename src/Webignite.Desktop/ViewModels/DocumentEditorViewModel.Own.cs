@@ -11,8 +11,11 @@ namespace Webignite.Desktop.ViewModels;
 // recorded here. Xero isn't written to for these.
 public partial class DocumentEditorViewModel
 {
-    /// <summary>New quotes and invoices are made final here, not in Xero (Settings, Quotes and invoices).</summary>
-    public bool OwnMode => documentSettings.MakeInWebignite;
+    /// <summary>New quotes and invoices are made final here, not in Xero: always without Xero (<see cref="AppServices.OwnBilling"/>).</summary>
+    public bool OwnMode => services.OwnBilling;
+
+    /// <summary>Whether Xero is used: off, nothing to do with Xero shows.</summary>
+    public bool UsesXero => services.UsesXero;
 
     /// <summary>Made final here: numbered, and no longer changed.</summary>
     public bool IsIssued => stored?.Status == DocumentStatus.Issued;

@@ -602,7 +602,7 @@
           <Image Source="/Assets/icon.png" Height="48" HorizontalAlignment="Left" />
           <TextBlock Classes="h1" Text="Welcome to Ignis" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="A short guide takes you through joining, Xero and ChatGPT, then shows you round. Your password never leaves this PC, and what's shared is locked here first." />
+                     Text="A short guide takes you through joining and connecting what you use, then shows you round. Your password never leaves this PC, and what's shared is locked here first." />
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Join with an invite code" Command="{Binding WelcomePart.WelcomeJoinCommand}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Sign in" Command="{Binding WelcomePart.WelcomeSignInCommand}" />
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Create an account" Command="{Binding WelcomePart.WelcomeCreateCommand}" />

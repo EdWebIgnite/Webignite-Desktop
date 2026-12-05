@@ -29,7 +29,7 @@ public partial class ApprovalsViewModel(AppServices services) : ViewModelBase, I
     public void Refresh()
     {
         Rows.Clear();
-        foreach (var item in Approvals.Waiting(services.Documents.List()))
+        foreach (var item in Approvals.Waiting(services.Documents.List(), services.OwnBilling))
             Rows.Add(new ApprovalRowViewModel(item, this));
         Counted?.Invoke(Rows.Count(r => r.IsQuote), Rows.Count(r => !r.IsQuote));
         OnPropertyChanged(nameof(IsEmpty));

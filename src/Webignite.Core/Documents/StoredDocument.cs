@@ -84,6 +84,12 @@ public sealed record StoredDocument
     /// <summary>Its copy in Xero and what Xero last said about it.</summary>
     public XeroLink Xero { get; init; } = new();
 
+    /// <summary>
+    /// Its copy in Xero as it was when Ignis took it over, Xero being switched off (<see cref="Xero.XeroSwitch"/>):
+    /// kept for the record, and so it isn't brought in from Xero a second time if Xero is switched on again.
+    /// </summary>
+    public XeroLink? FromXero { get; init; }
+
     /// <summary>When made final in Webignite instead of Xero: its number, and payments recorded here.</summary>
     public OwnIssue? Own { get; init; }
 

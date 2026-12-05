@@ -179,7 +179,7 @@
     <DataTemplate DataType="vm:FridayOverdueRow">
       <DockPanel Margin="0,2">
         <Button DockPanel.Dock="Right" Classes="quiet" Content="Draft a chase" Command="{Binding DraftChaseCommand}" VerticalAlignment="Center" Margin="10,0,0,0"
-                ToolTip.Tip="A reminder opened in Mail for you to check and send; Xero is only read" />
+                ToolTip.Tip="A reminder opened in Mail for you to check and send" />
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding Line}" TextTrimming="CharacterEllipsis" />
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />

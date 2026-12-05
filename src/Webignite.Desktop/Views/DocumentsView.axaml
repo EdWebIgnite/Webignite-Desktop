@@ -22,7 +22,7 @@
         <Button DockPanel.Dock="Right" Classes="quiet" Content="Old ones from a CSV…" Click="ImportClicked" VerticalAlignment="Center" Margin="0,0,8,0"
                 ToolTip.Tip="Bring in old quotes and invoices from a spreadsheet, such as a Xero or QuickBooks export, as a record. You see what comes in first." />
         <Button DockPanel.Dock="Right" Classes="quiet" Content="Bring in from Xero" Command="{Binding BringInFromXeroCommand}"
-                IsEnabled="{Binding !BringingIn}" VerticalAlignment="Center" Margin="0,0,8,0"
+                IsEnabled="{Binding !BringingIn}" IsVisible="{Binding UsesXero}" VerticalAlignment="Center" Margin="0,0,8,0"
                 ToolTip.Tip="Quotes and invoices made in Xero itself come in every few hours. This reads Xero now." />
         <StackPanel Spacing="4">
           <TextBlock Classes="h1" Text="{Binding Title}" />
@@ -46,7 +46,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                     Text="They come in as they were: numbers, dates, totals and whether they were paid. Nothing is mailed and nothing goes to Xero." />
+                     Text="They come in as they were: numbers, dates, totals and whether they were paid. Nothing is mailed or sent anywhere." />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Classes="primary" Content="Bring them in" Command="{Binding BringInCommand}" IsEnabled="{Binding CanBringIn}" />
             <Button Classes="quiet" Content="Throw away" Command="{Binding ThrowAwayImportCommand}" />
@@ -138,7 +138,7 @@
                       <MenuItem Header="Email it" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).EmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanEmail}" />
                       <MenuItem Header="Make final and email" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).IssueAndEmailFromCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanIssueAndEmail}"
                                 ToolTip.Tip="Gives it the next number and opens the mail with the PDF. Nothing is sent until you press Send." />
-                      <MenuItem Classes="extra" Header="Open in Xero" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenInXeroForCommand}" CommandParameter="{Binding}" IsVisible="{Binding InXero}" />
+                      <MenuItem Classes="extra" Header="Open in Xero" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).OpenInXeroForCommand}" CommandParameter="{Binding}" IsVisible="{Binding ShowOpenInXero}" />
                       <MenuItem Header="Draft a chase" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).ChaseForCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanChase}"
                                 ToolTip.Tip="A reminder about the overdue invoice, drafted in Mail with the PDF. Nothing goes until you press Send." />
                       <MenuItem Header="Record a payment" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).RecordPaymentForCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanRecordPayment}" />
@@ -148,7 +148,7 @@
                       <MenuItem Classes="extra" Header="Copy the number" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).CopyNumberCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasNumber}" />
                       <Separator IsVisible="{Binding CanDelete}" />
                       <MenuItem Header="Delete" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteRowCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanDelete}"
-                                ToolTip.Tip="It has not gone to Xero, so it is only deleted here. A note lets you put it back." />
+                                ToolTip.Tip="It hasn't been sent, so it is only deleted here. A note lets you put it back." />
                     </ContextMenu>
                   </Button.ContextMenu>
                   <Panel>
