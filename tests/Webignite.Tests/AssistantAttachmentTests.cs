@@ -247,7 +247,10 @@ public sealed class AssistantAttachmentTests : IDisposable
         message.From.Add(new MailboxAddress("Thandi", "thandi@karoocoffee.co.za"));
         message.To.Add(new MailboxAddress(null, "eddie@webignite.co.za"));
         var body = new BodyBuilder { TextBody = "Morning Eddie, proofs and hours attached." };
-        body.Attachments.Add("hours.csv", Encoding.UTF8.GetBytes("Task,Hours\nHome page,4.5"), new ContentType("text", "csv"));
+        // Windows line ends, as most mail carries them: the assistant still reads plain ones.
+        // Base64 keeps the bytes as they are on any PC, line ends included.
+        ((MimePart)body.Attachments.Add("hours.csv", Encoding.UTF8.GetBytes("Task,Hours\r\nHome page,4.5"), new ContentType("text", "csv")))
+            .ContentTransferEncoding = ContentEncoding.Base64;
         body.Attachments.Add("Quote.pdf", Encoding.ASCII.GetBytes("%PDF quote"), new ContentType("application", "pdf"));
         body.Attachments.Add("home.png", Png, new ContentType("image", "png"));
         body.Attachments.Add("scan.pdf", Encoding.ASCII.GetBytes("%PDF scan"), new ContentType("application", "pdf"));

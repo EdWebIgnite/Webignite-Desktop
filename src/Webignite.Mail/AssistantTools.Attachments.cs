@@ -114,7 +114,8 @@ public sealed partial class AssistantTools
                 case AssistantFiles.Kind.Sheet:
                     return Done(SheetText.Read(new MemoryStream(bytes)), null);
                 case AssistantFiles.Kind.Text:
-                    return Done(TextOf(bytes, picked), null);
+                    // Mail carries text with Windows line ends (\r\n); the assistant gets plain ones, whichever PC sent it.
+                    return Done(TextOf(bytes, picked).ReplaceLineEndings("\n"), null);
                 default:
                     return Done(null, $"Ignis can't read {(Path.GetExtension(picked.FileName) is { Length: > 0 } e ? e + " files" : "this kind of file")}. "
                         + "save_attachment can save it into a folder for Eddie, and create_draft can pass it on.");
