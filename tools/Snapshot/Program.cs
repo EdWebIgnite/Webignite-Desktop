@@ -662,6 +662,15 @@ Check("The ChatGPT desktop app's way shows the connector's full path to copy", s
 window.Height = 1500;
 Dispatcher.UIThread.RunJobs();
 Save("settings-chatgpt");
+var workDocs = Directory.CreateDirectory(Path.Combine(data, "Documents", "Webignite")).FullName;
+settingsPage.AssistantFolders.Add(workDocs);
+settingsPage.AssistantFolders.Add(Path.GetPathRoot(workDocs)!);
+Check("A folder for assistants is added, and a whole drive is turned away", settingsPage.AssistantFolders.Rows.Count == 1
+    && settingsPage.AssistantFolders.Message.Contains("whole drive", StringComparison.Ordinal)
+    && settingsPage.AssistantFolders.ClientFolderNote.Contains(Directory.Exists(projects) ? projects : "Once client folders", StringComparison.Ordinal));
+window.Height = 2300;
+Dispatcher.UIThread.RunJobs();
+Save("settings-assistant-folders");
 window.Height = 860;
 Dispatcher.UIThread.RunJobs();
 settingsPage.Open("account");

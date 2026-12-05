@@ -110,6 +110,42 @@ public static class PictureTools
     }
 
     /// <summary>The picture decoded and turned the way the camera meant it.</summary>
+    /// <summary>
+    /// A picture made fit for Claude or ChatGPT to look at: turned the right way, at most <paramref name="longest"/>
+    /// pixels on its longer side, as a JPEG (a PNG when it has see-through parts). One already small enough in a format
+    /// they read comes back as it is. Null when it isn't a picture Skia can read.
+    /// </summary>
+    public static (byte[] Data, string ContentType)? FitForReading(byte[] data, int longest = 1568, long mostBytes = 3_500_000)
+    {
+        using var codec = SKCodec.Create(new SKMemoryStream(data));
+        if (codec is null)
+            return null;
+        var (w, h) = (codec.Info.Width, codec.Info.Height);
+        var kept = codec.EncodedFormat switch
+        {
+            SKEncodedImageFormat.Jpeg => "image/jpeg",
+            SKEncodedImageFormat.Png => "image/png",
+            SKEncodedImageFormat.Gif => "image/gif",
+            SKEncodedImageFormat.Webp => "image/webp",
+            _ => null,
+        };
+        if (kept is not null && Math.Max(w, h) <= longest && data.LongLength <= mostBytes && codec.EncodedOrigin == SKEncodedOrigin.TopLeft)
+            return (data, kept);
+        using var decoded = SKBitmap.Decode(codec);
+        if (decoded is null)
+            return null;
+        using var upright = ImageShrinker.Upright(decoded, codec.EncodedOrigin);
+        var scale = Math.Min(1.0, longest / (double)Math.Max(upright.Width, upright.Height));
+        using var sized = scale < 1
+            ? upright.Resize(new SKImageInfo(Math.Max(1, (int)(upright.Width * scale)), Math.Max(1, (int)(upright.Height * scale)), upright.ColorType, upright.AlphaType),
+                new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? throw new IOException("Couldn't make the picture smaller.")
+            : upright.Copy();
+        using var image = SKImage.FromBitmap(sized);
+        var clear = codec.Info.AlphaType != SKAlphaType.Opaque && codec.EncodedFormat == SKEncodedImageFormat.Png;
+        using var encoded = image.Encode(clear ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 85);
+        return encoded is null ? null : (encoded.ToArray(), clear ? "image/png" : "image/jpeg");
+    }
+
     internal static SKBitmap Upright(string path)
     {
         using var codec = SKCodec.Create(path) ?? throw new IOException($"{Path.GetFileName(path)} isn't a picture Ignis can read.");

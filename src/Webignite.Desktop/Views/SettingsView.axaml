@@ -731,6 +731,24 @@
           </Border>
         </StackPanel>
 
+        <TextBlock FontWeight="SemiBold" Text="Folders they may use" Margin="0,6,0,0" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="They can read attachments in the mailboxes you share. To attach a file from this PC to a draft, or save an attachment, the file has to be in one of these folders. Nothing else on the PC can be reached, and programs and scripts are never saved or attached." />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding AssistantFolders.ClientFolderNote}" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="No other folders yet." IsVisible="{Binding AssistantFolders.HasNone}" />
+        <ItemsControl ItemsSource="{Binding AssistantFolders.Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AssistantFolderRow">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Folder}" />
+                <Button Grid.Column="1" Classes="quiet" Content="Remove" Command="{Binding RemoveCommand}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="quiet" Content="Add a folder" Click="AddAssistantFolder" HorizontalAlignment="Left" />
+        <TextBlock Classes="problem" TextWrapping="Wrap" Text="{Binding AssistantFolders.Message}" IsVisible="{Binding AssistantFolders.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
         <TextBlock FontWeight="SemiBold" Text="What they changed lately" Margin="0,6,0,0" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="Everything Claude and ChatGPT change shows here, newest first. When they replaced writing (a description, a note, notes on a client or person) or a client's email or name, Put back brings the old version back." />
