@@ -111,11 +111,22 @@ public partial class MailView : FullBleedView
         wholeMenu = false;
         Fill(menu.Items, menu.Close, full ? items : MailMenuItem.Short(items, () =>
         {
-            var target = menu.PlacementTarget ?? (menu.Parent as Control);
+            var placed = Menus.AttachedTo(menu) ?? menu.PlacementTarget ?? menu.Parent as Control;
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
+                // Opened from code, Avalonia doesn't raise Opening, so the whole menu goes in first.
+                Fill(menu.Items, menu.Close, items);
+                if ((Menus.AttachedTo(menu) ?? placed) is not { } target)
+                    return;
                 wholeMenu = true;
-                menu.Open(target);
+                try
+                {
+                    menu.Open(target);
+                }
+                finally
+                {
+                    wholeMenu = false;
+                }
             });
             return Task.CompletedTask;
         }));

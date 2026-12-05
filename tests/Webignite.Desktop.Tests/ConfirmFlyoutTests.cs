@@ -161,4 +161,33 @@ public sealed class ConfirmFlyoutTests
         Assert.Equal("Enter", new ShortcutText().Convert(new KeyGesture(Key.Enter), typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal("Ctrl+A", new ShortcutText().Convert(KeyGesture.Parse("Ctrl+A"), typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
     }
+    [Fact]
+    public Task More_options_opens_the_whole_menu_when_the_row_was_right_clicked_on_its_text() => Ui.Run(() =>
+    {
+        var text = new TextBlock { Text = "QU-1022" };
+        var menu = new ContextMenu();
+        Menus.SetShort(menu, true);
+        menu.Items.Add(new MenuItem { Header = "Open" });
+        menu.Items.Add(new MenuItem { Header = "Make a copy", Classes = { "extra" } });
+        var row = new Button { Content = text, ContextMenu = menu };
+        var window = new Window { Width = 600, Height = 400, Content = new StackPanel { Children = { row } } };
+        window.Show();
+
+        // A right-click lands on the text, so Avalonia places the menu there and not on the row.
+        text.RaiseEvent(new ContextRequestedEventArgs());
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(menu.IsOpen);
+        Assert.Same(row, Menus.AttachedTo(menu));
+        var more = menu.Items.OfType<MenuItem>().Single(i => (i.Header as string) == Menus.MoreOptions);
+
+        // A real click closes the menu before More options opens it again.
+        more.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Close();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(menu.IsOpen);
+        Assert.Equal(["Open", "Make a copy"], menu.Items.OfType<MenuItem>().Select(i => i.Header as string));
+        menu.Close();
+        window.Close();
+    });
 }
