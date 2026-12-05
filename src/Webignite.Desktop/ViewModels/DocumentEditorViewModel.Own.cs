@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
+using Webignite.Services;
 
 namespace Webignite.Desktop.ViewModels;
 
@@ -27,14 +28,30 @@ public partial class DocumentEditorViewModel
 
     public string IssueHint => !IsReady ? "Finish the document first."
         : Kind == DocumentKind.Quote
-            ? $"It gets the next quote number ({NextNumberShown}), then the mail opens with the PDF attached. Nothing is sent until you press Send."
-            : $"It gets the next invoice number ({NextNumberShown}) and counts as owed, then the mail opens with the PDF attached. Nothing is sent until you press Send.";
+            ? $"It gets {NextNumberWords}, then the mail opens with the PDF attached. Nothing is sent until you press Send."
+            : $"It gets {NextNumberWords} and counts as owed, then the mail opens with the PDF attached. Nothing is sent until you press Send.";
+
+    private string NextNumberWords => NumbersShared
+        ? $"the next {(Kind == DocumentKind.Quote ? "quote" : "invoice")} number from the sync server"
+        : $"the next {(Kind == DocumentKind.Quote ? "quote" : "invoice")} number ({NextNumberShown})";
 
     private string NextNumberShown => CompanyBilling.NextNumber(Kind, services.Documents.List(Kind).Where(d => d.Id != stored?.Id), PickedCompany, documentSettings.NextNumberFor(Kind));
 
     public bool CanIssue => ShowIssue && IsReady && !XeroBusy;
 
-    public string NumberPlaceholder => OwnMode ? "Next number" : "Xero's next";
+    public string NumberPlaceholder => NumberLocked ? "Given when it's made final" : OwnMode ? "Next number" : "Xero's next";
+
+    /// <summary>Signed in to sync, the sync server gives the number when it's made final, so every PC counts in one list.</summary>
+    public bool NumbersShared => OwnMode && services.Numbers.Shared;
+
+    /// <summary>The number can't be typed: the sync server gives it when the draft is made final.</summary>
+    public bool NumberLocked => NumbersShared && !IsIssued;
+
+    public string NumberTip => NumberLocked
+        ? "The sync server gives it the next number when you approve or email it, so no other PC can use the same one."
+        : "Leave empty for the next number, or type your own, e.g. WEB-2026-014";
+
+    private const string SharedNumberNote = "It gets the next number from the sync server when you approve or email it, so no other PC can use the same one.";
 
     [ObservableProperty]
     public partial string PaymentNote { get; set; } = "";
@@ -47,29 +64,47 @@ public partial class DocumentEditorViewModel
     [RelayCommand]
     private Task IssueOnly() => IssueThen(email: false);
 
-    private Task IssueThen(bool email)
+    private async Task IssueThen(bool email)
     {
         if (!CanIssue)
         {
             // Opened from the list's right-click menu on a draft that isn't finished: say why nothing happened.
             if (ShowIssue && !IsReady)
                 ShowXero("It can't be made final yet. " + IssueHint, problem: true);
-            return Task.CompletedTask;
+            return;
         }
         if (ClientToCheck() is { } check)
         {
             ShowXero(check, problem: true);
-            return Task.CompletedTask;
+            return;
         }
         Save();
         if (stored is null)
-            return Task.CompletedTask;
+            return;
+        var id = stored.Id;
+        // Signed in to sync, the number comes from the server, so no other PC can give it too.
+        XeroBusy = true;
+        GivenNumber given;
+        try
+        {
+            given = await services.Numbers.AskAsync(SharedNumbers.ListOf(Kind), PickedCompany?.Id, NextNumberShown, id);
+        }
+        finally
+        {
+            XeroBusy = false;
+        }
+        if (!given.NumberHere && given.Number is null)
+        {
+            ShowXero(given.Problem ?? NumberGiver.NoSignal, problem: true);
+            return;
+        }
         var all = services.Documents.List(Kind);
-        var issued = services.Documents.Change(stored.Id, s => CompanyBilling.Issue(WithDeposits(s), all, DateTimeOffset.Now, PickedCompany, documentSettings.NextNumberFor(Kind), documentSettings.QuoteExpiryDays));
+        var issued = services.Documents.Change(id, s => CompanyBilling.Issue(WithDeposits(s), all, DateTimeOffset.Now, PickedCompany, documentSettings.NextNumberFor(Kind),
+            documentSettings.QuoteExpiryDays, given.Number));
         if (issued is not { Status: DocumentStatus.Issued })
         {
             ShowXero("It couldn't be made final: it may have gone to Xero from another page meanwhile.", problem: true);
-            return Task.CompletedTask;
+            return;
         }
         stored = issued;
         // Its quote, made here too, is now invoiced.
@@ -83,9 +118,9 @@ public partial class DocumentEditorViewModel
         if (!email)
         {
             ShowXero($"{issued.Own.Number} is made final. Email it when you're ready.", problem: false);
-            return Task.CompletedTask;
+            return;
         }
-        return PrepareOwnEmail();
+        await PrepareOwnEmail();
     }
 
     /// <summary>The mail with Webignite's own PDF of it, from the invoice mailbox. It goes only when Send is pressed.</summary>
@@ -237,7 +272,7 @@ public partial class DocumentEditorViewModel
     {
         RefreshXero();
         RefreshEmail();
-        foreach (var name in new[] { nameof(IsIssued), nameof(ShowIssue), nameof(CanBillDeposit), nameof(DepositsNote), nameof(HasDepositsNote), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
+        foreach (var name in new[] { nameof(IsIssued), nameof(NumberLocked), nameof(NumberPlaceholder), nameof(NumberTip), nameof(ShowIssue), nameof(CanBillDeposit), nameof(DepositsNote), nameof(HasDepositsNote), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
             nameof(CanRecordPayment), nameof(PaymentHint), nameof(PaymentTitle), nameof(IsEditable), nameof(CanType), nameof(CanPickDates), nameof(ShowCreate),
             nameof(CanVoid), nameof(VoidLabel), nameof(VoidYes), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditButtonText), nameof(CreditTitle), nameof(CreditStartText), nameof(CreditNotesText),
             nameof(CreditNoteRows), nameof(HasCreditNotes), nameof(CanDecideQuote) })

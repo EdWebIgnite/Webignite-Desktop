@@ -64,6 +64,7 @@ builder.Services.AddSingleton(sp => new AccountService(sp.GetRequiredService<Ser
 // Requests are small: the largest is a push of locked records, held to SyncLimits.
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = Webignite.Core.Sync.SyncLimits.LargestRequest);
 builder.Services.AddSingleton<SyncService>();
+builder.Services.AddSingleton<NumberService>();
 builder.Services.AddSingleton(sp => new LicenceService(sp.GetRequiredService<ServerStore>(), sp.GetRequiredService<TimeProvider>(),
     LicenceService.KeyFrom(LicenceKeyText(sp.GetRequiredService<IConfiguration>()))));
 if (Environment.GetEnvironmentVariable("WEBIGNITE_NIGHTLY_BACKUP") is "true" or "1")

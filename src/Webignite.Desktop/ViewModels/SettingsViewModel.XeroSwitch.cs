@@ -82,7 +82,10 @@ public partial class SettingsViewModel
 
     public string NumbersTitle => UsesXero ? "Where quotes and invoices are made" : "Quote and invoice numbers";
 
-    public string NumbersNote => UsesXero
-        ? "They carry on from the highest number you have, Xero's included. Type another to jump ahead or start a new run. A number typed on a draft is used for that one if no other document has it."
-        : "They carry on from the highest number you have. Type another to jump ahead or start a new run. A number typed on a draft is used for that one if no other document has it.";
+    public string NumbersNote =>
+        $"They carry on from the highest number you have{(UsesXero ? ", Xero's included" : "")}. Type another to jump ahead or start a new run. "
+        + (services.Numbers.Shared
+            ? "The sync server gives each number when a draft is made final, so every PC counts in one list."
+            : "A number typed on a draft is used for that one if no other document has it.")
+        + (services.Numbers.ServerTooOld ? " " + Webignite.Services.NumberGiver.UpdateTheServer : "");
 }

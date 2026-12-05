@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Documents;
+using Webignite.Services;
 using Webignite.Xero;
 
 namespace Webignite.Desktop.ViewModels;
@@ -96,6 +97,33 @@ public partial class DocumentEditorViewModel
     [RelayCommand]
     private void CancelCredit() => Crediting = false;
 
+    /// <summary>A credit note made here, its number from the sync server while signed in, as quotes' and invoices' are.</summary>
+    private async Task OwnCredit(decimal? amount, string? why)
+    {
+        if (stored is null)
+            return;
+        Crediting = false;
+        XeroBusy = true;
+        GivenNumber given;
+        try
+        {
+            given = await services.Numbers.AskAsync(SharedNumbers.CreditNotes, null, OwnInvoicing.NextCreditNumber(services.Documents.List()), SharedNumbers.CreditFor(stored));
+        }
+        finally
+        {
+            XeroBusy = false;
+        }
+        if (!given.NumberHere && given.Number is null)
+        {
+            ShowXero(given.Problem ?? NumberGiver.NoSignal, problem: true);
+            return;
+        }
+        var all = services.Documents.List();
+        OwnChange(s => OwnInvoicing.Credit(s, amount, why, DateOnly.FromDateTime(DateTime.Today), all, DateTimeOffset.Now, given.Number),
+            s => $"Credit note {s.Own!.Credits[^1].Number} for {Shown(s.Own.Credits[^1].Amount)} is made. "
+                + (OwnInvoicing.Due(s) > 0 ? $"{Shown(OwnInvoicing.Due(s))} is still owed." : "Nothing is owed now."));
+    }
+
     [RelayCommand]
     private Task DraftCredit()
     {
@@ -116,13 +144,7 @@ public partial class DocumentEditorViewModel
                 ShowXero(ownProblem, problem: true);
                 return Task.CompletedTask;
             }
-            var why = CreditReason;
-            var all = services.Documents.List();
-            Crediting = false;
-            OwnChange(s => OwnInvoicing.Credit(s, amount, why, DateOnly.FromDateTime(DateTime.Today), all, DateTimeOffset.Now),
-                s => $"Credit note {s.Own!.Credits[^1].Number} for {Shown(s.Own.Credits[^1].Amount)} is made. "
-                    + (OwnInvoicing.Due(s) > 0 ? $"{Shown(OwnInvoicing.Due(s))} is still owed." : "Nothing is owed now."));
-            return Task.CompletedTask;
+            return OwnCredit(amount, CreditReason);
         }
         if (stored is not null && InvoiceCorrections.CheckAmount(stored, amount) is { } problem)
         {
