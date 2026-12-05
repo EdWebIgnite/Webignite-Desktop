@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Webignite.Desktop.Controls;
 
 namespace Webignite.Desktop;
@@ -218,23 +219,49 @@ public static class Menus
             menu.Opening += (_, _) =>
             {
                 all ??= [.. menu.Items.OfType<Control>()];
-                var target = menu.PlacementTarget ?? menu.Parent as Control;
+                var placed = AttachedTo(menu) ?? menu.PlacementTarget ?? menu.Parent as Control;
                 menu.Items.Clear();
                 if (whole)
                 {
-                    whole = false;
                     foreach (var item in all)
                         menu.Items.Add(item);
                     return;
                 }
                 foreach (var item in ShortOf(all, () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
+                    // Opened from code, Avalonia doesn't raise Opening, so the whole menu goes in first.
+                    menu.Items.Clear();
+                    foreach (var item in all)
+                        menu.Items.Add(item);
+                    if ((AttachedTo(menu) ?? placed) is not { } on)
+                        return;
                     whole = true;
-                    menu.Open(target);
+                    try
+                    {
+                        menu.Open(on);
+                    }
+                    finally
+                    {
+                        whole = false;
+                    }
                 }), menu.Close))
                     menu.Items.Add(item);
             };
         });
+    }
+
+    /// <summary>
+    /// The control a menu belongs to. Open, a menu sits in a popup placed on whatever was right-clicked (a line's text,
+    /// its picture), but it can only be opened again on the control it is set on, so More options looks up from there.
+    /// </summary>
+    public static Control? AttachedTo(ContextMenu menu)
+    {
+        Control?[] starts = [menu.PlacementTarget, (menu.Parent as Avalonia.Controls.Primitives.Popup)?.PlacementTarget, menu.Parent as Control];
+        foreach (var start in starts)
+            for (var at = start; at is not null; at = at.GetVisualParent() as Control ?? at.Parent as Control)
+                if (at.ContextMenu == menu)
+                    return at;
+        return null;
     }
 
     private static Avalonia.Media.Geometry? IconData(string name) =>
