@@ -437,6 +437,14 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     public Task<Reply<PullReply>> PullAsync(long since, CancellationToken cancel = default) =>
         Send<PullReply>(HttpMethod.Post, "api/sync/pull", new PullRequest(since), signedIn: true, cancel);
 
+    /// <summary>When Ignis was last used on this PC; the server notes too that it's open now.</summary>
+    public Task<Reply<object>> SendActivityAsync(DateTimeOffset? lastUsed, CancellationToken cancel = default) =>
+        Send<object>(HttpMethod.Post, "api/activity", new ActivityRequest(lastUsed), signedIn: true, cancel);
+
+    /// <summary>When each person in the workspace last used Ignis: only the workspace's owner is told.</summary>
+    public Task<Reply<TeamActivity>> TeamActivityAsync(CancellationToken cancel = default) =>
+        Send<TeamActivity>(HttpMethod.Get, "api/workspace/activity", null, signedIn: true, cancel);
+
     /// <summary>The next number in a list of the workspace's (<see cref="Webignite.Core.Documents.SharedNumbers"/>).</summary>
     public Task<Reply<NumberReply>> NextNumberAsync(NumberRequest request, CancellationToken cancel = default) =>
         Send<NumberReply>(HttpMethod.Post, "api/numbers/next", request, signedIn: true, cancel);

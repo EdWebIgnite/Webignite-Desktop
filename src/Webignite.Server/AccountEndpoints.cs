@@ -44,6 +44,10 @@ public static class AccountEndpoints
             SignedIn(http, accounts, session => Reply(sync.Pull(session.AccountId, request))));
         signedIn.MapPost("/numbers/next", (HttpContext http, NumberRequest request, AccountService accounts, NumberService numbers) =>
             SignedIn(http, accounts, session => Reply(numbers.Give(session.AccountId, request))));
+        signedIn.MapPost("/activity", (HttpContext http, ActivityRequest request, AccountService accounts, ActivityService activity) =>
+            SignedIn(http, accounts, session => Reply(activity.Note(session.AccountId, request), noContent: true)));
+        signedIn.MapGet("/workspace/activity", (HttpContext http, AccountService accounts, ActivityService activity) =>
+            SignedIn(http, accounts, session => Reply(activity.Team(session.AccountId))));
     }
 
     public sealed record EmailRequest(string? Email);

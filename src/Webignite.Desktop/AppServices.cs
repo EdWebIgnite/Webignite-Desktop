@@ -193,7 +193,13 @@ public sealed class AppServices : IDisposable
         var quick = !byHand && !full && !Webignite.Core.Sync.SyncTiming.FullDue(lastFullSync, DateTimeOffset.UtcNow);
         var result = await Task.Run(() => Sync.SyncAsync(quick));
         if (!quick && result.Worked)
+        {
             lastFullSync = DateTimeOffset.UtcNow;
+            // When Ignis was last used here, every 15 minutes with the full sync, for the workspace owner. A server from
+            // before this answers 404, which changes nothing.
+            var lastUsed = AppUse.LastUsed;
+            await Task.Run(() => Account.SendActivityAsync(lastUsed));
+        }
         // The Xero app can arrive from the other PC: a sign-in for another app is started afresh.
         if (Settings.Xero.ClientId != xeroApp)
             xero = null;
