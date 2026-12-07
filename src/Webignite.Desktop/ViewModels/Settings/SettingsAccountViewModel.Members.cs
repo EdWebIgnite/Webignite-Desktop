@@ -54,6 +54,22 @@ public sealed partial class SettingsAccountViewModel
             Members.Add(new MemberRowViewModel(isMe ? team.Me!.Name : team.Partner!.Name, member.Email, role, isMe,
                 isMe ? chat.MyShown : chat.PartnerShown, owner && member.Role != AccountRoles.Owner && !isMe, this));
         }
+        if (owner)
+            Background.Forget(ShowActivityAsync(), "Reading when the team last used Ignis");
+    }
+
+    // Only the owner is shown when each person last used Ignis; the server refuses anyone else.
+    private async Task ShowActivityAsync()
+    {
+        var reply = await services.Account.TeamActivityAsync();
+        if (reply.Value is not { } activity)
+            return;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var row in Members)
+        {
+            if (activity.Members.FirstOrDefault(m => string.Equals(m.Email, row.Email, StringComparison.OrdinalIgnoreCase)) is { } member)
+                row.Activity = ActivityLines.Line(member, now, TimeZoneInfo.Local, System.Globalization.CultureInfo.CurrentCulture);
+        }
     }
 
     internal void AskRemove(string email) => MemberToRemove = email;
@@ -129,6 +145,13 @@ public sealed partial class MemberRowViewModel(string name, string email, string
     public PresenceState Shown => shown;
     public string ShownText => PresenceRules.Word(shown);
     public bool CanRemove => canRemove;
+
+    /// <summary>When they last used Ignis, for the workspace's owner only; empty for everyone else.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActivity))]
+    public partial string Activity { get; set; } = "";
+
+    public bool HasActivity => Activity.Length > 0;
 
     [RelayCommand]
     private void Remove() => page.AskRemove(email);

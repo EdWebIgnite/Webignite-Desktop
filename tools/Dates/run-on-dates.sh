@@ -28,7 +28,7 @@ days+=(
 # a faked clock; and the ones that time threads or read files' dates, which libfaketime also shifts.
 skip=(
   -class- Webignite.Tests.AccountClientTests -class- Webignite.Tests.FinanceSyncTests -class- Webignite.Tests.LicenceTests
-  -class- Webignite.Tests.PlannerSyncTests -class- Webignite.Tests.SyncServerAccountTests -class- Webignite.Tests.SharedNumberTests
+  -class- Webignite.Tests.PlannerSyncTests -class- Webignite.Tests.SyncServerAccountTests -class- Webignite.Tests.SharedNumberTests -class- Webignite.Tests.TeamActivityTests
   -class- Webignite.Tests.StoreClosingTests -class- Webignite.Tests.DataSafetyTests -class- Webignite.Tests.ServerFilesTests
 )
 

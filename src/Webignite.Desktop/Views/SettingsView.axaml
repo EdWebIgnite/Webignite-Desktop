@@ -1282,6 +1282,7 @@
                       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="(you)" IsVisible="{Binding IsMe}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Email}" IsVisible="{Binding HasEmail}" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Activity}" IsVisible="{Binding HasActivity}" TextWrapping="Wrap" />
                   </StackPanel>
                 </DockPanel>
               </Border>

@@ -48,6 +48,8 @@ public partial class App : Application
             Webignite.Core.Documents.Money.Currency = Services.Settings.Documents.Currency;
             // Cards the person coloured are painted as they come on screen, and a right-click on a card colours it.
             Controls.TileColours.Watch();
+            // When Ignis was last used, for the workspace owner's Your organisation.
+            AppUse.Watch();
             Services.Settings.MoveToMenuPlaces();
             Services.Settings.MoveToWebigniteLook();
             Services.Settings.MoveToWebigniteDark();
