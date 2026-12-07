@@ -8,7 +8,7 @@
     <PackageVersion Include="bblanchon.PDFium.Win32" Version="159.0.8138" />
     <PackageVersion Include="bblanchon.PDFium.Linux" Version="159.0.8138" />
     <!-- Talks to the WebView2 that Windows already has; no browser is shipped. Only the web tools use it (docs/roadmap.md). -->
-    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.5" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.5" />
@@ -18,17 +18,17 @@
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="MailKit" Version="4.18.2" />
-    <PackageVersion Include="System.Speech" Version="10.0.14" />
+    <PackageVersion Include="System.Speech" Version="11.0.0" />
     <PackageVersion Include="QRCoder" Version="1.8.1" />
     <!-- Draws SVG logos with the Skia the app already has, for the logo and favicon tools. The newest version that uses the same Skia as Avalonia. -->
     <PackageVersion Include="Svg.Skia" Version="5.1.1" />
     <PackageVersion Include="Avalonia.HtmlRenderer" Version="12.0.0" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <PackageVersion Include="ModelContextProtocol" Version="2.3.1" />
-    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
     <!-- Starts the sync server in memory for its tests. -->
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
   </ItemGroup>
 </Project>
