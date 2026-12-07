@@ -71,11 +71,12 @@ public static class CompanyBilling
     }
 
     /// <summary>Makes a company's draft final here, numbered in that company's own run (<see cref="OwnInvoicing.Issue"/>).</summary>
-    public static StoredDocument? Issue(StoredDocument s, IReadOnlyCollection<StoredDocument> all, DateTimeOffset now, Company? company, string? fromSettings, int? quoteExpiryDays = null)
+    public static StoredDocument? Issue(StoredDocument s, IReadOnlyCollection<StoredDocument> all, DateTimeOffset now, Company? company, string? fromSettings, int? quoteExpiryDays = null,
+        string? given = null)
     {
         var id = company?.Id;
         var mine = all.Where(o => o.Document.CompanyId == id || o.Document.CompanyId is null || o.Id == s.Id).ToList();
-        return OwnInvoicing.Issue(s, mine, now, Prefix(s.Document.Kind, company) is { } prefix ? prefix + "0001" : fromSettings, quoteExpiryDays);
+        return OwnInvoicing.Issue(s, mine, now, Prefix(s.Document.Kind, company) is { } prefix ? prefix + "0001" : fromSettings, quoteExpiryDays, given);
     }
 
     /// <summary>Whether something from <paramref name="companyId"/> passes the company switch: null shows all.</summary>

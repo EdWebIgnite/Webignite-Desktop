@@ -50,6 +50,7 @@ public sealed partial class ServerStore
             CREATE TABLE IF NOT EXISTS sign_in_failures (account_id TEXT NOT NULL, address TEXT NOT NULL, failed INTEGER NOT NULL DEFAULT 0,
                 locked_until TEXT, PRIMARY KEY (account_id, address))
             """);
+        MakeNumberTables(db);
     }
 
     /// <summary>A whole, consistent copy of the database in a new file, taken while the server runs.</summary>

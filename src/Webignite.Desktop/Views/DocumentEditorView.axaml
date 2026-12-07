@@ -84,8 +84,8 @@
         </StackPanel>
         <StackPanel Grid.Column="2">
           <TextBlock Classes="label" Text="Number" />
-          <TextBox Text="{Binding NumberText}" PlaceholderText="{Binding NumberPlaceholder}" MaxLength="255"
-                   ToolTip.Tip="Leave empty for the next number, or type your own, e.g. WEB-2026-014" />
+          <TextBox Text="{Binding NumberText}" PlaceholderText="{Binding NumberPlaceholder}" MaxLength="255" IsReadOnly="{Binding NumberLocked}"
+                   ToolTip.Tip="{Binding NumberTip}" />
         </StackPanel>
         <StackPanel Grid.Column="4">
           <TextBlock Classes="label" Text="Reference" />

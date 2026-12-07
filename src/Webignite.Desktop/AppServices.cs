@@ -162,6 +162,10 @@ public sealed class AppServices : IDisposable
     };
     private SyncService? sync;
 
+    /// <summary>Quote, invoice and credit note numbers from the sync server while signed in, so every PC counts in one list.</summary>
+    public NumberGiver Numbers => numbers ??= new NumberGiver(Store, () => Account, () => MaySync);
+    private NumberGiver? numbers;
+
     /// <summary>Signed in to a sync server on this PC; looked at without making the account client when there's none set up.</summary>
     public bool MaySync => !IsDemo && (account is not null || Store.GetSetting<AccountSettings>("account") is { ServerAddress.Length: > 0 }) && Account.IsSignedIn;
 

@@ -42,6 +42,8 @@ public static class AccountEndpoints
             SignedIn(http, accounts, session => Reply(sync.Push(session.AccountId, request))));
         signedIn.MapPost("/sync/pull", (HttpContext http, PullRequest request, AccountService accounts, SyncService sync) =>
             SignedIn(http, accounts, session => Reply(sync.Pull(session.AccountId, request))));
+        signedIn.MapPost("/numbers/next", (HttpContext http, NumberRequest request, AccountService accounts, NumberService numbers) =>
+            SignedIn(http, accounts, session => Reply(numbers.Give(session.AccountId, request))));
     }
 
     public sealed record EmailRequest(string? Email);

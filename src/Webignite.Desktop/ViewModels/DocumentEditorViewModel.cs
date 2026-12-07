@@ -50,7 +50,8 @@ public partial class DocumentEditorViewModel : ViewModelBase
         CustomerName = doc.Customer.Name;
         Reference = doc.Reference ?? "";
         Notes = doc.Notes ?? "";
-        NumberText = doc.Number ?? "";
+        // The sync server gives every number, so one typed on a draft wouldn't be used.
+        NumberText = NumberLocked ? "" : doc.Number ?? "";
         DiscountText = DocumentDiscount.Show(doc);
         ShowCompany(doc.CompanyId);
         LoadFields(doc);
@@ -73,11 +74,12 @@ public partial class DocumentEditorViewModel : ViewModelBase
         stored?.Document.Origin == DocumentOrigin.Xero
             ? UsesXero ? "Made in Xero and brought in here. Change it in Xero; it updates here every few hours." : "Made in Xero and brought in here before Xero was switched off."
         : stored is { Status: DocumentStatus.Issued, Own: { } taken, FromXero: not null } ? $"Taken over from Xero, where it was {taken.Number}. Payments, reminders, voids and credit notes happen here now."
-        : stored is { FromXero: not null, Own: null } && OwnMode ? (stored.Document.Number is { Length: > 0 } kept
+        : stored is { FromXero: not null, Own: null } && OwnMode ? (NumbersShared ? $"A draft taken over from Xero. {SharedNumberNote}"
+            : stored.Document.Number is { Length: > 0 } kept
             ? $"A draft taken over from Xero. It keeps {kept} when you approve or email it."
             : "A draft taken over from Xero. It gets the next number when you approve or email it.")
         : stored is { Status: DocumentStatus.Issued, Own: { } own } ? $"Made final in Ignis on {own.Issued.ToLocalTime():d MMM yyyy}, so it can't be changed. Make a copy to start a new one."
-        : OwnMode && stored?.Xero.Number is null ? "It gets the next number when you approve or email it."
+        : OwnMode && stored?.Xero.Number is null ? (NumbersShared ? SharedNumberNote : "It gets the next number when you approve or email it.")
         : stored is { Xero.State: XeroWriteState.Editing, ChangedByAssistant: not null }
             ? $"{(stored.Source == DocumentSource.ChatGpt ? "ChatGPT" : "Claude")} changed draft {stored.Xero.Number}; Xero still has the old copy. Check it, then Update draft in Xero puts the change in, or Discard changes keeps Xero's."
         : stored?.Xero.State == XeroWriteState.Editing ? $"Changing draft {stored.Xero.Number} here. Update draft in Xero puts the change in."

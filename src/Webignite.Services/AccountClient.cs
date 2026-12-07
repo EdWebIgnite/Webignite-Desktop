@@ -44,10 +44,15 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
 
     private void KeepWorkspaceKey(byte[] key) => secrets.Write(WorkspaceKeyName, Convert.ToBase64String(key));
 
-    public sealed record Reply<T>(T? Value, string? Problem = null, string? Need = null)
+    public sealed record Reply<T>(T? Value, string? Problem = null, string? Need = null, int Status = 0)
     {
         public bool Worked => Problem is null;
+
+        /// <summary>The server couldn't be reached (no internet, or it's off), so trying again later may work.</summary>
+        public bool Unreachable => Problem == CouldNotReach;
     }
+
+    public const string CouldNotReach = "Couldn't reach the sync server. Check the address and your internet connection.";
 
     public AccountSettings Settings
     {
@@ -97,7 +102,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             if (response.IsSuccessStatusCode)
                 return new Reply<T>(text.Length == 0 ? default : JsonSerializer.Deserialize<T>(text, Json));
             var problem = text.Length > 0 && text.TrimStart().StartsWith('{') ? JsonSerializer.Deserialize<Problem>(text, Json) : null;
-            return new Reply<T>(default, problem?.Message ?? $"The server said no ({(int)response.StatusCode}).", problem?.Need);
+            return new Reply<T>(default, problem?.Message ?? $"The server said no ({(int)response.StatusCode}).", problem?.Need, (int)response.StatusCode);
         }
         // A timeout is a server that didn't answer; a cancel asked for by the caller goes back to them as one.
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException && !cancel.IsCancellationRequested)
@@ -106,7 +111,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             if (e.Message != lastFailure)
                 AppLog.Write("Talking to the sync server", e);
             lastFailure = e.Message;
-            return new Reply<T>(default, "Couldn't reach the sync server. Check the address and your internet connection.");
+            return new Reply<T>(default, CouldNotReach);
         }
     }
 
@@ -431,6 +436,10 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     /// <summary>Locked records changed on the server since the cursor.</summary>
     public Task<Reply<PullReply>> PullAsync(long since, CancellationToken cancel = default) =>
         Send<PullReply>(HttpMethod.Post, "api/sync/pull", new PullRequest(since), signedIn: true, cancel);
+
+    /// <summary>The next number in a list of the workspace's (<see cref="Webignite.Core.Documents.SharedNumbers"/>).</summary>
+    public Task<Reply<NumberReply>> NextNumberAsync(NumberRequest request, CancellationToken cancel = default) =>
+        Send<NumberReply>(HttpMethod.Post, "api/numbers/next", request, signedIn: true, cancel);
 
     public void Dispose()
     {

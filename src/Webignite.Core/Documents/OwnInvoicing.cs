@@ -39,7 +39,7 @@ public static partial class OwnInvoicing
 {
     // ASCII digits only, and at most 18 so the value always fits in a long.
     [GeneratedRegex(@"^(?<prefix>.*?)(?<digits>[0-9]{1,18})$")]
-    private static partial Regex Numbered();
+    internal static partial Regex Numbered();
 
     private readonly record struct Numbering(string Prefix, string Digits, long Value);
 
@@ -90,14 +90,17 @@ public static partial class OwnInvoicing
     /// Makes a draft final here: it gets the next number (or the one typed on it, if no other document has that), and
     /// can no longer be changed. Returns null when it can't be issued.
     /// </summary>
-    public static StoredDocument? Issue(StoredDocument s, IReadOnlyCollection<StoredDocument> all, DateTimeOffset now, string? from = null, int? quoteExpiryDays = null)
+    public static StoredDocument? Issue(StoredDocument s, IReadOnlyCollection<StoredDocument> all, DateTimeOffset now, string? from = null, int? quoteExpiryDays = null,
+        string? given = null)
     {
         if (!CanIssue(s))
             return null;
         var typed = s.Document.Number?.Trim();
         var taken = all.Where(o => o.Id != s.Id && o.Document.Kind == s.Document.Kind).Select(NumberOf).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var number = !string.IsNullOrEmpty(typed) && !taken.Contains(typed) ? typed : NextNumber(s.Document.Kind, all.Where(o => o.Id != s.Id), from);
+        // Given by the sync server (SharedNumbers), the number is that one, whatever was typed.
+        var number = !string.IsNullOrWhiteSpace(given) ? given.Trim()
+            : !string.IsNullOrEmpty(typed) && !taken.Contains(typed) ? typed : NextNumber(s.Document.Kind, all.Where(o => o.Id != s.Id), from);
         var issued = s with
         {
             Status = DocumentStatus.Issued,
@@ -215,11 +218,12 @@ public static partial class OwnInvoicing
     /// Makes a credit note against the invoice, for an amount or all that's owed. Credited in full with nothing paid,
     /// it's settled as credited; with payments too, as paid. Returns null when it can't be made.
     /// </summary>
-    public static StoredDocument? Credit(StoredDocument s, decimal? amount, string? reason, DateOnly date, IEnumerable<StoredDocument> all, DateTimeOffset now)
+    public static StoredDocument? Credit(StoredDocument s, decimal? amount, string? reason, DateOnly date, IEnumerable<StoredDocument> all, DateTimeOffset now,
+        string? given = null)
     {
         if (!CanCredit(s) || CheckCredit(s, amount) is not null)
             return null;
-        var credit = new OwnCredit(NextCreditNumber(all), date, Money.Cents(amount ?? Due(s)), string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(), now);
+        var credit = new OwnCredit(string.IsNullOrWhiteSpace(given) ? NextCreditNumber(all) : given.Trim(), date, Money.Cents(amount ?? Due(s)), string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(), now);
         var credited = s with { Own = s.Own! with { Credits = [.. s.Own.Credits, credit] } };
         return Due(credited) > 0 ? credited : PaidDay(credited with { Settled = new SettledState { On = now, As = SettledAs(credited) } });
     }
