@@ -48,6 +48,12 @@ public static class AccountEndpoints
             SignedIn(http, accounts, session => Reply(activity.Note(session.AccountId, request), noContent: true)));
         signedIn.MapGet("/workspace/activity", (HttpContext http, AccountService accounts, ActivityService activity) =>
             SignedIn(http, accounts, session => Reply(activity.Team(session.AccountId))));
+        signedIn.MapGet("/workspace/space", (HttpContext http, AccountService accounts, SpaceService space) =>
+            SignedIn(http, accounts, session => Reply(space.Space(session.AccountId))));
+        signedIn.MapPost("/workspace/clear", (HttpContext http, ClearRequest request, AccountService accounts, SpaceService space) =>
+            SignedIn(http, accounts, session => Reply(space.Clear(session.AccountId, request))));
+        signedIn.MapPost("/workspace/compact", (HttpContext http, AccountService accounts, SpaceService space) =>
+            SignedIn(http, accounts, session => Reply(space.Compact(session.AccountId), noContent: true)));
     }
 
     public sealed record EmailRequest(string? Email);

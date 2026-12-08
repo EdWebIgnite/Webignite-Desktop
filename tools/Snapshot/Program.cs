@@ -723,6 +723,23 @@ Dispatcher.UIThread.RunJobs();
 Check("Taking a partner out asks first", settingsPage.Account.ConfirmingRemove && settingsPage.Account.RemoveQuestion.Contains("jaco@webignite.co.za", StringComparison.Ordinal));
 Save("settings-organisation-take-out");
 settingsPage.Account.KeepMemberCommand.Execute(null);
+// Under it, for the owner only: what the sync server keeps, and clearing old files after a yes.
+var space = settingsPage.Account.Space;
+void SetSpace(string property, object value) => typeof(SettingsServerSpaceViewModel).GetProperty(property)!.SetValue(space, value);
+var shownSpace = new Webignite.Core.Sync.ServerSpace([new("chatpart", 220, 184L * 1024 * 1024), new("attachpart", 60, 96L * 1024 * 1024),
+    new("chat", 4200, 6L * 1024 * 1024), new("document", 640, 9L * 1024 * 1024), new("task", 900, 4L * 1024 * 1024)], 302L * 1024 * 1024, 41L * 1024 * 1024);
+SetSpace(nameof(SettingsServerSpaceViewModel.Summary), Webignite.Core.Sync.ServerSpaceRules.Summary(shownSpace));
+SetSpace(nameof(SettingsServerSpaceViewModel.Lines), string.Join(Environment.NewLine, Webignite.Core.Sync.ServerSpaceRules.Lines(shownSpace)));
+SetSpace(nameof(SettingsServerSpaceViewModel.FilesToClear), 34);
+SetSpace(nameof(SettingsServerSpaceViewModel.Preview), Webignite.Core.Sync.FileClearingRules.Preview(34, 126L * 1024 * 1024));
+space.ClearCommand.Execute(null);
+Dispatcher.UIThread.RunJobs();
+Check("The owner sees the space on the sync server, and clearing old files asks first", settingsPage.ShowServerSpace && space.Confirming);
+window.Height = 1320; // tall enough for the card under Your organisation
+Dispatcher.UIThread.RunJobs();
+Save("settings-organisation-server-space");
+window.Height = 860;
+space.KeepFilesCommand.Execute(null);
 settingsPage.Account.Members.Clear();
 // A new password, or other PCs signed out.
 settingsPage.Open("account");

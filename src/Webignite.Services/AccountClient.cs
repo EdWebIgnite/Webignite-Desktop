@@ -445,6 +445,18 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     public Task<Reply<TeamActivity>> TeamActivityAsync(CancellationToken cancel = default) =>
         Send<TeamActivity>(HttpMethod.Get, "api/workspace/activity", null, signedIn: true, cancel);
 
+    /// <summary>What the workspace takes on the sync server: only the workspace's owner is told.</summary>
+    public Task<Reply<Webignite.Core.Sync.ServerSpace>> ServerSpaceAsync(CancellationToken cancel = default) =>
+        Send<Webignite.Core.Sync.ServerSpace>(HttpMethod.Get, "api/workspace/space", null, signedIn: true, cancel);
+
+    /// <summary>Takes parts of old files off the sync server (the owner only, a few hundred at a time).</summary>
+    public Task<Reply<Webignite.Core.Sync.ClearReply>> ClearPartsAsync(Webignite.Core.Sync.ClearRequest request, CancellationToken cancel = default) =>
+        Send<Webignite.Core.Sync.ClearReply>(HttpMethod.Post, "api/workspace/clear", request, signedIn: true, cancel);
+
+    /// <summary>Asks the sync server to give the space freed by a clear back to its disk.</summary>
+    public Task<Reply<object>> CompactServerAsync(CancellationToken cancel = default) =>
+        Send<object>(HttpMethod.Post, "api/workspace/compact", new { }, signedIn: true, cancel);
+
     /// <summary>The next number in a list of the workspace's (<see cref="Webignite.Core.Documents.SharedNumbers"/>).</summary>
     public Task<Reply<NumberReply>> NextNumberAsync(NumberRequest request, CancellationToken cancel = default) =>
         Send<NumberReply>(HttpMethod.Post, "api/numbers/next", request, signedIn: true, cancel);

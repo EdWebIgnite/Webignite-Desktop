@@ -224,6 +224,11 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
         }
     }
 
+    // Taken off when the workspace's owner cleared old files, so it isn't coming.
+    private bool Cleared(ChatFile file) =>
+        services.Clearing.Current is { } clearing && services.Chat.Messages().FirstOrDefault(m => m.Files.Contains(file)) is { } message
+        && Webignite.Core.Sync.FileClearingRules.IsCleared(message.Sent, clearing);
+
     /// <summary>
     /// The file from a message as a file on this PC (under chat-files in the data folder), to open, copy, save or drag
     /// somewhere; null, with a note, when it hasn't all arrived or can't be written.
@@ -232,7 +237,9 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
     {
         if (services.Chat.FileBytes(file) is not { } data)
         {
-            Say($"{file.Name} is still on its way. Try again in a minute.", problem: false);
+            Say(Cleared(file)
+                ? $"{file.Name} was cleared with the other old files, so it's no longer kept."
+                : $"{file.Name} is still on its way. Try again in a minute.", problem: false);
             return null;
         }
         try
@@ -288,8 +295,10 @@ public sealed partial class ChatBubble : ObservableObject, IDisposable
         Who = services.Chat.NameOf(message.From);
         When = ChatRules.When(message.Sent, DateTimeOffset.Now, TimeZoneInfo.Local, System.Globalization.CultureInfo.CurrentCulture);
         Text = message.Text;
-        Files = [.. message.Files.Select(f => new ChatFileRow(f, services, owner))];
-        Complete = Files.All(f => f.Arrived);
+        var clearing = services.Clearing.Current;
+        Files = [.. message.Files.Select(f => new ChatFileRow(f, services, owner, Webignite.Core.Sync.FileClearingRules.IsCleared(message.Sent, clearing)))];
+        // A cleared file won't come, so the bubble is as complete as it gets.
+        Complete = Files.All(f => f.Arrived || f.Cleared);
     }
 
     public ChatMessage Message { get; }
@@ -342,7 +351,7 @@ public sealed partial class ChatFileRow : IDisposable
     private readonly ChatFile file;
     private readonly ChatViewModel owner;
 
-    public ChatFileRow(ChatFile file, AppServices services, ChatViewModel owner)
+    public ChatFileRow(ChatFile file, AppServices services, ChatViewModel owner, bool oldEnoughToClear = false)
     {
         this.file = file;
         this.owner = owner;
@@ -350,6 +359,7 @@ public sealed partial class ChatFileRow : IDisposable
         Size = file.Bytes < 1024 * 1024 ? $"{Math.Max(1, file.Bytes / 1024)} KB" : $"{file.Bytes / (1024d * 1024):0.0} MB";
         var data = services.Chat.FileBytes(file);
         Arrived = data is not null;
+        Cleared = !Arrived && oldEnoughToClear;
         if (data is not null && ChatRules.IsPicture(file.Name, data))
         {
             try
@@ -370,7 +380,10 @@ public sealed partial class ChatFileRow : IDisposable
     public string Name { get; }
     public string Size { get; }
     public bool Arrived { get; }
-    public string SizeText => Arrived ? Size : "On its way…";
+
+    /// <summary>Taken off the sync server and every PC when the workspace's owner cleared old files.</summary>
+    public bool Cleared { get; }
+    public string SizeText => Arrived ? Size : Cleared ? "File cleared" : "On its way…";
     public Bitmap? Picture { get; }
     public bool HasPicture => Picture is not null;
     public bool IsFile => Picture is null;

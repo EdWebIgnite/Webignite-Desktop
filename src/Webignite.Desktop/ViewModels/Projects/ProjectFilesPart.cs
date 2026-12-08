@@ -19,6 +19,9 @@ public sealed partial class ProjectFilesPart(AppServices services, ProjectsViewM
 
     internal string PathOf(ProjectTask task, TaskAttachment attachment) => services.Projects.PathOf(task.Id, attachment);
 
+    /// <summary>When old files were cleared before, if ever.</summary>
+    internal Webignite.Core.Sync.FileClearing? Clearing => services.Clearing.Current;
+
     internal AttachmentRow CoverRow(ProjectTask task, TaskAttachment picture) => new(task, picture, page, 252);
 
     internal void ListFiles()
@@ -150,7 +153,12 @@ public sealed partial class AttachmentRow : ObservableObject
     public string TaskTitle => Task.Title;
     public string About => Arrived
         ? $"{FileKinds.Of(Attachment.FileName, false)} · {FileSizes.Format(Attachment.Size)}"
+        : Cleared ? "File cleared"
         : Webignite.Core.Projects.AttachmentParts.Travels(Attachment) ? "On its way…" : "Too big to sync, on the other PC only";
+
+    /// <summary>Taken off the sync server and every PC when the workspace's owner cleared old files.</summary>
+    public bool Cleared => !Arrived && Webignite.Core.Projects.AttachmentParts.Travels(Attachment)
+        && Webignite.Core.Sync.FileClearingRules.IsCleared(Attachment.Added, page.FilesPart.Clearing);
 
     /// <summary>The file is on this PC: attached here, or come over from the other PC with sync.</summary>
     public bool Arrived => File.Exists(Path);
@@ -171,7 +179,8 @@ public sealed partial class AttachmentRow : ObservableObject
     private void Open()
     {
         if (!File.Exists(Path))
-            page.Tell(Webignite.Core.Projects.AttachmentParts.Travels(Attachment)
+            page.Tell(Cleared ? $"{Name} was cleared with the other old files, so it's no longer kept."
+                : Webignite.Core.Projects.AttachmentParts.Travels(Attachment)
                 ? $"{Name} is still on its way from the other PC. It comes with the next sync, within 15 minutes."
                 : $"{Name} is bigger than 25 MB, so it stays on the PC it was attached on.");
         // A program or script (from a mail, say) is never started from here, as with mail attachments: it's shown in

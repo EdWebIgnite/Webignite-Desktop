@@ -14,8 +14,10 @@ public sealed partial class SyncService
     private Taken TakeInSetting(string id, string json, string fingerprint, bool owner, List<(string, string, string)> sent)
     {
         if (JsonSerializer.Deserialize<SharedSetting>(json, StoredJson.Options) is not { } arriving || arriving.Name != id
-            || !SharedSettings.IsShared(id) || arriving.Value.ValueKind == JsonValueKind.Undefined)
+            || arriving.Value.ValueKind == JsonValueKind.Undefined)
             return Taken.Unreadable;
+        if (!SharedSettings.IsShared(id))
+            return Taken.Same; // a setting from a newer version of the app: left for when this one is updated
         var here = store.ListSharedSettings().FirstOrDefault(s => s.Name == id);
         if (here is not null && RecordLock.Fingerprint(JsonSerializer.Serialize(here, StoredJson.Options)) == fingerprint)
         {

@@ -35,6 +35,13 @@ public sealed partial class LocalStore
 
     public bool HasChatPart(string id) => Find<ChatPart>("chat_parts", ChatPartContext, id) is not null;
 
+    /// <summary>Takes off the parts of these files, when they've been cleared (<see cref="Webignite.Core.Sync.FileClearingRules"/>). The messages stay.</summary>
+    public void DeleteChatParts(IEnumerable<string> fileIds)
+    {
+        foreach (var fileId in fileIds)
+            Run("DELETE FROM chat_parts WHERE file_id = $file", ("$file", fileId));
+    }
+
     /// <summary>The ids of every message and part, to know which haven't been sent yet without reading them all.</summary>
     public IReadOnlyList<string> ChatIds(bool parts)
     {
