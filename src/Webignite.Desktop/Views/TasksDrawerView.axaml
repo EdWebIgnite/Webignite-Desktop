@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:v="using:Webignite.Desktop.Views"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:tasks="using:Webignite.Core.Tasks"
+             x:Class="Webignite.Desktop.Views.TasksDrawerView"
+             x:DataType="vm:TasksDrawerPart">
+  <UserControl.Styles>
+    <!-- A round tick that fills green once ticked, as on My day. -->
+    <Style Selector="CheckBox.tick">
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="CheckBox.tick /template/ Border#NormalRectangle">
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="CheckBox.tick:checked /template/ Border#NormalRectangle">
+      <Setter Property="Background" Value="{DynamicResource Ok}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Ok}" />
+    </Style>
+    <Style Selector="Border.drawerrow">
+      <Setter Property="Padding" Value="8,7" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.drawerrow:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Selection}" />
+    </Style>
+    <Style Selector="TextBlock.donetitle">
+      <Setter Property="TextDecorations" Value="Strikethrough" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Click outside the panel, or Esc, closes it; so does its own Close button. -->
+  <Grid Background="{DynamicResource Scrim}" PointerPressed="ClickedOutside">
+    <Border x:Name="Panel" Classes="card" Width="400" HorizontalAlignment="Right" Margin="0,10,10,10" Padding="0"
+            BoxShadow="{DynamicResource OverlayShadow}" PointerPressed="ClickedInside">
+      <DockPanel>
+        <!-- Heading, the day, and the way to other days -->
+        <StackPanel DockPanel.Dock="Top" Margin="18,14,14,8" Spacing="10">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="quiet" Padding="6" Command="{Binding CloseCommand}" ToolTip.Tip="Close (Esc)">
+              <c:Icon Data="{StaticResource Icon.Close}" Size="16" />
+            </Button>
+            <TextBlock Classes="h2" Text="Tasks" VerticalAlignment="Center" />
+          </DockPanel>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+              <Button Classes="quiet" Padding="6" Command="{Binding PreviousDayCommand}" ToolTip.Tip="The day before">
+                <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="14" />
+              </Button>
+              <Button Classes="quiet" Content="Today" Command="{Binding GoToTodayCommand}" IsVisible="{Binding !IsToday}" />
+              <Button Classes="quiet" Padding="6" Command="{Binding NextDayCommand}" ToolTip.Tip="The day after">
+                <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="14" />
+              </Button>
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="{Binding DayTitle}" FontWeight="SemiBold" FontSize="{DynamicResource Text16}" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding DayLine}" />
+            </StackPanel>
+          </DockPanel>
+          <DockPanel IsVisible="{Binding IsListing}">
+            <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding AddCommand}" Margin="8,0,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Icon Data="{StaticResource Icon.Plus}" Size="14" Foreground="{DynamicResource OnPrimary}" />
+                <TextBlock Text="Add a task" />
+              </StackPanel>
+            </Button>
+            <c:DateBox SelectedDate="{Binding Day}" PlaceholderText="Pick a day" />
+          </DockPanel>
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource Line}" />
+
+        <Panel>
+          <!-- The day's tasks -->
+          <ScrollViewer IsVisible="{Binding IsListing}">
+            <StackPanel Margin="10,10,10,16" Spacing="4">
+              <TextBlock Classes="muted" Margin="8,0,0,4" Text="{Binding Summary}" />
+              <TextBlock Classes="label" Margin="8,6,0,2" Text="Late" IsVisible="{Binding HasLate}" />
+              <ItemsControl ItemsSource="{Binding Late}" ItemTemplate="{DynamicResource DrawerRow}" />
+              <TextBlock Classes="label" Margin="8,10,0,2" Text="Due" IsVisible="{Binding HasLate}" />
+              <ItemsControl ItemsSource="{Binding OnDay}" ItemTemplate="{DynamicResource DrawerRow}" />
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Adding: the New task panel, for the day shown -->
+          <ScrollViewer IsVisible="{Binding Adding, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl Content="{Binding Adding}" Margin="18,14">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:NewTaskPart">
+                  <v:NewTaskView />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </ScrollViewer>
+
+          <!-- A task's details -->
+          <ScrollViewer IsVisible="{Binding Editing, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel DataContext="{Binding Editing}" x:DataType="vm:DrawerTaskEditor" Margin="18,14" Spacing="12">
+              <TextBlock Classes="h2" Text="Task details" />
+              <TextBox Text="{Binding Title}" PlaceholderText="What needs doing" />
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="Due" />
+                <c:DateBox SelectedDate="{Binding Due}" PlaceholderText="No date" />
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="Lives in" />
+                <ComboBox ItemsSource="{Binding Places}" SelectedItem="{Binding Place}" HorizontalAlignment="Stretch" MaxDropDownHeight="360">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="tasks:TaskPlace">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="Notes" />
+                <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="260" />
+              </StackPanel>
+              <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+                  <Button Classes="link" Content="Cancel" Command="{Binding CancelCommand}" VerticalAlignment="Center" />
+                  <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+                </StackPanel>
+              </DockPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding MoreLine}" TextWrapping="Wrap" />
+                <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="Open the full task" Command="{Binding OpenFullCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Border>
+  </Grid>
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="DrawerRow" x:DataType="vm:DrawerTaskRow">
+      <Border Classes="drawerrow" ContextRequested="RowMenu">
+        <DockPanel>
+          <CheckBox DockPanel.Dock="Left" Classes="tick" IsChecked="{Binding Done}" VerticalAlignment="Top" Margin="0,1,6,0" ToolTip.Tip="Tick it off" />
+          <Button DockPanel.Dock="Right" Classes="quiet" Padding="4" VerticalAlignment="Top" Click="RowMenuClicked" ToolTip.Tip="Change the date, move it, edit or remove it">
+            <c:Icon Data="{StaticResource Icon.More}" Size="16" />
+          </Button>
+          <Button Classes="link" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding EditCommand}" ToolTip.Tip="Edit its details">
+            <StackPanel>
+              <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Foreground="{DynamicResource Text}" Classes.donetitle="{Binding Done}" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Line}" TextTrimming="CharacterEllipsis"
+                         Classes.problem="{Binding IsLate}" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+</UserControl>

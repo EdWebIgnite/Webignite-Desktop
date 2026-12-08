@@ -13,6 +13,27 @@
 
   <!-- Ctrl+K is not here: writing uses it too (a link), so the window only takes it when nothing on the page did.
        See OnKeyDown. -->
+  <Window.Styles>
+    <!-- The tasks drawer's floating button: a tab on the right edge, round on the side facing the page. -->
+    <Style Selector="Button#TasksFloat">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="46" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="12,0,0,12" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="ZIndex" Value="4" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button#TasksFloat /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
+    </Style>
+    <Style Selector="Button#TasksFloat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryHover}" />
+    </Style>
+  </Window.Styles>
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+N" Command="{Binding NewCommand}" />
     <KeyBinding Gesture="F5" Command="{Binding RefreshPageCommand}" />
@@ -563,6 +584,20 @@
         </DockPanel>
       </Grid>
     </DockPanel>
+
+    <!-- The tasks drawer's floating button, on the right edge about halfway down, on every page and with every menu. -->
+    <Button x:Name="TasksFloat" HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding OpenTasksDrawerCommand}"
+            IsVisible="{Binding ShowTasksButton}" ToolTip.Tip="Tasks: today's, or any day's, to tick off, add and change">
+      <c:Icon Data="{StaticResource Icon.Todo}" Size="18" Foreground="{DynamicResource OnPrimary}" />
+    </Button>
+    <!-- The tasks drawer (Views/TasksDrawerView), over the page, made only while it is open. -->
+    <ContentControl Content="{Binding TasksDrawer}" IsVisible="{Binding !ShowTasksButton}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:TasksDrawerPart">
+          <v:TasksDrawerView />
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
 
     <!-- The whole menu, over the page (Views/MenuOverlayView), made the first time it is opened. -->
     <ContentControl x:Name="MenuHost" IsVisible="{Binding MenuPart.IsMenuOpen}" />

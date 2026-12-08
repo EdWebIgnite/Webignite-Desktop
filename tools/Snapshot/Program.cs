@@ -6300,6 +6300,33 @@ SaveLooks("planner-home");
     newTaskPart.CancelCommand.Execute(null);
     Check("Cancel closes New task and adds nothing", !newTask.IsVisible && newTaskPart.Saved is null);
 
+    // The tasks drawer, from the floating button on the right edge, over the page that's open.
+    Open(Page.Overview);
+    vm.OpenTasksDrawerCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    var drawer = vm.TasksDrawer!;
+    Save("tasks-drawer");
+    Check("The tasks drawer opens on today, over the page, and the button hides", drawer.IsToday && !vm.ShowTasksButton && vm.Selected == vm[Page.Overview]);
+    Check("The drawer lists the day's tasks, each saying where it lives", drawer.OnDay.Concat(drawer.Late).All(r => r.Line.Length > 0));
+    drawer.AddCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Save("tasks-drawer-add");
+    Check("Add a task opens New task inside the drawer, due on the day shown", drawer.Adding?.Due == DateTime.Today);
+    drawer.BackCommand.Execute(null);
+    if (drawer.OnDay.Concat(drawer.Late).FirstOrDefault() is { } drawerRow)
+    {
+        drawerRow.EditCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Save("tasks-drawer-edit");
+        Check("Edit details opens the task's details inside the drawer", drawer.Editing is not null);
+        drawer.BackCommand.Execute(null);
+    }
+    drawer.NextDayCommand.Execute(null);
+    Check("The arrows show the next day", drawer.DayTitle == "Tomorrow");
+    drawer.CloseCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("Close lets the drawer go and brings the button back", vm.TasksDrawer is null && vm.ShowTasksButton);
+
     var notesSettings = (SettingsViewModel)vm[Page.Settings].Main.Page;
     notesSettings.Open("notes");
     Open(Page.Settings);
