@@ -1674,7 +1674,34 @@
       <v:ShopsSettingsView DataContext="{Binding Shops}" />
     </Border>
 
-    <Border Classes="card" IsVisible="{Binding ShowDiaries}">
+    <!-- With the personal assistant tools off: your name, a diary per name, one time zone and your hours, edited here. -->
+    <Border Classes="card" IsVisible="{Binding ShowBusinessDiaries}">
+      <StackPanel Spacing="12" DataContext="{Binding DiarySetup}" x:DataType="vm:SettingsDiariesViewModel">
+        <TextBlock Classes="h2" Text="Diaries and hours" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="A diary for each name, with commas between them. The Calendar, the diary checks on Overview and quiet hours use these." />
+        <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto" RowSpacing="6">
+          <TextBlock Classes="label" Text="Your name" />
+          <TextBox Grid.Row="1" Text="{Binding MyName}" />
+          <TextBlock Grid.Column="2" Classes="label" Text="Diaries" />
+          <TextBox Grid.Column="2" Grid.Row="1" Text="{Binding Diaries}" PlaceholderText="e.g. Eddie, Annelie" />
+        </Grid>
+        <Grid ColumnDefinitions="*,16,Auto,8,Auto,8,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
+          <TextBlock Classes="label" Text="Time zone" />
+          <ComboBox Grid.Row="1" ItemsSource="{Binding ZoneNames}" SelectedItem="{Binding ZoneName}" HorizontalAlignment="Stretch" />
+          <TextBlock Grid.Column="2" Grid.ColumnSpan="5" Classes="label" Text="Working hours" />
+          <TextBox Grid.Column="2" Grid.Row="1" Text="{Binding Start}" Width="90" />
+          <TextBlock Grid.Column="4" Grid.Row="1" Classes="muted" Text="to" VerticalAlignment="Center" />
+          <TextBox Grid.Column="6" Grid.Row="1" Text="{Binding End}" Width="90" />
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+          <TextBlock Text="{Binding Message}" VerticalAlignment="Center" TextWrapping="Wrap" Classes.problem="{Binding Problem}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowPaDiaries}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Diaries and hours" />
         <TextBlock TextWrapping="Wrap" Text="{Binding DiariesSummary}" />
