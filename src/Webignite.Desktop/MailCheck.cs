@@ -191,6 +191,10 @@ public sealed class MailCheck(AppServices services)
         var marks = settings.RanUpTo.ToDictionary();
         var ranOn = settings.RanOn;
         var outcomes = new List<RuleOutcome>();
+        var money = services.Settings.MoneySort;
+        var spotted = new List<(MailAccount Account, MailSummary Mail, MoneySortKind Kind)>();
+        IReadOnlyCollection<string>? ownNumbers = null;
+        var ownAddresses = accounts.Select(a => a.Address).ToList();
         foreach (var account in accounts)
         {
             if (services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox) is not { } inbox)
@@ -199,13 +203,50 @@ public sealed class MailCheck(AppServices services)
                 settings.RanUpTo.TryGetValue(account.Id, out var mark) ? mark : null);
             marks[account.Id] = ranUpTo;
             (fresh, ranOn) = MailRules.NotRunOn(fresh, ranOn);
-            outcomes.AddRange(MailRules.Apply(settings.Rules, fresh));
+            var ruled = MailRules.Apply(settings.Rules, fresh);
+            outcomes.AddRange(ruled);
+            if (!money.On || fresh.Count == 0)
+                continue;
+            // Money mail the person's own rules didn't already move goes to its kind's folder.
+            var moved = ruled.Where(o => o.MoveTo is not null).Select(o => o.Mail.Uid).ToHashSet();
+            ownNumbers ??= MoneyMail.OwnNumbers(services.Documents.List());
+            foreach (var mail in fresh.Where(m => !moved.Contains(m.Uid)))
+                if (MoneyMail.Spot(mail, money, ownNumbers, ownAddresses) is { } kind && money.For(kind) is { On: true } sort)
+                    spotted.Add((account, mail, sort));
         }
+        outcomes.AddRange(await MoneyOutcomes(spotted, failed));
         services.Settings.MailRules = services.Settings.MailRules with { RanUpTo = marks, RanOn = ranOn };
         if (outcomes.Count > 0)
             await CarryAsync(outcomes, e => failed.Add("A mail rule couldn't finish: " + e));
     }
 
+
+    /// <summary>
+    /// What to do with the money mail spotted: its kind's folder (found by name, or made inside Inbox the first time)
+    /// and its colour. A folder that can't be made leaves the mail where it is, with its colour.
+    /// </summary>
+    private async Task<IReadOnlyList<RuleOutcome>> MoneyOutcomes(IReadOnlyList<(MailAccount Account, MailSummary Mail, MoneySortKind Kind)> spotted, List<string> failed)
+    {
+        var outcomes = new List<RuleOutcome>();
+        var paths = new Dictionary<(string, string), string?>();
+        foreach (var (account, mail, kind) in spotted)
+        {
+            var name = kind.Folder.Trim();
+            if (name.Length > 0 && !paths.ContainsKey((account.Id, name)))
+            {
+                string? path = services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Path;
+                if (path is null)
+                    await Try(async () => path = (await services.Mail.CreateFolderAsync(account, null, name)).Path,
+                        e => failed.Add($"{account.Address}: couldn't make the {name} folder for money mail: {e}"));
+                paths[(account.Id, name)] = path;
+            }
+            var to = name.Length > 0 ? paths[(account.Id, name)] : null;
+            var outcome = new RuleOutcome(mail, to == mail.Folder ? null : to, kind.Category is { Length: > 0 } c ? [c] : [], false, false);
+            if (outcome.DoesAnything)
+                outcomes.Add(outcome);
+        }
+        return outcomes;
+    }
 
     /// <summary>Does what the rules decided, one mailbox at a time: marks and categories first, then the moves.</summary>
     public async Task CarryAsync(IReadOnlyList<RuleOutcome> outcomes, Action<string> onError)

@@ -644,6 +644,55 @@
     </Border>
 
     <Border Classes="card" IsVisible="{Binding ShowMail}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="When money mail arrives" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="New inbox mail that's a supplier invoice, a statement, or a receipt or proof of payment goes to its own folder on the mail server, with the colour you pick, so your phone sees it there too. Mail about your own quotes and invoices stays in the inbox. Your own mail rules come first." />
+        <CheckBox IsChecked="{Binding MoneySort.On}" Content="Sort money mail as it arrives" />
+        <ItemsControl ItemsSource="{Binding MoneySort.Kinds}" IsEnabled="{Binding MoneySort.On}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MoneySortRow">
+              <Grid ColumnDefinitions="210,*,240" Margin="0,0,0,8">
+                <StackPanel VerticalAlignment="Center">
+                  <CheckBox IsChecked="{Binding On}" Content="{Binding Name}" FontWeight="SemiBold" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Hint}" TextWrapping="Wrap" Margin="28,0,0,0" />
+                </StackPanel>
+                <TextBox Grid.Column="1" Margin="8,0" Text="{Binding Folder}" PlaceholderText="Folder, e.g. Supplier invoices" IsEnabled="{Binding On}" VerticalAlignment="Center"
+                         ToolTip.Tip="The folder it goes to, made inside Inbox the first time it's needed. Leave empty to keep it in the inbox with its colour." />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Colours}" SelectedItem="{Binding Colour}" IsEnabled="{Binding On}" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MoneyColourChoice">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:CategoryDot Colour="{Binding Colour}" Size="10" VerticalAlignment="Center" IsVisible="{Binding HasColour}" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Got one wrong? Drag it back to the inbox and Ignis leaves that sender alone from then on. Drag a mail into one of these folders and that sender's mail goes there." />
+        <StackPanel Spacing="4" IsVisible="{Binding MoneySort.HasLearned}">
+          <TextBlock Classes="label" Text="Learned from mail you moved" />
+          <ItemsControl ItemsSource="{Binding MoneySort.Learned}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MoneyLearnedRow">
+                <DockPanel Margin="0,0,0,4">
+                  <Button DockPanel.Dock="Right" Classes="link" Content="Forget" Command="{Binding ForgetCommand}" VerticalAlignment="Center" />
+                  <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding As}" Margin="12,0" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Address}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowMail}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Spelling" />
         <CheckBox IsChecked="{Binding Spelling.SpellCheckOn}" Content="Check spelling as I write mail and notes" />

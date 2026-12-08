@@ -167,9 +167,22 @@ public partial class MailViewModel
         if (!await Run(async () => moved = await MoveMailAsync(folder.Mailbox, moving, folder.Path), quiet: true))
             return;
         RemovedAndReload(moving);
+        LearnMoney(folder.Mailbox, moving, folder.Name);
         var stayed = all.Count(m => m.AccountId != folder.Mailbox.Id);
         Said(MailMoves.Said("Moved", moving.Count, folder.Name), moved,
             stayed > 0 ? $" {Count(stayed)} from another mailbox stayed where it was." : "");
+    }
+
+    // Mail dragged out of a money folder teaches Ignis to leave that sender alone; into one, to sort them there.
+    private void LearnMoney(MailAccount account, IReadOnlyList<MailSummary> moved, string toName)
+    {
+        var folders = services.Store.ListMailFolders(account.Id);
+        var settings = services.Settings.MoneySort;
+        var learned = settings;
+        foreach (var mail in moved)
+            learned = MoneyMail.Learn(learned, mail, folders.FirstOrDefault(f => f.Path == mail.Folder)?.Name ?? "", toName) ?? learned;
+        if (learned != settings)
+            services.Settings.MoneySort = learned;
     }
 
     // Says what was done, with Undo (from the note or Ctrl+Z) when the server said where the mail went.

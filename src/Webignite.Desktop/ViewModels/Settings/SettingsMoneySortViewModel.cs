@@ -1,0 +1,132 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Webignite.Core.Mail;
+
+namespace Webignite.Desktop.ViewModels;
+
+/// <summary>A colour a kind of money mail can get: a mail category, or none.</summary>
+public sealed record MoneyColourChoice(string? Keyword, string Name, string Colour)
+{
+    public bool HasColour => Keyword is not null;
+    public override string ToString() => Name;
+}
+
+/// <summary>
+/// Settings, Mail, When money mail arrives: supplier invoices, statements, and receipts or proof of payment are
+/// spotted in new inbox mail, and each kind goes to its folder (made inside Inbox the first time) with its colour, or
+/// is left alone. What's been learned from mail moved by hand is listed, to forget. Setting <c>money-sort</c>.
+/// </summary>
+public sealed partial class SettingsMoneySortViewModel : ObservableObject
+{
+    private readonly AppServices services;
+    private bool loading;
+
+    public SettingsMoneySortViewModel(AppServices services)
+    {
+        this.services = services;
+        Refresh();
+    }
+
+    [ObservableProperty] public partial bool On { get; set; }
+
+    public ObservableCollection<MoneySortRow> Kinds { get; } = [];
+    public ObservableCollection<MoneyLearnedRow> Learned { get; } = [];
+    public bool HasLearned => Learned.Count > 0;
+
+    /// <summary>The colours on offer: the mail categories (the sorting groups among them), then none.</summary>
+    public IReadOnlyList<MoneyColourChoice> Colours { get; private set; } = [];
+
+    public void Refresh()
+    {
+        loading = true;
+        var settings = services.Settings.MoneySort;
+        On = settings.On;
+        Colours = [.. Triage.WithGroups(services.Settings.MailCategories, MailTriage.Groups(services)).Select(c => new MoneyColourChoice(c.Keyword, c.Name, c.Colour)),
+            new MoneyColourChoice(null, "No colour", "")];
+        OnPropertyChanged(nameof(Colours));
+        Kinds.Clear();
+        foreach (var kind in Enum.GetValues<MoneyKind>())
+            Kinds.Add(new MoneySortRow(settings.For(kind), this));
+        Learned.Clear();
+        foreach (var (address, word) in settings.Senders.OrderBy(s => s.Key, StringComparer.Ordinal))
+            Learned.Add(new MoneyLearnedRow(address, MoneyMail.LearnedAs(word), this));
+        OnPropertyChanged(nameof(HasLearned));
+        loading = false;
+    }
+
+    partial void OnOnChanged(bool value)
+    {
+        if (!loading)
+            services.Settings.MoneySort = services.Settings.MoneySort with { On = value };
+    }
+
+    internal MoneyColourChoice ChoiceFor(string? keyword) =>
+        Colours.FirstOrDefault(c => c.Keyword is not null && c.Keyword.Equals(keyword, StringComparison.OrdinalIgnoreCase)) ?? Colours[^1];
+
+    internal void Save(MoneySortKind kind)
+    {
+        if (loading)
+            return;
+        var settings = services.Settings.MoneySort;
+        services.Settings.MoneySort = settings with
+        {
+            Kinds = [.. Enum.GetValues<MoneyKind>().Select(k => k == kind.Kind ? kind : settings.For(k))],
+        };
+    }
+
+    internal void Forget(MoneyLearnedRow row)
+    {
+        var settings = services.Settings.MoneySort;
+        services.Settings.MoneySort = settings with { Senders = settings.Senders.Where(s => s.Key != row.Address).ToDictionary(StringComparer.Ordinal) };
+        Learned.Remove(row);
+        OnPropertyChanged(nameof(HasLearned));
+    }
+}
+
+/// <summary>One kind of money mail: on or off, its folder and its colour, saved as they change.</summary>
+public sealed partial class MoneySortRow : ObservableObject
+{
+    private readonly SettingsMoneySortViewModel owner;
+    private readonly MoneyKind kind;
+
+    public MoneySortRow(MoneySortKind saved, SettingsMoneySortViewModel owner)
+    {
+        this.owner = owner;
+        kind = saved.Kind;
+        On = saved.On;
+        Folder = saved.Folder;
+        Colour = owner.ChoiceFor(saved.Category);
+    }
+
+    public string Name => MoneyMail.Name(kind);
+
+    public string Hint => kind switch
+    {
+        MoneyKind.Invoice => "Bills and tax invoices from suppliers.",
+        MoneyKind.Statement => "Statements of account from suppliers and the bank.",
+        _ => "Receipts, proof of payment and remittance advice, from anyone.",
+    };
+
+    public IReadOnlyList<MoneyColourChoice> Colours => owner.Colours;
+
+    [ObservableProperty] public partial bool On { get; set; }
+    [ObservableProperty] public partial string Folder { get; set; } = "";
+    [ObservableProperty] public partial MoneyColourChoice? Colour { get; set; }
+
+    partial void OnOnChanged(bool value) => Save();
+    partial void OnFolderChanged(string value) => Save();
+    partial void OnColourChanged(MoneyColourChoice? value) => Save();
+
+    private void Save() => owner.Save(new MoneySortKind { Kind = kind, On = On, Folder = Folder.Trim(), Category = Colour?.Keyword ?? "" });
+}
+
+/// <summary>A sender learned from mail moved by hand, with Forget.</summary>
+public sealed partial class MoneyLearnedRow(string address, string learnedAs, SettingsMoneySortViewModel owner)
+{
+    public string Address => address;
+    public string As => learnedAs;
+
+    [RelayCommand]
+    private void Forget() => owner.Forget(this);
+}
