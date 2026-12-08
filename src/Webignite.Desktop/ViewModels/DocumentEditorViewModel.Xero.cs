@@ -40,7 +40,7 @@ public partial class DocumentEditorViewModel
     public partial string ContactSearch { get; set; } = "";
 
     public XeroWriteState XeroState => stored?.Xero.State ?? XeroWriteState.None;
-    public bool IsEditable => !IsIssued && XeroState is XeroWriteState.None or XeroWriteState.Editing;
+    public bool IsEditable => !IsIssued && !IsWaiting && XeroState is XeroWriteState.None or XeroWriteState.Editing;
 
     /// <summary>A draft already in Xero being changed here.</summary>
     public bool IsChangingInXero => XeroState == XeroWriteState.Editing;

@@ -166,6 +166,18 @@ public sealed class AppServices : IDisposable
     public NumberGiver Numbers => numbers ??= new NumberGiver(Store, () => Account, () => MaySync);
     private NumberGiver? numbers;
 
+    /// <summary>Asks for a document's number (list, company, the next one here, document id); tests answer it themselves.</summary>
+    internal Func<string, string?, string, string, Task<GivenNumber>> AskNumber
+    {
+        get => askNumber ??= (list, companyId, next, id) => Numbers.AskAsync(list, companyId, next, id);
+        set => askNumber = value;
+    }
+    private Func<string, string?, string, string, Task<GivenNumber>>? askNumber;
+
+    /// <summary>Quotes and invoices made final here with no signal: numbered and mailed once the sync server can be reached.</summary>
+    public SignalQueue Signal => signal ??= new SignalQueue(this);
+    private SignalQueue? signal;
+
     /// <summary>Old chat and task files cleared by the workspace's owner, off the sync server and every PC.</summary>
     public FileClearer Clearing => clearing ??= new FileClearer(Store, () => Account, Projects.AttachmentsFolder,
         Path.Combine(Webignite.Data.DataPaths.Root(), "chat-files"), TimeProvider.System);

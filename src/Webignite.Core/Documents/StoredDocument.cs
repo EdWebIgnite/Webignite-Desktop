@@ -93,6 +93,9 @@ public sealed record StoredDocument
     /// <summary>When made final in Webignite instead of Xero: its number, and payments recorded here.</summary>
     public OwnIssue? Own { get; init; }
 
+    /// <summary>Made final with no signal: it waits for its number from the sync server (<see cref="WaitingForSignal"/>).</summary>
+    public SignalWait? Waiting { get; init; }
+
     /// <summary>Approving, emailing and chasing it.</summary>
     public Delivery Delivery { get; init; } = new();
 

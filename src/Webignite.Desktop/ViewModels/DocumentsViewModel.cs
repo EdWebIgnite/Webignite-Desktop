@@ -229,6 +229,8 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
         Tiles = [.. DocumentTiles.For(Kind, all, today).Select(t => new DocumentTileRow(t, Show == t.Show, () => Show = Show == t.Show ? DocumentShow.All : t.Show))];
         Hint = ListHints.Shows(Rows.Count, Filter.IsActive) ? DocumentHeadline.Hint(Kind, all, today, services.OwnBilling) : null;
         Summary = Filter.IsActive ? $"{shown.Count} of {all.Count}, {Money.Show(shown.Sum(d => d.Document.Total ?? 0))}" : "";
+        // An open one that was waiting for signal shows its number once it has one.
+        Editor?.HeardChange();
         OnPropertyChanged(nameof(NoMatches));
         OnPropertyChanged(nameof(ShowTable));
         OnPropertyChanged(nameof(IsFiltered));

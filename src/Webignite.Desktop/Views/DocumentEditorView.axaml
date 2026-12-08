@@ -43,6 +43,15 @@
         <Button Classes="link" Content="← Back to the list" Command="{Binding BackCommand}" Padding="0,2" Margin="0,0,0,6" />
         <TextBlock Classes="h1" Text="{Binding Title}" />
         <TextBlock Classes="muted" Text="{Binding NumberNote}" />
+        <!-- Made final with no signal: it gets its number (and goes) once the sync server can be reached. -->
+        <Border Classes="pending" IsVisible="{Binding IsWaiting}" Margin="0,8,0,0" MaxWidth="720" HorizontalAlignment="Left">
+          <StackPanel Spacing="8">
+            <TextBlock FontWeight="SemiBold" Text="Waiting for signal" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding WaitingLine}" />
+            <Button Classes="quiet" HorizontalAlignment="Left" Content="Stop waiting" Command="{Binding StopWaitingCommand}"
+                    ToolTip.Tip="Makes it a draft again, so it can be changed. Nothing is numbered or sent." />
+          </StackPanel>
+        </Border>
         <ItemsControl ItemsSource="{Binding Links}" IsVisible="{Binding HasLinks}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>

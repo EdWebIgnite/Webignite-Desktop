@@ -440,6 +440,11 @@ public partial class MainViewModel : ViewModelBase
             AssistantChanged = ShowAssistantChanges,
         };
         services.AreasChanged = ShowAssistantChanges;
+        services.Signal.Changed = () =>
+        {
+            foreach (var page in Built<IRefreshable>(Page.Overview, Page.Invoices, Page.Quotes))
+                page.Refresh();
+        };
         Jobs.Start();
         if (OperatingSystem.IsWindows() && services.Settings.ChatGptTunnel.On)
             services.ChatGpt.KeepRunning();

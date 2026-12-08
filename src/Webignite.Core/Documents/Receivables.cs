@@ -70,6 +70,7 @@ public static class Receivables
     /// <summary>The word on a quote or invoice row: Draft, To approve, Overdue, Paid, Accepted and so on.</summary>
     public static string StatusText(StoredDocument d, DateOnly today) => d.Status switch
     {
+        DocumentStatus.Draft when d.Waiting is not null => WaitingForSignal.Label,
         DocumentStatus.Draft => "Draft",
         DocumentStatus.AwaitingApproval => "To approve",
         DocumentStatus.InXero when IsOverdue(d, today) => "Overdue",
