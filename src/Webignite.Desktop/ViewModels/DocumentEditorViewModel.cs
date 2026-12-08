@@ -68,10 +68,12 @@ public partial class DocumentEditorViewModel : ViewModelBase
     }
 
     public DocumentKind Kind { get; }
-    public string Title => (stored is null ? null : OwnInvoicing.NumberOf(stored)) ?? (stored is null ? (Kind == DocumentKind.Quote ? "New quote" : "New invoice") : (Kind == DocumentKind.Quote ? "Draft quote" : "Draft invoice"));
+    public string Title => IsWaiting ? (Kind == DocumentKind.Quote ? "Quote waiting for signal" : "Invoice waiting for signal")
+        : (stored is null ? null : OwnInvoicing.NumberOf(stored)) ?? (stored is null ? (Kind == DocumentKind.Quote ? "New quote" : "New invoice") : (Kind == DocumentKind.Quote ? "Draft quote" : "Draft invoice"));
     public string DueLabel => Kind == DocumentKind.Quote ? "Expires" : "Due";
     public string NumberNote =>
-        stored?.Document.Origin == DocumentOrigin.Xero
+        IsWaiting ? "It gets its number from the sync server once there's signal, so no other PC can use the same one."
+        : stored?.Document.Origin == DocumentOrigin.Xero
             ? UsesXero ? "Made in Xero and brought in here. Change it in Xero; it updates here every few hours." : "Made in Xero and brought in here before Xero was switched off."
         : stored is { Status: DocumentStatus.Issued, Own: { } taken, FromXero: not null } ? $"Taken over from Xero, where it was {taken.Number}. Payments, reminders, voids and credit notes happen here now."
         : stored is { FromXero: not null, Own: null } && OwnMode ? (NumbersShared ? $"A draft taken over from Xero. {SharedNumberNote}"

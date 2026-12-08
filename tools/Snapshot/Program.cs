@@ -474,6 +474,20 @@ Save("invoice-items-discount");
 invoice.Lines[0].Item = invoice.Lines[1].Item = invoice.NumberText = invoice.DiscountText = "";
 invoice.SaveCommand.Execute(null);
 
+// Made final with no signal: it waits for its number, locked, and says where it will go once there's signal.
+{
+    var plain = store.List(DocumentKind.Invoice).First(d => d.Document.Reference == "Website November");
+    var waiting = store.Save(Webignite.Core.Documents.WaitingForSignal.Start(plain, Environment.MachineName, email: true, to: "Thandi Mokoena <accounts@kendalcoffee.co.za>", DateTimeOffset.Now)!);
+    var waitingEditor = new DocumentEditorViewModel(waiting, services, () => vm.Invoices.Editor = null);
+    vm.Invoices.Editor = waitingEditor;
+    Save("invoice-waiting-for-signal");
+    Check("An invoice waiting for signal is locked and says it goes by itself once there's signal",
+        waitingEditor.IsWaiting && !waitingEditor.CanType && !waitingEditor.ShowIssue && waitingEditor.WaitingLine.Contains("emailed to Thandi Mokoena", StringComparison.Ordinal));
+    waitingEditor.StopWaitingCommand.Execute(null);
+    Check("Stop waiting makes it a draft again", !waitingEditor.IsWaiting && waitingEditor.CanType);
+    vm.Invoices.Editor = invoice;
+}
+
 // The Xero part of the editor: a customer Xero doesn't know, a broken write, and a checked draft.
 invoice.ContactQuestion = "Kendal Coffee Roasters isn't in Xero yet. Add them as a new contact, or search in case they are there under another name.";
 invoice.OfferNewContact = true;

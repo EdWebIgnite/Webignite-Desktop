@@ -51,7 +51,7 @@ public static class Approvals
 
     /// <summary>One that has never reached Xero: changed in place, then it waits under To approve to be created in Xero.</summary>
     public static bool AssistantMayChangeHere(StoredDocument s) =>
-        s is { Xero: { Id: null, State: XeroWriteState.None }, Delivery: { Approved: null, Emailed: null }, Settled: null, Document.Origin: DocumentOrigin.New, Own: null };
+        s is { Xero: { Id: null, State: XeroWriteState.None }, Delivery: { Approved: null, Emailed: null }, Settled: null, Document.Origin: DocumentOrigin.New, Own: null, Waiting: null };
 
     /// <summary>
     /// A draft in Xero that Webignite made and nobody has approved, emailed or settled (<see cref="XeroEdits.CanChange"/>),

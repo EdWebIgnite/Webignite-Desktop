@@ -121,6 +121,9 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
         // Bills still to pay are read from Xero every few hours too.
         if (CheckXeroBills is not null && services.XeroApi is not null && services.XeroBills.Due(now))
             CheckXeroBills().Forget("Reading bills from Xero");
+        // Quotes and invoices made final with no signal get their number, and go, once the sync server answers.
+        if (services.Signal.Any())
+            services.Signal.RunAsync().Forget("Sending what waited for signal");
         // Client websites are visited every 15 minutes.
         if (CheckSites is not null && services.SiteWatch.Due(now))
             CheckSites().Forget("Checking client websites");

@@ -22,7 +22,7 @@ public partial class DocumentEditorViewModel
     public bool IsIssued => stored?.Status == DocumentStatus.Issued;
 
     /// <summary>Approve and email (or Email the quote) shows for a draft while quotes and invoices are made here.</summary>
-    public bool ShowIssue => OwnMode && !IsIssued && XeroState == Webignite.Core.Xero.XeroWriteState.None;
+    public bool ShowIssue => OwnMode && !IsIssued && !IsWaiting && XeroState == Webignite.Core.Xero.XeroWriteState.None;
 
     public string IssueButtonText => Kind == DocumentKind.Quote ? "Email the quote" : "Approve and email";
 
@@ -87,11 +87,16 @@ public partial class DocumentEditorViewModel
         GivenNumber given;
         try
         {
-            given = await services.Numbers.AskAsync(SharedNumbers.ListOf(Kind), PickedCompany?.Id, NextNumberShown, id);
+            given = await services.AskNumber(SharedNumbers.ListOf(Kind), PickedCompany?.Id, NextNumberShown, id);
         }
         finally
         {
             XeroBusy = false;
+        }
+        if (given.From == NumberSource.NoSignal)
+        {
+            Wait(email);
+            return;
         }
         if (!given.NumberHere && given.Number is null)
         {
@@ -129,42 +134,21 @@ public partial class DocumentEditorViewModel
         if (stored is null)
             return;
         stored = services.Documents.Get(stored.Id) ?? stored;
-        if (services.Drafts.InvoiceMailboxFor(CompanyIdNow) is not { } mailbox)
-        {
-            ShowXero(MailDrafts.NoInvoiceMailbox, problem: true);
-            return;
-        }
         XeroBusy = true;
         try
         {
-            var client = services.Clients.Find(stored.Document.Customer.Name);
-            var brand = services.Settings.BrandFor(CompanyIdNow);
-            var sheet = DocumentSheets.Build(stored, brand, client, services.CompanyOf(stored.Document.CompanyId)?.VatNumber);
-            var bytes = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
-            var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
-            var values = new DocumentEmailValues
+            var (mail, problem) = await OwnDocumentMail.PrepareAsync(services, stored);
+            if (mail is null)
             {
-                Currency = stored.Document.Currency,
-                Kind = Kind,
-                ContactName = client?.Called ?? stored.Document.Customer.Name,
-                FirstName = FirstName(client?.ContactPerson),
-                Number = OwnInvoicing.NumberOf(stored) ?? "",
-                Total = stored.Document.Total ?? 0,
-                AmountDue = Kind == DocumentKind.Invoice ? OwnInvoicing.Due(stored) : null,
-                DueOrExpiryDate = stored.Document.DueOrExpiryDate,
-                Reference = stored.Document.Reference,
-                OnlineLink = sheet.PayLink,
-                TradingName = string.IsNullOrWhiteSpace(brand.CompanyName) ? "Webignite" : brand.CompanyName.Trim(),
-            };
-            var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(Kind), values);
+                ShowXero(problem ?? MailDrafts.NoInvoiceMailbox, problem: true);
+                return;
+            }
             var id = stored.Id;
-            var opened = services.Drafts.Open(new MailDraft(mailbox,
-                services.Contacts.AddressFor(stored.Document.Customer.Name, Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Invoices) ?? ClientMail.First(client?.Email) ?? stored.Document.Customer.Email,
-                filled.Subject, filled.Body)
+            var opened = services.Drafts.Open(new MailDraft(mail.Mailbox, mail.To, mail.Filled.Subject, mail.Filled.Body)
             {
-                Attachments = [pdf],
-                NoAddress = $"No email address is saved for {values.ContactName}. Type it in To.",
-                Unfilled = filled.Unfilled,
+                Attachments = [mail.Pdf],
+                NoAddress = $"No email address is saved for {mail.ContactName}. Type it in To.",
+                Unfilled = mail.Filled.Unfilled,
                 AfterSent = sentTo =>
                 {
                     var now = DateTimeOffset.Now;
@@ -181,7 +165,7 @@ public partial class DocumentEditorViewModel
                     return Task.CompletedTask;
                 },
                 Note = BrandedNote,
-                Layout = () => DocumentMailLayout.Build(values, brand, AcceptTo(mailbox)),
+                Layout = mail.Layout,
             });
             ShowXero(opened ? "" : MailDrafts.AnotherOpen, problem: !opened);
         }
@@ -196,9 +180,6 @@ public partial class DocumentEditorViewModel
             AfterOwnChange();
         }
     }
-
-    private static string? FirstName(string? person) =>
-        string.IsNullOrWhiteSpace(person) ? null : person.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
 
     private void RecordOwnPayment(decimal? amount, DateOnly? day)
     {
@@ -272,7 +253,7 @@ public partial class DocumentEditorViewModel
     {
         RefreshXero();
         RefreshEmail();
-        foreach (var name in new[] { nameof(IsIssued), nameof(NumberLocked), nameof(NumberPlaceholder), nameof(NumberTip), nameof(ShowIssue), nameof(CanBillDeposit), nameof(DepositsNote), nameof(HasDepositsNote), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
+        foreach (var name in new[] { nameof(IsIssued), nameof(IsWaiting), nameof(WaitingLine), nameof(NumberLocked), nameof(NumberPlaceholder), nameof(NumberTip), nameof(ShowIssue), nameof(CanBillDeposit), nameof(DepositsNote), nameof(HasDepositsNote), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
             nameof(CanRecordPayment), nameof(PaymentHint), nameof(PaymentTitle), nameof(IsEditable), nameof(CanType), nameof(CanPickDates), nameof(ShowCreate),
             nameof(CanVoid), nameof(VoidLabel), nameof(VoidYes), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditButtonText), nameof(CreditTitle), nameof(CreditStartText), nameof(CreditNotesText),
             nameof(CreditNoteRows), nameof(HasCreditNotes), nameof(CanDecideQuote) })

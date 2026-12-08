@@ -140,6 +140,8 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             throw new ArgumentException("No quote or invoice has that id. Use list_documents to find it.");
         if (found.Own is not null)
             throw new ArgumentException($"That {Word(found)} has been made final in Ignis ({found.Own.Number}), so it can't be changed: it is voided or credited instead. Tell Eddie what should change; a copy can be prepared with prepare_document.");
+        if (found.Waiting is not null)
+            throw new ArgumentException($"Eddie has made that {Word(found)} final and it's waiting for signal to get its number, so it can't be changed. Tell Eddie what should change.");
         if (!Approvals.AssistantMayChange(found))
             throw new ArgumentException(found.Xero.State == XeroWriteState.Editing
                 ? $"Eddie is changing that {Word(found)} in Ignis right now, so it wasn't changed. Tell Eddie what should change."
@@ -344,6 +346,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         { Xero.State: XeroWriteState.Verified } => "draft in Xero",
         { Xero.State: XeroWriteState.Editing, ChangedByAssistant: not null } => "draft in Xero, changed here and waiting for Eddie to update Xero",
         { Xero.State: XeroWriteState.Editing } => "draft in Xero, being changed by Eddie",
+        { Waiting: not null } => "made final by Eddie, waiting for signal to get its number" + (s.Waiting.Email ? " and be emailed" : ""),
         { Status: DocumentStatus.AwaitingApproval } => "waiting for Eddie under To approve, not in Xero yet",
         { Xero.Id: not null } => "in Xero",
         _ => "draft on Eddie's PC, not in Xero yet",
