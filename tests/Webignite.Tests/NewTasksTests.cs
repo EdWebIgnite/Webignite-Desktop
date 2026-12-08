@@ -131,3 +131,47 @@ public sealed class ClientOpenTasksTests
         Assert.Equal("Admin", open[0].Project.Name);
     }
 }
+
+public sealed class TaskDaysTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 8);
+
+    [Fact]
+    public void A_day_lists_my_todos_and_my_project_tasks_due_then_and_today_adds_the_late_ones()
+    {
+        Project[] projects = [new() { Id = "p1", Name = "Bosveld website" }, new() { Id = "p2", Name = "Old", Status = ProjectStatus.Done }];
+        TaskItem[] todos =
+        [
+            new() { Id = "a", Title = "Phone the bank", Due = Today },
+            new() { Id = "b", Title = "Late one", Due = Today.AddDays(-2) },
+            new() { Id = "c", Title = "Done", Due = Today, Done = true },
+            new() { Id = "d", Title = "No date" },
+        ];
+        ProjectTask[] tasks =
+        [
+            new() { Id = "t1", ProjectId = "p1", Title = "Homepage", Due = Today, DueTime = new TimeOnly(9, 0) },
+            new() { Id = "t2", ProjectId = "p1", Title = "Jaco's", Due = Today, AssignedTo = "jaco" },
+            new() { Id = "t3", ProjectId = "p2", Title = "In a done project", Due = Today },
+            new() { Id = "t4", ProjectId = "p1", Title = "Mine tomorrow", Due = Today.AddDays(1), AssignedTo = "me" },
+        ];
+
+        var (late, onDay) = TaskDays.For(Today, Today, todos, tasks, projects, "me");
+
+        Assert.Equal(["Homepage", "Phone the bank"], onDay.Select(t => t.Title));
+        Assert.Equal(["Bosveld website", "My tasks"], onDay.Select(t => t.Where));
+        Assert.Equal(["Late one"], late.Select(t => t.Title));
+
+        var (lateTomorrow, tomorrow) = TaskDays.For(Today.AddDays(1), Today, todos, tasks, projects, "me");
+        Assert.Empty(lateTomorrow);
+        Assert.Equal(["Mine tomorrow"], tomorrow.Select(t => t.Title));
+    }
+
+    [Fact]
+    public void The_summary_counts_what_is_due_and_late()
+    {
+        Assert.Equal("Nothing due today.", TaskDays.Summary(0, 0, true));
+        Assert.Equal("Nothing due on this day.", TaskDays.Summary(0, 0, false));
+        Assert.Equal("1 task", TaskDays.Summary(1, 0, true));
+        Assert.Equal("3 tasks, 2 late", TaskDays.Summary(3, 2, true));
+    }
+}
