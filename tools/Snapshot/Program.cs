@@ -7242,6 +7242,16 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         SaveDemo(Page.Settings, "demo-settings-sweeps");
         ((SettingsViewModel)demoVm[Page.Settings].Main.Page).Open("diaries");
         SaveDemo(Page.Settings, "demo-settings-diaries-google");
+        // With the personal assistant tools off, the diaries are edited in place: no welcome card, nobody to work for.
+        var diarySettings = (SettingsViewModel)demoVm[Page.Settings].Main.Page;
+        diarySettings.PaTools = false;
+        Dispatcher.UIThread.RunJobs();
+        Check("Diaries and hours without the PA tools has its own editor and no welcome card", diarySettings.ShowBusinessDiaries && !diarySettings.ShowPaDiaries);
+        diarySettings.ChangeDiariesCommand.Execute(null);
+        Check("Change these doesn't open the PA welcome card with the PA tools off", !demoVm.FirstRunPart.Showing);
+        SaveDemo(Page.Settings, "demo-settings-diaries-business");
+        diarySettings.PaTools = true;
+        Dispatcher.UIThread.RunJobs();
         ((SettingsViewModel)demoVm[Page.Settings].Main.Page).Open("clickup");
         SaveDemo(Page.Settings, "demo-settings-clickup");
     }

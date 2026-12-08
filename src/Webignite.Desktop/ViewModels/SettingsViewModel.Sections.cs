@@ -45,7 +45,7 @@ public partial class SettingsViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowAccount),
-        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]
+        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPaDiaries), nameof(ShowBusinessDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]
     public partial Section Current { get; set; } = Sections[0];
 
     /// <summary>Opens a section by its key, e.g. from a "Connect Xero in Settings first" note.</summary>
@@ -209,6 +209,18 @@ public partial class SettingsViewModel
     public bool ShowDocuments => Current.Key == "documents";
     public bool ShowDemo => Current.Key == "demo";
     public bool ShowDiaries => Current.Key == "diaries";
+
+    /// <summary>The assistant's diaries (who you work for, a family diary, two time zones) with the PA tools on; a plain editor without.</summary>
+    public bool ShowPaDiaries => ShowDiaries && services.Settings.PaTools;
+    public bool ShowBusinessDiaries => ShowDiaries && !services.Settings.PaTools;
+
+    /// <summary>Your name, diaries, time zone and hours, with the personal assistant tools off. Made the first time it shows.</summary>
+    public SettingsDiariesViewModel DiarySetup => field ??= new SettingsDiariesViewModel(services, () =>
+    {
+        OnPropertyChanged(nameof(DiariesSummary));
+        if (google is not null)
+            google.DiariesChanged();
+    });
     public bool ShowPeople => Current.Key == "people";
 
     /// <summary>"Sam, Alex and Family. Your hours today: 11:00 to 15:00 UK (13:00 to 17:00 SAST)."</summary>
@@ -229,9 +241,15 @@ public partial class SettingsViewModel
     }
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void ChangeDiaries() => services.ChangeDiarySetup?.Invoke();
+    private void ChangeDiaries()
+    {
+        // The welcome card asks who you work for: one of the personal assistant tools.
+        if (services.Settings.PaTools)
+            services.ChangeDiarySetup?.Invoke();
+    }
 
     /// <summary>Google Calendar for the diaries, made the first time Diaries and hours shows it.</summary>
-    public SettingsGoogleViewModel Google => field ??= new SettingsGoogleViewModel(services);
+    public SettingsGoogleViewModel Google => google ??= new SettingsGoogleViewModel(services);
+    private SettingsGoogleViewModel? google;
     public bool ShowHelp => Current.Key == "help";
 }

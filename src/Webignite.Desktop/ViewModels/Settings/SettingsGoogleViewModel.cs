@@ -38,8 +38,14 @@ public sealed partial class SettingsGoogleViewModel : ObservableObject
 
     public ObservableCollection<GoogleDiaryRow> Diaries { get; } = [];
 
+    /// <summary>Lists the diaries again after they were changed above, with the Google calendars listed last.</summary>
+    internal void DiariesChanged() => ShowDiaries(listed);
+
+    private IReadOnlyList<(string Id, string Name)> listed = [];
+
     private void ShowDiaries(IReadOnlyList<(string Id, string Name)> calendars)
     {
+        listed = calendars;
         Diaries.Clear();
         var choices = new List<Choice<string?>> { new("Kept on this PC only", null) };
         choices.AddRange(calendars.Select(c => new Choice<string?>(c.Name, c.Id)));
