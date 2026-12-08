@@ -99,8 +99,8 @@ public sealed partial class MailFocusPart(AppServices services, MailViewModel pa
     {
         if (page.Reader is not { } reader)
             return;
-        page.TaskPart.MakeTodo(reader.Summary);
-        Next();
+        // On to the next mail once the task is added; cancelling the panel stays on this one.
+        page.TaskPart.Ask(reader.Summary, added: Next);
     }
 
     [ObservableProperty] public partial bool DelegateOpen { get; private set; }

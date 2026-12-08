@@ -11,6 +11,22 @@ public static class ClientPlanner
             .ThenBy(p => p.Due ?? DateOnly.MaxValue)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)];
 
+    /// <summary>
+    /// The open tasks about a client in the Planner, for the Tasks on their page beside their to-dos: in their
+    /// projects (unless a task names another client), or naming them in any other project. Projects that are done or
+    /// deleted are left out; soonest due first, undated last.
+    /// </summary>
+    public static IReadOnlyList<(ProjectTask Task, Project Project)> OpenTasks(IEnumerable<Project> projects, IEnumerable<ProjectTask> tasks, string clientId)
+    {
+        var running = projects.Where(p => p.Deleted is null && p.Status != ProjectStatus.Done).ToDictionary(p => p.Id);
+        return [.. tasks
+            .Where(t => t.Deleted is null && !t.Done && running.ContainsKey(t.ProjectId))
+            .Select(t => (Task: t, Project: running[t.ProjectId]))
+            .Where(x => x.Task.ClientId == clientId || (x.Task.ClientId is null && x.Project.ClientId == clientId))
+            .OrderBy(x => x.Task.Due ?? DateOnly.MaxValue)
+            .ThenBy(x => x.Task.Title, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
     /// <summary>"Due 12 Dec, late", "On hold" or "Done", with the date written by <paramref name="day"/>.</summary>
     public static string Line(Project project, DateOnly today, Func<DateOnly, string> day) => project.Status switch
     {

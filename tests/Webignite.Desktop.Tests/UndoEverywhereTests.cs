@@ -62,7 +62,7 @@ public sealed class UndoEverywhereTests
         var page = new ClientDetailViewModel(client, isNew: false, services, () => { }) { NewTask = "Send the lease" };
 
         page.AddTaskCommand.Execute(null);
-        Assert.Contains("Added Send the lease", notes);
+        Assert.Contains("Added Send the lease to My tasks", notes);
         Assert.Single(page.Tasks);
         Assert.True(services.UndoLast());
         Assert.Empty(page.Tasks);

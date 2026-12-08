@@ -22,7 +22,7 @@ public sealed class AddBoxTests
         var tomorrow = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
         Assert.Equal(("Call the school", tomorrow, new TimeOnly(15, 0), TaskPriority.High), (task.Title, task.Due!.Value, task.DueTime!.Value, task.Priority));
         Assert.Equal("", page.MyTodosPart.NewTodo);
-        Assert.Equal("Added Call the school, due tomorrow, in Family", notes[^1].What);
+        Assert.Equal("Added Call the school to Family, due tomorrow", notes[^1].What);
 
         notes[^1].Undo!();
         Assert.Empty(app.Services.Projects.AllTasks(family.Id));

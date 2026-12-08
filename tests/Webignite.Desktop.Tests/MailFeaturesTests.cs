@@ -14,6 +14,7 @@ public sealed class MailFeaturesTests
         var demo = AppServices.ForDemo(app.Store);
         DemoLoader.LoadIfEmpty(demo, DateOnly.FromDateTime(DateTime.Today));
         demo.ShowNote = (title, _, _) => notes?.Add(title);
+        TestApp.AddsAtOnce(demo);
         return demo;
     }
 
@@ -134,7 +135,7 @@ public sealed class MailFeaturesTests
 
         var task = app.Store.ListTasks().Single(t => t.Title == tom.Subject);
         Assert.Equal(friday, task.Due);
-        Assert.Contains(notes, n => n.EndsWith(MailTaskPart.DueWords(friday), StringComparison.Ordinal));
+        Assert.Contains(notes, n => n.StartsWith($"Added {tom.Subject} to My tasks, due ", StringComparison.Ordinal));
         mail.TaskPart.Due = friday.AddDays(3).ToDateTime(TimeOnly.MinValue);
         Assert.Equal(friday.AddDays(3), app.Store.ListTasks().Single(t => t.Id == task.Id).Due);
         Assert.True(demo.UndoLast());

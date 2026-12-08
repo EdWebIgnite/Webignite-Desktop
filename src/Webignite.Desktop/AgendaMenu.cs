@@ -26,7 +26,7 @@ public static class AgendaMenu
             }));
         if (calendarEvent is not null)
         {
-            lines.Add(new("Make a task", () => MakeTask(services, calendarEvent)) { Tip = "A to-do in My tasks, due that day" });
+            lines.Add(new("Make a task…", () => MakeTask(services, calendarEvent)) { Tip = "Opens New task, due that day: you pick where it goes" });
             if (calendarEvent.Start is not null && !DayPlan.IsBlock(calendarEvent))
                 lines.Add(new("Prepare a brief", () => services.Go.Brief(calendarEvent.Id)) { Tip = "Who's coming, their client, the last mails, what's open and owed, and the agenda" });
             if (calendarEvent.TaskId is { } taskId && services.Projects.GetTask(taskId) is { } blocked)
@@ -51,16 +51,10 @@ public static class AgendaMenu
         services.AreasChanged?.Invoke(["calendar", "todos"]);
     }
 
-    private static void MakeTask(AppServices services, CalendarEvent calendarEvent)
-    {
-        var made = services.Store.SaveTask(CalendarEvents.ToTask(calendarEvent, DateTimeOffset.UtcNow));
-        services.AreasChanged?.Invoke(["todos"]);
-        services.OfferUndo($"Made a task of {calendarEvent.Title}", () =>
-        {
-            services.Store.DeleteTask(made.Id);
-            services.AreasChanged?.Invoke(["todos"]);
-        });
-    }
+    // The New task panel, from a diary entry: its day, its client, and where it goes shown before it's added.
+    private static void MakeTask(AppServices services, CalendarEvent calendarEvent) =>
+        services.Go.NewTask(Webignite.Core.Tasks.TaskStart.Of(CalendarEvents.ToTask(calendarEvent, DateTimeOffset.UtcNow),
+            services.Clients.Find(calendarEvent.Customer)?.Id, $"From {calendarEvent.Title} in the diary"));
 
     /// <summary>Takes a meeting out of the diary, or a to-do off the list; Undo puts it back.</summary>
     public static void Remove(AppServices services, AgendaItem item, Action refresh)
