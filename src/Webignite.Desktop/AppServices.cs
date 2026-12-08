@@ -166,6 +166,11 @@ public sealed class AppServices : IDisposable
     public NumberGiver Numbers => numbers ??= new NumberGiver(Store, () => Account, () => MaySync);
     private NumberGiver? numbers;
 
+    /// <summary>Old chat and task files cleared by the workspace's owner, off the sync server and every PC.</summary>
+    public FileClearer Clearing => clearing ??= new FileClearer(Store, () => Account, Projects.AttachmentsFolder,
+        Path.Combine(Webignite.Data.DataPaths.Root(), "chat-files"), TimeProvider.System);
+    private FileClearer? clearing;
+
     /// <summary>Signed in to a sync server on this PC; looked at without making the account client when there's none set up.</summary>
     public bool MaySync => !IsDemo && (account is not null || Store.GetSetting<AccountSettings>("account") is { ServerAddress.Length: > 0 }) && Account.IsSignedIn;
 
@@ -214,6 +219,9 @@ public sealed class AppServices : IDisposable
         // change of plan reaches this PC.
         if (!result.Skipped && result.Problem is null)
             await Task.Run(() => Account.RefreshLicenceAsync(byHand ? TimeSpan.Zero : TimeSpan.FromHours(12), DateTimeOffset.UtcNow));
+        // The owner cleared old files: this PC takes its own copies off too, before the pages read again.
+        if (result.Kinds.Contains(Webignite.Core.Sync.SyncKinds.Setting) && await Task.Run(Clearing.ApplyHere))
+            AreasChanged?.Invoke(["chat", "projects"]);
         if (result.Changed > 0)
         {
             // Only the pages that show what came in read again; one chat message doesn't refresh Invoices.

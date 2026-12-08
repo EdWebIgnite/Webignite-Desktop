@@ -66,6 +66,7 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = Webignite.Co
 builder.Services.AddSingleton<SyncService>();
 builder.Services.AddSingleton<NumberService>();
 builder.Services.AddSingleton<ActivityService>();
+builder.Services.AddSingleton(sp => new SpaceService(sp.GetRequiredService<ServerStore>(), Path.Combine(dataFolder, "backups")));
 builder.Services.AddSingleton(sp => new LicenceService(sp.GetRequiredService<ServerStore>(), sp.GetRequiredService<TimeProvider>(),
     LicenceService.KeyFrom(LicenceKeyText(sp.GetRequiredService<IConfiguration>()))));
 if (Environment.GetEnvironmentVariable("WEBIGNITE_NIGHTLY_BACKUP") is "true" or "1")

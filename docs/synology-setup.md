@@ -195,6 +195,15 @@ When the sync server changes, I'll tell you. Then:
 
 It downloads the new version and restarts the server. Sync pauses for a minute and carries on.
 
+If it doesn't say **Update available**, Synology hasn't noticed the new version yet, and **Build** on the project
+won't fetch it either while the old one is on the NAS. Then take the old one off first (your data stays in the
+`data` folder):
+
+1. **Container**, **system_sync-server-1**, **Action**, **Stop**, then **Action**, **Delete**.
+2. **Image**, tick **ghcr.io/edwebignite/webignite-server**, **Delete**.
+3. **Project**, **system_sync**, **Action**, **Build**. It downloads the newest one and starts it.
+4. **Image** shows today's date under **Time Created**.
+
 ## Your own workspace free for good
 
 A new workspace starts on a 30-day trial. To make yours free with no end date (for you and your partner):

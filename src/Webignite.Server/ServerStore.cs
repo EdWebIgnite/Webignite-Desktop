@@ -13,8 +13,12 @@ public sealed partial class ServerStore
 {
     private readonly string connection;
 
+    /// <summary>The database file, for the space it takes.</summary>
+    public string DatabasePath { get; }
+
     public ServerStore(string path)
     {
+        DatabasePath = path;
         connection = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true }.ToString();
         using var db = Open();
         Run(db, """

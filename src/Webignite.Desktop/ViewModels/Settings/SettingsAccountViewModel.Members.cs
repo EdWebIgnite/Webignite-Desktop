@@ -27,6 +27,9 @@ public sealed partial class SettingsAccountViewModel
     [ObservableProperty] public partial string PasswordNew { get; set; } = "";
     [ObservableProperty] public partial string PasswordNewAgain { get; set; } = "";
 
+    /// <summary>The space on the sync server, for the owner only. Made the first time Your organisation shows it.</summary>
+    public SettingsServerSpaceViewModel Space => field ??= new SettingsServerSpaceViewModel(services);
+
     /// <summary>The workspace's name and how many are in it, at the top of Your organisation.</summary>
     [ObservableProperty] public partial string OrganisationText { get; private set; } = "";
 
@@ -55,7 +58,10 @@ public sealed partial class SettingsAccountViewModel
                 isMe ? chat.MyShown : chat.PartnerShown, owner && member.Role != AccountRoles.Owner && !isMe, this));
         }
         if (owner)
+        {
             Background.Forget(ShowActivityAsync(), "Reading when the team last used Ignis");
+            Background.Forget(Space.LoadAsync(), "Reading what the sync server keeps");
+        }
     }
 
     // Only the owner is shown when each person last used Ignis; the server refuses anyone else.

@@ -44,7 +44,7 @@ public partial class SettingsViewModel
     public IReadOnlyList<Section> ShownSections => [.. Sections.Where(s => services.Settings.PaTools || !PaSections.Contains(s.Key))];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowAccount),
+    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
         nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPaDiaries), nameof(ShowBusinessDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]
     public partial Section Current { get; set; } = Sections[0];
 
@@ -203,6 +203,9 @@ public partial class SettingsViewModel
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenSection(string key) => Open(key);
     public bool ShowOrganisation => Current.Key == "organisation";
+
+    /// <summary>The space on the sync server, under Your organisation, for the workspace's owner only.</summary>
+    public bool ShowServerSpace => ShowOrganisation && Account.IsSignedIn && Account.IsWorkspaceOwner;
     public bool ShowAccount => Current.Key == "account";
     public bool ShowAssistants => Current.Key == "assistants";
     public bool ShowEmails => Current.Key == "emails";

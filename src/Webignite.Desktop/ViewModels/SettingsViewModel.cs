@@ -71,6 +71,8 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     {
         if (e.PropertyName is nameof(SettingsAccountViewModel.IsSignedIn) or nameof(SettingsChatGptViewModel.ChatGptConnected))
             OnPropertyChanged(e.PropertyName);
+        if (e.PropertyName is nameof(SettingsAccountViewModel.IsWorkspaceOwner) or nameof(SettingsAccountViewModel.IsSignedIn))
+            OnPropertyChanged(nameof(ShowServerSpace));
     }
 
     /// <summary>Settings is let go when unused: stop listening to the look, and free the pictures it drew.</summary>
