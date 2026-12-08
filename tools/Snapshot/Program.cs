@@ -653,6 +653,23 @@ Dispatcher.UIThread.RunJobs();
 settingsPage.Open("mail");
 Check("Settings, Mail shows the spelling choices", settingsPage.Spelling.SpellCheckOn && settingsPage.Spelling.SpellLanguages.Count > 0 && settingsPage.Spelling.SpellNote.Length > 0);
 Save("settings-mail");
+// When money mail arrives: each kind's folder and colour, and the senders learned from mail moved by hand.
+services.Settings.MoneySort = new Webignite.Core.Mail.MoneySortSettings
+{
+    Senders = new Dictionary<string, string> { ["billing@xneelo.co.za"] = Webignite.Core.Mail.MoneyMail.None, ["noreply@fnb.co.za"] = "statement" },
+};
+settingsPage.MoneySort.Refresh();
+window.Height = 1250;
+Dispatcher.UIThread.RunJobs();
+if (window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().FirstOrDefault(t => t.Text == "When money mail arrives") is { } moneyTitle)
+    Avalonia.Controls.ControlExtensions.BringIntoView(moneyTitle);
+Dispatcher.UIThread.RunJobs();
+Check("Settings, Mail offers a folder and colour for supplier invoices, statements and receipts, and lists what was learned",
+    settingsPage.MoneySort.Kinds.Count == 3 && settingsPage.MoneySort.Kinds.All(k => k.Colour?.Name == "Invoices and payments") && settingsPage.MoneySort.Learned.Count == 2);
+Save("settings-mail-money-sort");
+window.Height = 860;
+services.Settings.MoneySort = new Webignite.Core.Mail.MoneySortSettings();
+Dispatcher.UIThread.RunJobs();
 settingsPage.Open("organisation");
 settingsPage.Account.PartnerName = "Jaco";
 settingsPage.Account.SaveTeamCommand.Execute(null);

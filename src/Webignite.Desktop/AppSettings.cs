@@ -133,6 +133,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("triage-learned", value);
     }
 
+    /// <summary>Sorting supplier invoices, statements and receipts as they arrive (<see cref="Webignite.Core.Mail.MoneySortSettings"/>). Shared with the other PC.</summary>
+    public Webignite.Core.Mail.MoneySortSettings MoneySort
+    {
+        get => store.GetSetting<Webignite.Core.Mail.MoneySortSettings>("money-sort") ?? new Webignite.Core.Mail.MoneySortSettings();
+        set => store.SetSetting("money-sort", value);
+    }
+
     /// <summary>When the sweep runs and whether it keeps quiet outside the working day (<see cref="Webignite.Core.Alerts.SweepSettings"/>). On this PC.</summary>
     public Webignite.Core.Alerts.SweepSettings Sweep
     {

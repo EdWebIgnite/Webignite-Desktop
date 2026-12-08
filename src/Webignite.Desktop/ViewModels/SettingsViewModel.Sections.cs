@@ -59,6 +59,9 @@ public partial class SettingsViewModel
 
     /// <summary>Settings, Mail, Sorting groups: Webignite's own and the person's own.</summary>
     public SettingsTriageViewModel Triage => field ??= new SettingsTriageViewModel(services);
+
+    /// <summary>Settings, Mail, When money mail arrives: supplier invoices, statements and receipts to their folders.</summary>
+    public SettingsMoneySortViewModel MoneySort => field ??= new SettingsMoneySortViewModel(services);
     public bool ShowBackups => Current.Key == "backups";
     public bool ShowLook => Current.Key == "look";
     public bool ShowMail => Current.Key == "mail";
