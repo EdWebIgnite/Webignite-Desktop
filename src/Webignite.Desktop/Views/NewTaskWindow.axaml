@@ -1,0 +1,8 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:Webignite.Desktop.Views"
+        x:Class="Webignite.Desktop.Views.NewTaskWindow"
+        Title="New task" Width="480" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Surface}">
+  <v:NewTaskView x:Name="Panel" Margin="20,18" />
+</Window>

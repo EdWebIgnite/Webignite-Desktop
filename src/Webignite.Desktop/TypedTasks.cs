@@ -55,6 +55,7 @@ public static class TypedTasks
         return (true, null);
     }
 
+    // "Added Call the school to Family, due tomorrow", or to My tasks: where it went is always said.
     private static string Added(string title, DateOnly? due, DateOnly today, string? project) =>
-        $"Added {title}" + (due is { } d ? $", due {Wording.Day(d, today)}" : "") + (project is null ? "" : $", in {project}");
+        NewTasks.Said(title, due, project is null ? TaskPlace.MyTasks : new TaskPlace("", project, ""), today);
 }

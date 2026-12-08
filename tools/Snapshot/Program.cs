@@ -1713,7 +1713,7 @@ SaveLooks("mail");
     Save("mail-thread-folded");
     vm.Mail.Reader.ToggleThreadCommand.Execute(null);
     var menu = vm.Mail.MessageMenu().Select(i => i.Header).ToList();
-    Check("A mail's right-click menu has the new choices", menu.Contains("Open in a new window") && menu.Contains("Make a task of it")
+    Check("A mail's right-click menu has the new choices", menu.Contains("Open in a new window") && menu.Contains("Make a task…")
         && menu.Contains("Save as a file…") && menu.Any(h => h.StartsWith("Write to", StringComparison.Ordinal)) && menu.Contains("Select all"));
     vm.Mail.Reader.ToggleAttachmentsCommand.Execute(null);
     Check("The attachments fold up to one line naming the files, and stay folded", !vm.Mail.Reader.AttachmentsOpen && services.Settings.MailView.AttachmentsFolded
@@ -4319,8 +4319,14 @@ Save("site-check");
     vm.Markup.SaveToFolderCommand.Execute(null);
     Check("Save puts it in the client's folder", vm.Markup.SavedPath is { } shotPath && Path.GetDirectoryName(shotPath) == Path.Combine(projects, "Bramley Builders") && File.Exists(shotPath));
     vm.Markup.AddToTodoCommand.Execute(null);
-    Check("Add to My tasks makes a to-do that says where it is",
-        store.ListTasks().Any(t => t.Customer == "Bramley Builders" && t.Notes?.Contains(vm.Markup.SavedPath!, StringComparison.Ordinal) == true));
+    Dispatcher.UIThread.RunJobs();
+    var markupTask = window.NewTaskBox?.Part;
+    Check("Make a task opens New task for the client, with where the picture is in its notes",
+        markupTask is { } shown && shown.Notes.Contains(vm.Markup.SavedPath!, StringComparison.Ordinal) && shown.From == "From a marked-up picture");
+    markupTask?.SaveCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("Adding it saves it where New task said, and closes the box", markupTask?.Saved is { } markupSaved && window.NewTaskBox is null
+        && (markupSaved.InProject ? services.Projects.GetTask(markupSaved.Id) is not null : store.ListTasks().Any(t => t.Id == markupSaved.Id && t.Customer == "Bramley Builders")));
 
     var shortcutSettings = (SettingsViewModel)vm[Page.Settings].Main.Page;
     shortcutSettings.SetShortcut(Webignite.Core.Tools.GlobalShortcut.Screenshot, "Shift+S");
@@ -6271,6 +6277,28 @@ SaveLooks("planner-home");
     quickLost.Show();
     quickLost.Close();
     Check("Closed anyway, an event that can't be saved is kept as a note", quickLost.Saved is { } lostNote && lostNote.Text.Contains("sometime", StringComparison.Ordinal));
+
+    // The New task panel, as a mail opens it: where the task goes (the client's only project) is shown before it's added.
+    var newTaskClient = services.Clients.Add("Mokoena Plumbing");
+    var clientProject = services.Projects.Add(new Webignite.Core.Projects.Project
+    {
+        Id = Webignite.Core.Projects.ProjectRules.NewId(), Name = "Mokoena Plumbing website", ClientId = newTaskClient.Id,
+    }).Saved;
+    var newTaskPart = new NewTaskPart(services, new Webignite.Core.Tasks.TaskStart
+    {
+        Title = "Send the sitemap", ClientId = newTaskClient.Id, Customer = newTaskClient.Name, Due = DateOnly.FromDateTime(DateTime.Today).AddDays(2),
+        Notes = "They want it before the content workshop.", From = "From a mail from Thabo Mokoena, which asks for it \"by Thursday\"",
+    });
+    var newTask = new NewTaskWindow(newTaskPart);
+    newTask.Show();
+    Dispatcher.UIThread.RunJobs();
+    using (var newTaskFrame = newTask.CaptureRenderedFrame())
+    using (var newTaskFile = File.Create(Path.Combine(output, "new-task.png")))
+        newTaskFrame?.Save(newTaskFile, new PngBitmapEncoderOptions());
+    Check("New task picks the client's only project and lists My tasks first", clientProject is not null
+        && newTaskPart.Place.ProjectId == clientProject.Id && newTaskPart.Places[0].IsMyTasks);
+    newTaskPart.CancelCommand.Execute(null);
+    Check("Cancel closes New task and adds nothing", !newTask.IsVisible && newTaskPart.Saved is null);
 
     var notesSettings = (SettingsViewModel)vm[Page.Settings].Main.Page;
     notesSettings.Open("notes");

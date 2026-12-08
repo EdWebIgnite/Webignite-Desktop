@@ -483,6 +483,16 @@ public sealed class AppServices : IDisposable
         ShowNote?.Invoke(what, "Click here to undo.", () => Undo.Undo(entry));
     }
 
+    /// <summary>
+    /// Says something was added and where: a note that opens it when clicked, and Ctrl+Z (newest first) takes it
+    /// back, as with <see cref="OfferUndo"/>.
+    /// </summary>
+    public void OfferOpen(string what, Action open, Action putBack)
+    {
+        Undo.Add(what, putBack);
+        ShowNote?.Invoke(what, "Click to open it. Ctrl+Z takes it back.", open);
+    }
+
     /// <summary>Ctrl+Z away from a box: undoes the newest change and says what it was. False when there was nothing.</summary>
     public bool UndoLast()
     {

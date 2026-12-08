@@ -259,7 +259,10 @@
                                                    VerticalAlignment="Center" Margin="8,0" />
                                         <Button Classes="link" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Center" Command="{Binding OpenCommand}"
                                                 ToolTip.Tip="Open it">
-                                          <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Foreground="{DynamicResource Text}" />
+                                          <StackPanel>
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" Foreground="{DynamicResource Text}" />
+                                            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Where}" />
+                                          </StackPanel>
                                         </Button>
                                       </DockPanel>
                                     </Border>
@@ -268,7 +271,8 @@
                               </ItemsControl>
                               <TextBlock Classes="muted" Text="Nothing to do for them." IsVisible="{Binding !HasTasks}" />
                               <DockPanel>
-                                <Button DockPanel.Dock="Right" Classes="quiet" Content="Add" Command="{Binding AddTaskCommand}" Margin="8,0,0,0" />
+                                <Button DockPanel.Dock="Right" Classes="quiet" Content="Add…" Command="{Binding AddTaskCommand}" Margin="8,0,0,0"
+                                        ToolTip.Tip="Opens New task, where you see and pick where it goes: their project or My tasks" />
                                 <TextBox x:Name="NewTaskBox" Text="{Binding NewTask}" PlaceholderText="Something to do for this client">
                                   <TextBox.KeyBindings>
                                     <KeyBinding Gesture="Enter" Command="{Binding AddTaskCommand}" />

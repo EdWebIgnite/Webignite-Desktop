@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Webignite.Core;
 using Webignite.Core.Documents;
 using Webignite.Core.Renewals;
+using Webignite.Core.Tasks;
 
 namespace Webignite.Desktop.ViewModels;
 
@@ -221,7 +222,9 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable
         });
     }
 
-    /// <summary>A to-do to sort it, due a week before, for whoever it is for, with Undo; asked twice, it says it's there.</summary>
+    /// <summary>
+    /// The New task panel to sort it, due a week before, for whoever it is for; asked twice, it says it's there.
+    /// </summary>
     internal void MakeTask(Renewal renewal)
     {
         var task = RenewalRules.MakeTask(renewal, WhoName(renewal), Today, DateTimeOffset.UtcNow);
@@ -230,14 +233,8 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable
             Message = $"\"{there.Title}\" is on the list already.";
             return;
         }
-        var made = services.Store.SaveTask(task);
-        services.AreasChanged?.Invoke(["todos"]);
         Message = "";
-        services.OfferUndo($"{made.Title}, due {Wording.Day(made.Due ?? Today, Today)}", () =>
-        {
-            services.Store.DeleteTask(made.Id);
-            services.AreasChanged?.Invoke(["todos"]);
-        });
+        services.Go.NewTask(TaskStart.Of(task, services.Clients.Find(task.Customer)?.Id, $"From the renewal of {renewal.Name.Trim()}"));
     }
 
     /// <summary>An all-day entry on its date, in the diary of whoever it is for (the family's for the family), with Undo.</summary>
@@ -289,7 +286,7 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable
         var lines = new List<MenuLine>
         {
             new(renewal.PeriodMonths > 0 ? "Renewed" : "Done, take it off", () => Renewed(renewal)) { Tip = renewal.PeriodMonths > 0 ? "On to its next date" : null },
-            new("Make a task", () => MakeTask(renewal)) { Tip = "A to-do, due a week before" },
+            new("Make a task…", () => MakeTask(renewal)) { Tip = "Opens New task, due a week before: you pick where it goes" },
             new("Put in the diary", () => PutInDiary(renewal)),
             new("Change", () => Edit(renewal)),
         };

@@ -6,6 +6,7 @@ using Webignite.Core.Clients;
 using Webignite.Core.Time;
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
+using Webignite.Core.Projects;
 using Webignite.Core.Tasks;
 
 namespace Webignite.Desktop.ViewModels;
@@ -293,7 +294,7 @@ public partial class ClientDetailViewModel : ViewModelBase
         Refresh();
     }
 
-    private bool CanAddTask() => !string.IsNullOrWhiteSpace(NewTask) && !isNew;
+    private bool CanAddTask() => !isNew;
 
     /// <summary>Set by the view: puts the cursor in the add-task box.</summary>
     public Action? TaskBoxWanted { get; set; }
@@ -310,24 +311,20 @@ public partial class ClientDetailViewModel : ViewModelBase
         TaskBoxWanted?.Invoke();
     }
 
+    /// <summary>
+    /// The New task panel for them, with what's typed in the box: it goes to their project when they have just one
+    /// running, else My tasks, and the panel shows which before it is saved.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanAddTask))]
-    private void AddTask()
-    {
-        var made = services.Store.SaveTask(new TaskItem
+    private void AddTask() =>
+        services.Go.NewTask(new TaskStart
         {
-            Id = TaskItem.NewId(),
-            Title = NewTask.Trim(),
-            Customer = client.Name,
-            Created = DateTimeOffset.UtcNow,
-        });
-        NewTask = "";
-        TasksChanged();
-        services.OfferUndo($"Added {made.Title}", () =>
+            Title = NewTask.Trim(), ClientId = client.Id, Customer = client.Name, From = $"For {client.Name}",
+        }, _ =>
         {
-            services.Store.DeleteTask(made.Id);
+            NewTask = "";
             TasksChanged();
-        });
-    }
+        }, TasksChanged);
 
     private void TasksChanged()
     {
@@ -347,8 +344,23 @@ public partial class ClientDetailViewModel : ViewModelBase
             services.Go.MyTasks();
     }
 
+    /// <summary>A task in one of their projects clicked: it opens in its project.</summary>
+    public void OpenTask(ProjectTask task) => services.Go.ProjectTask(task.Id);
+
     /// <summary>Something coming up clicked: the diary at its day.</summary>
     public void OpenEvent(CalendarEvent ev) => services.Go.Diary(ev.Date);
+
+    /// <summary>A task in one of their projects ticked off, with Undo.</summary>
+    public void Finish(ProjectTask task)
+    {
+        services.Projects.ChangeTask(task.Id, t => t with { Done = true });
+        TasksChanged();
+        services.OfferUndo($"Ticked off {task.Title}", () =>
+        {
+            services.Projects.ChangeTask(task.Id, t => t with { Done = false });
+            TasksChanged();
+        });
+    }
 
     public void Finish(TaskItem task)
     {
@@ -431,6 +443,8 @@ public partial class ClientDetailViewModel : ViewModelBase
                 Documents.Add(new DocumentRow(doc, Today) { UsesXero = services.UsesXero });
             foreach (var task in summary.OpenTasks)
                 Tasks.Add(new ClientTaskViewModel(task, this));
+            foreach (var (task, project) in ClientPlanner.OpenTasks(services.Projects.Projects(), services.Projects.EveryTask(), client.Id))
+                Tasks.Add(new ClientTaskViewModel(task, project, this));
             foreach (var ev in summary.UpcomingEvents)
                 Events.Add(new ClientEventViewModel(ev, this));
             Owed = summary.Owed == 0 ? "" : $"{Money.Show(summary.Owed)} invoiced and not yet marked paid";
@@ -449,17 +463,60 @@ public partial class ClientDetailViewModel : ViewModelBase
     }
 }
 
-public partial class ClientTaskViewModel(TaskItem task, ClientDetailViewModel owner) : ViewModelBase
+/// <summary>
+/// One of the client's tasks on their page: a to-do in My tasks, or a task in one of their projects, with where it
+/// lives said under its name.
+/// </summary>
+public partial class ClientTaskViewModel : ViewModelBase
 {
-    public string Title => task.Title;
-    public string DueText => task.Due?.ToString("d MMM") ?? "";
-    public bool IsOverdue => task.Due is { } due && due < DateOnly.FromDateTime(DateTime.Today);
+    private readonly TaskItem? todo;
+    private readonly ProjectTask? task;
+    private readonly ClientDetailViewModel owner;
+
+    public ClientTaskViewModel(TaskItem todo, ClientDetailViewModel owner)
+    {
+        this.todo = todo;
+        this.owner = owner;
+        Title = todo.Title;
+        Due = todo.Due;
+        Where = "My tasks";
+    }
+
+    public ClientTaskViewModel(ProjectTask task, Project project, ClientDetailViewModel owner)
+    {
+        this.task = task;
+        this.owner = owner;
+        Title = task.Title;
+        Due = task.Due;
+        Where = project.Name;
+    }
+
+    public string Title { get; }
+    private DateOnly? Due { get; }
+
+    /// <summary>"My tasks", or the project's name.</summary>
+    public string Where { get; }
+
+    public string DueText => Due?.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture) ?? "";
+    public bool IsOverdue => Due is { } due && due < DateOnly.FromDateTime(DateTime.Today);
 
     [RelayCommand]
-    private void Finish() => owner.Finish(task);
+    private void Finish()
+    {
+        if (task is not null)
+            owner.Finish(task);
+        else if (todo is not null)
+            owner.Finish(todo);
+    }
 
     [RelayCommand]
-    private void Open() => owner.OpenTask(task);
+    private void Open()
+    {
+        if (task is not null)
+            owner.OpenTask(task);
+        else if (todo is not null)
+            owner.OpenTask(todo);
+    }
 }
 
 public sealed partial class ClientEventViewModel(CalendarEvent ev, ClientDetailViewModel owner)

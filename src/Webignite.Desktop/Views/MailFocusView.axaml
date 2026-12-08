@@ -42,7 +42,7 @@
             <TextBlock Classes="keyhint" Text="R" />
           </StackPanel>
           <StackPanel Spacing="3">
-            <Button Classes="quiet bigaction" Content="Make a task" Command="{Binding MakeTaskCommand}" ToolTip.Tip="A task in My tasks, due when the mail asks" />
+            <Button Classes="quiet bigaction" Content="Make a task" Command="{Binding MakeTaskCommand}" ToolTip.Tip="Opens New task: due when the mail asks, and you pick where it goes" />
             <TextBlock Classes="keyhint" Text="T" />
           </StackPanel>
           <StackPanel Spacing="3">

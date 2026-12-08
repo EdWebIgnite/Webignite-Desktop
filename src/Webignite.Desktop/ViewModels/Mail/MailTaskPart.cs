@@ -8,10 +8,10 @@ using Webignite.Core.Tasks;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
-/// Tasks made from a mail (Make a task of it, Make a task in a project, Focus's Make a task): named after the mail,
-/// due on the day the mail asks for ("by Friday", "before the 12th", <see cref="DueFromText"/>, counted from the mail's
-/// date). The note says what was found with Undo, and a small line on the Mail page shows the task's due date to
-/// change or clear until the next mail is opened.
+/// Tasks made from a mail (Make a task, Make a task in a project, Focus's Make a task), through the New task panel:
+/// named after the mail, due on the day the mail asks for ("by Friday", "before the 12th", <see cref="DueFromText"/>,
+/// counted from the mail's date), and going where the panel shows. Once added, a small line on the Mail page says
+/// where it went and shows its due date to change or clear until the next mail is opened.
 /// </summary>
 public sealed partial class MailTaskPart(AppServices services, MailViewModel page) : ViewModelBase
 {
@@ -60,53 +60,41 @@ public sealed partial class MailTaskPart(AppServices services, MailViewModel pag
     /// <summary>"due Friday 5 Dec", in the PC's own words for the day.</summary>
     internal static string DueWords(DateOnly due) => "due " + due.ToString("dddd d MMM", CultureInfo.CurrentCulture);
 
-    /// <summary>A to-do in My tasks to deal with the mail, naming who it's from and their client, due when it asks.</summary>
-    internal TaskItem MakeTodo(MailSummary mail)
+    /// <summary>
+    /// What the New task panel opens with for a mail: named after it, due when it asks, about its sender's client,
+    /// and in <paramref name="projectId"/> when one was picked from the menu (else the client's own project, or My
+    /// tasks; <see cref="NewTasks.Suggest"/>).
+    /// </summary>
+    internal TaskStart StartFor(MailSummary mail, string? projectId = null)
     {
         var client = ClientMail.For(services.Clients.List(), mail.From?.Address);
-        var subject = string.IsNullOrWhiteSpace(mail.Subject) ? "(no subject)" : mail.Subject;
+        var subject = string.IsNullOrWhiteSpace(mail.Subject) ? "(no subject)" : mail.Subject.Trim();
         var due = DueOf(mail);
-        var made = services.Store.SaveTask(new TaskItem
+        var from = mail.From?.Display ?? "someone";
+        return new TaskStart
         {
-            Id = TaskItem.NewId(),
             Title = subject,
-            Notes = $"Mail from {mail.From?.Display ?? "someone"}, {mail.Date.ToLocalTime():d MMM yyyy HH:mm}: \"{subject}\"."
+            Notes = $"Mail from {from}, {mail.Date.ToLocalTime():d MMM yyyy HH:mm}: \"{subject}\"."
                 + (due is { } d ? $" It asks for it \"{d.Phrase}\"." : ""),
-            Customer = client?.Name,
             Due = due?.Due,
-            Created = DateTimeOffset.UtcNow,
-        });
-        services.AreasChanged?.Invoke(["todos"]);
-        Show(made.Id, false, $"Added {subject} to My tasks", made.Due);
-        services.OfferUndo(Said($"Added {subject} to My tasks", made.Due), () =>
-        {
-            services.Store.DeleteTask(made.Id);
-            services.AreasChanged?.Invoke(["todos"]);
-            Gone(made.Id);
-        });
-        return made;
+            ClientId = client?.Id,
+            Customer = client?.Name,
+            Mail = Webignite.Core.Projects.TaskMail.Of(mail),
+            ProjectId = projectId,
+            From = $"From a mail from {from}" + (due is { } found ? $", which asks for it \"{found.Phrase}\"" : ""),
+        };
     }
 
-    /// <summary>A task in a project, named after the mail and linked to it, given to me, due when it asks.</summary>
-    internal void AddToProject(MailSummary mail, Webignite.Core.Projects.Project project)
-    {
-        var client = ClientMail.For(services.Clients.List(), mail.From?.Address);
-        var task = Webignite.Core.Projects.ProjectRules.FromMail(mail, project.Id, services.Me().Id, client?.Id) with { Due = DueOf(mail)?.Due };
-        var (saved, problems) = services.Projects.AddTask(task);
-        if (saved is null)
+    /// <summary>
+    /// Opens the New task panel for a mail. Once it's added, a line on the Mail page shows where it went and its due
+    /// date to change, and <paramref name="added"/> hears of it (Focus moves on to the next mail then).
+    /// </summary>
+    internal void Ask(MailSummary mail, string? projectId = null, Action? added = null) =>
+        services.Go.NewTask(StartFor(mail, projectId), saved =>
         {
-            services.ShowNote?.Invoke("Couldn't add it", string.Join(" ", problems), null);
-            return;
-        }
-        Show(saved.Id, true, $"Added {saved.Title} to {project.Name}", saved.Due);
-        services.OfferUndo(Said($"Added {saved.Title} to {project.Name}", saved.Due), () =>
-        {
-            services.Projects.DeleteTask(saved.Id);
-            Gone(saved.Id);
-        });
-    }
-
-    private static string Said(string added, DateOnly? due) => due is { } d ? $"{added}, {DueWords(d)}" : added;
+            Show(saved.Id, saved.InProject, saved.Said, saved.Due);
+            added?.Invoke();
+        }, Close);
 
     private void Show(string id, bool project, string added, DateOnly? due)
     {
@@ -114,14 +102,8 @@ public sealed partial class MailTaskPart(AppServices services, MailViewModel pag
         taskId = id;
         inProject = project;
         Due = due?.ToDateTime(TimeOnly.MinValue);
-        Added = due is null ? added + ". No date in the mail; pick one if it needs one." : added + ".";
+        Added = added + ".";
         showing = false;
-    }
-
-    private void Gone(string id)
-    {
-        if (taskId == id)
-            Close();
     }
 
     /// <summary>The line goes: closed, or another mail opened.</summary>

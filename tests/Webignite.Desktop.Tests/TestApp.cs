@@ -29,7 +29,22 @@ public sealed class TestApp : IDisposable
             Services.Settings.Xero = new XeroSettings { ClientId = "abc", TenantId = "t1", TenantName = "Karoo Studio" };
         }
         Services.Settings.Appearance = new AppearanceSettings { Motion = Motion.Off };
+        AddsAtOnce(Services);
     }
+
+    /// <summary>
+    /// The New task panel, as if the person clicked Add task straight away: what it would show is what's saved, in the
+    /// place it suggests. <paramref name="change"/> can change the panel first, as the person would.
+    /// </summary>
+    public static void AddsAtOnce(AppServices services, Action<Webignite.Desktop.ViewModels.NewTaskPart>? change = null) =>
+        services.Go.NewTaskAction = (start, saved, undone) =>
+        {
+            var part = new Webignite.Desktop.ViewModels.NewTaskPart(services, start, undone);
+            change?.Invoke(part);
+            part.Save();
+            if (part.Saved is { } done)
+                saved?.Invoke(done);
+        };
 
     public LocalStore Store { get; }
     public AppServices Services { get; }

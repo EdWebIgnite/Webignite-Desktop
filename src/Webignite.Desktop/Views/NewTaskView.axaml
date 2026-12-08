@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:tasks="using:Webignite.Core.Tasks"
+             x:Class="Webignite.Desktop.Views.NewTaskView"
+             x:DataType="vm:NewTaskPart">
+  <!-- The New task panel: what, when, and where it goes, all seen before it is saved. -->
+  <StackPanel Spacing="12">
+    <StackPanel Spacing="2">
+      <TextBlock Classes="h2" Text="New task" />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding From}" IsVisible="{Binding HasFrom}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <TextBox x:Name="TitleBox" Text="{Binding Title}" PlaceholderText="What needs doing" />
+
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" Text="Due" />
+      <WrapPanel ItemSpacing="8" LineSpacing="6">
+        <c:DateBox Width="168" SelectedDate="{Binding Due}" PlaceholderText="No date" />
+        <Button Classes="quiet" Content="Today" Command="{Binding TodayCommand}" />
+        <Button Classes="quiet" Content="Tomorrow" Command="{Binding TomorrowCommand}" />
+        <Button Classes="link" Content="No date" Command="{Binding NoDateCommand}" VerticalAlignment="Center" />
+      </WrapPanel>
+    </StackPanel>
+
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" Text="Goes to" />
+      <ComboBox x:Name="PlaceBox" ItemsSource="{Binding Places}" SelectedItem="{Binding Place}" HorizontalAlignment="Stretch" MaxDropDownHeight="360">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="tasks:TaskPlace">
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding PlaceLine}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" Text="Notes" />
+      <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxHeight="200" PlaceholderText="Anything worth knowing (optional)" />
+    </StackPanel>
+
+    <TextBlock Classes="problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
+
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+        <Button Classes="link" Content="Cancel" Command="{Binding CancelCommand}" VerticalAlignment="Center" />
+        <Button Classes="primary" Content="Add task" Command="{Binding SaveCommand}" />
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Ctrl+Enter adds it. Esc closes." VerticalAlignment="Center" />
+    </DockPanel>
+  </StackPanel>
+</UserControl>

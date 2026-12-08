@@ -328,7 +328,10 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
             services.Go.Folder(folder);
     }
 
-    /// <summary>A to-do to come back to it, with the saved picture's place in its notes and the first note as its title.</summary>
+    /// <summary>
+    /// The New task panel to come back to it: the first note as its title, where the picture is saved and the notes in
+    /// its notes, and the client's project or My tasks for where it goes, shown before it's added.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(HasImage))]
     private void AddToTodo()
     {
@@ -336,15 +339,14 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
         if (path is null)
             return;
         var first = Marks.Where(m => m.Kind == MarkKind.Pin && m.Comment.Trim().Length > 0).OrderBy(m => m.Number).FirstOrDefault()?.Comment.Trim();
-        services.Store.SaveTask(new Webignite.Core.Tasks.TaskItem
+        services.Go.NewTask(new Webignite.Core.Tasks.TaskStart
         {
-            Id = Webignite.Core.Tasks.TaskItem.NewId(),
             Title = first ?? (Client is { } c ? $"Look at the screenshot for {c.Name}" : "Look at the screenshot"),
             Notes = "Screenshot: " + path + (Markup.Feedback(Marks) is { Length: > 0 } notes ? "\n\n" + notes : ""),
+            ClientId = Client?.Id,
             Customer = Client?.Name,
-            Created = DateTimeOffset.UtcNow,
-        });
-        Say("Added to My tasks, with where the screenshot is saved.");
+            From = "From a marked-up picture",
+        }, saved => Say(saved.Said + ", with where the screenshot is saved."));
     }
 
     public void Say(string text, bool problem = false)

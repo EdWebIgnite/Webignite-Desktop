@@ -1031,7 +1031,7 @@ public partial class ProjectsView : FullBleedView
         if ((sender as Control)?.DataContext is not TodoRow row)
             return;
         var due = new MenuItem { Header = "Due", ItemsSource = DueItems(row, sender as Control).ToList() };
-        var move = new MenuItem { Header = "Move into a project" };
+        var move = new MenuItem { Header = "Move to a project" };
         foreach (var project in row.Projects)
         {
             var item = new MenuItem { Header = project.Name };

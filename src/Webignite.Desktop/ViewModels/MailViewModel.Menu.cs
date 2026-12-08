@@ -77,7 +77,7 @@ public partial class MailViewModel
                 services.NoReplyNeeded(mail);
                 return Task.CompletedTask;
             }) { Icon = "Check", Main = true };
-        yield return new("Make a task of it", () =>
+        yield return new("Make a task…", () =>
         {
             MakeTodo(mail);
             return Task.CompletedTask;
@@ -149,10 +149,10 @@ public partial class MailViewModel
             services.Go.Client(saved);
     }
 
-    // A task in a project, or a to-do in My tasks, due when the mail asks (MailTaskPart); the note offers Undo.
-    private void AddToProject(MailSummary mail, Webignite.Core.Projects.Project project) => TaskPart.AddToProject(mail, project);
+    // The New task panel for the mail, due when it asks (MailTaskPart), in the project picked or where the panel suggests.
+    private void AddToProject(MailSummary mail, Webignite.Core.Projects.Project project) => TaskPart.Ask(mail, project.Id);
 
-    internal void MakeTodo(MailSummary mail) => TaskPart.MakeTodo(mail);
+    internal void MakeTodo(MailSummary mail) => TaskPart.Ask(mail);
 
     // The whole mail as an .eml file, which Outlook and other mail programs open.
     private async Task SaveAsFile(MailSummary mail)

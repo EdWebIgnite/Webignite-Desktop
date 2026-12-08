@@ -57,9 +57,9 @@ public sealed class RightClickMenuTests
         var refreshed = 0;
 
         var lines = AgendaMenu.For(app.Services, item, () => refreshed++);
-        Assert.Equal(["Open", "Join", "Move to tomorrow", "Make a task", "Remove"], Menus.Headers(lines));
+        Assert.Equal(["Open", "Join", "Move to tomorrow", "Make a task…", "Remove"], Menus.Headers(lines));
 
-        Click(lines, "Make a task");
+        Click(lines, "Make a task…");
         Assert.Equal("Call the bank", Assert.Single(app.Store.ListTasks()).Title);
 
         Click(lines, "Move to tomorrow");

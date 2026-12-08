@@ -33,9 +33,6 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
         page.ShowMyTasks();
     }
 
-    private static string Added(string title, DateOnly? due, DateOnly today, string? project) =>
-        $"Added {title}" + (due is { } d ? $", due {Wording.Day(d, today)}" : "") + (project is null ? "" : $", in {project}");
-
     internal IReadOnlyList<TaskItem> MyTodos()
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -82,20 +79,11 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
     /// <summary>Running projects a to-do can move into, for its right-click menu.</summary>
     internal IReadOnlyList<Project> ProjectsToMoveInto() => [.. ProjectRules.Listed(services.Projects.Projects(), false)];
 
-    /// <summary>Moves a to-do into a project: a task there, given to me, and opened; the to-do goes.</summary>
+    /// <summary>Moves a to-do into a project: a task there, given to me; the to-do goes. The note opens it; Ctrl+Z puts it back.</summary>
     internal void MoveTodoInto(TaskItem todo, Project project)
     {
-        todo = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
-        var task = MyWork.ToTask(todo, project.Id, services.Me().Id, services.Clients.Find(todo.Customer)?.Id, ProjectRules.NewId());
-        var (saved, problems) = page.Ours(() => services.Projects.AddTask(task));
-        if (saved is null)
-        {
-            MyMessage = string.Join(" ", problems);
-            return;
-        }
-        services.Store.DeleteTask(todo.Id);
-        page.ShowMyTasks();
-        MyMessage = $"Moved \"{todo.Title}\" to {project.Name}.";
+        if (page.Ours(() => TaskMoving.TodoToProject(services, todo, project)) is not null)
+            page.ShowMyTasks();
     }
 
     /// <summary>A word about the last thing done to a to-do in My tasks, shown under its heading.</summary>

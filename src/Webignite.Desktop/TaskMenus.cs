@@ -9,7 +9,7 @@ namespace Webignite.Desktop;
 /// <summary>
 /// What the right-click menu on a project task offers, wherever the task shows (a project's list and board, My day,
 /// the matrix, the calendar): when it is due, a diary entry for it, ClickUp, its client and the person it waits on,
-/// and a chase while it waits. A change goes through <c>services.Projects</c>, which offers Undo and tells the pages.
+/// a chase while it waits, and moving it to another project or to My tasks (<see cref="TaskMoving"/>). A change goes through <c>services.Projects</c>, which offers Undo and tells the pages.
 /// </summary>
 public static class TaskMenus
 {
@@ -38,6 +38,8 @@ public static class TaskMenus
             lines.Add(new($"Open {person.Name} in Contacts", () => services.Go.Person(person.Id)));
         if (Waiting.IsWaiting(task))
             lines.Add(new("Draft a chase", () => Chase(services, task)) { Tip = $"A short mail asking {task.WaitingFor?.Trim()} about it, opened in Mail for you to send" });
+        if (task.ParentId is null)
+            lines.Add(TaskMoving.MenuFor(services, task));
         return lines;
     }
 

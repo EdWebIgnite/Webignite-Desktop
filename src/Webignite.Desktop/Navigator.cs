@@ -348,6 +348,16 @@ public sealed class Navigator
     /// <summary>The small quick-note box, as from the shortcut.</summary>
     public void QuickNote() => QuickNoteAction?.Invoke();
 
+    internal Action<Webignite.Core.Tasks.TaskStart, Action<ViewModels.NewTaskSaved>?, Action?>? NewTaskAction { get; set; }
+
+    /// <summary>
+    /// The New task panel, over the window in front, filled in from <paramref name="start"/>: the person sees where
+    /// it will go and can change it before it is saved. <paramref name="saved"/> hears about it once it is, and
+    /// <paramref name="undone"/> if Ctrl+Z takes it back.
+    /// </summary>
+    public void NewTask(Webignite.Core.Tasks.TaskStart start, Action<ViewModels.NewTaskSaved>? saved = null, Action? undone = null) =>
+        NewTaskAction?.Invoke(start, saved, undone);
+
     /// <summary>Starts the setup guide again.</summary>
     public void SetupGuide() => SetupGuideAction?.Invoke();
 
