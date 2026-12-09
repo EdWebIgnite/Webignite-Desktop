@@ -15,7 +15,7 @@ public sealed record MoneyColourChoice(string? Keyword, string Name, string Colo
 /// <summary>
 /// Settings, Mail, When money mail arrives: supplier invoices, statements, and receipts or proof of payment are
 /// spotted in new inbox mail, and each kind goes to its folder (made inside Inbox the first time) with its colour, or
-/// is left alone. What's been learned from mail moved by hand is listed, to forget. Setting <c>money-sort</c>.
+/// is left alone. What's been learned from mail moved by hand (per sender and kind of mail) is listed, to forget. Setting <c>money-sort</c>.
 /// </summary>
 public sealed partial class SettingsMoneySortViewModel : ObservableObject
 {
@@ -49,8 +49,11 @@ public sealed partial class SettingsMoneySortViewModel : ObservableObject
         foreach (var kind in Enum.GetValues<MoneyKind>())
             Kinds.Add(new MoneySortRow(settings.For(kind), this));
         Learned.Clear();
+        foreach (var lesson in settings.Lessons.OrderBy(l => l.Sender, StringComparer.Ordinal).ThenBy(l => l.Shape, StringComparer.Ordinal))
+            Learned.Add(new MoneyLearnedRow(lesson.Sender, MoneyMail.ShapeShown(lesson.Shape), MoneyMail.LearnedAs(lesson.Kind), lesson, this));
+        // Learned for a whole sender before lessons were kept per kind of mail.
         foreach (var (address, word) in settings.Senders.OrderBy(s => s.Key, StringComparer.Ordinal))
-            Learned.Add(new MoneyLearnedRow(address, MoneyMail.LearnedAs(word), this));
+            Learned.Add(new MoneyLearnedRow(address, word == MoneyMail.None ? "All their mail" : "Their money mail", MoneyMail.LearnedAs(word), null, this));
         OnPropertyChanged(nameof(HasLearned));
         loading = false;
     }
@@ -78,7 +81,9 @@ public sealed partial class SettingsMoneySortViewModel : ObservableObject
     internal void Forget(MoneyLearnedRow row)
     {
         var settings = services.Settings.MoneySort;
-        services.Settings.MoneySort = settings with { Senders = settings.Senders.Where(s => s.Key != row.Address).ToDictionary(StringComparer.Ordinal) };
+        services.Settings.MoneySort = row.Lesson is { } lesson
+            ? MoneyMail.Forget(settings, lesson)
+            : settings with { Senders = settings.Senders.Where(s => s.Key != row.Address).ToDictionary(StringComparer.Ordinal) };
         Learned.Remove(row);
         OnPropertyChanged(nameof(HasLearned));
     }
@@ -121,11 +126,16 @@ public sealed partial class MoneySortRow : ObservableObject
     private void Save() => owner.Save(new MoneySortKind { Kind = kind, On = On, Folder = Folder.Trim(), Category = Colour?.Keyword ?? "" });
 }
 
-/// <summary>A sender learned from mail moved by hand, with Forget.</summary>
-public sealed partial class MoneyLearnedRow(string address, string learnedAs, SettingsMoneySortViewModel owner)
+/// <summary>
+/// What was learned from mail moved by hand, with Forget: a sender and which of their mail (a subject, numbers and
+/// dates left out), or a whole sender learned before lessons were kept per kind of mail (no lesson).
+/// </summary>
+public sealed partial class MoneyLearnedRow(string address, string mail, string learnedAs, MoneyLesson? lesson, SettingsMoneySortViewModel owner)
 {
     public string Address => address;
+    public string Mail => mail;
     public string As => learnedAs;
+    internal MoneyLesson? Lesson => lesson;
 
     [RelayCommand]
     private void Forget() => owner.Forget(this);

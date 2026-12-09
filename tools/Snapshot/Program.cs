@@ -656,7 +656,12 @@ Save("settings-mail");
 // When money mail arrives: each kind's folder and colour, and the senders learned from mail moved by hand.
 services.Settings.MoneySort = new Webignite.Core.Mail.MoneySortSettings
 {
-    Senders = new Dictionary<string, string> { ["billing@xneelo.co.za"] = Webignite.Core.Mail.MoneyMail.None, ["noreply@fnb.co.za"] = "statement" },
+    Lessons =
+    [
+        new("billing@xneelo.co.za", Webignite.Core.Mail.MoneyMail.Shape("Tax Invoice 88213 - November 2026"), "invoice"),
+        new("billing@xneelo.co.za", Webignite.Core.Mail.MoneyMail.Shape("Your domain webignite.co.za renews on 14 January"), Webignite.Core.Mail.MoneyMail.None),
+        new("noreply@fnb.co.za", Webignite.Core.Mail.MoneyMail.Shape("Your FNB Business Account statement for 2026-11"), "statement"),
+    ],
 };
 settingsPage.MoneySort.Refresh();
 window.Height = 1250;
@@ -665,7 +670,7 @@ if (window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().FirstOrD
     Avalonia.Controls.ControlExtensions.BringIntoView(moneyTitle);
 Dispatcher.UIThread.RunJobs();
 Check("Settings, Mail offers a folder and colour for supplier invoices, statements and receipts, and lists what was learned",
-    settingsPage.MoneySort.Kinds.Count == 3 && settingsPage.MoneySort.Kinds.All(k => k.Colour?.Name == "Invoices and payments") && settingsPage.MoneySort.Learned.Count == 2);
+    settingsPage.MoneySort.Kinds.Count == 3 && settingsPage.MoneySort.Kinds.All(k => k.Colour?.Name == "Invoices and payments") && settingsPage.MoneySort.Learned.Count == 3);
 Save("settings-mail-money-sort");
 window.Height = 860;
 services.Settings.MoneySort = new Webignite.Core.Mail.MoneySortSettings();

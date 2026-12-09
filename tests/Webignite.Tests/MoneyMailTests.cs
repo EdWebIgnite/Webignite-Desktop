@@ -53,26 +53,78 @@ public sealed class MoneyMailTests
     }
 
     [Fact]
-    public void What_was_learned_for_a_sender_wins()
+    public void A_subject_is_shaped_without_its_numbers_and_dates()
     {
-        var learned = Settings with { Senders = new Dictionary<string, string> { ["billing@xneelo.co.za"] = MoneyMail.None, ["noreply@fnb.co.za"] = "statement" } };
-        Assert.Null(Spot(Mail("Tax Invoice 88213"), learned));
-        Assert.Equal(MoneyKind.Statement, Spot(Mail("Your documents", from: "NoReply@FNB.co.za"), learned));
+        Assert.Equal("tax invoice # - #", MoneyMail.Shape("Tax Invoice 88213 - November 2026"));
+        Assert.Equal(MoneyMail.Shape("Tax Invoice 88213 - November 2026"), MoneyMail.Shape("RE: Fwd: tax invoice 90114 -  December 2026"));
+        Assert.Equal("your domain webignite.co.za renews on #", MoneyMail.Shape("Your domain webignite.co.za renews on 14 January"));
+        Assert.Equal("", MoneyMail.Shape(""));
+        Assert.Equal("Tax invoice … - …", MoneyMail.ShapeShown("tax invoice # - #"));
+        Assert.Equal("(no subject)", MoneyMail.ShapeShown(""));
     }
 
     [Fact]
-    public void Moving_mail_by_hand_teaches_the_sender()
+    public void A_lesson_holds_only_for_that_senders_mail_like_it()
+    {
+        var learned = Settings with
+        {
+            Lessons =
+            [
+                new("billing@xneelo.co.za", MoneyMail.Shape("Your domain renews on 14 January"), MoneyMail.None),
+                new("noreply@fnb.co.za", MoneyMail.Shape("Your documents for 2026-11"), "statement"),
+            ],
+        };
+        // The renewal reminder they dragged out stays put; their invoices are still sorted.
+        Assert.Null(Spot(Mail("Your domain renews on 3 March", preview: "Your invoice will follow."), learned));
+        Assert.Equal(MoneyKind.Invoice, Spot(Mail("Tax Invoice 88213"), learned));
+        // Mail like the one moved goes where it went, though its words say nothing.
+        Assert.Equal(MoneyKind.Statement, Spot(Mail("Your documents for 2026-12", from: "NoReply@FNB.co.za"), learned));
+        // The same sender's other mail isn't swept along.
+        Assert.Null(Spot(Mail("New branch opening hours", from: "noreply@fnb.co.za"), learned));
+        Assert.Equal(MoneyKind.Receipt, Spot(Mail("Proof of payment", from: "noreply@fnb.co.za"), learned));
+    }
+
+    [Fact]
+    public void A_whole_sender_learned_before_holds_only_for_their_money_mail()
+    {
+        var learned = Settings with { Senders = new Dictionary<string, string> { ["billing@xneelo.co.za"] = MoneyMail.None, ["noreply@fnb.co.za"] = "statement" } };
+        Assert.Null(Spot(Mail("Tax Invoice 88213"), learned));
+        Assert.Equal(MoneyKind.Statement, Spot(Mail("Your documents", from: "NoReply@FNB.co.za", attached: true), learned));
+        Assert.Equal(MoneyKind.Statement, Spot(Mail("Your invoice", from: "noreply@fnb.co.za"), learned));
+        Assert.Null(Spot(Mail("New branch opening hours", from: "noreply@fnb.co.za"), learned));
+        // A lesson for the very mail wins over the whole sender.
+        var lesson = learned with { Lessons = [new("billing@xneelo.co.za", MoneyMail.Shape("Tax Invoice 1"), "invoice")] };
+        Assert.Equal(MoneyKind.Invoice, Spot(Mail("Tax Invoice 88213"), lesson));
+    }
+
+    [Fact]
+    public void Moving_mail_by_hand_teaches_that_senders_mail_like_it()
     {
         var mail = Mail("Tax Invoice 88213");
         var never = MoneyMail.Learn(Settings, mail, "Supplier invoices", "Inbox")!;
-        Assert.Equal(MoneyMail.None, never.Senders["billing@xneelo.co.za"]);
-        var into = MoneyMail.Learn(never, mail, "Inbox", "statements")!;
-        Assert.Equal("statement", into.Senders["billing@xneelo.co.za"]);
+        Assert.Equal([new MoneyLesson("billing@xneelo.co.za", "tax invoice #", MoneyMail.None)], never.Lessons);
+        Assert.Empty(never.Senders);
+        var into = MoneyMail.Learn(never, Mail("Tax invoice 90114"), "Inbox", "statements")!;
+        Assert.Equal([new MoneyLesson("billing@xneelo.co.za", "tax invoice #", "statement")], into.Lessons);
+        // Another kind of mail from them is a lesson of its own.
+        var renewal = MoneyMail.Learn(into, Mail("Your domain renews on 3 March"), "Supplier invoices", "Inbox")!;
+        Assert.Equal(2, renewal.Lessons.Count);
         // Nothing to learn between two ordinary folders, or again the same.
         Assert.Null(MoneyMail.Learn(Settings, mail, "Inbox", "Clients"));
         Assert.Null(MoneyMail.Learn(into, mail, "Inbox", "Statements"));
         Assert.Equal("Statements", MoneyMail.LearnedAs("statement"));
-        Assert.Equal("Never sorted", MoneyMail.LearnedAs(MoneyMail.None));
+        Assert.Equal("Left in the inbox", MoneyMail.LearnedAs(MoneyMail.None));
+        Assert.Equal([renewal.Lessons[1]], MoneyMail.Forget(renewal, renewal.Lessons[0]).Lessons);
+    }
+
+    [Fact]
+    public void Only_the_newest_lessons_are_kept()
+    {
+        var settings = Settings;
+        for (var i = 0; i <= MoneyMail.LessonsKept; i++)
+            settings = MoneyMail.Learn(settings, Mail("Invoice", from: $"s{i}@example.com"), "Inbox", "Supplier invoices")!;
+        Assert.Equal(MoneyMail.LessonsKept, settings.Lessons.Count);
+        Assert.Equal("s1@example.com", settings.Lessons[0].Sender);
     }
 
     [Fact]

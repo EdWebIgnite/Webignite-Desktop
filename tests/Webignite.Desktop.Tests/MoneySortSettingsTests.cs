@@ -34,18 +34,26 @@ public sealed class MoneySortSettingsTests
     });
 
     [Fact]
-    public Task A_learned_sender_is_listed_and_can_be_forgotten() => Ui.Run(() =>
+    public Task What_was_learned_is_listed_and_can_be_forgotten() => Ui.Run(() =>
     {
         using var app = new TestApp();
+        var renewal = new MoneyLesson("billing@xneelo.co.za", MoneyMail.Shape("Your domain renews on 3 March"), MoneyMail.None);
         app.Services.Settings.MoneySort = new MoneySortSettings
         {
-            Senders = new Dictionary<string, string> { ["billing@xneelo.co.za"] = MoneyMail.None, ["noreply@fnb.co.za"] = "statement" },
+            Lessons = [renewal, new("billing@xneelo.co.za", MoneyMail.Shape("Tax Invoice 88213"), "invoice")],
+            Senders = new Dictionary<string, string> { ["noreply@fnb.co.za"] = "statement" },
         };
         var part = new SettingsMoneySortViewModel(app.Services);
-        Assert.Equal([("billing@xneelo.co.za", "Never sorted"), ("noreply@fnb.co.za", "Statements")], part.Learned.Select(l => (l.Address, l.As)));
+        Assert.Equal(
+            [("billing@xneelo.co.za", "Tax invoice …", "Supplier invoices"), ("billing@xneelo.co.za", "Your domain renews on …", "Left in the inbox"),
+             ("noreply@fnb.co.za", "Their money mail", "Statements")],
+            part.Learned.Select(l => (l.Address, l.Mail, l.As)));
 
-        part.Learned[0].ForgetCommand.Execute(null);
-        Assert.Equal(["noreply@fnb.co.za"], app.Services.Settings.MoneySort.Senders.Keys);
+        part.Learned[1].ForgetCommand.Execute(null);
+        Assert.DoesNotContain(renewal, app.Services.Settings.MoneySort.Lessons);
+        Assert.Single(app.Services.Settings.MoneySort.Lessons);
+        part.Learned[^1].ForgetCommand.Execute(null);
+        Assert.Empty(app.Services.Settings.MoneySort.Senders);
         Assert.Single(part.Learned);
         return Task.CompletedTask;
     });
