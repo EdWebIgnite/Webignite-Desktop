@@ -674,7 +674,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Got one wrong? Drag it back to the inbox and Ignis leaves that sender alone from then on. Drag a mail into one of these folders and that sender's mail goes there." />
+                   Text="Got one wrong? Drag it back to the inbox and Ignis leaves mail like it from that sender alone from then on. Drag a mail into one of these folders and mail like it goes there. Ignis goes by the sender and the subject, numbers and dates aside, so a supplier's invoices and their other mail are learned apart." />
         <StackPanel Spacing="4" IsVisible="{Binding MoneySort.HasLearned}">
           <TextBlock Classes="label" Text="Learned from mail you moved" />
           <ItemsControl ItemsSource="{Binding MoneySort.Learned}">
@@ -683,7 +683,10 @@
                 <DockPanel Margin="0,0,0,4">
                   <Button DockPanel.Dock="Right" Classes="link" Content="Forget" Command="{Binding ForgetCommand}" VerticalAlignment="Center" />
                   <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding As}" Margin="12,0" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Address}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Address}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Mail}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
                 </DockPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

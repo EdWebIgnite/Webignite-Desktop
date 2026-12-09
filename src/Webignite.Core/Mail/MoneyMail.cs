@@ -29,6 +29,12 @@ public sealed record MoneySortKind
 }
 
 /// <summary>
+/// One lesson from a mail moved by hand: mail from <see cref="Sender"/> whose subject has this <see cref="Shape"/>
+/// (<see cref="MoneyMail.Shape"/>) is this kind ("invoice", "statement", "receipt"), or "none" to be left alone.
+/// </summary>
+public sealed record MoneyLesson(string Sender, string Shape, string Kind);
+
+/// <summary>
 /// Sorting money mail as it arrives (Settings, Mail, When money mail arrives). Setting <c>money-sort</c>, shared with
 /// the other PC.
 /// </summary>
@@ -39,10 +45,16 @@ public sealed record MoneySortSettings
     public IReadOnlyList<MoneySortKind> Kinds { get; init; } = MoneyMail.DefaultKinds;
 
     /// <summary>
-    /// What was learned from mail moved by hand: a sender's address and the kind their mail is ("invoice",
-    /// "statement", "receipt"), or "none" for a sender whose mail is never sorted.
+    /// Learned for a whole sender before lessons were kept per kind of mail: their address and a kind ("invoice",
+    /// "statement", "receipt"), or "none". A kind is used only on mail of theirs that looks like money mail itself.
     /// </summary>
     public IReadOnlyDictionary<string, string> Senders { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// What was learned from mail moved by hand, one lesson per sender and kind of mail (its subject with numbers
+    /// and dates taken out), so a supplier's invoices and their support mail are each learned on their own.
+    /// </summary>
+    public IReadOnlyList<MoneyLesson> Lessons { get; init; } = [];
 
     /// <summary>The setting for a kind, the default when it isn't saved yet.</summary>
     public MoneySortKind For(MoneyKind kind) =>
@@ -53,7 +65,7 @@ public sealed record MoneySortSettings
 /// Spots supplier invoices, statements, and receipts or proof of payment in new inbox mail, so each kind goes to its
 /// own folder with the Invoices and payments colour. Mail about Webignite's own quotes and invoices (a number of ours
 /// in it, Xero's notices, replies) is left alone, as Ignis already links that to the client. What the person moves by
-/// hand is learned for that sender, and learning wins over words.
+/// hand is learned for that sender's mail like it (the same subject, numbers and dates aside), and wins over words.
 /// </summary>
 public static partial class MoneyMail
 {
@@ -102,11 +114,12 @@ public static partial class MoneyMail
     /// </summary>
     public static MoneyKind? Spot(MailSummary mail, MoneySortSettings settings, IReadOnlyCollection<string> ownNumbers, IReadOnlyCollection<string> ownAddresses)
     {
-        var from = mail.From?.Address?.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(from))
+        var from = Sender(mail);
+        if (from is null)
             return null;
-        if (settings.Senders.TryGetValue(from, out var learned))
-            return Enum.TryParse<MoneyKind>(learned, ignoreCase: true, out var kind) ? kind : null;
+        // A lesson for this very kind of mail from this sender: what the person showed by moving one like it.
+        if (LessonFor(settings, from, Shape(mail.Subject)) is { } lesson)
+            return KindOfWord(lesson.Kind);
         // Sent from one of our own mailboxes, or Xero telling us about one of ours.
         if (ownAddresses.Any(a => a.Equals(from, StringComparison.OrdinalIgnoreCase)) || IsXero(from))
             return null;
@@ -117,11 +130,54 @@ public static partial class MoneyMail
             return null;
         // Words in the subject are enough; in the preview only with something attached, as a signature or a footer
         // can mention an invoice.
-        if (KindOf(mail.Subject) is { } bySubject)
-            return bySubject;
         var start = mail.Preview.Length > 240 ? mail.Preview[..240] : mail.Preview;
-        return mail.HasAttachments ? KindOf(start) : null;
+        var byWords = KindOf(mail.Subject) ?? (mail.HasAttachments ? KindOf(start) : null);
+        // Learned for the whole sender (before lessons were kept per kind of mail): never sorted stays never, but a
+        // kind is used only when this mail looks like money mail itself, so their newsletters and support mail stay put.
+        if (settings.Senders.TryGetValue(from, out var learned))
+            return KindOfWord(learned) is { } kind && (byWords is not null || mail.HasAttachments) ? kind : null;
+        return byWords;
     }
+
+    private static string? Sender(MailSummary mail) =>
+        mail.From?.Address?.Trim().ToLowerInvariant() is { Length: > 0 } address ? address : null;
+
+    private static MoneyKind? KindOfWord(string word) => Enum.TryParse<MoneyKind>(word, ignoreCase: true, out var kind) ? kind : null;
+
+    private static MoneyLesson? LessonFor(MoneySortSettings settings, string sender, string shape) =>
+        settings.Lessons.LastOrDefault(l => l.Sender == sender && l.Shape == shape);
+
+    [GeneratedRegex(@"^\s*((re|fw|fwd|aw|antw|wg)\s*:\s*)+", RegexOptions.IgnoreCase)]
+    private static partial Regex Prefixes();
+
+    private static readonly HashSet<string> Dates = new(StringComparer.Ordinal)
+    {
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+        "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    };
+
+    /// <summary>
+    /// A subject with what changes from one mail to the next taken out, so mail of one kind from a sender looks the
+    /// same: "Tax Invoice 88213 - November 2026" and "Tax invoice 90114 - December 2026" are both "tax invoice # - #".
+    /// Re: and Fwd: go, numbers and dates become #.
+    /// </summary>
+    public static string Shape(string subject)
+    {
+        var words = Prefixes().Replace(subject ?? "", "").ToLowerInvariant()
+            .Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => w.Any(char.IsDigit) || Dates.Contains(w.Trim(',', '.', ':', ';', '(', ')')) ? "#" : w);
+        var shaped = new List<string>();
+        foreach (var word in words)
+            if (!(word == "#" && shaped.Count > 0 && shaped[^1] == "#"))
+                shaped.Add(word);
+        return string.Join(' ', shaped);
+    }
+
+    /// <summary>How a lesson's kind of mail is shown: "Tax invoice …", or "(no subject)".</summary>
+    public static string ShapeShown(string shape) =>
+        shape.Length == 0 ? "(no subject)" : string.Join(' ', shape.Split(' ').Select(w => w == "#" ? "…" : w)) is var shown && shown.Length > 0
+            ? char.ToUpperInvariant(shown[0]) + shown[1..] : shown;
 
     private static bool IsXero(string address) =>
         address.EndsWith("@xero.com", StringComparison.Ordinal) || address.EndsWith(".xero.com", StringComparison.Ordinal);
@@ -130,24 +186,31 @@ public static partial class MoneyMail
     public static MoneyKind? KindOfFolder(MoneySortSettings settings, string folderName) =>
         Enum.GetValues<MoneyKind>().Select(k => settings.For(k)).FirstOrDefault(k => k.Folder.Length > 0 && k.Folder.Trim().Equals(folderName.Trim(), StringComparison.OrdinalIgnoreCase))?.Kind;
 
+    /// <summary>Lessons kept, newest last; the oldest go beyond this.</summary>
+    public const int LessonsKept = 500;
+
     /// <summary>
-    /// Learns from mail moved by hand: into one of the kinds' folders, the sender's mail is that kind from now on;
-    /// out of one to anywhere else, the sender's mail is never sorted. Null when there's nothing new to learn.
+    /// Learns from mail moved by hand, for that sender's mail like this one only (<see cref="Shape"/>), so a sender
+    /// who sends both invoices and other mail isn't sorted as one: into one of the kinds' folders, mail like it is
+    /// that kind from now on; out of one to anywhere else, mail like it is left alone. Null when there's nothing new.
     /// </summary>
     public static MoneySortSettings? Learn(MoneySortSettings settings, MailSummary mail, string fromFolderName, string toFolderName)
     {
-        var from = mail.From?.Address?.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(from))
+        if (Sender(mail) is not { } from)
             return null;
         var into = KindOfFolder(settings, toFolderName);
         var outOf = KindOfFolder(settings, fromFolderName);
         var word = into is { } kind ? Word(kind) : outOf is not null ? None : null;
-        if (word is null || (settings.Senders.TryGetValue(from, out var had) && had == word))
+        var shape = Shape(mail.Subject);
+        if (word is null || LessonFor(settings, from, shape)?.Kind == word)
             return null;
-        var senders = settings.Senders.ToDictionary(StringComparer.Ordinal);
-        senders[from] = word;
-        return settings with { Senders = senders };
+        var lessons = settings.Lessons.Where(l => !(l.Sender == from && l.Shape == shape)).Append(new MoneyLesson(from, shape, word)).ToList();
+        return settings with { Lessons = lessons.Count > LessonsKept ? lessons[^LessonsKept..] : lessons };
     }
+
+    /// <summary>Takes a lesson away, so mail like it is sorted by its words again.</summary>
+    public static MoneySortSettings Forget(MoneySortSettings settings, MoneyLesson lesson) =>
+        settings with { Lessons = settings.Lessons.Where(l => l != lesson).ToList() };
 
     /// <summary>The numbers of Webignite's own quotes, invoices and credit notes, made here or in Xero.</summary>
     public static IReadOnlyCollection<string> OwnNumbers(IEnumerable<Documents.StoredDocument> documents) =>
@@ -156,7 +219,6 @@ public static partial class MoneyMail
                 .Concat(d.CreditNotes.Select(c => c.Number)))
             .OfType<string>().Select(n => n.Trim()).Where(n => n.Length >= 3).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>What a learned sender is shown as in Settings: "Supplier invoices" or "Never sorted".</summary>
-    public static string LearnedAs(string word) =>
-        Enum.TryParse<MoneyKind>(word, ignoreCase: true, out var kind) ? Name(kind) : "Never sorted";
+    /// <summary>What a lesson is shown as in Settings: "Supplier invoices" or "Left in the inbox".</summary>
+    public static string LearnedAs(string word) => KindOfWord(word) is { } kind ? Name(kind) : "Left in the inbox";
 }
