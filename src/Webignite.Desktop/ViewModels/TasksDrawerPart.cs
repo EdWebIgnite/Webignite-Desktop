@@ -284,10 +284,20 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
                 ],
             },
             MenuLine.Sub(task.InProject ? "Move to" : "Move to a project", moves, "No other project"),
+            // A to-do of your own can be given to your partner: it reaches their PC and their My tasks.
+            .. task.Todo is { Done: false } todo && TaskMoving.GiveTo(services) is { } partner
+                ? [new MenuLine($"Give to {partner.Name}", () => Give(todo))]
+                : (IReadOnlyList<MenuLine>)[],
             new(task.InProject ? $"Open in {task.Where}" : "Open My tasks", () => Open(task)),
             MenuLine.Separator,
             new("Remove the task", () => Remove(task)),
         ];
+    }
+
+    private void Give(TaskItem todo)
+    {
+        if (TaskMoving.TodoToPartner(services, todo) is not null)
+            Refresh();
     }
 
     private void TodosChanged()

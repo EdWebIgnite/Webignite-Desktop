@@ -88,6 +88,16 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
             page.ShowMyTasks();
     }
 
+    /// <summary>Who a to-do can be given to, for its right-click menu: your partner, or null when it can't reach them.</summary>
+    internal string? GiveToName() => TaskMoving.GiveTo(services)?.Name;
+
+    /// <summary>Gives a to-do to your partner (<see cref="TaskMoving.TodoToPartner"/>); Ctrl+Z puts it back.</summary>
+    internal void GiveTodo(TaskItem todo)
+    {
+        if (page.Ours(() => TaskMoving.TodoToPartner(services, todo)) is not null)
+            page.ShowMyTasks();
+    }
+
     /// <summary>A word about the last thing done to a to-do in My tasks, shown under its heading.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMyMessage))]
@@ -163,6 +173,11 @@ public sealed partial class TodoRow : ObservableObject
     public IReadOnlyList<Project> Projects => page.MyTodosPart.ProjectsToMoveInto();
 
     public void MoveInto(Project project) => page.MyTodosPart.MoveTodoInto(Todo, project);
+
+    /// <summary>Your partner's name when this to-do can be given to them, else null.</summary>
+    public string? GiveToName => page.MyTodosPart.GiveToName();
+
+    public void GiveToPartner() => page.MyTodosPart.GiveTodo(Todo);
 
     public string Tip => Todo.Notes is { Length: > 0 } notes ? notes : Title;
 

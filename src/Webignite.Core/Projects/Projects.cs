@@ -572,9 +572,12 @@ public static class ProjectRules
         return list.Count == 0 ? "" : $"{list.Count(t => t.Done)} of {list.Count}";
     }
 
-    /// <summary>The projects for the side list: active and on hold first in their order, done ones last.</summary>
+    /// <summary>
+    /// The projects for the side list: active and on hold first in their order, done ones last. Never the Everyday
+    /// one, which holds to-dos given to your partner and is never shown as a project (<see cref="Everyday"/>).
+    /// </summary>
     public static IReadOnlyList<Project> Listed(IEnumerable<Project> projects, bool showDone) =>
-        [.. projects.Where(p => p.Deleted is null && (showDone || p.Status != ProjectStatus.Done))
+        [.. projects.Where(p => p.Deleted is null && !Everyday.Is(p) && (showDone || p.Status != ProjectStatus.Done))
             .OrderBy(p => p.Status == ProjectStatus.Done).ThenBy(p => p.Order)];
 
     /// <summary>

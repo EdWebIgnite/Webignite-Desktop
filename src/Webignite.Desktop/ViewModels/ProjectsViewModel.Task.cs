@@ -34,8 +34,11 @@ public sealed partial class ProjectsViewModel
                 return;
             (task, id) = (parent, parentId);
         }
-        // In My tasks the task opens beside the list; otherwise beside its project.
-        if (!IsMyTasks && open?.Id != task.ProjectId && services.Projects.Get(task.ProjectId) is { } project)
+        // In My tasks the task opens beside the list; otherwise beside its project. A to-do given between partners
+        // (Everyday) is never shown as a project, so it opens in My tasks.
+        if (!IsMyTasks && Everyday.Is(task.ProjectId))
+            ShowMine();
+        else if (!IsMyTasks && open?.Id != task.ProjectId && services.Projects.Get(task.ProjectId) is { } project)
             Show(project);
         Detail = new TaskDetail(task, this, services);
         foreach (var row in Rows.OfType<TaskRow>().Concat(MyRows.OfType<TaskRow>()))

@@ -100,7 +100,7 @@ public sealed partial class StudioViewModel : ViewModelBase, IRefreshable, IDisp
         var hidden = services.Settings.StudioHidden;
         var stars = Demo
             ? StudioDemo.Stars(today)
-            : StudioMap.Build(services.Clients.List(), services.Projects.Projects(), services.Projects.EveryTask(), services.Documents.List(),
+            : StudioMap.Build(services.Clients.List(), [.. Webignite.Core.Projects.Everyday.Hidden(services.Projects.Projects())], services.Projects.EveryTask(), services.Documents.List(),
                 services.Settings.Uptime, services.Store.ListRenewals(), today, hidden);
         var places = services.Settings.StudioPlaces;
         Stars = StudioMap.WithPlaces(StudioMap.Layout(stars), places);
@@ -108,7 +108,7 @@ public sealed partial class StudioViewModel : ViewModelBase, IRefreshable, IDisp
         Wall = StudioWall.Build(stars);
         Lines = Demo
             ? StudioDemo.Lines()
-            : StudioLines.Build(services.Projects.Projects(), services.Projects.EveryHeading(), services.Projects.EveryTask(), services.Clients.List());
+            : StudioLines.Build([.. Webignite.Core.Projects.Everyday.Hidden(services.Projects.Projects())], services.Projects.EveryHeading(), services.Projects.EveryTask(), services.Clients.List());
         NoLines = Lines.Count == 0;
         IsEmpty = stars.Count == 0;
         HiddenCount = Demo ? 0 : hidden.Count(id => services.Clients.Get(id) is not null);

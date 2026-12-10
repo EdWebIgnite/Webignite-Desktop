@@ -113,6 +113,23 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return (saved, []);
     }
 
+    /// <summary>
+    /// The shared project to-dos given to your partner go into (<see cref="Everyday"/>), made the first time, shared
+    /// again if it was ever unshared or removed, so both PCs always have it.
+    /// </summary>
+    public Project Everyday()
+    {
+        var stored = store.GetProject(Core.Projects.Everyday.Id);
+        if (stored is { Deleted: null, Shared: true })
+            return stored;
+        var wanted = (stored ?? Core.Projects.Everyday.Make()) with { Shared = true, Name = Core.Projects.Everyday.Name };
+        var now = Now();
+        // Removed once: brought back as Undo brings a project back, so the other PC hears it's back too.
+        var saved = store.SaveProject(stored?.Deleted is null ? ProjectRules.Stamped(stored, wanted, now) : Back(stored, wanted, now));
+        Changed?.Invoke(saved.Id);
+        return saved;
+    }
+
     /// <summary>Changes a project as it's stored now. Null when it's gone; the problems when the change isn't allowed.</summary>
     public (Project? Saved, IReadOnlyList<string> Problems) Change(string id, Func<Project, Project> change)
     {
@@ -170,7 +187,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
 
     /// <summary>This person's tasks due in a range, for Calendar, Planner and Today.</summary>
     public IReadOnlyList<Webignite.Core.Calendar.AgendaItem> Agenda(DateOnly from, DateOnly to, string meId) =>
-        ProjectRules.Agenda(from, to, Mine(meId), store.ListProjects().ToDictionary(p => p.Id, p => p.Name));
+        ProjectRules.Agenda(from, to, Mine(meId), Core.Projects.Everyday.Hidden(store.ListProjects()).ToDictionary(p => p.Id, p => p.Name));
 
     // Headings
 
