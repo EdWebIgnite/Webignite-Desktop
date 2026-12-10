@@ -2735,16 +2735,24 @@ Save("to-approve");
 }
 // A draft in Xero can be taken off the list by hand (one deleted in Xero, say), after a yes; Undo puts it back.
 {
+    // Overview was opened just before: its rows may not be laid out yet on a slow machine, and its refresh builds To
+    // approve's rows afresh, so a row picked before then is no longer the one on screen. The row is picked each turn
+    // from what is shown.
     var inXero = vm.Approvals.Rows.First(r => r.CanRemove);
-    var countBefore = vm.Approvals.Rows.Count;
-    // Overview was opened just before: its rows may not be laid out yet on a slow machine, so give layout a few turns.
     Avalonia.Controls.Button? takeOff = null;
     for (var turn = 0; turn < 20 && takeOff is null; turn++)
     {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
-        takeOff = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => ConfirmFlyout.GetCommand(b) == inXero.RemoveCommand);
+        var buttons = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().ToList();
+        foreach (var row in vm.Approvals.Rows.Where(r => r.CanRemove))
+            if (buttons.FirstOrDefault(b => ConfirmFlyout.GetCommand(b) == row.RemoveCommand) is { } shown)
+            {
+                (inXero, takeOff) = (row, shown);
+                break;
+            }
     }
+    var countBefore = vm.Approvals.Rows.Count;
     takeOff?.Flyout?.ShowAt(takeOff);
     var asks = takeOff?.Flyout is ConfirmFlyout { YesButton: not null };
     Dispatcher.UIThread.RunJobs();
