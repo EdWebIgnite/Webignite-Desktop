@@ -3904,7 +3904,7 @@ Save("invoice-sum");
     vm.DockBarPart.AddToBarLeftCommand.Execute(vm.DockBarPart.BarAvailable.First(b => b.IsSearch));
     Check("What is beside the dock is moved across, taken off and added",
         vm.DockBarPart.BarLeft.Select(b => b.Widget).SequenceEqual([BarWidget.Today, BarWidget.Chat, BarWidget.Search])
-        && vm.DockBarPart.BarRight.Count == 0 && vm.DockBarPart.BarAvailable.Any(b => b.IsClock));
+        && vm.DockBarPart.BarRight.Select(b => b.Widget).SequenceEqual([BarWidget.Sync]) && vm.DockBarPart.BarAvailable.Any(b => b.IsClock));
     services.Settings.Appearance = services.Settings.Appearance with { DockFloats = true };
     Dispatcher.UIThread.RunJobs();
     Check("The dock can float over the page", vm.DockBarPart.DockFloats);
