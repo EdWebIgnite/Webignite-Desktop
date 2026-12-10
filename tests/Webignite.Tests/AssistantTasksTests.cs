@@ -88,4 +88,23 @@ public sealed class AssistantTasksTests : IDisposable
         Assert.Equal(4, tasks.List(includeDone: true).Count);
         Assert.Equal("For Karoo", Assert.Single(tasks.List(customer: "karoo")).Title);
     }
+
+    [Fact]
+    public void An_assistant_can_give_a_to_do_a_time_and_clear_it()
+    {
+        var added = tasks.Add("Phone Amos", TaskSource.ChatGpt, due: "2026-11-03", dueTime: "14:30");
+        Assert.Equal(new TimeOnly(14, 30), store.ListTasks().Single(t => t.Id == added.Id).DueTime);
+        Assert.Equal("14:30", tasks.List().Single(t => t.Id == added.Id).DueTime);
+        Assert.Throws<ArgumentException>(() => tasks.Add("No day", TaskSource.Claude, dueTime: "09:00"));
+        Assert.Throws<ArgumentException>(() => tasks.Update(added.Id, dueTime: "half past two"));
+
+        tasks.Update(added.Id, dueTime: "9:15");
+        Assert.Equal(new TimeOnly(9, 15), store.ListTasks().Single(t => t.Id == added.Id).DueTime);
+        tasks.Update(added.Id, dueTime: "none");
+        Assert.Null(store.ListTasks().Single(t => t.Id == added.Id).DueTime);
+        // Taking the day away takes its time with it.
+        tasks.Update(added.Id, dueTime: "10:00");
+        tasks.Update(added.Id, due: "none");
+        Assert.Null(store.ListTasks().Single(t => t.Id == added.Id).DueTime);
+    }
 }

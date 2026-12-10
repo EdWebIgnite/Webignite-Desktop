@@ -1041,9 +1041,11 @@ public partial class ProjectsView : FullBleedView
         move.IsEnabled = move.Items.Count > 0;
         var about = new MenuItem { Header = "Open what it's about", IsEnabled = row.HasAbout };
         about.Click += (_, _) => row.OpenAboutCommand.Execute(null);
+        var details = new MenuItem { Header = "Details, time and reminder" };
+        details.Click += (_, _) => row.EditCommand.Execute(null);
         var delete = new MenuItem { Header = "Remove the task" };
         delete.Click += (_, _) => row.DeleteCommand.Execute(null);
-        new ContextMenu { ItemsSource = new object[] { due, move, about, new Separator(), delete } }.Open(sender as Control);
+        new ContextMenu { ItemsSource = new object[] { details, due, move, about, new Separator(), delete } }.Open(sender as Control);
         e.Handled = true;
     }
 

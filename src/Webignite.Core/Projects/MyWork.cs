@@ -60,6 +60,8 @@ public static class MyWork
         Title = todo.Title,
         Notes = todo.Notes ?? "",
         Due = todo.Due,
+        DueTime = todo.Due is null ? null : todo.DueTime,
+        RemindBefore = todo.RemindBefore,
         AssignedTo = meId,
         ClientId = clientId,
         DocumentId = todo.DocumentId,

@@ -13,7 +13,7 @@ namespace Webignite.Connector;
 public sealed class TaskTools(AssistantTasks tasks)
 {
     [McpServerTool(Name = "list_todos", Title = "List to-dos", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's to-do list in Ignis, soonest due first: title, notes, due date (yyyy-MM-dd), client, whether it's "
+    [Description("Eddie's to-do list in Ignis, soonest due first: title, notes, due date (yyyy-MM-dd) and time (HH:mm), client, whether it's "
         + "overdue, and who added it (Eddie, Ignis, Claude or ChatGPT).")]
     public string ListTodos(
         [Description("true to include finished ones. Default false.")] bool include_done = false,
@@ -29,11 +29,12 @@ public sealed class TaskTools(AssistantTasks tasks)
         [Description("When it's due, as yyyy-MM-dd. Leave out if there's no date.")] string? due = null,
         [Description("The client it's for, e.g. Karoo Coffee Roasters.")] string? customer = null,
         [Description("Any detail Eddie needs.")] string? notes = null,
+        [Description("A time it's due by, as HH:mm (24-hour), with due. Ignis reminds Eddie before it. Leave out for any time that day.")] string? due_time = null,
         McpServer? server = null)
     {
         try
         {
-            return Json(tasks.Add(title, Source(server), due, customer, notes));
+            return Json(tasks.Add(title, Source(server), due, customer, notes, due_time));
         }
         catch (ArgumentException e)
         {
@@ -49,11 +50,12 @@ public sealed class TaskTools(AssistantTasks tasks)
         [Description("A new title.")] string? title = null,
         [Description("The due date as yyyy-MM-dd, or none to clear it.")] string? due = null,
         [Description("New notes, in place of the old ones.")] string? notes = null,
-        [Description("true to tick it off, false to open it again.")] bool? done = null)
+        [Description("true to tick it off, false to open it again.")] bool? done = null,
+        [Description("A time it's due by, as HH:mm (24-hour), or none to clear it. Ignis reminds Eddie before it.")] string? due_time = null)
     {
         try
         {
-            return Json(tasks.Update(todo, title, due, notes, done));
+            return Json(tasks.Update(todo, title, due, notes, done, due_time));
         }
         catch (ArgumentException e)
         {

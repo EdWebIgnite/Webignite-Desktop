@@ -441,6 +441,12 @@ public sealed class AppServices : IDisposable
     public void Notify(string title, string text, Action? onClick)
     {
         ShowNote?.Invoke(title, text, onClick);
+        NotifyWindows(title, text, onClick);
+    }
+
+    /// <summary>A Windows notification only, when Ignis is behind other windows and they're switched on: for what shows in Ignis its own way.</summary>
+    public void NotifyWindows(string title, string text, Action? onClick)
+    {
         if (ShowWindowsNote is { } windows && IsInFront?.Invoke() != true && Settings.Reminders.Windows)
             windows(title, text, onClick);
     }

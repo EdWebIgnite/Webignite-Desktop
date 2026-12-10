@@ -31,6 +31,7 @@ public sealed partial class NewTaskPart : ViewModelBase
         Title = start.Title;
         Notes = start.Notes ?? "";
         Due = start.Due?.ToDateTime(TimeOnly.MinValue);
+        Time = new TaskTimePart(services, null, null);
     }
 
     /// <summary>"From a mail from Thandi Mokoena", under the heading.</summary>
@@ -44,7 +45,15 @@ public sealed partial class NewTaskPart : ViewModelBase
 
     [ObservableProperty] public partial string Notes { get; set; } = "";
 
-    [ObservableProperty] public partial DateTime? Due { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDue))]
+    public partial DateTime? Due { get; set; }
+
+    /// <summary>A day is set, so a time and reminder can be.</summary>
+    public bool HasDue => Due is not null;
+
+    /// <summary>The time it's due by and the reminder before it.</summary>
+    public TaskTimePart Time { get; }
 
     /// <summary>My tasks, then the client's projects, then the other running projects.</summary>
     public IReadOnlyList<TaskPlace> Places { get; }
@@ -87,13 +96,20 @@ public sealed partial class NewTaskPart : ViewModelBase
             Problem = problem;
             return;
         }
+        if (Time.HasProblem)
+        {
+            Problem = Time.Problem;
+            return;
+        }
         var today = DateOnly.FromDateTime(DateTime.Today);
         var due = Due is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null;
+        var time = due is null ? null : Time.Time;
         var place = Place;
-        var said = NewTasks.Said(Title, due, place, today);
+        var said = NewTasks.Said(Title, due, place, today, time);
         if (place.ProjectId is not { } projectId)
         {
-            var todo = services.Store.SaveTask(NewTasks.ToTodo(start, Title, due, Notes, DateTimeOffset.UtcNow, TaskItem.NewId()));
+            var todo = services.Store.SaveTask(NewTasks.ToTodo(start, Title, due, Notes, DateTimeOffset.UtcNow, TaskItem.NewId())
+                with { DueTime = time, RemindBefore = Time.RemindBefore });
             TodosChanged();
             services.OfferOpen(said, () => services.Go.MyTasks(), () =>
             {
@@ -106,7 +122,8 @@ public sealed partial class NewTaskPart : ViewModelBase
         else
         {
             var (task, problems) = services.Projects.AddTask(
-                NewTasks.ToProjectTask(start, Title, due, Notes, projectId, services.Me().Id, ProjectRules.NewId()), first: true);
+                NewTasks.ToProjectTask(start, Title, due, Notes, projectId, services.Me().Id, ProjectRules.NewId())
+                    with { DueTime = time, RemindBefore = Time.RemindBefore }, first: true);
             if (task is null)
             {
                 Problem = string.Join(" ", problems);

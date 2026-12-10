@@ -25,6 +25,8 @@ public static class TaskUndo
             return after.Due is { } due
                 ? $"{title} is due {Wording.Day(due, today)}" + (after.DueTime is { } time ? " at " + time.ToString("HH:mm", CultureInfo.InvariantCulture) : "")
                 : $"{title} has no due date";
+        if (changed is ["RemindBefore"])
+            return after.RemindBefore == Calendar.Reminders.None ? $"No reminder for {title}" : $"Changed the reminder for {title}";
         if (changed is ["AssignedTo"])
             return after.AssignedTo is null ? $"{title} is given to nobody" : $"{title} is given to {personName?.Invoke(after.AssignedTo) ?? "someone"}";
         if (changed is ["For"])
@@ -60,6 +62,7 @@ public static class TaskUndo
         new("BackOn", (a, b) => a.BackOn == b.BackOn, (t, from) => t with { BackOn = from.BackOn }),
         new("Due", (a, b) => a.Due == b.Due, (t, from) => t with { Due = from.Due }),
         new("DueTime", (a, b) => a.DueTime == b.DueTime, (t, from) => t with { DueTime = from.DueTime }),
+        new("RemindBefore", (a, b) => a.RemindBefore == b.RemindBefore, (t, from) => t with { RemindBefore = from.RemindBefore }),
         new("Start", (a, b) => a.Start == b.Start, (t, from) => t with { Start = from.Start }),
         new("AssignedTo", (a, b) => a.AssignedTo == b.AssignedTo, (t, from) => t with { AssignedTo = from.AssignedTo }),
         new("For", (a, b) => a.For == b.For, (t, from) => t with { For = from.For }),

@@ -157,7 +157,7 @@ public static class RecordMerge
     private static readonly Dictionary<string, string[]> TaskMap = new(StringComparer.Ordinal)
     {
         ["project"] = ["ProjectId"], ["heading"] = ["HeadingId"], ["parent"] = ["ParentId"], ["title"] = ["Title"], ["notes"] = ["Notes"],
-        ["noteshtml"] = ["NotesHtml"], ["assigned"] = ["AssignedTo"], ["start"] = ["Start"], ["due"] = ["Due", "DueTime"], ["done"] = ["Done"],
+        ["noteshtml"] = ["NotesHtml"], ["assigned"] = ["AssignedTo"], ["start"] = ["Start"], ["due"] = ["Due", "DueTime", "RemindBefore"], ["done"] = ["Done"],
         ["order"] = ["Order"], ["client"] = ["ClientId"], ["document"] = ["DocumentId"], ["mail"] = ["Mail"], ["priority"] = ["Priority"],
         ["tags"] = ["Tags"], ["repeat"] = ["Repeat", "RepeatEvery", "RepeatOn"], ["attachments"] = ["Attachments"], ["cover"] = ["CoverId"], ["milestone"] = ["Milestone"],
         ["blockedby"] = ["BlockedBy"], ["values"] = ["Values"], ["repeatof"] = ["RepeatOf"], ["repeatfrom"] = ["RepeatFrom"], ["backon"] = ["BackOn"],

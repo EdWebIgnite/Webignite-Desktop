@@ -144,8 +144,9 @@ public static class NewTasks
     };
 
     /// <summary>The note once it's saved: "Added Call Thandi to Bosveld website, due Friday".</summary>
-    public static string Said(string title, DateOnly? due, TaskPlace place, DateOnly today) =>
-        $"Added {title.Trim()} to {place.Name}" + (due is { } d ? $", due {Wording.Day(d, today)}" : "");
+    public static string Said(string title, DateOnly? due, TaskPlace place, DateOnly today, TimeOnly? time = null) =>
+        $"Added {title.Trim()} to {place.Name}" + (due is { } d ? $", due {Wording.Day(d, today)}" : "")
+        + (due is not null && time is { } t ? " at " + t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "");
 
     /// <summary>The note once a task has moved: "Moved Call Thandi to My tasks".</summary>
     public static string Moved(string title, string placeName) => $"Moved {title.Trim()} to {placeName}";
@@ -169,13 +170,15 @@ public static class NewTasks
         return null;
     }
 
-    /// <summary>A project task as a to-do in My tasks: its words, day, notes, who it's for and the client by name.</summary>
+    /// <summary>A project task as a to-do in My tasks: its words, day and time with its reminder, notes, who it's for and the client by name.</summary>
     public static TaskItem ToTodo(ProjectTask task, string? customer, DateTimeOffset now, string id) => new()
     {
         Id = id,
         Title = task.Title,
         Notes = Blank(MailLine(task.Notes, task.Mail)),
         Due = task.Due,
+        DueTime = task.Due is null ? null : task.DueTime,
+        RemindBefore = task.RemindBefore,
         Done = task.Done,
         Customer = customer,
         DocumentId = task.DocumentId,

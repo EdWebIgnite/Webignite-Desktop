@@ -31,44 +31,35 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     /// <summary>The whole conversation this mail is in, oldest first. Just this mail when there is no conversation.</summary>
     public IReadOnlyList<MailSummary> Thread { get; init; } = [summary];
 
-    /// <summary>The conversation stacked above the open mail, one line per mail, the open one marked.</summary>
-    public IReadOnlyList<ThreadLineViewModel> ThreadLines => Thread.Count < 2 ? [] :
-        Thread.Select(m => new ThreadLineViewModel(m, MailViewModel.Key(m) == MailViewModel.Key(Summary),
-            () => owner.ShowInThread(m, account, Thread))).ToList();
     public bool HasThread => Thread.Count > 1;
-    public string ThreadTitle => $"{Thread.Count} mails in this conversation";
 
-    /// <summary>The conversation's lines show; folded, only its heading does. Kept for the next mail too.</summary>
-    public bool ThreadOpen => !services.Settings.MailView.ThreadFolded;
+    // Where this mail sits in its conversation, oldest first.
+    private int ThreadIndex => Thread.ToList().FindIndex(m => MailViewModel.Key(m) == MailViewModel.Key(Summary));
 
-    public string ThreadToggleTip => ThreadOpen ? "Fold the conversation up" : "Show the whole conversation";
+    /// <summary>"2 of 3", between the arrows on the Cc line.</summary>
+    public string ThreadPosition => $"{Math.Max(0, ThreadIndex) + 1} of {Thread.Count}";
 
+    public string ThreadTip => $"{Thread.Count} mails in this conversation. The arrows open the one before or after.";
+
+    public bool CanGoOlder => ThreadIndex > 0;
+    public bool CanGoNewer => ThreadIndex >= 0 && ThreadIndex < Thread.Count - 1;
+
+    /// <summary>Opens the mail before this one in the conversation.</summary>
     [RelayCommand]
-    private void ToggleThread()
-    {
-        services.Settings.MailView = services.Settings.MailView with { ThreadFolded = ThreadOpen };
-        OnPropertyChanged(nameof(ThreadOpen));
-        OnPropertyChanged(nameof(ThreadToggleTip));
-    }
+    private Task Older() => CanGoOlder ? owner.ShowInThread(Thread[ThreadIndex - 1], account, Thread) : Task.CompletedTask;
+
+    /// <summary>Opens the mail after this one in the conversation.</summary>
+    [RelayCommand]
+    private Task Newer() => CanGoNewer ? owner.ShowInThread(Thread[ThreadIndex + 1], account, Thread) : Task.CompletedTask;
 
     public ObservableCollection<AttachmentViewModel> Attachments { get; } = [];
     public bool HasAttachments => Attachments.Count > 0;
 
-    /// <summary>"3 attachments".</summary>
-    public string AttachmentsTitle => Attachments.Count == 1 ? "1 attachment" : $"{Attachments.Count} attachments";
+    /// <summary>The button beside Reply: "1 file", "3 files". A click drops the files down.</summary>
+    public string FilesText => Attachments.Count == 1 ? "1 file" : $"{Attachments.Count} files";
 
-    /// <summary>What the folded line names after the count: the one file and its size, or the files' names.</summary>
-    public string AttachmentNames => Attachments.Count == 1 ? $"{Attachments[0].Name}  {Attachments[0].Size}" : string.Join(", ", Attachments.Select(a => a.Name));
-
-    /// <summary>The attachments' chips show; folded, only one thin line does, so more of the mail is in view. Kept for the next mail too.</summary>
-    public bool AttachmentsOpen => !services.Settings.MailView.AttachmentsFolded;
-
-    [RelayCommand]
-    private void ToggleAttachments()
-    {
-        services.Settings.MailView = services.Settings.MailView with { AttachmentsFolded = AttachmentsOpen };
-        OnPropertyChanged(nameof(AttachmentsOpen));
-    }
+    /// <summary>"Mobilodge - Professional Photo.png, 3,0 MB", the button's tip.</summary>
+    public string FilesTip => string.Join(", ", Attachments.Select(a => $"{a.Name} {a.Size}"));
 
     /// <summary>To and Cc under the sender; hidden, the sender's line stays short.</summary>
     public bool ShowRecipients => services.Settings.MailView.ShowRecipients;
@@ -184,8 +175,8 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
         foreach (var attachment in body.Attachments)
             Attachments.Add(new AttachmentViewModel(attachment, this));
         OnPropertyChanged(nameof(HasAttachments));
-        OnPropertyChanged(nameof(AttachmentsTitle));
-        OnPropertyChanged(nameof(AttachmentNames));
+        OnPropertyChanged(nameof(FilesText));
+        OnPropertyChanged(nameof(FilesTip));
     }
 
     /// <summary>Pictures from the internet stay off until asked for, so senders can't tell when you read their mail.</summary>
@@ -500,19 +491,6 @@ public static class MailStyle
 {
     public static string Wrap(string html) =>
         "<div style=\"font-family: 'Segoe UI', Inter, Arial, sans-serif; font-size: 10.5pt; color: #1F2A26;\">" + html + "</div>";
-}
-
-/// <summary>One mail in the conversation stack above the reader: who, when and the first words. Click to open it.</summary>
-public sealed partial class ThreadLineViewModel(MailSummary mail, bool isOpen, Func<Task> open)
-{
-    public string Who => mail.From?.Display ?? "Unknown sender";
-    public string When => mail.Date.ToLocalTime().ToString("d MMM, HH:mm");
-    public string Preview => mail.Preview;
-    public bool IsOpen => isOpen;
-    public bool IsUnread => !mail.Seen;
-
-    [RelayCommand]
-    private Task Open() => isOpen ? Task.CompletedTask : open();
 }
 
 /// <summary>A small chip beside the sender in the reader: their client, or them in Contacts. Click to open it.</summary>

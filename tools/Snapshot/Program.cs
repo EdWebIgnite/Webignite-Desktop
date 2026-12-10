@@ -1744,20 +1744,16 @@ SaveLooks("mail");
     // A long line in the conversation must not widen the page past the window and push the list off screen.
     var mailView = window.GetVisualDescendants().OfType<MailView>().First();
     Check("A conversation's long lines keep the mail page inside the window", vm.Mail.Reader?.HasThread == true && mailView.Bounds.Width <= window.Bounds.Width);
-    vm.Mail.Reader!.ToggleThreadCommand.Execute(null);
-    Check("The conversation folds up, and stays folded for the next mail", !vm.Mail.Reader.ThreadOpen && services.Settings.MailView.ThreadFolded);
-    Save("mail-thread-folded");
-    vm.Mail.Reader.ToggleThreadCommand.Execute(null);
+    var reader = vm.Mail.Reader!;
+    Check("A conversation shows as arrows and where this mail sits, on the details line, with nothing under the mail",
+        reader.HasThread && reader.ThreadPosition.EndsWith($"of {reader.Thread.Count}", StringComparison.Ordinal) && (reader.CanGoOlder || reader.CanGoNewer));
     var menu = vm.Mail.MessageMenu().Select(i => i.Header).ToList();
     Check("A mail's right-click menu has the new choices", menu.Contains("Open in a new window") && menu.Contains("Make a task…")
         && menu.Contains("Save as a file…") && menu.Any(h => h.StartsWith("Write to", StringComparison.Ordinal)) && menu.Contains("Select all"));
-    vm.Mail.Reader.ToggleAttachmentsCommand.Execute(null);
-    Check("The attachments fold up to one line naming the files, and stay folded", !vm.Mail.Reader.AttachmentsOpen && services.Settings.MailView.AttachmentsFolded
-        && vm.Mail.Reader.AttachmentNames.Length > 0);
-    vm.Mail.Reader.ToggleRecipientsCommand.Execute(null);
+    Check("The files are a button beside Reply saying how many", !reader.HasAttachments || reader.FilesText.EndsWith(reader.Attachments.Count == 1 ? "file" : "files", StringComparison.Ordinal));
+    reader.ToggleRecipientsCommand.Execute(null);
     Save("mail-folded-details");
-    vm.Mail.Reader.ToggleAttachmentsCommand.Execute(null);
-    vm.Mail.Reader.ToggleRecipientsCommand.Execute(null);
+    reader.ToggleRecipientsCommand.Execute(null);
 }
 // The same mail in a dark look: it stays on white paper so it can be read.
 services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
@@ -6352,9 +6348,11 @@ SaveLooks("planner-home");
     if (drawer.OnDay.Concat(drawer.Late).FirstOrDefault() is { } drawerRow)
     {
         drawerRow.EditCommand.Execute(null);
+        drawer.Editing!.Time.Text = "14:30";
+        drawer.Editing.Time.Remind = drawer.Editing.Time.RemindChoices.First(c => c.Minutes == 15);
         Dispatcher.UIThread.RunJobs();
         Save("tasks-drawer-edit");
-        Check("Edit details opens the task's details inside the drawer", drawer.Editing is not null);
+        Check("Edit details opens the task's details inside the drawer, with its time and reminder", drawer.Editing is not null && drawer.Editing.Time.HasTime);
         drawer.BackCommand.Execute(null);
     }
     drawer.NextDayCommand.Execute(null);
@@ -6362,6 +6360,22 @@ SaveLooks("planner-home");
     drawer.CloseCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
     Check("Close lets the drawer go and brings the button back", vm.TasksDrawer is null && vm.ShowTasksButton);
+
+    // A reminder: a card at the top right that stays until it's ticked off, snoozed, opened or put away.
+    var remindAt = DateTime.Today.AddHours(13).AddMinutes(45);
+    services.Store.SaveTask(new Webignite.Core.Tasks.TaskItem
+    {
+        Id = "snapshot-reminder", Title = "Phone Thabo about the sitemap", Due = DateOnly.FromDateTime(DateTime.Today), DueTime = new TimeOnly(14, 0),
+        Created = DateTimeOffset.UtcNow,
+    });
+    vm.RemindersChanged();
+    vm.Remind(remindAt.AddMinutes(5));
+    Dispatcher.UIThread.RunJobs();
+    Save("reminder-card");
+    Check("A to-do due at a time shows a reminder card with Done and Snooze", vm.ReminderCards.Any(c => c.Title == "Phone Thabo about the sitemap" && c.CanTickOff));
+    foreach (var card in vm.ReminderCards.ToList())
+        card.PutAwayCommand.Execute(null);
+    services.Store.DeleteTask("snapshot-reminder");
 
     var notesSettings = (SettingsViewModel)vm[Page.Settings].Main.Page;
     notesSettings.Open("notes");

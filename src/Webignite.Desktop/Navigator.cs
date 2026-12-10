@@ -74,6 +74,7 @@ public sealed class Navigator
     internal Action<string>? OpenProjectAction { get; set; }
     internal Action<string>? OpenProjectMessagesAction { get; set; }
     internal Action? MyTasksAction { get; set; }
+    internal Action<string>? EditToDoAction { get; set; }
     internal Action? NewProjectAction { get; set; }
     internal Action<string, string>? ClientNotesAction { get; set; }
     internal Action<string, string>? ProjectNotesAction { get; set; }
@@ -310,6 +311,9 @@ public sealed class Navigator
 
     /// <summary>Shows My tasks on the Projects page.</summary>
     public void MyTasks() => MyTasksAction?.Invoke();
+
+    /// <summary>Opens a to-do's details, time and reminder in the tasks drawer.</summary>
+    public void EditToDo(string id) => EditToDoAction?.Invoke(id);
 
     /// <summary>Makes a new project and opens it, ready to be named.</summary>
     public void NewProject() => NewProjectAction?.Invoke();

@@ -104,4 +104,69 @@ public sealed class ReminderTests
         Assert.Equal("1 hour before", Reminders.LeadLabel(60));
         Assert.Equal("15 minutes before", Reminders.LeadLabel(15));
     }
+
+    [Fact]
+    public void A_task_can_pick_its_own_reminder_or_none()
+    {
+        var day = DateOnly.FromDateTime(Now);
+        var upcoming = Reminders.Upcoming(
+            [Job("own", new TimeOnly(14, 20)) with { RemindBefore = 30 }, Job("none", new TimeOnly(13, 55)) with { RemindBefore = Reminders.None },
+             Job("usual", new TimeOnly(13, 55))],
+            Names, [], Now, 10, TimeSpan.FromMinutes(5));
+        Assert.Equal(["usual", "own"], upcoming.Select(r => r.TargetId));
+        Assert.Equal(new DateTime(2026, 11, 16, 13, 50, 0), upcoming[1].From);
+        // A day before: the reminder comes the day before, though the task is due tomorrow.
+        var tomorrow = Reminders.Upcoming([Job("day", new TimeOnly(13, 50), day.AddDays(1)) with { RemindBefore = 1440 }], Names, [], Now, 10, TimeSpan.FromMinutes(10));
+        Assert.Equal("Due tomorrow at 13:50 · Bosveld Builders new website", Reminders.Text(tomorrow.Single(), Now.AddMinutes(5), CultureInfo.InvariantCulture));
+        // Changing a task's own reminder says it again.
+        Assert.NotEqual(upcoming[1].Key, Reminders.Upcoming([Job("own", new TimeOnly(14, 20)) with { RemindBefore = 15 }], Names, [], Now, 10, TimeSpan.FromMinutes(60)).Single().Key);
+    }
+
+    [Fact]
+    public void A_to_do_with_a_time_is_reminded_too()
+    {
+        var todo = new Webignite.Core.Tasks.TaskItem { Id = "d1", Title = "Phone Amos", Due = DateOnly.FromDateTime(Now), DueTime = new TimeOnly(13, 55) };
+        var upcoming = Reminders.Upcoming([], Names, [], Now, 10, TimeSpan.FromMinutes(5), [todo, todo with { Id = "d2", DueTime = null }, todo with { Id = "d3", Done = true }]);
+        var reminder = Assert.Single(upcoming);
+        Assert.Equal((ReminderKind.ToDo, "d1", "My tasks", true), (reminder.Kind, reminder.TargetId, reminder.Detail, reminder.IsTask));
+    }
+
+    [Fact]
+    public void A_snoozed_reminder_is_said_again_once_unless_the_task_is_done()
+    {
+        var settings = new ReminderSettings();
+        var first = Upcoming([Job("t1", new TimeOnly(13, 55))], []).Single();
+        settings = settings with { Shown = Reminders.Remembered(settings.Shown, [first], Now) };
+        settings = Reminders.Snooze(settings, first, Now.AddMinutes(5));
+
+        IReadOnlyList<Reminder> At(DateTime when, IEnumerable<ProjectTask> tasks) =>
+            Reminders.Due(Reminders.Upcoming(tasks, Names, [], when, 10, TimeSpan.FromMinutes(30), snoozed: settings.Snoozed), when, settings.Shown);
+        Assert.Empty(At(Now.AddMinutes(4), [Job("t1", new TimeOnly(13, 55))]));
+        var again = Assert.Single(At(Now.AddMinutes(5), [Job("t1", new TimeOnly(13, 55))]));
+        Assert.Equal(("t1", new DateTime(2026, 11, 16, 13, 55, 0)), (again.TargetId, again.At));
+        Assert.Empty(At(Now.AddMinutes(5), [Job("t1", new TimeOnly(13, 55), done: true)]));
+
+        settings = settings with { Shown = Reminders.Remembered(settings.Shown, [again], Now.AddMinutes(5)) };
+        Assert.Empty(At(Now.AddMinutes(6), [Job("t1", new TimeOnly(13, 55))]));
+        Assert.Empty(Reminders.StillSnoozed(settings.Snoozed, settings.Shown, Now.AddMinutes(6)));
+        // Snoozed again: the second replaces the first, and an hour's snooze past the time still shows.
+        settings = Reminders.Snooze(Reminders.Snooze(settings, again, Now.AddMinutes(15)), again, Now.AddMinutes(75));
+        Assert.Single(settings.Snoozed);
+        Assert.Single(At(Now.AddMinutes(75), [Job("t1", new TimeOnly(13, 55))]));
+    }
+
+    [Fact]
+    public void Only_my_tasks_or_ones_I_made_for_nobody_remind_me()
+    {
+        var mine = Job("mine", new TimeOnly(14, 0)) with { AssignedTo = "eddie" };
+        var jacos = Job("jacos", new TimeOnly(14, 0)) with { AssignedTo = "jaco" };
+        var madeByMe = Job("made", new TimeOnly(14, 0)) with { Created = new Stamp("eddie", DateTimeOffset.UtcNow) };
+        var madeByJaco = Job("jacomade", new TimeOnly(14, 0)) with { Created = new Stamp("jaco", DateTimeOffset.UtcNow) };
+        var unknown = Job("old", new TimeOnly(14, 0));
+        Assert.Equal(["mine", "made", "old"], Reminders.ForMe([mine, jacos, madeByMe, madeByJaco, unknown], "eddie").Select(t => t.Id));
+        Assert.Equal("Usual (10 minutes before)", Reminders.TaskLeadLabel(null, 10));
+        Assert.Equal("No reminder", Reminders.TaskLeadLabel(Reminders.None, 10));
+        Assert.Equal("1 day before", Reminders.TaskLeadLabel(1440, 10));
+        Assert.Equal("In 1 hour", Reminders.SnoozeLabel(60));
+    }
 }
