@@ -253,6 +253,67 @@ public sealed class PhoneMailTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task With_two_mailboxes_the_phone_opens_on_every_inbox_together_and_opens_mail_in_its_own_mailbox()
+    {
+        var store = shell.Services.Store;
+        var accounts = store.SaveMailAccount(account with { Id = Guid.NewGuid().ToString("N"), Address = "accounts@webignite.example" });
+        store.SaveMailFolder(new MailFolder { AccountId = accounts.Id, Path = "INBOX", Name = "Inbox", Role = FolderRole.Inbox });
+        store.SaveMailSummaries([Summary("INBOX", 3, "Bank", "bank@bank.example", "Statement") with { AccountId = accounts.Id, Date = Now }]);
+
+        shell.Home();
+        var all = Assert.IsType<MailListViewModel>(shell.Current);
+        Assert.True(all.IsAllInboxes);
+        Assert.Equal("All inboxes", all.Title);
+        // Its first look at the servers, started on opening, fails here as nothing listens; wait for it to finish.
+        while (all.IsBusy)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.Equal(["Statement", "Contact form broken", "Re: Invoice INV-0107"], all.Mail.Select(m => m.Subject));
+        Assert.Equal("accounts@webignite.example", all.Mail[0].FolderName);
+        Assert.Equal("eddie@webignite.example", all.Mail[1].FolderName);
+
+        await all.OpenCommand.ExecuteAsync(all.Mail[0]);
+        Assert.Equal(accounts.Id, Assert.IsType<ReaderViewModel>(shell.Current).Account.Id);
+
+        var mailboxes = new MailboxesViewModel(shell);
+        await mailboxes.ShownAsync();
+        Assert.True(mailboxes.HasAllInboxes);
+    }
+
+    [Fact]
+    public async Task A_swiped_mail_leaves_the_list_and_comes_back_when_the_server_cant_be_reached()
+    {
+        shell.ShowFolder(account, "INBOX");
+        var list = Assert.IsType<MailListViewModel>(shell.Current);
+        // Its first look at the server, started on opening, fails here as nothing listens; wait for it to finish.
+        while (list.IsBusy)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        var row = list.Mail.First(m => m.Summary.Uid == 7);
+
+        await list.ArchiveRowCommand.ExecuteAsync(row);
+        Assert.Contains(list.Mail, m => m.Summary.Uid == 7);
+        Assert.True(list.MessageIsProblem);
+
+        await list.TrashRowCommand.ExecuteAsync(list.Mail.First(m => m.Summary.Uid == 7));
+        Assert.Contains(list.Mail, m => m.Summary.Uid == 7);
+    }
+
+    [Fact]
+    public async Task Swiping_mail_already_in_trash_says_to_open_it_to_delete_it_for_good()
+    {
+        var store = shell.Services.Store;
+        store.SaveMailFolder(new MailFolder { AccountId = account.Id, Path = "Trash", Name = "Trash", Role = FolderRole.Trash });
+        store.SaveMailSummaries([Summary("Trash", 2, "Spam", "spam@spam.example", "Win")]);
+        shell.ShowFolder(account, "Trash");
+        var list = Assert.IsType<MailListViewModel>(shell.Current);
+        // Its first look at the server, started on opening, fails here as nothing listens; wait for it to finish.
+        while (list.IsBusy)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        await list.TrashRowCommand.ExecuteAsync(list.Mail.Single());
+        Assert.Single(list.Mail);
+        Assert.Equal("It's in Trash already. Open it to delete it for good.", shell.Note?.Text);
+    }
+
+    [Fact]
     public async Task Move_offers_the_other_folders_but_not_Drafts()
     {
         var reader = await Read(7);

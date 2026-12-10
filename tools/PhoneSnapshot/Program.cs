@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Webignite.Core.Mail;
 using Webignite.Data;
 using Webignite.Phone;
@@ -78,6 +79,22 @@ list.MessageIsProblem = true;
 Save("inbox-offline");
 list.Message = "";
 list.MessageIsProblem = false;
+Settle();
+
+// A mail swiped part of the way right shows Archive underneath; let go short, it springs back.
+var swipeRow = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.SwipeRow>().First();
+var grab = swipeRow.TranslatePoint(new Point(60, swipeRow.Bounds.Height / 2), window) ?? default;
+window.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+for (var step = 1; step <= 6; step++)
+    window.MouseMove(new Point(grab.X + step * 20, grab.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+Settle();
+Check("A mail swiped right shows Archive underneath and moves with the finger",
+    swipeRow.IsSwipingRight && swipeRow.Children[1].RenderTransform?.Value.M31 > 50);
+Save("swipe-archive");
+window.MouseMove(new Point(grab.X + 10, grab.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+window.MouseUp(new Point(grab.X + 10, grab.Y), Avalonia.Input.MouseButton.Left);
+Settle();
+Check("Let go short of a third of the way, it springs back and the mail stays", !swipeRow.IsSwipingRight && list.Mail.Count == 6 && shell.Current == list);
 
 shell.OpenMailboxesCommand.Execute(null);
 Settle();
@@ -92,7 +109,25 @@ Check("Settings lists each mailbox with its notifications on, and which Ignis th
     settings.Mailboxes.Count == 2 && settings.Mailboxes.All(m => m.Tells) && settings.Version == "Ignis 0.1.42");
 Save("settings");
 shell.Back();
-shell.Back();
+
+var mailboxesPage = (MailboxesViewModel)shell.Current!;
+Check("With two mailboxes, Mailboxes starts with All inboxes", mailboxesPage.HasAllInboxes);
+mailboxesPage.OpenAllInboxesCommand.Execute(null);
+var all = (MailListViewModel)shell.Current!;
+while (all.IsBusy)
+    Settle();
+all.Message = "";
+all.MessageIsProblem = false;
+Settle();
+Check("All inboxes lists both mailboxes' mail together, each saying which mailbox",
+    all.IsAllInboxes && all.Mail.Select(m => m.FolderName).Distinct().Count() == 2);
+Save("all-inboxes");
+shell.ShowFolder(seeded, "INBOX");
+list = (MailListViewModel)shell.Current!;
+while (list.IsBusy)
+    Settle();
+list.Message = "";
+list.MessageIsProblem = false;
 
 list.OpenCommand.Execute(list.Mail.First(m => m.Summary.Uid == 45));
 var reader = (ReaderViewModel)shell.Current!;
@@ -240,6 +275,12 @@ MailAccount Seed()
         Mail(43, TimeSpan.FromDays(1.2), "xneelo", "noreply@xneelo.co.za", "Your domain renews in 30 days", "webignite.co.za renews on 9 January 2027.", true),
         Mail(42, TimeSpan.FromDays(3), "Bramley Builders", "pieter@bramleybuilders.co.za", "Photos for the new site", "Hi Eddie, here are the photos from the Sandton job.", true, attached: true),
         Mail(41, TimeSpan.FromDays(40), "Fairfield Physio", "admin@fairfieldphysio.co.za", "Monthly SEO report", "Thanks for the report, all looks good.", true),
+    ]);
+    store.SaveMailSummaries([
+        Mail(7, TimeSpan.FromHours(4), "Standard Bank", "statements@standardbank.co.za", "Your November statement", "Your statement for the business account is ready.", false) with
+        {
+            AccountId = accounts.Id, To = [new MailPerson("Webignite Accounts", "accounts@webignite.co.za")],
+        },
     ]);
     var mime = "From: Leah Green <leah@greenway.co.za>\r\nTo: Eddie <eddie@webignite.co.za>\r\nSubject: Contact form broken\r\n" +
         "Date: " + (now - TimeSpan.FromHours(2)).ToString("r", System.Globalization.CultureInfo.InvariantCulture) + "\r\nMessage-ID: <form@greenway.co.za>\r\n" +

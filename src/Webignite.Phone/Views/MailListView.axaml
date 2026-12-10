@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:c="using:Webignite.Phone.Controls"
              x:Class="Webignite.Phone.Views.MailListView"
              x:DataType="vm:MailListViewModel">
   <Panel>
@@ -10,7 +11,7 @@
             Padding="12,8">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Path Classes="icon" Data="{StaticResource Icon.Search}" Stroke="{DynamicResource Muted}" Margin="4,0,8,0" />
-        <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search this mailbox" BorderThickness="0" Background="Transparent" />
+        <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="{Binding SearchHint}" BorderThickness="0" Background="Transparent" />
         <Button Grid.Column="2" Classes="tool" Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearching}" ToolTip.Tip="Clear">
           <Path Classes="icon" Data="{StaticResource Icon.Close}" Stroke="{DynamicResource Muted}" />
         </Button>
@@ -34,6 +35,24 @@
           <ItemsControl ItemsSource="{Binding Mail}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MailRow">
+                <!-- Swipe right to archive, left to Trash; tap to open. -->
+                <c:SwipeRow SwipedRight="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).ArchiveRowCommand}"
+                            SwipedLeft="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).TrashRowCommand}"
+                            Parameter="{Binding}">
+                <Panel>
+                  <Border Background="{DynamicResource SwipeArchive}" IsVisible="{Binding $parent[c:SwipeRow].IsSwipingRight}" Padding="20,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Path Classes="icon" Data="{StaticResource Icon.Archive}" Stroke="{DynamicResource OnSwipe}" />
+                      <TextBlock Text="Archive" Foreground="{DynamicResource OnSwipe}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Border>
+                  <Border Background="{DynamicResource SwipeTrash}" IsVisible="{Binding $parent[c:SwipeRow].IsSwipingLeft}" Padding="20,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
+                      <TextBlock Text="Trash" Foreground="{DynamicResource OnSwipe}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                      <Path Classes="icon" Data="{StaticResource Icon.Trash}" Stroke="{DynamicResource OnSwipe}" />
+                    </StackPanel>
+                  </Border>
+                </Panel>
                 <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).OpenCommand}"
                         CommandParameter="{Binding}">
                   <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,12,16,12">
@@ -55,6 +74,7 @@
                     </Grid>
                   </Border>
                 </Button>
+                </c:SwipeRow>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

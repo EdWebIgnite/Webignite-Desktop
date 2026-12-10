@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Mail;
 using Webignite.Core.Phone;
+using Webignite.Mail;
 
 namespace Webignite.Phone.ViewModels;
 
@@ -109,16 +110,38 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             page.ShownAsync().Forget("Opening " + page.Title);
     }
 
-    /// <summary>The first mailbox's inbox, or the welcome screen when there's no mailbox yet.</summary>
+    /// <summary>The inbox, every inbox together with more than one mailbox, or the welcome screen when there's no mailbox yet.</summary>
     public void Home()
     {
-        var account = Services.Store.ListMailAccounts().FirstOrDefault();
-        if (account is null)
-        {
+        var accounts = Services.Store.ListMailAccounts();
+        if (accounts.Count == 0)
             ResetTo(new WelcomeViewModel(this));
-            return;
+        else if (accounts.Count > 1)
+            ShowAllInboxes();
+        else
+            ShowFolder(accounts[0], InboxOf(accounts[0]));
+    }
+
+    public void ShowAllInboxes()
+    {
+        if (Services.Store.ListMailAccounts().FirstOrDefault() is { } first)
+            ResetTo(MailListViewModel.AllInboxes(this, first));
+    }
+
+    /// <summary>Undo after Archive, Delete or Move: puts the mail back where it was and brings the list up to date.</summary>
+    internal async Task PutBackAsync(MailAccount account, IReadOnlyList<MailMoved> moved)
+    {
+        try
+        {
+            foreach (var (_, folder, mail) in MailMoves.PutBack(moved))
+                await Services.Mail.MoveAsync(account, mail, folder);
+            if (Current is MailListViewModel list)
+                await list.Refresh();
         }
-        ShowFolder(account, InboxOf(account));
+        catch (MailException e)
+        {
+            Tell(e.Message, problem: true);
+        }
     }
 
     public void ShowFolder(MailAccount account, string path) => ResetTo(new MailListViewModel(this, account, path));

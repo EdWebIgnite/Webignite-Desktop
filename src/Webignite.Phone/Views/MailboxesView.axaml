@@ -13,6 +13,14 @@
           <Button Grid.Column="1" Classes="primary" Margin="12,0,0,0" Content="Get it" Command="{Binding GetUpdateCommand}" />
         </Grid>
       </Border>
+      <Button Classes="plain" Command="{Binding OpenAllInboxesCommand}" IsVisible="{Binding HasAllInboxes}" Margin="0,8,0,0">
+        <Border Padding="16,12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Path Classes="icon" Data="{StaticResource Icon.Inbox}" />
+            <TextBlock Text="All inboxes" FontSize="{DynamicResource Text16}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </Button>
       <ItemsControl ItemsSource="{Binding Mailboxes}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MailboxGroup">
