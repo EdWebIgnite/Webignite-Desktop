@@ -27,16 +27,30 @@ public sealed record TriageSettings
 /// </summary>
 public sealed record TriageLearning
 {
+    /// <summary>Each sender's usual group: set by the first correction of their mail, and used for all of it.</summary>
     public IReadOnlyDictionary<string, string> Senders { get; init; } = new Dictionary<string, string>();
+
     public IReadOnlyDictionary<string, string> Domains { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Exceptions to a sender's usual group, one per kind of mail (its subject with numbers and dates taken out,
+    /// <see cref="MoneyMail.Shape"/>): a client whose support mail is in Support and whose invoices are corrected to
+    /// Invoices and payments keeps both, rather than all their mail following the last correction.
+    /// </summary>
+    public IReadOnlyList<TriageLesson> Lessons { get; init; } = [];
 }
+
+/// <summary>Mail from <see cref="Sender"/> whose subject has this <see cref="Shape"/> goes in this group.</summary>
+public sealed record TriageLesson(string Sender, string Shape, string Group);
 
 /// <summary>
 /// Inbox triage: each new mail gets a suggested group, kept on the server as one of the mail categories. Webignite's
 /// own groups are Quote requests, Support, Invoices and payments, Meetings and calls, Needs a decision and FYI (and
 /// Family with the personal assistant tools), and the person can add their own with words of their own. Words in the
 /// subject and preview suggest the group; what the person corrects is learned for that sender (and, after two of them
-/// agree, their domain), and learning wins over words. Nothing is sorted until the person clicks Sort into groups or
+/// agree, their domain), and learning wins over words. The first correction sets where a sender's mail usually goes;
+/// a later one to another group is kept for their mail like it only, so a sender who writes about different things
+/// isn't all moved by one correction. Nothing is sorted until the person clicks Sort into groups or
 /// the morning sweep does it.
 /// </summary>
 public static partial class Triage
@@ -146,6 +160,8 @@ public static partial class Triage
         groups ??= Default;
         bool InUse(string keyword) => groups.Any(g => g.Keyword == keyword);
         var address = mail.From?.Address?.Trim().ToLowerInvariant() ?? "";
+        if (address.Length > 0 && LessonFor(learned, address, MoneyMail.Shape(mail.Subject)) is { } lesson && InUse(Normalize(lesson.Group)))
+            return Normalize(lesson.Group);
         if (address.Length > 0 && learned.Senders.TryGetValue(address, out var bySender) && InUse(Normalize(bySender)))
             return Normalize(bySender);
         if (Domain(address) is { } domain && learned.Domains.TryGetValue(domain, out var byDomain) && InUse(Normalize(byDomain)))
@@ -171,9 +187,17 @@ public static partial class Triage
         return Fyi;
     }
 
+    /// <summary>Lessons kept, newest last; the oldest go beyond this.</summary>
+    public const int LessonsKept = 500;
+
+    private static TriageLesson? LessonFor(TriageLearning learned, string sender, string shape) =>
+        learned.Lessons.LastOrDefault(l => l.Sender == sender && l.Shape == shape);
+
     /// <summary>
-    /// Learns from the person putting a mail in a group: its sender always goes there from now on; once two
-    /// senders at one domain agree, the domain does too (except the big mail providers, which aren't one business).
+    /// Learns from the person putting a mail in a group. The first time for a sender, their mail usually goes there
+    /// from now on; once two senders at one domain agree, the domain does too (except the big mail providers, which
+    /// aren't one business). After that, a mail of theirs put somewhere else is learned for their mail like it only
+    /// (the same subject, numbers and dates aside), and put back in their usual group, that exception goes.
     /// </summary>
     public static TriageLearning Learn(TriageLearning learned, MailSummary mail, string keyword)
     {
@@ -181,13 +205,18 @@ public static partial class Triage
         if (string.IsNullOrEmpty(address))
             return learned;
         var group = Normalize(keyword);
+        var shape = MoneyMail.Shape(mail.Subject);
         var senders = learned.Senders.ToDictionary(s => s.Key, s => Normalize(s.Value), StringComparer.OrdinalIgnoreCase);
-        senders[address] = group;
+        var lessons = learned.Lessons.Where(l => !(l.Sender == address && l.Shape == shape)).ToList();
+        if (!senders.TryGetValue(address, out var usual))
+            senders[address] = group;
+        else if (usual != group)
+            lessons.Add(new TriageLesson(address, shape, group));
         var domains = learned.Domains.ToDictionary(s => s.Key, s => Normalize(s.Value), StringComparer.OrdinalIgnoreCase);
         if (Domain(address) is { } domain && !Providers.Contains(domain)
             && senders.Count(s => Domain(s.Key) == domain && s.Value == group) >= 2)
             domains[domain] = group;
-        return new TriageLearning { Senders = senders, Domains = domains };
+        return new TriageLearning { Senders = senders, Domains = domains, Lessons = lessons.Count > LessonsKept ? lessons[^LessonsKept..] : lessons };
     }
 
     private static readonly HashSet<string> Providers = new(StringComparer.OrdinalIgnoreCase)
