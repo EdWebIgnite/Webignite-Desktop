@@ -76,9 +76,13 @@ public sealed class PhoneMailTests : IAsyncDisposable
         return reader;
     }
 
+    /// <summary>
+    /// Waits for work against the mail server to end. Nothing listens there, but Windows takes about two seconds to give
+    /// up on each try, so this allows half a minute.
+    /// </summary>
     private static async Task Until(Func<bool> done)
     {
-        for (var i = 0; i < 500 && !done(); i++)
+        for (var i = 0; i < 3000 && !done(); i++)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.True(done());
     }
@@ -277,7 +281,6 @@ public sealed class PhoneMailTests : IAsyncDisposable
         store.SaveMailBody(account.Id, "Drafts", 3, Encoding.UTF8.GetBytes(
             "From: Eddie <eddie@webignite.example>\r\nTo: Pieter <pieter@bramley.example>\r\nSubject: Quote for the new site\r\n" +
             "Content-Type: text/plain; charset=utf-8\r\n\r\nHi Pieter, the quote is below.\r\n"));
-        shell.Start();
         shell.ShowFolder(account, "Drafts");
         var drafts = Assert.IsType<MailListViewModel>(shell.Current);
         await Until(() => !drafts.IsBusy);
