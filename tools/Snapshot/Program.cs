@@ -3494,6 +3494,69 @@ Check("Clipboard history is gone from the tools and the widgets", vm.Sidebar.OnM
     chatWindow.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter, null);
     Dispatcher.UIThread.RunJobs();
     Check("Enter in the box sends the message", chatWindow.Chat.Messages.Count == 4 && chatWindow.Chat.Draft.Length == 0);
+    // Stickers: a sheet of six faces is cut into one sticker each, with the confetti beside one kept with it; a click
+    // sends one, shown big without a bubble.
+    {
+        var sheetPath = Path.Combine(data, "Faces.png");
+        using (var sheet = new SkiaSharp.SKBitmap(900, 600))
+        {
+            using (var c = new SkiaSharp.SKCanvas(sheet))
+            {
+                c.Clear(SkiaSharp.SKColors.White);
+                using var face = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(250, 196, 40), IsAntialias = true };
+                using var ink = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(60, 40, 30), IsAntialias = true, StrokeWidth = 8, Style = SkiaSharp.SKPaintStyle.Stroke };
+                using var eye = new SkiaSharp.SKPaint { Color = SkiaSharp.SKColors.White, IsAntialias = true };
+                using var shirt = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(40, 60, 210), IsAntialias = true };
+                for (var i = 0; i < 6; i++)
+                {
+                    var (cx, cy) = (150 + i % 3 * 300, 150 + i / 3 * 300);
+                    c.DrawRoundRect(cx - 95, cy + 40, 190, 80, 30, 30, shirt);
+                    c.DrawCircle(cx, cy, 90, face);
+                    c.DrawCircle(cx - 32, cy - 20, 18, eye);
+                    c.DrawCircle(cx + 32, cy - 20, 18, eye);
+                    c.DrawCircle(cx - 32, cy - 20, 7, new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(60, 40, 30), IsAntialias = true });
+                    c.DrawCircle(cx + 32, cy - 20, 7, new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(60, 40, 30), IsAntialias = true });
+                    c.DrawArc(new SkiaSharp.SKRect(cx - 45, cy - 10 + (i % 2) * 25, cx + 45, cy + 50), i % 2 == 0 ? 20 : 200, 140, false, ink);
+                }
+                foreach (var (x, y, colour) in new[] { (548, 30, SkiaSharp.SKColors.Red), (760, 50, SkiaSharp.SKColors.Green), (545, 70, SkiaSharp.SKColors.Blue) })
+                    c.DrawRect(x, y, 14, 9, new SkiaSharp.SKPaint { Color = colour });
+            }
+            using var encoded = sheet.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(sheetPath, encoded.ToArray());
+        }
+        Wait(chatWindow.Chat.AddStickersAsync([sheetPath]), "Stickers were cut from the sheet");
+        Check("A sheet of six faces becomes six stickers, shared with my partner",
+            services.Chat.Stickers().Count == 6 && services.Chat.Stickers().All(st => st.Picture.Length is > 0 and <= Webignite.Core.Chat.StickerRules.MostBytes));
+        var stickerButton = chatView0().GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.Name == "StickerButton");
+        stickerButton.Flyout!.ShowAt(stickerButton);
+        Dispatcher.UIThread.RunJobs();
+        Check("The sticker list shows each with its picture", chatWindow.Chat.Stickers.Count == 6 && chatWindow.Chat.Stickers.All(st => st.Picture is not null));
+        SaveWindow(chatWindow, "chat-stickers");
+        chatWindow.Chat.Stickers[1].SendCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("A sticker sent goes on its own, big and without a bubble, and the list closes",
+            chatWindow.Chat.Messages[^1] is { IsSticker: true, StickerPicture: not null } && chatWindow.Chat.Stickers.Count == 0);
+        SaveWindow(chatWindow, "chat-sticker-sent");
+        ChatView chatView0() => chatWindow.GetVisualDescendants().OfType<ChatView>().First();
+    }
+    // Emoji: the standard ones in groups with a search, Lately first.
+    {
+        string? pickedEmoji = null;
+        var picker = new EmojiPicker(() => chatWindow.Chat.RecentEmoji);
+        picker.Picked += e => pickedEmoji = e;
+        var emojiWindow = new Avalonia.Controls.Window { Width = 384, Height = 400, Content = new Avalonia.Controls.Border { Padding = new Thickness(12), Child = picker } };
+        emojiWindow.Show();
+        Dispatcher.UIThread.RunJobs();
+        SaveWindow(emojiWindow, "chat-emoji");
+        Avalonia.Controls.Button EmojiButtons(int i) => picker.GetVisualDescendants().OfType<Avalonia.Controls.WrapPanel>().First().Children.OfType<Avalonia.Controls.Button>().ElementAt(i);
+        EmojiButtons(0).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Check("Lately starts with the everyday ones, and a click picks one", pickedEmoji == Webignite.Core.Writing.EmojiList.Starters[0]);
+        picker.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().First().Text = "thumbs";
+        Dispatcher.UIThread.RunJobs();
+        SaveWindow(emojiWindow, "chat-emoji-search");
+        Check("Searching finds emoji by name", (EmojiButtons(0).Content as Avalonia.Controls.TextBlock)?.Text == "👍");
+        emojiWindow.Close();
+    }
     // A new message while the chat isn't in front: a pop-up in the corner of the screen.
     var popUp = new ChatPopUp(() => { });
     popUp.Say("Jaco", "Looks good. Here's the quote for the extra pages, can you approve it when you're happy?");

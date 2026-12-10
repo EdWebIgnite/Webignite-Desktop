@@ -31,6 +31,9 @@ public static class SyncKinds
     public const string Chat = "chat";
     public const string ChatPart = "chatpart";
 
+    /// <summary>The chat's stickers, shared by both of you (<see cref="Chat.Sticker"/>). The later change wins.</summary>
+    public const string Sticker = "sticker";
+
     /// <summary>Each person's chat status (Available, Busy, Away), sent with every sync while Webignite is open.</summary>
     public const string Presence = "presence";
 
@@ -58,7 +61,7 @@ public static class SyncKinds
         Entry or Bill or Retainer => ["documents"], // Money and Recurring read again with the quotes and invoices
         Client => ["clients"],
         Contact => ["contacts"],
-        Chat or ChatPart or Presence => ["chat"],
+        Chat or ChatPart or Presence or Sticker => ["chat"],
         Setting => ["settings"],
         _ => AllAreas,
     };
@@ -71,7 +74,7 @@ public static class SyncKinds
     }
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
-        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Entry, Bill, Retainer, Chat, ChatPart, Setting, Presence, Person, AttachPart };
+        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Entry, Bill, Retainer, Chat, ChatPart, Sticker, Setting, Presence, Person, AttachPart };
 }
 
 /// <summary>

@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Webignite.Core.Chat;
+using Webignite.Desktop.Controls;
 using Webignite.Desktop.Files;
 using Webignite.Desktop.ViewModels;
 
@@ -37,6 +38,25 @@ public partial class ChatView : UserControl
         Scroller.AddHandler(PointerPressedEvent, FilePressed, RoutingStrategies.Tunnel);
         Scroller.AddHandler(PointerMovedEvent, FileMoved, RoutingStrategies.Tunnel);
         Scroller.AddHandler(PointerReleasedEvent, FileReleased, RoutingStrategies.Tunnel);
+    }
+
+    private ChatViewModel? wired;
+
+    // A sticker sent from the list: the list closes and the chat shows it at the bottom.
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (wired is not null)
+            wired.StickerSent -= StickerWent;
+        wired = DataContext as ChatViewModel;
+        if (wired is not null)
+            wired.StickerSent += StickerWent;
+    }
+
+    private void StickerWent()
+    {
+        StickerButton.Flyout?.Hide();
+        ScrollToEnd();
     }
 
     /// <summary>Shows the newest message at the bottom.</summary>
@@ -107,6 +127,40 @@ public partial class ChatView : UserControl
                 DraftBox.SelectedText = text!;
                 break;
         }
+    }
+
+    // The emoji picker, made the first time it opens; a pick goes in where the caret is and the list stays open.
+    private void EmojiOpening(object? sender, EventArgs e)
+    {
+        if (sender is not Flyout { Content: null } flyout || DataContext is not ChatViewModel chat)
+            return;
+        var picker = new EmojiPicker(() => chat.RecentEmoji);
+        picker.Picked += emoji =>
+        {
+            var text = DraftBox.Text ?? "";
+            var from = Math.Clamp(Math.Min(DraftBox.SelectionStart, DraftBox.SelectionEnd), 0, text.Length);
+            var to = Math.Clamp(Math.Max(DraftBox.SelectionStart, DraftBox.SelectionEnd), from, text.Length);
+            DraftBox.Text = text[..from] + emoji + text[to..];
+            DraftBox.CaretIndex = from + emoji.Length;
+            chat.UsedEmoji(emoji);
+        };
+        flyout.Content = picker;
+    }
+
+    private void EmojiOpened(object? sender, EventArgs e) => ((sender as Flyout)?.Content as EmojiPicker)?.FocusSearch();
+
+    private void StickersOpened(object? sender, EventArgs e) => (DataContext as ChatViewModel)?.ShowStickers();
+
+    private void StickersClosed(object? sender, EventArgs e) => (DataContext as ChatViewModel)?.HideStickers();
+
+    private void AddStickers(object? sender, RoutedEventArgs e) => AddStickersAsync().Forget("Adding stickers", tell: true);
+
+    private async Task AddStickersAsync()
+    {
+        if (DataContext is not ChatViewModel chat)
+            return;
+        var picked = await Picker.Files(this, "Pictures for stickers", ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp"], many: true, kindName: "Pictures");
+        await chat.AddStickersAsync(picked);
     }
 
     private void Attach(object? sender, RoutedEventArgs e) => AttachAsync().Forget("Attaching files to a chat message", tell: true);

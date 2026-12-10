@@ -12,6 +12,12 @@ public sealed record ChatMessage
     public IReadOnlyList<ChatFile> Files { get; init; } = [];
     public required DateTimeOffset Sent { get; init; }
 
+    /// <summary>
+    /// A sticker sent on its own (<see cref="Sticker"/>): shown from the stickers kept here, or from the picture that
+    /// goes with it when it isn't one of them (removed since, or from an older copy of the app).
+    /// </summary>
+    public string? StickerId { get; init; }
+
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 
@@ -154,6 +160,7 @@ public static class ChatRules
         if (text.Length > 90)
             text = text[..87] + "…";
         return text.Length > 0 ? text
+            : message.StickerId is not null ? "Sent a sticker."
             : message.Files.Count == 1 ? (IsPicture(message.Files[0].Name) ? "Sent a picture." : $"Sent {message.Files[0].Name}.")
             : $"Sent {message.Files.Count} files.";
     }

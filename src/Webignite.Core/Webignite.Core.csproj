@@ -2,4 +2,8 @@
   <PropertyGroup>
     <RootNamespace>Webignite.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The standard emoji with their names and search words, for the chat's picker (EmojiList). -->
+    <EmbeddedResource Include="Writing\Emoji.txt" LogicalName="Webignite.Core.Writing.Emoji.txt" />
+  </ItemGroup>
 </Project>

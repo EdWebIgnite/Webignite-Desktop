@@ -83,6 +83,26 @@
     <Style Selector="Border.typebar TextBox:pointerover /template/ Border#PART_BorderElement">
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <!-- A sticker on its own: big, with no bubble behind it -->
+    <Style Selector="Border.bubble.sticker">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BoxShadow" Value="none" />
+      <Setter Property="Padding" Value="0,2" />
+    </Style>
+    <!-- Stickers sit loose, lit up only under the pointer (the emoji picker styles its own) -->
+    <Style Selector="Button.stickertile">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Button.stickertile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <Style Selector="Button.stickertile">
+      <Setter Property="Width" Value="80" />
+      <Setter Property="Height" Value="80" />
+      <Setter Property="Padding" Value="4" />
+    </Style>
   </UserControl.Styles>
   <Panel>
   <DockPanel>
@@ -152,6 +172,52 @@
                       ToolTip.Tip="Attach files (or drop them here, or paste a picture)">
                 <c:Icon Data="{StaticResource Icon.Paperclip}" Size="15" />
               </Button>
+              <!-- Emoji go into the words; the picker is made the first time it opens (ChatView.axaml.cs) -->
+              <Button DockPanel.Dock="Left" Classes="quiet" VerticalAlignment="Bottom" Margin="0,0,0,2" ToolTip.Tip="Emoji">
+                <c:Icon Data="{StaticResource Icon.Emoji}" Size="15" />
+                <Button.Flyout>
+                  <Flyout Placement="TopEdgeAlignedLeft" Opening="EmojiOpening" Opened="EmojiOpened" />
+                </Button.Flyout>
+              </Button>
+              <!-- Stickers: a click sends one; pictures are read only while the list is open -->
+              <Button x:Name="StickerButton" DockPanel.Dock="Left" Classes="quiet" VerticalAlignment="Bottom" Margin="0,0,0,2" ToolTip.Tip="Stickers">
+                <c:Icon Data="{StaticResource Icon.Sticker}" Size="15" />
+                <Button.Flyout>
+                  <Flyout Placement="TopEdgeAlignedLeft" Opened="StickersOpened" Closed="StickersClosed">
+                    <StackPanel Width="344" Spacing="8">
+                      <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasStickers}">
+                        <ItemsControl ItemsSource="{Binding Stickers}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StickerTile">
+                              <Button Classes="quiet stickertile" Command="{Binding SendCommand}" ToolTip.Tip="{Binding Tip}">
+                                <Button.ContextMenu>
+                                  <ContextMenu>
+                                    <MenuItem Header="Remove sticker" Command="{Binding RemoveCommand}" />
+                                  </ContextMenu>
+                                </Button.ContextMenu>
+                                <Image Source="{Binding Picture}" Stretch="Uniform" />
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding NoStickers}"
+                                 Text="Make stickers from pictures on this PC. A sheet with several on it is cut into one sticker each, and your partner gets them too." />
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="link" Content="Undo" Command="{Binding UndoRemoveStickerCommand}" IsVisible="{Binding CanUndoRemove}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <Button Content="Add stickers…" Click="AddStickers" IsEnabled="{Binding !AddingStickers}"
+                                  ToolTip.Tip="Pick PNG or JPG pictures. White around each sticker is cleared." />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" Text="Cutting them out…" IsVisible="{Binding AddingStickers}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
               <TextBox x:Name="DraftBox" Text="{Binding Draft}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" VerticalContentAlignment="Center"
                        PlaceholderText="Type a message" ToolTip.Tip="Enter sends, Shift+Enter for a new line" />
             </DockPanel>
@@ -170,8 +236,10 @@
                 <Border Classes="daychip" IsVisible="{Binding HasDay}">
                   <TextBlock Text="{Binding Day}" FontSize="{DynamicResource Text11}" Classes="muted" />
                 </Border>
-                <Border Classes="bubble" Classes.mine="{Binding IsMine}" Classes.first="{Binding IsFirst}">
+                <Border Classes="bubble" Classes.mine="{Binding IsMine}" Classes.first="{Binding IsFirst}" Classes.sticker="{Binding IsSticker}">
                   <StackPanel Spacing="4">
+                    <Image Source="{Binding StickerPicture}" Width="140" Height="140" Stretch="Uniform" IsVisible="{Binding IsSticker}" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="A sticker on its way…" IsVisible="{Binding StickerMissing}" />
                     <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>

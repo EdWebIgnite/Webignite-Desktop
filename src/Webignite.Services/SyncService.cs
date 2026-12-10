@@ -223,6 +223,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                     return Taken.Same;
                 case SyncKinds.Chat or SyncKinds.ChatPart:
                     return TakeInChat(record.Kind, record.Id, json, fingerprint, sent);
+                case SyncKinds.Sticker:
+                    return TakeInSticker(record.Id, json, fingerprint, sent);
                 case SyncKinds.Presence:
                     return TakeInPresence(record.Id, json, fingerprint, sent);
                 case SyncKinds.Person:
@@ -325,8 +327,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         return new Out(kind, id, json, RecordLock.Fingerprint(json));
     }
 
-    /// <summary>A quick sync's records: chat and my status only.</summary>
-    private List<Out> OutgoingQuick() => [.. OutgoingChat().Concat(OutgoingPresence()).Where(r => SyncLimits.IdIsFine(r.Id))];
+    /// <summary>A quick sync's records: chat, its stickers and my status only.</summary>
+    private List<Out> OutgoingQuick() => [.. OutgoingChat().Concat(OutgoingStickers()).Concat(OutgoingPresence()).Where(r => SyncLimits.IdIsFine(r.Id))];
 
     /// <summary>
     /// Everything in shared projects (deleted ones too, so the deletion reaches the other PC), and the team when this
@@ -357,6 +359,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         all.AddRange(store.ListAllActivity().Where(a => shared.Contains(a.ProjectId)).Select(a => Make(SyncKinds.Activity, a.Id, a)));
         all.AddRange(OutgoingShared());
         all.AddRange(OutgoingChat());
+        all.AddRange(OutgoingStickers());
         all.AddRange(OutgoingPresence());
         all.AddRange(OutgoingSettings());
         all.AddRange(OutgoingPerson());

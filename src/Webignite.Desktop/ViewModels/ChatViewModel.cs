@@ -122,6 +122,10 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
             Messages.Add(bubble);
             before = message;
         }
+        // Bubbles made again let go of the pictures they were showing.
+        var still = Messages.ToHashSet();
+        foreach (var old in shown.Values.Where(b => !still.Contains(b)))
+            old.Dispose();
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(CanChat));
         if (!CanChat)
@@ -280,6 +284,7 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
     {
         foreach (var bubble in Messages)
             bubble.Dispose();
+        HideStickers();
     }
 }
 
@@ -296,10 +301,49 @@ public sealed partial class ChatBubble : ObservableObject, IDisposable
         When = ChatRules.When(message.Sent, DateTimeOffset.Now, TimeZoneInfo.Local, System.Globalization.CultureInfo.CurrentCulture);
         Text = message.Text;
         var clearing = services.Clearing.Current;
+        if (StickerRules.IsSticker(message))
+        {
+            // A sticker shows from the stickers kept here, or from the picture sent with it once it's been removed.
+            var picture = services.Chat.StickerById(message.StickerId!) is { Picture.Length: > 0 } kept ? kept.Picture
+                : message.Files.Count == 1 ? services.Chat.FileBytes(message.Files[0]) : null;
+            StickerPicture = Decode(picture, 280);
+            IsSticker = true;
+            Files = [];
+            Complete = StickerPicture is not null || (message.Files.Count == 1 && Webignite.Core.Sync.FileClearingRules.IsCleared(message.Sent, clearing));
+            return;
+        }
         Files = [.. message.Files.Select(f => new ChatFileRow(f, services, owner, Webignite.Core.Sync.FileClearingRules.IsCleared(message.Sent, clearing)))];
         // A cleared file won't come, so the bubble is as complete as it gets.
         Complete = Files.All(f => f.Arrived || f.Cleared);
     }
+
+    /// <summary>A picture read at the width given (twice what it's shown at, for sharp screens); null when it can't be read.</summary>
+    internal static Bitmap? Decode(byte[]? data, int width)
+    {
+        if (data is not { Length: > 0 })
+            return null;
+        try
+        {
+            using var stream = new MemoryStream(data);
+            return Bitmap.DecodeToWidth(stream, width);
+        }
+#pragma warning disable CA1031 // Whatever is wrong with the picture, it simply isn't shown.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A sticker sent on its own: shown big, without a bubble, as WhatsApp does.</summary>
+    public bool IsSticker { get; }
+
+    public Bitmap? StickerPicture { get; }
+
+    /// <summary>A sticker whose picture hasn't arrived, or was cleared with old files.</summary>
+    public bool StickerMissing => IsSticker && StickerPicture is null;
+
+    public bool IsBubble => !IsSticker;
 
     public ChatMessage Message { get; }
     public string Id { get; }
@@ -342,6 +386,7 @@ public sealed partial class ChatBubble : ObservableObject, IDisposable
     {
         foreach (var file in Files)
             file.Dispose();
+        StickerPicture?.Dispose();
     }
 }
 
