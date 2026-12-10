@@ -28,6 +28,7 @@
     <PackageReference Include="Xamarin.AndroidX.Biometric" />
     <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" />
     <PackageReference Include="Xamarin.AndroidX.Work.Runtime" />
+    <PackageReference Include="Xamarin.AndroidX.Tracing.Tracing.Ktx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Webignite.Phone\Webignite.Phone.csproj" />
