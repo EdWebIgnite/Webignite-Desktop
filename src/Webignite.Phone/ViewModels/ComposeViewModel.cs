@@ -259,6 +259,8 @@ public sealed partial class ComposeViewModel : PhonePage
 
     private async Task KeepAfterLeaving()
     {
+        // Never put the mail back up inside the step that took it off: the shell is still busy with its screens then.
+        await Task.Yield();
         try
         {
             DraftUid = await Services.Mail.SaveDraftAsync(From, Build(), DraftUid);

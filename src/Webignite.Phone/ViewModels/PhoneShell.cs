@@ -76,6 +76,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
 
     public void Go(PhonePage page)
     {
+        if (closing)
+            return;
         stack.Add(page);
         Show(page);
     }
@@ -198,11 +200,20 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         Tell(said, problem: !sent);
     }
 
+    /// <summary>Set once the app is closing: no screen is put up after that, a mail that couldn't be kept included.</summary>
+    private bool closing;
+
     public async ValueTask DisposeAsync()
     {
-        foreach (var page in stack)
-            page.Closed();
+        if (closing)
+            return;
+        closing = true;
+        // A screen closing may want another put up (a mail that couldn't be kept in Drafts opens again), so the list
+        // is taken first: nothing is added to it while it is being gone through.
+        var pages = stack.ToList();
         stack.Clear();
+        foreach (var page in pages)
+            page.Closed();
         await Services.DisposeAsync();
     }
 }
