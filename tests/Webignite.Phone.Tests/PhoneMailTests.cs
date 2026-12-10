@@ -284,7 +284,9 @@ public sealed class PhoneMailTests : IAsyncDisposable
     {
         shell.ShowFolder(account, "INBOX");
         var list = Assert.IsType<MailListViewModel>(shell.Current);
-        await list.ShownAsync();
+        // Its first look at the server, started on opening, fails here as nothing listens; wait for it to finish.
+        while (list.IsBusy)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         var row = list.Mail.First(m => m.Summary.Uid == 7);
 
         await list.ArchiveRowCommand.ExecuteAsync(row);
@@ -303,7 +305,9 @@ public sealed class PhoneMailTests : IAsyncDisposable
         store.SaveMailSummaries([Summary("Trash", 2, "Spam", "spam@spam.example", "Win")]);
         shell.ShowFolder(account, "Trash");
         var list = Assert.IsType<MailListViewModel>(shell.Current);
-        await list.ShownAsync();
+        // Its first look at the server, started on opening, fails here as nothing listens; wait for it to finish.
+        while (list.IsBusy)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         await list.TrashRowCommand.ExecuteAsync(list.Mail.Single());
         Assert.Single(list.Mail);
         Assert.Equal("It's in Trash already. Open it to delete it for good.", shell.Note?.Text);

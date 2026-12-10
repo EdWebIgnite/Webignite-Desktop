@@ -74,13 +74,23 @@ public sealed partial class MailListViewModel : PhonePage
     {
         if (IsBusy)
             return;
-        // Every mailbox is tried, one that can't be reached doesn't stop the rest; the first problem is said.
-        if (await Busy(() => EachAsync((account, path) => Services.Mail.SyncFolderAsync(account, path))))
-            Say("");
-        Reload();
-        // What's in the inbox now has been seen, so the look for new mail doesn't tell about it later.
-        foreach (var (account, path) in Shown)
-            PhoneMailCheck.Seen(Services, account, path);
+        // Every mailbox is tried, one that can't be reached doesn't stop the rest; the first problem is said. The list
+        // is filled again before it stops being busy, so nothing reads it while it is refilled.
+        await Busy(async () =>
+        {
+            try
+            {
+                await EachAsync((account, path) => Services.Mail.SyncFolderAsync(account, path));
+                Say("");
+            }
+            finally
+            {
+                Reload();
+                // What's in the inbox now has been seen, so the look for new mail doesn't tell about it later.
+                foreach (var (account, path) in Shown)
+                    PhoneMailCheck.Seen(Services, account, path);
+            }
+        });
     }
 
     [RelayCommand]
@@ -88,8 +98,17 @@ public sealed partial class MailListViewModel : PhonePage
     {
         if (IsBusy)
             return;
-        await Busy(() => EachAsync((account, path) => Services.Mail.SyncFolderAsync(account, path, older: true)));
-        Reload();
+        await Busy(async () =>
+        {
+            try
+            {
+                await EachAsync((account, path) => Services.Mail.SyncFolderAsync(account, path, older: true));
+            }
+            finally
+            {
+                Reload();
+            }
+        });
     }
 
     private async Task EachAsync(Func<MailAccount, string, Task> work)
