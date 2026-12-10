@@ -82,6 +82,62 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
         app.StartActivity(open);
     }
 
+    private static Avalonia.Platform.Storage.IStorageProvider? Storage =>
+        PhoneApp.View is { } view ? Avalonia.Controls.TopLevel.GetTopLevel(view)?.StorageProvider : null;
+
+    /// <summary>Android's own file picker: phone storage, Downloads, Google Drive and anything else that offers files.</summary>
+    public async Task<IReadOnlyList<PickedFile>> PickFilesAsync()
+    {
+        if (Storage is not { } storage)
+            return [];
+        var files = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { Title = "Attach files", AllowMultiple = true });
+        var picked = new List<PickedFile>();
+        foreach (var file in files)
+        {
+            await using var read = await file.OpenReadAsync();
+            using var data = new MemoryStream();
+            await read.CopyToAsync(data);
+            picked.Add(new PickedFile(file.Name, data.ToArray()));
+            file.Dispose();
+        }
+        return picked;
+    }
+
+    /// <summary>Android's save screen, so the person picks the folder (Downloads, Drive) and can change the name.</summary>
+    public async Task<bool> SaveFileAsync(string name, byte[] data)
+    {
+        if (Storage is not { } storage)
+            return false;
+        using var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { Title = "Save", SuggestedFileName = name });
+        if (file is null)
+            return false;
+        await using var write = await file.OpenWriteAsync();
+        await write.WriteAsync(data);
+        return true;
+    }
+
+    /// <summary>
+    /// Opens a file in the app the phone uses for its kind. It is written to the app's cache (emptied first, so only
+    /// the one being opened is ever there) and handed over through the file provider, which lets that app read it.
+    /// </summary>
+    public Task OpenFileAsync(string name, string contentType, byte[] data)
+    {
+        var folder = new DirectoryInfo(Path.Combine(app.CacheDir!.AbsolutePath, "open"));
+        if (folder.Exists)
+            folder.Delete(recursive: true);
+        folder.Create();
+        var safe = string.Concat(Path.GetFileName(name).Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        var path = Path.Combine(folder.FullName, safe.Length > 0 ? safe : "attachment");
+        File.WriteAllBytes(path, data);
+        var uri = FileProvider.GetUriForFile(app, "za.co.webignite.ignis.files", new Java.IO.File(path));
+        var open = new Intent(Intent.ActionView);
+        open.SetDataAndType(uri, string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
+        open.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.NewTask);
+        // Throws when no app on the phone opens this kind of file; the reader then says to save it instead.
+        (activity() as Context ?? app).StartActivity(open);
+        return Task.CompletedTask;
+    }
+
     private sealed class Answer(TaskCompletionSource<bool> answer) : BiometricPrompt.AuthenticationCallback
     {
         public override void OnAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) => answer.TrySetResult(true);

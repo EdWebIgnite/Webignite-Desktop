@@ -17,6 +17,9 @@ public sealed class PhoneApp : Application
     /// <summary>The open app's frame, for the Android app to tell it about the back button and going out of sight.</summary>
     public static PhoneShell? Shell { get; private set; }
 
+    /// <summary>The app's screen, for the Android app's file pickers, which open over it.</summary>
+    public static Control? View { get; private set; }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -37,6 +40,8 @@ public sealed class PhoneApp : Application
             Shell = new PhoneShell(new PhoneServices(phone));
             Shell.Start();
         }
-        return new ShellView { DataContext = Shell };
+        var view = new ShellView { DataContext = Shell };
+        View = view;
+        return view;
     }
 }

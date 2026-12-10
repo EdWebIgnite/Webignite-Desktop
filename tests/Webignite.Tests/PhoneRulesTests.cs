@@ -24,4 +24,21 @@ public sealed class PhoneRulesTests
         Assert.False(PhoneLock.LocksAgain(Now, Now.AddMinutes(4)));
         Assert.True(PhoneLock.LocksAgain(Now, Now.AddMinutes(5)));
     }
+
+    [Fact]
+    public void A_new_mail_starts_with_room_to_type_and_the_signature()
+    {
+        Assert.Equal("", PhoneWriting.Starting(null));
+        Assert.Equal("\n\nEddie\nWebignite", PhoneWriting.Starting("Eddie\r\nWebignite\r\n"));
+    }
+
+    [Fact]
+    public void Only_something_typed_counts_as_a_change_worth_keeping()
+    {
+        var start = new WrittenMail("Lucy <lucy@fairfield.example>, ", "", "", "Re: Logo", PhoneWriting.Starting("Eddie"), 0);
+        Assert.False(PhoneWriting.Changed(start, start with { Body = start.Body + "  ", To = "Lucy <lucy@fairfield.example>" }));
+        Assert.True(PhoneWriting.Changed(start, start with { Body = "Hi" + start.Body }));
+        Assert.True(PhoneWriting.Changed(start, start with { Cc = "leah@greenway.example" }));
+        Assert.True(PhoneWriting.Changed(start, start with { Files = 1 }));
+    }
 }

@@ -4,7 +4,18 @@
              xmlns:vm="using:Webignite.Phone.ViewModels"
              x:Class="Webignite.Phone.Views.MailListView"
              x:DataType="vm:MailListViewModel">
+  <Panel>
   <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
+            Padding="12,8">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Path Classes="icon" Data="{StaticResource Icon.Search}" Stroke="{DynamicResource Muted}" Margin="4,0,8,0" />
+        <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search this mailbox" BorderThickness="0" Background="Transparent" />
+        <Button Grid.Column="2" Classes="tool" Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearching}" ToolTip.Tip="Clear">
+          <Path Classes="icon" Data="{StaticResource Icon.Close}" Stroke="{DynamicResource Muted}" />
+        </Button>
+      </Grid>
+    </Border>
     <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -13,13 +24,13 @@
     </Border>
     <Panel>
       <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
-        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="Nothing in this folder." />
-        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" />
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" IsVisible="{Binding !IsSearching}" />
       </StackPanel>
       <ScrollViewer>
         <StackPanel>
           <Button Classes="link" HorizontalAlignment="Center" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}"
-                  IsVisible="{Binding !IsEmpty}">
+                  IsVisible="{Binding !IsSearching}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Path Classes="icon" Data="{StaticResource Icon.Reload}" Stroke="{DynamicResource Unread}" Width="20" Height="20"
                     RenderTransform="scale(0.85)" />
@@ -44,6 +55,7 @@
                           <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding When}" VerticalAlignment="Center" />
                         </Grid>
                         <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" Classes.unread="{Binding Unread}" />
+                        <TextBlock Classes="muted small" Text="{Binding FolderName}" IsVisible="{Binding ShowsFolder}" FontWeight="SemiBold" />
                         <TextBlock Classes="muted small" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
                       </StackPanel>
                     </Grid>
@@ -53,11 +65,19 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Button Classes="link" HorizontalAlignment="Center" Content="Load older mail" Command="{Binding OlderCommand}"
-                  IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsEmpty}" Margin="0,8,0,24" />
+                  IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsSearching}" Margin="0,8,0,96" />
         </StackPanel>
       </ScrollViewer>
     </Panel>
   </DockPanel>
+    <Button Classes="primary write" Command="{Binding WriteCommand}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Path Classes="icon" Data="{StaticResource Icon.Draft}" Stroke="{DynamicResource OnPrimary}" />
+        <TextBlock Text="Write" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" />
+      </StackPanel>
+    </Button>
+  </Panel>
   <UserControl.Styles>
     <Style Selector="TextBlock.unread">
       <Setter Property="FontWeight" Value="SemiBold" />
