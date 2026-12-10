@@ -2737,11 +2737,18 @@ Save("to-approve");
 {
     var inXero = vm.Approvals.Rows.First(r => r.CanRemove);
     var countBefore = vm.Approvals.Rows.Count;
-    Dispatcher.UIThread.RunJobs();
-    var takeOff = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => ConfirmFlyout.GetCommand(b) == inXero.RemoveCommand);
+    // Overview was opened just before: its rows may not be laid out yet on a slow machine, so give layout a few turns.
+    Avalonia.Controls.Button? takeOff = null;
+    for (var turn = 0; turn < 20 && takeOff is null; turn++)
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        takeOff = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => ConfirmFlyout.GetCommand(b) == inXero.RemoveCommand);
+    }
     takeOff?.Flyout?.ShowAt(takeOff);
+    var asks = takeOff?.Flyout is ConfirmFlyout { YesButton: not null };
     Dispatcher.UIThread.RunJobs();
-    Check("Remove on To approve asks first, in a flyout on the button", takeOff?.Flyout is ConfirmFlyout { YesButton: not null });
+    Check("Remove on To approve asks first, in a flyout on the button", asks);
     Save("to-approve-remove");
     takeOff?.Flyout?.Hide();
     inXero.RemoveCommand.Execute(null);
