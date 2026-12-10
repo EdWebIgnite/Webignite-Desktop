@@ -2,5 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-  <application android:label="Ignis" android:icon="@drawable/icon" android:allowBackup="false" />
+  <application android:label="Ignis" android:icon="@drawable/icon" android:allowBackup="false">
+    <!-- Lets the app a person opens an attachment in read that one file, and nothing else of Ignis's. -->
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="za.co.webignite.ignis.files"
+              android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+    </provider>
+  </application>
 </manifest>

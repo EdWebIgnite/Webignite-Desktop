@@ -1,0 +1,26 @@
+<!-- Where to move a mail: the mailbox's other folders; tapping one moves it and goes back to the list. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.MovePickerView"
+             x:DataType="vm:MovePickerViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="0,8,0,24">
+      <Border Classes="problem" Margin="12,0,12,8" IsVisible="{Binding MessageIsProblem}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </Border>
+      <ItemsControl ItemsSource="{Binding Folders}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:FolderRow">
+            <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MovePickerViewModel)DataContext).PickCommand}"
+                    CommandParameter="{Binding}">
+              <Border Padding="16,12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                <TextBlock Text="{Binding Name}" Margin="{Binding Indent}" FontSize="{DynamicResource Text16}" TextTrimming="CharacterEllipsis" />
+              </Border>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
