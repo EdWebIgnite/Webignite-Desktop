@@ -408,7 +408,7 @@ public sealed class AssistantPlanner
 
     private Project FindProject(string typed)
     {
-        var (found, problem) = AssistantLookup.Find(projects.Projects(), typed, p => p.Id, p => p.Name, "project");
+        var (found, problem) = AssistantLookup.Find([.. Everyday.Hidden(projects.Projects())], typed, p => p.Id, p => p.Name, "project");
         return found ?? throw new ArgumentException(problem);
     }
 

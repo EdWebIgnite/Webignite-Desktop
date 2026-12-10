@@ -82,6 +82,42 @@ public static class TaskMoving
         return saved;
     }
 
+    /// <summary>
+    /// Your partner, when to-dos can be given to them: signed in to a workspace (so it reaches their PC) and with a
+    /// real name rather than the made-up "Partner". Null otherwise, and Give to isn't offered.
+    /// </summary>
+    public static Teammate? GiveTo(AppServices services) =>
+        services.MaySync && services.Team().Partner is { } partner && !PeopleRules.IsDefault(partner) ? partner : null;
+
+    /// <summary>
+    /// A to-do in My tasks given to your partner: it becomes a task given to them in the shared Everyday list, so it
+    /// reaches their PC and shows in their My tasks; it shows in yours under Given to … until a week after they
+    /// finish it. The to-do goes; Undo brings it back.
+    /// </summary>
+    public static ProjectTask? TodoToPartner(AppServices services, TaskItem todo)
+    {
+        if (GiveTo(services) is not { } partner)
+            return null;
+        todo = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
+        services.Projects.Everyday();
+        var task = Everyday.Give(todo, partner.Id, services.Clients.Find(todo.Customer)?.Id, ProjectRules.NewId());
+        var (saved, problems) = services.Projects.AddTask(task);
+        if (saved is null)
+        {
+            services.ShowNote?.Invoke("It couldn't be given", string.Join(" ", problems), null);
+            return null;
+        }
+        services.Store.DeleteTask(todo.Id);
+        TodosChanged(services);
+        services.OfferUndo($"Gave {todo.Title} to {partner.Name}", () =>
+        {
+            services.Projects.DeleteTask(saved.Id);
+            services.Store.SaveTask(todo);
+            TodosChanged(services);
+        });
+        return saved;
+    }
+
     private static void TodosChanged(AppServices services)
     {
         services.TodayChanged();

@@ -16,7 +16,7 @@ public static class TypedTasks
         var today = DateOnly.FromDateTime(DateTime.Today);
         var team = services.Team();
         var people = new[] { team.Me, team.Partner }.OfType<Teammate>().Select(p => (p.Id, p.Name)).ToList();
-        var projects = services.Projects.Projects().Select(p => (p.Id, p.Name)).ToList();
+        var projects = Webignite.Core.Projects.Everyday.Hidden(services.Projects.Projects()).Select(p => (p.Id, p.Name)).ToList();
         var typed = TaskTyping.Read(line, today, people, projects,
             [.. team.People.Select(p => (p.Id, p.Name))], [.. services.Settings.Companies.Companies.Select(c => (c.Id, c.Name))]);
         if (typed.Title.Length == 0)

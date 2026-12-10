@@ -1045,7 +1045,16 @@ public partial class ProjectsView : FullBleedView
         details.Click += (_, _) => row.EditCommand.Execute(null);
         var delete = new MenuItem { Header = "Remove the task" };
         delete.Click += (_, _) => row.DeleteCommand.Execute(null);
-        new ContextMenu { ItemsSource = new object[] { details, due, move, about, new Separator(), delete } }.Open(sender as Control);
+        List<object> items = [details, due, move];
+        // Given to your partner it reaches their PC and their My tasks (TaskMoving.TodoToPartner).
+        if (!row.Todo.Done && row.GiveToName is { } partner)
+        {
+            var give = new MenuItem { Header = $"Give to {partner}" };
+            give.Click += (_, _) => row.GiveToPartner();
+            items.Add(give);
+        }
+        items.AddRange([about, new Separator(), delete]);
+        new ContextMenu { ItemsSource = items }.Open(sender as Control);
         e.Handled = true;
     }
 

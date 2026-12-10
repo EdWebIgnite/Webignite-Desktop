@@ -94,7 +94,8 @@ public static class InboxRules
         // Shared by the other person: I've been added to it. Shared again after being taken back counts again.
         foreach (var p in projects ?? [])
         {
-            if (p.Deleted is not null || !p.Shared)
+            // Everyday is made by whoever gives a to-do first; nobody is "added" to it.
+            if (p.Deleted is not null || !p.Shared || Everyday.Is(p))
                 continue;
             var shared = p.Fields.TryGetValue("shared", out var stamp) ? stamp : p.Created;
             if (shared.At >= since && Others(shared.By))

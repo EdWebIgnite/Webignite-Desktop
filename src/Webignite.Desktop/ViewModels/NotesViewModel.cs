@@ -145,7 +145,7 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
         foreach (var client in fresh)
             Clients.Add(client);
         OpenClient = OpenClientId is { } id ? Clients.FirstOrDefault(c => c.Id == id) : null;
-        var projects = services.Projects.Projects();
+        var projects = Webignite.Core.Projects.Everyday.Hidden(services.Projects.Projects()).ToList();
         Projects.Clear();
         foreach (var project in projects.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase))
             Projects.Add(project);

@@ -89,7 +89,7 @@ public static class PlannerPicks
             Clients = services.Clients.List(),
             Mail = InAndOut(services, 300),
             Tasks = services.Projects.EveryTask(),
-            Projects = services.Projects.Projects(),
+            Projects = [.. Webignite.Core.Projects.Everyday.Hidden(services.Projects.Projects())],
             Todos = services.Store.ListTasks(),
             Documents = services.Documents.List(),
             PeopleWorkedFor = [.. People(services).Select(p => p.Name)],

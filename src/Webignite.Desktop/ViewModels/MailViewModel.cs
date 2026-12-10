@@ -402,7 +402,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         OnPropertyChanged(nameof(HasCategories));
         // Only the projects picked for the list: what's being worked on now, so it stays short.
         var shown = services.Settings.MailProjects.Shown.ToHashSet(StringComparer.Ordinal);
-        var projects = services.Projects.Projects();
+        var projects = Webignite.Core.Projects.Everyday.Hidden(services.Projects.Projects()).ToList();
         var clients = services.Clients.List();
         ProjectGroups.Clear();
         foreach (var group in MailProjects.Groups(projects, clients, p => shown.Contains(p.Id)))
