@@ -3,8 +3,11 @@ using Webignite.Core.Mail;
 
 namespace Webignite.Core.Phone;
 
-/// <summary>A mail the phone tells about: who it's from, its subject, and which mailbox it came to.</summary>
-public sealed record ArrivedMail(string Mailbox, string From, string Subject);
+/// <summary>A mail the phone tells about: where it is (mailbox, folder and number there), who it's from and its subject.</summary>
+public sealed record ArrivedMail(string AccountId, string Mailbox, string Folder, uint Uid, string From, string Subject);
+
+/// <summary>What tapping the notification opens: one mail, or a folder's list when <see cref="Uid"/> is null.</summary>
+public sealed record MailTarget(string AccountId, string Folder, uint? Uid);
 
 /// <summary>What the phone's new mail notification says.</summary>
 public sealed record NewMailNote(string Title, string Text, IReadOnlyList<string> Lines);
@@ -33,6 +36,19 @@ public static class PhoneNewMail
     {
         var newest = inbox.Select(m => (uint?)m.Uid).DefaultIfEmpty(null).Max();
         return newest is { } n && (lastTold is not { } t || n > t) ? n : lastTold;
+    }
+
+    /// <summary>
+    /// What tapping the notification opens: the mail itself when there's one, the inbox when they all came to one
+    /// mailbox, and otherwise the inbox of the mailbox with the newest.
+    /// </summary>
+    public static MailTarget Opens(IReadOnlyList<ArrivedMail> mail)
+    {
+        ArgumentNullException.ThrowIfNull(mail);
+        if (mail.Count == 0)
+            throw new ArgumentException("There's no new mail to open.", nameof(mail));
+        var first = mail[0];
+        return mail.Count == 1 ? new MailTarget(first.AccountId, first.Folder, first.Uid) : new MailTarget(first.AccountId, first.Folder, null);
     }
 
     /// <summary>One mail: the sender over the subject. Several: how many over who sent them, and a line for each.</summary>

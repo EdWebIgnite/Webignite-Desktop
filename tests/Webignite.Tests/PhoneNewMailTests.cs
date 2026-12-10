@@ -34,20 +34,32 @@ public sealed class PhoneNewMailTests
         Assert.Null(PhoneNewMail.Told([], null));
     }
 
+    private static ArrivedMail Arrived(string from, string subject, uint uid = 1, string account = "eddie") =>
+        new(account, account + "@webignite.co.za", "INBOX", uid, from, subject);
+
+    [Fact]
+    public void The_notification_opens_the_one_mail_or_the_inbox_of_the_newest()
+    {
+        Assert.Equal(new MailTarget("eddie", "INBOX", 7u), PhoneNewMail.Opens([Arrived("Leah", "Hi", 7)]));
+        Assert.Equal(new MailTarget("eddie", "INBOX", null), PhoneNewMail.Opens([Arrived("Leah", "Hi", 7), Arrived("Peter", "Logo", 6)]));
+        Assert.Equal(new MailTarget("accounts", "INBOX", null),
+            PhoneNewMail.Opens([Arrived("Bank", "Statement", 9, "accounts"), Arrived("Leah", "Hi", 7)]));
+    }
+
     [Fact]
     public void One_mail_shows_the_sender_over_the_subject()
     {
-        var note = PhoneNewMail.Say([new ArrivedMail("eddie@webignite.co.za", "Leah Botha", "Contact form broken")]);
+        var note = PhoneNewMail.Say([Arrived("Leah Botha", "Contact form broken")]);
         Assert.Equal("Leah Botha", note.Title);
         Assert.Equal("Contact form broken", note.Text);
         Assert.Empty(note.Lines);
-        Assert.Equal("(no subject)", PhoneNewMail.Say([new ArrivedMail("x", "Leah", " ")]).Text);
+        Assert.Equal("(no subject)", PhoneNewMail.Say([Arrived("Leah", " ")]).Text);
     }
 
     [Fact]
     public void Several_mails_are_counted_with_a_line_each_and_the_rest_counted()
     {
-        var mail = Enumerable.Range(1, 7).Select(i => new ArrivedMail("eddie@webignite.co.za", i <= 2 ? "Leah" : "Peter " + i, "Mail " + i)).ToList();
+        var mail = Enumerable.Range(1, 7).Select(i => Arrived(i <= 2 ? "Leah" : "Peter " + i, "Mail " + i, (uint)i)).ToList();
         var note = PhoneNewMail.Say(mail);
         Assert.Equal("7 new mails", note.Title);
         Assert.Equal("Leah, Peter 3, Peter 4 and others", note.Text);

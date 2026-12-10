@@ -85,6 +85,13 @@ Check("Mailboxes lists both mailboxes", shell.Current is MailboxesViewModel { Ma
 Check("Mailboxes offers the newer Ignis the update check found, and says which Ignis this is",
     shell.Current is MailboxesViewModel { HasUpdate: true, Version: "Ignis 0.1.42" });
 Save("mailboxes");
+var settings = new SettingsViewModel(shell);
+shell.Go(settings);
+Settle();
+Check("Settings lists each mailbox with its notifications on, and which Ignis this is",
+    settings.Mailboxes.Count == 2 && settings.Mailboxes.All(m => m.Tells) && settings.Version == "Ignis 0.1.42");
+Save("settings");
+shell.Back();
 shell.Back();
 
 list.OpenCommand.Execute(list.Mail.First(m => m.Summary.Uid == 45));

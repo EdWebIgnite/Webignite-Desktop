@@ -43,7 +43,8 @@
           <TextBlock Text="Add a mailbox" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
-      <TextBlock Classes="muted" Text="{Binding Version}" HorizontalAlignment="Center" Margin="16,8" />
+      <Button Classes="link" HorizontalAlignment="Center" Content="Settings" Command="{Binding OpenSettingsCommand}" />
+      <TextBlock Classes="muted" Text="{Binding Version}" HorizontalAlignment="Center" Margin="16,4" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

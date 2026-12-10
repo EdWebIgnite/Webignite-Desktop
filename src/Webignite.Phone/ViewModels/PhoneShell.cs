@@ -56,14 +56,15 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public string UpdateText => Update is { } update ? "A newer Ignis is ready: " + update.Name + "." : "";
 
     /// <summary>
-    /// Looks on GitHub for a newer Ignis, at most every <see cref="PhoneUpdates.CheckEvery"/>, and says so with Get it,
-    /// which downloads it in the phone's browser; Android then asks to install it over this one.
+    /// Looks on GitHub for a newer Ignis, at most every <see cref="PhoneUpdates.CheckEvery"/> unless asked from Settings
+    /// (<paramref name="now"/>), and says so with Get it, which downloads it in the phone's browser; Android then asks
+    /// to install it over this one. False when GitHub couldn't be reached.
     /// </summary>
-    public async Task CheckForUpdateAsync(CancellationToken cancel = default)
+    public async Task<bool> CheckForUpdateAsync(bool now = false, CancellationToken cancel = default)
     {
         var last = Services.Store.GetSetting<DateTimeOffset?>(UpdateCheckedName);
-        if (!PhoneUpdates.Due(last, Services.Now))
-            return;
+        if (!now && !PhoneUpdates.Due(last, Services.Now))
+            return true;
         string releases;
         try
         {
@@ -71,18 +72,19 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         }
         catch (HttpRequestException)
         {
-            return;
+            return false;
         }
         catch (TaskCanceledException) when (!cancel.IsCancellationRequested)
         {
             // Timed out: no signal, try again next time.
-            return;
+            return false;
         }
         Services.Store.SetSetting(UpdateCheckedName, Services.Now);
         if (PhoneUpdates.Newest(releases, Services.Phone.Version) is not { } newer)
-            return;
+            return true;
         Update = newer;
         Tell(UpdateText, actionText: "Get it", action: GetUpdate, lasts: TimeSpan.FromSeconds(10));
+        return true;
     }
 
     [RelayCommand]
@@ -120,6 +122,23 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     }
 
     public void ShowFolder(MailAccount account, string path) => ResetTo(new MailListViewModel(this, account, path));
+
+    /// <summary>
+    /// Opens what a new mail notification points at: the folder's list, with the mail open over it when there's one.
+    /// Under the lock when the app is locked, so unlocking shows it. A mailbox taken off the phone meanwhile opens home.
+    /// </summary>
+    public void Open(MailTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (Services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == target.AccountId) is not { } account)
+        {
+            Home();
+            return;
+        }
+        ShowFolder(account, target.Folder);
+        if (target.Uid is { } uid && Services.Store.GetMailSummary(account.Id, target.Folder, uid) is { } summary)
+            Go(new ReaderViewModel(this, account, summary));
+    }
 
     internal string InboxOf(MailAccount account) =>
         Services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Path ?? "INBOX";

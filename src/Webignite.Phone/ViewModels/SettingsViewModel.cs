@@ -1,0 +1,126 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Webignite.Core.Mail;
+
+namespace Webignite.Phone.ViewModels;
+
+/// <summary>
+/// The phone's Settings, from Mailboxes: for each mailbox, whether new mail in it is told about, its signature, and
+/// taking it off the phone; then which Ignis this is, with a look for a newer one.
+/// </summary>
+public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shell)
+{
+    public override string Title => "Settings";
+
+    public IReadOnlyList<MailboxSettings> Mailboxes { get; private set; } = [];
+
+    public override Task ShownAsync()
+    {
+        Mailboxes = [.. Services.Store.ListMailAccounts().Select(a => new MailboxSettings(this, a))];
+        OnPropertyChanged(nameof(Mailboxes));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Which Ignis this is.</summary>
+    public string Version => "Ignis " + Services.Phone.VersionName;
+
+    [ObservableProperty] public partial string UpdateNote { get; private set; } = "";
+
+    public bool HasUpdate => Shell.HasUpdate;
+
+    [RelayCommand]
+    private async Task CheckForUpdates()
+    {
+        UpdateNote = "Looking…";
+        IsBusy = true;
+        bool reached;
+        try
+        {
+            reached = await Shell.CheckForUpdateAsync(now: true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        UpdateNote = !reached ? "Couldn't reach GitHub to look. Check the phone's connection and try again."
+            : Shell.HasUpdate ? Shell.UpdateText : "This is the newest Ignis.";
+        OnPropertyChanged(nameof(HasUpdate));
+    }
+
+    [RelayCommand]
+    private void GetUpdate() => Shell.GetUpdateCommand.Execute(null);
+
+    internal PhoneShell App => Shell;
+    internal PhoneServices Phone => Services;
+
+    internal async Task RemoveAsync(MailAccount account)
+    {
+        await Services.Mail.RemoveAccountAsync(account);
+        Shell.Tell(account.Address + " is off this phone. Its mail stays on the server.");
+        if (Services.Store.ListMailAccounts().Count == 0)
+        {
+            Shell.Home();
+            return;
+        }
+        await ShownAsync();
+    }
+}
+
+/// <summary>One mailbox in Settings.</summary>
+public sealed partial class MailboxSettings : ObservableObject
+{
+    private readonly SettingsViewModel settings;
+    private MailAccount account;
+
+    public MailboxSettings(SettingsViewModel settings, MailAccount account)
+    {
+        this.settings = settings;
+        this.account = account;
+        tells = PhoneMailCheck.Tells(settings.Phone, account.Id);
+        Signature = account.Signature ?? "";
+    }
+
+    public string Address => account.Address;
+
+    private bool tells;
+
+    /// <summary>Tell me about new mail in this mailbox.</summary>
+    public bool Tells
+    {
+        get => tells;
+        set
+        {
+            if (!SetProperty(ref tells, value))
+                return;
+            PhoneMailCheck.SetTells(settings.Phone, account.Id, value);
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SignatureChanged))]
+    public partial string Signature { get; set; }
+
+    public bool SignatureChanged => Signature.Trim() != (account.Signature ?? "").Trim();
+
+    [RelayCommand]
+    private void SaveSignature()
+    {
+        var text = Signature.Replace("\r", "", StringComparison.Ordinal).Trim();
+        account = settings.Phone.Store.SaveMailAccount(account with { Signature = text.Length > 0 ? text : null });
+        Signature = text;
+        OnPropertyChanged(nameof(SignatureChanged));
+        settings.App.Tell("Signature saved for " + account.Address + ".");
+    }
+
+    /// <summary>Remove was tapped once: the second tap, on Yes, takes it off the phone.</summary>
+    [ObservableProperty] public partial bool AskingToRemove { get; private set; }
+
+    [RelayCommand]
+    private void Remove() => AskingToRemove = true;
+
+    [RelayCommand]
+    private void KeepIt() => AskingToRemove = false;
+
+    [RelayCommand]
+    private Task ConfirmRemove() => settings.RemoveAsync(account);
+}

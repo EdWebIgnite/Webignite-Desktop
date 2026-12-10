@@ -26,6 +26,9 @@ public sealed partial class MailboxesViewModel(PhoneShell shell) : PhonePage(she
     [RelayCommand]
     private void Add() => Shell.Go(new WelcomeViewModel(Shell));
 
+    [RelayCommand]
+    private void OpenSettings() => Shell.Go(new SettingsViewModel(Shell));
+
     /// <summary>A newer Ignis, when the update check found one.</summary>
     public bool HasUpdate => Shell.HasUpdate;
 

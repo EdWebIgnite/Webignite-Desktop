@@ -1,0 +1,59 @@
+<!-- The phone's Settings: each mailbox's notifications, signature and removal; then which Ignis this is. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <ItemsControl ItemsSource="{Binding Mailboxes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MailboxSettings">
+            <Border Classes="card" Margin="0,0,0,16">
+              <StackPanel Spacing="12">
+                <TextBlock Text="{Binding Address}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="New mail notifications" />
+                    <TextBlock Classes="muted small" Text="Looked for about every 15 minutes." TextWrapping="Wrap" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Tells}" OnContent="" OffContent="" />
+                </Grid>
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Signature" />
+                  <TextBox Text="{Binding Signature}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88"
+                           VerticalContentAlignment="Top" PlaceholderText="Added under each new mail from this mailbox" />
+                  <Button Classes="primary" HorizontalAlignment="Left" Content="Save the signature" Command="{Binding SaveSignatureCommand}"
+                          IsVisible="{Binding SignatureChanged}" />
+                </StackPanel>
+                <Button Classes="link" HorizontalAlignment="Left" Content="Remove from this phone" Command="{Binding RemoveCommand}"
+                        IsVisible="{Binding !AskingToRemove}" />
+                <Border Classes="problem" IsVisible="{Binding AskingToRemove}">
+                  <StackPanel Spacing="8">
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Take this mailbox off the phone? Its mail stays on the server and on the PC; the password kept here is deleted." />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                      <Button Classes="primary" Content="Yes, remove it" Command="{Binding ConfirmRemoveCommand}" />
+                      <Button Content="Keep it" Command="{Binding KeepItCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" Text="{Binding UpdateNote}" TextWrapping="Wrap"
+                     IsVisible="{Binding UpdateNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Content="Look for a newer Ignis" Command="{Binding CheckForUpdatesCommand}" IsEnabled="{Binding !IsBusy}" />
+            <Button Classes="primary" Content="Get it" Command="{Binding GetUpdateCommand}" IsVisible="{Binding HasUpdate}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
