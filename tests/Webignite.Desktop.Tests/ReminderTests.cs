@@ -27,7 +27,14 @@ public sealed class ReminderTests
             Id = ProjectRules.NewId(), ProjectId = project.Id, Title = "Send the sitemap", AssignedTo = app.Services.Me().Id,
             Due = DateOnly.FromDateTime(Now), DueTime = new TimeOnly(14, 0),
         }).Saved!;
-        return (new MainViewModel(app.Services), task, notes, windows);
+        var main = new MainViewModel(app.Services);
+        // A reminder shows as a card that stays: its title and line are what it says.
+        main.ReminderCards.CollectionChanged += (_, e) =>
+        {
+            foreach (var card in e.NewItems?.OfType<ReminderCard>() ?? [])
+                notes.Add(card.Title + " | " + card.Line);
+        };
+        return (main, task, notes, windows);
     }
 
     [Fact]
@@ -121,5 +128,82 @@ public sealed class ReminderTests
         Assert.Equal(30, app.Services.Settings.Reminders.MinutesBefore);
         Assert.False(app.Services.Settings.Reminders.Windows);
         Assert.Equal("30 minutes before", settings.ReminderLead.ToString());
+    });
+
+    [Fact]
+    public Task A_reminder_card_snoozes_ticks_off_and_puts_away() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var (main, task, notes, _) = Open(app);
+        main.Remind(Now.AddMinutes(5));
+        var card = Assert.Single(main.ReminderCards);
+        Assert.True(card.CanTickOff);
+        Assert.Equal(["In 5 minutes", "In 10 minutes", "In 1 hour"], card.Snoozes.Select(s => s.Label));
+
+        // Snoozed for five minutes (by the clock it was put off at): gone now, back then, once.
+        main.Snooze(card, 5, Now.AddMinutes(5));
+        Assert.Empty(main.ReminderCards);
+        Assert.Empty(main.Remind(Now.AddMinutes(9)));
+        Assert.Single(main.Remind(Now.AddMinutes(10)));
+        Assert.Empty(main.Remind(Now.AddMinutes(11)));
+        Assert.Equal(2, notes.Count);
+
+        // Done ticks the task off, with Undo.
+        main.ReminderCards[0].TickOffCommand.Execute(null);
+        Assert.Empty(main.ReminderCards);
+        Assert.True(app.Services.Projects.GetTask(task.Id)!.Done);
+    });
+
+    [Fact]
+    public Task A_task_with_no_reminder_or_its_own_lead_and_a_to_do_with_a_time() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var (main, task, notes, _) = Open(app);
+        app.Services.Projects.ChangeTask(task.Id, t => t with { RemindBefore = Reminders.None });
+        Assert.Empty(main.Remind(Now.AddMinutes(5)));
+        app.Services.Projects.ChangeTask(task.Id, t => t with { RemindBefore = 30 });
+        Assert.Single(main.Remind(Now.AddMinutes(5)));
+
+        app.Services.Store.SaveTask(new Webignite.Core.Tasks.TaskItem
+        {
+            Id = "todo1", Title = "Phone Amos", Due = DateOnly.FromDateTime(Now), DueTime = new TimeOnly(14, 10), Created = DateTimeOffset.UtcNow,
+        });
+        main.RemindersChanged();
+        var due = Assert.Single(main.Remind(Now.AddMinutes(15)));
+        Assert.Equal(ReminderKind.ToDo, due.Kind);
+        main.ReminderCards.Single(c => c.Reminder.TargetId == "todo1").TickOffCommand.Execute(null);
+        Assert.True(app.Services.Store.ListTasks().Single(t => t.Id == "todo1").Done);
+        // The snoozes and what was shown are kept with the settings, over a restart.
+        main.Snooze(main.ReminderCards.Single(), 60, Now.AddMinutes(15));
+        Assert.Single(app.Services.Settings.Reminders.Snoozed);
+    });
+
+    [Fact]
+    public Task The_drawer_and_the_new_task_panel_set_a_time_and_reminder() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var panel = new NewTaskPart(app.Services, new Webignite.Core.Tasks.TaskStart { Title = "Phone Amos", Due = DateOnly.FromDateTime(DateTime.Today) });
+        Assert.True(panel.HasDue);
+        panel.Time.Text = "14:";
+        Assert.True(panel.Time.HasProblem);
+        panel.Save();
+        Assert.Null(panel.Saved);
+        panel.Time.Text = "14:30";
+        panel.Time.Remind = panel.Time.RemindChoices.Single(c => c.Minutes == 30);
+        panel.Save();
+        var todo = app.Services.Store.ListTasks().Single(t => t.Title == "Phone Amos");
+        Assert.Equal((new TimeOnly(14, 30), (int?)30), (todo.DueTime, todo.RemindBefore));
+
+        // Changed in the drawer: no reminder, a new time.
+        using var drawer = new TasksDrawerPart(app.Services, () => { });
+        drawer.EditToDo(todo.Id);
+        var editor = drawer.Editing!;
+        Assert.Equal("Usual (10 minutes before)", editor.Time.RemindChoices[0].Label);
+        Assert.Equal(30, editor.Time.Remind!.Minutes);
+        editor.Time.Text = "09:00";
+        editor.Time.Remind = editor.Time.RemindChoices.Single(c => c.Minutes == Reminders.None);
+        editor.Save();
+        todo = app.Services.Store.ListTasks().Single(t => t.Id == todo.Id);
+        Assert.Equal((new TimeOnly(9, 0), (int?)Reminders.None), (todo.DueTime, todo.RemindBefore));
     });
 }

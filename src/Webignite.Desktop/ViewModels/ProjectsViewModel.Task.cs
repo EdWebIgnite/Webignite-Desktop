@@ -270,6 +270,21 @@ public sealed partial class TaskDetail : ObservableObject
     [ObservableProperty] public partial string DueTimeText { get; set; } = "";
     [ObservableProperty] public partial string DueTimeProblem { get; private set; } = "";
 
+    /// <summary>The reminder before the time: the usual, none, or how long before.</summary>
+    public IReadOnlyList<RemindChoice> RemindChoices => field ??= RemindChoice.All(services);
+
+    [ObservableProperty] public partial RemindChoice? Remind { get; set; }
+
+    /// <summary>A time is set, so a reminder can be picked.</summary>
+    public bool HasDueTime => Task.DueTime is not null;
+
+    partial void OnRemindChanged(RemindChoice? value)
+    {
+        if (loading || value is null)
+            return;
+        Change(t => t with { RemindBefore = value.Minutes });
+    }
+
     /// <summary>After the date in the due box: its time, and how it repeats.</summary>
     public string DueNote => string.Join(", ", new[]
     {
@@ -279,7 +294,7 @@ public sealed partial class TaskDetail : ObservableObject
 
     private void ShowRepeat()
     {
-        foreach (var name in new[] { nameof(HasDue), nameof(IsRepeating), nameof(IsMonthlyRepeat), nameof(RepeatByDay), nameof(RepeatUnit), nameof(RepeatDayLabel), nameof(RepeatWeekdayLabel), nameof(RepeatWords), nameof(DueNote) })
+        foreach (var name in new[] { nameof(HasDue), nameof(IsRepeating), nameof(IsMonthlyRepeat), nameof(RepeatByDay), nameof(RepeatUnit), nameof(RepeatDayLabel), nameof(RepeatWeekdayLabel), nameof(RepeatWords), nameof(DueNote), nameof(HasDueTime) })
             OnPropertyChanged(name);
     }
 
@@ -375,6 +390,8 @@ public sealed partial class TaskDetail : ObservableObject
         RepeatByWeekday = Task.RepeatOn is not null;
         DueTimeText = Task.DueTime is { } time ? time.ToString("t", System.Globalization.CultureInfo.CurrentCulture) : "";
         DueTimeProblem = "";
+        Remind = RemindChoice.For(RemindChoices, Task.RemindBefore);
+        OnPropertyChanged(nameof(HasDueTime));
         if (!tagsTyped)
             TagsText = string.Join(", ", Task.Tags);
         ShowOtherTags();

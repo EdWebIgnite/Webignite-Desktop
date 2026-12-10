@@ -108,14 +108,26 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
         Adding = part;
     }
 
-    internal void Edit(DrawerTaskRow row)
+    internal void Edit(DrawerTaskRow row) => Edit(row.Task);
+
+    private void Edit(DayTask task)
     {
         Adding = null;
-        Editing = new DrawerTaskEditor(services, row.Task, () =>
+        Editing = new DrawerTaskEditor(services, task, () =>
         {
             Editing = null;
             Refresh();
         });
+    }
+
+    /// <summary>Opens a to-do's details, on its day: from its reminder. Nothing happens if it's gone.</summary>
+    public void EditToDo(string id)
+    {
+        if (services.Store.ListTasks().FirstOrDefault(t => t.Id == id && !t.Done) is not { } todo)
+            return;
+        if (todo.Due is { } due)
+            Day = due.ToDateTime(TimeOnly.MinValue);
+        Edit(new DayTask(todo, null, TaskPlace.MyTasks.Name));
     }
 
     /// <summary>Esc: a panel inside the drawer closes first, then the drawer.</summary>
@@ -197,7 +209,7 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
         else if (task.Todo is { } todo)
         {
             var before = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id)?.Due;
-            services.Store.ChangeTask(todo.Id, t => t with { Due = day });
+            services.Store.ChangeTask(todo.Id, t => t with { Due = day, DueTime = day is null ? null : t.DueTime });
             TodosChanged();
             services.OfferUndo(day is { } d ? $"{todo.Title} moved to {Wording.Day(d, Today)}" : $"{todo.Title} has no date now", () =>
             {
@@ -352,6 +364,7 @@ public sealed partial class DrawerTaskEditor : ViewModelBase
         Title = task.Title;
         Notes = task.Notes;
         Due = task.Due?.ToDateTime(TimeOnly.MinValue);
+        Time = new TaskTimePart(services, task.DueTime, task.RemindBefore);
         var clientId = task.Task?.ClientId ?? services.Clients.Find(task.Todo?.Customer)?.Id;
         Places = NewTasks.Places(services.Projects.Projects(), services.Clients.List(), clientId);
         startPlace = Places.FirstOrDefault(p => p.ProjectId == task.Task?.ProjectId) ?? Places[0];
@@ -360,7 +373,15 @@ public sealed partial class DrawerTaskEditor : ViewModelBase
 
     [ObservableProperty] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Notes { get; set; } = "";
-    [ObservableProperty] public partial DateTime? Due { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDue))]
+    public partial DateTime? Due { get; set; }
+
+    /// <summary>A day is set, so a time and reminder can be.</summary>
+    public bool HasDue => Due is not null;
+
+    /// <summary>Its time and reminder.</summary>
+    public TaskTimePart Time { get; }
 
     public IReadOnlyList<TaskPlace> Places { get; }
 
@@ -387,12 +408,19 @@ public sealed partial class DrawerTaskEditor : ViewModelBase
             Problem = problem;
             return;
         }
+        if (Time.HasProblem)
+        {
+            Problem = Time.Problem;
+            return;
+        }
         var title = Title.Trim();
         var notes = Notes.Trim();
         var due = Due is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null;
+        var time = due is null ? null : Time.Time;
+        var remind = Time.RemindBefore;
         if (task.Task is { } projectTask)
         {
-            var (_, problems) = services.Projects.ChangeTask(projectTask.Id, t => t with { Title = title, Notes = notes, Due = due, DueTime = due is null ? null : t.DueTime });
+            var (_, problems) = services.Projects.ChangeTask(projectTask.Id, t => t with { Title = title, Notes = notes, Due = due, DueTime = time, RemindBefore = remind });
             if (problems.Count > 0)
             {
                 Problem = string.Join(" ", problems);
@@ -408,12 +436,12 @@ public sealed partial class DrawerTaskEditor : ViewModelBase
         }
         else if (task.Todo is { } todo && services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) is { } before)
         {
-            services.Store.ChangeTask(todo.Id, t => t with { Title = title, Notes = notes.Length == 0 ? null : notes, Due = due });
+            services.Store.ChangeTask(todo.Id, t => t with { Title = title, Notes = notes.Length == 0 ? null : notes, Due = due, DueTime = time, RemindBefore = remind });
             services.TodayChanged();
             services.AreasChanged?.Invoke(["todos"]);
             services.OfferUndo($"Changed {title}", () =>
             {
-                services.Store.ChangeTask(todo.Id, t => t with { Title = before.Title, Notes = before.Notes, Due = before.Due });
+                services.Store.ChangeTask(todo.Id, t => t with { Title = before.Title, Notes = before.Notes, Due = before.Due, DueTime = before.DueTime, RemindBefore = before.RemindBefore });
                 services.TodayChanged();
                 services.AreasChanged?.Invoke(["todos"]);
             });

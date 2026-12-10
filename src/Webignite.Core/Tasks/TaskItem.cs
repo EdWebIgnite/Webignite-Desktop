@@ -19,6 +19,13 @@ public sealed record TaskItem
     public required string Title { get; init; }
     public string? Notes { get; init; }
     public DateOnly? Due { get; init; }
+
+    /// <summary>A time of day it is due by, with <see cref="Due"/>; null for any time that day.</summary>
+    public TimeOnly? DueTime { get; init; }
+
+    /// <summary>Minutes before <see cref="DueTime"/> to be reminded: null for the usual, <see cref="Calendar.Reminders.None"/> for none.</summary>
+    public int? RemindBefore { get; init; }
+
     public bool Done { get; init; }
     public DateTimeOffset? DoneAt { get; init; }
     public TaskSource Source { get; init; } = TaskSource.App;

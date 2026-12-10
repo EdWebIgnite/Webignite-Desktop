@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             x:Class="Webignite.Desktop.Views.TaskTimeView"
+             x:DataType="vm:TaskTimePart">
+  <!-- A task's time and its reminder, in the tasks drawer's details and the New task panel. -->
+  <StackPanel Spacing="6">
+    <Grid ColumnDefinitions="*,8,*">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="label" Text="Time" />
+        <TextBox Text="{Binding Text}" PlaceholderText="Any time, or e.g. 14:00" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Spacing="4" IsEnabled="{Binding HasTime}">
+        <TextBlock Classes="label" Text="Remind me" />
+        <ComboBox ItemsSource="{Binding RemindChoices}" SelectedItem="{Binding Remind}" HorizontalAlignment="Stretch"
+                  ToolTip.Tip="When Ignis reminds you before the time. The usual is set in Settings, Reminders and sweeps." />
+      </StackPanel>
+    </Grid>
+    <TextBlock Classes="label problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" />
+  </StackPanel>
+</UserControl>

@@ -104,6 +104,7 @@
                 <TextBlock Classes="label" Text="Due" />
                 <c:DateBox SelectedDate="{Binding Due}" PlaceholderText="No date" />
               </StackPanel>
+              <v:TaskTimeView DataContext="{Binding Time}" IsEnabled="{Binding $parent[StackPanel].((vm:DrawerTaskEditor)DataContext).HasDue}" />
               <StackPanel Spacing="6">
                 <TextBlock Classes="label" Text="Lives in" />
                 <ComboBox ItemsSource="{Binding Places}" SelectedItem="{Binding Place}" HorizontalAlignment="Stretch" MaxDropDownHeight="360">

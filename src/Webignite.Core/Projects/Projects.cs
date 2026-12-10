@@ -350,6 +350,12 @@ public sealed record ProjectTask : ITracked
     /// </summary>
     public TimeOnly? DueTime { get; init; }
 
+    /// <summary>
+    /// How many minutes before <see cref="DueTime"/> to be reminded: null for the usual (Settings, Reminders and sweeps),
+    /// <see cref="Calendar.Reminders.None"/> for no reminder. Only a task with a time is reminded.
+    /// </summary>
+    public int? RemindBefore { get; init; }
+
     /// <summary>Ticking it off makes the next one, due a day, week, month or year later.</summary>
     public TaskRepeat Repeat { get; init; }
 
@@ -1139,9 +1145,9 @@ public static class ProjectRules
     private static readonly (string Name, Func<ProjectTask, object?> Value)[] TaskFields =
     [
         ("project", t => t.ProjectId), ("heading", t => t.HeadingId), ("parent", t => t.ParentId), ("title", t => t.Title), ("notes", t => t.Notes), ("noteshtml", t => t.NotesHtml),
-        // A field stamp covers what is merged with it (RecordMerge's map): the due date with its time, how often with
+        // A field stamp covers what is merged with it (RecordMerge's map): the due date with its time and reminder, how often with
         // the rest of the repeat. A change only to the time or the every-so-many is then sent to the other PC too.
-        ("assigned", t => t.AssignedTo), ("start", t => t.Start), ("due", t => (t.Due, t.DueTime)), ("done", t => t.Done), ("order", t => t.Order),
+        ("assigned", t => t.AssignedTo), ("start", t => t.Start), ("due", t => (t.Due, t.DueTime, t.RemindBefore)), ("done", t => t.Done), ("order", t => t.Order),
         ("client", t => t.ClientId), ("document", t => t.DocumentId), ("mail", t => t.Mail), ("priority", t => t.Priority), ("tags", t => t.Tags),
         ("repeat", t => (t.Repeat, t.RepeatEvery, t.RepeatOn)),
         ("attachments", t => t.Attachments), ("cover", t => t.CoverId), ("milestone", t => t.Milestone), ("blockedby", t => t.BlockedBy), ("values", t => t.Values),

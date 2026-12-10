@@ -1998,6 +1998,11 @@
                       <TextBox Grid.Column="1" Text="{Binding DueTimeText}" PlaceholderText="Any time, or e.g. 14:00" IsEnabled="{Binding HasDue}" />
                     </Grid>
                     <TextBlock Classes="label problem" Text="{Binding DueTimeProblem}" IsVisible="{Binding DueTimeProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Grid ColumnDefinitions="70,*" IsVisible="{Binding HasDueTime}">
+                      <TextBlock Classes="field" Text="Remind" VerticalAlignment="Center" />
+                      <ComboBox Grid.Column="1" ItemsSource="{Binding RemindChoices}" SelectedItem="{Binding Remind}" HorizontalAlignment="Stretch"
+                                ToolTip.Tip="When Ignis reminds you before the time. The usual is set in Settings, Reminders and sweeps." />
+                    </Grid>
                     <Grid ColumnDefinitions="70,*">
                       <TextBlock Classes="field" Text="Repeats" VerticalAlignment="Center" />
                       <ComboBox Grid.Column="1" ItemsSource="{Binding Repeats}" SelectedItem="{Binding Repeat}" HorizontalAlignment="Stretch" />

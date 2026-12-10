@@ -14,7 +14,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
 
     public const int MaxTitle = 200;
 
-    public sealed record Listed(string Id, string Title, string? Notes, string? Due, string? Customer, bool Done, string From, bool Overdue);
+    public sealed record Listed(string Id, string Title, string? Notes, string? Due, string? Customer, bool Done, string From, bool Overdue, string? DueTime = null);
 
     public sealed record Added(string Id, string Title, string? Due, string? Customer, bool AlreadyThere, string Message);
 
@@ -33,7 +33,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             .Take(Math.Clamp(limit, 1, 200))
             .Select(t => new Listed(t.Id, t.Title, t.Notes, t.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.Customer, t.Done,
                 t.Source switch { TaskSource.Claude => "Claude", TaskSource.ChatGpt => "ChatGPT", TaskSource.Auto => "Webignite", _ => "Eddie" },
-                !t.Done && t.Due is { } due && due < today))
+                !t.Done && t.Due is { } due && due < today, Time(t.DueTime)))
             .ToList();
     }
 
@@ -41,7 +41,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
     /// Adds a to-do. When an open one with the same title already exists, that one is returned instead, so a
     /// repeated call doesn't fill the list with copies.
     /// </summary>
-    public Added Add(string title, TaskSource source, string? due = null, string? customer = null, string? notes = null)
+    public Added Add(string title, TaskSource source, string? due = null, string? customer = null, string? notes = null, string? dueTime = null)
     {
         title = (title ?? "").Trim();
         if (title.Length == 0)
@@ -60,6 +60,9 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
                 throw new ArgumentException("That due date has already passed. Leave due out, or use today or later.");
             dueDate = parsed;
         }
+        var (_, time) = ReadTime(dueTime);
+        if (time is not null && dueDate is null)
+            throw new ArgumentException("A time needs a due date too: give due as well.");
 
         var existing = store.ListTasks().FirstOrDefault(t => !t.Done && string.Equals(t.Title.Trim(), title, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
@@ -74,6 +77,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             Title = title,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             Due = dueDate,
+            DueTime = time,
             Customer = client?.Name ?? (string.IsNullOrWhiteSpace(customer) ? null : customer.Trim()),
             Source = source,
             Created = clock.GetUtcNow(),
@@ -83,7 +87,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
     }
 
     /// <summary>Changes a to-do, found by id or title, and ticks it off or opens it again. What's left out stays as it is.</summary>
-    public Listed Update(string todo, string? title = null, string? due = null, string? notes = null, bool? done = null)
+    public Listed Update(string todo, string? title = null, string? due = null, string? notes = null, bool? done = null, string? dueTime = null)
     {
         var typed = (todo ?? "").Trim();
         var all = store.ListTasks();
@@ -96,6 +100,11 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
         var (dueGiven, dueDate, dueProblem) = Webignite.Core.Assistants.AssistantLookup.Date(due, "due");
         if (dueProblem.Length > 0)
             throw new ArgumentException(dueProblem);
+        var (timeGiven, time) = ReadTime(dueTime);
+        var newDue = dueGiven ? dueDate : task.Due;
+        var newTime = newDue is null ? null : timeGiven ? time : task.DueTime;
+        if (timeGiven && time is not null && newDue is null)
+            throw new ArgumentException("A time needs a due date too: give due as well.");
         var newTitle = string.IsNullOrWhiteSpace(title) ? task.Title : title.Trim();
         if (newTitle.Length > MaxTitle)
             throw new ArgumentException($"Keep the title under {MaxTitle} characters and put the detail in notes.");
@@ -111,7 +120,8 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
         var saved = Saved(task with
         {
             Title = newTitle,
-            Due = dueGiven ? dueDate : task.Due,
+            Due = newDue,
+            DueTime = newTime,
             Notes = notes is null ? task.Notes : string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             Done = nowDone,
             DoneAt = nowDone == task.Done ? task.DoneAt : nowDone ? clock.GetUtcNow() : null,
@@ -120,6 +130,21 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             ?? new Listed(saved.Id, saved.Title, saved.Notes, saved.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), saved.Customer,
                 saved.Done, "Eddie", false);
     }
+
+    // A time as given: "14:30", "none" to clear it, or left out (not given).
+    private static (bool Given, TimeOnly? Time) ReadTime(string? typed)
+    {
+        if (typed is null)
+            return (false, null);
+        var text = typed.Trim();
+        if (text.Length == 0 || text.Equals("none", StringComparison.OrdinalIgnoreCase))
+            return (true, null);
+        return TimeOnly.TryParseExact(text, ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? (true, time)
+            : throw new ArgumentException("Give due_time as a time like 14:30, or none to clear it.");
+    }
+
+    private static string? Time(TimeOnly? time) => time?.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     private TaskItem Saved(TaskItem task)
     {

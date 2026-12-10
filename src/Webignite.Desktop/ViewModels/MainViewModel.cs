@@ -604,6 +604,11 @@ public partial class MainViewModel : ViewModelBase
             projects.MessagesViewCommand.Execute(null);
         };
         go.MyTasksAction = () => Selected = this[Page.Home];
+        go.EditToDoAction = id =>
+        {
+            OpenTasksDrawer();
+            TasksDrawer?.EditToDo(id);
+        };
         // Create project opens the template gallery, with a blank project as its first choice, as in Asana.
         go.NewProjectAction = () =>
         {

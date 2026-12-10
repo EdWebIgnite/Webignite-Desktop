@@ -46,9 +46,11 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
         Feedback.After(done ? Feedback.DoneTime(services.Settings.Appearance.Motion) : TimeSpan.Zero, page.ShowMyTasks);
     }
 
+    internal void EditTodo(TaskItem todo) => services.Go.EditToDo(todo.Id);
+
     internal void SetTodoDue(TaskItem todo, DateOnly? due)
     {
-        services.Store.ChangeTask(todo.Id, t => t with { Due = due });
+        services.Store.ChangeTask(todo.Id, t => t with { Due = due, DueTime = due is null ? null : t.DueTime });
         page.ShowMyTasks();
     }
 
@@ -126,7 +128,9 @@ public sealed partial class TodoRow : ObservableObject
 
     public WhoMarks? Who => WhoMarks.For(page.PrincipalOf(Todo.For), page.CompanyOf(Todo.CompanyId));
 
-    public string DueText => Todo.Due is { } due ? ProjectRules.DueLabel(due, DateOnly.FromDateTime(DateTime.Today)) : "Due date";
+    public string DueText => Todo.Due is { } due
+        ? ProjectRules.DueLabel(due, DateOnly.FromDateTime(DateTime.Today)) + (Todo.DueTime is { } time ? " " + time.ToString("t", CultureInfo.CurrentCulture) : "")
+        : "Due date";
     public bool HasDue => Todo.Due is not null;
     public bool IsLate => Todo.Due is { } due && !Done && due < DateOnly.FromDateTime(DateTime.Today);
 
@@ -151,6 +155,10 @@ public sealed partial class TodoRow : ObservableObject
 
     [RelayCommand]
     private void Delete() => page.MyTodosPart.DeleteTodo(Todo);
+
+    /// <summary>Its details, time and reminder, in the tasks drawer.</summary>
+    [RelayCommand]
+    private void Edit() => page.MyTodosPart.EditTodo(Todo);
 
     public IReadOnlyList<Project> Projects => page.MyTodosPart.ProjectsToMoveInto();
 

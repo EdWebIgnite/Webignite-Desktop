@@ -6352,9 +6352,11 @@ SaveLooks("planner-home");
     if (drawer.OnDay.Concat(drawer.Late).FirstOrDefault() is { } drawerRow)
     {
         drawerRow.EditCommand.Execute(null);
+        drawer.Editing!.Time.Text = "14:30";
+        drawer.Editing.Time.Remind = drawer.Editing.Time.RemindChoices.First(c => c.Minutes == 15);
         Dispatcher.UIThread.RunJobs();
         Save("tasks-drawer-edit");
-        Check("Edit details opens the task's details inside the drawer", drawer.Editing is not null);
+        Check("Edit details opens the task's details inside the drawer, with its time and reminder", drawer.Editing is not null && drawer.Editing.Time.HasTime);
         drawer.BackCommand.Execute(null);
     }
     drawer.NextDayCommand.Execute(null);
@@ -6362,6 +6364,22 @@ SaveLooks("planner-home");
     drawer.CloseCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
     Check("Close lets the drawer go and brings the button back", vm.TasksDrawer is null && vm.ShowTasksButton);
+
+    // A reminder: a card at the top right that stays until it's ticked off, snoozed, opened or put away.
+    var remindAt = DateTime.Today.AddHours(13).AddMinutes(45);
+    services.Store.SaveTask(new Webignite.Core.Tasks.TaskItem
+    {
+        Id = "snapshot-reminder", Title = "Phone Thabo about the sitemap", Due = DateOnly.FromDateTime(DateTime.Today), DueTime = new TimeOnly(14, 0),
+        Created = DateTimeOffset.UtcNow,
+    });
+    vm.RemindersChanged();
+    vm.Remind(remindAt.AddMinutes(5));
+    Dispatcher.UIThread.RunJobs();
+    Save("reminder-card");
+    Check("A to-do due at a time shows a reminder card with Done and Snooze", vm.ReminderCards.Any(c => c.Title == "Phone Thabo about the sitemap" && c.CanTickOff));
+    foreach (var card in vm.ReminderCards.ToList())
+        card.PutAwayCommand.Execute(null);
+    services.Store.DeleteTask("snapshot-reminder");
 
     var notesSettings = (SettingsViewModel)vm[Page.Settings].Main.Page;
     notesSettings.Open("notes");

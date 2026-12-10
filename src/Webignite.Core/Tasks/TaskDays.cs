@@ -8,7 +8,8 @@ public sealed record DayTask(TaskItem? Todo, ProjectTask? Task, string Where)
     public string Id => Task?.Id ?? Todo!.Id;
     public string Title => Task?.Title ?? Todo!.Title;
     public DateOnly? Due => Task?.Due ?? Todo!.Due;
-    public TimeOnly? DueTime => Task?.DueTime;
+    public TimeOnly? DueTime => Task is not null ? Task.DueTime : Todo!.DueTime;
+    public int? RemindBefore => Task is not null ? Task.RemindBefore : Todo!.RemindBefore;
     public string Notes => Task?.Notes ?? Todo!.Notes ?? "";
     public TaskPriority Priority => Task?.Priority ?? TaskPriority.Normal;
     public bool InProject => Task is not null;
