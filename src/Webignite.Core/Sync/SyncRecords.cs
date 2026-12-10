@@ -166,6 +166,7 @@ public static class RecordMerge
         ["blockedby"] = ["BlockedBy"], ["values"] = ["Values"], ["repeatof"] = ["RepeatOf"], ["repeatfrom"] = ["RepeatFrom"], ["backon"] = ["BackOn"],
         ["urgent"] = ["Urgent"], ["for"] = ["For"], ["company"] = ["CompanyId"], ["waiting"] = ["WaitingFor", "WaitingSince"],
         ["minutes"] = ["Minutes"], ["clickup"] = ["ClickUpId", "ClickUpUrl"],
+        ["check"] = ["CheckBy", "NagMinutes"], ["checked"] = ["Checked"], ["sentback"] = ["SentBack"],
     };
 
     private static readonly Dictionary<string, string[]> CommentMap = new(StringComparer.Ordinal) { ["text"] = ["Text", "Mentions"] };

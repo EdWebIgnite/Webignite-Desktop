@@ -395,6 +395,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         var names = services.Projects.Projects().ToDictionary(p => p.Id, p => p.Name);
         var team = services.Team();
         var today = DateOnly.FromDateTime(DateTime.Today);
+        ListToCheck(me, team);
         // Tasks given to me and my own to-dos, together by when they're due, as Asana's My tasks.
         foreach (var (title, items) in MyWork.ByWhen(mine, todos, today, System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
         {
@@ -413,13 +414,15 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
                 var subtasks = task.ParentId is null ? ProjectRules.SubtaskCount(services.Projects.AllTasks(task.ProjectId).Where(t => t.ParentId == task.Id)) : "";
                 MyRows.Add(new TaskRow(task, null, subtasks, People, this)
                 {
-                    ProjectName = Everyday.Is(task.ProjectId) ? $"From {team.NameOf(task.Created.By)}" : names.GetValueOrDefault(task.ProjectId),
+                    ProjectName = BothTick.Is(task) ? BothTick.Line(task, me, team.NameOf)
+                        : Everyday.Is(task.ProjectId) ? $"From {team.NameOf(task.Created.By)}" : names.GetValueOrDefault(task.ProjectId),
                     IsOpen = task.Id == Detail?.Task.Id,
                 });
             }
             if (items.Count > shown.Count)
                 MyRows.Add(new MyMoreRow(title, items.Count - shown.Count, this));
         }
+        ListWaitingOnCheck(me, team);
         // To-dos you gave your partner: still open, then ticked by them in the last week.
         var given = Everyday.GivenBy(services.Projects.AllTasks(Everyday.Id), me, DateTimeOffset.UtcNow);
         foreach (var to in given.GroupBy(t => t.AssignedTo!))

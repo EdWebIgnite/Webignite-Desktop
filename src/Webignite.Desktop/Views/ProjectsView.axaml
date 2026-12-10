@@ -859,6 +859,30 @@
               <DataTemplate DataType="vm:MyMoreRow">
                 <Button Classes="link" Content="{Binding Text}" Command="{Binding ShowAllCommand}" Margin="30,6,0,2" HorizontalAlignment="Left" />
               </DataTemplate>
+              <!-- A both-tick to-do to check (Confirm, or Not done yet with why) or waiting on the other person to check. -->
+              <DataTemplate DataType="vm:BothTickRow">
+                <Border Background="Transparent" Padding="0,4" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                  <StackPanel Spacing="6" Margin="30,0,0,0">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding CanCheck}">
+                        <Button Classes="primary" Content="Confirm it's done" Command="{Binding ConfirmCommand}" IsVisible="{Binding !IsSendingBack}" />
+                        <Button Content="Not done yet" Command="{Binding NotDoneCommand}" IsVisible="{Binding !IsSendingBack}" />
+                      </StackPanel>
+                      <StackPanel VerticalAlignment="Center">
+                        <Button Classes="link" Content="{Binding Title}" Command="{Binding OpenCommand}" HorizontalAlignment="Left" ToolTip.Tip="Open it" />
+                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Line}" />
+                      </StackPanel>
+                    </DockPanel>
+                    <DockPanel IsVisible="{Binding IsSendingBack}">
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                        <Button Classes="primary" Content="Send back" Command="{Binding SendBackCommand}" />
+                        <Button Classes="quiet" Content="Cancel" Command="{Binding CancelSendBackCommand}" />
+                      </StackPanel>
+                      <TextBox Text="{Binding Why}" PlaceholderText="What still needs doing?" />
+                    </DockPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
               <DataTemplate DataType="vm:MyGroupRow">
                 <DockPanel Margin="0,14,0,2">
                   <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Count}" VerticalAlignment="Center" />

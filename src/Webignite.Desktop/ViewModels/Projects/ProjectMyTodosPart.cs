@@ -98,6 +98,13 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
             page.ShowMyTasks();
     }
 
+    /// <summary>Makes a to-do both tick with your partner (<see cref="TaskMoving.TodoToBothTick"/>); Ctrl+Z puts it back.</summary>
+    internal void BothTickTodo(TaskItem todo, int nagMinutes)
+    {
+        if (page.Ours(() => TaskMoving.TodoToBothTick(services, todo, nagMinutes)) is not null)
+            page.ShowMyTasks();
+    }
+
     /// <summary>A word about the last thing done to a to-do in My tasks, shown under its heading.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMyMessage))]
@@ -178,6 +185,8 @@ public sealed partial class TodoRow : ObservableObject
     public string? GiveToName => page.MyTodosPart.GiveToName();
 
     public void GiveToPartner() => page.MyTodosPart.GiveTodo(Todo);
+
+    public void BothTick(int nagMinutes) => page.MyTodosPart.BothTickTodo(Todo, nagMinutes);
 
     public string Tip => Todo.Notes is { Length: > 0 } notes ? notes : Title;
 

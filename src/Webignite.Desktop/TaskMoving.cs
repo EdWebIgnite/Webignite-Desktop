@@ -118,6 +118,35 @@ public static class TaskMoving
         return saved;
     }
 
+    /// <summary>
+    /// A to-do made into a both-tick one with your partner (<see cref="BothTick"/>): in both your lists, you tick it,
+    /// they confirm it, and whoever it waits on is reminded every <paramref name="nagMinutes"/>. The to-do goes; Undo
+    /// brings it back.
+    /// </summary>
+    public static ProjectTask? TodoToBothTick(AppServices services, TaskItem todo, int nagMinutes)
+    {
+        if (GiveTo(services) is not { } partner)
+            return null;
+        todo = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
+        services.Projects.Everyday();
+        var task = BothTick.Make(todo, partner.Id, nagMinutes, services.Clients.Find(todo.Customer)?.Id, ProjectRules.NewId());
+        var (saved, problems) = services.Projects.AddTask(task);
+        if (saved is null)
+        {
+            services.ShowNote?.Invoke("It couldn't be made", string.Join(" ", problems), null);
+            return null;
+        }
+        services.Store.DeleteTask(todo.Id);
+        TodosChanged(services);
+        services.OfferUndo($"{todo.Title} is both tick with {partner.Name}", () =>
+        {
+            services.Projects.DeleteTask(saved.Id);
+            services.Store.SaveTask(todo);
+            TodosChanged(services);
+        });
+        return saved;
+    }
+
     private static void TodosChanged(AppServices services)
     {
         services.TodayChanged();
