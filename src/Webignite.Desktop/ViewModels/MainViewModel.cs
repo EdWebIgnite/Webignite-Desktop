@@ -61,6 +61,10 @@ public partial class MainViewModel : ViewModelBase
         pages.Add(Page.Settings);
         foreach (var area in areas)
         {
+            // Claude or ChatGPT filed mail: the open Mail pages show the folders as they are now.
+            if (area == "mail")
+                foreach (var mail in Built<MailViewModel>(Page.Mail))
+                    mail.Reload();
             if (area == "projects")
             {
                 services.Projects.ChangedElsewhere();

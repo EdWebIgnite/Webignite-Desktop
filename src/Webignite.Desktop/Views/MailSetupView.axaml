@@ -85,7 +85,7 @@
                      Text="A logo or banner, PNG or JPG, under 300 KB. It goes under your signature on mail sent from this mailbox." />
         </StackPanel>
         <CheckBox Content="Invoices are sent from this mailbox" IsChecked="{Binding SendsInvoices}" />
-        <CheckBox Content="Claude and ChatGPT may read this mailbox and draft replies (they can never send)" IsChecked="{Binding AssistantsMayRead}" />
+        <CheckBox Content="Claude and ChatGPT may read this mailbox, file its mail and draft replies (they can never send or delete)" IsChecked="{Binding AssistantsMayRead}" />
 
         <Border Classes="inset" Padding="14" CornerRadius="8" Background="{DynamicResource Surface2}" IsVisible="{Binding IsEditing}">
           <StackPanel Spacing="8">
