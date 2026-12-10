@@ -402,6 +402,19 @@ public sealed record ProjectTask : ITracked
     public DateOnly? BackOn { get; init; }
 
     /// <summary>
+    /// A both-tick to-do (<see cref="BothTick"/>): who has to confirm it's really done once its maker has ticked it,
+    /// and how often, in minutes, whoever it waits on is reminded. Null for any other task.
+    /// </summary>
+    public string? CheckBy { get; init; }
+    public int? NagMinutes { get; init; }
+
+    /// <summary>A both-tick to-do the checker confirmed: finished for both.</summary>
+    public bool Checked { get; init; }
+
+    /// <summary>Why the checker sent a both-tick to-do back as not done yet, shown to its maker until it's ticked again.</summary>
+    public string? SentBack { get; init; }
+
+    /// <summary>
     /// Who follows it, as Asana's collaborators, by teammate id: they hear about its comments and changes in
     /// Inbox. Whoever makes it, is given it, comments on it or is mentioned on it follows it.
     /// </summary>
@@ -1164,6 +1177,7 @@ public static class ProjectRules
         ("repeatof", t => t.RepeatOf), ("repeatfrom", t => t.RepeatFrom), ("backon", t => t.BackOn),
         ("urgent", t => t.Urgent), ("for", t => t.For), ("company", t => t.CompanyId), ("waiting", t => (t.WaitingFor, t.WaitingSince)),
         ("minutes", t => t.Minutes), ("clickup", t => (t.ClickUpId, t.ClickUpUrl)),
+        ("check", t => (t.CheckBy, t.NagMinutes)), ("checked", t => t.Checked), ("sentback", t => t.SentBack),
     ];
 
     // Lists of people (who follows, who liked) are stamped per person, as "follower:{id}", so two people joining

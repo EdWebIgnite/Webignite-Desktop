@@ -1052,6 +1052,15 @@ public partial class ProjectsView : FullBleedView
             var give = new MenuItem { Header = $"Give to {partner}" };
             give.Click += (_, _) => row.GiveToPartner();
             items.Add(give);
+            // In both your lists; you tick it, they confirm it, and reminders come until both have.
+            var both = new MenuItem { Header = $"Both tick with {partner}" };
+            foreach (var (minutes, label) in Webignite.Core.Projects.BothTick.Every)
+            {
+                var every = new MenuItem { Header = label };
+                every.Click += (_, _) => row.BothTick(minutes);
+                both.Items.Add(every);
+            }
+            items.Add(both);
         }
         items.AddRange([about, new Separator(), delete]);
         new ContextMenu { ItemsSource = items }.Open(sender as Control);

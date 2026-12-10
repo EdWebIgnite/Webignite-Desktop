@@ -5395,6 +5395,35 @@ SaveLooks("projects");
             projectsPage.MyRows.OfType<TodoRow>().Any(r => r.Title == "Renew the Kendal Coffee domain")
             && projectsPage.MySummary.EndsWith("to do, soonest first.", StringComparison.Ordinal));
         Check("There's no To-do page any more: to-dos live in My tasks", !Enum.GetNames<Page>().Contains("Todo"));
+        // Both-tick to-dos and to-dos given away: To check with Confirm and Not done yet, Given to … with the ones you gave.
+        {
+            services.Projects.Everyday();
+            var partnerSaid = new Webignite.Core.Projects.Stamp(team.Partner!.Id, DateTimeOffset.UtcNow.AddHours(-1));
+            var toCheck = services.Store.SaveProjectTask(Webignite.Core.Projects.ProjectRules.Stamped(null, Webignite.Core.Projects.BothTick.Make(
+                new Webignite.Core.Tasks.TaskItem { Id = "snap-both", Title = "Send Bramley the signed contract" }, team.Me.Id, 60, null, "snap-both")
+                with { Done = true }, partnerSaid));
+            var given = services.Projects.AddTask(Webignite.Core.Projects.Everyday.Give(
+                new Webignite.Core.Tasks.TaskItem { Id = "snap-give", Title = "Phone the printer about the proofs" }, team.Partner.Id, null, "snap-give")).Saved!;
+            projectsPage.ShowMineCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var checkRow = projectsPage.MyRows.OfType<BothTickRow>().FirstOrDefault(r => r.Task.Id == toCheck.Id);
+            Check("A both-tick to-do the partner ticked waits under To check, with Confirm and Not done yet",
+                checkRow is { CanCheck: true } && projectsPage.MyRows.OfType<MyGroupRow>().Any(g => g.Title == "To check")
+                && checkRow.Line == $"{team.Partner.Name} says it's done");
+            Check("A to-do given to the partner shows under Given to, not as one of mine",
+                projectsPage.MyRows.OfType<MyGroupRow>().Any(g => g.Title == $"Given to {team.Partner.Name}")
+                && projectsPage.MyRows.OfType<TaskRow>().Count(r => r.Task.Id == given.Id) == 1
+                && services.Projects.Mine(team.Me.Id).All(t => t.Id != given.Id));
+            Check("The Everyday list is never shown as a project", projectsPage.SharedProjects.Concat(projectsPage.PersonalProjects).All(p => p.Project.Id != Webignite.Core.Projects.Everyday.Id));
+            checkRow?.NotDoneCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Save("my-tasks-both-tick");
+            checkRow?.CancelSendBackCommand.Execute(null);
+            services.Projects.DeleteTask(toCheck.Id);
+            services.Projects.DeleteTask(given.Id);
+            projectsPage.ShowMineCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+        }
         window.Width = 1900;
         for (var tick = 0; tick < 10; tick++)
         {

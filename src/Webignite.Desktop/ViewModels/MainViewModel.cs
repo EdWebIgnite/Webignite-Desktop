@@ -434,6 +434,7 @@ public partial class MainViewModel : ViewModelBase
                 services.PresenceChanged?.Invoke();
                 ReleaseIdle(PageIdle);
                 Remind(DateTime.Now);
+                NagBothTicks(DateTimeOffset.Now);
                 // A new version is looked for every hour while Webignite stays open, not only at start.
                 if (Updates.CheckDue(DateTimeOffset.Now))
                     Updates.CheckAsync().Forget("Checking for an update");
