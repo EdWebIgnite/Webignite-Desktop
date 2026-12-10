@@ -50,6 +50,7 @@ public partial class MailView : FullBleedView
         MessageList.AddHandler(PointerPressedEvent, MessagePressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         MessageList.AddHandler(PointerMovedEvent, MessageMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         MessageList.AddHandler(PointerReleasedEvent, (_, _) => pressed = null, RoutingStrategies.Tunnel, handledEventsToo: true);
+        WireMailboxDrag();
     }
 
     private MailViewModel? Mail => DataContext as MailViewModel;

@@ -848,6 +848,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("mail-folded", value.ToList());
     }
 
+    /// <summary>The order the mailboxes were dragged into in Mail's folder list, by id (<c>MailboxOrder</c>).</summary>
+    public IReadOnlyList<string> MailboxOrder
+    {
+        get => store.GetSetting<List<string>>("mail-order") ?? [];
+        set => store.SetSetting("mail-order", value.ToList());
+    }
+
     public HomeSettings Home
     {
         get => store.GetSetting<HomeSettings>("planner-home") ?? new HomeSettings();

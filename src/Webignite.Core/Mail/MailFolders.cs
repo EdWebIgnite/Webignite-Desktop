@@ -126,3 +126,35 @@ public static class MailboxFolding
             : [.. now, mailboxId];
     }
 }
+
+/// <summary>
+/// The order the person dragged their mailboxes into in Mail's folder list, by id (setting <c>mail-order</c>, this
+/// PC). Mailboxes not in it yet (added since) come after, in the order they were added. Only the list changes: which
+/// mailbox everyday mail goes from stays as set.
+/// </summary>
+public static class MailboxOrder
+{
+    public static IReadOnlyList<MailAccount> Sort(IReadOnlyList<MailAccount> accounts, IReadOnlyList<string>? order)
+    {
+        if (order is not { Count: > 0 })
+            return accounts;
+        var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in order)
+            rank.TryAdd(id, rank.Count);
+        return [.. accounts.Select((a, i) => (a, i)).OrderBy(x => rank.TryGetValue(x.a.Id, out var r) ? r : order.Count + x.i).Select(x => x.a)];
+    }
+
+    /// <summary>
+    /// The order after one mailbox is dropped before or after another; the list shown now is the starting point, so
+    /// mailboxes since removed drop out. Unchanged when it's dropped on itself or either isn't in the list.
+    /// </summary>
+    public static IReadOnlyList<string> Move(IReadOnlyList<string> shown, string moved, string target, bool after)
+    {
+        if (moved == target || !shown.Contains(moved, StringComparer.Ordinal) || !shown.Contains(target, StringComparer.Ordinal))
+            return shown;
+        var list = shown.Where(id => id != moved).ToList();
+        var at = list.IndexOf(target) + (after ? 1 : 0);
+        list.Insert(at, moved);
+        return list;
+    }
+}

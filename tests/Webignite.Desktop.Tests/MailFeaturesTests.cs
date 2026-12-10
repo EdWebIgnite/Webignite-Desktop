@@ -268,4 +268,24 @@ public sealed class MailFeaturesTests
             app.Store.ListEvents(DateOnly.FromDateTime(DateTime.Today), DateOnly.FromDateTime(DateTime.Today)).Single(e => e.Title.StartsWith("Call with Brightwater", StringComparison.Ordinal)));
         Assert.Equal("Daniel Okafor", Assert.Single(found).Name);
     });
+
+    [Fact]
+    public Task A_mailbox_dragged_above_another_stays_there() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var demo = Demo(app);
+        app.Store.SaveMailAccount(new MailAccount { Id = "accounts", DisplayName = "Accounts", Address = "accounts@example.com", ImapHost = "i", SmtpHost = "s" });
+        var mail = new MailViewModel(demo);
+        string[] Shown(MailViewModel m) => [.. m.Mailboxes.Where(b => b.Account is not null).Select(b => b.Account!.Id)];
+        var before = Shown(mail);
+        Assert.Equal(3, before.Length);
+        mail.MoveMailbox(before[2], before[0], after: false);
+        string[] moved = [before[2], before[0], before[1]];
+        Assert.Equal(moved, Shown(mail));
+        Assert.Null(mail.Mailboxes[0].Account); // All inboxes stays on top
+        mail.Dispose();
+        var again = new MailViewModel(demo);
+        Assert.Equal(moved, Shown(again));
+        again.Dispose();
+    });
 }

@@ -54,6 +54,11 @@ public partial class MailboxNodeViewModel : ViewModelBase
 
     public bool IsOpen => !IsFolded;
 
+    /// <summary>A line above or below while another mailbox is dragged over this one, where it will go.</summary>
+    [ObservableProperty] public partial bool DropAbove { get; set; }
+
+    [ObservableProperty] public partial bool DropBelow { get; set; }
+
     /// <summary>New folder shows on an open mailbox only.</summary>
     public bool ShowsNewFolder => HasTitle && !IsFolded;
 
