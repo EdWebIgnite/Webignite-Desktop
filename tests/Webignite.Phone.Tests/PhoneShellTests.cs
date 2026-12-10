@@ -188,6 +188,24 @@ public sealed class PhoneShellTests : IAsyncDisposable
         Assert.False(shell.CanGoBack);
     }
 
+    [Fact]
+    public async Task Closing_the_app_while_a_screen_puts_another_up_doesnt_fail()
+    {
+        shell.Start();
+        shell.Go(new PutsItselfBack(shell));
+        shell.Go(new PutsItselfBack(shell));
+        await shell.DisposeAsync();
+        Assert.Null(Record.Exception(() => shell.Go(new PutsItselfBack(shell))));
+    }
+
+    /// <summary>A screen that asks to be shown again as it closes, as a mail that couldn't be kept in Drafts does.</summary>
+    private sealed class PutsItselfBack(PhoneShell shell) : PhonePage(shell)
+    {
+        public override string Title => "Mail";
+
+        public override void Closed() => Shell.Go(this);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await shell.DisposeAsync();

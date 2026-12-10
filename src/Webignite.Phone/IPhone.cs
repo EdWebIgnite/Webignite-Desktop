@@ -32,7 +32,19 @@ public interface IPhone
 
     /// <summary>Opens a web link in the phone's browser.</summary>
     void OpenLink(Uri link);
+
+    /// <summary>Lets the person pick files on the phone to attach; none when they back out.</summary>
+    Task<IReadOnlyList<PickedFile>> PickFilesAsync();
+
+    /// <summary>Lets the person save a file where they choose (Downloads, Drive); true once it's saved.</summary>
+    Task<bool> SaveFileAsync(string name, byte[] data);
+
+    /// <summary>Opens a file in whatever app on the phone shows that kind (a PDF viewer, Photos, Word).</summary>
+    Task OpenFileAsync(string name, string contentType, byte[] data);
 }
+
+/// <summary>A file picked on the phone, read in full.</summary>
+public sealed record PickedFile(string Name, byte[] Data);
 
 /// <summary>Shows one mail's HTML. Made when the reader opens and disposed when it closes, which frees the viewer.</summary>
 public interface IMailViewer : IDisposable

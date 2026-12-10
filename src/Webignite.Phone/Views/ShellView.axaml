@@ -13,6 +13,8 @@
     <DataTemplate DataType="vm:MailboxesViewModel"><v:MailboxesView /></DataTemplate>
     <DataTemplate DataType="vm:MailListViewModel"><v:MailListView /></DataTemplate>
     <DataTemplate DataType="vm:ReaderViewModel"><v:ReaderView /></DataTemplate>
+    <DataTemplate DataType="vm:ComposeViewModel"><v:ComposeView /></DataTemplate>
+    <DataTemplate DataType="vm:MovePickerViewModel"><v:MovePickerView /></DataTemplate>
     <DataTemplate DataType="vm:LockViewModel"><v:LockView /></DataTemplate>
   </UserControl.DataTemplates>
   <Panel>
@@ -39,6 +41,36 @@
       </Border>
       <ContentControl Content="{Binding Current}" />
     </DockPanel>
+    <Border Classes="note" Classes.bad="{Binding Note.IsProblem, FallbackValue=False}" VerticalAlignment="Bottom" Margin="12,0,12,88"
+            Padding="16,6,8,6" CornerRadius="8" MinHeight="48" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Note.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="{Binding Note.ActionText}" Command="{Binding Note.ActCommand}"
+                IsVisible="{Binding Note.HasAction, FallbackValue=False}" FontWeight="SemiBold" Padding="12,8" />
+      </Grid>
+    </Border>
     <ContentControl Content="{Binding Lock}" IsVisible="{Binding IsLocked}" />
   </Panel>
+  <UserControl.Styles>
+    <Style Selector="Border.note">
+      <Setter Property="Background" Value="{DynamicResource Bar}" />
+    </Style>
+    <Style Selector="Border.note TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+    </Style>
+    <Style Selector="Border.note Button">
+      <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+    </Style>
+    <Style Selector="Border.note.bad">
+      <Setter Property="Background" Value="{DynamicResource AttentionSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Attention}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.note.bad TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Border.note.bad Button">
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+  </UserControl.Styles>
 </UserControl>

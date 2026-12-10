@@ -76,6 +76,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
 
     public void Go(PhonePage page)
     {
+        if (closing)
+            return;
         stack.Add(page);
         Show(page);
     }
@@ -128,11 +130,90 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         wentAway = null;
     }
 
+    private CancellationTokenSource? noteTimer;
+
+    /// <summary>The note along the bottom of the app, if one is showing.</summary>
+    [ObservableProperty] public partial ShellNote? Note { get; private set; }
+
+    /// <summary>How the shell waits (the note's few seconds, the Undo before sending); the tests wait no time at all.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Wait { get; set; } = (time, cancel) => Task.Delay(time, cancel);
+
+    /// <summary>Shows a note along the bottom, with an action such as Undo; it goes after <paramref name="lasts"/>.</summary>
+    public ShellNote Tell(string text, bool problem = false, string? actionText = null, Func<Task>? action = null, TimeSpan? lasts = null)
+    {
+        noteTimer?.Cancel();
+        noteTimer?.Dispose();
+        var note = new ShellNote(text, problem, actionText, action);
+        Note = note;
+        var timer = noteTimer = new CancellationTokenSource();
+        HideLater(note, lasts ?? TimeSpan.FromSeconds(problem ? 8 : 4), timer.Token).Forget("Putting a note away");
+        return note;
+    }
+
+    [RelayCommand]
+    private void CloseNote() => Note = null;
+
+    private async Task HideLater(ShellNote note, TimeSpan after, CancellationToken cancel)
+    {
+        try
+        {
+            await Wait(after, cancel);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (Note == note)
+            Note = null;
+    }
+
+    /// <summary>
+    /// Sends a finished mail after <see cref="Core.Phone.PhoneWriting.UndoFor"/>, with Undo on the note meanwhile,
+    /// which opens the mail again as it was. A mail that fails to go is kept in Drafts and the note says why.
+    /// </summary>
+    internal async Task SendAfterUndo(ComposeViewModel mail)
+    {
+        var undone = false;
+        var waiting = new CancellationTokenSource();
+        Tell("Sending…", actionText: "Undo", action: () =>
+        {
+            undone = true;
+            waiting.Cancel();
+            Go(mail);
+            mail.Undone();
+            return Task.CompletedTask;
+        }, lasts: Core.Phone.PhoneWriting.UndoFor + TimeSpan.FromSeconds(1));
+        try
+        {
+            await Wait(Core.Phone.PhoneWriting.UndoFor, waiting.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            waiting.Dispose();
+        }
+        if (undone)
+            return;
+        var (sent, said) = await mail.SendNowAsync();
+        Tell(said, problem: !sent);
+    }
+
+    /// <summary>Set once the app is closing: no screen is put up after that, a mail that couldn't be kept included.</summary>
+    private bool closing;
+
     public async ValueTask DisposeAsync()
     {
-        foreach (var page in stack)
-            page.Closed();
+        if (closing)
+            return;
+        closing = true;
+        // A screen closing may want another put up (a mail that couldn't be kept in Drafts opens again), so the list
+        // is taken first: nothing is added to it while it is being gone through.
+        var pages = stack.ToList();
         stack.Clear();
+        foreach (var page in pages)
+            page.Closed();
         await Services.DisposeAsync();
     }
 }

@@ -32,6 +32,32 @@ public sealed class StandInPhone : IPhone, IDisposable
     {
     }
 
+    /// <summary>What the next Attach picks.</summary>
+    public List<PickedFile> NextPick { get; } = [];
+
+    /// <summary>Files saved or opened, by name.</summary>
+    public List<string> Saved { get; } = [];
+    public List<string> Opened { get; } = [];
+
+    public Task<IReadOnlyList<PickedFile>> PickFilesAsync()
+    {
+        IReadOnlyList<PickedFile> picked = [.. NextPick];
+        NextPick.Clear();
+        return Task.FromResult(picked);
+    }
+
+    public Task<bool> SaveFileAsync(string name, byte[] data)
+    {
+        Saved.Add(name);
+        return Task.FromResult(true);
+    }
+
+    public Task OpenFileAsync(string name, string contentType, byte[] data)
+    {
+        Opened.Add(name);
+        return Task.CompletedTask;
+    }
+
     public void Dispose()
     {
         try

@@ -29,3 +29,27 @@ public static class PhoneDates
         return local.ToString("d MMM yyyy", culture);
     }
 }
+
+/// <summary>Mail being written on the phone, as typed: compared with how it started, to know whether closing it loses anything.</summary>
+public sealed record WrittenMail(string To, string Cc, string Bcc, string Subject, string Body, int Files);
+
+/// <summary>Writing mail on the phone: what a new mail starts with, and whether anything worth keeping was typed.</summary>
+public static class PhoneWriting
+{
+    /// <summary>How long a sent mail waits, with Undo on the screen, before it really goes.</summary>
+    public static readonly TimeSpan UndoFor = TimeSpan.FromSeconds(5);
+
+    /// <summary>A new mail's text: two empty lines to type in, then the mailbox's signature, as on the PC.</summary>
+    public static string Starting(string? signature) =>
+        string.IsNullOrWhiteSpace(signature) ? "" : "\n\n" + signature.Replace("\r", "", StringComparison.Ordinal).Trim();
+
+    /// <summary>Whether anything was typed, added or taken away since the mail opened; spaces and line ends don't count.</summary>
+    public static bool Changed(WrittenMail start, WrittenMail now) =>
+        start.Files != now.Files
+        || !Same(start.To, now.To) || !Same(start.Cc, now.Cc) || !Same(start.Bcc, now.Bcc)
+        || !Same(start.Subject, now.Subject) || !Same(start.Body, now.Body);
+
+    private static bool Same(string a, string b) =>
+        string.Equals(a.Replace("\r", "", StringComparison.Ordinal).Trim().TrimEnd(',', ';').Trim(),
+            b.Replace("\r", "", StringComparison.Ordinal).Trim().TrimEnd(',', ';').Trim(), StringComparison.Ordinal);
+}

@@ -84,7 +84,66 @@ while (reader.IsBusy || reader.Html is null)
 Check("The mail opens from what the phone keeps", reader.Html.Contains("contact page", StringComparison.Ordinal));
 Check("Its attachment is listed", reader.Attachments.Count == 1);
 Save("reader");
+
+reader.ToggleMoreCommand.Execute(null);
+Check("More offers move, mark unread and flag", reader.ShowsMore);
+Save("reader-more");
+reader.ToggleMoreCommand.Execute(null);
+
+reader.PickFolderCommand.Execute(null);
+Settle();
+Check("Move to lists the other folders, Drafts left out", shell.Current is MovePickerViewModel picker
+    && picker.Folders.All(f => f.Folder.Role != FolderRole.Drafts) && picker.Folders.All(f => f.Folder.Path != "INBOX"));
+Save("move-to");
 shell.Back();
+
+reader.ReplyCommand.Execute(null);
+Settle();
+var reply = (ComposeViewModel)shell.Current!;
+Check("Reply goes to the sender, with Re: on the subject", reply.To.Contains("leah@greenway.co.za", StringComparison.Ordinal)
+    && reply.Subject == "Re: Contact form broken");
+Check("Reply carries the mail being answered under it", reply.Quoted?.Contains("contact page", StringComparison.Ordinal) == true);
+Save("reply");
+reply.ConfirmThrowAwayCommand.Execute(null);
+Settle();
+shell.Back();
+shell.CloseNoteCommand.Execute(null);
+
+list.WriteCommand.Execute(null);
+Settle();
+var write = (ComposeViewModel)shell.Current!;
+for (var i = 0; i < 200 && write.Suggestions.Count == 0; i++)
+{
+    write.To = "";
+    write.To = "l";
+    Settle();
+}
+Check("Typing in To suggests people from the mail on the phone", write.Suggestions.Any(c => c.Address == "lucy@fairfieldphysio.co.za"));
+Check("A new mail can come from either mailbox", write.CanPickFrom);
+Save("write");
+write.PickSuggestionCommand.Execute(write.Suggestions.First(c => c.Address == "lucy@fairfieldphysio.co.za"));
+write.Subject = "Saturday slots";
+write.Body = "Hi Lucy, the Saturday slots are on the bookings page now." + write.Body;
+write.ShowCopiesCommand.Execute(null);
+write.Files.Add(new ComposeFile("bookings-page.png", 182_000, null, new byte[10]));
+Save("write-filled");
+write.ThrowAwayCommand.Execute(null);
+Save("write-throw-away");
+write.ConfirmThrowAwayCommand.Execute(null);
+Settle();
+Check("Throwing away a new mail goes back to the list and says so", shell.Current == list && shell.Note?.Text == "Thrown away.");
+
+shell.Tell("Moved to Trash", actionText: "Undo", action: () => Task.CompletedTask);
+Save("note-undo");
+shell.CloseNoteCommand.Execute(null);
+
+list.Search = "invoice";
+for (var i = 0; i < 200 && list.Mail.Count != 1; i++)
+    Settle();
+Check("Search finds mail on the phone by its subject and says the folder", list.IsSearching && list.Mail.Count == 1 && list.Mail[0].ShowsFolder);
+Save("search");
+list.Search = "";
+Settle();
 
 phone.CanLock = true;
 shell.LockNow();
@@ -166,6 +225,7 @@ MailAccount Seed()
         Mail(41, TimeSpan.FromDays(40), "Fairfield Physio", "admin@fairfieldphysio.co.za", "Monthly SEO report", "Thanks for the report, all looks good.", true),
     ]);
     var mime = "From: Leah Green <leah@greenway.co.za>\r\nTo: Eddie <eddie@webignite.co.za>\r\nSubject: Contact form broken\r\n" +
+        "Date: " + (now - TimeSpan.FromHours(2)).ToString("r", System.Globalization.CultureInfo.InvariantCulture) + "\r\nMessage-ID: <form@greenway.co.za>\r\n" +
         "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" +
         "Hi Eddie,\r\n\r\nThe form on the contact page sends nothing since yesterday. I've tried it on my phone and the PC.\r\n\r\n" +
         "Screenshot attached.\r\n\r\nThanks,\r\nLeah\r\n--b\r\nContent-Type: image/png; name=\"form.png\"\r\nContent-Disposition: attachment; filename=\"form.png\"\r\n" +
@@ -187,6 +247,9 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public Task<string?> ScanQrAsync() => Task.FromResult(NextScan);
     public IMailViewer NewMailViewer() => throw new NotSupportedException();
     public void OpenLink(Uri link) { }
+    public Task<IReadOnlyList<PickedFile>> PickFilesAsync() => Task.FromResult<IReadOnlyList<PickedFile>>([]);
+    public Task<bool> SaveFileAsync(string name, byte[] data) => Task.FromResult(false);
+    public Task OpenFileAsync(string name, string contentType, byte[] data) => Task.CompletedTask;
     public void Dispose()
     {
         try
