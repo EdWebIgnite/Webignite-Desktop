@@ -107,6 +107,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
 
     public void StartNew()
     {
+        HidePhoneCode();
         editing = null;
         IsOpen = true;
         Heading = services.Store.ListMailAccounts().Count == 0 ? "Add your first mailbox" : "Add a mailbox";
@@ -124,6 +125,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
 
     public void Edit(MailAccount account)
     {
+        HidePhoneCode();
         editing = account;
         IsOpen = true;
         Heading = account.Address;
@@ -143,6 +145,51 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         Message = services.Mail.HasPassword(account) ? "" : "The password isn't saved on this PC yet.";
         MessageIsProblem = Message.Length > 0;
         Refresh();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPhoneCode))]
+    public partial Avalonia.Media.Imaging.Bitmap? PhoneQr { get; set; }
+
+    [ObservableProperty] public partial string PhoneCode { get; set; } = "";
+    [ObservableProperty] public partial string PhoneCodeNote { get; set; } = "";
+    public bool HasPhoneCode => PhoneQr is not null;
+
+    /// <summary>Shows the QR code and its code that put this mailbox on the phone (<see cref="MailboxTransfer"/>).</summary>
+    [RelayCommand]
+    private void ShowPhoneCode()
+    {
+        if (editing is null)
+            return;
+        var password = services.Secrets.Read(MailService.SecretName(editing));
+        if (string.IsNullOrEmpty(password))
+        {
+            Say("Save the password on this PC first, then put the mailbox on your phone.", true);
+            return;
+        }
+        MailboxCode made;
+        try
+        {
+            made = MailboxTransfer.Make(editing, password, DateTimeOffset.Now);
+        }
+        catch (InvalidOperationException e)
+        {
+            Say(e.Message, true);
+            return;
+        }
+        HidePhoneCode();
+        using (var stream = new MemoryStream(Webignite.Tools.QrCodes.Png(made.Payload, 6)))
+            PhoneQr = new Avalonia.Media.Imaging.Bitmap(stream);
+        PhoneCode = made.Code;
+        PhoneCodeNote = $"Works until {made.Expires.ToLocalTime():t}. A signature picture stays on this PC.";
+    }
+
+    [RelayCommand]
+    private void HidePhoneCode()
+    {
+        PhoneQr?.Dispose();
+        PhoneQr = null;
+        PhoneCode = PhoneCodeNote = "";
     }
 
     private void Refresh()

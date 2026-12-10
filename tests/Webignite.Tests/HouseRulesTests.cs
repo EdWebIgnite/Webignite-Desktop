@@ -98,7 +98,8 @@ public sealed partial class HouseRulesTests
     {
         static SortedSet<string> Names(string file) =>
             new(PaletteKey().Matches(File.ReadAllText(file)).Select(m => m.Groups[1].Value), StringComparer.Ordinal);
-        var palettes = Files("Palette*.axaml").ToList();
+        // The PC's looks; the phone app has one palette of its own (Webignite.Phone/Styles/Palette.axaml).
+        var palettes = Files("Palette*.axaml", Path.Combine(Src, "Webignite.Desktop")).ToList();
         var plain = palettes.Single(f => Path.GetFileName(f) == "Palette.axaml");
         var names = Names(plain);
         Assert.Contains("Canvas", names);
@@ -110,6 +111,7 @@ public sealed partial class HouseRulesTests
             .Select(p => $"{p.File}: missing {string.Join(", ", p.Missing)}; extra {string.Join(", ", p.Extra)}")
             .ToList();
         None(found, "Every palette has the same names as Styles/Palette.axaml, so a look never falls back to another's colour.");
+        Assert.Single(Files("Palette*.axaml", Path.Combine(Src, "Webignite.Phone")));
     }
 
     [GeneratedRegex("x:Key=\"([^\"]+)\"")]

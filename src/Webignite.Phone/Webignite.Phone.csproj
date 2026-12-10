@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ignis on Android: its screens and their logic. Plain .NET, so it builds, tests and is drawn for screenshots on
+       any PC; the Android app (Webignite.Phone.Android) wraps it and adds what only a phone has. -->
+  <PropertyGroup>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RootNamespace>Webignite.Phone</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Webignite.Core\Webignite.Core.csproj" />
+    <ProjectReference Include="..\Webignite.Data\Webignite.Data.csproj" />
+    <ProjectReference Include="..\Webignite.Mail\Webignite.Mail.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Webignite.Phone.Tests" />
+  </ItemGroup>
+</Project>

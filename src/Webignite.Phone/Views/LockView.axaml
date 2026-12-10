@@ -1,0 +1,19 @@
+<!-- Ignis locked: asks for the fingerprint, face or the phone's PIN as soon as it shows. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.LockView"
+             x:DataType="vm:LockViewModel"
+             Background="{DynamicResource Bar}">
+  <StackPanel VerticalAlignment="Center" Margin="32" Spacing="18">
+    <Path Classes="icon" Data="{StaticResource Icon.Key}" Stroke="{DynamicResource BarText}" HorizontalAlignment="Center"
+          RenderTransform="scale(2)" Margin="0,0,0,18" />
+    <TextBlock Text="Ignis is locked" Foreground="{DynamicResource BarText}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold"
+               HorizontalAlignment="Center" />
+    <TextBlock Text="Use your fingerprint, face or the phone's PIN to open your mail." Foreground="{DynamicResource BarMuted}"
+               TextWrapping="Wrap" TextAlignment="Center" />
+    <Button Classes="primary" Content="Unlock" Command="{Binding UnlockCommand}" Background="{DynamicResource Surface}"
+            Foreground="{DynamicResource Text}" />
+    <TextBlock Text="{Binding Note}" Foreground="{DynamicResource BarMuted}" TextAlignment="Center" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,23 @@
+<!--
+  The phone's colour tokens: the PC's light palette (Webignite.Desktop/Styles/Palette.axaml), the few the phone needs.
+  Every phone screen reads its colours from these names only. Red means a problem, green means done, nothing else.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Canvas" Color="#F2F4F3" />
+  <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Surface2" Color="#F7F9F8" />
+  <SolidColorBrush x:Key="Line" Color="#E1E6E3" />
+  <SolidColorBrush x:Key="Text" Color="#1F2A26" />
+  <SolidColorBrush x:Key="Muted" Color="#5F6B66" />
+  <SolidColorBrush x:Key="Bar" Color="#1C1D21" />
+  <SolidColorBrush x:Key="BarText" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="BarMuted" Color="#A3A6AD" />
+  <SolidColorBrush x:Key="Primary" Color="#1C1D21" />
+  <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+  <!-- The dot beside unread mail and its count: blue, as the PC marks where something lands. -->
+  <SolidColorBrush x:Key="Unread" Color="#2E7CF6" />
+  <SolidColorBrush x:Key="Attention" Color="#B4462F" />
+  <SolidColorBrush x:Key="AttentionSoft" Color="#FBEFEC" />
+  <Color x:Key="SystemAccentColor">#1C1D21</Color>
+</ResourceDictionary>

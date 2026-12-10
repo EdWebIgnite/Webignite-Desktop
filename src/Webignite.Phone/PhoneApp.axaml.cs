@@ -1,0 +1,42 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Webignite.Phone.Controls;
+using Webignite.Phone.ViewModels;
+using Webignite.Phone.Views;
+
+namespace Webignite.Phone;
+
+/// <summary>Ignis on the phone. The Android app sets <see cref="Phone"/> before Avalonia starts it.</summary>
+public sealed class PhoneApp : Application
+{
+    /// <summary>What the phone gives the app: set once, before the app starts.</summary>
+    public static IPhone? Phone { get; set; }
+
+    /// <summary>The open app's frame, for the Android app to tell it about the back button and going out of sight.</summary>
+    public static PhoneShell? Shell { get; private set; }
+
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IActivityApplicationLifetime activity)
+            activity.MainViewFactory = MainView;
+        else if (ApplicationLifetime is ISingleViewApplicationLifetime single)
+            single.MainView = MainView();
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private static ShellView MainView()
+    {
+        if (Shell is null)
+        {
+            var phone = Phone ?? throw new InvalidOperationException("The Android app sets PhoneApp.Phone before it starts.");
+            MailBodyHost.Viewers = phone.NewMailViewer;
+            Shell = new PhoneShell(new PhoneServices(phone));
+            Shell.Start();
+        }
+        return new ShellView { DataContext = Shell };
+    }
+}

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ignis on Android: the app that wraps Webignite.Phone and gives it what only a phone has. Not in Webignite.slnx,
+       as it needs .NET's Android workload: build it with
+       dotnet build src/Webignite.Phone.Android -c Release -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <!-- Android 10 and newer. -->
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <ApplicationId>za.co.webignite.ignis</ApplicationId>
+    <ApplicationTitle>Ignis</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <RootNamespace>Webignite.Phone.Android</RootNamespace>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Phones in use are 64-bit ARM; x64 is for the emulator, while testing. -->
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <!-- Not trimmed: the store and the mail code read and write JSON by reflection, which trimming switches off.
+         Trimming saves a few megabytes; it can come back once that JSON is generated at build time. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" />
+    <PackageReference Include="Xamarin.AndroidX.Biometric" />
+    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Webignite.Phone\Webignite.Phone.csproj" />
+  </ItemGroup>
+</Project>
