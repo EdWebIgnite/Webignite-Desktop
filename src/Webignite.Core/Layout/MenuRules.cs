@@ -246,7 +246,7 @@ public static class DockKeys
 }
 
 /// <summary>The small things that can sit beside the dock, in the space left and right of it.</summary>
-public enum BarWidget { Today, Clock, Timer, Chat, Search, QuickNote }
+public enum BarWidget { Today, Clock, Timer, Chat, Search, QuickNote, Sync }
 
 /// <summary>Which side of the dock.</summary>
 public enum BarSide { Left, Right }
@@ -260,8 +260,8 @@ public sealed record BarLayout(IReadOnlyList<BarWidget> Left, IReadOnlyList<BarW
 /// <summary>What sits beside the dock. The person adds, moves and takes off their own.</summary>
 public static class DockBar
 {
-    /// <summary>What a new install shows: the day on the left, chat and the time on the right.</summary>
-    public static readonly BarLayout Usual = new([BarWidget.Today], [BarWidget.Chat, BarWidget.Clock]);
+    /// <summary>What a new install shows: the day on the left, Sync now, chat and the time on the right.</summary>
+    public static readonly BarLayout Usual = new([BarWidget.Today], [BarWidget.Sync, BarWidget.Chat, BarWidget.Clock]);
 
     /// <summary>
     /// Tucked away and never on the bar: the timer, as the work isn't billed by the hour (Time is still under More and
@@ -278,6 +278,7 @@ public static class DockBar
         BarWidget.Chat => "Chat",
         BarWidget.Search => "Search",
         BarWidget.QuickNote => "Quick note",
+        BarWidget.Sync => "Sync now",
         _ => throw new ArgumentOutOfRangeException(nameof(widget), widget, null),
     };
 

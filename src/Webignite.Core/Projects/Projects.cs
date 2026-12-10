@@ -628,6 +628,13 @@ public static class ProjectRules
     public static bool IsMine(ProjectTask task, string meId) => task.AssignedTo is null || task.AssignedTo == meId;
 
     /// <summary>
+    /// A task given to your partner in a project that isn't shared: it never leaves this PC, so they would never get
+    /// it. The app asks whether to share the project.
+    /// </summary>
+    public static bool GivenButNotShared(Project project, ProjectTask task, string partnerId) =>
+        !project.Shared && task.AssignedTo == partnerId && task.Deleted is null;
+
+    /// <summary>
     /// A time of day as someone typed it for when a task is due: "14:00", "2pm", "9", or nothing for no time.
     /// <paramref name="ok"/> is false when it is neither a time nor empty, and the task's time is then left alone.
     /// Read in the PC's own way first, then the plain 24-hour way.

@@ -584,6 +584,24 @@ public sealed partial class TaskDetail : ObservableObject
     {
         OnPropertyChanged(nameof(HasAssignee));
         Change(t => t with { AssignedTo = value?.Value });
+        OnPropertyChanged(nameof(NotReachingPartner));
+        OnPropertyChanged(nameof(NotReachingText));
+    }
+
+    /// <summary>
+    /// Given to your partner in a project only on this PC: it would never reach them, so a line under Assignee says
+    /// so, with Share the project. Nothing is shared until that's clicked.
+    /// </summary>
+    public bool NotReachingPartner => services.MaySync && services.Team().Partner is { } partner
+        && services.Projects.Get(Task.ProjectId) is { } project && ProjectRules.GivenButNotShared(project, Task, partner.Id);
+
+    public string NotReachingText => $"Only on your PC: {services.Team().Partner?.Name ?? "your partner"} won't get this task until {ProjectName} is shared.";
+
+    [RelayCommand]
+    private void ShareProject()
+    {
+        services.ShareProject(Task.ProjectId);
+        OnPropertyChanged(nameof(NotReachingPartner));
     }
     partial void OnWaitingForChanged(string value)
     {

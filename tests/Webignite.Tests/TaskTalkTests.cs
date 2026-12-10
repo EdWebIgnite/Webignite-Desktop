@@ -29,6 +29,10 @@ public sealed class TaskTalkTests
         Assert.Empty(TaskTalk.Changes(before, before with { Order = 9 }, _ => null, _ => null));
         Assert.Equal(ActivityKind.Created, Assert.Single(TaskTalk.Changes(null, T(), _ => null, _ => null)).Kind);
         Assert.Equal(ActivityKind.SubtaskAdded, Assert.Single(TaskTalk.Changes(null, T() with { ParentId = "x" }, _ => null, _ => null)).Kind);
+        // Made already given to someone else, they hear of it as when it's given later; given to yourself, no.
+        var given = TaskTalk.Changes(null, T() with { AssignedTo = "jaco", Created = new Stamp("me", Now) }, _ => null, _ => null);
+        Assert.Equal([(ActivityKind.Created, "Colours"), (ActivityKind.Assigned, "jaco")], given);
+        Assert.Single(TaskTalk.Changes(null, T() with { AssignedTo = "me", Created = new Stamp("me", Now) }, _ => null, _ => null));
 
         string Read(ActivityKind kind, string value = "") => TaskTalk.Describe(new TaskActivity("a", "t", "p", new Stamp("me", Now), kind, value), Name, Culture);
         Assert.Equal("assigned this task to Jaco", Read(ActivityKind.Assigned, "jaco"));
@@ -59,5 +63,15 @@ public sealed class TaskTalkTests
         Assert.Equal(["Eddie", "Jaco"], all.Select(l => l.Who));
         Assert.NotEmpty(TaskTalk.Check("  "));
         Assert.Empty(TaskTalk.Check("Done"));
+    }
+
+    [Fact]
+    public void A_task_given_to_your_partner_in_a_project_only_on_this_PC_is_caught()
+    {
+        var personal = new Project { Id = "p", Name = "Website refresh" };
+        Assert.True(ProjectRules.GivenButNotShared(personal, T() with { AssignedTo = "jaco" }, "jaco"));
+        Assert.False(ProjectRules.GivenButNotShared(personal with { Shared = true }, T() with { AssignedTo = "jaco" }, "jaco"));
+        Assert.False(ProjectRules.GivenButNotShared(personal, T() with { AssignedTo = "me" }, "jaco"));
+        Assert.False(ProjectRules.GivenButNotShared(personal, T(), "jaco"));
     }
 }

@@ -1975,9 +1975,16 @@
             <!-- The fields, as Asana's: name on the left, value on the right -->
             <Grid ColumnDefinitions="100,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10" Classes="fields">
               <TextBlock Classes="field" Text="Assignee" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <c:Monogram Text="{Binding AssignedTo.Label, FallbackValue=''}" Size="24" IsVisible="{Binding HasAssignee}" VerticalAlignment="Center" />
-                <ComboBox ItemsSource="{Binding People}" SelectedItem="{Binding AssignedTo}" MinWidth="180" />
+              <StackPanel Grid.Column="1" Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <c:Monogram Text="{Binding AssignedTo.Label, FallbackValue=''}" Size="24" IsVisible="{Binding HasAssignee}" VerticalAlignment="Center" />
+                  <ComboBox ItemsSource="{Binding People}" SelectedItem="{Binding AssignedTo}" MinWidth="180" />
+                </StackPanel>
+                <!-- Given to your partner in a project only on this PC: it would never reach them. -->
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding NotReachingPartner}">
+                  <TextBlock Classes="problem" Text="{Binding NotReachingText}" TextWrapping="Wrap" MaxWidth="320" VerticalAlignment="Center" />
+                  <Button Classes="link" Content="Share the project" Command="{Binding ShareProjectCommand}" VerticalAlignment="Center" />
+                </StackPanel>
               </StackPanel>
               <TextBlock Grid.Row="1" Classes="field" Text="For" />
               <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8">

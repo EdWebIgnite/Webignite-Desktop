@@ -901,6 +901,43 @@ public partial class MainViewModel : ViewModelBase
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenChat() => services.Go.ToggleChat();
 
+    /// <summary>The sync icon on the bar is turning: a sync asked for by hand is under way.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SyncTip))]
+    public partial bool IsSyncing { get; private set; }
+
+    public string SyncTip => IsSyncing ? "Syncing…"
+        : services.MaySync ? $"Sync now: send your changes to {services.Chat.PartnerName} and fetch theirs"
+        : "Sync now (sign in under Settings, Account and sync first)";
+
+    /// <summary>
+    /// The sync icon on the bar: sends what changed here and fetches what your partner sent, now, waiting for a sync
+    /// already running rather than skipping, then reads the open pages again and says how it went.
+    /// </summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task SyncNow()
+    {
+        if (IsSyncing)
+            return;
+        if (!services.MaySync)
+        {
+            services.ShowNote?.Invoke("Not signed in", "Sign in under Settings, Account and sync to share work with your partner.", () => GoTo(Page.Settings));
+            return;
+        }
+        IsSyncing = true;
+        try
+        {
+            var result = await services.SyncNowAsync(byHand: true);
+            // What came in is shown already; this also reads again pages that only show what's on this PC.
+            services.ReadAgain(["projects", "todos", "clients", "documents", "contacts"]);
+            services.ShowNote?.Invoke(result.Worked && result.Unreadable == 0 ? "Synced" : "Sync didn't finish", result.Summary(), null);
+        }
+        finally
+        {
+            IsSyncing = false;
+        }
+    }
+
     /// <summary>The Browser, from the bar at the top: it opens in a window of its own, as from the Tools tab.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenBrowser() => services.Go.Tool(ToolKind.Browser);

@@ -74,6 +74,25 @@ public sealed class InboxTests : IDisposable
     }
 
     [Fact]
+    public void A_task_my_partner_makes_already_given_to_me_says_she_gave_it_and_finishing_reads_as_finished()
+    {
+        _ = inbox.State;
+        Later();
+        var (_, task) = Setup(hers, "Phone the printer", assigned: "eddie");
+        var given = Assert.Single(inbox.Items(), i => i.TaskId == task.Id);
+        Assert.Equal(InboxKind.Assigned, given.Kind);
+        Assert.Equal("Lize gave you Phone the printer", InboxRules.Headline(given));
+
+        // One I gave her, finished on her PC: I follow it as the one who made it.
+        var (_, mineToHer) = Setup(mine, "Send the logo files", assigned: "lize");
+        Later();
+        hers.ChangeTask(mineToHer.Id, t => t with { Done = true });
+        var finished = inbox.Items().First(i => i.TaskId == mineToHer.Id);
+        Assert.Equal("Lize finished Send the logo files", InboxRules.Headline(finished));
+        Assert.DoesNotContain(inbox.Items(), i => i.TaskId == task.Id && i.Kind != InboxKind.Assigned);
+    }
+
+    [Fact]
     public void Being_given_a_task_mentioned_or_liked_shows_even_on_tasks_I_dont_follow()
     {
         _ = inbox.State;

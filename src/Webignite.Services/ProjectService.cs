@@ -265,6 +265,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         var saved = store.SaveProjectTask(ProjectRules.Stamped(null, TaskTalk.Followed(null, task, now.By), now));
         Record(null, saved, now);
         Changed?.Invoke(task.ProjectId);
+        TellGiven(null, saved, now.By);
         return (saved, []);
     }
 
@@ -274,6 +275,18 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
     /// now. Not raised for the change Undo itself makes.
     /// </summary>
     public event Action<ProjectTask, ProjectTask>? Undoable;
+
+    /// <summary>
+    /// A task was given to someone other than whoever gave it, as it was made or afterwards, from wherever (the task
+    /// panel, a typed "@name", the New task panel). The app checks the person will actually get it.
+    /// </summary>
+    public event Action<ProjectTask>? Given;
+
+    private void TellGiven(ProjectTask? before, ProjectTask after, string by)
+    {
+        if (after.AssignedTo is { } to && to != before?.AssignedTo && to != by && !Actors.IsAssistant(to))
+            Given?.Invoke(after);
+    }
 
     private bool undoing;
 
@@ -323,6 +336,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         Record(current, saved, now);
         Changed?.Invoke(current.ProjectId);
         Offer(current, saved);
+        TellGiven(current, saved, now.By);
         return (saved, []);
     }
 

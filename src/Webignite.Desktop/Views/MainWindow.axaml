@@ -103,6 +103,10 @@
               </Border>
             </Panel>
           </Button>
+          <Button Classes="navtoggle" HorizontalAlignment="Center" Command="{Binding SyncNowCommand}" ToolTip.Tip="{Binding SyncTip}"
+                  IsEnabled="{Binding !IsSyncing}">
+            <c:Icon Data="{StaticResource Icon.Reload}" Size="18" Foreground="{DynamicResource NavText}" />
+          </Button>
           <Button Classes="navtoggle" HorizontalAlignment="Center" Command="{Binding OpenChatCommand}" ToolTip.Tip="{Binding ChatPartnerTip}">
             <Panel>
               <c:Icon Data="{StaticResource Icon.Chat}" Size="18" Foreground="{DynamicResource NavText}" />
@@ -209,6 +213,14 @@
               </Border>
               <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Bell}" Size="16" Foreground="{DynamicResource NavText}" Margin="0,0,10,0" VerticalAlignment="Center" />
               <TextBlock Text="Notifications" Foreground="{DynamicResource NavText}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Button>
+          <!-- Sync now: sends what changed here to your partner and fetches theirs. -->
+          <Button Classes="navsearch" HorizontalAlignment="Stretch" Command="{Binding SyncNowCommand}" ToolTip.Tip="{Binding SyncTip}"
+                  IsEnabled="{Binding !IsSyncing}">
+            <DockPanel>
+              <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Reload}" Size="16" Foreground="{DynamicResource NavText}" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <TextBlock Text="Sync now" Foreground="{DynamicResource NavText}" VerticalAlignment="Center" />
             </DockPanel>
           </Button>
           <!-- Chat with your partner, in a small window; the count is messages not read yet. -->
