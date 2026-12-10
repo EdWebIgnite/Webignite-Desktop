@@ -1774,6 +1774,24 @@ services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme
 }
 services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Light };
 
+// Mailboxes are dragged into order by their names: a line shows where the dragged one will go, and the order stays.
+{
+    var boxes = vm.Mail.Mailboxes.Where(m => m.HasTitle).ToList();
+    if (boxes.Count > 1)
+    {
+        boxes[0].DropAbove = true;
+        Dispatcher.UIThread.RunJobs();
+        Save("mail-mailbox-drop");
+        boxes[0].DropAbove = false;
+        vm.Mail.MoveMailbox(boxes[1].Account!.Id, boxes[0].Account!.Id, after: false);
+        var order = vm.Mail.Mailboxes.Where(m => m.HasTitle).Select(m => m.Account!.Id).ToList();
+        Check("A mailbox dropped above another goes on top and the order is kept",
+            order[0] == boxes[1].Account!.Id && services.Settings.MailboxOrder.SequenceEqual(order) && vm.Mail.Mailboxes[0].Account is null);
+        vm.Mail.MoveMailbox(boxes[0].Account!.Id, boxes[1].Account!.Id, after: false);
+        services.Settings.MailboxOrder = [];
+    }
+}
+
 // The PDF attachment shown in the reading pane. The drawing runs off the screen's thread, so wait for it here.
 {
     Wait(vm.Mail.Reader!.Attachments.First(a => a.Name == "booking-report.pdf").PreviewCommand.ExecuteAsync(null), "The PDF preview finished");
@@ -6360,6 +6378,40 @@ SaveLooks("planner-home");
     drawer.CloseCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
     Check("Close lets the drawer go and brings the button back", vm.TasksDrawer is null && vm.ShowTasksButton);
+
+    // The button can be dragged anywhere: a drag moves it (and doesn't open the drawer), dropped near a side it goes
+    // against it, and a press that doesn't move still opens the drawer.
+    if (window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.Name == "TasksFloat") is { } tasksButton)
+    {
+        Point Middle() => tasksButton.TranslatePoint(new Point(tasksButton.Bounds.Width / 2, tasksButton.Bounds.Height / 2), window) ?? default;
+        void DragTo(Point to)
+        {
+            var from = Middle();
+            window.MouseDown(from, Avalonia.Input.MouseButton.Left);
+            for (var step = 1; step <= 6; step++)
+                window.MouseMove(new Point(from.X + (to.X - from.X) * step / 6, from.Y + (to.Y - from.Y) * step / 6), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, Avalonia.Input.MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        DragTo(new Point(640, 300));
+        window.MouseMove(new Point(-10, -10));
+        Save("tasks-button-moved");
+        Check("The Tasks button dragged into the open stays there, round, without opening the drawer",
+            vm.TasksDrawer is null && Webignite.Core.Layout.FloatPlacing.Edge(vm.TasksPlace) == Webignite.Core.Layout.FloatEdge.None
+            && tasksButton.Classes.Contains("open") && Math.Abs(Middle().Y - 300) < 30);
+        DragTo(new Point(12, 500));
+        Check("Dropped near the left side, it goes against it as a tab", Webignite.Core.Layout.FloatPlacing.Edge(vm.TasksPlace) == Webignite.Core.Layout.FloatEdge.Left
+            && tasksButton.Classes.Contains("left") && tasksButton.Margin.Left == 0);
+        var press = Middle();
+        window.MouseDown(press, Avalonia.Input.MouseButton.Left);
+        window.MouseUp(press, Avalonia.Input.MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Check("A click on the moved button still opens the drawer", vm.TasksDrawer is not null);
+        vm.TasksDrawer?.CloseCommand.Execute(null);
+        vm.MoveTasksButton(Webignite.Core.Layout.FloatPlace.Start);
+        window.MouseMove(new Point(-10, -10));
+        Dispatcher.UIThread.RunJobs();
+    }
 
     // A reminder: a card at the top right that stays until it's ticked off, snoozed, opened or put away.
     var remindAt = DateTime.Today.AddHours(13).AddMinutes(45);

@@ -195,6 +195,13 @@
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
     </Style>
+    <!-- Where a dragged mailbox will go: a line above or below another -->
+    <Style Selector="Border.mailboxdrop">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="Margin" Value="4,0,4,2" />
+      <Setter Property="CornerRadius" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource DropMark}" />
+    </Style>
     <!-- A mailbox's name: a click folds it up to its Inbox -->
     <Style Selector="Button.mailboxhead">
       <Setter Property="Background" Value="Transparent" />
@@ -347,12 +354,15 @@
               <ItemsControl ItemsSource="{Binding Mailboxes}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MailboxNodeViewModel">
-                    <StackPanel Classes="mailbox" Background="Transparent">
+                    <!-- A mailbox is dragged by its name to put it above or below another (MailView.axaml.cs). -->
+                    <StackPanel Classes="mailbox" Background="Transparent" DragDrop.AllowDrop="{Binding HasTitle}"
+                                DragDrop.DragOver="MailboxDragOver" DragDrop.DragLeave="MailboxDragLeave" DragDrop.Drop="MailboxDrop">
+                      <Border Classes="mailboxdrop" IsVisible="{Binding DropAbove}" />
                       <DockPanel Margin="4,0,4,4" IsVisible="{Binding HasTitle}">
                         <Button DockPanel.Dock="Right" Classes="link onhover" FontSize="{DynamicResource Text12}" Content="Edit" Command="{Binding EditCommand}" />
                         <!-- A click on the name folds the mailbox up to its name and Inbox, or opens it again -->
                         <Button Classes="mailboxhead" Command="{Binding ToggleFoldCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                ToolTip.Tip="Fold up to the inbox, or show every folder">
+                                ToolTip.Tip="Fold up to the inbox, or show every folder. Drag it to move the mailbox up or down.">
                           <DockPanel>
                             <Panel DockPanel.Dock="Left" Width="16" Margin="0,2,4,0" VerticalAlignment="Top">
                               <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsOpen}" />
@@ -395,6 +405,7 @@
                           <TextBlock Text="New folder" />
                         </StackPanel>
                       </Button>
+                      <Border Classes="mailboxdrop" IsVisible="{Binding DropBelow}" />
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

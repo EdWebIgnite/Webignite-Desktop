@@ -348,7 +348,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             ? accounts.Sum(a => services.Store.ListMailFolders(a.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Unread ?? 0)
             : (int?)null));
         var folded = services.Settings.FoldedMailboxes;
-        foreach (var account in accounts)
+        foreach (var account in MailboxOrder.Sort(accounts, services.Settings.MailboxOrder))
             Mailboxes.Add(new MailboxNodeViewModel(account, services.Store.ListMailFolders(account.Id), this) { IsFolded = folded.Contains(account.Id) });
         LoadCategories();
         LoadClientChoices();
@@ -431,6 +431,19 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     {
         services.Settings.FoldedMailboxes = MailboxFolding.Toggle(services.Settings.FoldedMailboxes, mailbox.Account!.Id);
         mailbox.IsFolded = !mailbox.IsFolded;
+    }
+
+    /// <summary>A mailbox dragged above or below another in the folder list; the order is kept.</summary>
+    public void MoveMailbox(string moved, string target, bool after)
+    {
+        var shown = Mailboxes.Where(m => m.Account is not null).Select(m => m.Account!.Id).ToList();
+        var order = MailboxOrder.Move(shown, moved, target, after);
+        if (order.SequenceEqual(shown))
+            return;
+        services.Settings.MailboxOrder = order;
+        var node = Mailboxes.First(m => m.Account?.Id == moved);
+        var top = Mailboxes.Count(m => m.Account is null); // All inboxes and Important stay first
+        Mailboxes.Move(Mailboxes.IndexOf(node), top + order.ToList().IndexOf(moved));
     }
 
     public void Open(FolderNodeViewModel folder)
