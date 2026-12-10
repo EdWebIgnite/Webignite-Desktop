@@ -30,7 +30,7 @@ public sealed class EmojiPicker : UserControl
         this.recent = recent;
         Width = 352;
         // Emoji sit loose, lit up only under the pointer and on the group showing.
-        Styles.Add(new Style(x => x.OfType<Button>())
+        Styles.Add(new Style(x => x.OfType<Button>().Class("emoji"))
         {
             Setters =
             {
@@ -39,11 +39,11 @@ public sealed class EmojiPicker : UserControl
                 new Setter(Button.CornerRadiusProperty, new CornerRadius(6)),
             },
         });
-        Styles.Add(new Style(x => x.OfType<Button>().Class("on"))
+        Styles.Add(new Style(x => x.OfType<Button>().Class("emoji").Class("on"))
         {
             Setters = { new Setter(Button.BackgroundProperty, new DynamicResourceExtension("Surface2")) },
         });
-        Styles.Add(new Style(x => x.OfType<Button>().Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+        Styles.Add(new Style(x => x.OfType<Button>().Class("emoji").Class(":pointerover").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
         {
             Setters = { new Setter(ContentPresenter.BackgroundProperty, new DynamicResourceExtension("Surface2")) },
         });
@@ -79,7 +79,7 @@ public sealed class EmojiPicker : UserControl
     {
         var tab = new Button
         {
-            Classes = { "quiet" }, Content = new TextBlock { Text = emoji, FontSize = 16, FontFamily = EmojiFont }, Padding = new Thickness(5, 2), Tag = id,
+            Classes = { "emoji" }, Content = new TextBlock { Text = emoji, FontSize = 16, FontFamily = EmojiFont }, Padding = new Thickness(5, 2), Tag = id,
         };
         ToolTip.SetTip(tab, name);
         tab.Click += (_, _) =>
@@ -121,7 +121,7 @@ public sealed class EmojiPicker : UserControl
         {
             var button = new Button
             {
-                Classes = { "quiet" }, Width = 38, Height = 38, Padding = new Thickness(0),
+                Classes = { "emoji" }, Width = 38, Height = 38, Padding = new Thickness(0),
                 HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
                 Content = new TextBlock { Text = text, FontSize = 22, FontFamily = EmojiFont },
             };
