@@ -131,6 +131,13 @@
           </StackPanel>
         </Button>
       </DataTemplate>
+      <DataTemplate x:Key="Sync" x:DataType="vm:BarItem">
+        <Button Classes="baritem" Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).SyncNowCommand}"
+                ToolTip.Tip="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).SyncTip}"
+                IsEnabled="{Binding !$parent[UserControl].((vm:MainViewModel)DataContext).IsSyncing}">
+          <c:Icon Data="{StaticResource Icon.Reload}" Size="15" VerticalAlignment="Center" />
+        </Button>
+      </DataTemplate>
       <DataTemplate x:Key="Search" x:DataType="vm:BarItem">
         <Button Classes="baritem" Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).Search.ShowCommand}" ToolTip.Tip="Search everything (Ctrl+K)">
           <StackPanel Orientation="Horizontal" Spacing="8">

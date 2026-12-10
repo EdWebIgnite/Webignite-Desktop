@@ -159,7 +159,7 @@ public static class InboxRules
         InboxKind.Assigned => $"{item.Who} gave you {item.TaskTitle}",
         InboxKind.Mentioned => $"{item.Who} mentioned you on {item.TaskTitle}",
         InboxKind.Commented => $"{item.Who} commented on {item.TaskTitle}",
-        InboxKind.Completed => $"{item.Who} completed {item.TaskTitle}",
+        InboxKind.Completed => $"{item.Who} finished {item.TaskTitle}",
         InboxKind.Liked => $"{item.Who} {item.Line}",
         InboxKind.Message => $"{item.Who} {item.Line}: {item.TaskTitle}",
         InboxKind.Added => $"{item.Who} added you to {item.TaskTitle}",

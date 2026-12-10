@@ -133,7 +133,14 @@ public static class TaskTalk
         Func<string?, string?> headingName, Func<string, string?> projectName)
     {
         if (before is null)
-            return [(after.ParentId is null ? ActivityKind.Created : ActivityKind.SubtaskAdded, after.Title)];
+        {
+            // Made already given to someone else ("@Jaco" typed, or picked in the New task panel): that's said too, so
+            // they hear they have it, as when it's given afterwards.
+            (ActivityKind, string) made = (after.ParentId is null ? ActivityKind.Created : ActivityKind.SubtaskAdded, after.Title);
+            return after.AssignedTo is { } given && given != after.Created.By && !Actors.IsAssistant(given)
+                ? [made, (ActivityKind.Assigned, given)]
+                : [made];
+        }
         var changes = new List<(ActivityKind, string)>();
         if (!before.Done && after.Done)
             changes.Add((ActivityKind.Completed, ""));

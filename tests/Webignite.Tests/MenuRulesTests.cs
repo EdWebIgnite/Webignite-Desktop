@@ -186,21 +186,21 @@ public sealed class MenuRulesTests
         Assert.Equal([BarWidget.Search, BarWidget.QuickNote], DockBar.Available(bar));
 
         bar = DockBar.Add(bar, BarWidget.Search, BarSide.Right);
-        Assert.Equal([BarWidget.Chat, BarWidget.Clock, BarWidget.Search], bar.Right);
+        Assert.Equal([BarWidget.Sync, BarWidget.Chat, BarWidget.Clock, BarWidget.Search], bar.Right);
 
         // Adding one already there moves it, so it is never on the bar twice.
         bar = DockBar.Add(bar, BarWidget.Search, BarSide.Left);
         Assert.Equal([BarWidget.Today, BarWidget.Search], bar.Left);
-        Assert.Equal([BarWidget.Chat, BarWidget.Clock], bar.Right);
+        Assert.Equal([BarWidget.Sync, BarWidget.Chat, BarWidget.Clock], bar.Right);
 
         bar = DockBar.Across(bar, BarWidget.Search);
         Assert.Equal([BarWidget.Today], bar.Left);
-        Assert.Equal([BarWidget.Chat, BarWidget.Clock, BarWidget.Search], bar.Right);
+        Assert.Equal([BarWidget.Sync, BarWidget.Chat, BarWidget.Clock, BarWidget.Search], bar.Right);
         Assert.Equal(bar, DockBar.Across(bar, BarWidget.QuickNote)); // not on the bar: nothing to move
 
         bar = DockBar.Remove(bar, BarWidget.Chat);
         Assert.DoesNotContain(BarWidget.Chat, bar.All);
-        Assert.Equal(["Clock", "Search"], DockBar.Saved(bar.Right));
+        Assert.Equal(["Sync", "Clock", "Search"], DockBar.Saved(bar.Right));
 
         // What is saved reads back the same.
         var again = DockBar.Shown(DockBar.Saved(bar.Left), DockBar.Saved(bar.Right));

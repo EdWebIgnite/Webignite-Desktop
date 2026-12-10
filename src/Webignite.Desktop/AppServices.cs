@@ -106,6 +106,9 @@ public sealed class AppServices : IDisposable
     // A task ticked off, dated, given to someone or moved can be undone, from the note or with Ctrl+Z.
     private ProjectService WithUndo(ProjectService service)
     {
+        // What changes here goes to your partner in moments, not at the next 15-minute sync.
+        service.Changed += _ => SendSoon();
+        service.Given += CheckGivenReaches;
         service.Undoable += (before, after) =>
         {
             OfferUndo(
@@ -205,6 +208,20 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public async Task<SyncResult> SyncNowAsync(bool byHand = false, bool full = false)
     {
+        var result = await SyncOnceAsync(byHand, full);
+        // Asked for by hand, on closing or after a change here: a sync already running (the chat's, every few seconds
+        // while you're at the PC, which only carries chat) is waited for and this one runs after it, rather than being
+        // skipped and leaving your tasks unsent.
+        for (var tries = 0; (byHand || full) && result.Skipped && tries < 60 && MaySync; tries++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            result = await SyncOnceAsync(byHand, full);
+        }
+        return result;
+    }
+
+    private async Task<SyncResult> SyncOnceAsync(bool byHand, bool full)
+    {
         var xeroApp = Settings.Xero.ClientId;
         var usedXero = Settings.UsesXero;
         var quick = !byHand && !full && !Webignite.Core.Sync.SyncTiming.FullDue(lastFullSync, DateTimeOffset.UtcNow);
@@ -233,11 +250,11 @@ public sealed class AppServices : IDisposable
             await Task.Run(() => Account.RefreshLicenceAsync(byHand ? TimeSpan.Zero : TimeSpan.FromHours(12), DateTimeOffset.UtcNow));
         // The owner cleared old files: this PC takes its own copies off too, before the pages read again.
         if (result.Kinds.Contains(Webignite.Core.Sync.SyncKinds.Setting) && await Task.Run(Clearing.ApplyHere))
-            AreasChanged?.Invoke(["chat", "projects"]);
+            TakeIn(["chat", "projects"]);
         if (result.Changed > 0)
         {
             // Only the pages that show what came in read again; one chat message doesn't refresh Invoices.
-            AreasChanged?.Invoke(Webignite.Core.Sync.SyncKinds.Areas(result.Kinds));
+            TakeIn(Webignite.Core.Sync.SyncKinds.Areas(result.Kinds));
             ChatArrived?.Invoke();
             AnnounceChat(await Task.Run(Chat.NewlyArrived));
             AnnounceInbox(await Task.Run(Inbox.NewlyArrived));
@@ -256,6 +273,80 @@ public sealed class AppServices : IDisposable
     }
 
     private string? lastSyncProblem;
+
+    // What came in from the partner, shown on the pages. The pages' reading again raises the same "projects changed"
+    // as a change made here, so while it runs nothing is sent back: only what's changed on this PC goes.
+    private bool takingIn;
+
+    /// <summary>The pages showing these areas read again, as after a sync, without that counting as a change made here.</summary>
+    public void ReadAgain(IReadOnlyList<string> areas) => TakeIn(areas);
+
+    private void TakeIn(IReadOnlyList<string> areas)
+    {
+        takingIn = true;
+        try
+        {
+            AreasChanged?.Invoke(areas);
+        }
+        finally
+        {
+            takingIn = false;
+        }
+    }
+
+    private CancellationTokenSource? sendSoon;
+
+    /// <summary>
+    /// A task or project changed here: it goes to your partner in a few seconds (<see cref="Webignite.Core.Sync.SyncTiming.SendAfter"/>),
+    /// and whatever they sent comes in at the same time, rather than waiting for the 15-minute sync. Changes close
+    /// together go as one.
+    /// </summary>
+    public void SendSoon()
+    {
+        if (takingIn || !MaySync)
+            return;
+        sendSoon?.Cancel();
+        sendSoon?.Dispose();
+        var wait = sendSoon = new CancellationTokenSource();
+        SendAfterWait(wait.Token).Forget("Sending a change to your partner");
+    }
+
+    private async Task SendAfterWait(CancellationToken cancel)
+    {
+        try
+        {
+            await Task.Delay(Webignite.Core.Sync.SyncTiming.SendAfter, cancel);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        // A sync already running may have started before the change: this one goes straight after it.
+        await SyncNowAsync(full: true);
+    }
+
+    /// <summary>
+    /// A task was just given to your partner in a project that isn't shared, so it would never reach them: a note asks
+    /// whether to share the project, and only a click shares it.
+    /// </summary>
+    private void CheckGivenReaches(Webignite.Core.Projects.ProjectTask task)
+    {
+        if (!MaySync || Team().Partner is not { } partner || Projects.Get(task.ProjectId) is not { } project
+            || !Webignite.Core.Projects.ProjectRules.GivenButNotShared(project, task, partner.Id))
+            return;
+        ShowNote?.Invoke($"{partner.Name} won't get this yet",
+            $"{project.Name} is only on your PC. Click to share it with {partner.Name}, so {task.Title} reaches them.",
+            () => ShareProject(project.Id));
+    }
+
+    /// <summary>Shares a project with your partner, with Undo, and sends it straight away.</summary>
+    public void ShareProject(string projectId)
+    {
+        if (Projects.Change(projectId, p => p with { Shared = true }).Saved is not { } shared)
+            return;
+        var partner = Team().Partner?.Name ?? "your partner";
+        OfferUndo($"Shared {shared.Name} with {partner}", () => Projects.Change(projectId, p => p with { Shared = false }));
+    }
 
     /// <summary>The last sync didn't get through to the server; the chat then waits for the minute's sync instead of trying every few seconds.</summary>
     public bool SyncInTrouble => lastSyncProblem is not null;
@@ -909,6 +1000,8 @@ public sealed class AppServices : IDisposable
             Task.Run(() => open.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(3));
         xero?.Dispose();
         chatGpt?.Dispose();
+        sendSoon?.Cancel();
+        sendSoon?.Dispose();
         sync?.Dispose();
         account?.Dispose();
         Store.Dispose();
