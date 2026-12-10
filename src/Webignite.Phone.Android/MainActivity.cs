@@ -19,6 +19,10 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         Showing = this;
         base.OnCreate(savedInstanceState);
+        // Android 13 and newer ask the person once whether Ignis may say when new mail comes.
+        if (OperatingSystem.IsAndroidVersionAtLeast(33)
+            && CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != Permission.Granted)
+            RequestPermissions([global::Android.Manifest.Permission.PostNotifications], 1);
     }
 
     protected override void OnResume()
@@ -49,6 +53,7 @@ public sealed class MainApplication(IntPtr handle, JniHandleOwnership ownership)
     {
         PhoneApp.Phone = new AndroidPhone(this, () => MainActivity.Showing);
         base.OnCreate();
+        MailCheckWorker.Schedule(this);
     }
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => base.CustomizeAppBuilder(builder).WithInterFont();

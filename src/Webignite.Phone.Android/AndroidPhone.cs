@@ -17,6 +17,20 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
 
     public string DataFolder => Path.Combine(app.FilesDir!.AbsolutePath, "ignis");
 
+    public int Version => (int)Package().LongVersionCode;
+
+    public string VersionName => Package().VersionName ?? "";
+
+    private global::Android.Content.PM.PackageInfo Package()
+    {
+        var packages = app.PackageManager!;
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            return packages.GetPackageInfo(app.PackageName!, global::Android.Content.PM.PackageManager.PackageInfoFlags.Of(0L))!;
+#pragma warning disable CA1422, CS0618 // Before Android 13 there's only the older way to ask.
+        return packages.GetPackageInfo(app.PackageName!, (global::Android.Content.PM.PackageInfoFlags)0)!;
+#pragma warning restore CA1422, CS0618
+    }
+
     public ISecretStore Secrets => secrets.Value;
 
     /// <summary>

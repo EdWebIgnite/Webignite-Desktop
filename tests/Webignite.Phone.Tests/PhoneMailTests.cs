@@ -9,13 +9,16 @@ public sealed class PhoneMailTests : IAsyncDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 9, 0, 0, TimeSpan.FromHours(2));
 
+    /// <summary>What "GitHub" answers the update check with: nothing newer, unless a test says otherwise.</summary>
+    private string Releases { get; set; } = "[]";
+
     private readonly StandInPhone phone = new();
     private readonly PhoneShell shell;
     private readonly MailAccount account;
 
     public PhoneMailTests()
     {
-        shell = new PhoneShell(new PhoneServices(phone, new FixedClock(Now)));
+        shell = new PhoneShell(new PhoneServices(phone, new FixedClock(Now)) { FetchReleases = _ => Task.FromResult(Releases) });
         var store = shell.Services.Store;
         account = store.SaveMailAccount(new MailAccount
         {

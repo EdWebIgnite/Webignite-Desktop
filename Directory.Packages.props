@@ -11,11 +11,15 @@
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.5" />
-    <!-- Ignis on Android (Webignite.Phone.Android): Avalonia's Android host, the fingerprint and PIN prompt, and
-         Google's QR scanner, which needs no camera permission. -->
+    <!-- Ignis on Android (Webignite.Phone.Android): Avalonia's Android host, the fingerprint and PIN prompt,
+         Google's QR scanner, which needs no camera permission, and WorkManager for the look for new mail. -->
     <PackageVersion Include="Avalonia.Android" Version="12.1.5" />
     <PackageVersion Include="Xamarin.AndroidX.Biometric" Version="1.1.0.33" />
     <PackageVersion Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.17" />
+    <PackageVersion Include="Xamarin.AndroidX.Work.Runtime" Version="2.11.2.1" />
+    <!-- WorkManager asks for Tracing.Ktx 1.3, but the rest of the Android app already brings Tracing 2.0, which 1.3
+         won't sit beside: the 2.0 Ktx to match. -->
+    <PackageVersion Include="Xamarin.AndroidX.Tracing.Tracing.Ktx" Version="2.0.0" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.5" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.5" />
     <PackageVersion Include="Avalonia.Headless" Version="12.1.5" />

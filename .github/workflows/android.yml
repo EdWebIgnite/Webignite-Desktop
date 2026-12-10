@@ -3,20 +3,36 @@ name: Android app
 # Builds Ignis for Android (src/Webignite.Phone.Android) into an APK kept with the run, to install on a phone for
 # testing. Its own workflow, so the PC app's releases never wait on it. GitHub's Ubuntu machines carry the Android
 # SDK and Java already; only .NET's Android workload is added.
+#
+# Signing: a phone only installs an update over Ignis when both are signed with the same key. Pull requests are
+# signed with a throwaway key, for testing only. On main, once the release key is in the repository's secrets
+# (ANDROID_KEYSTORE, the key file in base64, and ANDROID_KEY_PASSWORD), the APK is signed with it and, when the merge
+# changed the phone app, published as a pre-release tagged phone-<run>, which the phone's update check finds
+# (PhoneUpdates in Core). Pre-release, so the PC app's own updates, which skip pre-releases, never take it for theirs.
+# Run workflow on the Actions tab publishes one by hand.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # The number goes up with every run, so each release is newer than the last; people see 0.1.<number>.
+      VERSION: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
@@ -26,9 +42,49 @@ jobs:
           key: nuget-android-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
           restore-keys: nuget-android-
       - run: dotnet workload install android
-      - run: dotnet build src/Webignite.Phone.Android -c Release
+      - name: Use the release key
+        id: key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE" ]; then
+            echo "No release key in the secrets yet: signed with a throwaway key, and not published."
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/ignis.keystore"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - name: Build
+        env:
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNED: ${{ steps.key.outputs.signed }}
+        run: |
+          args=(-c Release -p:ApplicationVersion=$VERSION -p:ApplicationDisplayVersion=0.1.$VERSION)
+          if [ "$SIGNED" = "true" ]; then
+            # The passwords are read from the environment by the build, never written on its command line.
+            args+=(-p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$RUNNER_TEMP/ignis.keystore" -p:AndroidSigningKeyAlias=ignis
+                   -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD -p:AndroidSigningStorePass=env:ANDROID_KEY_PASSWORD)
+          fi
+          dotnet build src/Webignite.Phone.Android "${args[@]}"
+      - name: Forget the release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ignis.keystore"
       - uses: actions/upload-artifact@v7
         with:
           name: ignis-android
           path: src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk
           retention-days: 30
+      - name: Publish for the phones' update check
+        if: steps.key.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] \
+             && ! git diff --name-only HEAD~1 HEAD | grep -qE '^src/(Webignite\.Phone|Webignite\.Mail/|Webignite\.Data/|Webignite\.Core/Phone/)'; then
+            echo "This merge didn't change the phone app: no new release."
+            exit 0
+          fi
+          apk=$(ls src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk | head -n 1)
+          gh release create "phone-$VERSION" "$apk" --title "Ignis for Android 0.1.$VERSION" \
+            --notes "Ignis for Android. Open Ignis on the phone and tap Get it, or download the APK here." \
+            --prerelease --latest=false --target "$GITHUB_SHA"

@@ -7,12 +7,15 @@ public sealed class PhoneShellTests : IAsyncDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 9, 0, 0, TimeSpan.FromHours(2));
 
+    /// <summary>What "GitHub" answers the update check with: nothing newer, unless a test says otherwise.</summary>
+    private string Releases { get; set; } = "[]";
+
     private readonly StandInPhone phone = new();
     private readonly PhoneShell shell;
 
     public PhoneShellTests()
     {
-        shell = new PhoneShell(new PhoneServices(phone, new FixedClock(Now)));
+        shell = new PhoneShell(new PhoneServices(phone, new FixedClock(Now)) { FetchReleases = _ => Task.FromResult(Releases) });
     }
 
     /// <summary>A mailbox on a server nothing listens on, so anything that goes to it fails at once.</summary>
@@ -26,6 +29,81 @@ public sealed class PhoneShellTests : IAsyncDisposable
         SmtpHost = "127.0.0.1",
         SmtpPort = 1,
     };
+
+    private const string Newer = """
+        [{"tag_name":"v0.2.900","name":"Ignis 0.2.900","prerelease":false,"assets":[{"name":"WebigniteDesktop-win-Setup.exe","browser_download_url":"https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/v0.2.900/x.exe"}]},
+         {"tag_name":"phone-12","name":"Ignis 0.1.12","prerelease":true,"assets":[{"name":"za.co.webignite.ignis-Signed.apk","browser_download_url":"https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/phone-12/za.co.webignite.ignis-Signed.apk"}]}]
+        """;
+
+    [Fact]
+    public async Task A_newer_ignis_on_github_is_offered_once_and_get_it_downloads_it_in_the_browser()
+    {
+        Releases = Newer;
+        shell.Start();
+        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        Assert.True(shell.HasUpdate);
+        Assert.Equal("A newer Ignis is ready: Ignis 0.1.12.", shell.UpdateText);
+        Assert.Equal("Get it", shell.Note!.ActionText);
+        await shell.Note.Act();
+        Assert.Equal("https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/phone-12/za.co.webignite.ignis-Signed.apk", Assert.Single(phone.Links).AbsoluteUri);
+
+        var mailboxes = new MailboxesViewModel(shell);
+        shell.Go(mailboxes);
+        Assert.True(mailboxes.HasUpdate);
+        Assert.Equal("Ignis 0.1.10", mailboxes.Version);
+    }
+
+    [Fact]
+    public async Task The_update_check_looks_at_most_every_twelve_hours_and_says_nothing_when_this_is_the_newest()
+    {
+        var asked = 0;
+        shell.Services.FetchReleases = _ =>
+        {
+            asked++;
+            return Task.FromResult(Newer);
+        };
+        phone.Version = 12;
+        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(1, asked);
+        Assert.False(shell.HasUpdate);
+        Assert.Null(shell.Note);
+    }
+
+    [Fact]
+    public async Task No_signal_for_the_update_check_is_tried_again_next_time()
+    {
+        var asked = 0;
+        shell.Services.FetchReleases = _ =>
+        {
+            asked++;
+            throw new HttpRequestException("No signal");
+        };
+        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, asked);
+        Assert.False(shell.HasUpdate);
+    }
+
+    [Fact]
+    public async Task The_look_for_new_mail_tells_only_about_unread_mail_newer_than_what_was_seen()
+    {
+        var account = Mailbox("eddie@webignite.co.za");
+        var store = shell.Services.Store;
+        store.SaveMailAccount(account);
+        MailSummary Mail(uint uid, bool seen) => new()
+        {
+            AccountId = account.Id, Folder = "INBOX", Uid = uid, Seen = seen, Subject = "Mail " + uid,
+            From = new MailPerson("Leah", "leah@kendal.co.za"), Date = Now,
+        };
+        store.SaveMailSummaries([Mail(1, false), Mail(2, true)]);
+
+        // The inbox shown in the app counts as seen; the server can't be reached here, so nothing new is told.
+        PhoneMailCheck.Seen(shell.Services, account, "INBOX");
+        store.SaveMailSummaries([Mail(3, false), Mail(4, true)]);
+        Assert.Empty(await PhoneMailCheck.RunAsync(shell.Services, TestContext.Current.CancellationToken));
+        Assert.Contains(PhoneBackground.Problems, p => p.Contains("eddie@webignite.co.za", StringComparison.Ordinal));
+    }
 
     [Fact]
     public void With_no_mailbox_it_opens_on_the_welcome_screen_unlocked_on_a_phone_with_no_lock()

@@ -44,6 +44,8 @@ public sealed partial class MailListViewModel(PhoneShell shell, MailAccount acco
         if (await Busy(() => Services.Mail.SyncFolderAsync(Account, Path)))
             Say("");
         Reload();
+        // What's in the inbox now has been seen, so the look for new mail doesn't tell about it later.
+        PhoneMailCheck.Seen(Services, Account, Path);
     }
 
     [RelayCommand]

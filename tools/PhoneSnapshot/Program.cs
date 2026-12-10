@@ -24,12 +24,20 @@ AppBuilder.Configure<PhoneApp>()
     .SetupWithoutStarting();
 
 using var phone = new StandInPhone();
-var shell = new PhoneShell(new PhoneServices(phone));
+var services = new PhoneServices(phone)
+{
+    // The update check finds a newer Ignis on "GitHub", so Mailboxes shows its offer; nothing goes out to the internet.
+    FetchReleases = _ => Task.FromResult("""[{"tag_name":"phone-43","name":"Ignis 0.1.43","assets":[{"name":"ignis.apk","browser_download_url":"https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/phone-43/ignis.apk"}]}]"""),
+};
+var shell = new PhoneShell(services);
 var window = new Window { Width = 412, Height = 860, Content = new ShellView { DataContext = shell } };
 window.Show();
 
 shell.Start();
 Settle();
+Check("Opening, the update check finds the newer Ignis and says so with Get it", shell.HasUpdate && shell.Note?.ActionText == "Get it");
+// Put away, so the screens drawn next don't carry it; Mailboxes still offers it.
+shell.CloseNoteCommand.Execute(null);
 Check("With no mailbox, the phone opens on the welcome screen", shell.Current is WelcomeViewModel);
 Save("welcome");
 
@@ -74,6 +82,8 @@ list.MessageIsProblem = false;
 shell.OpenMailboxesCommand.Execute(null);
 Settle();
 Check("Mailboxes lists both mailboxes", shell.Current is MailboxesViewModel { Mailboxes.Count: 2 });
+Check("Mailboxes offers the newer Ignis the update check found, and says which Ignis this is",
+    shell.Current is MailboxesViewModel { HasUpdate: true, Version: "Ignis 0.1.42" });
 Save("mailboxes");
 shell.Back();
 
@@ -241,6 +251,8 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public string DataFolder { get; } = Path.Combine(Path.GetTempPath(), "ignis-phone-shots-" + Guid.NewGuid().ToString("N"));
     public ISecretStore Secrets { get; } = new MemorySecretStore();
     public bool CanLock { get; set; }
+    public int Version => 42;
+    public string VersionName => "0.1.42";
     public string? NextScan { get; set; }
     public byte[] VaultKey() => key;
     public Task<bool> UnlockAsync() => new TaskCompletionSource<bool>().Task;

@@ -6,6 +6,13 @@
              x:DataType="vm:MailboxesViewModel">
   <ScrollViewer>
     <StackPanel Margin="0,8,0,24">
+      <!-- A newer Ignis, found by the update check: Get it downloads it, and Android installs it over this one. -->
+      <Border Classes="card" Margin="16,8,16,4" Padding="16,12" IsVisible="{Binding HasUpdate}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding UpdateText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="primary" Margin="12,0,0,0" Content="Get it" Command="{Binding GetUpdateCommand}" />
+        </Grid>
+      </Border>
       <ItemsControl ItemsSource="{Binding Mailboxes}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MailboxGroup">
@@ -36,6 +43,7 @@
           <TextBlock Text="Add a mailbox" VerticalAlignment="Center" />
         </StackPanel>
       </Button>
+      <TextBlock Classes="muted" Text="{Binding Version}" HorizontalAlignment="Center" Margin="16,8" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>
