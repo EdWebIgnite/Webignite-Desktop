@@ -215,6 +215,10 @@ public sealed partial class LocalStore : IDisposable
                 file_id TEXT NOT NULL,
                 payload BLOB NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS stickers (
+                id TEXT PRIMARY KEY,
+                payload BLOB NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS sync_gone (
                 kind TEXT NOT NULL,
                 id TEXT NOT NULL,

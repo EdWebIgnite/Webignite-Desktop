@@ -48,6 +48,60 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
         return message;
     }
 
+    /// <summary>The stickers to offer, shared by both of you, oldest first.</summary>
+    public IReadOnlyList<Sticker> Stickers() => StickerRules.Kept(store.ListStickers());
+
+    /// <summary>A sticker kept here, removed or not; null when it never came.</summary>
+    public Sticker? StickerById(string id) => store.GetSticker(id);
+
+    /// <summary>Keeps new stickers (PNGs already cut and cleared); each goes to the other PC with the next sync.</summary>
+    public IReadOnlyList<Sticker> AddStickers(IReadOnlyList<(string Name, byte[] Png)> pictures)
+    {
+        var now = clock.GetUtcNow();
+        var added = new List<Sticker>();
+        foreach (var (name, png) in pictures)
+        {
+            if (png.Length is 0 or > StickerRules.MostBytes)
+                continue;
+            added.Add(store.SaveSticker(new Sticker
+            {
+                Id = Sticker.NewId(), Name = name, Picture = png, From = MyId ?? "", Added = now.AddTicks(added.Count), Updated = now,
+            }));
+        }
+        return added;
+    }
+
+    /// <summary>Takes a sticker away here and, with the next sync, on the other PC; messages already sent keep theirs.</summary>
+    public void RemoveSticker(string id)
+    {
+        if (store.GetSticker(id) is { Removed: false } sticker)
+            store.SaveSticker(StickerRules.Remove(sticker, clock.GetUtcNow()));
+    }
+
+    /// <summary>Brings back stickers just removed (Undo).</summary>
+    public void RestoreStickers(IEnumerable<Sticker> stickers)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var sticker in stickers)
+            store.SaveSticker(sticker with { Removed = false, Updated = now });
+    }
+
+    /// <summary>
+    /// Sends a sticker on its own. Its picture goes with it too, so it still shows if the sticker is removed later or
+    /// my partner's copy of the app doesn't know stickers yet.
+    /// </summary>
+    public ChatMessage? SendSticker(string id)
+    {
+        if (MyId is not { } me || store.GetSticker(id) is not { Removed: false, Picture.Length: > 0 } sticker)
+            return null;
+        var (file, parts) = ChatRules.Split(StickerRules.FileName, sticker.Picture);
+        foreach (var part in parts)
+            store.SaveChatPart(part);
+        var message = store.SaveChatMessage(new ChatMessage { Id = ChatMessage.NewId(), From = me, Files = [file], StickerId = id, Sent = clock.GetUtcNow() });
+        MarkRead();
+        return message;
+    }
+
     /// <summary>A file's bytes, or null while parts are still on their way.</summary>
     public byte[]? FileBytes(ChatFile file) => ChatRules.Join(file, store.ListChatParts(file.Id));
 

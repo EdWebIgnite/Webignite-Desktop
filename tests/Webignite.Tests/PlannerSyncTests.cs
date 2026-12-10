@@ -119,6 +119,27 @@ public sealed class PlannerSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sticker_added_or_removed_on_one_PC_reaches_the_other()
+    {
+        var (owner, member) = await TwoPcs();
+        await Sync(owner);
+        await Sync(member);
+        var at = DateTimeOffset.UtcNow;
+        owner.Store.SaveSticker(new Webignite.Core.Chat.Sticker { Id = "sticker-1", Name = "Thumbs up", Picture = [1, 2, 3], Added = at, Updated = at });
+        var quick = await owner.Sync.SyncAsync(quick: true, Cancel);
+        Assert.True(quick.Worked, quick.Problem);
+        await member.Sync.SyncAsync(quick: true, Cancel);
+        Assert.Equal([1, 2, 3], member.Store.GetSticker("sticker-1")!.Picture);
+
+        member.Store.SaveSticker(Webignite.Core.Chat.StickerRules.Remove(member.Store.GetSticker("sticker-1")!, at.AddMinutes(1)));
+        await Sync(member);
+        await Sync(owner);
+        Assert.True(owner.Store.GetSticker("sticker-1")!.Removed);
+        Assert.Empty(Webignite.Core.Chat.StickerRules.Kept(owner.Store.ListStickers()));
+        Assert.Equal(0, (await Sync(owner)).Sent);
+    }
+
+    [Fact]
     public async Task A_quick_sync_sends_chat_at_once_and_leaves_project_changes_for_the_next_full_one()
     {
         var (owner, member) = await TwoPcs();
