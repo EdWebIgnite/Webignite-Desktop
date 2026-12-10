@@ -79,6 +79,32 @@ public sealed class TriageTests
     }
 
     [Fact]
+    public void A_later_correction_to_another_group_is_kept_for_mail_like_it_only()
+    {
+        // A client's support mail is in Support; one of their invoices is put in Invoices and payments.
+        var learned = Triage.Learn(Nothing, Mail("Contact form broken", "leah@greenway.example"), Triage.Support);
+        learned = Triage.Learn(learned, Mail("Tax invoice 88213 - November 2026", "leah@greenway.example"), Triage.Money);
+        Assert.Equal(Triage.Money, Triage.Suggest(Mail("Tax Invoice 90114 - December 2026", "leah@greenway.example"), learned, []));
+        Assert.Equal(Triage.Support, Triage.Suggest(Mail("Newsletter sign-up", "leah@greenway.example"), learned, []));
+        Assert.Equal(Triage.Support, learned.Senders["leah@greenway.example"]);
+
+        // Put back in their usual group, the exception goes.
+        learned = Triage.Learn(learned, Mail("Tax invoice 90114 - December 2026", "leah@greenway.example"), Triage.Support);
+        Assert.Empty(learned.Lessons);
+        Assert.Equal(Triage.Support, Triage.Suggest(Mail("Tax invoice 91000 - January 2027", "leah@greenway.example"), learned, []));
+    }
+
+    [Fact]
+    public void Learning_saved_before_lessons_still_holds_and_a_correction_adds_an_exception()
+    {
+        var old = new TriageLearning { Senders = new Dictionary<string, string> { ["a@northfield.example"] = Triage.Support } };
+        Assert.Equal(Triage.Support, Triage.Suggest(Mail("Anything", "a@northfield.example"), old, []));
+        var learned = Triage.Learn(old, Mail("Quote for the new site", "a@northfield.example"), Triage.Quotes);
+        Assert.Equal(Triage.Quotes, Triage.Suggest(Mail("Quote for the new site", "a@northfield.example"), learned, []));
+        Assert.Equal(Triage.Support, Triage.Suggest(Mail("Anything", "a@northfield.example"), learned, []));
+    }
+
+    [Fact]
     public void Big_mail_providers_are_never_learned_as_one_business()
     {
         var learned = Triage.Learn(Nothing, Mail("x", "a@gmail.com"), Triage.Family);
