@@ -4,8 +4,9 @@ using Webignite.Data;
 namespace Webignite.Mail;
 
 /// <summary>
-/// What Claude and ChatGPT can do with mail, through the connector: list mailboxes, search, read, and
-/// save drafts. There is deliberately no way to send, delete or move mail here.
+/// What Claude and ChatGPT can do with mail, through the connector: list mailboxes, search, read, save drafts,
+/// and make folders and file mail into them (AssistantTools.Folders.cs, every move logged with Put back). There is
+/// deliberately no way to send or delete mail here.
 /// </summary>
 public sealed partial class AssistantTools(LocalStore store, MailService mail, TimeProvider? clock = null, IAssistantFileHelp? files = null)
 {

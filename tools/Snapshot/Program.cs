@@ -6503,8 +6503,8 @@ SaveLooks("planner-home");
     Dispatcher.UIThread.RunJobs();
     Check("Close lets the drawer go and brings the button back", vm.TasksDrawer is null && vm.ShowTasksButton);
 
-    // The button can be dragged anywhere: a drag moves it (and doesn't open the drawer), dropped near a side it goes
-    // against it, and a press that doesn't move still opens the drawer.
+    // The button moves only up and down the right side: a drag moves it (and doesn't open the drawer), never off the
+    // side, and a press that doesn't move still opens the drawer.
     if (window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.Name == "TasksFloat") is { } tasksButton)
     {
         Point Middle() => tasksButton.TranslatePoint(new Point(tasksButton.Bounds.Width / 2, tasksButton.Bounds.Height / 2), window) ?? default;
@@ -6517,15 +6517,13 @@ SaveLooks("planner-home");
             window.MouseUp(to, Avalonia.Input.MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
         }
+        var rightEdge = tasksButton.Margin.Left;
         DragTo(new Point(640, 300));
         window.MouseMove(new Point(-10, -10));
         Save("tasks-button-moved");
-        Check("The Tasks button dragged into the open stays there, round, without opening the drawer",
-            vm.TasksDrawer is null && Webignite.Core.Layout.FloatPlacing.Edge(vm.TasksPlace) == Webignite.Core.Layout.FloatEdge.None
-            && tasksButton.Classes.Contains("open") && Math.Abs(Middle().Y - 300) < 30);
-        DragTo(new Point(12, 500));
-        Check("Dropped near the left side, it goes against it as a tab", Webignite.Core.Layout.FloatPlacing.Edge(vm.TasksPlace) == Webignite.Core.Layout.FloatEdge.Left
-            && tasksButton.Classes.Contains("left") && tasksButton.Margin.Left == 0);
+        Check("The Tasks button dragged towards the middle stays on the right side, moved down to where it was dropped, without opening the drawer",
+            vm.TasksDrawer is null && vm.TasksPlace.Across == 1 && tasksButton.Margin.Left == rightEdge && Math.Abs(Middle().Y - 300) < 30);
+        Check("The Tasks button draws its shadow whole, not cut off into dark square corners", !tasksButton.ClipToBounds);
         var press = Middle();
         window.MouseDown(press, Avalonia.Input.MouseButton.Left);
         window.MouseUp(press, Avalonia.Input.MouseButton.Left);

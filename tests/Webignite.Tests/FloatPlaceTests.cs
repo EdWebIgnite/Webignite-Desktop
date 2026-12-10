@@ -11,35 +11,31 @@ public sealed class FloatPlaceTests
         var (left, top) = FloatPlacing.Position(FloatPlace.Start, 1200, 800, 38, 46);
         Assert.Equal(1162, left);
         Assert.Equal(377, top);
-        Assert.Equal(FloatEdge.Right, FloatPlacing.Edge(FloatPlace.Start));
     }
 
     [Fact]
-    public void DroppedNearASideGoesAgainstIt()
+    public void DroppedAnywhereStaysOnTheRightAndKeepsItsHeightWhenResized()
     {
-        var left = FloatPlacing.Dropped(15, 100, 1200, 800, 38, 46);
-        Assert.Equal(0, left.Across);
-        Assert.Equal(FloatEdge.Left, FloatPlacing.Edge(left));
-        var right = FloatPlacing.Dropped(1150, 100, 1200, 800, 38, 46);
-        Assert.Equal(1, right.Across);
-    }
-
-    [Fact]
-    public void DroppedInTheOpenKeepsItsPlaceWhenTheWindowIsResized()
-    {
-        var place = FloatPlacing.Dropped(581, 377, 1200, 800, 38, 46);
-        Assert.Equal(FloatEdge.None, FloatPlacing.Edge(place));
+        var place = FloatPlacing.Dropped(377, 800, 46);
+        Assert.Equal(1, place.Across);
         var (left, top) = FloatPlacing.Position(place, 838, 600, 38, 46);
-        Assert.Equal(400, left, 3);
+        Assert.Equal(800, left);
         Assert.Equal(277, top, 3);
+    }
+
+    [Fact]
+    public void APlaceSavedInTheOpenBeforeNowSitsOnTheRight()
+    {
+        var (left, top) = FloatPlacing.Position(new FloatPlace(0.4, 0.5), 1200, 800, 38, 46);
+        Assert.Equal(1162, left);
+        Assert.Equal(377, top);
     }
 
     [Fact]
     public void DroppedOutsideIsKeptInside()
     {
-        var place = FloatPlacing.Dropped(-300, 5000, 1200, 800, 38, 46);
-        Assert.Equal(0, place.Across);
-        Assert.Equal(1, place.Down);
+        Assert.Equal(1, FloatPlacing.Dropped(5000, 800, 46).Down);
+        Assert.Equal(0, FloatPlacing.Dropped(-300, 800, 46).Down);
     }
 
     [Fact]

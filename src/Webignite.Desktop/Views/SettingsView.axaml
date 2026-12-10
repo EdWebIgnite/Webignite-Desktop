@@ -721,7 +721,7 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Claude and ChatGPT" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="They can read the mailboxes you share (set per mailbox under Mail, Manage mailboxes) and save drafts in them. They can't send, delete or move mail. You read each draft and send it yourself." />
+                   Text="They can read the mailboxes you share (set per mailbox under Mail, Manage mailboxes), file mail into folders and save drafts in them. They can't send or delete mail. You read each draft and send it yourself, and any filing can be put back below, under What they changed lately." />
 
         <TextBlock FontWeight="SemiBold" Text="Claude Desktop" />
         <StackPanel Orientation="Horizontal" Spacing="12">

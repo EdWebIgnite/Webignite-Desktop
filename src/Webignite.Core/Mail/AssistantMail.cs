@@ -1,8 +1,9 @@
 namespace Webignite.Core.Mail;
 
 /// <summary>
-/// Rules for Claude and ChatGPT working with mail. They may read the mailboxes Eddie allows and save
-/// drafts there. They can never send, delete or move mail: a draft waits for Eddie to read and send it.
+/// Rules for Claude and ChatGPT working with mail. They may read the mailboxes Eddie allows, save drafts there and
+/// file mail into folders (AssistantMailMoves). They can never send or delete mail: a draft waits for Eddie to read
+/// and send it.
 /// </summary>
 public static class AssistantMail
 {
