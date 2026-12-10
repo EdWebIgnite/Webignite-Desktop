@@ -1744,20 +1744,16 @@ SaveLooks("mail");
     // A long line in the conversation must not widen the page past the window and push the list off screen.
     var mailView = window.GetVisualDescendants().OfType<MailView>().First();
     Check("A conversation's long lines keep the mail page inside the window", vm.Mail.Reader?.HasThread == true && mailView.Bounds.Width <= window.Bounds.Width);
-    vm.Mail.Reader!.ToggleThreadCommand.Execute(null);
-    Check("The conversation folds up, and stays folded for the next mail", !vm.Mail.Reader.ThreadOpen && services.Settings.MailView.ThreadFolded);
-    Save("mail-thread-folded");
-    vm.Mail.Reader.ToggleThreadCommand.Execute(null);
+    var reader = vm.Mail.Reader!;
+    Check("A conversation shows as arrows and where this mail sits, on the details line, with nothing under the mail",
+        reader.HasThread && reader.ThreadPosition.EndsWith($"of {reader.Thread.Count}", StringComparison.Ordinal) && (reader.CanGoOlder || reader.CanGoNewer));
     var menu = vm.Mail.MessageMenu().Select(i => i.Header).ToList();
     Check("A mail's right-click menu has the new choices", menu.Contains("Open in a new window") && menu.Contains("Make a task…")
         && menu.Contains("Save as a file…") && menu.Any(h => h.StartsWith("Write to", StringComparison.Ordinal)) && menu.Contains("Select all"));
-    vm.Mail.Reader.ToggleAttachmentsCommand.Execute(null);
-    Check("The attachments fold up to one line naming the files, and stay folded", !vm.Mail.Reader.AttachmentsOpen && services.Settings.MailView.AttachmentsFolded
-        && vm.Mail.Reader.AttachmentNames.Length > 0);
-    vm.Mail.Reader.ToggleRecipientsCommand.Execute(null);
+    Check("The files are a button beside Reply saying how many", !reader.HasAttachments || reader.FilesText.EndsWith(reader.Attachments.Count == 1 ? "file" : "files", StringComparison.Ordinal));
+    reader.ToggleRecipientsCommand.Execute(null);
     Save("mail-folded-details");
-    vm.Mail.Reader.ToggleAttachmentsCommand.Execute(null);
-    vm.Mail.Reader.ToggleRecipientsCommand.Execute(null);
+    reader.ToggleRecipientsCommand.Execute(null);
 }
 // The same mail in a dark look: it stays on white paper so it can be read.
 services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };

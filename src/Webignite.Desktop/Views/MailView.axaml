@@ -109,26 +109,13 @@
     <Style Selector="ListBox.messages ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="ClipToBounds" Value="False" />
     </Style>
-    <!-- Conversations: the count beside the sender, and the stack of mails above the open one -->
+    <!-- Conversations: the count beside the sender in the list -->
     <Style Selector="Border.threadcount">
       <Setter Property="Background" Value="{DynamicResource TableHead}" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="6,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="Border.threadstack">
-      <Setter Property="Background" Value="{DynamicResource Surface2}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="0,0,0,6" />
-    </Style>
-    <Style Selector="Border.underbar">
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-      <Setter Property="BorderThickness" Value="0,1,0,0" />
-      <Setter Property="Padding" Value="20,8" />
-    </Style>
-    <!-- The attachments' line is kept thin: folded, it is one line of small text. -->
     <!-- The sender's address beside their name: muted words, a hand and a soft fill under the mouse, copied on a click. -->
   <Style Selector="Button.copyaddress">
     <Setter Property="Background" Value="Transparent" />
@@ -143,9 +130,6 @@
     <Setter Property="Background" Value="{DynamicResource Surface2}" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
   </Style>
-  <Style Selector="Border.underbar.attachbar">
-      <Setter Property="Padding" Value="16,3" />
-    </Style>
     <Style Selector="Button.attachchip">
       <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
@@ -153,26 +137,6 @@
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="8,1,2,1" />
       <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Button.threadhead">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Padding" Value="12,8,12,4" />
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Button.threadline">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Padding" Value="12,6" />
-      <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Button.threadline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource TableHead}" />
-    </Style>
-    <Style Selector="Button.threadline.open /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
-    </Style>
-    <Style Selector="Button.threadline.open">
-      <Setter Property="Cursor" Value="Arrow" />
     </Style>
     <Style Selector="TextBlock.who.unread">
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -762,6 +726,40 @@
                           Command="{Binding OfferMeetingCommand}" IsVisible="{Binding CanOfferMeeting}">
                     <c:Icon Data="{StaticResource Icon.Calendar}" Size="14" />
                   </Button>
+                  <!-- The mail's files: a click drops them down to show, save or save all. -->
+                  <Button Classes="quiet readbtn" Content="{Binding FilesText}" ToolTip.Tip="{Binding FilesTip}" IsVisible="{Binding HasAttachments}">
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight">
+                        <StackPanel Spacing="8" MaxWidth="420">
+                          <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Attachments}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AttachmentViewModel">
+                                  <Button Classes="attachchip" Command="{Binding ActivateCommand}" ToolTip.Tip="Click to show it. Right-click for more"
+                                          ContextRequested="AttachmentMenu" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                    <DockPanel>
+                                      <Button DockPanel.Dock="Right" Classes="sidebutton" Command="{Binding SaveCommand}" ToolTip.Tip="Save to Downloads" Padding="3">
+                                        <c:Icon Data="{StaticResource Icon.Download}" Size="12" />
+                                      </Button>
+                                      <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Size}" VerticalAlignment="Center" Margin="8,0" />
+                                      <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                  </Button>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </ScrollViewer>
+                          <Button Classes="link" FontSize="{DynamicResource Text12}" Padding="0" Content="Save all to Downloads" Command="{Binding SaveAllCommand}" HorizontalAlignment="Left" />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding AttachmentMessage}" TextWrapping="Wrap" IsVisible="{Binding HasAttachmentMessage}" />
+                        </StackPanel>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                  <Button Classes="quiet readbtn" Content="Summary" Command="{Binding SummaryPart.SummariseCommand}" IsVisible="{Binding CanSummarise}"
+                          ToolTip.Tip="Sum up this conversation: who wants what, what was agreed, what's still open and any dates" />
                   <Button Classes="primary readbtn" Content="Reply" ToolTip.Tip="Reply (R)" Command="{Binding ReplyCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
                   <Button Classes="quiet readbtn" Content="Reply all" ToolTip.Tip="Reply to everyone (Shift+R)" Command="{Binding ReplyAllCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
                   <Button Classes="quiet readbtn" Content="Forward" ToolTip.Tip="Forward (F)" Command="{Binding ForwardCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
@@ -796,6 +794,17 @@
               </DockPanel>
               <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Margin="10,0,0,0" Text="{Binding Date}" VerticalAlignment="Center" />
+                <!-- The conversation: the mail before and after this one, and where this one sits. -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="10,0,0,0" VerticalAlignment="Center"
+                            IsVisible="{Binding HasThread}" ToolTip.Tip="{Binding ThreadTip}">
+                  <Button Classes="quiet readicon" Command="{Binding OlderCommand}" IsEnabled="{Binding CanGoOlder}" ToolTip.Tip="The mail before this one">
+                    <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="12" />
+                  </Button>
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ThreadPosition}" VerticalAlignment="Center" Margin="4,0" />
+                  <Button Classes="quiet readicon" Command="{Binding NewerCommand}" IsEnabled="{Binding CanGoNewer}" ToolTip.Tip="The mail after this one">
+                    <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" />
+                  </Button>
+                </StackPanel>
                 <!-- Replies go to another address than the sender's: a small mark here, said in full on the reply. -->
                 <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Alert}" Size="13" Margin="8,0,0,0" VerticalAlignment="Center"
                         Foreground="{DynamicResource Important}" IsVisible="{Binding HasRepliesElsewhere}" ToolTip.Tip="{Binding RepliesElsewhere}" />
@@ -861,9 +870,7 @@
                 </DockPanel>
               </Border>
 
-              <!-- A long conversation, summed up on this PC: who wants what, what was agreed, what's open, the dates. -->
-              <Button Classes="link" Content="Summarise this conversation" Command="{Binding SummaryPart.SummariseCommand}" IsVisible="{Binding CanSummarise}"
-                      HorizontalAlignment="Left" Padding="0" ToolTip.Tip="A few lines on who wants what, what was agreed, what's still open and any dates" />
+              <!-- A long conversation, summed up on this PC (Summary, by Reply): who wants what, what was agreed, what's open, the dates. -->
               <ContentControl Content="{Binding SummaryPart.Card}">
                 <ContentControl.ContentTemplate>
                   <DataTemplate x:DataType="vm:ThreadSummaryCard">
@@ -922,87 +929,6 @@
               </Border>
 
 
-            </StackPanel>
-
-            <!-- Under the mail: its attachments, then the rest of the conversation. Each folds up to a line. -->
-            <StackPanel DockPanel.Dock="Bottom">
-              <!-- Folded, one thin line: the count and the files' names. Opened out: each file with its own download, and Save all. -->
-              <Border Classes="underbar attachbar" IsVisible="{Binding HasAttachments}">
-                <StackPanel Spacing="4">
-                  <DockPanel>
-                    <Button DockPanel.Dock="Right" Classes="link" FontSize="{DynamicResource Text12}" Padding="6,0" Content="Save all to Downloads"
-                            Command="{Binding SaveAllCommand}" IsVisible="{Binding AttachmentsOpen}" VerticalAlignment="Center" />
-                    <Button Classes="threadhead" Command="{Binding ToggleAttachmentsCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="0,1"
-                            ToolTip.Tip="Fold the attachments up or open them out">
-                      <DockPanel>
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
-                          <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding AttachmentsOpen}" VerticalAlignment="Center" />
-                          <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding !AttachmentsOpen}" VerticalAlignment="Center" />
-                          <c:Icon Data="{StaticResource Icon.Paperclip}" Size="13" VerticalAlignment="Center" />
-                          <TextBlock FontSize="{DynamicResource Text12}" FontWeight="SemiBold" Text="{Binding AttachmentsTitle}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                   Text="{Binding AttachmentNames}" IsVisible="{Binding !AttachmentsOpen}" />
-                      </DockPanel>
-                    </Button>
-                  </DockPanel>
-                  <ScrollViewer MaxHeight="120" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding AttachmentsOpen}">
-                    <ItemsControl ItemsSource="{Binding Attachments}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel ItemSpacing="4" LineSpacing="4" /></ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:AttachmentViewModel">
-                          <Button Classes="attachchip" Command="{Binding ActivateCommand}" ToolTip.Tip="Click to show it. Right-click for more"
-                                  ContextRequested="AttachmentMenu">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <c:Icon Data="{StaticResource Icon.Paperclip}" Size="12" VerticalAlignment="Center" Opacity="0.7" />
-                              <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text12}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                              <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Size}" VerticalAlignment="Center" />
-                              <Button Classes="sidebutton" Command="{Binding SaveCommand}" ToolTip.Tip="Save to Downloads" Padding="3">
-                                <c:Icon Data="{StaticResource Icon.Download}" Size="12" />
-                              </Button>
-                            </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
-                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding AttachmentMessage}" TextWrapping="Wrap" IsVisible="{Binding HasAttachmentMessage}" />
-                </StackPanel>
-              </Border>
-              <Border Classes="underbar" IsVisible="{Binding HasThread}">
-                <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
-                  <!-- The rest of the conversation, stacked: click a line to open that mail. -->
-              <Border Classes="threadstack" IsVisible="{Binding HasThread}">
-                <StackPanel>
-                  <Button Classes="threadhead" Command="{Binding ToggleThreadCommand}" ToolTip.Tip="{Binding ThreadToggleTip}"
-                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding ThreadOpen}" VerticalAlignment="Center" />
-                      <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding !ThreadOpen}" VerticalAlignment="Center" />
-                      <TextBlock Classes="label" Text="{Binding ThreadTitle}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Button>
-                  <ItemsControl ItemsSource="{Binding ThreadLines}" IsVisible="{Binding ThreadOpen}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ThreadLineViewModel">
-                        <Button Classes="threadline" Classes.open="{Binding IsOpen}" Command="{Binding OpenCommand}"
-                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                          <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" Margin="8,0,0,0" />
-                            <TextBlock DockPanel.Dock="Left" Classes="who" Classes.unread="{Binding IsUnread}" Text="{Binding Who}" Width="150"
-                                       TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                          </DockPanel>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </Border>
-                </ScrollViewer>
-              </Border>
             </StackPanel>
 
             <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">

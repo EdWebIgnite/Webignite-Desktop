@@ -44,12 +44,6 @@
     <Setter Property="Padding" Value="10,8" />
     <Setter Property="CornerRadius" Value="9" />
   </Style>
-  <Style Selector="Window.look-airy Border.underbar">
-    <Setter Property="Padding" Value="26,14" />
-  </Style>
-  <Style Selector="Window.look-airy Border.underbar.attachbar">
-    <Setter Property="Padding" Value="26,5" />
-  </Style>
   <Style Selector="Window.look-airy Button.attachchip">
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="10,3,4,3" />
