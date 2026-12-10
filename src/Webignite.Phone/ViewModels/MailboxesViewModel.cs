@@ -15,6 +15,8 @@ public sealed partial class MailboxesViewModel(PhoneShell shell) : PhonePage(she
         Mailboxes = [.. Services.Store.ListMailAccounts().Select(account => new MailboxGroup(account,
             [.. MailFolders.Sort(Services.Store.ListMailFolders(account.Id)).Select(f => new FolderRow(account, f))]))];
         OnPropertyChanged(nameof(Mailboxes));
+        OnPropertyChanged(nameof(HasUpdate));
+        OnPropertyChanged(nameof(UpdateText));
         return Task.CompletedTask;
     }
 
@@ -23,6 +25,17 @@ public sealed partial class MailboxesViewModel(PhoneShell shell) : PhonePage(she
 
     [RelayCommand]
     private void Add() => Shell.Go(new WelcomeViewModel(Shell));
+
+    /// <summary>A newer Ignis, when the update check found one.</summary>
+    public bool HasUpdate => Shell.HasUpdate;
+
+    public string UpdateText => Shell.UpdateText;
+
+    [RelayCommand]
+    private void GetUpdate() => Shell.GetUpdateCommand.Execute(null);
+
+    /// <summary>Which Ignis this is, at the bottom, so it's easy to tell whether the newest is on the phone.</summary>
+    public string Version => "Ignis " + Services.Phone.VersionName;
 }
 
 public sealed record MailboxGroup(MailAccount Account, IReadOnlyList<FolderRow> Folders)

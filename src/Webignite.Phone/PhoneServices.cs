@@ -26,6 +26,18 @@ public sealed class PhoneServices : IAsyncDisposable
 
     public DateTimeOffset Now => Clock.GetLocalNow();
 
+    /// <summary>GitHub's list of releases, for the update check; the tests hand back their own.</summary>
+    public Func<CancellationToken, Task<string>> FetchReleases { get; set; } = FetchFromGitHubAsync;
+
+    private static async Task<string> FetchFromGitHubAsync(CancellationToken cancel)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        // GitHub turns away requests that don't say what's asking.
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Ignis-Phone");
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return await http.GetStringAsync(new Uri(Core.Phone.PhoneUpdates.Releases), cancel);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await Mail.DisposeAsync();

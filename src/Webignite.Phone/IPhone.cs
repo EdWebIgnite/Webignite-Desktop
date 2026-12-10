@@ -9,6 +9,12 @@ namespace Webignite.Phone;
 /// </summary>
 public interface IPhone
 {
+    /// <summary>The installed app's number, which goes up with each release; GitHub's build sets it.</summary>
+    int Version { get; }
+
+    /// <summary>The installed app's version as people see it, such as 0.1.42.</summary>
+    string VersionName { get; }
+
     /// <summary>The app's own folder, which only Ignis can read.</summary>
     string DataFolder { get; }
 

@@ -11,6 +11,9 @@ public sealed class StandInPhone : IPhone, IDisposable
 
     public string DataFolder { get; } = Path.Combine(Path.GetTempPath(), "ignis-phone-" + Guid.NewGuid().ToString("N"));
     public ISecretStore Secrets { get; } = new MemorySecretStore();
+    public int Version { get; set; } = 10;
+    public string VersionName => "0.1." + Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public List<Uri> Links { get; } = [];
     public bool CanLock { get; set; }
     public bool LetsIn { get; set; } = true;
     public string? NextScan { get; set; }
@@ -28,9 +31,7 @@ public sealed class StandInPhone : IPhone, IDisposable
 
     public IMailViewer NewMailViewer() => throw new NotSupportedException("The tests show no mail.");
 
-    public void OpenLink(Uri link)
-    {
-    }
+    public void OpenLink(Uri link) => Links.Add(link);
 
     /// <summary>What the next Attach picks.</summary>
     public List<PickedFile> NextPick { get; } = [];

@@ -35,12 +35,62 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
 
     public bool IsLocked => Lock is not null;
 
-    /// <summary>Opens on the person's mail, locked first when the phone has a lock of its own.</summary>
+    /// <summary>Opens on the person's mail, locked first when the phone has a lock of its own, and looks for a newer Ignis.</summary>
     public void Start()
     {
         if (Services.Phone.CanLock)
             LockNow();
         Home();
+        CheckForUpdateAsync().Forget("Looking for a newer Ignis");
+    }
+
+    private const string UpdateCheckedName = "phone-update-checked";
+
+    /// <summary>A newer Ignis on GitHub, once the update check found one; Mailboxes offers it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateText))]
+    public partial PhoneRelease? Update { get; private set; }
+
+    public bool HasUpdate => Update is not null;
+
+    public string UpdateText => Update is { } update ? "A newer Ignis is ready: " + update.Name + "." : "";
+
+    /// <summary>
+    /// Looks on GitHub for a newer Ignis, at most every <see cref="PhoneUpdates.CheckEvery"/>, and says so with Get it,
+    /// which downloads it in the phone's browser; Android then asks to install it over this one.
+    /// </summary>
+    public async Task CheckForUpdateAsync(CancellationToken cancel = default)
+    {
+        var last = Services.Store.GetSetting<DateTimeOffset?>(UpdateCheckedName);
+        if (!PhoneUpdates.Due(last, Services.Now))
+            return;
+        string releases;
+        try
+        {
+            releases = await Services.FetchReleases(cancel);
+        }
+        catch (HttpRequestException)
+        {
+            return;
+        }
+        catch (TaskCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            // Timed out: no signal, try again next time.
+            return;
+        }
+        Services.Store.SetSetting(UpdateCheckedName, Services.Now);
+        if (PhoneUpdates.Newest(releases, Services.Phone.Version) is not { } newer)
+            return;
+        Update = newer;
+        Tell(UpdateText, actionText: "Get it", action: GetUpdate, lasts: TimeSpan.FromSeconds(10));
+    }
+
+    [RelayCommand]
+    private Task GetUpdate()
+    {
+        if (Update is { } update)
+            Services.Phone.OpenLink(update.Download);
+        return Task.CompletedTask;
     }
 
     public void LockNow()
