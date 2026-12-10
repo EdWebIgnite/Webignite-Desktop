@@ -1,4 +1,4 @@
-<!-- The phone's Settings: each mailbox's notifications, signature and removal; then which Ignis this is. -->
+<!-- The phone's Settings: each mailbox's notifications, signature and removal; light or dark; then which Ignis this is. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
@@ -43,6 +43,16 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <Border Classes="card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Light or dark" FontWeight="SemiBold" Margin="0,0,0,4" />
+          <RadioButton GroupName="look" Content="As the phone is set" IsChecked="{Binding LooksAsThePhone}" />
+          <RadioButton GroupName="look" Content="Always light" IsChecked="{Binding LooksLight}" />
+          <RadioButton GroupName="look" Content="Always dark" IsChecked="{Binding LooksDark}" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,4,0,0"
+                     Text="Mail itself stays on a white page, as most mail is written for one." />
+        </StackPanel>
+      </Border>
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />

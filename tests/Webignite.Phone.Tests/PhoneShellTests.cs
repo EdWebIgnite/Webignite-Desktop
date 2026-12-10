@@ -182,6 +182,25 @@ public sealed class PhoneShellTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Light_or_dark_follows_the_phone_until_picked_and_the_pick_is_kept()
+    {
+        shell.Start();
+        var settings = new SettingsViewModel(shell);
+        Assert.True(settings.LooksAsThePhone);
+        Assert.Equal(Avalonia.Styling.ThemeVariant.Default, PhoneLooks.Variant(settings.Look));
+
+        settings.LooksDark = true;
+        Assert.Equal(PhoneLook.Dark, PhoneLooks.Get(shell.Services));
+        Assert.True(new SettingsViewModel(shell).LooksDark);
+        Assert.False(settings.LooksAsThePhone);
+
+        settings.LooksLight = false; // a radio button being unticked as another is ticked changes nothing by itself
+        Assert.Equal(PhoneLook.Dark, settings.Look);
+        settings.LooksAsThePhone = true;
+        Assert.Equal(PhoneLook.AsThePhone, PhoneLooks.Get(shell.Services));
+    }
+
+    [Fact]
     public void With_no_mailbox_it_opens_on_the_welcome_screen_unlocked_on_a_phone_with_no_lock()
     {
         shell.Start();

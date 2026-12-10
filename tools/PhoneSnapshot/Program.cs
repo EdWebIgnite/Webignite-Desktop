@@ -108,6 +108,15 @@ Settle();
 Check("Settings lists each mailbox with its notifications on, and which Ignis this is",
     settings.Mailboxes.Count == 2 && settings.Mailboxes.All(m => m.Tells) && settings.Version == "Ignis 0.1.42");
 Save("settings");
+
+// Dark, as a phone set to dark mode shows it: the Settings choice, the inbox and Mailboxes.
+settings.LooksDark = true;
+Settle();
+Check("Always dark is picked and kept", PhoneLooks.Get(shell.Services) == PhoneLook.Dark
+    && Application.Current!.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark);
+Save("settings-dark");
+settings.LooksLight = true;
+Settle();
 shell.Back();
 
 var mailboxesPage = (MailboxesViewModel)shell.Current!;
@@ -122,6 +131,9 @@ Settle();
 Check("All inboxes lists both mailboxes' mail together, each saying which mailbox",
     all.IsAllInboxes && all.Mail.Select(m => m.FolderName).Distinct().Count() == 2);
 Save("all-inboxes");
+settings.LooksDark = true;
+Save("all-inboxes-dark");
+settings.LooksLight = true;
 shell.ShowFolder(seeded, "INBOX");
 list = (MailListViewModel)shell.Current!;
 while (list.IsBusy)
@@ -136,6 +148,10 @@ while (reader.IsBusy || reader.Html is null)
 Check("The mail opens from what the phone keeps", reader.Html.Contains("contact page", StringComparison.Ordinal));
 Check("Its attachment is listed", reader.Attachments.Count == 1);
 Save("reader");
+settings.LooksDark = true;
+Save("reader-dark");
+settings.LooksAsThePhone = true;
+Settle();
 
 reader.ToggleMoreCommand.Execute(null);
 Check("More offers move, mark unread and flag", reader.ShowsMore);

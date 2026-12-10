@@ -6,7 +6,7 @@ namespace Webignite.Phone.ViewModels;
 
 /// <summary>
 /// The phone's Settings, from Mailboxes: for each mailbox, whether new mail in it is told about, its signature, and
-/// taking it off the phone; then which Ignis this is, with a look for a newer one.
+/// taking it off the phone; then light or dark; then which Ignis this is, with a look for a newer one.
 /// </summary>
 public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shell)
 {
@@ -19,6 +19,52 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
         Mailboxes = [.. Services.Store.ListMailAccounts().Select(a => new MailboxSettings(this, a))];
         OnPropertyChanged(nameof(Mailboxes));
         return Task.CompletedTask;
+    }
+
+    /// <summary>Light or dark: as the phone is set (the first time), or always one of them.</summary>
+    public PhoneLook Look
+    {
+        get => PhoneLooks.Get(Services);
+        set
+        {
+            if (value == Look)
+                return;
+            PhoneLooks.Set(Services, value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LooksAsThePhone));
+            OnPropertyChanged(nameof(LooksLight));
+            OnPropertyChanged(nameof(LooksDark));
+        }
+    }
+
+    public bool LooksAsThePhone
+    {
+        get => Look == PhoneLook.AsThePhone;
+        set
+        {
+            if (value)
+                Look = PhoneLook.AsThePhone;
+        }
+    }
+
+    public bool LooksLight
+    {
+        get => Look == PhoneLook.Light;
+        set
+        {
+            if (value)
+                Look = PhoneLook.Light;
+        }
+    }
+
+    public bool LooksDark
+    {
+        get => Look == PhoneLook.Dark;
+        set
+        {
+            if (value)
+                Look = PhoneLook.Dark;
+        }
     }
 
     /// <summary>Which Ignis this is.</summary>

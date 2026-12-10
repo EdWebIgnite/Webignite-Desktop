@@ -1,27 +1,59 @@
 <!--
-  The phone's colour tokens: the PC's light palette (Webignite.Desktop/Styles/Palette.axaml), the few the phone needs.
-  Every phone screen reads its colours from these names only. Red means a problem, green means done, nothing else.
+  The phone's colour tokens: light from the PC's light palette (Webignite.Desktop/Styles/Palette.axaml), dark from the
+  PC's Webignite dark palette, the few the phone needs. Every phone screen reads its colours from these names only, so
+  it follows light or dark (PhoneLooks). Red means a problem, green means done, nothing else.
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="Canvas" Color="#F2F4F3" />
-  <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="Surface2" Color="#F7F9F8" />
-  <SolidColorBrush x:Key="Line" Color="#E1E6E3" />
-  <SolidColorBrush x:Key="Text" Color="#1F2A26" />
-  <SolidColorBrush x:Key="Muted" Color="#5F6B66" />
-  <SolidColorBrush x:Key="Bar" Color="#1C1D21" />
-  <SolidColorBrush x:Key="BarText" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="BarMuted" Color="#A3A6AD" />
-  <SolidColorBrush x:Key="Primary" Color="#1C1D21" />
-  <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
-  <!-- The dot beside unread mail and its count: blue, as the PC marks where something lands. -->
-  <SolidColorBrush x:Key="Unread" Color="#2E7CF6" />
-  <!-- Under a mail being swiped: right to archive, left to Trash. -->
-  <SolidColorBrush x:Key="SwipeArchive" Color="#2E7CF6" />
-  <SolidColorBrush x:Key="SwipeTrash" Color="#5F6B66" />
-  <SolidColorBrush x:Key="OnSwipe" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="Attention" Color="#B4462F" />
-  <SolidColorBrush x:Key="AttentionSoft" Color="#FBEFEC" />
-  <Color x:Key="SystemAccentColor">#1C1D21</Color>
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Canvas" Color="#F2F4F3" />
+      <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Surface2" Color="#F7F9F8" />
+      <SolidColorBrush x:Key="Line" Color="#E1E6E3" />
+      <SolidColorBrush x:Key="Text" Color="#1F2A26" />
+      <SolidColorBrush x:Key="Muted" Color="#5F6B66" />
+      <SolidColorBrush x:Key="Bar" Color="#1C1D21" />
+      <SolidColorBrush x:Key="BarText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="BarMuted" Color="#A3A6AD" />
+      <SolidColorBrush x:Key="Primary" Color="#1C1D21" />
+      <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+      <!-- The dot beside unread mail and its count: blue, as the PC marks where something lands. -->
+      <SolidColorBrush x:Key="Unread" Color="#2E7CF6" />
+      <!-- Under a mail being swiped: right to archive, left to Trash. -->
+      <SolidColorBrush x:Key="SwipeArchive" Color="#2E7CF6" />
+      <SolidColorBrush x:Key="SwipeTrash" Color="#5F6B66" />
+      <SolidColorBrush x:Key="OnSwipe" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Attention" Color="#B4462F" />
+      <SolidColorBrush x:Key="AttentionSoft" Color="#FBEFEC" />
+      <Color x:Key="SystemAccentColor">#1C1D21</Color>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Canvas" Color="#1E1F23" />
+      <SolidColorBrush x:Key="Surface" Color="#2A2C31" />
+      <SolidColorBrush x:Key="Surface2" Color="#31343A" />
+      <SolidColorBrush x:Key="Line" Color="#3A3D44" />
+      <SolidColorBrush x:Key="Text" Color="#E8E9EC" />
+      <SolidColorBrush x:Key="Muted" Color="#A3A7B0" />
+      <SolidColorBrush x:Key="Bar" Color="#141518" />
+      <SolidColorBrush x:Key="BarText" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="BarMuted" Color="#A3A6AD" />
+      <SolidColorBrush x:Key="Primary" Color="#E8E9EC" />
+      <SolidColorBrush x:Key="OnPrimary" Color="#1C1D21" />
+      <SolidColorBrush x:Key="Unread" Color="#5B9BFF" />
+      <SolidColorBrush x:Key="SwipeArchive" Color="#2E7CF6" />
+      <SolidColorBrush x:Key="SwipeTrash" Color="#5F6B66" />
+      <SolidColorBrush x:Key="OnSwipe" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Attention" Color="#F76C5E" />
+      <SolidColorBrush x:Key="AttentionSoft" Color="#1FF76C5E" />
+      <Color x:Key="SystemAccentColor">#E8E9EC</Color>
+      <!-- Fluent puts a white knob and dot on the accent; on this light accent they need the dark ink to show. -->
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#1C1D21" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#1C1D21" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#1C1D21" />
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#1C1D21" />
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#1C1D21" />
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#1C1D21" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>
