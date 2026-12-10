@@ -7,8 +7,8 @@ using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Views;
 
-// The floating Tasks button can be dragged anywhere over the window; dropped near a side it goes against it as a tab.
-// A press that doesn't move is a click and opens the drawer. Where it was dropped is kept (MainViewModel.TasksPlace).
+// The floating Tasks button is a tab on the right side; dragging moves it up or down that side, never off it. A press
+// that doesn't move is a click and opens the drawer. Where it was dropped is kept (MainViewModel.TasksPlace).
 public partial class MainWindow
 {
     private Point? tasksPressedAt;
@@ -39,9 +39,6 @@ public partial class MainWindow
         var (width, height) = TasksSize;
         var (left, top) = FloatPlacing.Position(place, room.Bounds.Width, room.Bounds.Height, width, height);
         TasksFloat.Margin = new Thickness(left, top, 0, 0);
-        var edge = FloatPlacing.Edge(place);
-        TasksFloat.Classes.Set("left", edge == FloatEdge.Left);
-        TasksFloat.Classes.Set("open", edge == FloatEdge.None);
     }
 
     private void TasksPressed(object? sender, PointerPressedEventArgs e)
@@ -62,12 +59,9 @@ public partial class MainWindow
         if (!tasksDragging && !FloatPlacing.IsDrag(dx, dy))
             return;
         tasksDragging = true;
-        var (width, height) = TasksSize;
-        var left = Math.Clamp(tasksStartedAt.Left + dx, 0, Math.Max(0, room.Bounds.Width - width));
+        var (_, height) = TasksSize;
         var top = Math.Clamp(tasksStartedAt.Top + dy, 0, Math.Max(0, room.Bounds.Height - height));
-        TasksFloat.Margin = new Thickness(left, top, 0, 0);
-        TasksFloat.Classes.Set("left", false);
-        TasksFloat.Classes.Set("open", true);
+        TasksFloat.Margin = new Thickness(tasksStartedAt.Left, top, 0, 0);
         e.Handled = true;
     }
 
@@ -90,8 +84,8 @@ public partial class MainWindow
         if (!tasksDragging || TasksRoom is not { } room)
             return;
         tasksDragging = false;
-        var (width, height) = TasksSize;
-        main.MoveTasksButton(FloatPlacing.Dropped(TasksFloat.Margin.Left, TasksFloat.Margin.Top, room.Bounds.Width, room.Bounds.Height, width, height));
+        var (_, height) = TasksSize;
+        main.MoveTasksButton(FloatPlacing.Dropped(TasksFloat.Margin.Top, room.Bounds.Height, height));
         PlaceTasksButton(main);
     }
 }

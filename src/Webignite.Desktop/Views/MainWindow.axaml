@@ -14,8 +14,8 @@
   <!-- Ctrl+K is not here: writing uses it too (a link), so the window only takes it when nothing on the page did.
        See OnKeyDown. -->
   <Window.Styles>
-    <!-- The tasks drawer's floating button: a tab against the side it sits on, round on the side facing the page, and
-         round all over when dragged out into the open (MainWindow.TasksButton.cs). -->
+    <!-- The tasks drawer's floating button: a tab against the right side, round on the side facing the page; it moves
+         only up and down that side (MainWindow.TasksButton.cs). -->
     <Style Selector="Button#TasksFloat">
       <Setter Property="Background" Value="{DynamicResource Primary}" />
       <Setter Property="Width" Value="38" />
@@ -27,12 +27,8 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="ZIndex" Value="4" />
       <Setter Property="Cursor" Value="Hand" />
-    </Style>
-    <Style Selector="Button#TasksFloat.left">
-      <Setter Property="CornerRadius" Value="0,12,12,0" />
-    </Style>
-    <Style Selector="Button#TasksFloat.open">
-      <Setter Property="CornerRadius" Value="12" />
+      <!-- A button clips to its edge, which would cut its shadow down to dark square corners. -->
+      <Setter Property="ClipToBounds" Value="False" />
     </Style>
     <Style Selector="Button#TasksFloat /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
@@ -604,10 +600,10 @@
       </Grid>
     </DockPanel>
 
-    <!-- The tasks drawer's floating button, on every page and with every menu: on the right edge halfway down until
-         it's dragged somewhere else, which is kept (MainWindow.TasksButton.cs). -->
+    <!-- The tasks drawer's floating button, on every page and with every menu: on the right edge, halfway down until
+         it's dragged up or down, which is kept (MainWindow.TasksButton.cs). -->
     <Button x:Name="TasksFloat" HorizontalAlignment="Left" VerticalAlignment="Top" Command="{Binding OpenTasksDrawerCommand}"
-            IsVisible="{Binding ShowTasksButton}" ToolTip.Tip="Tasks: today's, or any day's, to tick off, add and change. Drag it to move it.">
+            IsVisible="{Binding ShowTasksButton}" ToolTip.Tip="Tasks: today's, or any day's, to tick off, add and change. Drag it up or down to move it.">
       <c:Icon Data="{StaticResource Icon.Todo}" Size="18" Foreground="{DynamicResource OnPrimary}" />
     </Button>
     <!-- The tasks drawer (Views/TasksDrawerView), over the page, made only while it is open. -->
