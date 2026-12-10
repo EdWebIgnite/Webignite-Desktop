@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Webignite.Core.Phone;
 using Webignite.Phone.Controls;
 using Webignite.Phone.ViewModels;
 using Webignite.Phone.Views;
@@ -16,6 +17,19 @@ public sealed class PhoneApp : Application
 
     /// <summary>The open app's frame, for the Android app to tell it about the back button and going out of sight.</summary>
     public static PhoneShell? Shell { get; private set; }
+
+    private static MailTarget? opening;
+
+    /// <summary>
+    /// A new mail notification was tapped: opens what it points at, now if the app is running, else once it has started.
+    /// </summary>
+    public static void Open(MailTarget target)
+    {
+        if (Shell is { } shell)
+            shell.Open(target);
+        else
+            opening = target;
+    }
 
     /// <summary>The app's screen, for the Android app's file pickers, which open over it.</summary>
     public static Control? View { get; private set; }
@@ -39,6 +53,11 @@ public sealed class PhoneApp : Application
             MailBodyHost.Viewers = phone.NewMailViewer;
             Shell = new PhoneShell(new PhoneServices(phone));
             Shell.Start();
+            if (opening is { } target)
+            {
+                opening = null;
+                Shell.Open(target);
+            }
         }
         var view = new ShellView { DataContext = Shell };
         View = view;

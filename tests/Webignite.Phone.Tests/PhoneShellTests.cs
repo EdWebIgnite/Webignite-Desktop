@@ -40,7 +40,7 @@ public sealed class PhoneShellTests : IAsyncDisposable
     {
         Releases = Newer;
         shell.Start();
-        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        await shell.CheckForUpdateAsync(cancel: TestContext.Current.CancellationToken);
         Assert.True(shell.HasUpdate);
         Assert.Equal("A newer Ignis is ready: Ignis 0.1.12.", shell.UpdateText);
         Assert.Equal("Get it", shell.Note!.ActionText);
@@ -63,8 +63,8 @@ public sealed class PhoneShellTests : IAsyncDisposable
             return Task.FromResult(Newer);
         };
         phone.Version = 12;
-        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
-        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        await shell.CheckForUpdateAsync(cancel: TestContext.Current.CancellationToken);
+        await shell.CheckForUpdateAsync(cancel: TestContext.Current.CancellationToken);
         Assert.Equal(1, asked);
         Assert.False(shell.HasUpdate);
         Assert.Null(shell.Note);
@@ -79,8 +79,8 @@ public sealed class PhoneShellTests : IAsyncDisposable
             asked++;
             throw new HttpRequestException("No signal");
         };
-        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
-        await shell.CheckForUpdateAsync(TestContext.Current.CancellationToken);
+        await shell.CheckForUpdateAsync(cancel: TestContext.Current.CancellationToken);
+        await shell.CheckForUpdateAsync(cancel: TestContext.Current.CancellationToken);
         Assert.Equal(2, asked);
         Assert.False(shell.HasUpdate);
     }
@@ -103,6 +103,82 @@ public sealed class PhoneShellTests : IAsyncDisposable
         store.SaveMailSummaries([Mail(3, false), Mail(4, true)]);
         Assert.Empty(await PhoneMailCheck.RunAsync(shell.Services, TestContext.Current.CancellationToken));
         Assert.Contains(PhoneBackground.Problems, p => p.Contains("eddie@webignite.co.za", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_tapped_notification_opens_the_mail_over_its_inbox_or_just_the_inbox()
+    {
+        var store = shell.Services.Store;
+        var account = store.SaveMailAccount(Mailbox("eddie@webignite.co.za"));
+        store.SaveMailSummaries([new MailSummary { AccountId = account.Id, Folder = "INBOX", Uid = 7, Subject = "Contact form broken", Date = Now }]);
+        shell.Start();
+
+        shell.Open(new Core.Phone.MailTarget(account.Id, "INBOX", 7));
+        Assert.Equal("Contact form broken", Assert.IsType<ReaderViewModel>(shell.Current).Subject);
+        Assert.True(shell.Back());
+        Assert.IsType<MailListViewModel>(shell.Current);
+
+        shell.Open(new Core.Phone.MailTarget(account.Id, "INBOX", null));
+        Assert.IsType<MailListViewModel>(shell.Current);
+        Assert.False(shell.CanGoBack);
+
+        shell.Open(new Core.Phone.MailTarget("gone", "INBOX", 7));
+        Assert.IsType<MailListViewModel>(shell.Current);
+    }
+
+    [Fact]
+    public async Task Settings_switch_a_mailboxs_notifications_save_its_signature_and_remove_it_after_a_yes()
+    {
+        var store = shell.Services.Store;
+        var account = store.SaveMailAccount(Mailbox("eddie@webignite.co.za") with { Signature = "Eddie" });
+        shell.Start();
+        var settings = new SettingsViewModel(shell);
+        shell.Go(settings);
+        var box = Assert.Single(settings.Mailboxes);
+
+        Assert.True(box.Tells);
+        box.Tells = false;
+        Assert.False(PhoneMailCheck.Tells(shell.Services, account.Id));
+        Assert.Empty(await PhoneMailCheck.RunAsync(shell.Services, TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(PhoneBackground.Problems, p => p.Contains(account.Id, StringComparison.Ordinal));
+        box.Tells = true;
+        Assert.True(PhoneMailCheck.Tells(shell.Services, account.Id));
+
+        Assert.False(box.SignatureChanged);
+        box.Signature = "Eddie\r\nWebignite\n";
+        Assert.True(box.SignatureChanged);
+        box.SaveSignatureCommand.Execute(null);
+        Assert.Equal("Eddie\nWebignite", store.ListMailAccounts().Single().Signature);
+        Assert.False(box.SignatureChanged);
+
+        box.RemoveCommand.Execute(null);
+        Assert.True(box.AskingToRemove);
+        box.KeepItCommand.Execute(null);
+        Assert.Single(store.ListMailAccounts());
+        box.RemoveCommand.Execute(null);
+        await box.ConfirmRemoveCommand.ExecuteAsync(null);
+        Assert.Empty(store.ListMailAccounts());
+        Assert.IsType<WelcomeViewModel>(shell.Current);
+    }
+
+    [Fact]
+    public async Task Settings_look_for_a_newer_ignis_straight_away()
+    {
+        phone.Version = 12;
+        Releases = Newer;
+        shell.Start();
+        var settings = new SettingsViewModel(shell);
+        Assert.Equal("Ignis 0.1.12", settings.Version);
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.Equal("This is the newest Ignis.", settings.UpdateNote);
+
+        phone.Version = 11;
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.True(settings.HasUpdate);
+
+        shell.Services.FetchReleases = _ => throw new HttpRequestException("No signal");
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.StartsWith("Couldn't reach GitHub", settings.UpdateNote, StringComparison.Ordinal);
     }
 
     [Fact]

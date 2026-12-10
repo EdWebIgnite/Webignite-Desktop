@@ -27,16 +27,10 @@
         <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
         <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" IsVisible="{Binding !IsSearching}" />
       </StackPanel>
+      <!-- Pull the list down to check for mail. -->
+      <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
       <ScrollViewer>
         <StackPanel>
-          <Button Classes="link" HorizontalAlignment="Center" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}"
-                  IsVisible="{Binding !IsSearching}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Path Classes="icon" Data="{StaticResource Icon.Reload}" Stroke="{DynamicResource Unread}" Width="20" Height="20"
-                    RenderTransform="scale(0.85)" />
-              <TextBlock Text="Check for mail" Foreground="{DynamicResource Unread}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
           <ItemsControl ItemsSource="{Binding Mail}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MailRow">
@@ -68,6 +62,7 @@
                   IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsSearching}" Margin="0,8,0,96" />
         </StackPanel>
       </ScrollViewer>
+      </RefreshContainer>
     </Panel>
   </DockPanel>
     <Button Classes="primary write" Command="{Binding WriteCommand}" HorizontalAlignment="Right" VerticalAlignment="Bottom"

@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Runtime;
@@ -19,10 +20,29 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         Showing = this;
         base.OnCreate(savedInstanceState);
+        Opened(Intent);
         // Android 13 and newer ask the person once whether Ignis may say when new mail comes.
         if (OperatingSystem.IsAndroidVersionAtLeast(33)
             && CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != Permission.Granted)
             RequestPermissions([global::Android.Manifest.Permission.PostNotifications], 1);
+    }
+
+    // Already open, a tapped notification arrives here instead.
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        Opened(intent);
+    }
+
+    // A new mail notification was tapped: open the mail (or inbox) it carries, once.
+    private static void Opened(Intent? intent)
+    {
+        if (intent?.GetStringExtra(MailCheckWorker.AccountExtra) is not { } account
+            || intent.GetStringExtra(MailCheckWorker.FolderExtra) is not { } folder)
+            return;
+        var uid = intent.GetLongExtra(MailCheckWorker.UidExtra, -1);
+        intent.RemoveExtra(MailCheckWorker.AccountExtra);
+        PhoneApp.Open(new Webignite.Core.Phone.MailTarget(account, folder, uid is >= 0 and <= uint.MaxValue ? (uint)uid : null));
     }
 
     protected override void OnResume()

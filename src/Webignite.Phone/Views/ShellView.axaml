@@ -16,6 +16,7 @@
     <DataTemplate DataType="vm:ComposeViewModel"><v:ComposeView /></DataTemplate>
     <DataTemplate DataType="vm:MovePickerViewModel"><v:MovePickerView /></DataTemplate>
     <DataTemplate DataType="vm:LockViewModel"><v:LockView /></DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel"><v:SettingsView /></DataTemplate>
   </UserControl.DataTemplates>
   <Panel>
     <DockPanel>

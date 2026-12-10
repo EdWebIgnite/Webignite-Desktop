@@ -17,7 +17,8 @@ public static class PhoneMailCheck
     {
         ArgumentNullException.ThrowIfNull(services);
         var found = new List<ArrivedMail>();
-        foreach (var account in services.Store.ListMailAccounts())
+        var quiet = Quiet(services);
+        foreach (var account in services.Store.ListMailAccounts().Where(a => !quiet.Contains(a.Id)))
         {
             var inbox = InboxOf(services, account);
             try
@@ -32,7 +33,8 @@ public static class PhoneMailCheck
             var told = Told(services);
             uint? last = told.TryGetValue(account.Id, out var t) ? t : null;
             var mail = services.Store.ListMailSummaries(account.Id, inbox, 200);
-            found.AddRange(PhoneNewMail.ToTell(mail, last).Select(m => new ArrivedMail(account.Address, m.From?.Display ?? "", m.Subject)));
+            found.AddRange(PhoneNewMail.ToTell(mail, last)
+                .Select(m => new ArrivedMail(account.Id, account.Address, inbox, m.Uid, m.From?.Display ?? "", m.Subject)));
             Remember(services, account.Id, PhoneNewMail.Told(mail, last));
         }
         return found;
@@ -49,6 +51,36 @@ public static class PhoneMailCheck
         uint? last = told.TryGetValue(account.Id, out var t) ? t : null;
         Remember(services, account.Id, PhoneNewMail.Told(services.Store.ListMailSummaries(account.Id, path, 200), last));
     }
+
+    private const string QuietName = "phone-mail-quiet";
+
+    /// <summary>Whether new mail in this mailbox is told about (Settings, on the phone); every mailbox is, until switched off.</summary>
+    public static bool Tells(PhoneServices services, string accountId) => !Quiet(services).Contains(accountId);
+
+    /// <summary>
+    /// Switches telling about this mailbox's new mail on or off. Switched back on, it starts afresh: the next look
+    /// tells nothing and remembers the newest, so what came while it was off isn't all told at once.
+    /// </summary>
+    public static void SetTells(PhoneServices services, string accountId, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        lock (Writing)
+        {
+            var quiet = Quiet(services);
+            if (on ? !quiet.Remove(accountId) : !quiet.Add(accountId))
+                return;
+            services.Store.SetSetting(QuietName, quiet);
+            if (on)
+            {
+                var told = Told(services);
+                if (told.Remove(accountId))
+                    services.Store.SetSetting(ToldName, told);
+            }
+        }
+    }
+
+    private static HashSet<string> Quiet(PhoneServices services) =>
+        services.Store.GetSetting<HashSet<string>>(QuietName) ?? [];
 
     private static string InboxOf(PhoneServices services, MailAccount account) =>
         services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Path ?? "INBOX";

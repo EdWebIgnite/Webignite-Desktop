@@ -34,7 +34,7 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
         {
             var found = Task.Run(LookAsync).GetAwaiter().GetResult();
             if (found.Count > 0)
-                Tell(ApplicationContext!, PhoneNewMail.Say(found));
+                Tell(ApplicationContext!, PhoneNewMail.Say(found), PhoneNewMail.Opens(found));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -56,7 +56,12 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
         return await PhoneMailCheck.RunAsync(services);
     }
 
-    private static void Tell(Context context, NewMailNote note)
+    // What tapping it opens travels in the intent; MainActivity reads it back (MainActivity.Opened).
+    internal const string AccountExtra = "ignis.account";
+    internal const string FolderExtra = "ignis.folder";
+    internal const string UidExtra = "ignis.uid";
+
+    private static void Tell(Context context, NewMailNote note, MailTarget target)
     {
         if (context.GetSystemService(Context.NotificationService) is not NotificationManager manager)
             return;
@@ -66,6 +71,9 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
         });
         var open = new Intent(context, typeof(MainActivity));
         open.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop);
+        open.PutExtra(AccountExtra, target.AccountId);
+        open.PutExtra(FolderExtra, target.Folder);
+        open.PutExtra(UidExtra, target.Uid is { } uid ? (long)uid : -1L);
         var tap = PendingIntent.GetActivity(context, 0, open, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
         var builder = new Notification.Builder(context, Channel)
             .SetSmallIcon(Resource.Drawable.ic_mail)!
