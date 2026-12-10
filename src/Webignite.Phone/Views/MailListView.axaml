@@ -1,0 +1,66 @@
+<!-- A folder's mail: sender, subject, a line of the mail and when; unread mail is bold with a blue dot. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.MailListView"
+             x:DataType="vm:MailListViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
+      </Grid>
+    </Border>
+    <Panel>
+      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="Nothing in this folder." />
+        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" />
+      </StackPanel>
+      <ScrollViewer>
+        <StackPanel>
+          <Button Classes="link" HorizontalAlignment="Center" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}"
+                  IsVisible="{Binding !IsEmpty}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Classes="icon" Data="{StaticResource Icon.Reload}" Stroke="{DynamicResource Unread}" Width="20" Height="20"
+                    RenderTransform="scale(0.85)" />
+              <TextBlock Text="Check for mail" Foreground="{DynamicResource Unread}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <ItemsControl ItemsSource="{Binding Mail}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MailRow">
+                <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).OpenCommand}"
+                        CommandParameter="{Binding}">
+                  <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,12,16,12">
+                    <Grid ColumnDefinitions="22,*">
+                      <Ellipse Width="8" Height="8" Fill="{DynamicResource Unread}" VerticalAlignment="Top" Margin="0,7,0,0"
+                               IsVisible="{Binding Unread}" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                          <TextBlock Text="{Binding From}" FontSize="{DynamicResource Text16}" TextTrimming="CharacterEllipsis"
+                                     FontWeight="Normal" Classes.unread="{Binding Unread}" />
+                          <Path Grid.Column="1" Classes="icon" Data="{StaticResource Icon.Paperclip}" Stroke="{DynamicResource Muted}"
+                                RenderTransform="scale(0.6)" Width="18" Height="18" Margin="4,0" IsVisible="{Binding HasAttachments}" />
+                          <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding When}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" Classes.unread="{Binding Unread}" />
+                        <TextBlock Classes="muted small" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="link" HorizontalAlignment="Center" Content="Load older mail" Command="{Binding OlderCommand}"
+                  IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsEmpty}" Margin="0,8,0,24" />
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.unread">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

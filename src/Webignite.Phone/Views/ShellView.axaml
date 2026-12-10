@@ -1,0 +1,44 @@
+<!-- The phone app's frame: a dark bar with Back (or the mailboxes button), the screen's title, and the screen. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:v="using:Webignite.Phone.Views"
+             x:Class="Webignite.Phone.Views.ShellView"
+             x:DataType="vm:PhoneShell"
+             Background="{DynamicResource Canvas}">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:WelcomeViewModel"><v:WelcomeView /></DataTemplate>
+    <DataTemplate DataType="vm:ScanMailboxViewModel"><v:ScanMailboxView /></DataTemplate>
+    <DataTemplate DataType="vm:TypeMailboxViewModel"><v:TypeMailboxView /></DataTemplate>
+    <DataTemplate DataType="vm:MailboxesViewModel"><v:MailboxesView /></DataTemplate>
+    <DataTemplate DataType="vm:MailListViewModel"><v:MailListView /></DataTemplate>
+    <DataTemplate DataType="vm:ReaderViewModel"><v:ReaderView /></DataTemplate>
+    <DataTemplate DataType="vm:LockViewModel"><v:LockView /></DataTemplate>
+  </UserControl.DataTemplates>
+  <Panel>
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Bar}" Padding="4,6" MinHeight="56">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Panel Grid.Column="0" VerticalAlignment="Center">
+            <Button Classes="bar" Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}" ToolTip.Tip="Back">
+              <Path Classes="icon" Data="{StaticResource Icon.Back}" />
+            </Button>
+            <Button Classes="bar" Command="{Binding OpenMailboxesCommand}" IsVisible="{Binding ShowsMailboxes}" ToolTip.Tip="Mailboxes">
+              <Path Classes="icon" Data="{StaticResource Icon.Inbox}" />
+            </Button>
+          </Panel>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
+            <TextBlock Text="{Binding Current.Title}" Foreground="{DynamicResource BarText}" FontSize="{DynamicResource Text16}"
+                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Current.Subtitle}" Foreground="{DynamicResource BarMuted}" FontSize="{DynamicResource Text12}"
+                       TextTrimming="CharacterEllipsis" IsVisible="{Binding Current.Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <ProgressBar Grid.Column="2" IsIndeterminate="True" Width="28" Height="4" Margin="0,0,12,0" VerticalAlignment="Center"
+                       Foreground="{DynamicResource BarText}" Background="Transparent" IsVisible="{Binding Current.IsBusy, FallbackValue=False}" />
+        </Grid>
+      </Border>
+      <ContentControl Content="{Binding Current}" />
+    </DockPanel>
+    <ContentControl Content="{Binding Lock}" IsVisible="{Binding IsLocked}" />
+  </Panel>
+</UserControl>

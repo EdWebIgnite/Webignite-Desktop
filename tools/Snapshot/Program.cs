@@ -1687,6 +1687,23 @@ vm.Mail.Setup.DisplayName = "Eddie, Webignite";
 vm.Mail.Setup.ShowServers = true;
 Save("mail-setup");
 SeedMail();
+// Putting a mailbox on the phone: its QR code and the 8-letter code that unlocks it, which goes nowhere but the screen.
+{
+    var work = store.ListMailAccounts().First(a => a.Id == "m1");
+    vm.Mail.EditMailbox(work);
+    vm.Mail.Setup.ShowPhoneCodeCommand.Execute(null);
+    Check("Without a saved password, Put on a phone says to save it first", !vm.Mail.Setup.HasPhoneCode && vm.Mail.Setup.MessageIsProblem);
+    services.Secrets.Write(Webignite.Mail.MailService.SecretName(work), "snapshot-password");
+    vm.Mail.Setup.ShowPhoneCodeCommand.Execute(null);
+    Check("Put on a phone shows a QR code and an 8-letter code", vm.Mail.Setup.HasPhoneCode
+        && System.Text.RegularExpressions.Regex.IsMatch(vm.Mail.Setup.PhoneCode, "^[A-Z2-9]{4}-[A-Z2-9]{4}$"));
+    window.Height = 1200;
+    Save("mail-setup-phone");
+    window.Height = 860;
+    vm.Mail.Setup.HidePhoneCodeCommand.Execute(null);
+    Check("Done takes the code away", !vm.Mail.Setup.HasPhoneCode && vm.Mail.Setup.PhoneQr is null);
+    services.Secrets.Delete(Webignite.Mail.MailService.SecretName(work));
+}
 vm.Mail.Setup.CancelCommand.Execute(null);
 vm.Mail.Reload();
 vm.Mail.Status = "";

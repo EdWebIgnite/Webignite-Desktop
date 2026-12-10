@@ -11,6 +11,11 @@
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.5" />
+    <!-- Ignis on Android (Webignite.Phone.Android): Avalonia's Android host, the fingerprint and PIN prompt, and
+         Google's QR scanner, which needs no camera permission. -->
+    <PackageVersion Include="Avalonia.Android" Version="12.1.5" />
+    <PackageVersion Include="Xamarin.AndroidX.Biometric" Version="1.1.0.33" />
+    <PackageVersion Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.17" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.5" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.5" />
     <PackageVersion Include="Avalonia.Headless" Version="12.1.5" />

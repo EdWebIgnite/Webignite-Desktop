@@ -1,0 +1,43 @@
+using Avalonia.Controls;
+using Webignite.Data;
+
+namespace Webignite.Phone;
+
+/// <summary>
+/// What only the phone can do, given by the Android app (<c>Webignite.Phone.Android</c>). Screenshots and tests use
+/// a stand-in, so the screens never reach Android directly.
+/// </summary>
+public interface IPhone
+{
+    /// <summary>The app's own folder, which only Ignis can read.</summary>
+    string DataFolder { get; }
+
+    /// <summary>The 32-byte key the database is locked with, kept by the phone's key store.</summary>
+    byte[] VaultKey();
+
+    /// <summary>Mailbox passwords, locked by the phone's key store.</summary>
+    ISecretStore Secrets { get; }
+
+    /// <summary>Whether the phone has a fingerprint, face or screen lock Ignis can ask for.</summary>
+    bool CanLock { get; }
+
+    /// <summary>Asks for the fingerprint, face or the phone's PIN; true once the person is let in.</summary>
+    Task<bool> UnlockAsync();
+
+    /// <summary>Opens the phone's QR scanner; the text in the code, or null when the person backed out.</summary>
+    Task<string?> ScanQrAsync();
+
+    /// <summary>Something to show a mail's HTML in: Android's built-in viewer on the phone.</summary>
+    IMailViewer NewMailViewer();
+
+    /// <summary>Opens a web link in the phone's browser.</summary>
+    void OpenLink(Uri link);
+}
+
+/// <summary>Shows one mail's HTML. Made when the reader opens and disposed when it closes, which frees the viewer.</summary>
+public interface IMailViewer : IDisposable
+{
+    Control View { get; }
+
+    void Show(string html);
+}

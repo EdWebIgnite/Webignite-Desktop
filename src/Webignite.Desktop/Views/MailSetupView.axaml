@@ -13,7 +13,7 @@
         <StackPanel Spacing="4">
           <TextBlock Classes="h1" Text="{Binding Heading}" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="The password is checked with the mail server and kept in Windows Credential Manager on this PC. It is never shown again and never leaves this PC." />
+                     Text="The password is checked with the mail server and kept in Windows Credential Manager on this PC. It is never shown again, and leaves this PC only if you put the mailbox on your phone." />
         </StackPanel>
 
         <ItemsControl ItemsSource="{Binding Existing}" IsVisible="{Binding HasExisting}">
@@ -86,6 +86,24 @@
         </StackPanel>
         <CheckBox Content="Invoices are sent from this mailbox" IsChecked="{Binding SendsInvoices}" />
         <CheckBox Content="Claude and ChatGPT may read this mailbox and draft replies (they can never send)" IsChecked="{Binding AssistantsMayRead}" />
+
+        <Border Classes="inset" Padding="14" CornerRadius="8" Background="{DynamicResource Surface2}" IsVisible="{Binding IsEditing}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="Put this mailbox on your phone" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding !HasPhoneCode}"
+                       Text="Shows a code to scan with Ignis on your Android phone. The password goes straight from this screen to the phone, never over the internet." />
+            <Button Classes="quiet" HorizontalAlignment="Left" Content="Put on a phone…" Command="{Binding ShowPhoneCodeCommand}" IsVisible="{Binding !HasPhoneCode}" />
+            <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding HasPhoneCode}">
+              <Image Source="{Binding PhoneQr}" Width="320" Height="320" RenderOptions.BitmapInterpolationMode="None" />
+              <StackPanel Spacing="8" VerticalAlignment="Center" MaxWidth="300">
+                <TextBlock TextWrapping="Wrap" Text="In Ignis on the phone, pick Scan from the PC, then type this code:" />
+                <SelectableTextBlock FontSize="{DynamicResource Text24}" FontWeight="SemiBold" FontFamily="Consolas, Menlo, monospace" Text="{Binding PhoneCode}" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding PhoneCodeNote}" />
+                <Button Classes="quiet" HorizontalAlignment="Left" Content="Done" Command="{Binding HidePhoneCodeCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
 
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Classes.problem="{Binding MessageIsProblem}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 

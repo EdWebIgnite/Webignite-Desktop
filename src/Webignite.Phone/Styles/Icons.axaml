@@ -1,0 +1,40 @@
+<!--
+  Line icons from Iconoir (iconoir.com), drawn as strokes 1.5px wide on a 24px grid.
+  The phone keeps the few it uses, copied from the PC's Styles/Icons.axaml; show one with a Path, stroked.
+  Which Iconoir icon each key shows is in tools/IconImport/map.txt, and tools/IconImport/iconoir.py turns
+  Iconoir's SVGs into these paths. Icon.IndentMore and Icon.IndentLess are drawn by hand, as Iconoir has no indent.
+
+  Iconoir, MIT License, Copyright (c) 2021 Luca Burgio
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StreamGeometry x:Key="Icon.Back">M 21 12 L 3 12 M 3 12 L 11.5 3.5 M 3 12 L 11.5 20.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Mail">M 7 9 L 12 12.5 L 17 9 M 2 17 V 7 C 2 5.895 2.895 5 4 5 H 20 C 21.105 5 22 5.895 22 7 V 17 C 22 18.105 21.105 19 20 19 H 4 C 2.895 19 2 18.105 2 17 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Inbox">M 5 9 L 9.5 12 L 14 9 M 17 19 H 3 C 1.895 19 1 18.105 1 17 V 7 C 1 5.895 1.895 5 3 5 H 16 C 17.105 5 18 5.895 18 7 V 9 M 23 14 H 17 M 17 14 L 20 11 M 17 14 L 20 17</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Reload">M 21.888 13.5 C 21.165 18.311 17.013 22 12 22 C 6.477 22 2 17.523 2 12 C 2 6.477 6.477 2 12 2 C 16.101 2 19.625 4.468 21.168 8 M 17 8 H 21.4 C 21.731 8 22 7.731 22 7.4 V 3</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Paperclip">M 21.438 11.662 L 12.248 20.852 C 11.123 21.978 9.596 22.611 8.003 22.611 C 6.411 22.611 4.884 21.978 3.758 20.852 C 2.632 19.726 2 18.199 2 16.607 C 2 15.015 2.632 13.488 3.758 12.362 L 12.948 3.172 C 13.699 2.422 14.717 2 15.778 2 C 16.84 2 17.858 2.422 18.608 3.172 C 19.359 3.923 19.781 4.941 19.781 6.002 C 19.781 7.064 19.359 8.082 18.608 8.832 L 9.408 18.022 C 9.033 18.398 8.524 18.608 7.993 18.608 C 7.463 18.608 6.954 18.398 6.578 18.022 C 6.203 17.647 5.992 17.138 5.992 16.607 C 5.992 16.076 6.203 15.568 6.578 15.192 L 15.068 6.712</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Flag">M 5 15 L 5.95 4.546 C 5.978 4.237 6.238 4 6.548 4 H 20.343 C 20.696 4 20.973 4.303 20.941 4.654 L 20.05 14.454 C 20.021 14.763 19.762 15 19.452 15 H 5 Z M 5 15 L 4.4 21</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Key">M 10 12 C 10 14.209 8.209 16 6 16 C 3.791 16 2 14.209 2 12 C 2 9.791 3.791 8 6 8 C 8.209 8 10 9.791 10 12 Z M 10 12 H 22 V 15 M 18 12 V 15</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Camera">M 2 19 V 9 C 2 7.895 2.895 7 4 7 H 4.5 C 5.13 7 5.722 6.704 6.1 6.2 L 8.32 3.24 C 8.433 3.089 8.611 3 8.8 3 H 15.2 C 15.389 3 15.567 3.089 15.68 3.24 L 17.9 6.2 C 18.278 6.704 18.87 7 19.5 7 H 20 C 21.105 7 22 7.895 22 9 V 19 C 22 20.105 21.105 21 20 21 H 4 C 2.895 21 2 20.105 2 19 Z M 12 17 C 14.209 17 16 15.209 16 13 C 16 10.791 14.209 9 12 9 C 9.791 9 8 10.791 8 13 C 8 15.209 9.791 17 12 17 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Plus">M 6 12 H 12 M 18 12 H 12 M 12 12 V 6 M 12 12 V 18</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Qr">M 15 12 L 15 15 M 12 3 V 6 M 18 12 L 18 15 M 12 18 L 21 18 M 18 21 H 21 M 6 12 H 9 M 6 6.011 L 6.01 6 M 12 12.011 L 12.01 12 M 3 12.011 L 3.01 12 M 12 9.011 L 12.01 9 M 12 15.011 L 12.01 15 M 15 21.011 L 15.01 21 M 12 21.011 L 12.01 21 M 21 12.011 L 21.01 12 M 21 15.011 L 21.01 15 M 18 6.011 L 18.01 6 M 9 3.6 V 8.4 C 9 8.731 8.731 9 8.4 9 H 3.6 C 3.269 9 3 8.731 3 8.4 V 3.6 C 3 3.269 3.269 3 3.6 3 H 8.4 C 8.731 3 9 3.269 9 3.6 Z M 21 3.6 V 8.4 C 21 8.731 20.731 9 20.4 9 H 15.6 C 15.269 9 15 8.731 15 8.4 V 3.6 C 15 3.269 15.269 3 15.6 3 H 20.4 C 20.731 3 21 3.269 21 3.6 Z M 6 18.011 L 6.01 18 M 9 15.6 V 20.4 C 9 20.731 8.731 21 8.4 21 H 3.6 C 3.269 21 3 20.731 3 20.4 V 15.6 C 3 15.269 3.269 15 3.6 15 H 8.4 C 8.731 15 9 15.269 9 15.6 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Picture">M 21 3.6 V 20.4 C 21 20.731 20.731 21 20.4 21 H 3.6 C 3.269 21 3 20.731 3 20.4 V 3.6 C 3 3.269 3.269 3 3.6 3 H 20.4 C 20.731 3 21 3.269 21 3.6 Z M 3 16 L 10 13 L 21 18 M 16 10 C 14.895 10 14 9.105 14 8 C 14 6.895 14.895 6 16 6 C 17.105 6 18 6.895 18 8 C 18 9.105 17.105 10 16 10 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Download">M 6 20 L 18 20 M 12 4 V 16 M 12 16 L 15.5 12.5 M 12 16 L 8.5 12.5</StreamGeometry>
+</ResourceDictionary>

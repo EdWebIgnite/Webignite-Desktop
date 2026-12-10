@@ -1,0 +1,34 @@
+name: Android app
+
+# Builds Ignis for Android (src/Webignite.Phone.Android) into an APK kept with the run, to install on a phone for
+# testing. Its own workflow, so the PC app's releases never wait on it. GitHub's Ubuntu machines carry the Android
+# SDK and Java already; only .NET's Android workload is added.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-android-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-android-
+      - run: dotnet workload install android
+      - run: dotnet build src/Webignite.Phone.Android -c Release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ignis-android
+          path: src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk
+          retention-days: 30

@@ -1,0 +1,51 @@
+<!-- One mail: subject, sender, to and when on top, then the mail itself, then its attachments. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:c="using:Webignite.Phone.Controls"
+             xmlns:core="using:Webignite.Core.Mail"
+             x:Class="Webignite.Phone.Views.ReaderView"
+             x:DataType="vm:ReaderViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
+            Padding="16,14">
+      <StackPanel Spacing="6">
+        <SelectableTextBlock Text="{Binding Subject}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding From}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="muted small" Text="{Binding FromAddress}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis">
+          <Run Text="To " /><Run Text="{Binding To}" />
+        </TextBlock>
+        <TextBlock Classes="muted small" Text="{Binding When}" />
+        <Border Classes="problem" IsVisible="{Binding RepliesElsewhere, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock TextWrapping="Wrap">
+            <Run Text="Replies go to " /><Run Text="{Binding RepliesElsewhere}" FontWeight="SemiBold" /><Run Text=", not the sender's own address." />
+          </TextBlock>
+        </Border>
+        <Button Classes="link" Content="Show pictures" Command="{Binding ShowPicturesCommand}" IsVisible="{Binding HasRemoteImages}" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
+            Padding="12,8" IsVisible="{Binding HasAttachments}">
+      <ItemsControl ItemsSource="{Binding Attachments}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="core:MailAttachment">
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4">
+              <Path Classes="icon" Data="{StaticResource Icon.Paperclip}" Stroke="{DynamicResource Muted}" RenderTransform="scale(0.75)" />
+              <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="240" />
+              <TextBlock Classes="muted small" VerticalAlignment="Center"
+                         Text="{Binding Size, Converter={x:Static vm:ReaderConverters.Size}}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <Panel Background="{DynamicResource Surface}">
+      <TextBlock Classes="muted" Text="{Binding Message}" Margin="16" TextWrapping="Wrap" IsVisible="{Binding !MessageIsProblem}" />
+      <Border Classes="problem" Margin="12" VerticalAlignment="Top" IsVisible="{Binding MessageIsProblem}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </Border>
+      <c:MailBodyHost Html="{Binding Html}" />
+    </Panel>
+  </DockPanel>
+</UserControl>
