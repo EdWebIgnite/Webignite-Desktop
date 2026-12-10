@@ -51,7 +51,9 @@ public sealed class PhoneApp : Application
         {
             var phone = Phone ?? throw new InvalidOperationException("The Android app sets PhoneApp.Phone before it starts.");
             MailBodyHost.Viewers = phone.NewMailViewer;
-            Shell = new PhoneShell(new PhoneServices(phone));
+            var services = new PhoneServices(phone);
+            PhoneLooks.Apply(PhoneLooks.Get(services));
+            Shell = new PhoneShell(services);
             Shell.Start();
             if (opening is { } target)
             {
