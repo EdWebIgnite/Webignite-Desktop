@@ -116,6 +116,8 @@
               <StackPanel Spacing="8" Width="240">
                 <!-- Only when the window is too narrow for their own buttons. -->
                 <Button x:Name="SearchInMore" Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding Search.ShowCommand}" Content="Search (Ctrl+K)" IsVisible="False" />
+                <Button x:Name="SyncInMore" Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding SyncNowCommand}" Content="Sync now"
+                        IsEnabled="{Binding !IsSyncing}" IsVisible="False" />
                 <Button x:Name="ChatInMore" Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding OpenChatCommand}" IsVisible="False">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="Chat" VerticalAlignment="Center" />

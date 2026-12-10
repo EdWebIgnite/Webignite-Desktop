@@ -930,7 +930,7 @@ public partial class MainViewModel : ViewModelBase
             var result = await services.SyncNowAsync(byHand: true);
             // What came in is shown already; this also reads again pages that only show what's on this PC.
             services.ReadAgain(["projects", "todos", "clients", "documents", "contacts"]);
-            services.ShowNote?.Invoke(result.Problem is null && result.Unreadable == 0 ? "Synced" : "Sync didn't finish", result.Summary(), null);
+            services.ShowNote?.Invoke(result.Worked && result.Unreadable == 0 ? "Synced" : "Sync didn't finish", result.Summary(), null);
         }
         finally
         {

@@ -212,7 +212,7 @@ public sealed class AppServices : IDisposable
         // Asked for by hand, on closing or after a change here: a sync already running (the chat's, every few seconds
         // while you're at the PC, which only carries chat) is waited for and this one runs after it, rather than being
         // skipped and leaving your tasks unsent.
-        for (var tries = 0; (byHand || full) && result.Skipped && tries < 60 && MaySync; tries++)
+        for (var tries = 0; (byHand || full) && result.Skipped && tries < 60 && MaySync && !disposed; tries++)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(500));
             result = await SyncOnceAsync(byHand, full);
@@ -295,6 +295,8 @@ public sealed class AppServices : IDisposable
     }
 
     private CancellationTokenSource? sendSoon;
+    private readonly Lock sendSoonLock = new();
+    private bool disposed;
 
     /// <summary>
     /// A task or project changed here: it goes to your partner in a few seconds (<see cref="Webignite.Core.Sync.SyncTiming.SendAfter"/>),
@@ -303,12 +305,18 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public void SendSoon()
     {
-        if (takingIn || !MaySync)
+        if (takingIn || disposed || !MaySync)
             return;
-        sendSoon?.Cancel();
-        sendSoon?.Dispose();
-        var wait = sendSoon = new CancellationTokenSource();
-        SendAfterWait(wait.Token).Forget("Sending a change to your partner");
+        CancellationToken wait;
+        // Changes can come from more than one thread (a page, a background check), so one wait is swapped at a time.
+        lock (sendSoonLock)
+        {
+            sendSoon?.Cancel();
+            sendSoon?.Dispose();
+            sendSoon = new CancellationTokenSource();
+            wait = sendSoon.Token;
+        }
+        SendAfterWait(wait).Forget("Sending a change to your partner");
     }
 
     private async Task SendAfterWait(CancellationToken cancel)
@@ -322,7 +330,8 @@ public sealed class AppServices : IDisposable
             return;
         }
         // A sync already running may have started before the change: this one goes straight after it.
-        await SyncNowAsync(full: true);
+        if (!disposed)
+            await SyncNowAsync(full: true);
     }
 
     /// <summary>
@@ -334,16 +343,30 @@ public sealed class AppServices : IDisposable
         if (!MaySync || Team().Partner is not { } partner || Projects.Get(task.ProjectId) is not { } project
             || !Webignite.Core.Projects.ProjectRules.GivenButNotShared(project, task, partner.Id))
             return;
-        ShowNote?.Invoke($"{partner.Name} won't get this yet",
+        // Asked once per project while the app is open: a template or a pasted list giving them ten tasks is one question.
+        lock (askedToShare)
+            if (!askedToShare.Add(project.Id))
+                return;
+        void Ask() => ShowNote?.Invoke($"{partner.Name} won't get this yet",
             $"{project.Name} is only on your PC. Click to share it with {partner.Name}, so {task.Title} reaches them.",
             () => ShareProject(project.Id));
+        // Notes show on the screen's thread; a task can be given from a background job too.
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+            Ask();
+        else
+            Avalonia.Threading.Dispatcher.UIThread.Post(Ask);
     }
+
+    private readonly HashSet<string> askedToShare = [];
 
     /// <summary>Shares a project with your partner, with Undo, and sends it straight away.</summary>
     public void ShareProject(string projectId)
     {
         if (Projects.Change(projectId, p => p with { Shared = true }).Saved is not { } shared)
             return;
+        // Undone and given again later: asked again then.
+        lock (askedToShare)
+            askedToShare.Remove(projectId);
         var partner = Team().Partner?.Name ?? "your partner";
         OfferUndo($"Shared {shared.Name} with {partner}", () => Projects.Change(projectId, p => p with { Shared = false }));
     }
@@ -1000,8 +1023,13 @@ public sealed class AppServices : IDisposable
             Task.Run(() => open.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(3));
         xero?.Dispose();
         chatGpt?.Dispose();
-        sendSoon?.Cancel();
-        sendSoon?.Dispose();
+        disposed = true;
+        lock (sendSoonLock)
+        {
+            sendSoon?.Cancel();
+            sendSoon?.Dispose();
+            sendSoon = null;
+        }
         sync?.Dispose();
         account?.Dispose();
         Store.Dispose();
