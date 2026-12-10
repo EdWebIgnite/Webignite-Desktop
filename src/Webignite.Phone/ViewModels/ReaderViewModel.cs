@@ -162,23 +162,8 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         while (Shell.Current is not MailListViewModel && Shell.Back())
         {
         }
-        Shell.Tell(said, actionText: moved.Count > 0 ? "Undo" : null, action: moved.Count > 0 ? () => PutBack(moved) : null,
+        Shell.Tell(said, actionText: moved.Count > 0 ? "Undo" : null, action: moved.Count > 0 ? () => Shell.PutBackAsync(Account, moved) : null,
             lasts: TimeSpan.FromSeconds(8));
-    }
-
-    private async Task PutBack(IReadOnlyList<MailMoved> moved)
-    {
-        try
-        {
-            foreach (var (_, folder, mail) in MailMoves.PutBack(moved))
-                await Services.Mail.MoveAsync(Account, mail, folder);
-            if (Shell.Current is MailListViewModel list)
-                await list.Refresh();
-        }
-        catch (MailException e)
-        {
-            Shell.Tell(e.Message, problem: true);
-        }
     }
 
     [RelayCommand]

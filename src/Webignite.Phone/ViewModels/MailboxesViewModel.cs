@@ -15,6 +15,7 @@ public sealed partial class MailboxesViewModel(PhoneShell shell) : PhonePage(she
         Mailboxes = [.. Services.Store.ListMailAccounts().Select(account => new MailboxGroup(account,
             [.. MailFolders.Sort(Services.Store.ListMailFolders(account.Id)).Select(f => new FolderRow(account, f))]))];
         OnPropertyChanged(nameof(Mailboxes));
+        OnPropertyChanged(nameof(HasAllInboxes));
         OnPropertyChanged(nameof(HasUpdate));
         OnPropertyChanged(nameof(UpdateText));
         return Task.CompletedTask;
@@ -22,6 +23,12 @@ public sealed partial class MailboxesViewModel(PhoneShell shell) : PhonePage(she
 
     [RelayCommand]
     private void Open(FolderRow row) => Shell.ShowFolder(row.Account, row.Folder.Path);
+
+    /// <summary>With more than one mailbox, every inbox together comes first.</summary>
+    public bool HasAllInboxes => Mailboxes.Count > 1;
+
+    [RelayCommand]
+    private void OpenAllInboxes() => Shell.ShowAllInboxes();
 
     [RelayCommand]
     private void Add() => Shell.Go(new WelcomeViewModel(Shell));
