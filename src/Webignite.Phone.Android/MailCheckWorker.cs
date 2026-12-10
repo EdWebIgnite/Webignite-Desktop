@@ -34,14 +34,14 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
         {
             var found = Task.Run(LookAsync).GetAwaiter().GetResult();
             if (found.Count > 0)
-                Tell(ApplicationContext, PhoneNewMail.Say(found));
+                Tell(ApplicationContext!, PhoneNewMail.Say(found));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // Never let a problem out here: it would stop the app. It's written down, and the next look tries again.
             PhoneBackground.Note("Looking for new mail", e);
         }
-        return Result.InvokeSuccess();
+        return Result.InvokeSuccess()!;
     }
 
     // The open app's services when Ignis is running; otherwise its own, let go of afterwards.
@@ -49,7 +49,7 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
     {
         if (PhoneApp.Shell?.Services is { } open)
             return await PhoneMailCheck.RunAsync(open);
-        var phone = PhoneApp.Phone ?? new AndroidPhone(ApplicationContext, () => null);
+        var phone = PhoneApp.Phone ?? new AndroidPhone(ApplicationContext!, () => null);
         if (!File.Exists(Path.Combine(phone.DataFolder, "ignis-phone.db")))
             return [];
         await using var services = new PhoneServices(phone);
