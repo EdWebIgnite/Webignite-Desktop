@@ -169,6 +169,15 @@ Check("Opening the app builds Overview and no other page", vm.Open.Where(h => h.
     Check("Opening the app loads no heavy tool" + (loaded.Count > 0 ? " (loaded: " + string.Join(", ", loaded) + ")" : ""), loaded.Count == 0);
 }
 
+// A QR code as a picture. Kept in its own method so the QR library loads only when a shot needs it,
+// not when this program starts (the check above counts what opening the app loads).
+[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+static Avalonia.Media.Imaging.Bitmap QrPicture(string text)
+{
+    using var png = new MemoryStream(Webignite.Tools.QrCodes.Png(text, 6));
+    return new Avalonia.Media.Imaging.Bitmap(png);
+}
+
 // Waits for work that finishes off the screen's thread, keeping the screen's own jobs running meanwhile.
 void Wait(Task task, string what)
 {
@@ -787,8 +796,7 @@ settingsPage.Account.CancelChangeAccountPasswordCommand.Execute(null);
 // Put Ignis on a phone: the QR code and its 8 letters that sign the phone in without the password.
 var phoneSignIn = Webignite.Core.Phone.PhoneSignIn.Make(
     new("https://sync.webignite.co.za", "eddie@webignite.co.za", "a-one-time-code-for-the-picture", new byte[32]), new DateTimeOffset(2026, 11, 8, 14, 42, 0, TimeSpan.Zero));
-using (var phoneQrPng = new MemoryStream(Webignite.Tools.QrCodes.Png(phoneSignIn.Payload, 6)))
-    SetShown(nameof(SettingsAccountViewModel.PhoneQr), new Avalonia.Media.Imaging.Bitmap(phoneQrPng));
+SetShown(nameof(SettingsAccountViewModel.PhoneQr), QrPicture(phoneSignIn.Payload));
 SetShown(nameof(SettingsAccountViewModel.PhoneCode), "K7QM-2XPA");
 SetShown(nameof(SettingsAccountViewModel.PhoneCodeNote), "Works once, until 14:42.");
 window.Height = 1400;
