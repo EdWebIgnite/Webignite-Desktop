@@ -63,8 +63,8 @@ public sealed record SyncResult(int Changed = 0, int Sent = 0, string? Problem =
 /// Every record is locked on this PC with the workspace key before it goes, so the server only ever holds what it
 /// can't read. What comes in is merged field by field with this PC's copy (see <see cref="RecordMerge"/>), and only
 /// records that changed since they were last sent go out. Personal projects never leave the PC as projects; once a
-/// phone was signed in from it, a short list of the person's open tasks goes for that phone only
-/// (<see cref="Webignite.Core.Projects.MyWorkCopy"/>).
+/// phone was signed in from it, a short list of the person's open tasks and their calendar go for that phone only
+/// (<see cref="Webignite.Core.Projects.MyWorkCopy"/>, <see cref="Webignite.Core.Calendar.MyCalendarCopy"/>).
 /// </summary>
 public sealed partial class SyncService(LocalStore store, AccountClient account, TimeProvider? clock = null) : IDisposable
 {
@@ -258,6 +258,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                     return TakeInAttachmentPart(record.Id, json, fingerprint, sent);
                 case SyncKinds.MyWork:
                     return TakeInMyWork(record.Id, json);
+                case SyncKinds.MyCalendar:
+                    return TakeInMyCalendar(record.Id, json);
                 case SyncKinds.Setting:
                     return TakeInSetting(record.Id, json, fingerprint, owner, sent);
                 case SyncKinds.Document or SyncKinds.Client or SyncKinds.Contact or SyncKinds.Entry or SyncKinds.Bill or SyncKinds.Retainer:

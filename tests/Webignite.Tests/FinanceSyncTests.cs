@@ -191,6 +191,48 @@ public sealed class FinanceSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task My_calendar_reaches_my_phone_locked_so_my_partners_pc_cannot_read_it()
+    {
+        var (owner, member) = await TwoPcs();
+        var me = owner.Store.GetSetting<TeamSettings>("team")!.Me!.Id;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        owner.Store.SaveEvent(new Webignite.Core.Calendar.CalendarEvent
+            { Id = "dentist", Title = "Dentist", Date = today.AddDays(2), Start = new TimeOnly(10, 0), Location = "Cape Town" });
+
+        // The code for the phone carries the PC's personal key, and the phone keeps it.
+        var code = (await owner.Account.PairPhoneAsync(Cancel)).Value!;
+        var (handover, _) = Webignite.Core.Phone.PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        Assert.Equal(owner.Account.PersonalKey, handover!.PersonalKey);
+        var phoneStore = new LocalStore(Path.Combine(folder, "phone.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        made.Add(phoneStore);
+        var phoneAccount = new AccountClient(phoneStore, new MemorySecretStore(), server.Server.CreateHandler());
+        made.Add(phoneAccount);
+        Assert.True((await phoneAccount.SignInFromPcAsync(handover with { ServerAddress = "http://localhost" }, "Ignis on a phone", Cancel)).Worked);
+        Assert.Equal(owner.Account.PersonalKey, phoneAccount.PersonalKey);
+        var phone = new SyncService(phoneStore, phoneAccount) { OnlyTakes = new HashSet<string> { SyncKinds.Team, SyncKinds.MyCalendar } };
+        made.Add(phone);
+
+        owner.Sync.SendMyWorkToPhone();
+        await Sync(owner);
+        Assert.Equal(0, (await owner.Sync.SyncAsync(Cancel)).Sent);
+        Assert.True((await phone.SyncAsync(Cancel)).Worked);
+        var copy = phone.MyCalendarOf(me)!;
+        Assert.Equal("Dentist", Assert.Single(Webignite.Core.Calendar.MyCalendarCopies.Open(copy, phoneAccount.PersonalKey)!).Title);
+
+        // My partner's PC doesn't keep it, and couldn't open it if it did: it has no personal key of mine.
+        await Sync(member);
+        Assert.Null(member.Store.GetSetting<Dictionary<string, Webignite.Core.Calendar.MyCalendarCopy>>(SyncService.MyCalendarName));
+        Assert.Null(member.Account.PersonalKey);
+        Assert.Null(Webignite.Core.Calendar.MyCalendarCopies.Open(copy, member.Account.WorkspaceKey));
+
+        // Signed out, the phone lets go of the calendar and the key.
+        phoneStore.ForgetBusiness();
+        phoneAccount.ForgetPersonalKey();
+        Assert.Null(phone.MyCalendarOf(me));
+        Assert.Null(phoneAccount.PersonalKey);
+    }
+
+    [Fact]
     public async Task Money_bills_and_retainers_made_on_one_pc_show_on_the_other_and_a_deletion_follows()
     {
         var (owner, member) = await TwoPcs();

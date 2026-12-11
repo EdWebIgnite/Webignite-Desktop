@@ -1,0 +1,56 @@
+<!-- My calendar from the PC: a day at a time from today, each entry with its times, what it is and where. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:v="using:Webignite.Phone.Views"
+             x:Class="Webignite.Phone.Views.CalendarView"
+             x:DataType="vm:CalendarViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
+      </Grid>
+    </Border>
+    <Panel>
+      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="link" HorizontalAlignment="Center" Content="Open Settings" Command="{Binding OpenSettingsCommand}" IsVisible="{Binding IsLocked}" />
+        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" IsVisible="{Binding !IsLocked}" />
+      </StackPanel>
+      <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,0,16">
+            <ItemsControl ItemsSource="{Binding Days}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CalendarDay">
+                  <StackPanel>
+                    <TextBlock Classes="day" Text="{Binding Title}" Margin="16,14,16,6" />
+                    <ItemsControl ItemsSource="{Binding Entries}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CalendarRow">
+                          <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:CalendarViewModel)DataContext).OpenCommand}"
+                                  CommandParameter="{Binding}">
+                            <v:CalendarLine />
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="link" Content="Show more days" Command="{Binding ShowMoreCommand}" IsVisible="{Binding HasMore}" Margin="16,8,16,0" />
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="16,16,16,0" IsVisible="{Binding !IsEmpty}"
+                       Text="To add or change something, use Ignis on the PC." />
+          </StackPanel>
+        </ScrollViewer>
+      </RefreshContainer>
+    </Panel>
+  </DockPanel>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.day">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

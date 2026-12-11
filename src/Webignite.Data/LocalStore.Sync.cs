@@ -28,7 +28,7 @@ public sealed partial class LocalStore
     public void ForgetSent() => Run("DELETE FROM sync_sent");
 
     /// <summary>
-    /// Lets go of every quote, invoice, client and contact, the person's tasks, and what was sent and deleted, without
+    /// Lets go of every quote, invoice, client and contact, the person's tasks and calendar, and what was sent and deleted, without
     /// marking any of them deleted: for the phone signing out, which only ever reads them from the sync server. Signed in again, it
     /// all comes back. Never used on a PC, where these are the business's own records.
     /// </summary>
@@ -36,7 +36,7 @@ public sealed partial class LocalStore
     {
         foreach (var table in BusinessTables)
             Run($"DELETE FROM {table}");
-        Run("DELETE FROM settings WHERE name = 'my-work'");
+        Run("DELETE FROM settings WHERE name IN ('my-work', 'my-calendar')");
         return 0;
     });
 

@@ -1,3 +1,4 @@
+using Webignite.Core.Calendar;
 using Webignite.Core.Documents;
 using Webignite.Core.Projects;
 using Webignite.Data;
@@ -9,7 +10,7 @@ namespace Webignite.Phone;
 /// <summary>
 /// Everything the phone's screens share: its own database (the same tables as the PC, kept only on the phone),
 /// the mail service the PC uses, the sign-in to the sync server and what it brings (clients, contacts, quotes,
-/// invoices and my tasks, only ever read), and the phone itself. Mail goes straight between the phone and the mail server; it
+/// invoices, my tasks and calendar, only ever read), and the phone itself. Mail goes straight between the phone and the mail server; it
 /// never passes through the sync server.
 /// </summary>
 public sealed class PhoneServices : IAsyncDisposable
@@ -80,10 +81,21 @@ public sealed class PhoneServices : IAsyncDisposable
     /// <summary>My tasks as my PC last sent them; null before any came, or when no PC sends them yet.</summary>
     public MyWorkCopy? MyWork() => Sync.State.Me is { } me ? Sync.MyWorkOf(me) : null;
 
+    /// <summary>
+    /// My calendar as my PC last sent it, opened with the personal key the PC's code gave this phone. Null before any
+    /// came; <see cref="CalendarLocked"/> says when one came but this phone can't open it.
+    /// </summary>
+    public IReadOnlyList<MyCalendarEntry>? MyCalendar() =>
+        Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy ? MyCalendarCopies.Open(copy, Account.PersonalKey) : null;
+
+    /// <summary>A calendar came, but this phone hasn't the key for it: signed in before Ignis sent calendars, or from another PC.</summary>
+    public bool CalendarLocked => Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy && MyCalendarCopies.Open(copy, Account.PersonalKey) is null;
+
     /// <summary>Takes the business off the phone after signing out; signed in again, it all comes back from the server.</summary>
     public void ForgetBusiness()
     {
         Store.ForgetBusiness();
+        Account.ForgetPersonalKey();
         Sync.StartOver();
     }
 

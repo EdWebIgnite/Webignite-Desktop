@@ -1,0 +1,36 @@
+<!-- One calendar entry, to read: when, where with the map a tap away, Join for an online meeting, who's on it and the notes. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.EventView"
+             x:DataType="vm:EventViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </Border>
+      <Border Classes="card" IsVisible="{Binding Entry, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding When}" TextWrapping="Wrap" />
+          <Button Classes="link" HorizontalAlignment="Left" Command="{Binding OpenMapCommand}" IsVisible="{Binding HasLocation}">
+            <TextBlock Text="{Binding Location}" TextWrapping="Wrap" />
+          </Button>
+          <Button Classes="primary" HorizontalAlignment="Left" Content="Join the meeting" Command="{Binding JoinCommand}" IsVisible="{Binding CanJoin}"
+                  Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding HasPeople}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="muted small" Text="Who's on it" />
+          <TextBlock Text="{Binding People}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding HasNotes}">
+        <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" />
+      </Border>
+      <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding Entry, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="To change it, use Ignis on the PC." />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

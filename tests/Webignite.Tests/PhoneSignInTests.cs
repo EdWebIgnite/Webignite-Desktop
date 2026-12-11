@@ -29,6 +29,18 @@ public sealed class PhoneSignInTests
     }
 
     [Fact]
+    public void The_personal_key_for_the_calendar_rides_in_the_same_code_and_an_older_code_has_none()
+    {
+        var personal = PersonalLock.NewKey();
+        var made = PhoneSignIn.Make(Handover with { PersonalKey = personal }, Now + PhoneSignIn.Lasts);
+        Assert.Equal(personal, PhoneSignIn.Open(made.Payload, made.Code, Now).SignIn!.PersonalKey);
+        var older = PhoneSignIn.Make(Handover, Now + PhoneSignIn.Lasts);
+        var (signIn, problem) = PhoneSignIn.Open(older.Payload, older.Code, Now);
+        Assert.Null(problem);
+        Assert.Null(signIn!.PersonalKey);
+    }
+
+    [Fact]
     public void A_mailbox_code_isnt_taken_for_a_sign_in_nor_the_other_way_round()
     {
         var signIn = PhoneSignIn.Make(Handover, Now + PhoneSignIn.Lasts);

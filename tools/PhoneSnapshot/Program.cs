@@ -228,7 +228,7 @@ SeedBusiness();
 shell.SignInChanged();
 shell.Home();
 Settle();
-Check("Signed in, Mail, My day, Clients and Billing show along the bottom", shell.ShowsTabs && shell.OnMail);
+Check("Signed in, Mail, My day, Calendar, Clients and Billing show along the bottom", shell.ShowsTabs && shell.OnMail);
 Save("inbox-signed-in");
 shell.ShowClientsCommand.Execute(null);
 Settle();
@@ -249,14 +249,25 @@ Save("invoice");
 shell.ShowMyDayCommand.Execute(null);
 Settle();
 var myDayPage = (MyDayViewModel)shell.Current!;
-Check("My day shows my tasks from the PC by when they're due, overdue first",
-    myDayPage.Groups.Count >= 3 && myDayPage.Groups[0].Title == "Overdue" && myDayPage.Headline.Contains("overdue", StringComparison.Ordinal));
+Check("My day shows today's calendar, then my tasks from the PC by when they're due, overdue first",
+    myDayPage.Today.Count == 3 && myDayPage.Groups.Count >= 3 && myDayPage.Groups[0].Title == "Overdue" && myDayPage.Headline.Contains("overdue", StringComparison.Ordinal));
 Save("myday");
 myDayPage.OpenCommand.Execute(myDayPage.Groups[0].Rows[0]);
 Settle();
 var taskPage = (TaskViewModel)shell.Current!;
 Check("A task shows when it's due, who it waits on, its notes and its client", taskPage.IsOverdue && taskPage.HasWaiting && taskPage.HasNotes && taskPage.HasClient);
 Save("task");
+shell.ShowCalendarCommand.Execute(null);
+Settle();
+var calendarPage = (CalendarViewModel)shell.Current!;
+Check("Calendar shows my days from today, with times and where", calendarPage.Days.Count >= 3 && calendarPage.Days[0].Title == "Today" && !calendarPage.IsLocked);
+Save("calendar");
+calendarPage.OpenCommand.Execute(calendarPage.Days[0].Entries.First(e => e.Title == "Kendal Coffee, shop phase 2"));
+Settle();
+var eventPage = (EventViewModel)shell.Current!;
+Check("An entry shows when, where with a map, who's coming, and Join for an online meeting",
+    eventPage.HasLocation && eventPage.CanJoin && eventPage.HasPeople && eventPage.HasNotes);
+Save("event");
 shell.ShowBillingCommand.Execute(null);
 Settle();
 var billingPage = (BillingViewModel)shell.Current!;
@@ -323,6 +334,31 @@ void SeedBusiness()
     {
         Id = id, Title = title, Where = where, Due = today.AddDays(dueIn), DueTime = hour is { } h ? new TimeOnly(h, 0) : null,
     };
+    var personal = RandomNumberGenerator.GetBytes(Webignite.Core.Phone.PersonalLock.KeyBytes);
+    phone.Secrets.Write("webignite-personal-key", Convert.ToBase64String(personal));
+    Webignite.Core.Calendar.CalendarEvent Entry(string id, string title, int dayIn, int? hour, int minutes = 60) => new()
+    {
+        Id = id, Title = title, Date = today.AddDays(dayIn), Start = hour is { } h ? new TimeOnly(h, 0) : null,
+        End = hour is { } e ? new TimeOnly(e, 0).AddMinutes(minutes) : null,
+    };
+    store.SetSetting(Webignite.Services.SyncService.MyCalendarName, new Dictionary<string, Webignite.Core.Calendar.MyCalendarCopy>
+    {
+        ["me"] = Webignite.Core.Calendar.MyCalendarCopies.Make("me",
+        [
+            Entry("standup", "Team check-in", 0, 8, 30) with { JoinLink = "https://meet.google.com/abc-defg-hij", Attendees = ["Hannah"] },
+            Entry("kendal", "Kendal Coffee, shop phase 2", 0, 11, 90) with
+            {
+                Location = "14 Bree Street, Cape Town", JoinLink = "https://teams.microsoft.com/l/meetup-join/kendal",
+                Attendees = ["Thandi Mokoena", "Sipho Dlamini"], Notes = "Go through the wholesale pages and the delivery prices. Bring the sitemap.",
+            },
+            Entry("dentist", "Dentist", 0, 16, 45) with { Location = "Claremont Dental, Main Road" },
+            Entry("leave", "Hannah on leave", 1, null),
+            Entry("greenway", "Greenway SEO review", 1, 10) with { JoinLink = "https://zoom.us/j/123456789", Attendees = ["Leah Green"] },
+            Entry("fairfield", "Photos at Fairfield Physio", 3, 9, 120) with { Location = "Fairfield Physio, Rondebosch" },
+            Entry("karoo", "Karoo Guest Farm, new site kick-off", 8, 14) with { JoinLink = "https://meet.google.com/xyz-abcd-efg" },
+            Entry("yearend", "Year-end function", 10, 18, 180) with { Location = "The Old Biscuit Mill, Woodstock" },
+        ], today, personal),
+    });
     store.SetSetting(Webignite.Services.SyncService.MyWorkName, new Dictionary<string, Webignite.Core.Projects.MyWorkCopy>
     {
         ["me"] = new("me",

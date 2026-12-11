@@ -20,6 +20,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     private const string SettingName = "account";
     private const string RefreshName = "webignite-sync-refresh";
     private const string WorkspaceKeyName = "webignite-workspace-key";
+    private const string PersonalKeyName = "webignite-personal-key";
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private readonly HttpClient http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler, disposeHandler: false);
@@ -44,6 +45,25 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     public sealed record SignedUp(AccountInfo Account, string RecoveryKey);
 
     private void KeepWorkspaceKey(byte[] key) => secrets.Write(WorkspaceKeyName, Convert.ToBase64String(key));
+
+    /// <summary>
+    /// The key for what is this person's alone (<see cref="PersonalLock"/>): made on the PC the first time a phone is
+    /// signed in from it, and handed to the phone in the QR code. Null until then, and on a phone signed in before it.
+    /// It stays when the PC signs out, so a phone signed in from it keeps reading what it sends.
+    /// </summary>
+    public byte[]? PersonalKey => secrets.Read(PersonalKeyName) is { Length: > 0 } text ? Convert.FromBase64String(text) : null;
+
+    private byte[] MakePersonalKey()
+    {
+        if (PersonalKey is { } kept)
+            return kept;
+        var key = PersonalLock.NewKey();
+        secrets.Write(PersonalKeyName, Convert.ToBase64String(key));
+        return key;
+    }
+
+    /// <summary>On the phone, as it signs out: the personal key goes with the rest.</summary>
+    public void ForgetPersonalKey() => secrets.Delete(PersonalKeyName);
 
     public sealed record Reply<T>(T? Value, string? Problem = null, string? Need = null, int Status = 0)
     {
@@ -261,7 +281,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
                 ? "The sync server needs updating before it can sign a phone in." : reply.Problem);
         var email = Account?.Email ?? Settings.Email ?? "";
         return new Reply<PhoneSignInCode>(PhoneSignIn.Make(
-            new PhoneSignInHandover(Settings.ServerAddress, email, pairing.Token, transferKey), pairing.Expires));
+            new PhoneSignInHandover(Settings.ServerAddress, email, pairing.Token, transferKey, MakePersonalKey()), pairing.Expires));
     }
 
     /// <summary>
@@ -289,6 +309,8 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
         }
         Keep(session);
         KeepWorkspaceKey(workspaceKey);
+        if (handover.PersonalKey is { } personal)
+            secrets.Write(PersonalKeyName, Convert.ToBase64String(personal));
         return new Reply<AccountInfo>(session.Account);
     }
 

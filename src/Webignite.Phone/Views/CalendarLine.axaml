@@ -1,0 +1,16 @@
+<!-- One calendar entry in a list: its times down the side, what it is, and where. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.CalendarLine"
+             x:DataType="vm:CalendarRow">
+  <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
+    <Grid ColumnDefinitions="92,*">
+      <TextBlock Classes="muted small" Text="{Binding Times}" TextWrapping="Wrap" Margin="0,2,8,0" />
+      <StackPanel Grid.Column="1" Spacing="2">
+        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text16}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="muted small" Text="{Binding Where}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasWhere}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

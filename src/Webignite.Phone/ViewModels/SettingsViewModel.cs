@@ -50,7 +50,7 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
         Services.ForgetBusiness();
         OnPropertyChanged(nameof(IsSignedIn));
         Shell.SignInChanged();
-        Shell.Tell("Signed out on this phone. Clients, quotes and invoices are off it; mail stays as it is.");
+        Shell.Tell("Signed out on this phone. Clients, billing, your tasks and calendar are off it; mail stays as it is.");
     }
 
     /// <summary>Light or dark: as the phone is set (the first time), or always one of them.</summary>

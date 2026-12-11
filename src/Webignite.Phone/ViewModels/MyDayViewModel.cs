@@ -2,13 +2,15 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Webignite.Core.Calendar;
 using Webignite.Core.Projects;
 
 namespace Webignite.Phone.ViewModels;
 
 /// <summary>
-/// My tasks as my PC has them: what's overdue, due today, this week, later and with no date, the tasks given to me
-/// in projects (mine and shared ones) and my to-dos together. Tap one to read it. Ticking off stays on the PC.
+/// My day as my PC has it: what's in my calendar today, then my tasks, overdue, due today, this week, later and with
+/// no date, the tasks given to me in projects (mine and shared ones) and my to-dos together. Tap one to read it.
+/// Ticking off stays on the PC.
 /// </summary>
 public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shell)
 {
@@ -26,6 +28,19 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
 
     public bool IsEmpty => Groups.Count == 0;
 
+    /// <summary>Today's calendar, all day first and then by time, above the tasks.</summary>
+    public IReadOnlyList<CalendarRow> Today { get; private set; } = [];
+
+    public bool HasToday => Today.Count > 0;
+
+    /// <summary>"3 things in your calendar today, the next at 14:00."</summary>
+    public string TodayLine { get; private set; } = "";
+
+    /// <summary>Nothing at all: the empty screen. With only meetings, they show and the tasks part says it's clear.</summary>
+    public bool ShowsEmpty => IsEmpty && !HasToday;
+
+    public bool ShowsClear => IsEmpty && HasToday && HasCopy;
+
     public string EmptyText => HasCopy
         ? "Nothing on your plate right now."
         : "Your tasks haven't come over yet. On your PC, open Settings, Account and sync, and choose Put Ignis on a phone once; "
@@ -42,6 +57,14 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
         foreach (var (title, items) in MyWorkCopies.ByWhen(lines, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
             Groups.Add(new MyWorkGroup(title, [.. items.Select(l => new MyWorkRow(l, today))], shown.Contains(title)));
         Headline = HasCopy ? MyWorkCopies.Headline(lines, today) : "";
+        var calendar = Services.MyCalendar() ?? [];
+        Today = [.. calendar.Where(e => e.Date == today).OrderBy(e => e.Start ?? TimeOnly.MinValue).Select(e => new CalendarRow(e))];
+        TodayLine = MyCalendarCopies.TodayLine(calendar, today, TimeOnly.FromDateTime(Services.Now.DateTime), CultureInfo.CurrentCulture) ?? "";
+        OnPropertyChanged(nameof(Today));
+        OnPropertyChanged(nameof(HasToday));
+        OnPropertyChanged(nameof(TodayLine));
+        OnPropertyChanged(nameof(ShowsEmpty));
+        OnPropertyChanged(nameof(ShowsClear));
         OnPropertyChanged(nameof(Headline));
         OnPropertyChanged(nameof(HasCopy));
         OnPropertyChanged(nameof(IsEmpty));
@@ -50,6 +73,9 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
 
     [RelayCommand]
     private void Open(MyWorkRow row) => Shell.Go(new TaskViewModel(Shell, row.Line.Id));
+
+    [RelayCommand]
+    private void OpenEntry(CalendarRow row) => Shell.Go(new EventViewModel(Shell, row.Entry.Id));
 }
 
 /// <summary>Overdue, Today and so on: its first rows, and Show all for the rest.</summary>
