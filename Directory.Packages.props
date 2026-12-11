@@ -3,14 +3,14 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Avalonia" Version="12.1.5" />
+    <PackageVersion Include="Avalonia" Version="12.2.1" />
     <!-- PDFium, the PDF library (not a browser), called directly from Webignite.Tools/Pdfium.cs. Linux is for tests and screenshots. -->
     <PackageVersion Include="bblanchon.PDFium.Win32" Version="159.0.8138" />
     <PackageVersion Include="bblanchon.PDFium.Linux" Version="159.0.8138" />
     <!-- Talks to the WebView2 that Windows already has; no browser is shipped. Only the web tools use it (docs/roadmap.md). -->
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.5" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
     <!-- Ignis on Android (Webignite.Phone.Android): Avalonia's Android host, the fingerprint and PIN prompt,
          Google's QR scanner, which needs no camera permission, and WorkManager for the look for new mail. -->
     <PackageVersion Include="Avalonia.Android" Version="12.1.5" />
@@ -20,10 +20,10 @@
     <!-- WorkManager asks for Tracing.Ktx 1.3, but the rest of the Android app already brings Tracing 2.0, which 1.3
          won't sit beside: the 2.0 Ktx to match. -->
     <PackageVersion Include="Xamarin.AndroidX.Tracing.Tracing.Ktx" Version="2.0.0" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.5" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.5" />
-    <PackageVersion Include="Avalonia.Headless" Version="12.1.5" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.1.5" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.1" />
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="MailKit" Version="4.18.2" />
