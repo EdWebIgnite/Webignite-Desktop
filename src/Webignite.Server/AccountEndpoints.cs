@@ -13,6 +13,7 @@ public static class AccountEndpoints
         open.MapPost("/accounts", (SignUpRequest request, AccountService accounts) => Reply(accounts.SignUp(request)));
         open.MapPost("/sessions", (HttpContext http, SignInRequest request, AccountService accounts) => Reply(accounts.SignIn(request, Address(http))));
         open.MapPost("/sessions/refresh", (RefreshRequest request, AccountService accounts) => Reply(accounts.Refresh(request)));
+        open.MapPost("/sessions/pair/redeem", (RedeemPairRequest request, AccountService accounts) => Reply(accounts.RedeemPairing(request)));
         open.MapPost("/invites/open", (OpenInviteRequest request, AccountService accounts) => Reply(accounts.OpenInvite(request.Code)));
         open.MapPost("/recovery/key", (RecoveryRequest request, AccountService accounts) => Reply(accounts.RecoveryKey(request)));
         open.MapPost("/recovery/reset", (HttpContext http, ResetRequest request, AccountService accounts) => Reply(accounts.Reset(request, Address(http))));
@@ -22,6 +23,8 @@ public static class AccountEndpoints
             SignedIn(http, accounts, session => { accounts.SignOut(session); return Results.NoContent(); }));
         signedIn.MapPost("/sessions/others/sign-out", (HttpContext http, AccountService accounts) =>
             SignedIn(http, accounts, session => { accounts.SignOutOthers(session); return Results.NoContent(); }));
+        signedIn.MapPost("/sessions/pair", (HttpContext http, PairRequest request, AccountService accounts) =>
+            SignedIn(http, accounts, session => Reply(accounts.StartPairing(session, request.WrappedKey))));
         signedIn.MapPost("/account/password", (HttpContext http, ChangePasswordRequest request, AccountService accounts) =>
             SignedIn(http, accounts, session => Reply(accounts.ChangePassword(session, request, Address(http)), noContent: true)));
         signedIn.MapPost("/workspace/members/remove", (HttpContext http, RemoveMemberRequest request, AccountService accounts) =>

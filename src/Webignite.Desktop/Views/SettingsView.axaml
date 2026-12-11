@@ -1299,10 +1299,28 @@
               <Button Classes="quiet" Content="Cancel" Command="{Binding Account.CancelChangeAccountPasswordCommand}" />
             </StackPanel>
           </StackPanel>
+          <Border Classes="inset" Padding="14" CornerRadius="8" Background="{DynamicResource Surface2}" Margin="0,6,0,0">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="label" Text="Put Ignis on a phone" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding !Account.HasPhoneCode}"
+                         Text="Shows a code to scan with Ignis on your Android phone, so it signs in as you without your password. It works once, for 10 minutes." />
+              <Button Classes="quiet" HorizontalAlignment="Left" Content="Put Ignis on a phone…" Command="{Binding Account.ShowPhoneCodeCommand}"
+                      IsEnabled="{Binding !Account.AccountBusy}" IsVisible="{Binding !Account.HasPhoneCode}" />
+              <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding Account.HasPhoneCode}">
+                <Image Source="{Binding Account.PhoneQr}" Width="320" Height="320" RenderOptions.BitmapInterpolationMode="None" />
+                <StackPanel Spacing="8" VerticalAlignment="Center" MaxWidth="300">
+                  <TextBlock TextWrapping="Wrap" Text="In Ignis on the phone, open Settings, pick Sign in from the PC, scan this, then type this code:" />
+                  <SelectableTextBlock FontSize="{DynamicResource Text24}" FontWeight="SemiBold" FontFamily="Consolas, Menlo, monospace" Text="{Binding Account.PhoneCode}" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Account.PhoneCodeNote}" />
+                  <Button Classes="quiet" HorizontalAlignment="Left" Content="Done" Command="{Binding Account.HidePhoneCodeCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
             <Button Classes="quiet" Content="Sign out on this PC" Command="{Binding Account.SignOutCommand}" IsEnabled="{Binding !Account.AccountBusy}" />
-            <Button Classes="quiet" Content="Sign out other PCs" Command="{Binding Account.SignOutOtherPcsCommand}" IsEnabled="{Binding !Account.AccountBusy}"
-                    ToolTip.Tip="Signs out every other PC on your account, for example one that was lost or sold." />
+            <Button Classes="quiet" Content="Sign out other PCs and phones" Command="{Binding Account.SignOutOtherPcsCommand}" IsEnabled="{Binding !Account.AccountBusy}"
+                    ToolTip.Tip="Signs out every other PC and phone on your account, for example one that was lost or sold." />
           </StackPanel>
         </StackPanel>
 

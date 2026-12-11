@@ -6,7 +6,8 @@ namespace Webignite.Phone.ViewModels;
 
 /// <summary>
 /// The phone's Settings, from Mailboxes: for each mailbox, whether new mail in it is told about, its signature, and
-/// taking it off the phone; then light or dark; then which Ignis this is, with a look for a newer one.
+/// taking it off the phone; then signing in to the sync server from the PC; then light or dark; then which Ignis this
+/// is, with a look for a newer one.
 /// </summary>
 public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shell)
 {
@@ -18,7 +19,35 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
     {
         Mailboxes = [.. Services.Store.ListMailAccounts().Select(a => new MailboxSettings(this, a))];
         OnPropertyChanged(nameof(Mailboxes));
+        OnPropertyChanged(nameof(IsSignedIn));
+        OnPropertyChanged(nameof(SignedInAs));
         return Task.CompletedTask;
+    }
+
+    /// <summary>Whether the phone is signed in to the sync server, for clients, quotes and invoices, tasks and the calendar.</summary>
+    public bool IsSignedIn => Services.Account.IsSignedIn;
+
+    public string SignedInAs => "Signed in as " + (Services.Account.Settings.Email ?? "you") + ".";
+
+    [RelayCommand]
+    private void SignInFromPc() => Shell.Go(new ScanSignInViewModel(Shell));
+
+    /// <summary>Sign out was tapped once: the second tap, on Yes, signs the phone out.</summary>
+    [ObservableProperty] public partial bool AskingToSignOut { get; private set; }
+
+    [RelayCommand]
+    private void SignOut() => AskingToSignOut = true;
+
+    [RelayCommand]
+    private void StaySignedIn() => AskingToSignOut = false;
+
+    [RelayCommand]
+    private async Task ConfirmSignOut()
+    {
+        AskingToSignOut = false;
+        await Services.Account.SignOutAsync();
+        OnPropertyChanged(nameof(IsSignedIn));
+        Shell.Tell("Signed out on this phone. Mail stays as it is.");
     }
 
     /// <summary>Light or dark: as the phone is set (the first time), or always one of them.</summary>

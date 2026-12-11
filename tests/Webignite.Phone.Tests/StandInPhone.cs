@@ -13,6 +13,7 @@ public sealed class StandInPhone : IPhone, IDisposable
     public ISecretStore Secrets { get; } = new MemorySecretStore();
     public int Version { get; set; } = 10;
     public string VersionName => "0.1." + Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string DeviceName => "Ignis on a test phone";
     public List<Uri> Links { get; } = [];
     public bool CanLock { get; set; }
     public bool LetsIn { get; set; } = true;

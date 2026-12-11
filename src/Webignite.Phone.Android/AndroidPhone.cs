@@ -21,6 +21,8 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
 
     public string VersionName => Package().VersionName ?? "";
 
+    public string DeviceName => ("Ignis on " + global::Android.OS.Build.Manufacturer + " " + global::Android.OS.Build.Model).Trim();
+
     private global::Android.Content.PM.PackageInfo Package()
     {
         var packages = app.PackageManager!;

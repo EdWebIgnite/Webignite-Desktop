@@ -49,6 +49,20 @@ public sealed record InviteInfo(string Code, DateTimeOffset Expires);
 
 public sealed record OpenInviteRequest(string Code);
 
+/// <summary>
+/// A phone being signed in from a signed-in PC: the workspace key, locked with a key only the PC's QR code carries.
+/// </summary>
+public sealed record PairRequest(string WrappedKey);
+
+/// <summary>The one-time code a phone signs in with, and until when it works.</summary>
+public sealed record PairInfo(string Token, DateTimeOffset Expires);
+
+/// <summary>
+/// The phone using its one-time code. The session that comes back carries, as its wrapped key, the workspace key as
+/// the PC locked it for the phone.
+/// </summary>
+public sealed record RedeemPairRequest(string Token, string DeviceName);
+
 /// <summary>What an invite brings before signing up: the workspace's name and its key, still locked.</summary>
 public sealed record InviteOpened(string WorkspaceName, string WrappedKey);
 

@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Webignite.Core.Accounts;
+using Webignite.Core.Phone;
 using Webignite.Core.Sync;
 using Webignite.Data;
 
@@ -237,6 +238,56 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             return new Reply<AccountInfo>(default, "Signed in, but the workspace key wouldn't open with this password. Nothing was changed.");
         Keep(session);
         EncryptionKey = keys.EncryptionKey;
+        KeepWorkspaceKey(workspaceKey);
+        return new Reply<AccountInfo>(session.Account);
+    }
+
+    /// <summary>
+    /// A QR code that signs a phone in as this account, with no password on the phone (<see cref="PhoneSignIn"/>):
+    /// the server keeps a one-time code with the workspace key locked with a new key, and the QR carries both,
+    /// locked with the 8 letters to show beside it.
+    /// </summary>
+    public async Task<Reply<PhoneSignInCode>> PairPhoneAsync(CancellationToken cancel = default)
+    {
+        if (!IsSignedIn)
+            return new Reply<PhoneSignInCode>(default, "Sign this PC in first.");
+        if (WorkspaceKey is not { } workspaceKey)
+            return new Reply<PhoneSignInCode>(default, "This PC doesn't have the workspace key. Sign out and sign in again with your password first.");
+        var transferKey = WorkspaceKeys.NewKey();
+        var reply = await Send<PairInfo>(HttpMethod.Post, "api/sessions/pair",
+            new PairRequest(WorkspaceKeys.Wrap(workspaceKey, transferKey, WorkspaceKeys.ForPhone)), signedIn: true, cancel);
+        if (reply.Value is not { } pairing)
+            return new Reply<PhoneSignInCode>(default, reply.Status == 404
+                ? "The sync server needs updating before it can sign a phone in." : reply.Problem);
+        var email = Account?.Email ?? Settings.Email ?? "";
+        return new Reply<PhoneSignInCode>(PhoneSignIn.Make(
+            new PhoneSignInHandover(Settings.ServerAddress, email, pairing.Token, transferKey), pairing.Expires));
+    }
+
+    /// <summary>
+    /// Signs the phone in with what the PC's QR code held: the server takes the one-time code and starts a session
+    /// for this device, and the workspace key it kept is unlocked here with the key from the QR.
+    /// </summary>
+    public async Task<Reply<AccountInfo>> SignInFromPcAsync(PhoneSignInHandover handover, string deviceName, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(handover);
+        if (UseServer(handover.ServerAddress) is { } problem)
+            return new Reply<AccountInfo>(default, problem);
+        var reply = await Send<SessionInfo>(HttpMethod.Post, "api/sessions/pair/redeem",
+            new RedeemPairRequest(handover.Token, deviceName), signedIn: false, cancel);
+        if (reply.Value is not { } session)
+            return new Reply<AccountInfo>(default, reply.Status == 404
+                ? "The sync server needs updating before it can sign a phone in." : reply.Problem, reply.Need, reply.Status);
+        if (WorkspaceKeys.Unwrap(session.WrappedKey, handover.TransferKey, WorkspaceKeys.ForPhone) is not { } workspaceKey)
+        {
+            // Signed in, but the key didn't come with it: don't stay signed in half way.
+            accessToken = session.AccessToken;
+            accessExpires = session.AccessExpires;
+            await Send<object>(HttpMethod.Delete, "api/sessions/current", null, signedIn: true, cancel);
+            accessToken = null;
+            return new Reply<AccountInfo>(default, "The workspace key didn't come through. On the PC, pick Put Ignis on a phone again.");
+        }
+        Keep(session);
         KeepWorkspaceKey(workspaceKey);
         return new Reply<AccountInfo>(session.Account);
     }

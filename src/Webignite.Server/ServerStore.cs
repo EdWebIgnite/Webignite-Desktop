@@ -56,6 +56,7 @@ public sealed partial class ServerStore
             """);
         MakeNumberTables(db);
         MakeActivityTable(db);
+        MakePairingTable(db);
     }
 
     /// <summary>A whole, consistent copy of the database in a new file, taken while the server runs.</summary>

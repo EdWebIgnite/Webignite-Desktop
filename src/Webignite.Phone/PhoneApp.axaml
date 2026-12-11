@@ -11,7 +11,12 @@
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="{StaticResource AccentLight}" />
+        <ColorPaletteResources x:Key="Dark" Accent="{StaticResource AccentDark}" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Webignite.Phone/Styles/Phone.axaml" />
   </Application.Styles>
 </Application>

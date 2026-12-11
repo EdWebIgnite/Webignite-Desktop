@@ -15,6 +15,9 @@ public interface IPhone
     /// <summary>The installed app's version as people see it, such as 0.1.42.</summary>
     string VersionName { get; }
 
+    /// <summary>What the sync server calls this phone in the list of signed-in devices, e.g. "Ignis on Samsung SM-A546E".</summary>
+    string DeviceName { get; }
+
     /// <summary>The app's own folder, which only Ignis can read.</summary>
     string DataFolder { get; }
 

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Webignite.Core.Accounts;
+using Webignite.Core.Phone;
 using Webignite.Data;
 using Webignite.Services;
 
@@ -207,5 +208,43 @@ public sealed class AccountClientTests : IDisposable
         var tampered = invite.Code[..^1] + (invite.Code[^1] == 'A' ? 'B' : 'A');
         Assert.False((await jaco.SignUpAsync("jaco@webignite.co.za", "bosveld thunder storm", null, tampered, TestContext.Current.CancellationToken)).Worked);
         Assert.True((await jaco.SignUpAsync("jaco@webignite.co.za", "bosveld thunder storm", null, invite.Code, TestContext.Current.CancellationToken)).Worked);
+    }
+
+    [Fact]
+    public async Task A_phone_signs_in_from_the_pc_qr_code_once_without_the_password()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var pc = Client();
+        Assert.True((await pc.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, token)).Worked);
+        var made = await pc.PairPhoneAsync(token);
+        Assert.True(made.Worked, made.Problem);
+        var (handover, problem) = PhoneSignIn.Open(made.Value!.Payload, made.Value.Code, DateTimeOffset.UtcNow);
+        Assert.Null(problem);
+        Assert.Equal("eddie@webignite.co.za", handover!.Email);
+
+        // The phone has its own database and key store.
+        using var phoneStore = new LocalStore(Path.Combine(folder, "phone.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        using var phone = new AccountClient(phoneStore, new MemorySecretStore(), server.Server.CreateHandler());
+        var signedIn = await phone.SignInFromPcAsync(handover with { ServerAddress = "http://localhost" }, "Ignis on a phone", token);
+        Assert.True(signedIn.Worked, signedIn.Problem);
+        Assert.Equal(pc.WorkspaceKey, phone.WorkspaceKey);
+        Assert.True(phone.IsSignedIn);
+        Assert.Equal("Webignite", (await phone.RefreshAccountAsync(token)).Value!.Workspace.Name);
+        // The PC is still signed in.
+        Assert.True((await pc.RefreshAccountAsync(token)).Worked);
+
+        // The code works once.
+        using var again = new AccountClient(phoneStore, new MemorySecretStore(), server.Server.CreateHandler());
+        var second = await again.SignInFromPcAsync(handover with { ServerAddress = "http://localhost" }, "Another phone", token);
+        Assert.False(second.Worked);
+        Assert.Contains("used or has run out", second.Problem, StringComparison.Ordinal);
+        Assert.False(again.IsSignedIn);
+    }
+
+    [Fact]
+    public async Task A_pc_that_isnt_signed_in_cant_make_a_phone_code()
+    {
+        using var pc = Client();
+        Assert.Equal("Sign this PC in first.", (await pc.PairPhoneAsync(TestContext.Current.CancellationToken)).Problem);
     }
 }

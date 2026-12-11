@@ -1,4 +1,4 @@
-<!-- The phone's Settings: each mailbox's notifications, signature and removal; light or dark; then which Ignis this is. -->
+<!-- The phone's Settings: each mailbox's notifications, signature and removal; the workspace sign-in; light or dark; then which Ignis this is. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
@@ -43,6 +43,30 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Your workspace" FontWeight="SemiBold" />
+          <StackPanel Spacing="10" IsVisible="{Binding !IsSignedIn}">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Sign in from the PC to have your clients, quotes and invoices on the phone. No password is needed: the PC shows a code to scan." />
+            <Button Classes="primary" HorizontalAlignment="Left" Content="Sign in from the PC" Command="{Binding SignInFromPcCommand}" />
+          </StackPanel>
+          <StackPanel Spacing="10" IsVisible="{Binding IsSignedIn}">
+            <TextBlock Text="{Binding SignedInAs}" TextWrapping="Wrap" />
+            <Button Classes="link" HorizontalAlignment="Left" Content="Sign out on this phone" Command="{Binding SignOutCommand}"
+                    IsVisible="{Binding !AskingToSignOut}" />
+            <Border Classes="problem" IsVisible="{Binding AskingToSignOut}">
+              <StackPanel Spacing="8">
+                <TextBlock TextWrapping="Wrap" Text="Sign the phone out? To sign in again you'll need the PC to show a new code." />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Button Classes="primary" Content="Yes, sign out" Command="{Binding ConfirmSignOutCommand}" />
+                  <Button Content="Stay signed in" Command="{Binding StaySignedInCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Border>
       <Border Classes="card">
         <StackPanel Spacing="4">
           <TextBlock Text="Light or dark" FontWeight="SemiBold" Margin="0,0,0,4" />

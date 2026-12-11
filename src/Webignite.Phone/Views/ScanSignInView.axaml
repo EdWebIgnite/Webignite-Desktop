@@ -1,0 +1,33 @@
+<!-- Signing in to the sync server: scanning the PC's QR code, then typing the 8-letter code shown beside it. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.ScanSignInView"
+             x:DataType="vm:ScanSignInViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,24" Spacing="16">
+      <StackPanel Spacing="10" IsVisible="{Binding !HasScanned}">
+        <TextBlock Classes="h1" Text="Scan the code on your PC" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="On the PC, open Settings, Account and sync and pick Put Ignis on a phone. Point the phone at the square code. No password is needed here." />
+        <Button Classes="primary" Command="{Binding ScanCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{StaticResource Icon.Qr}" Stroke="{DynamicResource OnPrimary}" />
+            <TextBlock Text="Scan" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <StackPanel Spacing="10" IsVisible="{Binding HasScanned}">
+        <TextBlock Classes="h1" Text="Type the code" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="The 8 letters and numbers the PC shows beside the square code." />
+        <TextBox Text="{Binding Code}" PlaceholderText="e.g. K7QM-2XPA" FontFamily="monospace" />
+        <Button Classes="primary" Content="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding !IsBusy}" />
+        <Button Classes="link" Content="Scan again" Command="{Binding ScanCommand}" />
+      </StackPanel>
+      <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </Border>
+      <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding !MessageIsProblem}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

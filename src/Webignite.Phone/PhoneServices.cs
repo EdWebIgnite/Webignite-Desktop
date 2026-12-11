@@ -1,28 +1,34 @@
 using Webignite.Data;
 using Webignite.Mail;
+using Webignite.Services;
 
 namespace Webignite.Phone;
 
 /// <summary>
 /// Everything the phone's screens share: its own database (the same tables as the PC, kept only on the phone),
-/// the mail service the PC uses, and the phone itself. Mail goes straight between the phone and the mail server;
-/// nothing passes through the sync server.
+/// the mail service the PC uses, the sign-in to the sync server, and the phone itself. Mail goes straight between the
+/// phone and the mail server; it never passes through the sync server.
 /// </summary>
 public sealed class PhoneServices : IAsyncDisposable
 {
-    public PhoneServices(IPhone phone, TimeProvider? clock = null)
+    /// <param name="syncHandler">How the sync server is reached; the tests hand over one that reaches it in memory.</param>
+    public PhoneServices(IPhone phone, TimeProvider? clock = null, HttpMessageHandler? syncHandler = null)
     {
         Phone = phone;
         Clock = clock ?? TimeProvider.System;
         Directory.CreateDirectory(phone.DataFolder);
         Store = new LocalStore(Path.Combine(phone.DataFolder, "ignis-phone.db"), new Vault(phone.VaultKey()), Clock);
         Mail = new MailService(Store, phone.Secrets);
+        Account = new AccountClient(Store, phone.Secrets, syncHandler);
     }
 
     public IPhone Phone { get; }
     public TimeProvider Clock { get; }
     public LocalStore Store { get; }
     public MailService Mail { get; }
+
+    /// <summary>The sign-in to the sync server, as on the PC; the phone signs in from the PC's QR code, never with the password.</summary>
+    public AccountClient Account { get; }
 
     public DateTimeOffset Now => Clock.GetLocalNow();
 
@@ -40,6 +46,7 @@ public sealed class PhoneServices : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Account.Dispose();
         await Mail.DisposeAsync();
         Store.Dispose();
     }

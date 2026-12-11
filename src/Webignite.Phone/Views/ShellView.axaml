@@ -9,6 +9,7 @@
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:WelcomeViewModel"><v:WelcomeView /></DataTemplate>
     <DataTemplate DataType="vm:ScanMailboxViewModel"><v:ScanMailboxView /></DataTemplate>
+    <DataTemplate DataType="vm:ScanSignInViewModel"><v:ScanSignInView /></DataTemplate>
     <DataTemplate DataType="vm:TypeMailboxViewModel"><v:TypeMailboxView /></DataTemplate>
     <DataTemplate DataType="vm:MailboxesViewModel"><v:MailboxesView /></DataTemplate>
     <DataTemplate DataType="vm:MailListViewModel"><v:MailListView /></DataTemplate>

@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Webignite.Core\Webignite.Core.csproj" />
     <ProjectReference Include="..\Webignite.Data\Webignite.Data.csproj" />
     <ProjectReference Include="..\Webignite.Mail\Webignite.Mail.csproj" />
+    <ProjectReference Include="..\Webignite.Services\Webignite.Services.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Webignite.Phone.Tests" />
