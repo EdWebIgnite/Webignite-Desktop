@@ -6,11 +6,13 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Webignite.Phone\Webignite.Phone.csproj" />
+    <ProjectReference Include="..\..\src\Webignite.Server\Webignite.Server.csproj" />
   </ItemGroup>
 </Project>

@@ -148,6 +148,8 @@ Step by step on a hosted server you fully control (xneelo Cloud, not a managed s
 | `POST /api/sessions` | Sign in (with a two-factor or recovery code when it's on). |
 | `POST /api/sessions/refresh` | New tokens for a signed-in PC. |
 | `DELETE /api/sessions/current` | Sign this PC out. |
+| `POST /api/sessions/pair` | A signed-in PC signing a phone in: a one-time code, good once for 10 minutes, kept (as a hash) with the workspace key locked with a key only the PC's QR code carries. |
+| `POST /api/sessions/pair/redeem` | The phone using that code: a new signed-in device, with the workspace key as the PC locked it. No password and no two-factor code, as the PC got past both. |
 | `GET /api/account` | The account, its workspace and the people in it. |
 | `POST /api/two-factor`, `/api/two-factor/confirm`, `/api/two-factor/off` | Turn two-factor on (with recovery codes) or off. |
 | `POST /api/workspace/invites` | An invite for the workspace (owner only), one use, seven days, carrying the workspace key locked with the invite's secret half. |

@@ -108,6 +108,13 @@ Settle();
 Check("Settings lists each mailbox with its notifications on, and which Ignis this is",
     settings.Mailboxes.Count == 2 && settings.Mailboxes.All(m => m.Tells) && settings.Version == "Ignis 0.1.42");
 Save("settings");
+Check("Settings offers signing in from the PC while the phone isn't signed in", !settings.IsSignedIn);
+settings.SignInFromPcCommand.Execute(null);
+Settle();
+Check("Sign in from the PC asks for the PC's code", shell.Current is ScanSignInViewModel);
+Save("sign-in-from-pc");
+shell.Back();
+Settle();
 
 // Dark, as a phone set to dark mode shows it: the Settings choice, the inbox and Mailboxes.
 settings.LooksDark = true;
@@ -317,6 +324,7 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public bool CanLock { get; set; }
     public int Version => 42;
     public string VersionName => "0.1.42";
+    public string DeviceName => "Ignis on a phone for the pictures";
     public string? NextScan { get; set; }
     public byte[] VaultKey() => key;
     public Task<bool> UnlockAsync() => new TaskCompletionSource<bool>().Task;

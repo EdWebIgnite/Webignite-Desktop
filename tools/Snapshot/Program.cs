@@ -784,6 +784,20 @@ Dispatcher.UIThread.RunJobs();
 Check("Change password asks for the current one and the new one twice", settingsPage.Account.ChangingAccountPassword);
 Save("settings-account-people-and-password");
 settingsPage.Account.CancelChangeAccountPasswordCommand.Execute(null);
+// Put Ignis on a phone: the QR code and its 8 letters that sign the phone in without the password.
+var phoneSignIn = Webignite.Core.Phone.PhoneSignIn.Make(
+    new("https://sync.webignite.co.za", "eddie@webignite.co.za", "a-one-time-code-for-the-picture", new byte[32]), new DateTimeOffset(2026, 11, 8, 14, 42, 0, TimeSpan.Zero));
+using (var phoneQrPng = new MemoryStream(Webignite.Tools.QrCodes.Png(phoneSignIn.Payload, 6)))
+    SetShown(nameof(SettingsAccountViewModel.PhoneQr), new Avalonia.Media.Imaging.Bitmap(phoneQrPng));
+SetShown(nameof(SettingsAccountViewModel.PhoneCode), "K7QM-2XPA");
+SetShown(nameof(SettingsAccountViewModel.PhoneCodeNote), "Works once, until 14:42.");
+window.Height = 1400;
+Dispatcher.UIThread.RunJobs();
+Check("Put Ignis on a phone shows the QR code and its 8 letters", settingsPage.Account.HasPhoneCode && settingsPage.Account.PhoneCode.Length == 9);
+Save("settings-account-phone");
+window.Height = 860;
+settingsPage.Account.HidePhoneCodeCommand.Execute(null);
+Dispatcher.UIThread.RunJobs();
 // The invite: one message with the install link, the code and the steps, to copy or send by mail.
 SetShown(nameof(SettingsAccountViewModel.InviteText), "K7QM-2XRT-9WDF-HB4N-PZ6C");
 SetShown(nameof(SettingsAccountViewModel.InviteMessage), Webignite.Core.Accounts.InvitePackage.Message("K7QM-2XRT-9WDF-HB4N-PZ6C",

@@ -5,6 +5,10 @@
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The accent Fluent works its shades out from (switches, ticks, focus), one per look: PhoneApp hands them to it,
+       as Fluent otherwise takes the phone's own accent colour. -->
+  <Color x:Key="AccentLight">#1C1D21</Color>
+  <Color x:Key="AccentDark">#E8E9EC</Color>
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="Canvas" Color="#F2F4F3" />

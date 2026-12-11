@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Webignite.Core.Accounts;
+using Webignite.Core.Phone;
 
 namespace Webignite.Server;
 
@@ -285,6 +286,33 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
 
     /// <summary>Signs out every other device of this account; this one stays signed in.</summary>
     public void SignOutOthers(ServerStore.Session session) => store.RemoveSessionsOf(session.AccountId, keep: session.Id);
+
+    /// <summary>
+    /// A signed-in PC signing a phone in: a one-time code for the phone, which works once within
+    /// <see cref="PhoneSignIn.Lasts"/>, kept with the workspace key locked with a key only the PC's QR code carries.
+    /// The PC got past the password and two-factor already, so the phone needs neither.
+    /// </summary>
+    public Result<PairInfo> StartPairing(ServerStore.Session session, string? wrappedKey)
+    {
+        if (!Locked(wrappedKey))
+            return Outcome.Fail<PairInfo>(400, "Something was missing. Update Ignis on the PC and try again.");
+        var token = NewToken();
+        var expires = Now + PhoneSignIn.Lasts;
+        store.AddPairing(Hash(token), session.AccountId, wrappedKey!, expires, Now);
+        return new Result<PairInfo>(new PairInfo(token, expires));
+    }
+
+    /// <summary>
+    /// The phone using its one-time code: a new signed-in device, like a sign-in with the password. The session's
+    /// wrapped key is the workspace key as the PC locked it for the phone.
+    /// </summary>
+    public Result<SessionInfo> RedeemPairing(RedeemPairRequest request)
+    {
+        if (request.Token is not { Length: > 0 and < 100 } token || store.TakePairing(Hash(token), Now) is not { } pairing
+            || store.MembershipOf(pairing.AccountId) is null)
+            return Outcome.Fail<SessionInfo>(401, "That QR code has been used or has run out. On the PC, pick Put Ignis on a phone again.");
+        return new Result<SessionInfo>(StartSession(pairing.AccountId, request.DeviceName) with { WrappedKey = pairing.WrappedKey });
+    }
 
     /// <summary>
     /// A new password while signed in, proved with the current one. Every other device is signed out; the recovery

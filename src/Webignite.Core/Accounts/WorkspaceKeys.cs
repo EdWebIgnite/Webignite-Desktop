@@ -53,6 +53,7 @@ public static class WorkspaceKeys
     public const string ForMember = "webignite workspace key for a member";
     public const string ForRecovery = "webignite workspace key for recovery";
     public const string ForInvite = "webignite workspace key for an invite";
+    public const string ForPhone = "webignite workspace key for a phone being signed in";
 
     // Recovery keys
 

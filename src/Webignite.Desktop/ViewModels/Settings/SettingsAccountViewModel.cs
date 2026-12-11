@@ -22,6 +22,44 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
         var qr = TwoFactorQr;
         TwoFactorQr = null;
         qr?.Dispose();
+        HidePhoneCode();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPhoneCode))]
+    public partial Bitmap? PhoneQr { get; private set; }
+
+    [ObservableProperty] public partial string PhoneCode { get; private set; } = "";
+    [ObservableProperty] public partial string PhoneCodeNote { get; private set; } = "";
+    public bool HasPhoneCode => PhoneQr is not null;
+
+    /// <summary>
+    /// Shows the QR code and its 8 letters that sign Ignis on the phone in as you (<see cref="Webignite.Core.Phone.PhoneSignIn"/>),
+    /// with no password typed on the phone.
+    /// </summary>
+    [RelayCommand]
+    private Task ShowPhoneCode() => Busy(async () =>
+    {
+        var made = await services.Account.PairPhoneAsync();
+        if (made.Value is not { } code)
+        {
+            SaySync(made.Problem ?? "Couldn't make the code.", problem: true);
+            return;
+        }
+        HidePhoneCode();
+        using (var stream = new MemoryStream(Webignite.Tools.QrCodes.Png(code.Payload, 6)))
+            PhoneQr = new Bitmap(stream);
+        PhoneCode = code.Code;
+        PhoneCodeNote = $"Works once, until {code.Expires.ToLocalTime():t}.";
+    });
+
+    [RelayCommand]
+    private void HidePhoneCode()
+    {
+        var qr = PhoneQr;
+        PhoneQr = null;
+        qr?.Dispose();
+        PhoneCode = PhoneCodeNote = "";
     }
 
     [ObservableProperty] public partial string SyncServer { get; set; } = "";
