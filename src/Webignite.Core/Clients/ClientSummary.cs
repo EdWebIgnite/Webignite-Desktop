@@ -26,6 +26,15 @@ public static class ClientDirectory
 
     public static bool Matches(Client client, string? name) => Key(client.Name) == Key(name) && Key(name).Length > 0;
 
+    /// <summary>Whether every word typed is in the client's name, company, contact person, email, number or website.</summary>
+    public static bool MatchesWords(Client client, string? words)
+    {
+        if (string.IsNullOrWhiteSpace(words))
+            return true;
+        var haystack = string.Join(' ', client.Name, client.Company, client.ContactPerson, client.Email, client.Phone, client.Website);
+        return words.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => haystack.Contains(w, StringComparison.CurrentCultureIgnoreCase));
+    }
+
     /// <summary>The client with this name, if there is one.</summary>
     public static Client? Find(IEnumerable<Client> clients, string? name) => clients.FirstOrDefault(c => Matches(c, name));
 

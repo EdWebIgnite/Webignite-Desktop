@@ -1,0 +1,76 @@
+<!-- Invoices or quotes from the PC: a switch between the two, search, the line that says where things stand, then each one. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:v="using:Webignite.Phone.Views"
+             x:Class="Webignite.Phone.Views.BillingView"
+             x:DataType="vm:BillingViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
+            Padding="12,8">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,*" Margin="4,4,4,0">
+          <Button Classes="seg" Classes.on="{Binding ShowsInvoices}" Content="Invoices" Command="{Binding ShowInvoicesCommand}"
+                  HorizontalAlignment="Stretch" CornerRadius="8,0,0,8" />
+          <Button Grid.Column="1" Classes="seg" Classes.on="{Binding ShowsQuotes}" Content="Quotes" Command="{Binding ShowQuotesCommand}"
+                  HorizontalAlignment="Stretch" CornerRadius="0,8,8,0" />
+        </Grid>
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Path Classes="icon" Data="{StaticResource Icon.Search}" Stroke="{DynamicResource Muted}" Margin="4,0,8,0" />
+          <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search by client, number or amount" BorderThickness="0"
+                   Background="Transparent" />
+          <Button Grid.Column="2" Classes="tool" Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearching}" ToolTip.Tip="Clear">
+            <Path Classes="icon" Data="{StaticResource Icon.Close}" Stroke="{DynamicResource Muted}" />
+          </Button>
+        </Grid>
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
+      </Grid>
+    </Border>
+    <Panel>
+      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" IsVisible="{Binding !IsSearching}" />
+      </StackPanel>
+      <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
+        <ScrollViewer>
+          <StackPanel>
+            <TextBlock Classes="muted small" Text="{Binding Headline}" Margin="16,12,16,6" TextWrapping="Wrap" IsVisible="{Binding !IsEmpty}" />
+            <ItemsControl ItemsSource="{Binding Documents}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DocumentRow">
+                  <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:BillingViewModel)DataContext).OpenCommand}"
+                          CommandParameter="{Binding}">
+                    <v:DocumentLine />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </RefreshContainer>
+    </Panel>
+  </DockPanel>
+  <UserControl.Styles>
+    <Style Selector="Button.seg">
+      <Setter Property="Background" Value="{DynamicResource Canvas}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0,8" />
+    </Style>
+    <Style Selector="Button.seg.on">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    </Style>
+    <Style Selector="Button.seg.on:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

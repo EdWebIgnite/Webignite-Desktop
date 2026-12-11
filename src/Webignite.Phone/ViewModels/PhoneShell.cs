@@ -23,13 +23,90 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public PhoneServices Services { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(ShowsMailboxes))]
+    [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(ShowsMailboxes), nameof(ShowsTabs), nameof(OnMail), nameof(OnClients), nameof(OnBilling))]
     public partial PhonePage? Current { get; private set; }
 
     public bool CanGoBack => stack.Count > 1;
 
     /// <summary>The mailboxes button, on a folder's list at the bottom of the stack.</summary>
     public bool ShowsMailboxes => stack.Count == 1 && Current is MailListViewModel;
+
+    /// <summary>
+    /// Mail, Clients and Billing along the bottom, on the first screen of each, once the phone is signed in to the
+    /// workspace; before that there's only mail, so no tabs.
+    /// </summary>
+    public bool ShowsTabs => stack.Count == 1 && Services.Account.IsSignedIn;
+
+    public bool OnClients => Current is ClientsViewModel;
+    public bool OnBilling => Current is BillingViewModel;
+    public bool OnMail => !OnClients && !OnBilling;
+
+    [RelayCommand]
+    private void ShowMail()
+    {
+        if (!OnMail || stack.Count > 1)
+            Home();
+    }
+
+    [RelayCommand]
+    private void ShowClients()
+    {
+        if (!OnClients)
+            ResetTo(new ClientsViewModel(this));
+    }
+
+    [RelayCommand]
+    private void ShowBilling()
+    {
+        if (!OnBilling)
+            ResetTo(new BillingViewModel(this));
+    }
+
+    /// <summary>Signed in or out: the tabs come or go, and signed out, the business screens go back to mail.</summary>
+    public void SignInChanged()
+    {
+        if (!Services.Account.IsSignedIn)
+        {
+            foreach (var page in stack.Where(IsBusiness).ToList())
+            {
+                stack.Remove(page);
+                page.Closed();
+            }
+            if (stack.Count == 0)
+            {
+                Home();
+                return;
+            }
+            // Mail goes underneath whatever is left open (Settings), so Back leads to it.
+            if (stack[0] is not (MailListViewModel or WelcomeViewModel))
+                stack.Insert(0, HomePage());
+        }
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(ShowsTabs));
+        OnPropertyChanged(nameof(ShowsMailboxes));
+    }
+
+    private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel;
+
+    /// <summary>Rings a number with the phone's own dialler, which asks before it calls.</summary>
+    public void Call(string? number)
+    {
+        var digits = new string((number ?? "").Where(c => char.IsDigit(c) || c == '+').ToArray());
+        if (digits.Length > 0)
+            Services.Phone.OpenLink(new Uri("tel:" + digits));
+    }
+
+    /// <summary>A new mail to someone, from the first mailbox on the phone; with no mailbox here, the phone's own mail app.</summary>
+    public void WriteTo(string? name, string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+            return;
+        var to = new Webignite.Core.Mail.MailPerson(string.IsNullOrWhiteSpace(name) ? null : name.Trim(), address.Trim());
+        if (Services.Store.ListMailAccounts().FirstOrDefault() is { } account)
+            Go(new ComposeViewModel(this, account, new OutgoingMail { AccountId = account.Id, To = [to] }));
+        else if (Uri.TryCreate("mailto:" + to.Address, UriKind.Absolute, out var link))
+            Services.Phone.OpenLink(link);
+    }
 
     /// <summary>The lock over the screen; the screen under it stays as it was, so unlocking goes back to it.</summary>
     [ObservableProperty] public partial LockViewModel? Lock { get; private set; }
@@ -41,6 +118,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (Services.Phone.CanLock)
             LockNow();
+        Services.UseCurrency();
         Home();
         CheckForUpdateAsync().Forget("Looking for a newer Ignis");
     }
@@ -111,15 +189,17 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>The inbox, every inbox together with more than one mailbox, or the welcome screen when there's no mailbox yet.</summary>
-    public void Home()
+    public void Home() => ResetTo(HomePage());
+
+    private PhonePage HomePage()
     {
         var accounts = Services.Store.ListMailAccounts();
-        if (accounts.Count == 0)
-            ResetTo(new WelcomeViewModel(this));
-        else if (accounts.Count > 1)
-            ShowAllInboxes();
-        else
-            ShowFolder(accounts[0], InboxOf(accounts[0]));
+        return accounts.Count switch
+        {
+            0 => new WelcomeViewModel(this),
+            1 => new MailListViewModel(this, accounts[0], InboxOf(accounts[0])),
+            _ => MailListViewModel.AllInboxes(this, accounts[0]),
+        };
     }
 
     public void ShowAllInboxes()
@@ -178,10 +258,20 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void GoBack() => Back();
 
-    /// <summary>Android's back button. False at the bottom of the stack, when the phone should close the app.</summary>
+    /// <summary>
+    /// Android's back button. On Clients or Billing it goes to mail first; false at the bottom of mail, when the phone
+    /// should close the app.
+    /// </summary>
     public bool Back()
     {
-        if (stack.Count <= 1 || IsLocked)
+        if (IsLocked)
+            return false;
+        if (stack.Count == 1 && !OnMail)
+        {
+            Home();
+            return true;
+        }
+        if (stack.Count <= 1)
             return false;
         var leaving = stack[^1];
         stack.RemoveAt(stack.Count - 1);
@@ -207,6 +297,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         Current = page;
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(ShowsMailboxes));
+        OnPropertyChanged(nameof(ShowsTabs));
         if (!IsLocked)
             page.ShownAsync().Forget("Opening " + page.Title);
     }
