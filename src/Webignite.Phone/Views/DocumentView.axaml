@@ -1,0 +1,73 @@
+<!-- One quote or invoice, to read: where it stands, its dates, each line, the totals and what's still owed. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.DocumentView"
+             x:DataType="vm:DocumentViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </Border>
+      <Border Classes="card" IsVisible="{Binding Stored, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Total}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Classes.done="{Binding IsDone}" Classes.overdue="{Binding IsOverdue}" Text="{Binding Status}"
+                       VerticalAlignment="Center" />
+          </Grid>
+          <TextBlock Text="{Binding Owing}" FontWeight="SemiBold" IsVisible="{Binding HasOwing}" />
+          <TextBlock Classes="muted small" Text="{Binding Dates}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted small" Text="{Binding Reference}" TextWrapping="Wrap" IsVisible="{Binding HasReference}" />
+          <Button Classes="link" HorizontalAlignment="Left" Content="{Binding Subtitle, StringFormat='Open {0}'}"
+                  Command="{Binding OpenClientCommand}" IsVisible="{Binding HasClient}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Padding="0" IsVisible="{Binding Stored, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LineRow">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted small" Text="{Binding Sum}" IsVisible="{Binding IsPriced}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Amount}" Margin="12,0,0,0" VerticalAlignment="Top" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Totals}" Margin="16,10,16,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TotalRow">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                  <TextBlock Classes="muted" Text="{Binding Label}" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Amount}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid ColumnDefinitions="*,Auto" Margin="16,6,16,14">
+            <TextBlock Text="Total" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="{Binding Total}" FontWeight="SemiBold" />
+          </Grid>
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0"
+                 Text="To change it, send it or record a payment, use Ignis on the PC." />
+    </StackPanel>
+  </ScrollViewer>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.done">
+      <Setter Property="Foreground" Value="{DynamicResource Ok}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.overdue">
+      <Setter Property="Foreground" Value="{DynamicResource Attention}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

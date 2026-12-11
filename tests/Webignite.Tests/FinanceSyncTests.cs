@@ -83,6 +83,58 @@ public sealed class FinanceSyncTests : IDisposable
     };
 
     [Fact]
+    public async Task A_phone_takes_only_the_kinds_it_shows_and_sends_nothing_back()
+    {
+        var (owner, _) = await TwoPcs();
+        var quote = owner.Store.Save(Quote("Karoo Coffee Roasters"));
+        owner.Store.SaveClient(new Client { Id = "karoo", Name = "Karoo Coffee Roasters", Phone = "021 555 0101" });
+        owner.Store.SaveEntry(new Webignite.Core.Finance.MoneyEntry
+            { Id = Webignite.Core.Finance.MoneyEntry.NewId(), Kind = Webignite.Core.Finance.EntryKind.Expense, Date = Samples.Today, Amount = 349.99m, Party = "Adobe" });
+        await Sync(owner);
+
+        // The phone signs in from the owner's PC and reads quotes, invoices and clients only.
+        var code = (await owner.Account.PairPhoneAsync(Cancel)).Value!;
+        var (handover, _) = Webignite.Core.Phone.PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        var phoneStore = new LocalStore(Path.Combine(folder, "phone.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        made.Add(phoneStore);
+        var phoneAccount = new AccountClient(phoneStore, new MemorySecretStore(), server.Server.CreateHandler());
+        made.Add(phoneAccount);
+        Assert.True((await phoneAccount.SignInFromPcAsync(handover! with { ServerAddress = "http://localhost" }, "Ignis on a phone", Cancel)).Worked);
+        var phone = new SyncService(phoneStore, phoneAccount) { OnlyTakes = new HashSet<string> { SyncKinds.Document, SyncKinds.Client } };
+        made.Add(phone);
+
+        var first = await phone.SyncAsync(Cancel);
+        Assert.True(first.Worked, first.Problem);
+        Assert.Equal(0, first.Sent);
+        Assert.Equal("Karoo Coffee Roasters", phoneStore.Get(quote.Id)!.Document.Customer.Name);
+        Assert.Equal("021 555 0101", phoneStore.GetClient("karoo")!.Phone);
+        Assert.Empty(phoneStore.ListAllEntries());
+
+        // Something changed on the phone never leaves it.
+        phoneStore.SaveClient(phoneStore.GetClient("karoo")! with { Phone = "082 000 0000" });
+        phoneStore.SaveClient(new Client { Id = "phone-only", Name = "Made on the phone" });
+        Assert.Equal(0, (await phone.SyncAsync(Cancel)).Sent);
+        await Sync(owner);
+        Assert.Equal("021 555 0101", owner.Store.GetClient("karoo")!.Phone);
+        Assert.Null(owner.Store.GetClient("phone-only"));
+
+        // A kind skipped before comes in once it's taken and the phone starts over.
+        phone.StartOver();
+        var reading = new SyncService(phoneStore, phoneAccount) { OnlyTakes = new HashSet<string> { SyncKinds.Document, SyncKinds.Client, SyncKinds.Entry } };
+        made.Add(reading);
+        Assert.True((await reading.SyncAsync(Cancel)).Worked);
+        Assert.Equal("Adobe", Assert.Single(phoneStore.ListAllEntries()).Party);
+
+        // Signed out, the phone lets go of it all, and none of it reads as deleted.
+        phoneStore.ForgetBusiness();
+        Assert.Null(phoneStore.Get(quote.Id));
+        Assert.Null(phoneStore.GoneAt(SyncKinds.Document, quote.Id));
+        reading.StartOver();
+        Assert.True((await reading.SyncAsync(Cancel)).Worked);
+        Assert.NotNull(phoneStore.Get(quote.Id));
+    }
+
+    [Fact]
     public async Task Money_bills_and_retainers_made_on_one_pc_show_on_the_other_and_a_deletion_follows()
     {
         var (owner, member) = await TwoPcs();

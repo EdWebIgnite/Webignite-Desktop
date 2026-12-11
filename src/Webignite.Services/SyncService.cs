@@ -78,6 +78,16 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
 
     public SyncState State => store.GetSetting<SyncState>(StateName) ?? new SyncState();
 
+    /// <summary>
+    /// Set on the phone: only these kinds are taken in, and nothing is ever sent. The phone reads the business from
+    /// the server and changes nothing there, so nothing that lives only on the phone can leave it. Null on a PC:
+    /// every kind, both ways.
+    /// </summary>
+    public IReadOnlySet<string>? OnlyTakes { get; init; }
+
+    /// <summary>Reads everything on the server again from the start at the next sync: for when kinds skipped before are now taken.</summary>
+    public void StartOver() => Keep(State with { Cursor = 0 });
+
     private void Keep(SyncState state) => store.SetSetting(StateName, state);
 
     public Task<SyncResult> SyncAsync(CancellationToken cancel = default) => SyncAsync(quick: false, cancel);
@@ -151,6 +161,12 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                 break;
         }
 
+        if (OnlyTakes is not null)
+        {
+            Keep(state with { LastSynced = clock.GetUtcNow() });
+            return new SyncResult(changed, Unreadable: unreadable) { Kinds = kinds };
+        }
+
         // Then out: what changed here since it was last sent.
         // The partner's PC waits for the owner's ids before sending, so nothing goes out under ids nobody else knows.
         if (!owner && state.Team is null)
@@ -194,6 +210,9 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
     private Taken TakeIn(SyncRecord record, byte[] key, bool owner, IReadOnlyDictionary<(string Kind, string Id), string> sentBefore,
         ref SyncState state, List<(string, string, string)> sent)
     {
+        // Kinds this copy doesn't take aren't even opened.
+        if (OnlyTakes is { } takes && !takes.Contains(record.Kind))
+            return Taken.Same;
         if (RecordLock.Open(record.Kind, record.Id, record.Payload, key) is not { } json)
             return Taken.Unreadable;
         try

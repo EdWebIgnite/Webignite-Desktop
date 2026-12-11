@@ -1,0 +1,36 @@
+<!-- One quote or invoice in a list: the customer (or, on a client's page, the number) and total, the number, where it stands (green when done, red when overdue) and the quiet detail line. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.DocumentLine"
+             x:DataType="vm:DocumentRow">
+  <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
+    <StackPanel Spacing="2">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Heading}" FontSize="{DynamicResource Text16}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="1" Text="{Binding Total}" FontWeight="SemiBold" Margin="12,0,0,0" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="muted small" Text="{Binding Subheading}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSubheading}" />
+          <TextBlock Classes="muted small" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
+        </StackPanel>
+        <TextBlock Grid.Column="1" Classes="small" Classes.done="{Binding IsDone}" Classes.overdue="{Binding IsOverdue}"
+                   Text="{Binding Status}" Margin="12,0,0,0" VerticalAlignment="Top" />
+      </Grid>
+    </StackPanel>
+  </Border>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.small">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.done">
+      <Setter Property="Foreground" Value="{DynamicResource Ok}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.overdue">
+      <Setter Property="Foreground" Value="{DynamicResource Attention}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

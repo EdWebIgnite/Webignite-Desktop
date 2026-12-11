@@ -46,8 +46,11 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
     {
         AskingToSignOut = false;
         await Services.Account.SignOutAsync();
+        await Services.SettleAsync();
+        Services.ForgetBusiness();
         OnPropertyChanged(nameof(IsSignedIn));
-        Shell.Tell("Signed out on this phone. Mail stays as it is.");
+        Shell.SignInChanged();
+        Shell.Tell("Signed out on this phone. Clients, quotes and invoices are off it; mail stays as it is.");
     }
 
     /// <summary>Light or dark: as the phone is set (the first time), or always one of them.</summary>

@@ -1,0 +1,99 @@
+<!-- One client: who to speak to with Call and Mail, their website and address, their people, then their quotes and invoices with what's owed. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:v="using:Webignite.Phone.Views"
+             x:Class="Webignite.Phone.Views.ClientView"
+             x:DataType="vm:ClientViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </Border>
+      <Border Classes="card" IsVisible="{Binding Client, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{Binding ContactPerson}" FontSize="{DynamicResource Text16}" FontWeight="SemiBold" IsVisible="{Binding HasContactPerson}" />
+          <StackPanel Spacing="2" IsVisible="{Binding HasPhone}">
+            <TextBlock Classes="label" Text="Phone" />
+            <SelectableTextBlock Text="{Binding PhoneNumber}" />
+          </StackPanel>
+          <StackPanel Spacing="2" IsVisible="{Binding HasEmail}">
+            <TextBlock Classes="label" Text="Email" />
+            <SelectableTextBlock Text="{Binding Email}" TextWrapping="Wrap" />
+          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Classes="primary" Command="{Binding CallCommand}" IsVisible="{Binding HasPhone}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="icon" Data="{StaticResource Icon.Phone}" Stroke="{DynamicResource OnPrimary}" />
+                <TextBlock Text="Call" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="primary" Command="{Binding MailCommand}" IsVisible="{Binding HasEmail}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="icon" Data="{StaticResource Icon.Mail}" Stroke="{DynamicResource OnPrimary}" />
+                <TextBlock Text="Mail" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding OpenWebsiteCommand}" IsVisible="{Binding HasWebsite}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="icon" Data="{StaticResource Icon.Link}" />
+                <TextBlock Text="Website" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+          <StackPanel Spacing="2" IsVisible="{Binding HasAddress}">
+            <TextBlock Classes="label" Text="Address" />
+            <SelectableTextBlock Text="{Binding Address}" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Spacing="2" IsVisible="{Binding HasNotes}">
+            <TextBlock Classes="label" Text="Notes" />
+            <SelectableTextBlock Text="{Binding Notes}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <StackPanel Spacing="8" IsVisible="{Binding HasPeople}">
+        <TextBlock Classes="label" Text="People" Margin="4,0" />
+        <Border Classes="card" Padding="0">
+          <ItemsControl ItemsSource="{Binding People}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PersonRow">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,10,8,10">
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted small" Text="{Binding Role}" IsVisible="{Binding HasRole}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="tool" ToolTip.Tip="Call" IsVisible="{Binding HasPhone}"
+                            Command="{Binding $parent[UserControl].((vm:ClientViewModel)DataContext).CallPersonCommand}" CommandParameter="{Binding}">
+                      <Path Classes="icon" Data="{StaticResource Icon.Phone}" />
+                    </Button>
+                    <Button Grid.Column="2" Classes="tool" ToolTip.Tip="Mail" IsVisible="{Binding HasEmail}"
+                            Command="{Binding $parent[UserControl].((vm:ClientViewModel)DataContext).MailPersonCommand}" CommandParameter="{Binding}">
+                      <Path Classes="icon" Data="{StaticResource Icon.Mail}" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding HasDocuments}">
+        <TextBlock Classes="label" Text="Quotes and invoices" Margin="4,0" />
+        <TextBlock Text="{Binding Owed}" FontWeight="SemiBold" Margin="4,0" IsVisible="{Binding IsOwing}" TextWrapping="Wrap" />
+        <Border Classes="card" Padding="0" ClipToBounds="True">
+          <ItemsControl ItemsSource="{Binding Documents}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DocumentRow">
+                <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:ClientViewModel)DataContext).OpenDocumentCommand}"
+                        CommandParameter="{Binding}">
+                  <v:DocumentLine />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

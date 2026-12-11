@@ -28,6 +28,20 @@ public sealed partial class LocalStore
     public void ForgetSent() => Run("DELETE FROM sync_sent");
 
     /// <summary>
+    /// Lets go of every quote, invoice, client and contact, and of what was sent and deleted, without marking any of
+    /// them deleted: for the phone signing out, which only ever reads them from the sync server. Signed in again, it
+    /// all comes back. Never used on a PC, where these are the business's own records.
+    /// </summary>
+    public void ForgetBusiness() => InOneGo(() =>
+    {
+        foreach (var table in BusinessTables)
+            Run($"DELETE FROM {table}");
+        return 0;
+    });
+
+    private static readonly string[] BusinessTables = ["documents", "clients", "contacts", "sync_sent", "sync_gone"];
+
+    /// <summary>
     /// Notes that a quote, invoice, client or contact was deleted here, and when, so the deletion reaches the other PC.
     /// Only the kind, id and time are kept.
     /// </summary>

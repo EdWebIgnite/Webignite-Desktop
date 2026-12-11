@@ -30,6 +30,8 @@
       <SolidColorBrush x:Key="OnSwipe" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Attention" Color="#B4462F" />
       <SolidColorBrush x:Key="AttentionSoft" Color="#FBEFEC" />
+      <!-- Done: a paid invoice, an accepted quote. -->
+      <SolidColorBrush x:Key="Ok" Color="#1E7A4C" />
       <Color x:Key="SystemAccentColor">#1C1D21</Color>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
@@ -50,6 +52,7 @@
       <SolidColorBrush x:Key="OnSwipe" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Attention" Color="#F76C5E" />
       <SolidColorBrush x:Key="AttentionSoft" Color="#1FF76C5E" />
+      <SolidColorBrush x:Key="Ok" Color="#6FBF8E" />
       <Color x:Key="SystemAccentColor">#E8E9EC</Color>
       <!-- Fluent puts a white knob and dot on the accent; on this light accent they need the dark ink to show. -->
       <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#1C1D21" />
