@@ -1,0 +1,82 @@
+<!-- My tasks from the PC: the line that says what's due, then Overdue, Today, This week, Later and No due date, each task with where it's from and when it's due. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.MyDayView"
+             x:DataType="vm:MyDayViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
+      </Grid>
+    </Border>
+    <Panel>
+      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" />
+      </StackPanel>
+      <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
+        <ScrollViewer>
+          <StackPanel Margin="0,0,0,16">
+            <TextBlock Classes="muted small" Text="{Binding Headline}" Margin="16,12,16,2" TextWrapping="Wrap" IsVisible="{Binding !IsEmpty}" />
+            <ItemsControl ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MyWorkGroup">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="16,14,16,6">
+                      <TextBlock Classes="group" Classes.overdue="{Binding IsOverdue}" Text="{Binding Title}" />
+                      <TextBlock Grid.Column="1" Classes="muted small" Text="{Binding Count}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MyWorkRow">
+                          <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MyDayViewModel)DataContext).OpenCommand}"
+                                  CommandParameter="{Binding}">
+                            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="2">
+                                  <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text16}" TextWrapping="Wrap" MaxLines="2"
+                                             TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Classes="muted small" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="2" VerticalAlignment="Top">
+                                  <TextBlock Classes="small" Classes.overdue="{Binding IsOverdue}" Text="{Binding When}" HorizontalAlignment="Right" />
+                                  <TextBlock Classes="small high" Text="High" HorizontalAlignment="Right" IsVisible="{Binding IsHigh}" />
+                                </StackPanel>
+                              </Grid>
+                            </Border>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="link" Content="{Binding MoreText}" Command="{Binding ShowAllCommand}" IsVisible="{Binding HasMore}"
+                            Margin="16,8,16,0" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="16,16,16,0" IsVisible="{Binding !IsEmpty}"
+                       Text="To tick a task off or change it, use Ignis on the PC." />
+          </StackPanel>
+        </ScrollViewer>
+      </RefreshContainer>
+    </Panel>
+  </DockPanel>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.group">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.small">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.overdue">
+      <Setter Property="Foreground" Value="{DynamicResource Attention}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.high">
+      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

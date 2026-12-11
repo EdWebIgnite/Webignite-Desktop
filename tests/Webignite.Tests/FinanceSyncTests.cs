@@ -135,6 +135,62 @@ public sealed class FinanceSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task My_own_tasks_reach_my_phone_only_and_never_show_on_my_partners_pc()
+    {
+        var (owner, member) = await TwoPcs();
+        var me = owner.Store.GetSetting<TeamSettings>("team")!.Me!.Id;
+        var stamp = new Stamp(me, DateTimeOffset.UtcNow);
+        var own = owner.Store.SaveProject(new Project { Id = "own", Name = "Website rebuild", Created = stamp, Changed = stamp });
+        owner.Store.SaveProjectTask(new ProjectTask { Id = "t1", ProjectId = own.Id, Title = "Send Kendal the sitemap", Due = Samples.Today, Created = stamp, Changed = stamp });
+        var todo = owner.Store.SaveTask(new Webignite.Core.Tasks.TaskItem { Id = "todo1", Title = "Phone the bank" });
+        owner.Store.SaveTask(new Webignite.Core.Tasks.TaskItem { Id = "todo2", Title = "Already done", Done = true });
+
+        // The phone signs in from the owner's PC; it reads the team and my tasks.
+        var code = (await owner.Account.PairPhoneAsync(Cancel)).Value!;
+        var (handover, _) = Webignite.Core.Phone.PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        var phoneStore = new LocalStore(Path.Combine(folder, "phone.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        made.Add(phoneStore);
+        var phoneAccount = new AccountClient(phoneStore, new MemorySecretStore(), server.Server.CreateHandler());
+        made.Add(phoneAccount);
+        Assert.True((await phoneAccount.SignInFromPcAsync(handover! with { ServerAddress = "http://localhost" }, "Ignis on a phone", Cancel)).Worked);
+        var phone = new SyncService(phoneStore, phoneAccount) { OnlyTakes = new HashSet<string> { SyncKinds.Team, SyncKinds.MyWork } };
+        made.Add(phone);
+
+        // Until a phone code was shown on a PC, my tasks stay on it.
+        await Sync(owner);
+        Assert.True((await phone.SyncAsync(Cancel)).Worked);
+        Assert.Equal(me, phone.State.Me);
+        Assert.Null(phone.MyWorkOf(me));
+
+        // Then they go with each sync, as one record, and only once while nothing changes.
+        owner.Sync.SendMyWorkToPhone();
+        await Sync(owner);
+        Assert.Equal(0, (await owner.Sync.SyncAsync(Cancel)).Sent);
+        member.Sync.SendMyWorkToPhone();
+        await Sync(member);
+        Assert.True((await phone.SyncAsync(Cancel)).Worked);
+        var mine = phone.MyWorkOf(phone.State.Me!)!;
+        Assert.Equal(["Phone the bank", "Send Kendal the sitemap"], mine.Lines.Select(l => l.Title).Order());
+        Assert.Equal("Website rebuild", mine.Lines.Single(l => l.Id == "t1").Where);
+
+        // My partner's PC took nothing of them: not the project, not the task, not the list.
+        Assert.Null(member.Store.GetProject(own.Id));
+        Assert.DoesNotContain(member.Store.ListProjectTasks(), t => t.Id == "t1");
+        Assert.Null(member.Store.GetSetting<Dictionary<string, MyWorkCopy>>(SyncService.MyWorkName));
+        Assert.Null(owner.Store.GetSetting<Dictionary<string, MyWorkCopy>>(SyncService.MyWorkName));
+
+        // Ticked off on the PC, it goes from the phone at the next sync.
+        owner.Store.SaveTask(todo with { Done = true });
+        await Sync(owner);
+        Assert.True((await phone.SyncAsync(Cancel)).Worked);
+        Assert.Equal("Send Kendal the sitemap", Assert.Single(phone.MyWorkOf(me)!.Lines).Title);
+
+        // Signed out, the phone lets go of them.
+        phoneStore.ForgetBusiness();
+        Assert.Null(phone.MyWorkOf(me));
+    }
+
+    [Fact]
     public async Task Money_bills_and_retainers_made_on_one_pc_show_on_the_other_and_a_deletion_follows()
     {
         var (owner, member) = await TwoPcs();

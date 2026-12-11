@@ -12,7 +12,7 @@ using Webignite.Services;
 
 namespace Webignite.Phone.Tests;
 
-/// <summary>Clients, quotes and invoices coming from the PC to the phone through the real sync server, in memory.</summary>
+/// <summary>Clients, quotes, invoices and my tasks coming from the PC to the phone through the real sync server, in memory.</summary>
 public sealed class PhoneBusinessTests : IAsyncDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("ignis-phone-business-").FullName;
@@ -195,6 +195,85 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.Same(settings, shell.Current);
         Assert.True(shell.Back());
         Assert.True(shell.OnMail);
+    }
+
+    [Fact]
+    public async Task My_day_shows_my_tasks_from_the_pc_by_when_they_are_due()
+    {
+        Assert.True((await pc.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, Cancel)).Worked);
+        var me = pcStore.GetSetting<TeamSettings>("team")!.Me!.Id;
+        var stamp = new Stamp(me, DateTimeOffset.UtcNow);
+        pcStore.SaveClient(new Client { Id = "karoo", Name = "Karoo Coffee Roasters" });
+        var invoice = pcStore.Save(InXero(DocumentKind.Invoice, "INV-0107", 2725m, Today.AddDays(-10), 2725m));
+        pcStore.SaveProject(new Project { Id = "site", Name = "Karoo website", ClientId = "karoo", Created = stamp, Changed = stamp });
+        pcStore.SaveProjectTask(new ProjectTask
+        {
+            Id = "late", ProjectId = "site", Title = "Send the sitemap", Due = Today.AddDays(-2), Created = stamp, Changed = stamp,
+            WaitingFor = "Thandi", WaitingSince = Today.AddDays(-2), Notes = "The one with the shop pages.",
+        });
+        pcStore.SaveProjectTask(new ProjectTask { Id = "today", ProjectId = "site", Title = "Check the menu", Due = Today, Created = stamp, Changed = stamp });
+        pcStore.SaveTask(new Webignite.Core.Tasks.TaskItem { Id = "chase", Title = "Chase INV-0107", DocumentId = invoice.Id });
+
+        shell.Start();
+        var code = (await pc.PairPhoneAsync(Cancel)).Value!;
+        var (handover, _) = PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        Assert.True((await shell.Services.Account.SignInFromPcAsync(handover! with { ServerAddress = "http://localhost" }, phone.DeviceName, Cancel)).Worked);
+        shell.SignInChanged();
+
+        // Before a PC sends them, My day says how to get them over.
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+        shell.ShowMyDayCommand.Execute(null);
+        var myDay = Assert.IsType<MyDayViewModel>(shell.Current);
+        await myDay.Refresh();
+        Assert.True(shell.OnMyDay);
+        Assert.True(myDay.IsEmpty);
+        Assert.False(myDay.HasCopy);
+        Assert.Contains("Put Ignis on a phone", myDay.EmptyText, StringComparison.Ordinal);
+
+        // Once the PC sends them, they show by when they're due.
+        pcSync.SendMyWorkToPhone();
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+        await myDay.Refresh();
+        Assert.Equal(["Overdue", "Today", "No due date"], myDay.Groups.Select(g => g.Title));
+        Assert.Equal("1 overdue, 1 due today.", myDay.Headline);
+        var late = Assert.Single(myDay.Groups[0].Rows);
+        Assert.True(late.IsOverdue);
+        Assert.Equal("Karoo website · Waiting on Thandi for 2 days", late.Detail);
+        Assert.Equal("To-do", Assert.Single(myDay.Groups[2].Rows).Detail);
+
+        // A task: when it's due, who it waits on, its notes, and its client a tap away.
+        myDay.OpenCommand.Execute(late);
+        var task = Assert.IsType<TaskViewModel>(shell.Current);
+        Assert.Equal("Task", task.Title);
+        Assert.Equal("Karoo website", task.Subtitle);
+        Assert.True(task.IsOverdue);
+        Assert.Equal("The one with the shop pages.", task.Notes);
+        Assert.Equal("Waiting on Thandi for 2 days", task.Waiting);
+        Assert.True(task.HasClient);
+        task.OpenClientCommand.Execute(null);
+        Assert.Equal("Karoo Coffee Roasters", Assert.IsType<ClientViewModel>(shell.Current).Title);
+        Assert.True(shell.Back());
+        Assert.True(shell.Back());
+
+        // A to-do about an invoice opens it.
+        myDay.OpenCommand.Execute(myDay.Groups[2].Rows[0]);
+        var chase = Assert.IsType<TaskViewModel>(shell.Current);
+        Assert.Equal("To-do", chase.Title);
+        Assert.Equal("No due date", chase.Due);
+        Assert.Equal("Invoice INV-0107", chase.DocumentName);
+        chase.OpenDocumentCommand.Execute(null);
+        Assert.IsType<DocumentViewModel>(shell.Current);
+        Assert.True(shell.Back());
+        Assert.True(shell.Back());
+        Assert.Same(myDay, shell.Current);
+
+        // Signed out, the tasks go from the phone with the rest.
+        var settings = new SettingsViewModel(shell);
+        shell.Go(settings);
+        settings.SignOutCommand.Execute(null);
+        await settings.ConfirmSignOutCommand.ExecuteAsync(null);
+        Assert.Null(shell.Services.MyWork());
+        Assert.DoesNotContain(myDay, new[] { shell.Current });
     }
 
     private static void StartsWith(string start, string? text) =>

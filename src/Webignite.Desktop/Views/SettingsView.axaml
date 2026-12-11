@@ -1303,7 +1303,7 @@
             <StackPanel Spacing="8">
               <TextBlock Classes="label" Text="Put Ignis on a phone" />
               <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding !Account.HasPhoneCode}"
-                         Text="Shows a code to scan with Ignis on your Android phone, so it signs in as you without your password. It works once, for 10 minutes." />
+                         Text="Shows a code to scan with Ignis on your Android phone, so it signs in as you without your password. It works once, for 10 minutes. From then on, your open tasks go to the sync server for the phone too, locked like everything else; your partner's PC doesn't show them." />
               <Button Classes="quiet" HorizontalAlignment="Left" Content="Put Ignis on a phone…" Command="{Binding Account.ShowPhoneCodeCommand}"
                       IsEnabled="{Binding !Account.AccountBusy}" IsVisible="{Binding !Account.HasPhoneCode}" />
               <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding Account.HasPhoneCode}">

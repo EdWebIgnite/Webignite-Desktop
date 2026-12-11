@@ -1,4 +1,5 @@
 using Webignite.Core.Documents;
+using Webignite.Core.Projects;
 using Webignite.Data;
 using Webignite.Mail;
 using Webignite.Services;
@@ -7,8 +8,8 @@ namespace Webignite.Phone;
 
 /// <summary>
 /// Everything the phone's screens share: its own database (the same tables as the PC, kept only on the phone),
-/// the mail service the PC uses, the sign-in to the sync server and what it brings (clients, contacts, quotes and
-/// invoices, only ever read), and the phone itself. Mail goes straight between the phone and the mail server; it
+/// the mail service the PC uses, the sign-in to the sync server and what it brings (clients, contacts, quotes,
+/// invoices and my tasks, only ever read), and the phone itself. Mail goes straight between the phone and the mail server; it
 /// never passes through the sync server.
 /// </summary>
 public sealed class PhoneServices : IAsyncDisposable
@@ -75,6 +76,9 @@ public sealed class PhoneServices : IAsyncDisposable
     /// <summary>Amounts in the currency picked on the PC (Settings, Quotes and invoices), which comes over with the rest.</summary>
     public void UseCurrency() =>
         Money.Currency = Store.GetSetting<DocumentSettings>("documents")?.Currency ?? Currencies.Default;
+
+    /// <summary>My tasks as my PC last sent them; null before any came, or when no PC sends them yet.</summary>
+    public MyWorkCopy? MyWork() => Sync.State.Me is { } me ? Sync.MyWorkOf(me) : null;
 
     /// <summary>Takes the business off the phone after signing out; signed in again, it all comes back from the server.</summary>
     public void ForgetBusiness()

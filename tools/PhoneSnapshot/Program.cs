@@ -223,12 +223,12 @@ Settle();
 // Signed in to the workspace: clients, quotes and invoices from the PC, with the tabs along the bottom. The sign-in is a
 // stand-in (no server here), and what came over is put on the phone as a sync would.
 phone.Secrets.Write("webignite-sync-refresh", "stand-in");
-services.Store.SetSetting("sync", new Webignite.Services.SyncState { LastSynced = DateTimeOffset.UtcNow });
+services.Store.SetSetting("sync", new Webignite.Services.SyncState { LastSynced = DateTimeOffset.UtcNow, Me = "me" });
 SeedBusiness();
 shell.SignInChanged();
 shell.Home();
 Settle();
-Check("Signed in, Mail, Clients and Billing show along the bottom", shell.ShowsTabs && shell.OnMail);
+Check("Signed in, Mail, My day, Clients and Billing show along the bottom", shell.ShowsTabs && shell.OnMail);
 Save("inbox-signed-in");
 shell.ShowClientsCommand.Execute(null);
 Settle();
@@ -246,6 +246,17 @@ Settle();
 var invoicePage = (DocumentViewModel)shell.Current!;
 Check("An invoice shows where it stands, its lines and its total", invoicePage.IsOverdue && invoicePage.Lines.Count == 3);
 Save("invoice");
+shell.ShowMyDayCommand.Execute(null);
+Settle();
+var myDayPage = (MyDayViewModel)shell.Current!;
+Check("My day shows my tasks from the PC by when they're due, overdue first",
+    myDayPage.Groups.Count >= 3 && myDayPage.Groups[0].Title == "Overdue" && myDayPage.Headline.Contains("overdue", StringComparison.Ordinal));
+Save("myday");
+myDayPage.OpenCommand.Execute(myDayPage.Groups[0].Rows[0]);
+Settle();
+var taskPage = (TaskViewModel)shell.Current!;
+Check("A task shows when it's due, who it waits on, its notes and its client", taskPage.IsOverdue && taskPage.HasWaiting && taskPage.HasNotes && taskPage.HasClient);
+Save("task");
 shell.ShowBillingCommand.Execute(null);
 Settle();
 var billingPage = (BillingViewModel)shell.Current!;
@@ -303,11 +314,33 @@ void Save(string name)
     Console.WriteLine("Saved phone-" + name);
 }
 
-// Five clients, their people, and the quotes and invoices the PC would send over.
+// Five clients, their people, the quotes and invoices the PC would send over, and my tasks.
 void SeedBusiness()
 {
     var store = shell.Services.Store;
     var today = DateOnly.FromDateTime(DateTime.Now);
+    Webignite.Core.Projects.MyWorkLine Task(string id, string title, string? where, int dueIn, int? hour = null) => new()
+    {
+        Id = id, Title = title, Where = where, Due = today.AddDays(dueIn), DueTime = hour is { } h ? new TimeOnly(h, 0) : null,
+    };
+    store.SetSetting(Webignite.Services.SyncService.MyWorkName, new Dictionary<string, Webignite.Core.Projects.MyWorkCopy>
+    {
+        ["me"] = new("me",
+        [
+            Task("sitemap", "Send Thandi the new sitemap", "Kendal Coffee website", -2) with
+            {
+                WaitingFor = "Thandi", WaitingSince = today.AddDays(-3), ClientId = "kendal",
+                Notes = "The version with the shop and wholesale pages. She wants to check it with Sipho before we build.",
+            },
+            Task("menu", "Check the mobile menu on the staging site", "Kendal Coffee website", 0, 10) with { Priority = Webignite.Core.Projects.TaskPriority.High },
+            Task("bank", "Phone the bank about the card", null, 0, 14) with { Todo = true, Where = null },
+            Task("photos", "Pick photos for the Fairfield home page", "Fairfield Physio", 0),
+            Task("seo", "Monthly SEO report for Greenway", "Greenway SEO", 2),
+            Task("quote", "Draft the Bramley Builders quote", "From Hannah", 3),
+            Task("hosting", "Renew Karoo Guest Farm hosting", "Karoo Guest Farm", 12),
+            new() { Id = "ideas", Title = "Ideas for the Ignis showcase", Todo = true },
+        ]),
+    });
     store.SaveClient(new Webignite.Core.Clients.Client
     {
         Id = "kendal", Name = "Kendal Coffee Roasters", ContactPerson = "Thandi Mokoena", Phone = "021 555 0101",

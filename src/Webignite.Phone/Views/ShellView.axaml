@@ -1,4 +1,4 @@
-<!-- The phone app's frame: a dark bar with Back (or the mailboxes button) and the screen's title, the screen, and Mail, Clients and Billing along the bottom once signed in. -->
+<!-- The phone app's frame: a dark bar with Back (or the mailboxes button) and the screen's title, the screen, and Mail, My day, Clients and Billing along the bottom once signed in. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
@@ -22,6 +22,8 @@
     <DataTemplate DataType="vm:ClientViewModel"><v:ClientView /></DataTemplate>
     <DataTemplate DataType="vm:BillingViewModel"><v:BillingView /></DataTemplate>
     <DataTemplate DataType="vm:DocumentViewModel"><v:DocumentView /></DataTemplate>
+    <DataTemplate DataType="vm:MyDayViewModel"><v:MyDayView /></DataTemplate>
+    <DataTemplate DataType="vm:TaskViewModel"><v:TaskView /></DataTemplate>
   </UserControl.DataTemplates>
   <Panel>
     <DockPanel>
@@ -45,14 +47,20 @@
                        Foreground="{DynamicResource BarText}" Background="Transparent" IsVisible="{Binding Current.IsBusy, FallbackValue=False}" />
         </Grid>
       </Border>
-      <!-- Mail, Clients and Billing, once the phone is signed in to the workspace. -->
+      <!-- Mail, My day, Clients and Billing, once the phone is signed in to the workspace. -->
       <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
               IsVisible="{Binding ShowsTabs}">
-        <UniformGrid Columns="3">
+        <UniformGrid Columns="4">
           <Button Classes="tab" Classes.on="{Binding OnMail}" Command="{Binding ShowMailCommand}">
             <StackPanel Spacing="2">
               <Path Classes="icon" Data="{StaticResource Icon.Mail}" HorizontalAlignment="Center" />
               <TextBlock Text="Mail" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="tab" Classes.on="{Binding OnMyDay}" Command="{Binding ShowMyDayCommand}">
+            <StackPanel Spacing="2">
+              <Path Classes="icon" Data="{StaticResource Icon.Todo}" HorizontalAlignment="Center" />
+              <TextBlock Text="My day" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="tab" Classes.on="{Binding OnClients}" Command="{Binding ShowClientsCommand}">
