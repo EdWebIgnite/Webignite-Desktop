@@ -39,7 +39,7 @@ public static class ServerSpaceRules
         ("Chat stickers", [SyncKinds.Sticker]),
         ("Chat messages", [SyncKinds.Chat, SyncKinds.Presence, SyncKinds.Person]),
         ("Quotes, invoices, clients and the books", [SyncKinds.Document, SyncKinds.Client, SyncKinds.Contact, SyncKinds.Entry, SyncKinds.Bill, SyncKinds.Retainer]),
-        ("Projects and tasks", [SyncKinds.Project, SyncKinds.Heading, SyncKinds.Task, SyncKinds.Comment, SyncKinds.Activity, SyncKinds.Message]),
+        ("Projects and tasks", [SyncKinds.Project, SyncKinds.Heading, SyncKinds.Task, SyncKinds.Comment, SyncKinds.Activity, SyncKinds.Message, SyncKinds.MyWork]),
     ];
 
     /// <summary>

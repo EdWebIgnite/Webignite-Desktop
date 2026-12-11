@@ -1,0 +1,44 @@
+<!-- One of my tasks, to read: its name, when it's due, who it waits on, its notes, and the client or quote or invoice it's about. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.TaskView"
+             x:DataType="vm:TaskViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </Border>
+      <Border Classes="card" IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <WrapPanel>
+            <TextBlock Classes.overdue="{Binding IsOverdue}" Text="{Binding Due}" Margin="0,0,12,0" />
+            <TextBlock Classes="high" Text="High priority" IsVisible="{Binding IsHigh}" />
+          </WrapPanel>
+          <TextBlock Classes="muted small" Text="{Binding Waiting}" TextWrapping="Wrap" IsVisible="{Binding HasWaiting}" />
+          <TextBlock Classes="muted small" Text="{Binding Customer, StringFormat='For {0}'}" TextWrapping="Wrap" IsVisible="{Binding HasCustomer}" />
+          <Button Classes="link" HorizontalAlignment="Left" Content="{Binding ClientName, StringFormat='Open {0}'}"
+                  Command="{Binding OpenClientCommand}" IsVisible="{Binding HasClient}" />
+          <Button Classes="link" HorizontalAlignment="Left" Content="{Binding DocumentName, StringFormat='Open {0}'}"
+                  Command="{Binding OpenDocumentCommand}" IsVisible="{Binding HasDocument}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding HasNotes}">
+        <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" />
+      </Border>
+      <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="To tick it off, change it or read all of its notes, use Ignis on the PC." />
+    </StackPanel>
+  </ScrollViewer>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.overdue">
+      <Setter Property="Foreground" Value="{DynamicResource Attention}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.high">
+      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

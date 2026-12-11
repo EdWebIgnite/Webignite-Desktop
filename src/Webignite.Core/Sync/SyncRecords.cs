@@ -46,6 +46,12 @@ public static class SyncKinds
     /// <summary>Settings that belong to the business rather than the PC (<see cref="SharedSettings"/>).</summary>
     public const string Setting = "setting";
 
+    /// <summary>
+    /// My tasks as one PC has them, for that person's phone only (<see cref="Projects.MyWorkCopy"/>). PCs never take
+    /// it in, so your own projects don't show on your partner's PC.
+    /// </summary>
+    public const string MyWork = "mywork";
+
     /// <summary>Every part of the app, as pages are told what to read again.</summary>
     public static readonly IReadOnlyList<string> AllAreas = ["projects", "documents", "clients", "contacts", "chat", "settings"];
 
@@ -56,7 +62,7 @@ public static class SyncKinds
     /// </summary>
     public static IReadOnlyList<string> Areas(string kind) => kind switch
     {
-        Project or Heading or Task or Comment or Activity or Message or Person or AttachPart => ["projects"],
+        Project or Heading or Task or Comment or Activity or Message or Person or AttachPart or MyWork => ["projects"],
         Document => ["documents", "clients"], // a client's page shows what they owe
         Entry or Bill or Retainer => ["documents"], // Money and Recurring read again with the quotes and invoices
         Client => ["clients"],
@@ -74,7 +80,7 @@ public static class SyncKinds
     }
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
-        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Entry, Bill, Retainer, Chat, ChatPart, Sticker, Setting, Presence, Person, AttachPart };
+        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Entry, Bill, Retainer, Chat, ChatPart, Sticker, Setting, Presence, Person, AttachPart, MyWork };
 }
 
 /// <summary>

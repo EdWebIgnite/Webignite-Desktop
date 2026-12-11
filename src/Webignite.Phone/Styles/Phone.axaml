@@ -79,6 +79,11 @@
     <Setter Property="Padding" Value="0,8" />
     <Setter Property="Foreground" Value="{DynamicResource Unread}" />
   </Style>
+  <!-- A tap can leave a button looking hovered on a phone: a link stays a link. -->
+  <Style Selector="Button.link:pointerover /template/ ContentPresenter, Button.link:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Unread}" />
+  </Style>
 
   <Style Selector="TextBox">
     <Setter Property="MinHeight" Value="44" />

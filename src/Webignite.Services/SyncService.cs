@@ -15,6 +15,9 @@ public sealed record SyncState
 
     /// <summary>The owner's ids for the two of you, once they've arrived (on the partner's PC).</summary>
     public TeamRecord? Team { get; init; }
+
+    /// <summary>On the phone: whose phone it is, by the shared id, so it shows only that person's tasks.</summary>
+    public string? Me { get; init; }
 }
 
 /// <summary>How a sync went: what came in, what went out, and anything that stopped it or was left out.</summary>
@@ -59,7 +62,9 @@ public sealed record SyncResult(int Changed = 0, int Sent = 0, string? Problem =
 /// contact (SyncService.Shared.cs), with the workspace on the sync server.
 /// Every record is locked on this PC with the workspace key before it goes, so the server only ever holds what it
 /// can't read. What comes in is merged field by field with this PC's copy (see <see cref="RecordMerge"/>), and only
-/// records that changed since they were last sent go out. Personal projects never leave the PC.
+/// records that changed since they were last sent go out. Personal projects never leave the PC as projects; once a
+/// phone was signed in from it, a short list of the person's open tasks goes for that phone only
+/// (<see cref="Webignite.Core.Projects.MyWorkCopy"/>).
 /// </summary>
 public sealed partial class SyncService(LocalStore store, AccountClient account, TimeProvider? clock = null) : IDisposable
 {
@@ -163,7 +168,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
 
         if (OnlyTakes is not null)
         {
-            Keep(state with { LastSynced = clock.GetUtcNow() });
+            var me = state.Team is { } team ? (owner ? team.Owner.Id : team.Member.Id) : null;
+            Keep(state with { LastSynced = clock.GetUtcNow(), Me = me });
             return new SyncResult(changed, Unreadable: unreadable) { Kinds = kinds };
         }
 
@@ -250,6 +256,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                     return TakeInPerson(record.Id, json, fingerprint, sent);
                 case SyncKinds.AttachPart:
                     return TakeInAttachmentPart(record.Id, json, fingerprint, sent);
+                case SyncKinds.MyWork:
+                    return TakeInMyWork(record.Id, json);
                 case SyncKinds.Setting:
                     return TakeInSetting(record.Id, json, fingerprint, owner, sent);
                 case SyncKinds.Document or SyncKinds.Client or SyncKinds.Contact or SyncKinds.Entry or SyncKinds.Bill or SyncKinds.Retainer:
@@ -382,6 +390,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         all.AddRange(OutgoingPresence());
         all.AddRange(OutgoingSettings());
         all.AddRange(OutgoingPerson());
+        all.AddRange(OutgoingMyWork());
         return [.. all.Where(r => SyncLimits.IdIsFine(r.Id))];
     }
 

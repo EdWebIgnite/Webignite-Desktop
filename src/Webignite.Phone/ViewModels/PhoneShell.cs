@@ -23,7 +23,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public PhoneServices Services { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(ShowsMailboxes), nameof(ShowsTabs), nameof(OnMail), nameof(OnClients), nameof(OnBilling))]
+    [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(ShowsMailboxes), nameof(ShowsTabs), nameof(OnMail), nameof(OnMyDay), nameof(OnClients), nameof(OnBilling))]
     public partial PhonePage? Current { get; private set; }
 
     public bool CanGoBack => stack.Count > 1;
@@ -32,20 +32,28 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public bool ShowsMailboxes => stack.Count == 1 && Current is MailListViewModel;
 
     /// <summary>
-    /// Mail, Clients and Billing along the bottom, on the first screen of each, once the phone is signed in to the
+    /// Mail, My day, Clients and Billing along the bottom, on the first screen of each, once the phone is signed in to the
     /// workspace; before that there's only mail, so no tabs.
     /// </summary>
     public bool ShowsTabs => stack.Count == 1 && Services.Account.IsSignedIn;
 
+    public bool OnMyDay => Current is MyDayViewModel;
     public bool OnClients => Current is ClientsViewModel;
     public bool OnBilling => Current is BillingViewModel;
-    public bool OnMail => !OnClients && !OnBilling;
+    public bool OnMail => !OnMyDay && !OnClients && !OnBilling;
 
     [RelayCommand]
     private void ShowMail()
     {
         if (!OnMail || stack.Count > 1)
             Home();
+    }
+
+    [RelayCommand]
+    private void ShowMyDay()
+    {
+        if (!OnMyDay)
+            ResetTo(new MyDayViewModel(this));
     }
 
     [RelayCommand]
@@ -86,7 +94,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(ShowsMailboxes));
     }
 
-    private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel;
+    private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel or TaskViewModel;
 
     /// <summary>Rings a number with the phone's own dialler, which asks before it calls.</summary>
     public void Call(string? number)
@@ -259,7 +267,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     private void GoBack() => Back();
 
     /// <summary>
-    /// Android's back button. On Clients or Billing it goes to mail first; false at the bottom of mail, when the phone
+    /// Android's back button. On My day, Clients or Billing it goes to mail first; false at the bottom of mail, when the phone
     /// should close the app.
     /// </summary>
     public bool Back()

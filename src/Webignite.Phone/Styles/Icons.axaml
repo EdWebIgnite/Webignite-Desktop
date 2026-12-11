@@ -25,6 +25,7 @@
   SOFTWARE.
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StreamGeometry x:Key="Icon.Todo">M 3 20.4 V 3.6 C 3 3.269 3.269 3 3.6 3 H 20.4 C 20.731 3 21 3.269 21 3.6 V 20.4 C 21 20.731 20.731 21 20.4 21 H 3.6 C 3.269 21 3 20.731 3 20.4 Z M 7 12.5 L 10 15.5 L 17 8.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.Clients">M 1 20 V 19 C 1 15.134 4.134 12 8 12 V 12 C 11.866 12 15 15.134 15 19 V 20 M 13 14 V 14 C 13 11.239 15.239 9 18 9 V 9 C 20.761 9 23 11.239 23 14 V 14.5 M 8 12 C 10.209 12 12 10.209 12 8 C 12 5.791 10.209 4 8 4 C 5.791 4 4 5.791 4 8 C 4 10.209 5.791 12 8 12 Z M 18 9 C 19.657 9 21 7.657 21 6 C 21 4.343 19.657 3 18 3 C 16.343 3 15 4.343 15 6 C 15 7.657 16.343 9 18 9 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.Invoices">M 2 17 V 7 C 2 5.895 2.895 5 4 5 H 10 H 14 H 20 C 21.105 5 22 5.895 22 7 V 17 C 22 18.105 21.105 19 20 19 H 14 H 10 H 4 C 2.895 19 2 18.105 2 17 Z M 12 15 C 10.343 15 9 13.657 9 12 C 9 10.343 10.343 9 12 9 C 13.657 9 15 10.343 15 12 C 15 13.657 13.657 15 12 15 Z M 18.5 12.01 L 18.51 11.999 M 5.5 12.01 L 5.51 11.999</StreamGeometry>
   <StreamGeometry x:Key="Icon.Phone">M 12 16.01 L 12.01 15.999 M 7 19.4 V 4.6 C 7 4.269 7.269 4 7.6 4 H 16.4 C 16.731 4 17 4.269 17 4.6 V 19.4 C 17 19.731 16.731 20 16.4 20 H 7.6 C 7.269 20 7 19.731 7 19.4 Z</StreamGeometry>
