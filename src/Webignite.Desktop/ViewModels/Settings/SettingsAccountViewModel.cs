@@ -47,12 +47,10 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
             return;
         }
         HidePhoneCode();
-        // Your tasks go with each full sync from now on, for the phone only, and go up now so the phone has them at once.
-        if (!services.Sync.SendsMyWork)
-        {
-            services.Sync.SendMyWorkToPhone();
-            services.SyncNowAsync(full: true).Forget("Sending your tasks for the phone");
-        }
+        // Your tasks and calendar go with each full sync from now on, for the phone only, and go up now so the phone
+        // has them at once.
+        services.Sync.SendMyWorkToPhone();
+        services.SyncNowAsync(full: true).Forget("Sending your tasks and calendar for the phone");
         using (var stream = new MemoryStream(Webignite.Tools.QrCodes.Png(code.Payload, 6)))
             PhoneQr = new Bitmap(stream);
         PhoneCode = code.Code;

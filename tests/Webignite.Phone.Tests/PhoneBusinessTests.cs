@@ -213,6 +213,12 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         });
         pcStore.SaveProjectTask(new ProjectTask { Id = "today", ProjectId = "site", Title = "Check the menu", Due = Today, Created = stamp, Changed = stamp });
         pcStore.SaveTask(new Webignite.Core.Tasks.TaskItem { Id = "chase", Title = "Chase INV-0107", DocumentId = invoice.Id });
+        pcStore.SaveEvent(new Webignite.Core.Calendar.CalendarEvent
+        {
+            Id = "standup", Title = "Kendal stand-up", Date = Today, Start = new TimeOnly(23, 58), End = new TimeOnly(23, 59),
+            JoinLink = "https://meet.example.com/kendal", Attendees = ["Thandi Mokoena"], Notes = "Bring the sitemap.",
+        });
+        pcStore.SaveEvent(new Webignite.Core.Calendar.CalendarEvent { Id = "site", Title = "Site visit", Date = Today.AddDays(1), Location = "14 Bree Street, Cape Town" });
 
         shell.Start();
         var code = (await pc.PairPhoneAsync(Cancel)).Value!;
@@ -267,13 +273,67 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.True(shell.Back());
         Assert.Same(myDay, shell.Current);
 
+        // Today's calendar sits on top of My day; Calendar has the days ahead.
+        Assert.Equal("Kendal stand-up", Assert.Single(myDay.Today).Title);
+        Assert.StartsWith("1 thing in your calendar today", myDay.TodayLine, StringComparison.Ordinal);
+        shell.ShowCalendarCommand.Execute(null);
+        var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        await calendar.ShownAsync();
+        Assert.True(shell.OnCalendar);
+        Assert.Equal(["Today", "Tomorrow"], calendar.Days.Select(d => d.Title));
+        Assert.Equal("Online", calendar.Days[0].Entries[0].Where);
+        Assert.Equal("All day", calendar.Days[1].Entries[0].Times);
+        calendar.OpenCommand.Execute(calendar.Days[0].Entries[0]);
+        var standUp = Assert.IsType<EventViewModel>(shell.Current);
+        Assert.True(standUp.CanJoin);
+        Assert.Equal("Thandi Mokoena", standUp.People);
+        standUp.JoinCommand.Execute(null);
+        Assert.Equal("https://meet.example.com/kendal", phone.Links[^1].OriginalString);
+        Assert.True(shell.Back());
+        calendar.OpenCommand.Execute(calendar.Days[1].Entries[0]);
+        var visit = Assert.IsType<EventViewModel>(shell.Current);
+        Assert.False(visit.CanJoin);
+        visit.OpenMapCommand.Execute(null);
+        Assert.StartsWith("geo:0,0?q=14%20Bree%20Street", phone.Links[^1].OriginalString, StringComparison.Ordinal);
+        Assert.True(shell.Back());
+        Assert.True(shell.Back());
+        Assert.True(shell.OnMail);
+
         // Signed out, the tasks go from the phone with the rest.
         var settings = new SettingsViewModel(shell);
         shell.Go(settings);
         settings.SignOutCommand.Execute(null);
         await settings.ConfirmSignOutCommand.ExecuteAsync(null);
         Assert.Null(shell.Services.MyWork());
+        Assert.Null(shell.Services.MyCalendar());
+        Assert.Null(shell.Services.Account.PersonalKey);
         Assert.DoesNotContain(myDay, new[] { shell.Current });
+    }
+
+    [Fact]
+    public async Task A_phone_signed_in_without_the_personal_key_says_how_to_open_the_calendar()
+    {
+        Assert.True((await pc.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, Cancel)).Worked);
+        pcStore.SaveEvent(new Webignite.Core.Calendar.CalendarEvent { Id = "e1", Title = "Dentist", Date = Today });
+        shell.Start();
+        var code = (await pc.PairPhoneAsync(Cancel)).Value!;
+        var (handover, _) = PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        // As a phone signed in before Ignis sent calendars: no personal key came with the code.
+        Assert.True((await shell.Services.Account.SignInFromPcAsync(handover! with { ServerAddress = "http://localhost", PersonalKey = null }, phone.DeviceName, Cancel)).Worked);
+        shell.SignInChanged();
+        pcSync.SendMyWorkToPhone();
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+
+        Assert.True((await shell.Services.SyncBusinessAsync(Cancel)).Worked);
+        Assert.True(shell.Services.CalendarLocked);
+        shell.ShowCalendarCommand.Execute(null);
+        var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        await calendar.ShownAsync();
+        Assert.True(calendar.IsLocked);
+        Assert.True(calendar.IsEmpty);
+        Assert.Contains("sign in from the PC again", calendar.EmptyText, StringComparison.Ordinal);
+        calendar.OpenSettingsCommand.Execute(null);
+        Assert.IsType<SettingsViewModel>(shell.Current);
     }
 
     private static void StartsWith(string start, string? text) =>

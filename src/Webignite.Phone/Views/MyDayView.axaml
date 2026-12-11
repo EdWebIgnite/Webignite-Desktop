@@ -1,7 +1,8 @@
-<!-- My tasks from the PC: the line that says what's due, then Overdue, Today, This week, Later and No due date, each task with where it's from and when it's due. -->
+<!-- My day from the PC: today's calendar, then my tasks: the line that says what's due, then Overdue, Today, This week, Later and No due date, each task with where it's from and when it's due. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:v="using:Webignite.Phone.Views"
              x:Class="Webignite.Phone.Views.MyDayView"
              x:DataType="vm:MyDayViewModel">
   <DockPanel>
@@ -12,13 +13,31 @@
       </Grid>
     </Border>
     <Panel>
-      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
+      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding ShowsEmpty}">
         <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
         <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" />
       </StackPanel>
       <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
         <ScrollViewer>
           <StackPanel Margin="0,0,0,16">
+            <StackPanel IsVisible="{Binding HasToday}">
+              <Grid ColumnDefinitions="*" Margin="16,14,16,2">
+                <TextBlock Classes="group" Text="In your calendar today" />
+              </Grid>
+              <TextBlock Classes="muted small" Text="{Binding TodayLine}" Margin="16,0,16,6" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Today}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CalendarRow">
+                    <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MyDayViewModel)DataContext).OpenEntryCommand}"
+                            CommandParameter="{Binding}">
+                      <v:CalendarLine />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="group" Text="Tasks" Margin="16,18,16,0" IsVisible="{Binding !IsEmpty}" />
+              <TextBlock Classes="muted small" Text="Nothing on your plate right now." Margin="16,6,16,0" IsVisible="{Binding ShowsClear}" />
+            </StackPanel>
             <TextBlock Classes="muted small" Text="{Binding Headline}" Margin="16,12,16,2" TextWrapping="Wrap" IsVisible="{Binding !IsEmpty}" />
             <ItemsControl ItemsSource="{Binding Groups}">
               <ItemsControl.ItemTemplate>

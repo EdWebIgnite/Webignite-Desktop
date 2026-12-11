@@ -9,7 +9,8 @@ namespace Webignite.Core.Phone;
 /// <param name="Email">Whose account it is, to show.</param>
 /// <param name="Token">The one-time code the server gave the PC for this phone.</param>
 /// <param name="TransferKey">What unlocks the workspace key the server keeps with that code.</param>
-public sealed record PhoneSignInHandover(string ServerAddress, string Email, string Token, byte[] TransferKey);
+/// <param name="PersonalKey">The PC's personal key (<see cref="PersonalLock"/>), for the person's calendar; null from an older Ignis.</param>
+public sealed record PhoneSignInHandover(string ServerAddress, string Email, string Token, byte[] TransferKey, byte[]? PersonalKey = null);
 
 /// <summary>A sign-in put in a QR code for the phone, and the code that unlocks it.</summary>
 public sealed record PhoneSignInCode(string Payload, string Code, DateTimeOffset Expires);
@@ -17,7 +18,7 @@ public sealed record PhoneSignInCode(string Payload, string Code, DateTimeOffset
 /// <summary>
 /// Signs the phone in to the sync server from the PC, with no password typed on the phone. The PC asks the server for
 /// a one-time code (<see cref="Lasts"/>, used once), leaving with it the workspace key locked with a new key of its
-/// own; the QR holds the code and that key, locked with 8 letters shown beside it (<see cref="QrLock"/>). So the
+/// own; the QR holds the code and that key, with the PC's personal key for the calendar, locked with 8 letters shown beside it (<see cref="QrLock"/>). So the
 /// workspace key never travels unlocked, the server never has it unlocked, and a photo of the QR opens nothing once
 /// the phone has used it or the time is up.
 /// </summary>
@@ -35,12 +36,14 @@ public static class PhoneSignIn
         [property: JsonPropertyName("email")] string Email,
         [property: JsonPropertyName("token")] string Token,
         [property: JsonPropertyName("key")] string Key,
-        [property: JsonPropertyName("expires")] DateTimeOffset Expires);
+        [property: JsonPropertyName("expires")] DateTimeOffset Expires,
+        [property: JsonPropertyName("personal")] string? Personal = null);
 
     public static PhoneSignInCode Make(PhoneSignInHandover handover, DateTimeOffset expires)
     {
         ArgumentNullException.ThrowIfNull(handover);
-        var inside = new Sealed(handover.ServerAddress, handover.Email, handover.Token, Convert.ToBase64String(handover.TransferKey), expires);
+        var inside = new Sealed(handover.ServerAddress, handover.Email, handover.Token, Convert.ToBase64String(handover.TransferKey), expires,
+            handover.PersonalKey is { } personal ? Convert.ToBase64String(personal) : null);
         var (payload, code) = QrLock.Lock(Prefix, JsonSerializer.SerializeToUtf8Bytes(inside, Json));
         return new PhoneSignInCode(payload, code, expires);
     }
@@ -56,19 +59,21 @@ public static class PhoneSignIn
             return (null, problem);
         Sealed? inside;
         byte[] key;
+        byte[]? personal;
         try
         {
             inside = JsonSerializer.Deserialize<Sealed>(plain!, Json);
             key = Convert.FromBase64String(inside?.Key ?? "");
+            personal = inside?.Personal is { } p ? Convert.FromBase64String(p) : null;
         }
         catch (Exception e) when (e is JsonException or FormatException)
         {
             return (null, MailboxTransfer.Unreadable);
         }
-        if (inside is null || key.Length != 32 || inside.Token.Length == 0)
+        if (inside is null || key.Length != 32 || inside.Token.Length == 0 || personal is { Length: not PersonalLock.KeyBytes })
             return (null, MailboxTransfer.Unreadable);
         if (now > inside.Expires)
             return (null, "This QR code has run out. On the PC, pick Put Ignis on a phone again for a new one.");
-        return (new PhoneSignInHandover(inside.Server, inside.Email, inside.Token, key), null);
+        return (new PhoneSignInHandover(inside.Server, inside.Email, inside.Token, key, personal), null);
     }
 }
