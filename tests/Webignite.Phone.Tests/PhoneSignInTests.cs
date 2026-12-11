@@ -78,7 +78,7 @@ public sealed class PhoneSignInTests : IAsyncDisposable
         Assert.True(shell.Services.Account.IsSignedIn);
         Assert.Equal(pc.WorkspaceKey, shell.Services.Account.WorkspaceKey);
         Assert.Same(settings, shell.Current);
-        Assert.Equal("Signed in as eddie@webignite.co.za.", shell.Note?.Text);
+        Assert.Equal("Signed in as eddie@webignite.co.za. Your clients, quotes and invoices are on their way.", shell.Note?.Text);
         Assert.True(settings.IsSignedIn);
         Assert.Equal("Signed in as eddie@webignite.co.za.", settings.SignedInAs);
 

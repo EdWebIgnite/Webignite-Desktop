@@ -28,6 +28,18 @@ public sealed class ClientTests : IDisposable
         Assert.False(ClientDirectory.Matches(Karoo with { Name = "" }, ""));
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("karoo", true)]
+    [InlineData("thandi 0101", true)]
+    [InlineData("KAROOCOFFEE", true)]
+    [InlineData("karoo bakery", false)]
+    public void Searching_clients_finds_every_word_in_the_name_person_address_number_or_website(string words, bool found) =>
+        Assert.Equal(found, ClientDirectory.MatchesWords(Karoo with
+        {
+            ContactPerson = "Thandi Mokoena", Email = "thandi@karoocoffee.co.za", Phone = "021 555 0101", Website = "karoocoffee.co.za",
+        }, words));
+
     [Fact]
     public void Summary_gathers_documents_tasks_and_upcoming_events()
     {

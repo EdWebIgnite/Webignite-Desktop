@@ -58,7 +58,9 @@ public sealed partial class ScanSignInViewModel(PhoneShell shell) : PhonePage(sh
                 return;
             }
             Shell.Back();
-            Shell.Tell("Signed in as " + reply.Value!.Email + ".");
+            Shell.SignInChanged();
+            Shell.Tell("Signed in as " + reply.Value!.Email + ". Your clients, quotes and invoices are on their way.");
+            Services.SyncBusinessAsync().Forget("Bringing clients, quotes and invoices over");
         }
         finally
         {

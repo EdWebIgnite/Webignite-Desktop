@@ -220,6 +220,48 @@ Save("search");
 list.Search = "";
 Settle();
 
+// Signed in to the workspace: clients, quotes and invoices from the PC, with the tabs along the bottom. The sign-in is a
+// stand-in (no server here), and what came over is put on the phone as a sync would.
+phone.Secrets.Write("webignite-sync-refresh", "stand-in");
+services.Store.SetSetting("sync", new Webignite.Services.SyncState { LastSynced = DateTimeOffset.UtcNow });
+SeedBusiness();
+shell.SignInChanged();
+shell.Home();
+Settle();
+Check("Signed in, Mail, Clients and Billing show along the bottom", shell.ShowsTabs && shell.OnMail);
+Save("inbox-signed-in");
+shell.ShowClientsCommand.Execute(null);
+Settle();
+var clientsPage = (ClientsViewModel)shell.Current!;
+Check("Clients lists every client A to Z with what's owed", clientsPage.Clients.Count == 5 && clientsPage.Clients.Count(c => c.IsOwing) == 2);
+Save("clients");
+clientsPage.OpenCommand.Execute(clientsPage.Clients.First(c => c.Name == "Kendal Coffee Roasters"));
+Settle();
+var clientPage = (ClientViewModel)shell.Current!;
+Check("A client's page has Call and Mail, their people, and their quotes and invoices",
+    clientPage.HasPhone && clientPage.HasEmail && clientPage.People.Count == 2 && clientPage.Documents.Count == 3);
+Save("client");
+clientPage.OpenDocumentCommand.Execute(clientPage.Documents.First(d => d.Number == "INV-0112"));
+Settle();
+var invoicePage = (DocumentViewModel)shell.Current!;
+Check("An invoice shows where it stands, its lines and its total", invoicePage.IsOverdue && invoicePage.Lines.Count == 3);
+Save("invoice");
+shell.ShowBillingCommand.Execute(null);
+Settle();
+var billingPage = (BillingViewModel)shell.Current!;
+Check("Billing opens on invoices, newest first, with what's owed and overdue", billingPage.ShowsInvoices && billingPage.Documents.Count == 5
+    && billingPage.Headline.Contains("overdue", StringComparison.Ordinal));
+Save("billing");
+billingPage.ShowQuotesCommand.Execute(null);
+Settle();
+Check("Quotes are a tap away", billingPage.Documents.Count == 2);
+Save("billing-quotes");
+billingPage.ShowInvoicesCommand.Execute(null);
+settings.LooksDark = true;
+Save("billing-dark");
+settings.LooksAsThePhone = true;
+Settle();
+
 phone.CanLock = true;
 shell.LockNow();
 Settle();
@@ -259,6 +301,70 @@ void Save(string name)
     using var file = File.Create(Path.Combine(output, "phone-" + name + ".png"));
     frame?.Save(file, new PngBitmapEncoderOptions());
     Console.WriteLine("Saved phone-" + name);
+}
+
+// Five clients, their people, and the quotes and invoices the PC would send over.
+void SeedBusiness()
+{
+    var store = shell.Services.Store;
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    store.SaveClient(new Webignite.Core.Clients.Client
+    {
+        Id = "kendal", Name = "Kendal Coffee Roasters", ContactPerson = "Thandi Mokoena", Phone = "021 555 0101",
+        Email = "accounts@kendalcoffee.co.za", Website = "kendalcoffee.co.za", Address = "14 Bree Street, Cape Town, 8001",
+        Notes = "Prefers WhatsApp for quick questions. Invoices to accounts@.",
+    });
+    store.SaveClient(new Webignite.Core.Clients.Client { Id = "fairfield", Name = "Fairfield Physio", ContactPerson = "Lucy Fairfield", Email = "lucy@fairfieldphysio.co.za" });
+    store.SaveClient(new Webignite.Core.Clients.Client { Id = "greenway", Name = "Greenway Landscaping", ContactPerson = "Leah Green", Email = "leah@greenway.co.za" });
+    store.SaveClient(new Webignite.Core.Clients.Client { Id = "bramley", Name = "Bramley Builders", ContactPerson = "Pieter van Wyk", Phone = "011 555 0180" });
+    store.SaveClient(new Webignite.Core.Clients.Client { Id = "karoo", Name = "Karoo Guest Farm", Email = "stay@karoofarm.co.za" });
+    store.SaveContact(new Webignite.Core.Clients.Person
+    {
+        Id = "thandi", Name = "Thandi Mokoena", Role = "Owner", ClientId = "kendal", Changed = DateTimeOffset.UtcNow,
+        Phones = [new("Mobile", "082 555 0199")], Emails = [new("Work", "thandi@kendalcoffee.co.za")],
+    });
+    store.SaveContact(new Webignite.Core.Clients.Person
+    {
+        Id = "sipho", Name = "Sipho Dlamini", Role = "Accounts", ClientId = "kendal", Changed = DateTimeOffset.UtcNow,
+        Emails = [new("Accounts", "accounts@kendalcoffee.co.za")],
+    });
+    void Doc(Webignite.Core.Documents.DocumentKind kind, string number, string customer, int daysAgo, int dueIn, decimal? owing, bool paid,
+        params (string What, decimal Qty, decimal Price)[] lines)
+    {
+        var total = lines.Sum(l => l.Qty * l.Price);
+        store.Save(new Webignite.Core.Documents.StoredDocument
+        {
+            Id = Webignite.Core.Documents.StoredDocument.NewId(),
+            Status = Webignite.Core.Documents.DocumentStatus.InXero,
+            Xero = new Webignite.Core.Documents.XeroLink
+            {
+                Id = Guid.NewGuid().ToString(), Number = number, AmountDue = owing, Checked = DateTimeOffset.UtcNow,
+                Status = kind == Webignite.Core.Documents.DocumentKind.Quote ? Webignite.Core.Documents.XeroStatuses.Sent : Webignite.Core.Documents.XeroStatuses.Authorised,
+                PaidOn = paid ? today.AddDays(-daysAgo + 5) : null,
+            },
+            Settled = paid ? new Webignite.Core.Documents.SettledState { On = DateTimeOffset.UtcNow, As = Webignite.Core.Documents.Settlement.Paid } : null,
+            Document = new Webignite.Core.Documents.Document
+            {
+                Kind = kind,
+                Origin = Webignite.Core.Documents.DocumentOrigin.New,
+                Customer = new Webignite.Core.Documents.Customer { Name = customer },
+                Date = today.AddDays(-daysAgo),
+                DueOrExpiryDate = today.AddDays(-daysAgo + dueIn),
+                Lines = [.. lines.Select(l => new Webignite.Core.Documents.Line { Description = l.What, Quantity = l.Qty, UnitPrice = l.Price })],
+                Subtotal = total,
+                Total = total,
+            },
+        });
+    }
+    var invoice = Webignite.Core.Documents.DocumentKind.Invoice;
+    var quote = Webignite.Core.Documents.DocumentKind.Quote;
+    Doc(invoice, "INV-0112", "Kendal Coffee Roasters", 24, 14, 2725m, false, ("Website care, November", 1, 950m), ("Product photos added to the shop", 3, 350m), ("Hosting, December", 1, 725m));
+    Doc(invoice, "INV-0107", "Kendal Coffee Roasters", 45, 14, 0m, true, ("Website care, October", 1, 950m));
+    Doc(quote, "QU-0031", "Kendal Coffee Roasters", 3, 30, null, false, ("Online shop, phase 2", 1, 18500m));
+    Doc(invoice, "INV-0113", "Fairfield Physio", 6, 14, 3400m, false, ("Bookings page", 1, 3400m));
+    Doc(invoice, "INV-0110", "Greenway Landscaping", 30, 14, 0m, true, ("Contact form fix", 2, 450m));
+    Doc(invoice, "INV-0111", "Bramley Builders", 28, 30, 0m, true, ("Project gallery", 1, 4200m));
+    Doc(quote, "QU-0030", "Karoo Guest Farm", 12, 30, null, false, ("New website, five pages", 1, 14500m), ("Booking calendar", 1, 2500m));
 }
 
 static MailAccount Mailbox(string address, string name) => new()
