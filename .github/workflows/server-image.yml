@@ -65,7 +65,7 @@ jobs:
             echo "The server's files haven't changed since the last image; nothing to push."
           fi
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         if: steps.known.outputs.skip != 'true'
         with:
           context: .
