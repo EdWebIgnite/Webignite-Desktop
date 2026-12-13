@@ -19,7 +19,10 @@ public static class ProjectTimeline
     /// </summary>
     public static (DateOnly From, int Days) Range(IEnumerable<ProjectTask> tasks, DateOnly today, DayOfWeek firstDay = DayOfWeek.Monday)
     {
-        var dates = tasks.Where(t => t.Deleted is null).SelectMany(t => new[] { t.Start, t.Due }).OfType<DateOnly>().Append(today).ToList();
+        // Only what is drawn counts: a task with a due date, from its start when that comes first. A start on a task
+        // with no due date, or dates on subtasks, draw no bar, and would only stretch the days into empty months.
+        var dates = tasks.Where(t => t.Deleted is null && t.ParentId is null && t.Due is not null)
+            .SelectMany(t => new[] { t.Start is { } start && start <= t.Due ? start : t.Due, t.Due }).OfType<DateOnly>().Append(today).ToList();
         var from = Dates.WeekStart(dates.Min().AddDays(-7), firstDay);
         var to = dates.Max().AddDays(14);
         return (from, Math.Max(42, to.DayNumber - from.DayNumber + 1));

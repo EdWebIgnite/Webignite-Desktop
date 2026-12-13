@@ -221,7 +221,8 @@ public partial class DocumentEditorViewModel
         {
             services.Documents.KeepCredit(recorded.Document.Customer.Name, over, day!.Value, recorded.Document.CompanyId,
                 $"Paid more than {recorded.Own!.Number} owed", DateTimeOffset.Now);
-            ShowXero($"{Shown(amount!.Value)} recorded, and {Shown(over)} more held as credit for {recorded.Document.Customer.Name}. {recorded.Own!.Number} is paid.", problem: false);
+            ShowXero($"{Shown(amount!.Value)} recorded, and {Shown(over)} more held as credit for {recorded.Document.Customer.Name}. "
+                + (recorded.Settled?.As == Settlement.Paid ? $"{recorded.Own!.Number} is paid." : $"{Shown(OwnInvoicing.Due(recorded))} is still owed."), problem: false);
             AfterOwnChange();
             return;
         }

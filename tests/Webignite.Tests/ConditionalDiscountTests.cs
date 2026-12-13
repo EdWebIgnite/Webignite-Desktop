@@ -66,6 +66,36 @@ public sealed class ConditionalDiscountTests
     }
 
     [Fact]
+    public void Paid_in_full_in_time_but_recorded_after_it_lapsed_brings_the_discount_back()
+    {
+        var lapsed = ConditionalDiscount.Check(Issued(), Due.AddDays(10));
+        Assert.Null(OwnInvoicing.Check(lapsed, 9000m, Due.AddDays(1), Due.AddDays(10)));
+        var paid = OwnInvoicing.Record(lapsed, 9000m, Due.AddDays(1), null, On(Due.AddDays(10)))!;
+        Assert.Null(paid.Own!.DiscountLapsed);
+        Assert.Equal(Settlement.Paid, paid.Settled!.As);
+        // More than that, dated in time, is more than it owes with the discount: the rest is the client's credit.
+        Assert.Contains("as the discount holds", OwnInvoicing.Check(lapsed, 10000m, Due.AddDays(1), Due.AddDays(10)), StringComparison.Ordinal);
+        Assert.Equal((9000m, 1000m), ClientCredit.Split(lapsed, 10000m, Due.AddDays(1)));
+    }
+
+    [Fact]
+    public void A_part_dated_in_time_recorded_after_a_late_payment_is_taken_as_the_discount_stays_lapsed()
+    {
+        // R5 000 paid a week late is recorded first; then the R4 500 the client had paid before the due date turns up.
+        var late = OwnInvoicing.Record(ConditionalDiscount.Check(Issued(), Due.AddDays(10)), 5000m, Due.AddDays(7), null, On(Due.AddDays(10)))!;
+        Assert.Equal(5000m, OwnInvoicing.Due(late));
+
+        Assert.Null(OwnInvoicing.Check(late, 4500m, Due.AddDays(-1), Due.AddDays(10)));
+        var both = OwnInvoicing.Record(late, 4500m, Due.AddDays(-1), null, On(Due.AddDays(10)))!;
+
+        // R9 500 of the full R10 000, as recording them in date order gives: the part paid in time keeps none of the discount.
+        Assert.NotNull(both.Own!.DiscountLapsed);
+        Assert.Equal(500m, OwnInvoicing.Due(both));
+        Assert.Equal((5000m, 0m), ClientCredit.Split(late, 5000m, Due.AddDays(-1)));
+        Assert.Equal(Settlement.Paid, OwnInvoicing.Record(late, 5000m, Due.AddDays(-1), null, On(Due.AddDays(10)))!.Settled!.As);
+    }
+
+    [Fact]
     public void Without_a_discount_nothing_changes()
     {
         var plain = Issued(null);

@@ -80,6 +80,13 @@ Built in parts, all merged (#444 to #460):
   - Plan: the connector gets a web mode (Streamable HTTP) with an OAuth sign-in where the first connect asks for a code shown in Ignis; a Settings section "Claude on the web, phone and Duet" with an on/off switch, the address to paste, the code, what's connected and Sign out; it runs in the background like the ChatGPT tunnel. Not confirmed: whether Duet itself uses a custom connector; it will certainly work in Claude on the phone and claude.ai.
   - Eddie said "we will get to that". Confirm with him before building.
 
+## Clean-up Eddie asked for (13 Dec 2026, not started)
+
+Two passes over the app, each agreed with Eddie before anything is taken out (a list first, with a recommendation per item):
+
+1. **PA leftovers.** Ignis was rebuilt from Clerkwell, the PA version. Cull what is left that clearly belongs to a personal assistant and not to Webignite as a business. Trips, Family, ClickUp, voice notes, demo data and the first-run card are already behind the PA tools switch (`AppSettings.PaTools`, `Module.ForPa`); look for what still shows with the switch off (Overview's assistant cards, the daily summary and weekly agenda buttons, wording, settings, assistant tools), and decide with Eddie whether the switched-off tools themselves go from this codebase.
+2. **What turned out not to be useful.** Go through the pages, tools and settings and list what the business doesn't use, for Eddie to say keep or remove. Removing means the page, its settings, its tables or stored data (with a plan for data already on the two PCs), its assistant tools, tests and its lines in `docs/architecture.md`.
+
 ## Questions waiting for Eddie
 
 - He pasted `node install.mjs C:\path\to\project` and asked to "have a look at this", without saying what it installs. Ask for the link or the file and read it before he runs anything.
@@ -100,10 +107,9 @@ Eddie wants Ignis to be the business's own accounting, simple for him and comple
 
 ## Bugs left (small, known)
 
-- Billing: a payment dated by the discount deadline after a late payment already lapsed the discount can be turned away (`OwnInvoicing.OwedOn`). Record payments in date order meanwhile.
+- Billing: a client who paid an invoice in full by the discount deadline and then paid more after it, recorded the later payment first: the earlier one is then split so the invoice still shows the discount as owed, with the rest held as credit. Make a credit note for the discount to close it. (Payments recorded in date order are right.)
 - Books: personal spends on a company card go to Other expenses and the director paying back is Other income; card spends are booked against the bank and the bank's repayment of the card can count twice. Both need Eddie's decision (above).
 - Mail: threads are joined by subject across senders; a client whose website is on a social site claims that whole domain's mail.
-- Planner: dependencies can loop through undo or a merge from the partner (not seen yet); 29 Feb in day-and-month repeats; a timeline with only undated tasks; a project made from a template can give two options the same id.
 - Not yet seen working on Windows: the taskbar pin getting the new icon after an update (`TaskbarPin`); Claude and ChatGPT with attachments (a picture to look at, a PDF on a draft); shortcuts renamed Ignis after the first update as Ignis.
 
 ## Parked
