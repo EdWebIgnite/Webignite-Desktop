@@ -212,6 +212,98 @@ public sealed class AssistantMailTests : IDisposable
         Assert.Equal("karoocoffee.co.za", Webignite.Core.Web.Domains.Of("www.karoocoffee.co.za"));
     }
 
+    [Fact]
+    public void Days_are_whole_days_on_this_PCs_clock_and_bad_ones_are_explained()
+    {
+        var sast = TimeZoneInfo.CreateCustomTimeZone("SAST", TimeSpan.FromHours(2), "SAST", "SAST");
+        var march = AssistantMail.Days("2026-03-01", "2026-03-31", sast, out var problem);
+        Assert.Null(problem);
+        Assert.Equal(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.FromHours(2)), march!.From);
+        Assert.Equal(new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.FromHours(2)), march.Before);
+        Assert.True(march.Contains(new DateTimeOffset(2026, 3, 31, 23, 59, 0, TimeSpan.FromHours(2))));
+        Assert.False(march.Contains(new DateTimeOffset(2026, 2, 28, 23, 59, 0, TimeSpan.FromHours(2))));
+
+        Assert.False(AssistantMail.Days(null, null, sast, out _)!.IsAny);
+        Assert.Null(AssistantMail.Days("last week", null, sast, out problem));
+        Assert.Contains("isn't a date", problem);
+        Assert.Null(AssistantMail.Days("2026-04-01", "2026-03-01", sast, out problem));
+        Assert.Contains("Swap them", problem);
+    }
+
+    [Fact]
+    public void Older_mail_is_fetched_only_when_the_copy_here_stops_short_of_the_days()
+    {
+        var march = new MailDays(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero));
+        var april = new DateTimeOffset(2026, 4, 10, 0, 0, 0, TimeSpan.Zero);
+        var february = new DateTimeOffset(2026, 2, 10, 0, 0, 0, TimeSpan.Zero);
+        Assert.True(AssistantMail.NeedsOlder(march, kept: 300, onServer: 4000, oldestKept: april));
+        Assert.False(AssistantMail.NeedsOlder(march, kept: 300, onServer: 4000, oldestKept: february));
+        Assert.False(AssistantMail.NeedsOlder(march, kept: 300, onServer: 300, oldestKept: april));
+        Assert.True(AssistantMail.NeedsOlder(march with { From = null }, kept: 300, onServer: 4000, oldestKept: april));
+        Assert.False(AssistantMail.NeedsOlder(march with { From = null }, kept: 300, onServer: 4000, oldestKept: february));
+    }
+
+    [Fact]
+    public async Task A_period_is_searched_page_by_page_with_no_ceiling()
+    {
+        var utc = new AssistantTools(store, new MailService(store, new MemorySecretStore()), new UtcClock());
+        SeedYear(onServer: 80);
+        var cancel = TestContext.Current.CancellationToken;
+
+        var seen = new List<DateTimeOffset>();
+        int? offset = 0;
+        var pages = 0;
+        while (offset is { } at)
+        {
+            var page = await utc.SearchAsync(null, "eddie", null, false, 10, fromDate: "2026-02-01", toDate: "2026-02-28", offset: at, cancel: cancel);
+            seen.AddRange(page.Mail.Select(m => m.Date));
+            offset = page.NextOffset;
+            pages++;
+        }
+        Assert.Equal(3, pages);
+        Assert.Equal(28, seen.Count);
+        Assert.All(seen, d => Assert.Equal(2, d.UtcDateTime.Month));
+        Assert.Equal(seen.OrderByDescending(d => d), seen);
+
+        var invoices = await utc.SearchAsync("invoice", null, null, false, 50, fromDate: "2026-02-01", toDate: "2026-02-28", cancel: cancel);
+        Assert.Equal(14, invoices.Mail.Count);
+        Assert.Null(invoices.NextOffset);
+
+        var bad = await utc.SearchAsync(null, null, null, false, 10, fromDate: "Feb", cancel: cancel);
+        Assert.Empty(bad.Mail);
+        Assert.Contains("isn't a date", bad.Note);
+    }
+
+    [Fact]
+    public async Task Days_before_the_copy_here_say_how_far_back_it_goes()
+    {
+        var utc = new AssistantTools(store, new MailService(store, new MemorySecretStore()), new UtcClock());
+        SeedYear(onServer: 900);
+        var result = await utc.SearchAsync(null, "eddie", "Inbox", false, 10, fromDate: "2025-11-01", toDate: "2025-12-31",
+            cancel: TestContext.Current.CancellationToken);
+        Assert.Empty(result.Mail);
+        Assert.Contains("Couldn't fetch older mail", result.Note);
+        Assert.Contains("only goes back to 2026-01-01", result.Note);
+    }
+
+    // Eighty days of mail from 1 January 2026, one a day at 10:00 UTC, every other one an invoice.
+    private void SeedYear(int onServer)
+    {
+        store.SaveMailAccount(Work);
+        store.SaveMailFolder(new MailFolder { AccountId = "work", Path = "INBOX", Name = "Inbox", Role = FolderRole.Inbox, Total = onServer });
+        var first = new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero);
+        store.SaveMailSummaries([.. Enumerable.Range(0, 80).Select(i => new MailSummary
+        {
+            AccountId = "work", Folder = "INBOX", Uid = (uint)(100 + i), Date = first.AddDays(i), Seen = true,
+            Subject = i % 2 == 0 ? $"Invoice {i}" : $"Hello {i}", From = new("Client", "client@example.co.za"),
+        })]);
+    }
+
+    private sealed class UtcClock : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    }
+
     private void Seed()
     {
         store.SaveMailAccount(Work);

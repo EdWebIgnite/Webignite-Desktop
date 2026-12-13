@@ -96,7 +96,7 @@ public sealed partial class LocalStore
                 command.Parameters.AddWithValue("$account", summary.AccountId);
                 command.Parameters.AddWithValue("$folder", summary.Folder);
                 command.Parameters.AddWithValue("$uid", (long)summary.Uid);
-                command.Parameters.AddWithValue("$date", summary.Date.UtcDateTime.ToString("O"));
+                command.Parameters.AddWithValue("$date", StoredDate(summary.Date));
                 command.Parameters.AddWithValue("$payload", Seal(MessageContext(summary.AccountId, summary.Folder, summary.Uid), summary));
                 command.ExecuteNonQuery();
             }
@@ -105,11 +105,11 @@ public sealed partial class LocalStore
     }
 
     /// <summary>Newest first.</summary>
-    public IReadOnlyList<MailSummary> ListMailSummaries(string accountId, string folder, int limit = 500)
+    public IReadOnlyList<MailSummary> ListMailSummaries(string accountId, string folder, int limit = 500, MailDays? days = null)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT uid, payload FROM mail_messages WHERE account_id = $account AND folder = $folder
+        command.CommandText = $"""
+            SELECT uid, payload FROM mail_messages WHERE account_id = $account AND folder = $folder{DaysClause(command, days)}
             ORDER BY date DESC, uid DESC LIMIT $limit
             """;
         command.Parameters.AddWithValue("$account", accountId);
@@ -117,6 +117,39 @@ public sealed partial class LocalStore
         command.Parameters.AddWithValue("$limit", limit);
         return ReadSummaries(command, accountId, folder);
     }
+
+    /// <summary>How many mails of a folder are kept on this PC, and the date of the oldest.</summary>
+    public (int Kept, DateTimeOffset? Oldest) MailKept(string accountId, string folder)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*), MIN(date) FROM mail_messages WHERE account_id = $account AND folder = $folder";
+        command.Parameters.AddWithValue("$account", accountId);
+        command.Parameters.AddWithValue("$folder", folder);
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        var oldest = reader.IsDBNull(1) ? (DateTimeOffset?)null
+            : DateTimeOffset.Parse(reader.GetString(1), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
+        return (reader.GetInt32(0), oldest);
+    }
+
+    // Dates are kept as UTC in round-trip form, which sorts as text, so a range is a plain comparison.
+    private static string DaysClause(Microsoft.Data.Sqlite.SqliteCommand command, MailDays? days)
+    {
+        var clause = "";
+        if (days?.From is { } from)
+        {
+            clause += " AND date >= $from";
+            command.Parameters.AddWithValue("$from", StoredDate(from));
+        }
+        if (days?.Before is { } before)
+        {
+            clause += " AND date < $before";
+            command.Parameters.AddWithValue("$before", StoredDate(before));
+        }
+        return clause;
+    }
+
+    private static string StoredDate(DateTimeOffset date) => date.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
 
     public MailSummary? GetMailSummary(string accountId, string folder, uint uid)
     {
@@ -230,10 +263,11 @@ public sealed partial class LocalStore
     /// Searches cached mail by sender, recipients, subject and preview. Every word has to match.
     /// Newest first.
     /// </summary>
-    public IReadOnlyList<MailSummary> SearchMail(IEnumerable<string> accountIds, string query, int limit = 200, CancellationToken cancel = default)
+    public IReadOnlyList<MailSummary> SearchMail(IEnumerable<string> accountIds, string query, int limit = 200, MailDays? days = null,
+        CancellationToken cancel = default)
     {
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return FindMail(accountIds, summary => words.All(w => MailSearch.Matches(summary, w)), limit, cancel);
+        return FindMail(accountIds, summary => words.All(w => MailSearch.Matches(summary, w)), limit, days, cancel);
     }
 
     /// <summary>
@@ -242,7 +276,7 @@ public sealed partial class LocalStore
     /// mail doesn't unlock every message in the cache. Safe to run off the screen's thread.
     /// </summary>
     public IReadOnlyList<MailSummary> FindMail(IEnumerable<string> accountIds, Func<MailSummary, bool> match, int limit = 200,
-        CancellationToken cancel = default)
+        MailDays? days = null, CancellationToken cancel = default)
     {
         var ids = accountIds.Distinct().ToList();
         var found = new List<MailSummary>();
@@ -250,7 +284,7 @@ public sealed partial class LocalStore
             return found;
         using var command = connection.CreateCommand();
         var names = ids.Select((id, i) => "$a" + i).ToList();
-        command.CommandText = $"SELECT account_id, folder, uid, payload FROM mail_messages WHERE account_id IN ({string.Join(", ", names)}) ORDER BY date DESC";
+        command.CommandText = $"SELECT account_id, folder, uid, payload FROM mail_messages WHERE account_id IN ({string.Join(", ", names)}){DaysClause(command, days)} ORDER BY date DESC";
         for (var i = 0; i < ids.Count; i++)
             command.Parameters.AddWithValue(names[i], ids[i]);
         using var reader = command.ExecuteReader();
