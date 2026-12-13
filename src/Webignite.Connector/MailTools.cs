@@ -23,17 +23,24 @@ public sealed class MailTools(AssistantTools tools)
     public string ListMailboxes() => Json(tools.ListMailboxes());
 
     [McpServerTool(Name = "search_mail", Title = "Search mail", ReadOnly = true, OpenWorld = false)]
-    [Description("Finds mail. With no query it lists the newest mail in a folder (the inbox by default). "
-        + "Searches sender, recipients, subject and preview. Returns ids to use with read_mail and create_draft.")]
+    [Description("Finds mail, newest first. With no query it lists the newest mail in a folder (the inbox by default). "
+        + "Searches sender, recipients, subject and preview. Returns ids to use with read_mail and create_draft. "
+        + "from_date and to_date keep it to those days; when they reach back past the mail kept on Eddie's PC, older mail is fetched "
+        + "from the server first (the note says if it has to be asked again to go further back). "
+        + "Results come a page at a time: when next_offset is set, search again the same way with that offset for the next page, "
+        + "so a whole period can be gone through.")]
     public Task<string> SearchMail(
         [Description("Words to look for, e.g. a client name, an invoice number or a subject. Leave out to list the newest mail.")] string? query = null,
         [Description("Mailbox address, e.g. eddie@webignite.co.za or accounts@webignite.co.za. Leave out for all shared mailboxes.")] string? mailbox = null,
         [Description("Folder name or kind, e.g. Inbox, Sent, Drafts or a folder from list_mailboxes. Leave out for the inbox (when listing) or all mail (when searching).")] string? folder = null,
         [Description("A client's name in Ignis. Finds mail from or to that client's addresses and domain, in every folder.")] string? client = null,
         [Description("Only unread mail.")] bool unread_only = false,
-        [Description("How many to return, 1 to 50. Default 20.")] int limit = 20,
+        [Description("How many to return in this page, 1 to 50. Default 20.")] int limit = 20,
+        [Description("Only mail on or after this day, e.g. 2026-03-01. Leave out for no start.")] string? from_date = null,
+        [Description("Only mail on or before this day, e.g. 2026-03-31. Leave out for no end.")] string? to_date = null,
+        [Description("Where this page starts: 0 for the first, then next_offset from the last search.")] int offset = 0,
         CancellationToken cancellationToken = default) =>
-        Run(async () => Json(await tools.SearchAsync(query, mailbox, folder, unread_only, limit, client, cancellationToken)));
+        Run(async () => Json(await tools.SearchAsync(query, mailbox, folder, unread_only, limit, client, from_date, to_date, offset, cancellationToken)));
 
     [McpServerTool(Name = "read_mail", Title = "Read a mail", ReadOnly = true, OpenWorld = false)]
     [Description("Reads one mail as plain text with its sender, recipients, date and attachments (name, type and size, in order: "

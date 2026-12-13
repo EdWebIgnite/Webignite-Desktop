@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Webignite.Core.Mail;
 
 /// <summary>
@@ -58,6 +60,64 @@ public static class AssistantMail
             ?? visible.FirstOrDefault(a => a.DisplayName.Equals(wanted, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Most results an assistant can page through in one search (offset plus the page).</summary>
+    public const int MaxOffset = 5000;
+
+    /// <summary>
+    /// The days an assistant asked for ("2026-03-01"), both counted whole, on this PC's clock: from the start of
+    /// <paramref name="fromDate"/> to the end of <paramref name="toDate"/>. Either may be left out. Null with
+    /// <paramref name="problem"/> set when a date can't be read or the two are the wrong way round.
+    /// </summary>
+    public static MailDays? Days(string? fromDate, string? toDate, TimeZoneInfo zone, out string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        problem = null;
+        DateOnly? from = null, to = null;
+        if (!string.IsNullOrWhiteSpace(fromDate))
+        {
+            if (!DateOnly.TryParse(fromDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                problem = $"from_date \"{fromDate}\" isn't a date. Give it like 2026-03-01.";
+                return null;
+            }
+            from = day;
+        }
+        if (!string.IsNullOrWhiteSpace(toDate))
+        {
+            if (!DateOnly.TryParse(toDate.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                problem = $"to_date \"{toDate}\" isn't a date. Give it like 2026-03-31.";
+                return null;
+            }
+            to = day;
+        }
+        if (from > to)
+        {
+            problem = "from_date is after to_date. Swap them.";
+            return null;
+        }
+        return new MailDays(from is { } f ? StartOf(f, zone) : null, to is { } t ? StartOf(t.AddDays(1), zone) : null);
+    }
+
+    private static DateTimeOffset StartOf(DateOnly day, TimeZoneInfo zone)
+    {
+        var start = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        return new DateTimeOffset(start, zone.GetUtcOffset(start));
+    }
+
+    /// <summary>
+    /// Whether a folder's copy on this PC stops short of the days asked for, so older mail has to be fetched from
+    /// the server first: there is more on the server than here, and the oldest mail here is newer than the start of
+    /// the days (or, with only an end, newer than the end).
+    /// </summary>
+    public static bool NeedsOlder(MailDays days, int kept, int onServer, DateTimeOffset? oldestKept)
+    {
+        ArgumentNullException.ThrowIfNull(days);
+        if (kept >= onServer || oldestKept is not { } oldest)
+            return false;
+        return days.From is { } from ? oldest > from : days.Before is { } before && oldest >= before;
+    }
+
     public static string Trim(string text) =>
         text.Length <= MaxTextLength ? text : text[..MaxTextLength] + "\n\n[The rest of this mail was cut because it is very long.]";
 
@@ -71,4 +131,12 @@ public static class AssistantMail
             problems.Add($"These are not valid email addresses: {string.Join(", ", badAddresses)}.");
         return problems;
     }
+}
+
+/// <summary>Days asked for: mail dated from <paramref name="From"/> (when given) and before <paramref name="Before"/> (when given).</summary>
+public sealed record MailDays(DateTimeOffset? From, DateTimeOffset? Before)
+{
+    public bool IsAny => From is not null || Before is not null;
+
+    public bool Contains(DateTimeOffset date) => (From is not { } from || date >= from) && (Before is not { } before || date < before);
 }

@@ -19,7 +19,7 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
     public sealed record FolderInfo(string Name, string Path, string Role, int Unread, int Total);
     public sealed record MailListItem(string Id, string Mailbox, string Folder, DateTimeOffset Date, string? From, string To, string Subject,
         string Preview, bool Unread, bool Flagged, bool Answered, bool HasAttachments);
-    public sealed record SearchResult(IReadOnlyList<MailListItem> Mail, string? Note);
+    public sealed record SearchResult(IReadOnlyList<MailListItem> Mail, string? Note, int? NextOffset = null);
     public sealed record AttachmentInfo(string FileName, string ContentType, long Size);
     /// <remarks><paramref name="RepliesGoTo"/> is set when replies would go to another domain than the sender's: be wary.</remarks>
     public sealed record MailContent(string Warning, string Id, string Mailbox, string Folder, DateTimeOffset Date, string? From,
@@ -35,11 +35,16 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
 
     /// <summary>
     /// Searches mail. With no words it lists the newest mail in a folder (the inbox unless another is named).
-    /// Folders are brought up to date from the server first when the copy on this PC is a few minutes old.
+    /// Folders are brought up to date from the server first when the copy on this PC is a few minutes old. Days can
+    /// be asked for (<paramref name="fromDate"/>, <paramref name="toDate"/>); when they reach back past the mail
+    /// kept on this PC, older mail is fetched from the server first, a few hundred at a time, as Load older does.
+    /// Results come a page at a time: <see cref="SearchResult.NextOffset"/> says where the next page starts.
     /// </summary>
     public async Task<SearchResult> SearchAsync(string? query, string? mailbox, string? folder, bool unreadOnly, int limit,
-        string? client = null, CancellationToken cancel = default)
+        string? client = null, string? fromDate = null, string? toDate = null, int offset = 0, CancellationToken cancel = default)
     {
+        if (AssistantMail.Days(fromDate, toDate, clock.LocalTimeZone, out var problem) is not { } days)
+            return new SearchResult([], problem);
         ClientMail? withClient = null;
         if (!string.IsNullOrWhiteSpace(client))
         {
@@ -63,6 +68,8 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
             accounts = [one];
         }
         limit = Math.Clamp(limit <= 0 ? 20 : limit, 1, AssistantMail.MaxResults);
+        offset = Math.Clamp(offset, 0, AssistantMail.MaxOffset);
+        var wanted = offset + limit + 1;
 
         var notes = new List<string>();
         var folders = accounts.SelectMany(a => PickFolders(a, folder)).ToList();
@@ -70,21 +77,71 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
             return new SearchResult([], $"No folder called {folder}. Use list_mailboxes to see the folders.");
         foreach (var (account, path) in folders)
             await Refresh(account, path, notes, cancel);
+        if (days.IsAny)
+            await FetchOlderAsync(OlderFolders(accounts, folder, folders, withClient is not null || !string.IsNullOrWhiteSpace(query)), days, notes, cancel);
 
-        IEnumerable<MailSummary> found = withClient is not null
-            ? store.FindMail(accounts.Select(a => a.Id), s => withClient.Matches(s)
-                && (string.IsNullOrWhiteSpace(folder) || folders.Any(f => f.Account.Id == s.AccountId && f.Path == s.Folder))
-                && (string.IsNullOrWhiteSpace(query) || query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => MailSearch.Matches(s, w))), 500, cancel)
-            : string.IsNullOrWhiteSpace(query)
-            ? folders.SelectMany(f => store.ListMailSummaries(f.Account.Id, f.Path))
-            : store.SearchMail(accounts.Select(a => a.Id), query.Trim(), 500, cancel)
-                .Where(s => string.IsNullOrWhiteSpace(folder) || folders.Any(f => f.Account.Id == s.AccountId && f.Path == s.Folder));
-        if (unreadOnly)
-            found = found.Where(s => !s.Seen);
-        var list = found.OrderByDescending(s => s.Date).Take(limit)
-            .Select(s => Item(s, accounts.First(a => a.Id == s.AccountId)))
-            .ToList();
-        return new SearchResult(list, notes.Count == 0 ? null : string.Join(" ", notes.Distinct()));
+        bool InFolders(MailSummary s) => string.IsNullOrWhiteSpace(folder) || folders.Any(f => f.Account.Id == s.AccountId && f.Path == s.Folder);
+        var words = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        IEnumerable<MailSummary> found = withClient is not null || words.Length > 0
+            ? store.FindMail(accounts.Select(a => a.Id), s => InFolders(s) && (!unreadOnly || !s.Seen)
+                && (withClient is null || withClient.Matches(s)) && words.All(w => MailSearch.Matches(s, w)), Math.Max(wanted, 500), days, cancel)
+            : folders.SelectMany(f => store.ListMailSummaries(f.Account.Id, f.Path, unreadOnly ? 5000 : wanted, days)).Where(s => !unreadOnly || !s.Seen);
+        var page = found.OrderByDescending(s => s.Date).Skip(offset).Take(limit + 1).ToList();
+        var list = page.Take(limit).Select(s => Item(s, accounts.First(a => a.Id == s.AccountId))).ToList();
+        int? next = page.Count > limit && offset + limit < AssistantMail.MaxOffset ? offset + limit : null;
+        if (next is { } more)
+            notes.Add($"There is more: search again the same way with offset {more} for the next {limit}.");
+        return new SearchResult(list, notes.Count == 0 ? null : string.Join(" ", notes.Distinct()), next);
+    }
+
+    /// <summary>
+    /// Folders whose older mail is fetched for a search over days: the folder asked for, or, when a search runs over
+    /// every folder, each mailbox's inbox and sent mail (other folders are searched as far back as this PC has them).
+    /// </summary>
+    private List<(MailAccount Account, string Path)> OlderFolders(IReadOnlyList<MailAccount> accounts, string? folder,
+        List<(MailAccount Account, string Path)> asked, bool everyFolder)
+    {
+        if (!string.IsNullOrWhiteSpace(folder) || !everyFolder)
+            return asked;
+        return [.. accounts.SelectMany(a => store.ListMailFolders(a.Id).Where(f => f.Role is FolderRole.Inbox or FolderRole.Sent).Select(f => (a, f.Path)))];
+    }
+
+    /// <summary>Rounds of Load older one search may do (a few hundred mails each), so a search answers in good time.</summary>
+    public const int OlderRounds = 6;
+
+    private async Task FetchOlderAsync(List<(MailAccount Account, string Path)> folders, MailDays days, List<string> notes, CancellationToken cancel)
+    {
+        var rounds = 0;
+        foreach (var (account, path) in folders)
+        {
+            while (Short(account, path) && rounds < OlderRounds)
+            {
+                rounds++;
+                var before = store.MailKept(account.Id, path).Kept;
+                try
+                {
+                    await mail.SyncFolderAsync(account, path, older: true, cancel: cancel);
+                }
+                catch (MailException e)
+                {
+                    notes.Add($"Couldn't fetch older mail from {account.Address} ({e.Message}).");
+                    break;
+                }
+                if (store.MailKept(account.Id, path).Kept <= before)
+                    break;
+            }
+            if (Short(account, path) && store.MailKept(account.Id, path).Oldest is { } oldest)
+                notes.Add($"{FolderName(account, path)} of {account.Address} only goes back to "
+                    + $"{oldest.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)} on Eddie's PC so far: "
+                    + "search again the same way to fetch older mail.");
+        }
+
+        bool Short(MailAccount account, string path)
+        {
+            var kept = store.MailKept(account.Id, path);
+            var onServer = store.ListMailFolders(account.Id).FirstOrDefault(f => f.Path == path)?.Total ?? 0;
+            return AssistantMail.NeedsOlder(days, kept.Kept, onServer, kept.Oldest);
+        }
     }
 
     public sealed record ThreadMailText(string Id, DateTimeOffset Date, string? From, string Text);
