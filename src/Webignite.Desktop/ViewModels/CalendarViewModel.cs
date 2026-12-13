@@ -328,6 +328,12 @@ public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
     private void DeleteEvent(AgendaItemViewModel item)
     {
         var gone = services.Store.GetEvent(item.Item.SourceId);
+        // Deleted only here, a meeting read from Google would be back at the next read.
+        if (gone?.GoogleId is not null)
+        {
+            services.ShowNote?.Invoke("Not deleted", AgendaMoves.InGoogle(gone, "deleted"), null);
+            return;
+        }
         services.Store.DeleteEvent(item.Item.SourceId);
         Refresh();
         if (gone is not null)

@@ -373,9 +373,14 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     internal async Task SendAfterUndo(ComposeViewModel mail)
     {
         var undone = false;
+        var going = false;
         var waiting = new CancellationTokenSource();
         Tell("Sending…", actionText: "Undo", action: () =>
         {
+            // The note stays up while the mail goes, which can take a while on a slow line: by then it is too late
+            // to undo, and the wait it would cancel is over.
+            if (going)
+                return Task.CompletedTask;
             undone = true;
             waiting.Cancel();
             Go(mail);
@@ -395,6 +400,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         }
         if (undone)
             return;
+        going = true;
+        // Undo comes off the note now, so it isn't offered for a mail already on its way.
+        Tell("Sending…");
         var (sent, said) = await mail.SendNowAsync();
         Tell(said, problem: !sent);
     }

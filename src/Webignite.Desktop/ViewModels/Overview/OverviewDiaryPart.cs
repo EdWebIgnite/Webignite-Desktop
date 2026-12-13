@@ -221,6 +221,12 @@ public sealed partial class DiaryEditor : ObservableObject
         var minutes = int.TryParse(Minutes, NumberStyles.None, CultureInfo.InvariantCulture, out var m) && m is > 0 and <= 24 * 60 ? m : 60;
         var link = Link.Trim().Length > 0 ? MeetingInvites.TypedLink(Link) ?? Link.Trim() : null;
         var stored = (editing is null ? null : services.Store.ListEvents(editing.Date, editing.Date).FirstOrDefault(e => e.Id == editing.Id)) ?? editing;
+        // Changed only here, a meeting read from Google would be back as it was at the next read.
+        if (stored?.GoogleId is not null)
+        {
+            Message = AgendaMoves.InGoogle(stored, "changed");
+            return;
+        }
         var baseEvent = stored ?? new CalendarEvent { Id = CalendarEvent.NewId(), Title = Title.Trim(), Date = DateOnly.FromDateTime(day) };
         var saving = baseEvent with
         {
@@ -253,6 +259,11 @@ public sealed partial class DiaryEditor : ObservableObject
     {
         if (editing is not { } gone)
             return;
+        if (gone.GoogleId is not null)
+        {
+            Message = AgendaMoves.InGoogle(gone, "deleted");
+            return;
+        }
         services.Store.DeleteEvent(gone.Id);
         services.TodayChanged();
         services.OfferUndo($"Removed {gone.Title}", () =>
