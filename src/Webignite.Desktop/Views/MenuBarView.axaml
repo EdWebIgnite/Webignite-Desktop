@@ -107,10 +107,7 @@
             </Border>
           </StackPanel>
         </Button>
-        <Button Classes="barbutton" Command="{Binding OpenSettingsCommand}" ToolTip.Tip="Settings">
-          <c:Icon Data="{StaticResource Icon.Settings}" Size="15" VerticalAlignment="Center" />
-        </Button>
-        <Button Classes="barbutton" ToolTip.Tip="Every page and tool, and the version">
+        <Button Classes="barbutton" ToolTip.Tip="Settings, every page and tool, and the version">
           <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight">
               <StackPanel Spacing="8" Width="240">
