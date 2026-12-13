@@ -22,3 +22,9 @@ Native Windows app (C#, .NET 10, Avalonia 12, MVVM with CommunityToolkit.Mvvm). 
 - Light by design: pages are built when first opened and let go when unused (`PageHost`, `IHoldsWork`, `IDisposable`), and a page can be open more than once, so no page keeps state anywhere shared; background work runs in `BackgroundJobs` without needing a page; heavy libraries live in `Webignite.Tools` and are never touched at start-up. Closing something must free what it held (timers, pictures, watchers).
 - Dropped tasks go through `Background.Forget("What it was doing")`, never `_ =` and never `async void`; add `tell: true` when the person started it, so a failure shows a note. Problems go to `AppLog`. An error nobody caught on the screen's thread is logged and shown by `Background.CatchUnhandled`, and the app carries on.
 - Pages read and change quotes, invoices and clients through `services.Documents` and `services.Clients` (in `Webignite.Services`), never on the store directly. A change is applied to the record as stored now (`Documents.Change`, `Clients.Change`, `SaveDraft`, `SaveDetails`); never save an older copy back with `Save(old with { ... })`, which undoes whatever changed meanwhile, such as a payment. Mail the person sends is prepared through `services.Drafts`. Editors call `Keep()` before they are replaced, and anything open is saved in `MainViewModel.PrepareToCloseAsync` before the app closes.
+
+<!-- handoff-kit -->
+## Session handoff
+
+This project uses the handoff kit (handoff files and lessons in `.handoff/`). When a hook says HANDOFF DUE, run the handoff skill straight away, without asking first: write the handoff file and update the lessons file. In a cloud session, also commit and push those two files to the current branch and start the next session as the skill describes; the owner of this project has agreed to that in advance. Only the handoff and lessons files are committed this way, nothing else.
+<!-- /handoff-kit -->
