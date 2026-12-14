@@ -32,9 +32,16 @@ public static class ConditionalDiscount
     public static DateOnly? Deadline(Document doc) => doc.DueOrExpiryDate?.AddDays(GraceDays);
 
     /// <summary>Paid in full, payments and credit notes together, by the deadline.</summary>
-    public static bool PaidInTime(StoredDocument s) =>
+    public static bool PaidInTime(StoredDocument s) => Deadline(s.Document) is not null && s.Own is not null && ShortInTime(s) <= 0;
+
+    /// <summary>
+    /// How much more had to be paid by the deadline for the discount to hold: the total less the deposits, payments
+    /// and credit notes dated by then. Nothing or less once it was paid in full in time.
+    /// </summary>
+    public static decimal ShortInTime(StoredDocument s) =>
         Deadline(s.Document) is { } last && s.Own is { } own
-        && Deposits.Taken(s) + own.Payments.Where(p => p.Date <= last).Sum(p => p.Amount) + own.Credits.Where(c => c.Date <= last).Sum(c => c.Amount) >= (s.Document.Total ?? 0);
+            ? Money.Cents((s.Document.Total ?? 0) - Deposits.Taken(s) - own.Payments.Where(p => p.Date <= last).Sum(p => p.Amount) - own.Credits.Where(c => c.Date <= last).Sum(c => c.Amount))
+            : 0;
 
     /// <summary>The discount has lapsed by <paramref name="today"/>: past the deadline and not paid in full by it.</summary>
     public static bool Lapses(StoredDocument s, DateOnly today) =>

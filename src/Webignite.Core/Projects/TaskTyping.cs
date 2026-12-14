@@ -252,10 +252,16 @@ public static class TaskTyping
             return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var d) && d is >= 1 and <= 31 ? d : null;
         }
         var (day, month) = (Day(word), Month(next)) is ({ } d1, { } m1) ? (d1, m1) : (Day(next), Month(word)) is ({ } d2, { } m2) ? (d2, m2) : (0, 0);
-        if (day == 0 || day > DateTime.DaysInMonth(today.Year, month))
+        if (day == 0)
             return null;
-        var date = new DateOnly(today.Year, month, day);
-        return date < today ? date.AddYears(1) : date;
+        // The next time that day comes round: "29 feb" waits for a leap year rather than being no date this year, or
+        // the 28th a year after it has passed. A day its month never has ("31 apr") is no date.
+        for (var year = today.Year; year <= today.Year + 8; year++)
+        {
+            if (day <= DateTime.DaysInMonth(year, month) && new DateOnly(year, month, day) is var date && date >= today)
+                return date;
+        }
+        return null;
     }
 
     /// <summary>

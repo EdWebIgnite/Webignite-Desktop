@@ -1032,7 +1032,8 @@ public partial class MainViewModel : ViewModelBase
             documents.Editor?.Keep();
         foreach (var notes in Built<NotesViewModel>(Page.Notes))
             notes.Keep();
-        foreach (var projects in Built<ProjectsViewModel>(Page.Projects))
+        // My day is the same page under its own key.
+        foreach (var projects in Built<ProjectsViewModel>(Page.Projects, Page.Home))
             projects.Keep();
         foreach (var pages in Built<MyPagesViewModel>(Page.MyPages))
             pages.Keep();

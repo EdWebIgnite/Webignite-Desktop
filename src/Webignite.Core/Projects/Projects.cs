@@ -1026,14 +1026,17 @@ public static class ProjectRules
         ProjectTemplate template, string name, DateOnly start, double order)
     {
         // The template's fields come over with new ids, and the values of each task with them.
-        var fieldIds = template.Fields.ToDictionary(f => f.Id, _ => NewId());
-        var optionIds = template.Fields.SelectMany(f => f.Options).ToDictionary(o => o.Id, _ => NewId());
-        var fields = template.Fields.Select(f => f with
+        // Options are renamed field by field: two fields may use the same option id (a field copied in a template kept
+        // by hand or brought in), and a typed value that happens to read like another field's option id is left alone.
+        var own = template.Fields.DistinctBy(f => f.Id).ToList();
+        var fieldIds = own.ToDictionary(f => f.Id, _ => NewId());
+        var optionIds = own.ToDictionary(f => f.Id, f => f.Options.DistinctBy(o => o.Id).ToDictionary(o => o.Id, _ => NewId()));
+        var fields = own.Select(f => f with
         {
             Id = fieldIds[f.Id],
-            Options = [.. f.Options.Select(o => o with { Id = optionIds[o.Id] })],
+            Options = [.. f.Options.DistinctBy(o => o.Id).Select(o => o with { Id = optionIds[f.Id][o.Id] })],
         }).ToList();
-        string Value(string value) => optionIds.TryGetValue(value, out var option) ? option : value;
+        string Value(string fieldId, string value) => optionIds[fieldId].TryGetValue(value, out var option) ? option : value;
         var project = new Project
         {
             Id = NewId(), Name = string.IsNullOrWhiteSpace(name) ? template.Name : name.Trim(), Order = order, CustomFields = fields,
@@ -1065,7 +1068,7 @@ public static class ProjectRules
                 Due = t.DueDay is { } d ? start.AddDays(d) : null,
                 Order = ++place,
                 Milestone = t.Milestone,
-                Values = t.Values.Where(v => fieldIds.ContainsKey(v.Key)).ToDictionary(v => fieldIds[v.Key], v => Value(v.Value)),
+                Values = t.Values.Where(v => fieldIds.ContainsKey(v.Key)).ToDictionary(v => fieldIds[v.Key], v => Value(v.Key, v.Value)),
             };
             made.Add(tasks.Count);
             tasks.Add(task);

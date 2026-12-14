@@ -201,6 +201,11 @@ public partial class DiaryPageViewModel : ViewModelBase
     {
         if (services.Store.GetEvent(entry.Item.SourceId) is not { } gone)
             return;
+        if (gone.GoogleId is not null)
+        {
+            services.ShowNote?.Invoke("Not deleted", AgendaMoves.InGoogle(gone, "deleted"), null);
+            return;
+        }
         services.Store.DeleteEvent(gone.Id);
         diary.Refresh();
         services.OfferUndo($"Deleted {gone.Title}", () =>
