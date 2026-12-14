@@ -1,8 +1,10 @@
-# The Webignite sync server
+# The sync server
 
-The sync server is the one piece of Webignite that doesn't run on the PC: it holds accounts and workspaces, and
-(from phase B step 3) the records the apps sync. It is `src/Webignite.Server`, an ASP.NET Core app with its own
-SQLite database. A step-by-step guide to putting it on a server comes with phase B step 6.
+The sync server is the one piece of Ignis that doesn't run on the PC: it holds accounts, workspaces and signed-in
+devices, the locked records the PCs and phones sync, the next quote, invoice and credit note numbers, and each
+workspace's licence. It is `src/Webignite.Server`, an ASP.NET Core app with its own SQLite database. Ours runs in
+Docker on the office Synology NAS at `https://sync.greatgraphicgroup.synology.me`, set up as in
+[synology-setup.md](synology-setup.md), and a second container (Watchtower) updates it each night at 03:00.
 
 ## How accounts stay safe
 
@@ -31,7 +33,7 @@ SQLite database. A step-by-step guide to putting it on a server comes with phase
 - **Wrong tries:** ten wrong passwords from one address keep that address out of the account for 15 minutes, so
   someone guessing from elsewhere can't lock the owner out; a hundred from everywhere together lock the whole
   account for 15 minutes. They're counted in the database, so tries sent at once all count, and each address can
-  try signing in at most 20 times a minute. Turning two-factor off signs out
+  try signing in at most 20 times a minute (`Webignite:SignInPerMinute`). A signed-in address can make 300 requests a minute. Turning two-factor off signs out
   every other device.
 - **Devices:** each signed-in PC has a 15-minute access token and a 30-day refresh token. A refresh token works
   once; using any earlier one again, however long ago, signs that PC out, as someone may have copied it. After 90
@@ -65,7 +67,7 @@ SQLite database. A step-by-step guide to putting it on a server comes with phase
   given to the right person (`TeamIds`). The partner's PC sends nothing until it has them.
 - **Only what changed goes.** The PC keeps a fingerprint of what it last sent per record (table `sync_sent`) and
   sends only records whose fingerprint differs. It pulls everything after its cursor first, then pushes. It runs
-  chat and status every minute while signed in, everything else every 15 minutes (`SyncTiming` in Core) and on closing, and all of it from Sync now in Settings (`SyncService` in Services).
+  chat and status every minute while signed in (every 5 seconds while the chat is lively), everything else every 15 minutes (`SyncTiming` in Core) and on closing, and all of it from Sync now on the top bar (`SyncService` in Services).
 - **Limits:** at most 500 records a push and a pull, ids of up to 64 letters, digits, `-` and `_`, and 512 KB a
   record. A record too big for the server stays on the PC and is counted.
 
@@ -87,13 +89,28 @@ SQLite database. A step-by-step guide to putting it on a server comes with phase
 
 ## Settings both PCs share
 
-- **Which.** The business's own setup (`SharedSettings` in Core): how long quotes and invoices run, the email
-  wording, the look of quote and invoice mails (logo, details, banking details), the price list, project templates, the income plan, and the Xero app with its sales account and branding
-  theme. So a partner joining finds them filled in, and only signs in to Xero. Looks, layout, mail, the ChatGPT tunnel
+- **Which.** The business's own setup (`SharedSettings.Names` in Core): how long quotes and invoices run, the email
+  wording, the look of quote and invoice mails (logo, details, banking details), the price list, project templates, the income plan, the Xero app with its sales account and branding
+  theme, the companies and their brands, how mail is sorted into groups and what it has learned, money mail sorting,
+  cards, shops, the colours offered and what is colour-coded, and when old files are cleared from the server; with
+  the PA tools, trips, travel profiles, family dates and kit lists too. So a partner joining finds them filled in, and only signs in to Xero. Looks, layout, mail, the ChatGPT tunnel
   and each Xero sign-in stay on each PC.
 - **Merging.** Each travels whole (kind `setting`, id its name) with when it was last changed on a PC (setting
   `shared-settings-changed`); the later change wins. Settings set before they ever synced carry no time: then the
   workspace owner's copy wins, so a partner gets the owner's setup.
+
+## Money, bills, retainers and the rest
+
+Money entries, suppliers' bills kept here and retainers sync like quotes and invoices (kinds `entry`, `bill`,
+`retainer`), as do people (`person`), chat stickers (`sticker`) and who is at their PC (`presence`). The full list of
+kinds is `SyncRecords` in Core.
+
+## What goes to the phone
+
+A phone signed in from the PC (`/api/sessions/pair`) only reads: clients, contacts, quotes and invoices, plus two
+kinds the PCs never take in. `mywork` is the person's open tasks as their PC has them, and `mycalendar` their
+calendar, locked a second time with a personal key only that PC and its phones hold (`PersonalLock` in Core), so the
+partner's PC can't read it. The phone sends nothing.
 
 ## How the chat travels
 
@@ -121,9 +138,12 @@ behind the latest time already seen (setting `licence-latest-seen`), so winding 
 
 | Environment variable | What it is |
 | --- | --- |
-| `WEBIGNITE_SERVER_SECRET` | 32 or more random bytes, Base64 (`openssl rand -base64 32`). Required outside Development. It seals two-factor secrets and makes the stand-in salts. **Never put it in the repository**; losing it means everyone sets up two-factor again. |
+| `WEBIGNITE_SERVER_SECRET` | 32 or more random bytes, Base64 (`openssl rand -base64 32`). It seals two-factor secrets and makes the stand-in salts. When it isn't set, the server makes one and keeps it in the data folder (`ServerFiles`), as on the NAS. **Never put it in the repository**; losing it means everyone sets up two-factor again. |
 | `WEBIGNITE_SERVER_DATA` | The folder for `webignite-server.db` (default `./data`). Back this folder up. |
-| `WEBIGNITE_LICENCE_KEY` | The key licences are signed with (Base64 PKCS#8), from `make-licence-key`. Without it, licences aren't offered. |
+| `WEBIGNITE_LICENCE_KEY` | The key licences are signed with (Base64 PKCS#8), from `make-licence-key`. When it isn't set, the server makes one and keeps it in the data folder too. Also `Webignite:LicenceKey` in the settings. |
+| `WEBIGNITE_NIGHTLY_BACKUP` | `true` for a copy of the database every night at 02:30 in the data folder's `backups`, kept 30 days. |
+| `Webignite:Database` | A setting (not an environment variable) for the database file, in place of the one in the data folder. Used by the tests. |
+| `Webignite:SignUpsPerDay`, `Webignite:SignInPerMinute` | New workspaces a day (20) and sign-in tries a minute from one address (20). |
 
 ## Trying it on this PC
 
@@ -162,4 +182,11 @@ Step by step on a hosted server you fully control (xneelo Cloud, not a managed s
 | `POST /api/sync/push` | Locked records for the caller's workspace (`{records: [{kind, id, payload}]}`); each gets the next number. Returns the last number. |
 | `POST /api/sync/pull` | Locked records numbered after `since`, oldest first, up to 500, with the new cursor and whether there are more. |
 | `GET /api/licence` | The workspace's licence, signed: a 30-day trial from when it was made, paid until a day, or free. |
+| `POST /api/numbers/next` | The next number in one of the workspace's lists (quotes, invoices, credit notes), so every PC counts in one list (`NumberService`). |
+| `POST /api/activity` | When this person last used Ignis, sent with each full sync. |
+| `GET /api/workspace/activity` | Each person's last use, for the owner only (`ActivityService`). |
+| `GET /api/workspace/space` | How much room the workspace takes, by kind (owner only). |
+| `POST /api/workspace/clear` | Takes off old chat and task file parts the owner chose (owner only; the server can't read them, so the owner's PC names them). |
+| `POST /api/workspace/compact` | Gives the freed room back to the disk after a clear (owner only). |
+| `GET /licence-public-key` | The public half of the licence key, to build into the app. |
 | `GET /health` | For the server's own monitoring. |
