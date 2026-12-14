@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="using:Webignite.Core"
+             x:Class="Webignite.Desktop.Views.WhatsNewNoteView"
+             x:DataType="core:WhatsNewNote">
+  <!-- One update's note: each new thing as a line with a dot, then the fixes by area. In the card and in Settings. -->
+  <StackPanel Spacing="10">
+    <ItemsControl ItemsSource="{Binding Added}" IsVisible="{Binding HasAdded}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <DockPanel>
+            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Fill="{DynamicResource Primary}" VerticalAlignment="Top" Margin="2,7,10,0" />
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+          </DockPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="muted" Text="{Binding Fixes}" TextWrapping="Wrap" IsVisible="{Binding HasFixes}" />
+  </StackPanel>
+</UserControl>

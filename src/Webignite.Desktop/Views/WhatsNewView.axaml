@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:v="using:Webignite.Desktop.Views"
+             x:Class="Webignite.Desktop.Views.WhatsNewView"
+             x:DataType="vm:MainWhatsNewPart">
+  <!-- After an update: what it brought, the new things each in a line, fixes only by area. Made only when shown. -->
+  <Grid Background="{DynamicResource Scrim}">
+    <Border Classes="card" Width="520" MaxHeight="620" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="32" BoxShadow="{DynamicResource OverlayShadow}"
+            c:FormKeys.Enter="{Binding CloseCommand}" c:FormKeys.Escape="{Binding CloseCommand}">
+      <DockPanel>
+        <Button DockPanel.Dock="Bottom" Classes="primary" Margin="0,20,0,0" HorizontalAlignment="Right" Content="Got it" Command="{Binding CloseCommand}" />
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,16">
+          <Image Source="/Assets/icon.png" Height="36" HorizontalAlignment="Left" />
+          <TextBlock Classes="h1" Text="What's new in Ignis" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <v:WhatsNewNoteView DataContext="{Binding Note}" />
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

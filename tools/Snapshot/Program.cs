@@ -7472,6 +7472,18 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         Dispatcher.UIThread.RunJobs();
         Check("Skip closes it", !window.GetVisualDescendants().OfType<FirstRunView>().Any());
     }
+    {
+        // What's new after an update: the newest note's lines, fixes by area, and Got it.
+        vm.WhatsNewPart.Show();
+        Dispatcher.UIThread.RunJobs();
+        Save("whats-new");
+        Check("What's new shows the newest note's lines", window.GetVisualDescendants().OfType<WhatsNewNoteView>().Any(v => v.IsEffectivelyVisible)
+            && window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == WhatsNew.Newest.Added[0]));
+        vm.WhatsNewPart.CloseCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("Got it closes it and remembers it was seen", !window.GetVisualDescendants().OfType<WhatsNewView>().Any()
+            && services.Settings.WhatsNewSeen == WhatsNew.Newest.Id);
+    }
     SaveDemo(Page.Mail, "demo-mail");
     {
         // The Mail picks: Summarise this conversation, one mail at a time (Focus), people notes and Haven't been in touch.

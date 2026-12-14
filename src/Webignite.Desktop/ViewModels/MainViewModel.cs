@@ -18,6 +18,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>The first-run card: who you are and who you work for.</summary>
     public MainFirstRunPart FirstRunPart { get; }
+    public MainWhatsNewPart WhatsNewPart { get; }
 
     /// <summary>A page nobody has looked at for this long is let go, and built again when next opened.</summary>
     public static readonly TimeSpan PageIdle = TimeSpan.FromMinutes(10);
@@ -273,6 +274,7 @@ public partial class MainViewModel : ViewModelBase
         this.services = services;
         WelcomePart = new(services, this);
         FirstRunPart = new(services);
+        WhatsNewPart = new(services);
         services.ChangeDiarySetup = FirstRunPart.Show;
         // Meetings read from Google, or a change made there, show on the Calendar and Overview at once.
         services.GoogleDiaries.Changed += () => ShowAssistantChanges(["calendar"]);
@@ -455,6 +457,7 @@ public partial class MainViewModel : ViewModelBase
             services.ChatGpt.KeepRunning();
         WelcomePart.Welcome();
         FirstRunPart.OfferIfNew();
+        WhatsNewPart.OfferIfNew();
         UpdateInboxBadgeAsync().Forget("Counting what's new in Inbox");
 
         // How other pages get here. Each one lands on the right page first, then opens the thing.

@@ -56,6 +56,14 @@ public partial class MainWindow : Window
                 FirstRun();
         };
         FirstRun();
+        // What's new after an update, the same way.
+        void WhatsNew() => WhatsNewHost.Content = main.WhatsNewPart.Showing ? new WhatsNewView { DataContext = main.WhatsNewPart } : null;
+        main.WhatsNewPart.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWhatsNewPart.Showing))
+                WhatsNew();
+        };
+        WhatsNew();
         main.WindowIsActive = () => IsActive && WindowState != WindowState.Minimized;
         main.FlashTaskbar = Flash;
         main.PropertyChanged += (_, args) =>

@@ -55,6 +55,7 @@ public partial class App : Application
             Services.Settings.MoveToWebigniteDark();
             // The first time on real data, a short card asks who you are and who you work for.
             ViewModels.MainFirstRunPart.OfferAtStart = true;
+            ViewModels.MainWhatsNewPart.OfferAtStart = true;
             MainWelcomePart.AskToSignInAtStart = true;
             var main = new MainViewModel(Services);
             var window = new MainWindow { DataContext = main };

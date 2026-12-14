@@ -1,0 +1,52 @@
+namespace Webignite.Core;
+
+/// <summary>
+/// One update's note: what was added, each in a line of plain words, and the areas that had fixes (said as "Fixes
+/// for Mail", never the detail). <see cref="Id"/> is new for each note, so the note shows once.
+/// </summary>
+public sealed record WhatsNewNote(string Id, IReadOnlyList<string> Added, IReadOnlyList<string> FixedIn)
+{
+    /// <summary>"Fixes for Mail, and Quotes and invoices." or empty when nothing was fixed.</summary>
+    public string Fixes => FixedIn.Count switch
+    {
+        0 => "",
+        1 => $"Fixes for {FixedIn[0]}.",
+        _ => $"Fixes for {string.Join(", ", FixedIn.Take(FixedIn.Count - 1))} and {FixedIn[^1]}.",
+    };
+
+    public bool HasAdded => Added.Count > 0;
+    public bool HasFixes => FixedIn.Count > 0;
+}
+
+/// <summary>
+/// What's new, the note shown once after an update. Only the newest note shows, even when updates were skipped.
+/// A change that people would notice adds its line to the newest note, or starts a new note (newest first) when
+/// the one on top has already gone out. Lines are plain South African English with no em dashes.
+/// </summary>
+public static class WhatsNew
+{
+    // The areas fixes are named by.
+    public const string Mail = "Mail", Billing = "Quotes and invoices", Clients = "Clients", Planner = "Planner",
+        Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app";
+
+    public static IReadOnlyList<WhatsNewNote> Notes { get; } =
+    [
+        new("2026-12-14-back",
+        [
+            "A back arrow before the tabs across the top (in the side menu under Search, or on the dock) takes you back within the page you're on, keeping what you typed. Esc and your mouse's back button do the same.",
+            "In Mail, a folder with folders inside it has its own arrow, so each one folds away on its own.",
+            "Settings, Claude and ChatGPT shows an assistant's changes in runs, with Put back all to undo a run in one go.",
+            "This note: after an update, what's new. Read it again in Settings, Help and what's new.",
+        ],
+        [Mail]),
+    ];
+
+    public static WhatsNewNote Newest => Notes[0];
+
+    /// <summary>
+    /// The note to show now, or null. <paramref name="seen"/> is the note last shown on this PC; a PC that never saw
+    /// one shows the newest, unless it has nothing in it yet (a fresh install has nothing new to it).
+    /// </summary>
+    public static WhatsNewNote? ToShow(string? seen, bool freshInstall) =>
+        seen == Newest.Id || (seen is null && freshInstall) ? null : Newest;
+}
