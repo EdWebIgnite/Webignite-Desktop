@@ -1128,6 +1128,36 @@ public sealed class ProjectRepeatServiceTests : IDisposable
     }
 
     [Fact]
+    public void One_ticked_then_set_to_not_repeat_stays_done()
+    {
+        var project = projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Hosting" }).Saved!;
+        var task = projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, Title = "Monthly maintenance", Repeat = TaskRepeat.Monthly, Due = Today }).Saved!;
+        projects.ChangeTask(task.Id, t => t with { Done = true });
+
+        var stopped = projects.ChangeTask(task.Id, t => t with { Repeat = TaskRepeat.None }).Saved!;
+
+        Assert.True(stopped.Done);
+        Assert.Null(stopped.BackOn);
+        // One that reached this PC still carrying its day back doesn't come back either.
+        Assert.Empty(ProjectRules.BackToday([stopped with { BackOn = Today }], Today));
+    }
+
+    [Fact]
+    public void Coming_back_is_stamped_as_of_its_day_so_a_later_tick_on_the_other_pc_wins()
+    {
+        var project = projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Hosting" }).Saved!;
+        var task = projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, Title = "Monthly maintenance", Repeat = TaskRepeat.Monthly, Due = Today.AddDays(5) }).Saved!;
+        projects.ChangeTask(task.Id, t => t with { Done = true });
+        projects.ChangeTask(task.Id, t => t with { BackOn = Today.AddDays(-2) });
+
+        Assert.Equal(1, projects.BringBackRepeating());
+
+        var back = projects.GetTask(task.Id)!;
+        Assert.False(back.Done);
+        Assert.Equal(new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero), back.Fields["done"].At);
+    }
+
+    [Fact]
     public void A_repeating_tasks_history_keeps_each_time_it_was_done()
     {
         var project = projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Hosting" }).Saved!;

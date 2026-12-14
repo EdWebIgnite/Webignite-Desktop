@@ -27,7 +27,10 @@ public static class WaitingForSignal
 {
     public const string Label = "Waiting for signal";
 
-    public static bool IsWaiting(StoredDocument s) => s.Waiting is not null && s.Status == DocumentStatus.Draft;
+    public static bool IsWaiting(StoredDocument s) => s.Waiting is not null && CanWait(s);
+
+    // Not final yet: a draft, or one Claude or ChatGPT prepared, which is made final the same way (OwnInvoicing.CanIssue).
+    private static bool CanWait(StoredDocument s) => s.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval;
 
     /// <summary>Those this PC must number and send once there's signal, oldest first.</summary>
     public static IReadOnlyList<StoredDocument> MineToSend(IEnumerable<StoredDocument> all, string device) =>
@@ -36,7 +39,7 @@ public static class WaitingForSignal
 
     /// <summary>Sets it waiting. Null when it isn't a draft any more (made final or sent meanwhile).</summary>
     public static StoredDocument? Start(StoredDocument s, string device, bool email, string? to, DateTimeOffset now) =>
-        s.Status != DocumentStatus.Draft ? null
+        !CanWait(s) ? null
         : s with { Waiting = new SignalWait { Since = now, By = device, Email = email, To = string.IsNullOrWhiteSpace(to) ? null : to.Trim() }, Updated = now };
 
     /// <summary>Stops waiting and puts it back to a draft that can be changed. Null when it wasn't waiting.</summary>

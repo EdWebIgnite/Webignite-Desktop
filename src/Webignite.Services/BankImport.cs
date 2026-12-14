@@ -45,7 +45,12 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
                     // What it pays goes by the day on the statement: a discount that lapsed before the statement was
                     // brought in comes back for a payment made in time, and the rest is credit, not a payment turned away.
                     paying = ClientCredit.Split(invoice, amount, line.Date).Pays;
-                    if (paying > 0 && documents.Change(id, s => OwnInvoicing.Record(s, paying, line.Date, "Bank", now)) is not null)
+                    // Linked only when the payment went on: Change hands the invoice back unchanged when it was turned away
+                    // (voided or paid meanwhile, or a statement dated ahead of today).
+                    StoredDocument? recorded = null;
+                    if (paying > 0)
+                        documents.Change(id, s => recorded = OwnInvoicing.Record(s, paying, line.Date, "Bank", now));
+                    if (recorded is not null)
                         documentId = id;
                 }
                 // Linked to the invoice, the entry is only what paid it: the books take that from the invoice. More than was
@@ -62,7 +67,8 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
                         $"Paid more than {number} owed", now, line.Description));
                     return $"{number} paid, with {Money.Show(amount - paying, invoice.Document.Currency)} more than it owed held as credit for {invoice.Document.Customer.Name}";
                 }
-                return $"{number} paid";
+                // Made here but the payment didn't go on: it is money received naming the invoice, not a payment on it.
+                return invoice.Status == DocumentStatus.Issued && documentId is null ? $"Money received, not put on {number}" : $"{number} paid";
             }
             case BankMatchKind.Bill when match.Id is { } id && store.GetSupplierBill(id) is { } bill && SupplierBills.Pay(bill, line.Date, now) is { } paid:
                 store.SavePaidBill(paid.Bill, paid.Expense with { Original = MoneyEntry.OriginalFor(line.Description, paid.Expense.Party) });

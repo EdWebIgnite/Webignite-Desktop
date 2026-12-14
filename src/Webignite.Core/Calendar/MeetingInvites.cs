@@ -144,6 +144,8 @@ public static partial class MeetingInvites
         // A long line is carried over onto the next, which then starts with a space or tab.
         var unfolded = Regex.Replace(calendar.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'), @"\n[ \t]", "");
         var inEvent = false;
+        // A part inside the event (a VALARM reminder) has fields of its own; the event's carry on after it ends.
+        var inside = 0;
         var fields = new Dictionary<string, (string Params, string Value)>(StringComparer.OrdinalIgnoreCase);
         foreach (var line in unfolded.Split('\n'))
         {
@@ -151,9 +153,11 @@ public static partial class MeetingInvites
                 inEvent = true;
             else if (line.StartsWith("END:VEVENT", StringComparison.OrdinalIgnoreCase))
                 break;
-            else if (line.StartsWith("BEGIN:", StringComparison.OrdinalIgnoreCase) && inEvent)
-                inEvent = line.StartsWith("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase) || !line.StartsWith("BEGIN:VALARM", StringComparison.OrdinalIgnoreCase);
-            else if (inEvent && line.IndexOf(':') is > 0 and var colon)
+            else if (inEvent && line.StartsWith("BEGIN:", StringComparison.OrdinalIgnoreCase))
+                inside++;
+            else if (inEvent && line.StartsWith("END:", StringComparison.OrdinalIgnoreCase))
+                inside = Math.Max(0, inside - 1);
+            else if (inEvent && inside == 0 && NameEnds(line) is > 0 and var colon)
             {
                 var name = line[..colon];
                 var semi = name.IndexOf(';');
@@ -182,6 +186,21 @@ public static partial class MeetingInvites
         };
     }
 
+    // Where a line's name and parameters end: the first colon outside quotes, as Outlook quotes a zone like
+    // TZID="(UTC+02:00) Harare, Pretoria". -1 when there is none.
+    private static int NameEnds(string line)
+    {
+        var quoted = false;
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '"')
+                quoted = !quoted;
+            else if (line[i] == ':' && !quoted)
+                return i;
+        }
+        return -1;
+    }
+
     private static string Unescape(string value) => value.Replace("\\n", "\n", StringComparison.OrdinalIgnoreCase)
         .Replace("\\,", ",", StringComparison.Ordinal).Replace(@"\;", ";", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal).Trim();
 
@@ -206,7 +225,14 @@ public static partial class MeetingInvites
             }
             catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
             {
-                // A zone this PC doesn't know: the time is shown as written, which is right when sender and reader share a zone.
+                // A zone this PC doesn't know: Outlook's names carry the offset, "(UTC+02:00) Harare, Pretoria"; with
+                // none, the time is shown as written, which is right when sender and reader share a zone.
+                if (Regex.Match(named, @"^\(UTC([+-])(\d{2}):(\d{2})\)") is { Success: true } m)
+                {
+                    var offset = new TimeSpan(int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture), 0);
+                    var utcAt = DateTime.SpecifyKind(m.Groups[1].Value == "-" ? at + offset : at - offset, DateTimeKind.Utc);
+                    return (TimeZoneInfo.ConvertTimeFromUtc(utcAt, zone), false);
+                }
             }
         }
         return (at, false);

@@ -40,7 +40,7 @@ public sealed record FamilyDate
 /// <summary>One time a family date happens: a club's Wednesday, a birthday this year.</summary>
 public sealed record FamilyOccasion(FamilyDate Date, DateOnly On, DateOnly? Ends)
 {
-    public string Key => $"{Date.Id}:{On:yyyy-MM-dd}";
+    public string Key => string.Create(CultureInfo.InvariantCulture, $"{Date.Id}:{On:yyyy-MM-dd}");
 }
 
 /// <summary>A reminder that is due: what, and how soon.</summary>
