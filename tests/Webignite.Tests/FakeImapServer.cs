@@ -1,0 +1,237 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Webignite.Tests;
+
+/// <summary>
+/// A small mail server on this PC for tests, laid out as xneelo's is: folders under "INBOX." with "." between levels.
+/// It keeps each folder's mail as numbers and Message-IDs, and answers what Ignis asks when it moves mail and checks
+/// a move: LIST, SELECT, UID SEARCH, UID MOVE (with the new numbers, as UIDPLUS servers give them) and CLOSE.
+/// </summary>
+internal sealed partial class FakeImapServer : IAsyncDisposable
+{
+    private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+    private readonly CancellationTokenSource stop = new();
+    private readonly Task serving;
+    private readonly Lock gate = new();
+    private readonly Dictionary<string, List<(uint Uid, string MessageId)>> folders = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, uint> next = new(StringComparer.Ordinal);
+
+    /// <summary>A server that copies on MOVE and leaves the mail where it was, to show a move that didn't happen.</summary>
+    public bool MoveLeavesMail { get; init; }
+
+    public FakeImapServer(params string[] folderPaths)
+    {
+        foreach (var path in folderPaths)
+            AddFolder(path);
+        listener.Start();
+        serving = Task.Run(ServeAsync);
+    }
+
+    public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
+
+    public void AddFolder(string path)
+    {
+        lock (gate)
+        {
+            folders.TryAdd(path, []);
+            next.TryAdd(path, 1);
+        }
+    }
+
+    public uint Add(string path, string messageId, uint? uid = null)
+    {
+        lock (gate)
+        {
+            var number = uid ?? next[path];
+            folders[path].Add((number, messageId));
+            next[path] = Math.Max(next[path], number + 1);
+            return number;
+        }
+    }
+
+    public IReadOnlyList<string> MessageIds(string path)
+    {
+        lock (gate)
+            return [.. folders[path].Select(m => m.MessageId)];
+    }
+
+    private async Task ServeAsync()
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            TcpClient client;
+            try
+            {
+                client = await listener.AcceptTcpClientAsync(stop.Token);
+            }
+            catch (Exception e) when (e is ObjectDisposedException or SocketException or OperationCanceledException)
+            {
+                return;
+            }
+            using (client)
+                await ServeOneAsync(client, stop.Token);
+        }
+    }
+
+    private async Task ServeOneAsync(TcpClient client, CancellationToken cancel)
+    {
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
+        const string capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT";
+        string? selected = null;
+        await writer.WriteLineAsync($"* OK [CAPABILITY {capabilities}] Ready");
+        try
+        {
+            while (await reader.ReadLineAsync(cancel) is { } line)
+            {
+                var space = line.IndexOf(' ', StringComparison.Ordinal);
+                if (space < 0)
+                    continue;
+                var tag = line[..space];
+                var command = line[(space + 1)..];
+                var verb = command.Split(' ')[0].ToUpperInvariant();
+                var uidVerb = verb == "UID" ? command.Split(' ')[1].ToUpperInvariant() : "";
+                var reply = new List<string>();
+                lock (gate)
+                {
+                    switch (verb)
+                    {
+                        case "CAPABILITY":
+                            reply.Add($"* CAPABILITY {capabilities}");
+                            break;
+                        case "NAMESPACE":
+                            reply.Add("* NAMESPACE ((\"INBOX.\" \".\")) NIL NIL");
+                            break;
+                        case "LIST" or "LSUB":
+                            reply.AddRange(List(verb, command));
+                            break;
+                        case "EXAMINE" or "SELECT":
+                            selected = Name(command[(verb.Length + 1)..]);
+                            if (!folders.TryGetValue(selected, out var open))
+                            {
+                                reply.Add($"{tag} NO no such folder");
+                                selected = null;
+                                break;
+                            }
+                            reply.Add("* FLAGS (\\Seen \\Deleted)");
+                            reply.Add($"* {open.Count} EXISTS");
+                            reply.Add("* 0 RECENT");
+                            reply.Add("* OK [UIDVALIDITY 1] ok");
+                            reply.Add($"* OK [UIDNEXT {next[selected]}] ok");
+                            reply.Add($"{tag} OK [{(verb == "SELECT" ? "READ-WRITE" : "READ-ONLY")}] done");
+                            break;
+                        case "UID" when uidVerb == "SEARCH" && selected is not null:
+                            reply.Add("* SEARCH" + string.Concat(Search(folders[selected], command).Select(u => $" {u}")));
+                            break;
+                        case "UID" when uidVerb == "MOVE" && selected is not null:
+                            reply.AddRange(Move(selected, command));
+                            break;
+                        case "CLOSE" or "UNSELECT":
+                            selected = null;
+                            break;
+                    }
+                }
+                foreach (var said in reply)
+                    await writer.WriteLineAsync(said);
+                if (verb == "LOGOUT")
+                {
+                    await writer.WriteLineAsync("* BYE");
+                    await writer.WriteLineAsync($"{tag} OK done");
+                    return;
+                }
+                if (!reply.Any(r => r.StartsWith(tag + " ", StringComparison.Ordinal)))
+                    await writer.WriteLineAsync($"{tag} OK done");
+            }
+        }
+        catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            // The client hung up.
+        }
+    }
+
+    private IEnumerable<string> List(string verb, string command)
+    {
+        var pattern = Name(command[(command.LastIndexOf(' ') + 1)..]);
+        if (pattern.Length == 0)
+        {
+            yield return $"* {verb} (\\Noselect) \".\" \"\"";
+            yield break;
+        }
+        var match = new Regex("^" + Regex.Escape(pattern).Replace("\\*", ".*", StringComparison.Ordinal).Replace("%", "[^.]*", StringComparison.Ordinal) + "$", RegexOptions.IgnoreCase);
+        foreach (var name in folders.Keys.Prepend("INBOX").Distinct(StringComparer.Ordinal).Where(n => match.IsMatch(n)))
+        {
+            var children = folders.Keys.Any(f => f.StartsWith(name + ".", StringComparison.Ordinal)) ? "\\HasChildren" : "\\HasNoChildren";
+            yield return $"* {verb} ({children}) \".\" \"{name}\"";
+        }
+    }
+
+    private static IEnumerable<uint> Search(List<(uint Uid, string MessageId)> mail, string command)
+    {
+        if (HeaderSearch().Match(command) is { Success: true } header)
+            return mail.Where(m => m.MessageId == header.Groups[1].Value).Select(m => m.Uid);
+        if (UidSearch().Match(command) is { Success: true } uids)
+        {
+            var wanted = Uids(uids.Groups[1].Value, mail.Count == 0 ? 0 : mail.Max(m => m.Uid));
+            return mail.Where(m => wanted.Contains(m.Uid)).Select(m => m.Uid);
+        }
+        return command.Contains("UNSEEN", StringComparison.OrdinalIgnoreCase) || command.Contains("NOT SEEN", StringComparison.OrdinalIgnoreCase)
+            ? []
+            : mail.Select(m => m.Uid);
+    }
+
+    private IEnumerable<string> Move(string from, string command)
+    {
+        // UID MOVE <set> <folder>
+        var rest = command[(command.IndexOf("MOVE", StringComparison.OrdinalIgnoreCase) + 5)..];
+        var set = rest[..rest.IndexOf(' ', StringComparison.Ordinal)];
+        var to = Name(rest[(set.Length + 1)..]);
+        var source = folders[from];
+        var wanted = Uids(set, source.Count == 0 ? 0 : source.Max(m => m.Uid));
+        var moving = source.Where(m => wanted.Contains(m.Uid)).ToList();
+        var given = moving.Select(m => Add(to, m.MessageId)).ToList();
+        if (moving.Count > 0)
+            yield return $"* OK [COPYUID 1 {string.Join(',', moving.Select(m => m.Uid))} {string.Join(',', given)}] moved";
+        if (MoveLeavesMail)
+            yield break;
+        // Taken away from the end first, so each number said is still right when it is said.
+        foreach (var index in moving.Select(m => source.IndexOf(m)).OrderByDescending(i => i))
+        {
+            source.RemoveAt(index);
+            yield return $"* {index + 1} EXPUNGE";
+        }
+    }
+
+    private static HashSet<uint> Uids(string set, uint highest)
+    {
+        var uids = new HashSet<uint>();
+        foreach (var part in set.Split(','))
+        {
+            var ends = part.Split(':');
+            uint Read(string s) => s == "*" ? highest : uint.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
+            var (low, high) = (Read(ends[0]), Read(ends[^1]));
+            for (var u = Math.Min(low, high); u <= Math.Max(low, high); u++)
+                uids.Add(u);
+        }
+        return uids;
+    }
+
+    private static string Name(string said) => said.Trim().Trim('"').Replace("&-", "&", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"HEADER\s+""?Message-ID""?\s+""?<?([^""\s>]+)>?""?", RegexOptions.IgnoreCase)]
+    private static partial Regex HeaderSearch();
+
+    [GeneratedRegex(@"SEARCH\s+UID\s+([0-9:,*]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex UidSearch();
+
+    public async ValueTask DisposeAsync()
+    {
+        await stop.CancelAsync();
+        listener.Stop();
+        await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(3)));
+        stop.Dispose();
+    }
+}

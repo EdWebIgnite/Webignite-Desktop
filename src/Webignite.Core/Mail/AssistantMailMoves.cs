@@ -91,4 +91,31 @@ public static class AssistantMailMoves
 
     /// <summary>What goes in the list of changes and back to the assistant: "Moved 3 messages to Clients/Karoo in eddie@...".</summary>
     public static string Said(int count, string folder, string mailbox) => $"{MailMoves.Said("Moved", count, folder)} in {mailbox}";
+
+    /// <summary>
+    /// What the mail server said after a move, in words for the assistant: how many are in the folder now, how many
+    /// are still where they were, and how many it found in neither. Null when the server couldn't be asked.
+    /// </summary>
+    public static string Checked(MoveCheck? check, string folder)
+    {
+        if (check is null)
+            return $"The mail server couldn't be asked afterwards whether the mail is in {folder}. Search {folder} before removing the folder it came from.";
+        if (check.Landed == check.Asked && check.StillThere == 0)
+            return check.Asked == 1
+                ? $"Checked on the mail server: it is in {folder} and gone from where it was."
+                : $"Checked on the mail server: all {check.Asked} are in {folder} and gone from where they were.";
+        var said = $"Checked on the mail server: {check.Landed} of {check.Asked} are in {folder}.";
+        if (check.StillThere > 0)
+            said += $" {check.StillThere} {(check.StillThere == 1 ? "is" : "are")} still in the folder {(check.StillThere == 1 ? "it" : "they")} came from too, so don't remove that folder.";
+        var lost = Math.Max(0, check.Asked - check.Landed - check.StillThere);
+        if (lost > 0)
+            said += $" {lost} couldn't be found in either folder: tell Eddie, and don't remove any folder until they are found.";
+        return said;
+    }
+
+    /// <summary>Whether the mail server found every mail moved in the folder it went to and none left behind.</summary>
+    public static bool AllLanded(MoveCheck? check) => check is { StillThere: 0 } && check.Landed == check.Asked;
 }
+
+/// <summary>A move checked on the mail server: of the mail asked to move, how many are in the folder now and how many still where they were.</summary>
+public sealed record MoveCheck(int Asked, int Landed, int StillThere);

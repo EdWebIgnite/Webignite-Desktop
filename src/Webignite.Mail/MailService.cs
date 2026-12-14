@@ -312,7 +312,58 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }, cancel);
         foreach (var group in moving.GroupBy(m => m.Folder))
             store.DeleteMailMessages(account.Id, group.Key, group.Select(m => m.Uid).ToList());
-        return MailMoves.Moved(moving, target, newUids);
+        var moved = MailMoves.Moved(moving, target, newUids);
+        // Shown in the folder it went to straight away, when that folder is already kept on this PC. One never read yet
+        // is left to its first sync, which would otherwise take these for all it has and fetch nothing older.
+        if (store.ListMailFolders(account.Id).FirstOrDefault(f => f.Path == target) is { Synced: not null, UidValidity: not 0 })
+            store.SaveMailSummaries(moved.Select(m => m.Now));
+        return moved;
+    }
+
+    /// <summary>
+    /// Asks the mail server, after a move, where the mail is: how many are in the folder they went to (by the new
+    /// number the server gave, or by Message-ID) and how many are still in the folder they came from. Nothing is changed.
+    /// </summary>
+    public async Task<MoveCheck> CheckMovedAsync(MailAccount account, IReadOnlyList<MailSummary> asked, IReadOnlyList<MailMoved> moved, string target, CancellationToken cancel = default)
+    {
+        var moving = asked.Where(m => m.Folder != target).ToList();
+        if (moving.Count == 0)
+            return new MoveCheck(0, 0, 0);
+        return await WithImap(account, async imap =>
+        {
+            var landed = 0;
+            var destination = await imap.GetFolderAsync(target, cancel);
+            await destination.OpenAsync(FolderAccess.ReadOnly, cancel);
+            try
+            {
+                var numbered = moved.Select(m => new UniqueId(m.Now.Uid)).Distinct().ToList();
+                if (numbered.Count > 0)
+                    landed += (await destination.SearchAsync(SearchQuery.Uids(numbered), cancel)).Count;
+                var withNumber = moved.Select(m => (m.Was.Folder, m.Was.Uid)).ToHashSet();
+                foreach (var m in moving.Where(m => !withNumber.Contains((m.Folder, m.Uid)) && !string.IsNullOrEmpty(m.MessageId)))
+                    if ((await destination.SearchAsync(SearchQuery.HeaderContains("Message-ID", m.MessageId!), cancel)).Count > 0)
+                        landed++;
+            }
+            finally
+            {
+                await destination.CloseAsync(false, cancel);
+            }
+            var stillThere = 0;
+            foreach (var group in moving.GroupBy(m => m.Folder))
+            {
+                var source = await imap.GetFolderAsync(group.Key, cancel);
+                await source.OpenAsync(FolderAccess.ReadOnly, cancel);
+                try
+                {
+                    stillThere += (await source.SearchAsync(SearchQuery.Uids([.. group.Select(m => new UniqueId(m.Uid))]).And(SearchQuery.NotDeleted), cancel)).Count;
+                }
+                finally
+                {
+                    await source.CloseAsync(false, cancel);
+                }
+            }
+            return new MoveCheck(moving.Count, Math.Min(landed, moving.Count), stillThere);
+        }, cancel);
     }
 
     /// <summary>
