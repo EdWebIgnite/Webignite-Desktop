@@ -84,7 +84,7 @@ public sealed class DocumentService(LocalStore store)
             return null;
         if (!Approvals.CanDeleteHere(gone))
         {
-            problem = "It has been in Xero, so it is voided or deleted from there: open it and use Void in Xero.";
+            problem = "It is being written to Xero right now. Try again once that's done.";
             return null;
         }
         if (gone.DepositFor is not null && Deposits.TakenBy(gone, store.List(DocumentKind.Invoice)) is { } final)
@@ -95,13 +95,26 @@ public sealed class DocumentService(LocalStore store)
         var payments = store.ListAllEntries().Where(e => e.DocumentId == gone.Id).ToList();
         foreach (var payment in payments)
             store.DeleteEntry(payment.Id);
+        // Xero keeps its copy; the list keeps Ignis from bringing it back.
+        if (XeroLeftOuts.IdsOf(gone).Count > 0)
+            SaveLeftOut(XeroLeftOuts.Add(LeftOut(), gone, DateTimeOffset.UtcNow));
         store.DeleteDocument(gone.Id);
         return new DeletedDocument(gone, payments);
     }
 
+    /// <summary>Quotes and invoices deleted here that Xero still has (<see cref="XeroLeftOuts"/>), on both PCs.</summary>
+    public IReadOnlyList<XeroLeftOut> LeftOut() => store.GetSetting<List<XeroLeftOut>>(XeroLeftOuts.SettingName) ?? [];
+
+    /// <summary>Lets Ignis bring one in from Xero again, the next time it reads Xero.</summary>
+    public void BringBack(string xeroId) => SaveLeftOut(XeroLeftOuts.Without(LeftOut(), [xeroId]));
+
+    private void SaveLeftOut(IReadOnlyList<XeroLeftOut> list) => store.SetSetting(XeroLeftOuts.SettingName, list.ToList());
+
     /// <summary>Puts back a deleted quote or invoice and the money lines that went with it, for Undo.</summary>
     public StoredDocument Restore(DeletedDocument deleted)
     {
+        if (XeroLeftOuts.IdsOf(deleted.Document) is { Count: > 0 } ids)
+            SaveLeftOut(XeroLeftOuts.Without(LeftOut(), ids));
         foreach (var payment in deleted.Payments)
             store.SaveEntry(payment);
         return Restore(deleted.Document);

@@ -6723,10 +6723,22 @@ for (var tick = 0; tick < 40; tick++)
 }
 Save("mail-new-note");
 
-// Settings, Xero, Use Xero: unticked it asks first; off, what was open in Xero is Ignis's own and Xero's parts hide.
+// Settings, Xero, Deleted in Ignis only: an invoice in Xero deleted here is listed to bring back; Undo puts it back.
+var inXeroToDelete = store.List(Webignite.Core.Documents.DocumentKind.Invoice).First(d => d.Xero.Id is not null && Webignite.Core.Documents.Approvals.CanDeleteHere(d));
+var deletedFromIgnis = services.Documents.Delete(inXeroToDelete.Id, out _);
+Check("An invoice in Xero can be deleted in Ignis, and Xero's copy is kept out", deletedFromIgnis is not null && store.Get(inXeroToDelete.Id) is null
+    && services.Documents.LeftOut().Any(l => l.XeroId == inXeroToDelete.Xero.Id));
 vm.Selected = vm[Page.Settings];
 var xeroSettings = (SettingsViewModel)vm.Current.Page;
+xeroSettings.Open("backups");
 xeroSettings.Open("xero");
+Dispatcher.UIThread.RunJobs();
+Check("Settings, Xero lists what was deleted in Ignis only", xeroSettings.ShowXeroLeftOut && xeroSettings.XeroLeftOut.Count == 1);
+Save("settings-xero-left-out");
+services.Documents.Restore(deletedFromIgnis!);
+Check("Undo puts it back and takes it off the list", store.Get(inXeroToDelete.Id) is not null && services.Documents.LeftOut().Count == 0);
+
+// Settings, Xero, Use Xero: unticked it asks first; off, what was open in Xero is Ignis's own and Xero's parts hide.
 var openInXero = Webignite.Core.Xero.XeroSwitch.ToTakeOver(store.List());
 xeroSettings.UseXero = false;
 Dispatcher.UIThread.RunJobs();

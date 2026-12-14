@@ -75,15 +75,17 @@ public static class Approvals
 
     /// <summary>
     /// Whether Eddie can delete it from the list or the open quote or invoice. While billing is being tested, that is
-    /// any one that has never been in Xero, made final, sent and paid included: its payments and credit notes go with it,
-    /// and Undo puts it back. One that is or was in Xero is left to Xero. Not for Claude or ChatGPT, which never delete.
+    /// any one, made final, sent, paid or in Xero included: its payments go with it, and Undo puts it back. One in Xero
+    /// is deleted in Ignis only; Xero keeps it and Ignis doesn't bring it back (<see cref="XeroLeftOuts"/>). Not
+    /// while it is being written to Xero, as Xero's answer would bring it back. Not for Claude or ChatGPT, which never delete.
     /// </summary>
-    public static bool CanDeleteHere(StoredDocument s) =>
-        CanDelete(s) || s is { Xero: { Id: null, State: XeroWriteState.None }, FromXero: null, Document.Origin: not DocumentOrigin.Xero };
+    public static bool CanDeleteHere(StoredDocument s) => s.Xero.State is not (XeroWriteState.Writing or XeroWriteState.Uncertain);
 
     /// <summary>What deleting it means, for the menu's and the editor's Delete.</summary>
     public static string DeleteTip(StoredDocument s, bool usesXero) =>
-        OwnInvoicing.NumberOf(s) is { Length: > 0 } number && s.Status == DocumentStatus.Issued
+        XeroLeftOuts.IdsOf(s).Count > 0
+            ? "Deletes it from Ignis only, on both PCs. Xero isn't touched and keeps it, and Ignis won't bring it back from Xero. A note lets you put it back."
+            : OwnInvoicing.NumberOf(s) is { Length: > 0 } number && s.Status == DocumentStatus.Issued
             ? $"Deletes {number} and its payments here and on the other PC, as if it was never made. The number isn't used again. A note lets you put it back."
             : usesXero ? "It has not gone to Xero, so it is only deleted here. A note lets you put it back." : "It hasn't been sent, so it is only deleted here. A note lets you put it back.";
 

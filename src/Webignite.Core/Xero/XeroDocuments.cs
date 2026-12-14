@@ -54,8 +54,11 @@ public static class XeroDocuments
     /// The new ones to add, and those brought in before that Xero has changed since. Deleted or voided ones are
     /// only brought in when they were here already, so old mistakes in Xero don't fill the lists.
     /// </summary>
-    public static XeroDocumentsPlan Plan(IEnumerable<StoredDocument> existing, IEnumerable<XeroSalesDocument> fromXero, DateTimeOffset now)
+    public static XeroDocumentsPlan Plan(IEnumerable<StoredDocument> existing, IEnumerable<XeroSalesDocument> fromXero, DateTimeOffset now,
+        IReadOnlyCollection<string>? leftOut = null)
     {
+        // Deleted in Ignis only (XeroLeftOuts): never brought in again.
+        var skip = (leftOut ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var byXeroId = existing.Where(d => d.Xero.Id is not null)
             .GroupBy(d => d.Xero.Id!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -79,7 +82,7 @@ public static class XeroDocuments
                     gone.Add((known.Id, row.Status == XeroStatuses.Voided ? Settlement.Voided : Settlement.Deleted));
                 continue;
             }
-            if (takenOver.Contains(row.Id) || row.Status is XeroStatuses.Deleted or XeroStatuses.Voided || unsure.Any(d => MaybeSame(d, row))
+            if (skip.Contains(row.Id) || takenOver.Contains(row.Id) || row.Status is XeroStatuses.Deleted or XeroStatuses.Voided || unsure.Any(d => MaybeSame(d, row))
                 || numberedHere.Any(d => d.Document.Kind == row.Kind && Same(d.Own!.Number, row.Number)))
                 continue;
             add.Add(ToStored(row, now, null));

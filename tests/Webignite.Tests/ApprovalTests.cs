@@ -142,24 +142,39 @@ public sealed class ApprovalTests : IDisposable
     }
 
     [Fact]
-    public void Only_what_has_never_been_in_Xero_can_be_deleted_here()
+    public void Anything_can_be_deleted_here_and_one_in_Xero_stays_out_of_Ignis_until_Undo()
     {
         var service = new Webignite.Services.DocumentService(store);
         var local = store.Save(Doc(DocumentKind.Quote));
-        var inXero = store.Save(Doc().WithXero(x => x with { State = XeroWriteState.Verified, Id = "x1" }) with { Status = DocumentStatus.InXero });
+        var inXero = store.Save(Doc().WithXero(x => x with { State = XeroWriteState.Verified, Id = "x1", Number = "INV-0042" }) with { Status = DocumentStatus.InXero });
         var fromXero = Doc();
         var takenOver = store.Save(fromXero with { Document = fromXero.Document with { Origin = DocumentOrigin.Xero }, Status = DocumentStatus.InXero, FromXero = new XeroLink { Id = "x2", State = XeroWriteState.Verified } });
+        var writing = store.Save(Doc().WithXero(x => x with { State = XeroWriteState.Writing }));
         Assert.True(Approvals.CanDeleteHere(local));
-        Assert.False(Approvals.CanDeleteHere(inXero));
-        Assert.False(Approvals.CanDeleteHere(takenOver));
+        Assert.True(Approvals.CanDeleteHere(inXero));
+        Assert.True(Approvals.CanDeleteHere(takenOver));
+        Assert.False(Approvals.CanDeleteHere(writing));
+        Assert.Contains("Xero isn't touched", Approvals.DeleteTip(inXero, usesXero: true), StringComparison.Ordinal);
 
-        Assert.Null(service.Delete(inXero.Id, out var problem));
+        Assert.Null(service.Delete(writing.Id, out var problem));
         Assert.Contains("Xero", problem, StringComparison.Ordinal);
-        Assert.NotNull(store.Get(inXero.Id));
+        var goneFromXero = service.Delete(inXero.Id, out _);
+        Assert.NotNull(goneFromXero);
+        Assert.Null(store.Get(inXero.Id));
+        var left = Assert.Single(service.LeftOut());
+        Assert.Equal(("x1", "INV-0042"), (left.XeroId, left.Number));
+        service.Delete(takenOver.Id, out _);
+        Assert.Equal(["x1", "x2"], service.LeftOut().Select(l => l.XeroId));
+        // Undo takes it off the list again; Bring back in Settings does too.
+        service.Restore(goneFromXero!);
+        Assert.Equal(["x2"], service.LeftOut().Select(l => l.XeroId));
+        service.BringBack("x2");
+        Assert.Empty(service.LeftOut());
+
         var gone = service.Delete(local.Id, out _);
         Assert.NotNull(gone);
+        Assert.Empty(service.LeftOut());
         Assert.Null(store.Get(local.Id));
-        // Undo puts it back as it was.
         service.Restore(gone!);
         Assert.Equal(local.Id, store.Get(local.Id)!.Id);
         Assert.Null(service.Delete("nope", out problem));

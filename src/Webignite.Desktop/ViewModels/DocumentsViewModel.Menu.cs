@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Documents;
+using Webignite.Core.Xero;
 
 namespace Webignite.Desktop.ViewModels;
 
@@ -17,7 +18,7 @@ public partial class DocumentsViewModel
         return Editor;
     }
 
-    /// <summary>Deletes a quote or invoice that has never been in Xero, payments and all; the note that follows puts it back.</summary>
+    /// <summary>Deletes a quote or invoice, payments and all (one in Xero from Ignis only); the note that follows puts it back.</summary>
     [RelayCommand]
     private void DeleteRow(DocumentRow row) => Delete(row.Stored.Id);
 
@@ -32,9 +33,10 @@ public partial class DocumentsViewModel
         }
         Refresh();
         var what = gone.Document.Document.Kind == DocumentKind.Quote ? "quote" : "invoice";
-        var which = OwnInvoicing.NumberOf(gone.Document) is { Length: > 0 } number ? " " + number
+        var which = (OwnInvoicing.NumberOf(gone.Document) ?? gone.Document.Xero.Number ?? gone.Document.FromXero?.Number) is { Length: > 0 } number ? " " + number
             : string.IsNullOrWhiteSpace(gone.Document.Document.Customer.Name) ? "" : " for " + gone.Document.Document.Customer.Name;
-        services.OfferUndo($"Deleted the {what}{which}", () =>
+        var xero = XeroLeftOuts.IdsOf(gone.Document).Count > 0 ? " from Ignis. Xero still has it" : "";
+        services.OfferUndo($"Deleted the {what}{which}{xero}", () =>
         {
             services.Documents.Restore(gone);
             Refresh();
