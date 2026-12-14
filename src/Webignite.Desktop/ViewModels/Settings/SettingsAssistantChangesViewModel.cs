@@ -41,9 +41,35 @@ public sealed partial class SettingsAssistantChangesViewModel : ViewModelBase
             PutMailBackAsync(entry).Forget("Putting mail back where it was", tell: true);
             return;
         }
+        if (entry.Field == MailRuleUndo.Field)
+        {
+            PutRuleBack(entry);
+            return;
+        }
         var problem = new AssistantPutBack(services.Store, services.Projects, services.Clients, services.Contacts, services.Notes).Apply(entry);
         AssistantChangesMessage = problem ?? "Put back.";
         LoadAssistantChanges();
+    }
+
+    // A mail rule Claude or ChatGPT made, changed or removed goes back to how it was; the other rules stay as they are.
+    private void PutRuleBack(AssistantLog.Entry entry)
+    {
+        if (!entry.CanPutBack)
+        {
+            AssistantChangesMessage = "That has been put back already.";
+            return;
+        }
+        var rules = services.Settings.MailRules;
+        if (MailRuleUndo.PutBack(rules.Rules, entry.Before) is not { } back)
+        {
+            AssistantChangesMessage = "That can't be put back.";
+            return;
+        }
+        services.Settings.MailRules = rules with { Rules = back };
+        AssistantLog.MarkPutBack(services.Store, entry.Id);
+        AssistantChangesMessage = "Put back.";
+        LoadAssistantChanges();
+        services.AreasChanged?.Invoke(["mail"]);
     }
 
     // Mail Claude or ChatGPT moved goes back to the folders it came from, by the numbers the server gave it where it went.

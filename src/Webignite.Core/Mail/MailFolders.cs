@@ -126,13 +126,16 @@ public static class MailSearch
 
 /// <summary>
 /// A mailbox in the folder list starts folded: only its name shows, and a click on the name opens its Inbox. Its
-/// arrow drops the folders down (Inbox among them). The folder open now stays in sight while folded, so it's never
-/// hidden from under you, except the Inbox, which the name itself stands for. Which mailboxes are opened is kept by
-/// their ids.
+/// arrow drops its folders down: the mailbox's own (Inbox, Drafts, Sent, Archive, Junk, Trash), then a Folders row
+/// that folds the person's own folders away, also folded to start with. The folder open now stays in sight while
+/// folded, so it's never hidden from under you, except the Inbox, which the name itself stands for. Which mailboxes
+/// and which Folders rows are opened is kept by mailbox id.
 /// </summary>
 public static class MailboxFolding
 {
-    public static bool Shows(bool folded, FolderRole role, bool isCurrent) => !folded || isCurrent && role != FolderRole.Inbox;
+    public static bool Shows(bool folded, bool ownFolded, FolderRole role, bool isCurrent) => role == FolderRole.Other
+        ? !folded && !ownFolded || isCurrent
+        : !folded || isCurrent && role != FolderRole.Inbox;
 
     public static bool IsFolded(IReadOnlyList<string>? opened, string mailboxId) => opened?.Contains(mailboxId, StringComparer.Ordinal) != true;
 

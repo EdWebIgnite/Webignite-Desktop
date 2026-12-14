@@ -851,6 +851,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("mail-opened", value.ToList());
     }
 
+    /// <summary>The mailboxes whose own folders are dropped down under their Folders row in Mail's folder list, by id.</summary>
+    public IReadOnlyList<string> OpenedMailboxFolders
+    {
+        get => store.GetSetting<List<string>>("mail-folders-opened") ?? [];
+        set => store.SetSetting("mail-folders-opened", value.ToList());
+    }
+
     /// <summary>The order the mailboxes were dragged into in Mail's folder list, by id (<c>MailboxOrder</c>).</summary>
     public IReadOnlyList<string> MailboxOrder
     {

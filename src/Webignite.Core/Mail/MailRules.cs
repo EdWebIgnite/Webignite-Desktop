@@ -215,3 +215,38 @@ public static class MailRules
 
     private static string DomainOf(string address) => address.LastIndexOf('@') is var at and >= 0 ? address[(at + 1)..].Trim() : "";
 }
+
+/// <summary>
+/// Put back for a rule Claude or ChatGPT made, changed or removed: the rule as it was (none, when they made it) is kept
+/// with the change, and putting it back makes the rules as they were for that one rule, leaving the others as they are.
+/// </summary>
+public static class MailRuleUndo
+{
+    /// <summary>The field the change is kept under in the list of what assistants changed.</summary>
+    public const string Field = "mail-rule";
+
+    private sealed record Kept(string Id, MailRule? Was);
+
+    public static string Keep(string id, MailRule? was) => System.Text.Json.JsonSerializer.Serialize(new Kept(id, was));
+
+    /// <summary>The rules with that one rule as it was, or null when what was kept can't be read.</summary>
+    public static IReadOnlyList<MailRule>? PutBack(IReadOnlyList<MailRule> rules, string? kept)
+    {
+        Kept? read;
+        try
+        {
+            read = string.IsNullOrWhiteSpace(kept) ? null : System.Text.Json.JsonSerializer.Deserialize<Kept>(kept);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+        if (read is null || string.IsNullOrEmpty(read.Id))
+            return null;
+        if (read.Was is null)
+            return [.. rules.Where(r => r.Id != read.Id)];
+        return rules.Any(r => r.Id == read.Id)
+            ? [.. rules.Select(r => r.Id == read.Id ? read.Was : r)]
+            : [.. rules, read.Was];
+    }
+}

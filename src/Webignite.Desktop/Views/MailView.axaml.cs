@@ -270,6 +270,15 @@ public partial class MailView : FullBleedView
         e.Handled = true;
     }
 
+    /// <summary>Mail dragged over a mailbox's folded Folders row opens it, so the mail can go into one of them.</summary>
+    private void OwnFoldersDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = DragDropEffects.None;
+        e.Handled = true;
+        if ((sender as Control)?.DataContext is MailboxNodeViewModel { IsOwnFolded: true } mailbox && Dragged(e) is not null)
+            mailbox.ToggleOwnFoldCommand.Execute(null);
+    }
+
     private void FolderDragLeave(object? sender, DragEventArgs e)
     {
         if ((sender as Control)?.DataContext is FolderNodeViewModel folder)
