@@ -16,7 +16,7 @@ public sealed partial class AssistantTools
 
     public sealed record FolderRemoved(string Mailbox, string Name, string Path);
 
-    public sealed record MailFiled(string Mailbox, string Folder, int Moved, int AlreadyThere, IReadOnlyList<string> NewIds, string? Note);
+    public sealed record MailFiled(string Mailbox, string Folder, int Moved, int AlreadyThere, IReadOnlyList<string> NewIds, string? Checked, string? Note);
 
     /// <summary>Makes a mail folder, inside another or, when none is given, inside the inbox. One already there is used as it is.</summary>
     public async Task<FolderMade> CreateFolderAsync(string? mailbox, string name, string? parent, string who, CancellationToken cancel = default)
@@ -128,10 +128,29 @@ public sealed partial class AssistantTools
                 AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, said);
             AssistantSignal.Touch(store, "mail", clock);
         }
+        var check = mailToMove.Count == 0 ? null : AssistantMailMoves.Checked(await CheckAsync(account, mailToMove, moved, target.Path, cancel), target.Name);
         var note = moved.Count < mailToMove.Count
             ? $"The mail server didn't say the new number of {mailToMove.Count - moved.Count}, so search {target.Name} again to find them."
             : null;
-        return new MailFiled(account.Address, target.Name, mailToMove.Count, alreadyThere, [.. moved.Select(m => AssistantMail.Id(m.Now))], note);
+        return new MailFiled(account.Address, target.Name, mailToMove.Count, alreadyThere, [.. moved.Select(m => AssistantMail.Id(m.Now))], check, note);
+    }
+
+    // A move is checked on the server so the assistant knows before it removes the folder the mail came from. A check
+    // that can't be made is said, never taken for a yes.
+    private async Task<MoveCheck?> CheckAsync(MailAccount account, IReadOnlyList<MailSummary> asked, IReadOnlyList<MailMoved> moved, string target, CancellationToken cancel)
+    {
+        try
+        {
+            var check = await mail.CheckMovedAsync(account, asked, moved, target, cancel);
+            if (!AssistantMailMoves.AllLanded(check))
+                AppLog.Write($"Mail moved by an assistant in {account.Address}: {check.Landed} of {check.Asked} found in {target}, {check.StillThere} still where they were.");
+            return check;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            AppLog.Write($"Checking mail moved by an assistant in {account.Address}: {e.Message}");
+            return null;
+        }
     }
 
     private async Task<MailFolder> TargetAsync(MailAccount account, string folder, CancellationToken cancel)
