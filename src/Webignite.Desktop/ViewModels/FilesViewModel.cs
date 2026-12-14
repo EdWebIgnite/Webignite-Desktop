@@ -14,7 +14,7 @@ namespace Webignite.Desktop.ViewModels;
 /// while it is shown, and thumbnails are drawn only for what is on screen; both stop when the page is let go.
 /// The changes it makes are in FilesViewModel.Actions.cs.
 /// </summary>
-public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDisposable, ITabTitle, IHasPanes
+public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDisposable, ITabTitle, IHasPanes, IGoesBack
 {
     private readonly AppServices services;
     private readonly DispatcherTimer reloadSoon = new() { Interval = TimeSpan.FromMilliseconds(300) };
@@ -308,9 +308,13 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         BackCommand.NotifyCanExecuteChanged();
         ForwardCommand.NotifyCanExecuteChanged();
         UpCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanGoBack));
     }
 
-    private bool CanGoBack() => back.Count > 0;
+    // The back arrow, Esc and the mouse's back button go to the folder before, as Back (Alt+Left) does.
+    public bool CanGoBack => back.Count > 0;
+
+    public void GoBack() => Back();
     private bool CanGoForward() => forward.Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]

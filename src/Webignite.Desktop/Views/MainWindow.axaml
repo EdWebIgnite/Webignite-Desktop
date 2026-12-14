@@ -86,6 +86,9 @@
           <Button Classes="navtoggle" HorizontalAlignment="Center" Command="{Binding Search.ShowCommand}" ToolTip.Tip="Search (Ctrl+K)">
             <c:Icon Data="{StaticResource Icon.Search}" Size="18" />
           </Button>
+          <Button Classes="navtoggle navback" HorizontalAlignment="Center" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" ToolTip.Tip="Back (Esc)">
+            <c:Icon Data="{StaticResource Icon.Back}" Size="18" />
+          </Button>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
           <Button Classes="navtoggle" HorizontalAlignment="Center" ToolTip.Tip="{Binding NotificationsTip}">
@@ -193,6 +196,15 @@
               <TextBlock DockPanel.Dock="Right" Text="Ctrl+K" FontSize="{DynamicResource Text11}" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
               <c:Icon Classes="navicon" Data="{StaticResource Icon.Search}" Size="16" Foreground="{DynamicResource NavMuted}" Margin="0,0,10,0" VerticalAlignment="Center" />
               <TextBlock Text="Search" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Button>
+          <!-- Back within the page on screen: from an invoice to the list, from Mail rules to the mail. -->
+          <Button Classes="navsearch navback" Margin="0,6,0,0" HorizontalAlignment="Stretch" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}"
+                  ToolTip.Tip="Back within this page">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="Esc" FontSize="{DynamicResource Text11}" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
+              <c:Icon Classes="navicon" Data="{StaticResource Icon.Back}" Size="16" Foreground="{DynamicResource NavMuted}" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <TextBlock Text="Back" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
             </DockPanel>
           </Button>
         </StackPanel>
@@ -408,7 +420,12 @@
         <!-- Never overlapping: as the window narrows, the buttons lose their words, then the tabs, then Search and
              Chat move into the ... menu (MainWindow.Menu.cs, SqueezeTop). -->
         <c:SqueezeRow x:Name="TopRow">
-          <c:AreaBar x:Name="Areas" Tabs="{Binding AreaTabs}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left">
+            <Button Classes="pageback" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" ToolTip.Tip="Back (Esc)">
+              <c:Icon Data="{StaticResource Icon.Back}" Size="15" />
+            </Button>
+            <c:AreaBar x:Name="Areas" Tabs="{Binding AreaTabs}" VerticalAlignment="Center" />
+          </StackPanel>
           <ContentControl x:Name="MenuBarHost" VerticalAlignment="Center" ClipToBounds="False" />
         </c:SqueezeRow>
       </Border>

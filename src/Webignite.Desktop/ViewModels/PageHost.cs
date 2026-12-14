@@ -40,6 +40,20 @@ public sealed partial class PageHost(Module module, Func<ViewModelBase> build) :
     {
         if (e.PropertyName == nameof(ITabTitle.TabTitle))
             OnPropertyChanged(nameof(Title));
+        else if (e.PropertyName == nameof(IGoesBack.CanGoBack))
+            OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    /// <summary>Whether the page has a screen open to go back from (<see cref="IGoesBack"/>). A page not built has none.</summary>
+    public bool CanGoBack => page is IGoesBack { CanGoBack: true };
+
+    /// <summary>Goes back one step within the page. Returns false when there was nowhere to go back to.</summary>
+    public bool GoBack()
+    {
+        if (page is not IGoesBack { CanGoBack: true } back)
+            return false;
+        back.GoBack();
+        return true;
     }
 
     /// <summary>Whether the page has been built and not let go since.</summary>
@@ -59,6 +73,7 @@ public sealed partial class PageHost(Module module, Func<ViewModelBase> build) :
         (old as IDisposable)?.Dispose();
         OnPropertyChanged(nameof(IsBuilt));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(CanGoBack));
         return true;
     }
 

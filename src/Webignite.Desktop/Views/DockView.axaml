@@ -28,6 +28,12 @@
       <Setter Property="Foreground" Value="{DynamicResource DockText}" />
     </Style>
     <!-- The page on screen is the lit one: the dock's own colours the other way round. -->
+    <Style Selector="Button.dockitem.dockback:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.dockitem.dockback:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="Button.dockitem.current">
       <Setter Property="Background" Value="{DynamicResource DockText}" />
       <Setter Property="Foreground" Value="{DynamicResource DockSolid}" />
@@ -167,6 +173,15 @@
     </Border>
     <Border Grid.Column="1" Classes="dock">
       <StackPanel Orientation="Horizontal" Spacing="4">
+        <!-- Back within the page on screen, when there are no tabs across the top to carry it. -->
+        <Button Classes="dockitem dockback" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" IsVisible="{Binding !MenuPart.HasTopTabs}"
+                ToolTip.Tip="Back within this page (Esc)">
+          <StackPanel Spacing="4">
+            <c:Icon Data="{StaticResource Icon.Back}" Size="20" HorizontalAlignment="Center" />
+            <TextBlock Text="Back" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Width="1" Margin="4,10" Background="{DynamicResource DockLine}" IsVisible="{Binding !MenuPart.HasTopTabs}" />
         <ItemsControl x:Name="DockItems" ItemsSource="{Binding MenuPart.Dock}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>

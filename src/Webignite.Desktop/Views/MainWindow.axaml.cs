@@ -22,6 +22,15 @@ public partial class MainWindow : Window
         InitializeComponent();
         // Made before the window's template is applied, so it can put itself in the window's top layer.
         notes = new WindowNotificationManager(this) { Position = NotificationPosition.BottomRight, MaxItems = 3 };
+        // The mouse's back button, wherever it is pressed: back within the page, as the arrow and Esc go.
+        AddHandler(PointerPressedEvent, MouseBack, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private void MouseBack(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed
+            && DataContext is MainViewModel main && main.GoBack())
+            e.Handled = true;
     }
 
     private MainViewModel? wired; // the view model whose events this window listens to
@@ -308,7 +317,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        // Esc nobody else wanted: close what is open on the page, e.g. an invoice or a client.
+        // Esc nobody else wanted: back within the page, e.g. from an invoice to the list, as the back arrow goes.
         if (e.Key == Key.Escape && !e.Handled && DataContext is MainViewModel page && page.GoBack())
         {
             e.Handled = true;

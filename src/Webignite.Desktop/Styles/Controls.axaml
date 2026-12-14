@@ -233,6 +233,27 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="CornerRadius" Value="4" />
   </Style>
+  <!-- The back arrow before the tabs across the top (and on the dock): back within the page on screen, greyed when
+       there is nowhere to go back to. -->
+  <Style Selector="Button.pageback">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="Padding" Value="7" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.pageback:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="Button.pageback:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Button.pageback:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <Style Selector="c|AreaBar">
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     <Setter Property="OnForeground" Value="{DynamicResource Text}" />

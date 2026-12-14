@@ -14,7 +14,7 @@ namespace Webignite.Desktop.ViewModels;
 /// tasks. Tasks are given to someone, dated and ticked off in the list, and dragged to a new place or heading.
 /// What's typed in a name or title is saved a moment after typing stops. Nothing syncs yet.
 /// </summary>
-public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IDisposable
+public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IDisposable, IGoesBack
 {
     private readonly AppServices services;
     public ProjectOverviewPart OverviewPart { get; }
@@ -336,8 +336,19 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     // The open project
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsClosed), nameof(TabTitle), nameof(HoldsWork), nameof(Showing))]
+    [NotifyPropertyChangedFor(nameof(IsClosed), nameof(TabTitle), nameof(HoldsWork), nameof(Showing), nameof(CanGoBack))]
     public partial bool IsOpen { get; private set; }
+
+    // Back from an open task closes it; back from a project closes the project. What was typed is saved either way.
+    public bool CanGoBack => Detail is not null || IsOpen;
+
+    public void GoBack()
+    {
+        if (Detail is not null)
+            CloseTask();
+        else if (IsOpen)
+            Close();
+    }
 
     public bool IsClosed => !IsOpen && !IsMyTasks && !IsTemplates;
 

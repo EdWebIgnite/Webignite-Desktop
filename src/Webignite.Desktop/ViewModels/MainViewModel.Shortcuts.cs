@@ -127,26 +127,14 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Esc: goes back from what is open on the page, the way its Back or Close does (saving what was typed).
-    /// A quote or invoice opened from a client goes back to the client. Returns false when nothing is open.
+    /// The back arrow, Esc and the mouse's back button: back one step within the page on screen (an invoice to the list,
+    /// a quote opened from a client to the client, Mail rules to the mail), saving what was typed as its Back or Done
+    /// does. Never to another page. Returns false when there is nowhere to go back to.
     /// </summary>
-    public bool GoBack()
-    {
-        switch (Current.Page)
-        {
-            case DocumentsViewModel { Editor: { } editor }:
-                editor.BackCommand.Execute(null);
-                return true;
-            case ClientsViewModel { Detail: { Editor: { } editor } }:
-                editor.BackCommand.Execute(null);
-                return true;
-            case ClientsViewModel { Detail: { } client }:
-                client.BackCommand.Execute(null);
-                return true;
-            default:
-                return false;
-        }
-    }
+    public bool GoBack() => Current.GoBack();
+
+    [RelayCommand]
+    private void Back() => GoBack();
 
     /// <summary>Ctrl+1 to Ctrl+9: the pages in the order the menu lists them.</summary>
     [RelayCommand]

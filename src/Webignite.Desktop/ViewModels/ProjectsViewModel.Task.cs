@@ -13,7 +13,7 @@ namespace Webignite.Desktop.ViewModels;
 public sealed partial class ProjectsViewModel
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTask))]
+    [NotifyPropertyChangedFor(nameof(HasTask), nameof(CanGoBack))]
     public partial TaskDetail? Detail { get; private set; }
 
     public bool HasTask => Detail is not null;
