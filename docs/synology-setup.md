@@ -188,21 +188,27 @@ That folder also holds the server's own secret and licence key, so keep the back
 
 ## Keeping it up to date
 
-When the sync server changes, I'll tell you. Then:
+It keeps itself up to date. The project's second container, **system_sync-updater-1**, looks every night at 03:00
+for a newer sync server. If there is one, it downloads it, restarts the server (sync pauses for a minute) and removes
+the old copy. Your data stays in the `data` folder. It looks only at **system_sync-server-1**, never at anything
+else on the NAS. Its **Log** tab says when it last looked and what it did, and when it looks next.
 
-1. Open **Container Manager**, **Image**.
-2. **ghcr.io/edwebignite/webignite-server** shows **Update available**. Click it, then **Update**.
+Synology's own **Update available** on the Image page doesn't notice new versions on GitHub's registry
+(`ghcr.io`), which is why this is done by the updater.
 
-It downloads the new version and restarts the server. Sync pauses for a minute and carries on.
+A NAS set up before 14 Dec 2026 doesn't have the updater yet. To add it (once), with the newest server at the same time:
 
-If it doesn't say **Update available**, Synology hasn't noticed the new version yet, and **Build** on the project
-won't fetch it either while the old one is on the NAS. Then take the old one off first (your data stays in the
-`data` folder):
+1. **Container Manager**, **Project**, **system_sync**, **Action**, **Stop**.
+2. **Container**, **system_sync-server-1**, **Action**, **Delete**. The data stays in the `data` folder.
+3. **Image**, tick **ghcr.io/edwebignite/webignite-server**, **Delete**.
+4. **Project**, double-click **system_sync**, **YAML Configurations**: replace it all with
+   [deploy/synology/compose.yaml](https://github.com/EdWebIgnite/Webignite-Desktop/blob/main/deploy/synology/compose.yaml)
+   and **Save**, choosing **Build and start the project**.
+5. **Container** shows **system_sync-server-1** and **system_sync-updater-1** with green dots. The updater's
+   **General** tab shows **Execution Command** `system_sync-server-1`, and its **Log** shows the next run at 03:00.
 
-1. **Container**, **system_sync-server-1**, **Action**, **Stop**, then **Action**, **Delete**.
-2. **Image**, tick **ghcr.io/edwebignite/webignite-server**, **Delete**.
-3. **Project**, **system_sync**, **Action**, **Build**. It downloads the newest one and starts it.
-4. **Image** shows today's date under **Time Created**.
+To update straight away instead of waiting for the night, do steps 1 to 3, then **Project**, **system_sync**,
+**Action**, **Build**.
 
 ## Your own workspace free for good
 
