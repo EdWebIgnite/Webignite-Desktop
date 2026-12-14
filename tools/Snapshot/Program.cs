@@ -1800,7 +1800,9 @@ Save("dark-mail");
 // Asana's dark look, as Eddie uses it: calm rows, and a mailbox folded up to its name, as every mailbox starts.
 services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Dark, DarkPalette = DarkPalette.Asana };
 {
-    var foldedBox = vm.Mail.Mailboxes.First(m => m.HasTitle);
+    var foldedBox = vm.Mail.Mailboxes.First(m => m.HasTitle && m.OwnFolders.Count > 0);
+    var noneMade = vm.Mail.Mailboxes.FirstOrDefault(m => m.HasTitle && m.OwnFolders.Count == 0);
+    Check("A mailbox with no folders made has no Folders row", noneMade is null || !noneMade.ShowsOwnRow);
     if (!foldedBox.IsFolded)
         foldedBox.ToggleFoldCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();

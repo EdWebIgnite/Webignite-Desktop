@@ -99,8 +99,8 @@ public partial class MailboxNodeViewModel : ViewModelBase
 
     public bool IsOwnOpen => !IsOwnFolded;
 
-    /// <summary>The Folders row shows on an open mailbox.</summary>
-    public bool ShowsOwnRow => HasTitle && !IsFolded;
+    /// <summary>The Folders row shows on an open mailbox that has folders the person made.</summary>
+    public bool ShowsOwnRow => HasTitle && !IsFolded && OwnFolders.Count > 0;
 
     /// <summary>The unread mail in the person's own folders, on the Folders row while they're folded away.</summary>
     public string OwnUnreadText => IsOwnFolded && OwnFolders.Sum(f => f.Unread) is > 0 and var unread ? unread.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
@@ -110,8 +110,8 @@ public partial class MailboxNodeViewModel : ViewModelBase
 
     [ObservableProperty] public partial bool DropBelow { get; set; }
 
-    /// <summary>New folder shows on an open mailbox with its own folders showing.</summary>
-    public bool ShowsNewFolder => HasTitle && !IsFolded && !IsOwnFolded;
+    /// <summary>New folder shows on an open mailbox with the folders made showing, or none made yet.</summary>
+    public bool ShowsNewFolder => HasTitle && !IsFolded && (!IsOwnFolded || OwnFolders.Count == 0);
 
     partial void OnIsFoldedChanged(bool value) => ShowFolders();
 
