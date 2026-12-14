@@ -9,6 +9,11 @@
 # It runs as root inside its container because Synology's own permissions on shared folders don't let the image's
 # usual user write to the data folder. It can only reach that one folder. Logs use Docker's usual format, which
 # is the one Container Manager's Log tab can show.
+#
+# The updater (Watchtower, the maintained fork, as the original was archived in Dec 2025) looks once a night at 03:00
+# for a newer sync server, and if there is one, downloads it, restarts the server with the same settings and removes
+# the old copy. It watches only system_sync-server-1, named on its last line, never Synology's own containers.
+# Synology's Image page doesn't notice new versions on ghcr.io, so without it every update is done by hand.
 
 services:
   server:
@@ -21,3 +26,14 @@ services:
       Logging__LogLevel__Webignite.Server.NightlyBackup: Information
     volumes:
       - ./data:/data
+
+  updater:
+    image: nickfedor/watchtower:latest
+    restart: unless-stopped
+    environment:
+      TZ: Africa/Johannesburg
+      WATCHTOWER_SCHEDULE: "0 0 3 * * *"
+      WATCHTOWER_CLEANUP: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: system_sync-server-1
