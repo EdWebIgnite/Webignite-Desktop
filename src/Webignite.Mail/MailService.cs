@@ -453,6 +453,24 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         await SyncAccountAsync(account, cancel);
     }
 
+    /// <summary>
+    /// Moves one of your own folders, with the folders and mail inside it, into another folder (Inbox when
+    /// <paramref name="into"/> is null), then reads the folder list again. Returns its path now.
+    /// </summary>
+    public async Task<string> MoveFolderAsync(MailAccount account, string path, string? into, CancellationToken cancel = default)
+    {
+        var now = await WithImap(account, async imap =>
+        {
+            var folder = await imap.GetFolderAsync(path, cancel);
+            var parent = string.IsNullOrEmpty(into) || into.Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? imap.Inbox : await imap.GetFolderAsync(into, cancel);
+            await folder.RenameAsync(parent, folder.Name, cancel);
+            await Subscribe(folder, cancel);
+            return folder.FullName;
+        }, cancel, repeatable: false);
+        await SyncAccountAsync(account, cancel);
+        return now;
+    }
+
     /// <summary>Removes one of your own folders from the server. Only an empty folder with nothing inside it can go.</summary>
     public async Task DeleteFolderAsync(MailAccount account, string path, CancellationToken cancel = default)
     {

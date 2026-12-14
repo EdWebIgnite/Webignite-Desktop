@@ -16,6 +16,8 @@ public sealed partial class AssistantTools
 
     public sealed record FolderRemoved(string Mailbox, string Name, string Path);
 
+    public sealed record FolderMoved(string Mailbox, string Name, string From, string Path, int RulesFollowed);
+
     public sealed record MailFiled(string Mailbox, string Folder, int Moved, int AlreadyThere, IReadOnlyList<string> NewIds, string? Checked, string? Note);
 
     /// <summary>Makes a mail folder, inside another or, when none is given, inside the inbox. One already there is used as it is.</summary>
@@ -64,6 +66,37 @@ public sealed partial class AssistantTools
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Renamed the mail folder {target.Name} to {wanted} in {account.Address}");
         AssistantSignal.Touch(store, "mail", clock);
         return new FolderRenamed(account.Address, target.Name, wanted, path, following);
+    }
+
+    /// <summary>
+    /// Moves one of the person's own folders, with everything inside it, into another folder, or back up to the inbox
+    /// when <paramref name="into"/> is Inbox. Rules moving mail into it, or a folder inside it, follow it. Put back
+    /// moves it back.
+    /// </summary>
+    public async Task<FolderMoved> MoveFolderAsync(string? mailbox, string folder, string into, string who, CancellationToken cancel = default)
+    {
+        var account = OneMailbox(mailbox);
+        var moving = OwnFolder(account, folder, "moved");
+        if (string.IsNullOrWhiteSpace(into))
+            throw new AssistantException("Say which folder to move it into: a name or path from list_mailboxes, or Inbox.");
+        var folders = store.ListMailFolders(account.Id);
+        var target = OneFolder(account, into);
+        if (Snooze.IsSnoozeFolder(target))
+            throw new AssistantException($"{target.Name} is where Ignis keeps snoozed mail, so folders don't go inside it.");
+        if (AssistantMailMoves.CheckFolderMove(moving, target, folders) is { } problem)
+            throw new AssistantException(problem);
+        var wasIn = FolderNames.Parent(moving.Path);
+        if (wasIn == target.Path)
+            return new FolderMoved(account.Address, moving.Name, wasIn, moving.Path, 0);
+        var path = await mail.MoveFolderAsync(account, moving.Path, target.Path, cancel);
+        var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
+        var following = MailRules.MovingInto(rules.Rules, account.Id, moving.Path).Count;
+        if (following > 0)
+            store.SetSetting(MailRuleSettings.SettingName, rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, moving.Path, path) });
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Moved the mail folder {moving.Name} into {target.Name} in {account.Address}",
+            field: AssistantMailMoves.FolderMovedField, before: AssistantMailMoves.KeepFolder(path, wasIn));
+        AssistantSignal.Touch(store, "mail", clock);
+        return new FolderMoved(account.Address, moving.Name, wasIn, path, following);
     }
 
     /// <summary>

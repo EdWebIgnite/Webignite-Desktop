@@ -97,6 +97,18 @@ public static class FolderNames
         return parent.Length == 0 ? name.Trim() : parent + path[parent.Length] + name.Trim();
     }
 
+    /// <summary>
+    /// A folder's path once it is moved into another, with the separator the server uses: "INBOX.Banking" moved into
+    /// "INBOX.Finance" is "INBOX.Finance.Banking". Into "" it sits at the top.
+    /// </summary>
+    public static string MovedInto(string path, string into)
+    {
+        var parent = Parent(path);
+        var name = parent.Length == 0 ? path : path[(parent.Length + 1)..];
+        var separator = parent.Length == 0 ? (into.Contains('/', StringComparison.Ordinal) ? '/' : '.') : path[parent.Length];
+        return into.Length == 0 ? name : into + separator + name;
+    }
+
     /// <summary>Whether a path is this folder or a folder somewhere inside it.</summary>
     public static bool IsAtOrInside(string path, string folder) =>
         path.Equals(folder, StringComparison.Ordinal)

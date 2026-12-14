@@ -132,6 +132,18 @@ public sealed class MailTools(AssistantTools tools)
         CancellationToken cancellationToken = default) =>
         Run(async () => Json(await tools.RenameFolderAsync(mailbox, folder, new_name, DraftedBy(server), cancellationToken)));
 
+    [McpServerTool(Name = "move_mail_folder", Title = "Move a mail folder into another", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Moves a folder Eddie made, with the folders and mail inside it, into another folder of the same mailbox, or back up to the inbox "
+        + "with into set to Inbox. Never into Trash, Junk, Drafts or Sent, and never into itself. Mail rules follow it. Eddie can put it back. "
+        + "Use this instead of making a new folder, moving the mail and removing the old one.")]
+    public Task<string> MoveMailFolder(
+        [Description("The folder to move, a name or path from list_mailboxes.")] string folder,
+        [Description("The folder to put it in, a name or path from list_mailboxes, or Inbox.")] string into,
+        [Description("Mailbox address, e.g. eddie@webignite.co.za. Needed when more than one mailbox is shared.")] string? mailbox = null,
+        McpServer? server = null,
+        CancellationToken cancellationToken = default) =>
+        Run(async () => Json(await tools.MoveFolderAsync(mailbox, folder, into, DraftedBy(server), cancellationToken)));
+
     [McpServerTool(Name = "delete_mail_folder", Title = "Remove an empty mail folder", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes a folder Eddie made, only when it is empty with no folders inside it and no mail rule moves mail into it. "
         + "Mail is never deleted: a folder with mail in it stays. Inbox, Sent, Drafts, Archive, Junk and Trash always stay.")]
