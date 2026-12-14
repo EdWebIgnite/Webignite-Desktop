@@ -13,7 +13,7 @@ namespace Webignite.Desktop.ViewModels;
 /// What you can do to the selected mail (mark, move, archive, categories) is in MailViewModel.Actions.cs, and
 /// making folders and categories in MailViewModel.Editors.cs.
 /// </summary>
-public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisposable
+public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisposable, IGoesBack
 {
     public bool HoldsWork => Composer is not null || SendingPart.HasPendingSend || SendingPart.IsSending;
 
@@ -119,7 +119,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasComposer), nameof(ShowReader), nameof(ShowNothing), nameof(ShowMany), nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(HasComposer), nameof(ShowReader), nameof(ShowNothing), nameof(ShowMany), nameof(ShowActions), nameof(CanGoBack))]
     public partial ComposeViewModel? Composer { get; set; }
 
     [ObservableProperty]
@@ -189,12 +189,34 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     /// <summary>The three panes show, unless Focus fills the page.</summary>
     public bool ShowPanes => ShowMail && FocusPart.Showing is null;
 
-    internal void FocusChanged() => OnPropertyChanged(nameof(ShowPanes));
+    internal void FocusChanged()
+    {
+        OnPropertyChanged(nameof(ShowPanes));
+        OnPropertyChanged(nameof(CanGoBack));
+    }
 
     internal void RulesShownChanged()
     {
         OnPropertyChanged(nameof(ShowMail));
         OnPropertyChanged(nameof(ShowPanes));
+        OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    // Back from what is over the mail, the one on top first: Mail rules, then Focus, then a mail being written, which
+    // is kept as a draft when anything was typed. Setting up a mailbox has its own Cancel, so a password half typed is
+    // never dropped by a stray Esc.
+    public bool CanGoBack => RulesPart.ShowRules || FocusPart.Showing is not null || Composer is not null;
+
+    public void GoBack()
+    {
+        if (RulesPart.ShowRules)
+            RulesPart.CloseRules();
+        else if (FocusPart.Showing is not null)
+            FocusPart.Leave();
+        else if (Composer is { HasChanges: true } writing)
+            writing.SaveAndCloseCommand.Execute(null);
+        else if (Composer is { } empty)
+            CloseComposer(empty);
     }
     public bool HasReader => Reader is not null;
     public bool NoMessages => Messages.Count == 0;

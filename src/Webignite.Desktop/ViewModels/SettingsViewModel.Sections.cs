@@ -194,8 +194,36 @@ public partial class SettingsViewModel
     public ShortcutsPart Shortcuts => field ??= new ShortcutsPart(
         () => MainViewModel.AllShortcuts(services.Settings.Screenshots, services.Settings.Notes.QuickShortcut));
 
+    // The sections looked at, for the back arrow: back goes to the one before, and on back from there.
+    private readonly Webignite.Core.Layout.BackTrail<string> trail = new();
+    private bool goingBack;
+
+    partial void OnCurrentChanging(Section oldValue, Section newValue)
+    {
+        if (!goingBack)
+            trail.Moved(oldValue.Key, newValue.Key);
+    }
+
+    public bool CanGoBack => trail.CanGoBack;
+
+    public void GoBack()
+    {
+        if (!trail.TryBack(out var key))
+            return;
+        goingBack = true;
+        try
+        {
+            Open(key);
+        }
+        finally
+        {
+            goingBack = false;
+        }
+    }
+
     partial void OnCurrentChanged(Section value)
     {
+        OnPropertyChanged(nameof(CanGoBack));
         if (value.Key == "shortcuts")
             Shortcuts.Open();
         else

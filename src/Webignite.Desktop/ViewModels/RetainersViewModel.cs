@@ -9,7 +9,7 @@ using Webignite.Core;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The Retainers module: clients billed the same every month, with the invoice drafted for you.</summary>
-public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWork
+public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWork, IGoesBack
 {
     public bool HoldsWork => Editor is not null || renewals?.HoldsWork == true;
 
@@ -58,10 +58,15 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
     [ObservableProperty] public partial string Message { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsListing))]
+    [NotifyPropertyChangedFor(nameof(IsListing), nameof(CanGoBack))]
     public partial RetainerEditorViewModel? Editor { get; set; }
 
     public bool IsListing => Editor is null;
+
+    // Back from a retainer being set up keeps it: saved when something was changed (staying open if it needs fixing).
+    public bool CanGoBack => Editor is not null;
+
+    public void GoBack() => Editor?.Leave();
     public bool IsEmpty => Rows.Count == 0;
     public bool HasMessage => Message.Length > 0;
 
@@ -173,6 +178,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
     private readonly Retainer? existing;
     private readonly HashSet<string> draftsMade;
     private readonly DocumentSettings documentSettings;
+    private bool ready, changed;
 
     public RetainerEditorViewModel(Retainer? existing, AppServices services, Action<bool> close)
     {
@@ -196,6 +202,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         if (Lines.Count == 0)
             Lines.Add(new LineRowViewModel(Recalculate) { Description = "Hosting, " + RetainerSchedule.MonthPlaceholder });
         Recalculate();
+        ready = true;
     }
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
@@ -257,6 +264,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
     {
         if (StartChoices is null)
             return;
+        changed |= ready;
         var retainer = Build();
         Total = $"{Money.Show(retainer.MonthlyAmount)} a month";
         var next = RetainerSchedule.NextDate(retainer, draftsMade, Today);
@@ -282,4 +290,13 @@ public partial class RetainerEditorViewModel : ViewModelBase
 
     [RelayCommand]
     private void Cancel() => close(false);
+
+    /// <summary>The back arrow: saves what was changed, as Save does (staying open while it needs fixing), or just goes back.</summary>
+    internal void Leave()
+    {
+        if (changed)
+            Save();
+        else
+            Cancel();
+    }
 }

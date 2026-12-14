@@ -8,7 +8,7 @@ using Webignite.Core.Layout;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The Clients module: a searchable list, and one client's page when one is open.</summary>
-public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes
+public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IGoesBack
 {
     public string? TabTitle => Detail?.Title;
 
@@ -37,11 +37,22 @@ public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork,
     public partial string Search { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsListing), nameof(HasDetail), nameof(TabTitle))]
+    [NotifyPropertyChangedFor(nameof(IsListing), nameof(HasDetail), nameof(TabTitle), nameof(CanGoBack))]
     public partial ClientDetailViewModel? Detail { get; set; }
 
     public bool IsListing => Detail is null;
     public bool HasDetail => Detail is not null;
+
+    // Back from a quote opened on a client goes to the client; back from the client closes it. Each saves what was typed.
+    public bool CanGoBack => Detail is not null;
+
+    public void GoBack()
+    {
+        if (Detail?.Editor is { } editor)
+            editor.BackCommand.Execute(null);
+        else
+            Detail?.BackCommand.Execute(null);
+    }
 
     partial void OnDetailChanged(ClientDetailViewModel? value)
     {

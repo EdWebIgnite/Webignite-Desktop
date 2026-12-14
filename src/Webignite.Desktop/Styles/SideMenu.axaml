@@ -49,6 +49,16 @@
     <Setter Property="Background" Value="{DynamicResource NavHover}" />
     <Setter Property="Foreground" Value="{DynamicResource NavText}" />
   </Style>
+  <!-- Back within the page: greyed out while there is nowhere to go back to. -->
+  <Style Selector="Button.navback:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+  <Style Selector="Button.navsearch.navback:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource NavHover}" />
+  </Style>
+  <Style Selector="Button.navtoggle.navback:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <!-- A heading with no words is just a little space, e.g. above Settings. -->
   <Style Selector="ListBox.nav ListBoxItem.gap">
     <Setter Property="Padding" Value="0" />

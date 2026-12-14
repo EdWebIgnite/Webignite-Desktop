@@ -7,7 +7,7 @@ using Webignite.Core.Layout;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The Quotes or Invoices module: a list, and the editor when one is open.</summary>
-public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle
+public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IGoesBack
 {
     public string? TabTitle => Editor?.Title;
 
@@ -154,13 +154,18 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     /// <summary>The open document, or null while the list is showing.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsListing), nameof(TabTitle))]
+    [NotifyPropertyChangedFor(nameof(IsListing), nameof(TabTitle), nameof(CanGoBack))]
     public partial DocumentEditorViewModel? Editor { get; set; }
 
     // Whatever replaces an open editor, what was typed in it is saved first.
     partial void OnEditorChanging(DocumentEditorViewModel? oldValue, DocumentEditorViewModel? newValue) => oldValue?.Keep();
 
     public bool IsListing => Editor is null;
+
+    // Back from an open quote or invoice is its own Back: what was typed is saved, then the list shows.
+    public bool CanGoBack => Editor is not null;
+
+    public void GoBack() => Editor?.BackCommand.Execute(null);
 
     [RelayCommand]
     private void New() => Editor = new DocumentEditorViewModel(Kind, services, Close) { DeleteIt = Delete };
