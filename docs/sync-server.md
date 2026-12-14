@@ -107,10 +107,11 @@ kinds is `SyncRecords` in Core.
 
 ## What goes to the phone
 
-A phone signed in from the PC (`/api/sessions/pair`) only reads: clients, contacts, quotes and invoices, plus two
-kinds the PCs never take in. `mywork` is the person's open tasks as their PC has them, and `mycalendar` their
-calendar, locked a second time with a personal key only that PC and its phones hold (`PersonalLock` in Core), so the
-partner's PC can't read it. The phone sends nothing.
+A phone signed in from the PC (`/api/sessions/pair`) only reads: clients, contacts, quotes and invoices, plus three
+kinds the PCs never take in. `mywork` is the person's open tasks as their PC has them, `mycalendar` their calendar and
+`mymailboxes` their mailboxes with the passwords; the last two are locked a second time with a personal key only that
+PC and its phones hold (`PersonalLock` in Core), so neither the server nor the partner's PC can read them. The phone
+sends nothing.
 
 ## How the chat travels
 

@@ -1,5 +1,6 @@
 using Webignite.Core.Calendar;
 using Webignite.Core.Documents;
+using Webignite.Core.Mail;
 using Webignite.Core.Projects;
 using Webignite.Data;
 using Webignite.Mail;
@@ -71,7 +72,53 @@ public sealed class PhoneServices : IAsyncDisposable
         }
         var result = await Sync.SyncAsync(cancel);
         UseCurrency();
+        if (result.Worked)
+            await TakeMailboxesAsync(cancel);
         return result;
+    }
+
+    private const string MailboxesFromPcName = "mailboxes-from-pc";
+
+    /// <summary>
+    /// Matches the phone's mailboxes to the ones my PC last sent (<see cref="MyMailboxes"/>): new ones are added with
+    /// their passwords, changed settings and passwords are taken over, and one the PC sent before and has let go of is
+    /// taken off the phone. A mailbox put on the phone some other way is left as it is. Nothing happens when no copy
+    /// came, or this phone can't open it.
+    /// </summary>
+    public async Task TakeMailboxesAsync(CancellationToken cancel = default)
+    {
+        if (Sync.State.Me is not { } me || Sync.MyMailboxesOf(me) is not { } copy
+            || MyMailboxes.Open(copy, Account.PersonalKey) is not { } fromPc)
+            return;
+        var cameBefore = Store.GetSetting<List<string>>(MailboxesFromPcName) ?? [];
+        var changes = MyMailboxes.Plan(Store.ListMailAccounts(), a => Phone.Secrets.Read(MailService.SecretName(a)), fromPc, cameBefore);
+        foreach (var account in changes.Remove)
+            await Mail.RemoveAccountAsync(account);
+        foreach (var (account, password) in changes.Change)
+        {
+            Store.SaveMailAccount(account);
+            if (password is not null)
+                Mail.SavePassword(account, password);
+        }
+        var added = new List<MailAccount>();
+        foreach (var mailbox in changes.Add)
+        {
+            var account = Store.SaveMailAccount(MyMailboxes.ToAccount(mailbox, Guid.NewGuid().ToString("N"), Now));
+            Mail.SavePassword(account, mailbox.Password!);
+            added.Add(account);
+        }
+        Store.SetSetting(MailboxesFromPcName, fromPc.Select(m => m.Address).ToList());
+        foreach (var account in added)
+        {
+            try
+            {
+                await Mail.SyncAccountAsync(account, cancel);
+            }
+            catch (MailException e)
+            {
+                PhoneBackground.Note("Fetching the folders of " + account.Address, e);
+            }
+        }
     }
 
     /// <summary>Amounts in the currency picked on the PC (Settings, Quotes and invoices), which comes over with the rest.</summary>
@@ -91,7 +138,10 @@ public sealed class PhoneServices : IAsyncDisposable
     /// <summary>A calendar came, but this phone hasn't the key for it: signed in before Ignis sent calendars, or from another PC.</summary>
     public bool CalendarLocked => Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy && MyCalendarCopies.Open(copy, Account.PersonalKey) is null;
 
-    /// <summary>Takes the business off the phone after signing out; signed in again, it all comes back from the server.</summary>
+    /// <summary>
+    /// Takes the business off the phone after signing out; signed in again, it all comes back from the server. The
+    /// mailboxes the PC sent stay, as ones put on the phone by hand do: mail goes straight to the mail server.
+    /// </summary>
     public void ForgetBusiness()
     {
         Store.ForgetBusiness();

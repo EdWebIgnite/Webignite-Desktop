@@ -12,7 +12,7 @@ public sealed partial class ScanMailboxViewModel(PhoneShell shell) : PhonePage(s
 {
     internal Func<MailAccount, string, Task<string?>>? Test { get; init; }
 
-    public override string Title => "Scan from the PC";
+    public override string Title => "Scan a mailbox";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasScanned))]

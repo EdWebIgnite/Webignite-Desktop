@@ -336,6 +336,48 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.IsType<SettingsViewModel>(shell.Current);
     }
 
+    [Fact]
+    public async Task Mailboxes_on_the_pc_come_to_the_phone_by_themselves_and_follow_changes_there()
+    {
+        Assert.True((await pc.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, Cancel)).Worked);
+        var pcSecrets = new MemorySecretStore();
+        using var sending = new SyncService(pcStore, pc) { MailPassword = a => pcSecrets.Read(Webignite.Mail.MailService.SecretName(a)) };
+        // Nothing listens there, so fetching the folders fails at once and the mailbox is kept all the same.
+        var info = pcStore.SaveMailAccount(new Webignite.Core.Mail.MailAccount
+            { Id = "pc-info", DisplayName = "Webignite", Address = "info@webignite.co.za", ImapHost = "127.0.0.1", ImapPort = 1, SmtpHost = "127.0.0.1", SmtpPort = 1 });
+        pcSecrets.Write(Webignite.Mail.MailService.SecretName(info), "karoo-sunrise");
+
+        shell.Start();
+        var handByHand = shell.Services.Store.SaveMailAccount(new Webignite.Core.Mail.MailAccount
+            { Id = "own", DisplayName = "Me", Address = "eddie.home@gmail.com", ImapHost = "127.0.0.1", ImapPort = 1, SmtpHost = "127.0.0.1", SmtpPort = 1 });
+        var code = (await pc.PairPhoneAsync(Cancel)).Value!;
+        var (handover, _) = PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        Assert.True((await shell.Services.Account.SignInFromPcAsync(handover! with { ServerAddress = "http://localhost" }, phone.DeviceName, Cancel)).Worked);
+        shell.SignInChanged();
+        sending.SendMyWorkToPhone();
+        Assert.True((await sending.SyncAsync(Cancel)).Worked);
+
+        Assert.True((await shell.Services.SyncBusinessAsync(Cancel)).Worked);
+        var mailboxes = shell.Services.Store.ListMailAccounts();
+        var came = Assert.Single(mailboxes, a => a.Address == "info@webignite.co.za");
+        Assert.NotEqual("pc-info", came.Id);
+        Assert.Equal("karoo-sunrise", phone.Secrets.Read(Webignite.Mail.MailService.SecretName(came)));
+
+        // A new password on the PC follows; the mailbox the PC no longer has goes; the one added by hand stays.
+        pcSecrets.Write(Webignite.Mail.MailService.SecretName(info), "new-password");
+        Assert.True((await sending.SyncAsync(Cancel)).Worked);
+        Assert.True((await shell.Services.SyncBusinessAsync(Cancel)).Worked);
+        Assert.Equal("new-password", phone.Secrets.Read(Webignite.Mail.MailService.SecretName(came)));
+        pcStore.DeleteMailAccount(info.Id);
+        Assert.True((await sending.SyncAsync(Cancel)).Worked);
+        Assert.True((await shell.Services.SyncBusinessAsync(Cancel)).Worked);
+        Assert.Equal([handByHand.Address], shell.Services.Store.ListMailAccounts().Select(a => a.Address));
+        Assert.Null(phone.Secrets.Read(Webignite.Mail.MailService.SecretName(came)));
+
+        // Nor does the PC take its own copy in, as with the calendar.
+        Assert.Null(sending.MyMailboxesOf(pcStore.GetSetting<TeamSettings>("team")!.Me!.Id));
+    }
+
     private static void StartsWith(string start, string? text) =>
         Assert.True(text?.StartsWith(start, StringComparison.Ordinal) == true, text);
 }

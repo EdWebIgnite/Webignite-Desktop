@@ -176,9 +176,10 @@ Quotes, invoices, clients, contacts, money, the business's settings and projects
 15 minutes while you're both signed in (chat every minute), and at once from **Sync now** on the top bar.
 
 **A phone.** Once Ignis is on an Android phone: on the PC, **Settings**, **Account and sync**, **Put Ignis on a
-phone**; on the phone, **Settings**, **Sign in from the PC**, scan the code and type the 8 letters. Each mailbox
-goes to the phone separately, from **Manage mailboxes** in Mail (**Put on a phone**), and never over
-the internet.
+phone**; on the phone, **Sign in from the PC** (on the welcome screen, or in **Settings**), scan the code and type
+the 8 letters. Every mailbox on that PC comes over by itself with its password, locked with a key only that PC and
+its phones hold, so the NAS can't read it; mailboxes added or changed on the PC later follow. One mailbox can also go
+by itself from **Manage mailboxes** in Mail (**Put on a phone**), never over the internet.
 
 ## 13. Back up somewhere other than the NAS
 

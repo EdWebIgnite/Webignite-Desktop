@@ -12,13 +12,29 @@ public sealed partial class MailboxesViewModel(PhoneShell shell) : PhonePage(she
 
     public override Task ShownAsync()
     {
+        Show();
+        // Mailboxes added on the PC come over by themselves once the phone is signed in from it.
+        if (Services.Account.IsSignedIn && PhoneBusiness.Due(Services.Sync.State.LastSynced, Services.Now))
+            BringFromPcAsync().Forget("Bringing mailboxes over from the PC");
+        return Task.CompletedTask;
+    }
+
+    private async Task BringFromPcAsync()
+    {
+        var before = Services.Store.ListMailAccounts().Count;
+        await Services.SyncBusinessAsync();
+        if (Services.Store.ListMailAccounts().Count != before && Shell.Current == this)
+            Show();
+    }
+
+    private void Show()
+    {
         Mailboxes = [.. Services.Store.ListMailAccounts().Select(account => new MailboxGroup(account,
             [.. MailFolders.Sort(Services.Store.ListMailFolders(account.Id)).Select(f => new FolderRow(account, f))]))];
         OnPropertyChanged(nameof(Mailboxes));
         OnPropertyChanged(nameof(HasAllInboxes));
         OnPropertyChanged(nameof(HasUpdate));
         OnPropertyChanged(nameof(UpdateText));
-        return Task.CompletedTask;
     }
 
     [RelayCommand]

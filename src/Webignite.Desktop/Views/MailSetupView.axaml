@@ -91,12 +91,12 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="label" Text="Put this mailbox on your phone" />
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding !HasPhoneCode}"
-                       Text="Shows a code to scan with Ignis on your Android phone. The password goes straight from this screen to the phone, never over the internet." />
+                       Text="A phone signed in from this PC (Settings, Account and sync, Put Ignis on a phone) gets every mailbox by itself. Or show a code to scan with Ignis on your Android phone: the password then goes straight from this screen to the phone, never over the internet." />
             <Button Classes="quiet" HorizontalAlignment="Left" Content="Put on a phone…" Command="{Binding ShowPhoneCodeCommand}" IsVisible="{Binding !HasPhoneCode}" />
             <StackPanel Orientation="Horizontal" Spacing="18" IsVisible="{Binding HasPhoneCode}">
               <Image Source="{Binding PhoneQr}" Width="320" Height="320" RenderOptions.BitmapInterpolationMode="None" />
               <StackPanel Spacing="8" VerticalAlignment="Center" MaxWidth="300">
-                <TextBlock TextWrapping="Wrap" Text="In Ignis on the phone, pick Scan from the PC, then type this code:" />
+                <TextBlock TextWrapping="Wrap" Text="In Ignis on the phone, pick Scan a mailbox from the PC, then type this code:" />
                 <SelectableTextBlock FontSize="{DynamicResource Text24}" FontWeight="SemiBold" FontFamily="Consolas, Menlo, monospace" Text="{Binding PhoneCode}" />
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding PhoneCodeNote}" />
                 <Button Classes="quiet" HorizontalAlignment="Left" Content="Done" Command="{Binding HidePhoneCodeCommand}" />

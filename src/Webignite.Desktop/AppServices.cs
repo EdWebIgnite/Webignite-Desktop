@@ -162,6 +162,7 @@ public sealed class AppServices : IDisposable
         MyPresence = () => Chat.Mine(),
         PresenceArrived = p => Chat.TakeIn(p),
         AttachmentsFolder = Projects.AttachmentsFolder,
+        MailPassword = a => Secrets.Read(MailService.SecretName(a)),
     };
     private SyncService? sync;
 
