@@ -58,6 +58,12 @@ public static class SyncKinds
     /// </summary>
     public const string MyCalendar = "mycalendar";
 
+    /// <summary>
+    /// My mailboxes as one PC has them, with their passwords, for that person's phone only
+    /// (<see cref="Mail.MyMailboxesCopy"/>), locked a second time with the personal key. PCs never take it in.
+    /// </summary>
+    public const string MyMailboxes = "mymailboxes";
+
     /// <summary>Every part of the app, as pages are told what to read again.</summary>
     public static readonly IReadOnlyList<string> AllAreas = ["projects", "documents", "clients", "contacts", "chat", "settings"];
 
@@ -68,7 +74,7 @@ public static class SyncKinds
     /// </summary>
     public static IReadOnlyList<string> Areas(string kind) => kind switch
     {
-        Project or Heading or Task or Comment or Activity or Message or Person or AttachPart or MyWork or MyCalendar => ["projects"],
+        Project or Heading or Task or Comment or Activity or Message or Person or AttachPart or MyWork or MyCalendar or MyMailboxes => ["projects"],
         Document => ["documents", "clients"], // a client's page shows what they owe
         Entry or Bill or Retainer => ["documents"], // Money and Recurring read again with the quotes and invoices
         Client => ["clients"],

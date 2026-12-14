@@ -48,7 +48,7 @@
           <TextBlock Text="Your workspace" FontWeight="SemiBold" />
           <StackPanel Spacing="10" IsVisible="{Binding !IsSignedIn}">
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Sign in from the PC to have your clients, quotes and invoices on the phone. No password is needed: the PC shows a code to scan." />
+                       Text="Sign in from the PC to have your mailboxes, clients, quotes and invoices on the phone. No password is needed: the PC shows a code to scan." />
             <Button Classes="primary" HorizontalAlignment="Left" Content="Sign in from the PC" Command="{Binding SignInFromPcCommand}" />
           </StackPanel>
           <StackPanel Spacing="10" IsVisible="{Binding IsSignedIn}">

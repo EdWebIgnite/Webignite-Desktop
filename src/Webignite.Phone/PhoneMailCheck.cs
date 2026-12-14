@@ -5,8 +5,8 @@ using Webignite.Mail;
 namespace Webignite.Phone;
 
 /// <summary>
-/// The look for new mail the Android app runs about every 15 minutes, open or not: each mailbox's inbox is brought up
-/// to date and the mail to tell about is handed back (<see cref="PhoneNewMail"/>). The newest mail of each inbox is
+/// The look for new mail the Android app runs about every 15 minutes, open or not: once signed in, what changed on the
+/// PC comes over first (mailboxes added there among it); then each mailbox's inbox is brought up to date and the mail to tell about is handed back (<see cref="PhoneNewMail"/>). The newest mail of each inbox is
 /// remembered as told, here and whenever the inbox is shown in the app, so nothing already seen is told about again.
 /// </summary>
 public static class PhoneMailCheck
@@ -16,6 +16,9 @@ public static class PhoneMailCheck
     public static async Task<IReadOnlyList<ArrivedMail>> RunAsync(PhoneServices services, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(services);
+        // Mailboxes added or changed on the PC come first, so their new mail is looked for too.
+        if (services.Account.IsSignedIn && PhoneBusiness.Due(services.Sync.State.LastSynced, services.Now))
+            await services.SyncBusinessAsync(cancel);
         var found = new List<ArrivedMail>();
         var quiet = Quiet(services);
         foreach (var account in services.Store.ListMailAccounts().Where(a => !quiet.Contains(a.Id)))

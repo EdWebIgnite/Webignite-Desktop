@@ -59,12 +59,20 @@ public sealed partial class ScanSignInViewModel(PhoneShell shell) : PhonePage(sh
             }
             Shell.Back();
             Shell.SignInChanged();
-            Shell.Tell("Signed in as " + reply.Value!.Email + ". Your clients, quotes and invoices are on their way.");
-            Services.SyncBusinessAsync().Forget("Bringing clients, quotes and invoices over");
+            Shell.Tell("Signed in as " + reply.Value!.Email + ". Your mailboxes, clients, quotes and invoices are on their way.");
+            BringOverAsync().Forget("Bringing mailboxes, clients, quotes and invoices over");
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>Brings the PC's things over; signed in from the welcome screen, the inbox shows once its mailboxes are here.</summary>
+    private async Task BringOverAsync()
+    {
+        await Services.SyncBusinessAsync();
+        if (Shell.Current is WelcomeViewModel && Services.Store.ListMailAccounts().Count > 0)
+            Shell.Home();
     }
 }

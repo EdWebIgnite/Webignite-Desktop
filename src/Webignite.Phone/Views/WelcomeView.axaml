@@ -1,4 +1,4 @@
-<!-- No mailbox yet: bring one across from the PC by its QR code, or type it in. -->
+<!-- No mailbox yet: sign in from the PC and its mailboxes come over, bring one across by its QR code, or type it in. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
@@ -8,13 +8,21 @@
     <StackPanel Margin="16,24" Spacing="16">
       <TextBlock Classes="h1" Text="Put your mailbox on this phone" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Ignis fetches your mail straight from your mail server. The password is kept locked on this phone and never goes anywhere else." />
+                 Text="Ignis fetches your mail straight from your mail server, and keeps the passwords locked on this phone." />
+      <Border Classes="card" IsVisible="{Binding !IsSignedIn}">
+        <StackPanel Spacing="10">
+          <TextBlock FontWeight="SemiBold" Text="Sign in from Ignis on your PC" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap"
+                     Text="On the PC, open Settings, Account and sync and pick Put Ignis on a phone. Every mailbox on that PC comes over by itself, with your clients, quotes, invoices, tasks and calendar." />
+          <Button Classes="primary" Content="Sign in from the PC" Command="{Binding SignInCommand}" />
+        </StackPanel>
+      </Border>
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock FontWeight="SemiBold" Text="From Ignis on your PC" />
+          <TextBlock FontWeight="SemiBold" Text="One mailbox from your PC" />
           <TextBlock Classes="muted small" TextWrapping="Wrap"
                      Text="On the PC, open Mail's settings, pick the mailbox and Put on a phone. Then scan the code it shows." />
-          <Button Classes="primary" Content="Scan from the PC" Command="{Binding ScanCommand}" />
+          <Button Content="Scan a mailbox from the PC" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ScanCommand}" />
         </StackPanel>
       </Border>
       <Border Classes="card">

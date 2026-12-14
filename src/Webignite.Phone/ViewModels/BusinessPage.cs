@@ -18,12 +18,17 @@ public abstract partial class BusinessPage(PhoneShell shell) : PhonePage(shell)
     /// <summary>Shows what's on the phone now.</summary>
     protected abstract void Reload();
 
-    /// <summary>Pull to refresh, and Try again: brings what changed on the PC, then shows it.</summary>
+    private Task? refreshing;
+
+    /// <summary>
+    /// Pull to refresh, and Try again: brings what changed on the PC, then shows it. Asked again while one runs (the
+    /// one started on opening the page), that one is waited for rather than skipped.
+    /// </summary>
     [RelayCommand]
-    public async Task Refresh()
+    public Task Refresh() => refreshing is { IsCompleted: false } running ? running : refreshing = RefreshNowAsync();
+
+    private async Task RefreshNowAsync()
     {
-        if (IsBusy)
-            return;
         IsBusy = true;
         try
         {

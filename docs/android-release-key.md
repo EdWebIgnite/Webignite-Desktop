@@ -57,6 +57,6 @@ On your PC, in PowerShell:
 ## The first signed install
 
 Phones with a test APK on them (signed with a throwaway key) must remove Ignis once and install the signed one.
-Then put each mailbox on it again from the PC (Mail, Manage mailboxes, Put on a phone), and sign it in to
-sync again (Settings, Account and sync, Put Ignis on a phone; on the phone, Settings, Sign in from the PC). After
+Then sign it in from the PC (Settings, Account and sync, Put Ignis on a phone; on the phone, Sign in from the PC on
+the welcome screen), and every mailbox on that PC comes over by itself with its password. After
 that, updates install over it: a note and a card on Mailboxes offer **Get it**, and Settings on the phone has it too.

@@ -13,7 +13,7 @@ public static class PhoneBusiness
     public static readonly IReadOnlySet<string> Takes = new HashSet<string>(StringComparer.Ordinal)
     {
         SyncKinds.Team, SyncKinds.Person, SyncKinds.Setting, SyncKinds.Document, SyncKinds.Client, SyncKinds.Contact,
-        SyncKinds.MyWork, SyncKinds.MyCalendar,
+        SyncKinds.MyWork, SyncKinds.MyCalendar, SyncKinds.MyMailboxes,
     };
 
     /// <summary>The kinds taken, as one line; when a newer Ignis takes more, the phone reads the server again from the start.</summary>
