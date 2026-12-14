@@ -113,6 +113,45 @@ public static class AssistantMailMoves
         return said;
     }
 
+    /// <summary>In the list of what assistants changed: a folder moved into another, which Put back moves back.</summary>
+    public const string FolderMovedField = "mail-folder-moved";
+
+    /// <summary>
+    /// Why a folder can't be moved into another, or null when it can: never into itself or a folder inside it, never
+    /// into Trash, Junk, Drafts or Sent, and never next to a folder of the same name.
+    /// </summary>
+    public static string? CheckFolderMove(MailFolder moving, MailFolder into, IEnumerable<MailFolder> folders)
+    {
+        if (FolderNames.IsAtOrInside(into.Path, moving.Path))
+            return $"{moving.Name} can't go inside itself or a folder inside it.";
+        if (into.Role is FolderRole.Trash or FolderRole.Junk or FolderRole.Drafts or FolderRole.Sent)
+            return $"Folders don't go inside {into.Name}. Pick Inbox or another folder.";
+        if (FolderNames.Parent(moving.Path) == into.Path)
+            return null;
+        var name = FolderNames.MovedInto(moving.Path, "");
+        if (FolderNames.Children(folders, into.Path).Any(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return $"{into.Name} already has a folder called {name}. Rename one first.";
+        return null;
+    }
+
+    private sealed record FolderKept(string Path, string WasIn);
+
+    /// <summary>What Put back needs after a folder moved: where it is now and the folder it was in.</summary>
+    public static string KeepFolder(string path, string wasIn) => JsonSerializer.Serialize(new FolderKept(path, wasIn));
+
+    /// <summary>Where a moved folder is now and the folder it goes back into, or null when it can't be read.</summary>
+    public static (string Path, string Into)? FolderBack(string? kept)
+    {
+        try
+        {
+            return kept is null || JsonSerializer.Deserialize<FolderKept>(kept) is not { Path.Length: > 0 } back ? null : (back.Path, back.WasIn);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Whether the mail server found every mail moved in the folder it went to and none left behind.</summary>
     public static bool AllLanded(MoveCheck? check) => check is { StillThere: 0 } && check.Landed == check.Asked;
 }

@@ -130,6 +130,9 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                         case "UID" when uidVerb == "MOVE" && selected is not null:
                             reply.AddRange(Move(selected, command));
                             break;
+                        case "RENAME":
+                            Rename(command);
+                            break;
                         case "CLOSE" or "UNSELECT":
                             selected = null;
                             break;
@@ -205,6 +208,27 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         }
     }
 
+    // RENAME <from> <to>: the folder and every folder inside it take the new name, mail and all.
+    private void Rename(string command)
+    {
+        var names = Words().Matches(command[7..]).Select(m => Name(m.Value)).ToList();
+        var (from, to) = (names[0], names[1]);
+        foreach (var path in folders.Keys.Where(f => f == from || f.StartsWith(from + ".", StringComparison.Ordinal)).ToList())
+        {
+            var moved = to + path[from.Length..];
+            folders[moved] = folders[path];
+            next[moved] = next[path];
+            folders.Remove(path);
+            next.Remove(path);
+        }
+    }
+
+    public IReadOnlyList<string> FolderPaths()
+    {
+        lock (gate)
+            return [.. folders.Keys.Order(StringComparer.Ordinal)];
+    }
+
     private static HashSet<uint> Uids(string set, uint highest)
     {
         var uids = new HashSet<uint>();
@@ -223,6 +247,9 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
 
     [GeneratedRegex(@"HEADER\s+""?Message-ID""?\s+""?<?([^""\s>]+)>?""?", RegexOptions.IgnoreCase)]
     private static partial Regex HeaderSearch();
+
+    [GeneratedRegex(@"""[^""]*""|\S+")]
+    private static partial Regex Words();
 
     [GeneratedRegex(@"SEARCH\s+UID\s+([0-9:,*]+)", RegexOptions.IgnoreCase)]
     private static partial Regex UidSearch();
