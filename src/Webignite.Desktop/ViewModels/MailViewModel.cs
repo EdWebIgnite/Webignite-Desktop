@@ -349,12 +349,17 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             : (int?)null));
         var opened = services.Settings.OpenedMailboxes;
         var ownOpened = services.Settings.OpenedMailboxFolders;
+        var foldersOpened = services.Settings.OpenedMailFolders;
         foreach (var account in MailboxOrder.Sort(accounts, services.Settings.MailboxOrder))
-            Mailboxes.Add(new MailboxNodeViewModel(account, services.Store.ListMailFolders(account.Id), this)
+        {
+            var node = new MailboxNodeViewModel(account, services.Store.ListMailFolders(account.Id), this)
             {
                 IsFolded = MailboxFolding.IsFolded(opened, account.Id),
                 IsOwnFolded = MailboxFolding.IsFolded(ownOpened, account.Id),
-            });
+            };
+            node.OpenFolders(foldersOpened);
+            Mailboxes.Add(node);
+        }
         LoadCategories();
         LoadClientChoices();
 
@@ -443,6 +448,14 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     {
         services.Settings.OpenedMailboxFolders = MailboxFolding.Toggle(services.Settings.OpenedMailboxFolders, mailbox.Account!.Id);
         mailbox.IsOwnFolded = !mailbox.IsOwnFolded;
+    }
+
+    /// <summary>Folds away the folders inside one of the person's folders, or drops them down again; kept for next time.</summary>
+    internal void FoldFolder(FolderNodeViewModel folder)
+    {
+        services.Settings.OpenedMailFolders = MailboxFolding.Toggle(services.Settings.OpenedMailFolders, MailboxFolding.FolderKey(folder.Mailbox.Id, folder.Path));
+        folder.IsFolderFolded = !folder.IsFolderFolded;
+        Mailboxes.FirstOrDefault(m => m.Account?.Id == folder.Mailbox.Id)?.ShowFolders();
     }
 
     /// <summary>A mailbox dragged above or below another in the folder list; the order is kept.</summary>

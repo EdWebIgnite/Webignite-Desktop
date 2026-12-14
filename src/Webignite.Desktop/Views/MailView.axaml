@@ -214,6 +214,20 @@
     <Style Selector="Button.mailboxfold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
     </Style>
+    <Style Selector="Button.folderfold">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Width" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.folderfold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="Button.mailboxhead">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -309,6 +323,16 @@
         </Button.ContextMenu>
         <DockPanel>
           <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding UnreadText}" />
+          <!-- A folder with folders inside it: its arrow folds them away, or drops them down -->
+          <Panel Width="12" IsVisible="{Binding HasFoldColumn}">
+            <Button Classes="folderfold" Command="{Binding ToggleFolderFoldCommand}" IsVisible="{Binding HasInside}"
+                    ToolTip.Tip="Show the folders inside, or fold them away">
+              <Panel>
+                <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="10" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsFolderOpen}" />
+                <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="10" Foreground="{DynamicResource Muted}" IsVisible="{Binding ShowsFolded}" />
+              </Panel>
+            </Button>
+          </Panel>
           <c:Icon Classes="foldericon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="13" Margin="0,0,7,0" />
           <TextBlock Classes="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
         </DockPanel>

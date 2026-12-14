@@ -1819,10 +1819,30 @@ services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme
     Save("dark-mail-asana-open");
     foldedBox.ToggleOwnFoldCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    Check("Folders drops the folders made down too, and that's kept",
-        !foldedBox.IsOwnFolded && foldedBox.Folders.All(f => !f.IsHidden) && foldedBox.ShowsNewFolder
-        && services.Settings.OpenedMailboxFolders.Contains(foldedBox.Account!.Id));
+    var parent = foldedBox.OwnFolders.FirstOrDefault(f => f.HasInside);
+    Check("Folders drops the folders made down too, and that's kept, a folder with folders inside starting folded",
+        !foldedBox.IsOwnFolded && foldedBox.ShowsNewFolder && services.Settings.OpenedMailboxFolders.Contains(foldedBox.Account!.Id)
+        && foldedBox.OwnFolders.All(f => f.IsHidden == (parent is not null && parent.Inside.Contains(f) && !f.IsCurrent))
+        && parent is null or { ShowsFolded: true });
+    if (parent is not null)
+    {
+        parent.Inside[0].Unread = 2;
+        Check("A folded folder adds the unread mail inside it to its own", parent.UnreadText == (parent.Unread + 2).ToString(System.Globalization.CultureInfo.CurrentCulture));
+    }
     Save("dark-mail-asana-folders");
+    if (parent is not null)
+    {
+        parent.ToggleFolderFoldCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("Its arrow drops the folders inside down, and that's kept",
+            parent.IsFolderOpen && parent.Inside.All(f => !f.IsHidden) && parent.UnreadText == (parent.Unread == 0 ? "" : parent.Unread.ToString(System.Globalization.CultureInfo.CurrentCulture))
+            && services.Settings.OpenedMailFolders.Contains(Webignite.Core.Mail.MailboxFolding.FolderKey(foldedBox.Account!.Id, parent.Path)));
+        Save("dark-mail-asana-subfolders");
+        parent.ToggleFolderFoldCommand.Execute(null);
+        parent.Inside[0].Unread = 0;
+        Check("Folded again, the folders inside are out of sight and that's kept",
+            parent.ShowsFolded && parent.Inside.All(f => f.IsHidden || f.IsCurrent) && services.Settings.OpenedMailFolders.Count == 0);
+    }
     foldedBox.ToggleOwnFoldCommand.Execute(null);
     foldedBox.ToggleFoldCommand.Execute(null);
     Check("Folded again, that's kept too", foldedBox.IsFolded && services.Settings.OpenedMailboxes.Count == 0);

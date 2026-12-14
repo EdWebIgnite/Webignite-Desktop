@@ -226,4 +226,33 @@ public sealed class MailKeywordStoreTests : IDisposable
         Assert.Equal(["eddie", "accounts"], MailboxFolding.Toggle(opened, "accounts"));
         Assert.Empty(MailboxFolding.Toggle(opened, "eddie"));
     }
+
+    [Fact]
+    public void A_folder_with_folders_inside_folds_them_away_on_its_own()
+    {
+        string[] paths = ["INBOX.Finance", "INBOX.Finance.Banking & Payments", "INBOX.Finance.Banking & Payments.2024", "INBOX.Finance 2", "INBOX.Development"];
+        Assert.True(MailboxFolding.HasFoldersInside("INBOX.Finance", paths));
+        Assert.True(MailboxFolding.HasFoldersInside("INBOX.Finance.Banking & Payments", paths));
+        Assert.False(MailboxFolding.HasFoldersInside("INBOX.Development", paths));
+        Assert.False(MailboxFolding.HasFoldersInside("INBOX.Finance 2", paths));
+
+        // Under a folded folder at any level, a folder is out of sight; the folded folder itself and its neighbours aren't.
+        Assert.True(MailboxFolding.UnderFolded("INBOX.Finance.Banking & Payments.2024", ["INBOX.Finance"]));
+        Assert.False(MailboxFolding.UnderFolded("INBOX.Finance", ["INBOX.Finance"]));
+        Assert.False(MailboxFolding.UnderFolded("INBOX.Finance 2", ["INBOX.Finance"]));
+        Assert.False(MailboxFolding.Shows(folded: false, ownFolded: false, FolderRole.Other, isCurrent: false, underFolded: true));
+        Assert.True(MailboxFolding.Shows(folded: false, ownFolded: false, FolderRole.Other, isCurrent: true, underFolded: true));
+
+        Assert.Equal("eddie|INBOX.Finance", MailboxFolding.FolderKey("eddie", "INBOX.Finance"));
+    }
+
+    [Fact]
+    public void Each_folder_is_followed_by_the_folders_inside_it()
+    {
+        MailFolder Other(string path) => new() { AccountId = "eddie", Path = path, Name = path, Role = FolderRole.Other };
+        var sorted = MailFolders.Sort([Other("INBOX.Finance 2"), Other("INBOX.Finance.Banking"), Other("INBOX.Finance"), Other("INBOX.Development"),
+            new MailFolder { AccountId = "eddie", Path = "INBOX", Name = "Inbox", Role = FolderRole.Inbox }]);
+
+        Assert.Equal(["INBOX", "INBOX.Development", "INBOX.Finance", "INBOX.Finance.Banking", "INBOX.Finance 2"], sorted.Select(f => f.Path));
+    }
 }

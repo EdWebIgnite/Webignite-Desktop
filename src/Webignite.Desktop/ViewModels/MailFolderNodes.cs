@@ -39,13 +39,29 @@ public partial class MailboxNodeViewModel : ViewModelBase
                 else if (e.PropertyName == nameof(FolderNodeViewModel.IsCurrent))
                     OnPropertyChanged(nameof(IsInboxCurrent));
             };
-        // The person's own folders sit under Folders, which carries their unread count while folded.
-        foreach (var own in OwnFolders)
-            own.PropertyChanged += (_, e) =>
+        // The person's own folders sit under Folders, which carries their unread count while folded. A folder with
+        // folders inside it folds them away under its own arrow and carries their unread count while folded.
+        var own = OwnFolders;
+        foreach (var folder in own)
+        {
+            folder.Inside = [.. own.Where(f => f != folder && FolderNames.IsAtOrInside(f.Path, folder.Path))];
+            folder.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(FolderNodeViewModel.Unread))
-                    OnPropertyChanged(nameof(OwnUnreadText));
+                if (e.PropertyName != nameof(FolderNodeViewModel.Unread))
+                    return;
+                OnPropertyChanged(nameof(OwnUnreadText));
+                foreach (var parent in own.Where(p => p.Inside.Contains(folder)))
+                    parent.InsideChanged();
             };
+        }
+    }
+
+    /// <summary>Opens the folders kept opened (by <see cref="MailboxFolding.FolderKey"/>); the rest start folded.</summary>
+    public void OpenFolders(IReadOnlyList<string> opened)
+    {
+        foreach (var folder in OwnFolders.Where(f => f.HasInside))
+            folder.IsFolderFolded = !opened.Contains(MailboxFolding.FolderKey(folder.Mailbox.Id, folder.Path), StringComparer.Ordinal);
+        ShowFolders();
     }
 
     /// <summary>All inboxes (when there is more than one mailbox) and Important.</summary>
@@ -120,8 +136,10 @@ public partial class MailboxNodeViewModel : ViewModelBase
     /// <summary>Hides or shows the folders for the fold, keeping the folder open now in sight.</summary>
     public void ShowFolders()
     {
+        var folded = Folders.Where(f => f.HasInside && f.IsFolderFolded).Select(f => f.Path).ToList();
         foreach (var folder in Folders)
-            folder.IsHidden = !MailboxFolding.Shows(IsFolded, IsOwnFolded && IsOwn(folder), folder.Role, folder.IsCurrent);
+            folder.IsHidden = !MailboxFolding.Shows(IsFolded, IsOwnFolded && IsOwn(folder), folder.Role, folder.IsCurrent,
+                IsOwn(folder) && MailboxFolding.UnderFolded(folder.Path, folded));
     }
 
     [RelayCommand]
@@ -208,8 +226,52 @@ public partial class FolderNodeViewModel : ViewModelBase
     public bool IsImportant => Kind == FolderKind.Important;
     public bool IsRealFolder => Kind == FolderKind.Folder;
     public int Depth { get; }
-    /// <summary>A folder the person made sits a step in, under the Folders row; a folder inside one, a step more.</summary>
-    public Avalonia.Thickness Indent => new(8 + (Depth + (Kind == FolderKind.Folder && Role == FolderRole.Other ? 1 : 0)) * 12, 3, 8, 3);
+    /// <summary>
+    /// A folder the person made sits a step in, under the Folders row, the step taken by the column its arrow is in;
+    /// a folder inside one, a step more.
+    /// </summary>
+    public Avalonia.Thickness Indent => new(8 + Depth * 12, 3, 8, 3);
+
+    /// <summary>The person's own folders have a column for the arrow of a folder with folders inside it.</summary>
+    public bool HasFoldColumn => Kind == FolderKind.Folder && Role == FolderRole.Other;
+
+    /// <summary>The person's folders inside this one, at every level.</summary>
+    public IReadOnlyList<FolderNodeViewModel> Inside
+    {
+        get;
+        internal set
+        {
+            field = value;
+            OnPropertyChanged(nameof(HasInside));
+            OnPropertyChanged(nameof(IsFolderOpen));
+            OnPropertyChanged(nameof(ShowsFolded));
+        }
+    } = [];
+
+    public bool HasInside => Inside.Count > 0;
+
+    /// <summary>The folders inside folded away (as they start), this one showing their unread mail with its own.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFolderOpen), nameof(ShowsFolded), nameof(UnreadText))]
+    public partial bool IsFolderFolded { get; set; }
+
+    public bool IsFolderOpen => HasInside && !IsFolderFolded;
+
+    public bool ShowsFolded => HasInside && IsFolderFolded;
+
+    /// <summary>The unread mail in a folder inside this one changed.</summary>
+    internal void InsideChanged()
+    {
+        if (ShowsFolded)
+            OnPropertyChanged(nameof(UnreadText));
+    }
+
+    [RelayCommand]
+    private void ToggleFolderFold()
+    {
+        if (HasInside)
+            owner.FoldFolder(this);
+    }
 
     public string Key => Kind switch
     {
@@ -241,8 +303,14 @@ public partial class FolderNodeViewModel : ViewModelBase
     /// <summary>Only folders you made can be renamed or removed.</summary>
     public bool CanChange => Kind == FolderKind.Folder && FolderNames.CanChange(Folder);
 
-    /// <summary>Unread counts only show where they help: inboxes and your own folders, not Sent or Trash.</summary>
-    public string UnreadText => Unread > 0 && Role is not (FolderRole.Sent or FolderRole.Trash or FolderRole.Drafts or FolderRole.Junk) ? Unread.ToString() : "";
+    /// <summary>
+    /// Unread counts only show where they help: inboxes and your own folders, not Sent or Trash. A folded folder adds
+    /// the unread mail of the folders inside it.
+    /// </summary>
+    public string UnreadText => (ShowsFolded ? Unread + Inside.Sum(f => f.Unread) : Unread) is > 0 and var unread
+        && Role is not (FolderRole.Sent or FolderRole.Trash or FolderRole.Drafts or FolderRole.Junk)
+        ? unread.ToString(System.Globalization.CultureInfo.CurrentCulture)
+        : "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UnreadText))]

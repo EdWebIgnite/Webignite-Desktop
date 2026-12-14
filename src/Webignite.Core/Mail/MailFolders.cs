@@ -8,9 +8,27 @@ public static class MailFolders
     /// </summary>
     public static bool IsOutgoing(FolderRole? role) => role is FolderRole.Sent or FolderRole.Drafts;
 
-    /// <summary>Inbox first, then drafts, sent, archive, junk and trash, then the rest A to Z.</summary>
+    /// <summary>
+    /// Inbox first, then drafts, sent, archive, junk and trash, then the rest A to Z, each folder followed by the
+    /// folders inside it ("Finance", "Finance.Banking", then "Finance 2").
+    /// </summary>
     public static IReadOnlyList<MailFolder> Sort(IEnumerable<MailFolder> folders) =>
-        folders.OrderBy(f => f.Role).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
+        folders.OrderBy(f => f.Role).ThenBy(f => f.Path, TreeOrder.Instance).ToList();
+
+    private sealed class TreeOrder : IComparer<string>
+    {
+        public static readonly TreeOrder Instance = new();
+
+        public int Compare(string? x, string? y)
+        {
+            var a = (x ?? "").Split('.', '/');
+            var b = (y ?? "").Split('.', '/');
+            for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
+                if (StringComparer.OrdinalIgnoreCase.Compare(a[i], b[i]) is not 0 and var order)
+                    return order;
+            return a.Length.CompareTo(b.Length);
+        }
+    }
 
     /// <summary>
     /// Works out a folder's job from its name when the server doesn't say. xneelo uses names like
@@ -140,14 +158,30 @@ public static class MailSearch
 /// A mailbox in the folder list starts folded: only its name shows, and a click on the name opens its Inbox. Its
 /// arrow drops its folders down: the mailbox's own (Inbox, Drafts, Sent, Archive, Junk, Trash), then a Folders row
 /// that folds the person's own folders away, also folded to start with. The folder open now stays in sight while
-/// folded, so it's never hidden from under you, except the Inbox, which the name itself stands for. Which mailboxes
-/// and which Folders rows are opened is kept by mailbox id.
+/// folded, so it's never hidden from under you, except the Inbox, which the name itself stands for. A folder with
+/// folders inside it has an arrow of its own, folded to start with. Which mailboxes and which Folders rows are opened
+/// is kept by mailbox id, and which folders by <see cref="FolderKey"/>.
 /// </summary>
 public static class MailboxFolding
 {
-    public static bool Shows(bool folded, bool ownFolded, FolderRole role, bool isCurrent) => role == FolderRole.Other
-        ? !folded && !ownFolded || isCurrent
+    /// <summary>
+    /// Whether a folder shows in the list. <paramref name="underFolded"/>: one of the folders it sits in is folded,
+    /// so only that folder shows, with the unread mail inside it added up.
+    /// </summary>
+    public static bool Shows(bool folded, bool ownFolded, FolderRole role, bool isCurrent, bool underFolded = false) => role == FolderRole.Other
+        ? !folded && !ownFolded && !underFolded || isCurrent
         : !folded || isCurrent && role != FolderRole.Inbox;
+
+    /// <summary>How a folder is known in the setting of opened folders: its mailbox and its path.</summary>
+    public static string FolderKey(string mailboxId, string path) => mailboxId + "|" + path;
+
+    /// <summary>Whether any of these folders sits inside this one, so it has an arrow to fold them away.</summary>
+    public static bool HasFoldersInside(string path, IEnumerable<string> paths) =>
+        paths.Any(p => p != path && FolderNames.IsAtOrInside(p, path));
+
+    /// <summary>Whether one of the folders this one sits in is folded (not opened), hiding it.</summary>
+    public static bool UnderFolded(string path, IEnumerable<string> foldedParents) =>
+        foldedParents.Any(p => p != path && FolderNames.IsAtOrInside(path, p));
 
     public static bool IsFolded(IReadOnlyList<string>? opened, string mailboxId) => opened?.Contains(mailboxId, StringComparer.Ordinal) != true;
 
