@@ -72,9 +72,12 @@ public sealed class SignalQueue(AppServices services)
         }
         var all = services.Documents.List(kind);
         var wait = waiting.Waiting!;
-        var issued = services.Documents.Change(waiting.Id, s => s.Waiting is null ? null
+        // What the queue itself made final: one that stopped waiting and was made final by hand meanwhile comes back from
+        // Change as final too, and must not be mailed by itself.
+        StoredDocument? made = null;
+        var issued = services.Documents.Change(waiting.Id, s => made = s.Waiting is null ? null
             : CompanyBilling.Issue(WithDeposits(s) with { Waiting = null }, all, DateTimeOffset.Now, company, settings.NextNumberFor(kind), settings.QuoteExpiryDays, given.Number));
-        if (issued is not { Status: DocumentStatus.Issued, Own: not null })
+        if (made is null || issued is not { Status: DocumentStatus.Issued, Own: not null })
         {
             Changed?.Invoke(); // stopped waiting or deleted meanwhile
             return true;

@@ -186,6 +186,8 @@ public partial class DocumentEditorViewModel
         if (stored is null)
             return;
         var today = DateOnly.FromDateTime(DateTime.Today);
+        // As it is now: it may have been paid from the bank statement, another page or the other PC since this opened.
+        stored = services.Documents.Get(stored.Id) ?? stored;
         // Paid more than owed: with the box ticked, the rest is held as credit for the client rather than refused.
         var over = 0m;
         if (KeepExtraAsCredit && amount is { } typed && day is { } paidOn)
@@ -196,10 +198,15 @@ public partial class DocumentEditorViewModel
             return;
         }
         var note = PaymentNote;
-        var recorded = services.Documents.Change(stored.Id, s => OwnInvoicing.Record(s, amount!.Value, day!.Value, note, DateTimeOffset.Now));
-        if (recorded is null || OwnInvoicing.Paid(recorded) == OwnInvoicing.Paid(stored))
+        // Change hands back the invoice as stored even when the payment was turned away, so what Record made says
+        // whether it went on; otherwise money would be entered for a payment the invoice never took.
+        StoredDocument? made = null;
+        var recorded = services.Documents.Change(stored.Id, s => made = OwnInvoicing.Record(s, amount!.Value, day!.Value, note, DateTimeOffset.Now));
+        if (made is null || recorded is null)
         {
+            stored = recorded ?? stored;
             ShowXero("It couldn't be recorded: it may have been paid off from another page meanwhile.", problem: true);
+            AfterOwnChange();
             return;
         }
         stored = recorded;

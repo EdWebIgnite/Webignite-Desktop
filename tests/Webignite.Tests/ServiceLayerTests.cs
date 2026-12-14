@@ -73,6 +73,27 @@ public sealed class ServiceLayerTests : IDisposable
     }
 
     [Fact]
+    public void A_bank_line_for_an_invoice_voided_meanwhile_is_money_received_not_a_payment_on_it()
+    {
+        var documents = new DocumentService(store);
+        var import = new BankImport(store, documents);
+        var now = new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.FromHours(2));
+        var invoice = store.Save(OwnInvoicing.Issue(Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced("Hosting", 1, 1000m)))), [], now)!);
+        var line = new Webignite.Core.Finance.BankLine(new DateOnly(2026, 11, 27), 1000m, "FNB APP PAYMENT", "k");
+        var match = new Webignite.Core.Finance.BankMatch(Webignite.Core.Finance.BankMatchKind.Invoice, invoice.Id, "", true);
+        // Matched when the statement was read; voided before the line was brought in.
+        documents.Change(invoice.Id, s => OwnInvoicing.Void(s, now));
+
+        var said = import.Apply(line, match, null, null, now);
+
+        Assert.Equal(0m, OwnInvoicing.Paid(store.Get(invoice.Id)!));
+        var entry = Assert.Single(store.ListEntries(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)));
+        Assert.Null(entry.DocumentId);
+        Assert.Equal(1000m, entry.Amount);
+        Assert.StartsWith("Money received, not put on", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_bank_payment_of_more_than_an_own_invoice_owes_holds_the_extra_as_credit_for_the_next_invoice()
     {
         var documents = new DocumentService(store);

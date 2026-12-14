@@ -145,6 +145,8 @@ public partial class DocumentEditorViewModel
             ShowXero("Connect Xero in Settings first.", problem: true);
             return;
         }
+        // As stored now: the check saves the whole document back, and it may have been paid or emailed since this opened.
+        stored = services.Documents.Get(stored.Id) ?? stored;
         await Run(() => drafts.CheckAsync(stored));
     }
 
@@ -154,7 +156,7 @@ public partial class DocumentEditorViewModel
     {
         if (stored is null || services.XeroDraftsFor(CompanyIdNow) is not { } drafts)
             return;
-        stored = drafts.StartOver(stored);
+        stored = drafts.StartOver(services.Documents.Get(stored.Id) ?? stored);
         ShowXero("", problem: false);
         RefreshXero();
     }

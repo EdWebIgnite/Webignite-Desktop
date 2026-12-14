@@ -85,6 +85,8 @@ public static class Approvals
         {
             // Settled (paid, accepted, deleted or voided in Xero) or taken off by hand: nothing left to do here.
             { Settled: not null } or { OffApprovals: not null } => null,
+            // Approved already and waiting for signal to get its number (WaitingForSignal): nothing to check here.
+            { Waiting: not null } => null,
             { Xero.State: XeroWriteState.Writing or XeroWriteState.Uncertain } =>
                 new(s, WaitingKind.XeroProblem, "It isn't clear whether Xero got it. Open it and use Check Xero."),
             { Xero.State: XeroWriteState.Mismatch } =>
