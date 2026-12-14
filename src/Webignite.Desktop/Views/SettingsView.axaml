@@ -1982,6 +1982,13 @@
     </Border>
     <Border Classes="card" IsVisible="{Binding ShowHelp}">
       <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="What's new" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="What the latest update brought. It shows once after each update, and stays here to read again." />
+        <v:WhatsNewNoteView DataContext="{Binding WhatsNewNote}" />
+      </StackPanel>
+    </Border>
+    <Border Classes="card" IsVisible="{Binding ShowHelp}">
+      <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="If something goes wrong" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="Problems the app runs into in the background, such as a mail check that failed, are written to a log on this PC and kept for two weeks. Nothing is sent anywhere." />

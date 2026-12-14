@@ -67,7 +67,7 @@ public sealed class SettingsSectionsTests
         [
             "Your organisation", "People and companies", "Mail", "Email wording", "Quotes and invoices", "Shops", "Diaries and hours", "Files", "Notes",
             "Screenshots and screen tools", "Reminders and sweeps", "Shortcuts", "Look and feel", "Colours", "Xero", "ClickUp", "Claude and ChatGPT",
-            "Account and sync", "Backups", "Demo data", "If something goes wrong",
+            "Account and sync", "Backups", "Demo data", "Help and what's new",
         ], SettingsViewModel.Sections.Select(s => s.Title));
         Assert.Equal(SettingsViewModel.Sections.Count, SettingsViewModel.Sections.Select(s => s.Key).Distinct().Count());
     }

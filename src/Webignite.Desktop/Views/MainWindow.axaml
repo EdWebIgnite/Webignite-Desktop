@@ -724,6 +724,8 @@
     </Grid>
     <!-- The first-run card (Views/FirstRunView), made only while it shows. -->
     <ContentControl x:Name="FirstRunHost" />
+    <!-- What's new after an update (Views/WhatsNewView), made only while it shows. -->
+    <ContentControl x:Name="WhatsNewHost" />
     <!-- F1: the keyboard shortcuts. Click outside the box or press Esc to close. -->
     <Grid IsVisible="{Binding ShowingShortcuts}" Background="{DynamicResource Scrim}" PointerPressed="CloseShortcuts">
       <Border Classes="card searchbox" Width="640" MaxHeight="620" VerticalAlignment="Top" Margin="0,70,0,0" BoxShadow="{DynamicResource OverlayShadow}">

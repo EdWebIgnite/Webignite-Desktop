@@ -34,7 +34,7 @@ public partial class SettingsViewModel
         new("account", "Account and sync"),
         new("backups", "Backups"),
         new("demo", "Demo data"),
-        new("help", "If something goes wrong"),
+        new("help", "Help and what's new"),
     ];
 
     /// <summary>The sections that belong to the personal assistant tools: listed only while they're switched on.</summary>
@@ -286,4 +286,7 @@ public partial class SettingsViewModel
     public SettingsGoogleViewModel Google => google ??= new SettingsGoogleViewModel(services);
     private SettingsGoogleViewModel? google;
     public bool ShowHelp => Current.Key == "help";
+
+    /// <summary>The newest What's new note, to read again.</summary>
+    public Webignite.Core.WhatsNewNote WhatsNewNote => Webignite.Core.WhatsNew.Newest;
 }

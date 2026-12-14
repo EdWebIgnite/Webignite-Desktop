@@ -346,6 +346,13 @@ public sealed class AppSettings(LocalStore store)
         store.SetSetting("dark-look-moved", true);
     }
 
+    /// <summary>The What's new note last shown on this PC (<see cref="Webignite.Core.WhatsNew"/>), so each shows once.</summary>
+    public string? WhatsNewSeen
+    {
+        get => store.GetSetting<string>("whats-new-seen");
+        set => store.SetSetting("whats-new-seen", value);
+    }
+
     /// <summary>The first-run card was answered or skipped, so it doesn't come back.</summary>
     public bool FirstRunDone
     {
