@@ -67,13 +67,26 @@ public sealed class ConfirmFlyout : Flyout
         };
     }
 
+    // Set by Ask: the question for one showing, where there is no button to carry it (a right-click menu's item).
+    private (string Question, string? Detail, string Yes, ICommand Command, object? Parameter)? given;
+
+    /// <summary>
+    /// Asks the question beside <paramref name="target"/>, for a menu item that needs a yes (its menu has closed by
+    /// then, so the question can't sit on it). Only the yes runs <paramref name="command"/>.
+    /// </summary>
+    public static void Ask(Control target, string question, string yes, ICommand command, object? parameter, string? detail = null) =>
+        new ConfirmFlyout { given = (question, detail, yes, command, parameter) }.ShowAt(target);
+
     protected override bool ShowAtCore(Control placementTarget, bool showAtPointer = false)
     {
-        if (placementTarget is not Button button || GetCommand(button) is not { } command)
+        var ask = given ?? (placementTarget is Button button && GetCommand(button) is { } command
+            ? (GetQuestion(button) ?? "", GetDetail(button), GetYes(button) ?? "Yes", command, GetCommandParameter(button))
+            : null);
+        if (ask is not { } it)
             return false;
-        var yes = new Button { Classes = { "primary" }, Content = GetYes(button) ?? "Yes", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
-        yes.Click += (_, e) => Answer(e, command, GetCommandParameter(button));
-        var (asked, detail) = Split(GetQuestion(button) ?? "", GetDetail(button));
+        var yes = new Button { Classes = { "primary" }, Content = it.Yes, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        yes.Click += (_, e) => Answer(e, it.Command, it.Parameter);
+        var (asked, detail) = Split(it.Question, it.Detail);
         var question = new StackPanel { Classes = { "confirm" } };
         question.Children.Add(new TextBlock { Classes = { "question" }, Text = asked });
         if (detail.Length > 0)

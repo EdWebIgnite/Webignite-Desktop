@@ -10,8 +10,15 @@ public sealed record DocumentRow(StoredDocument Stored, DateOnly Today)
     public string CustomerName => Stored.Document.Customer.Name ?? "";
     public bool IsQuote => Stored.Document.Kind == DocumentKind.Quote;
     public bool InXero => Stored.Xero.Id is { Length: > 0 };
-    /// <summary>Never reached Xero, so it can be deleted here.</summary>
-    public bool CanDelete => Approvals.CanDelete(Stored);
+    /// <summary>Never been in Xero, so it can be deleted here.</summary>
+    public bool CanDelete => Approvals.CanDeleteHere(Stored);
+
+    public string DeleteTip => Approvals.DeleteTip(Stored, UsesXero);
+
+    /// <summary>Made final here with nothing paid or credited: the menu's Void, which asks first.</summary>
+    public bool CanVoid => OwnInvoicing.CanVoid(Stored);
+
+    public string VoidQuestion => CanVoid ? OwnInvoicing.VoidQuestion(Stored) : "";
     public bool HasNumber => OwnInvoicing.NumberOf(Stored) is { Length: > 0 };
     public string Date => Stored.Document.Date?.ToString("d MMM yyyy") ?? "";
     public string Total => Money.Show(Stored.Document.Total ?? 0, Stored.Document.Currency);

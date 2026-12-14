@@ -3,7 +3,7 @@ namespace Webignite.Core.Layout;
 /// <summary>
 /// How the person laid out the cards on Overview and My day: which are folded to their heading, which are hidden,
 /// and how tall any was dragged to (taller content scrolls inside it). Cards are known by a name such as
-/// "overview.requests". Kept on this PC (setting <c>card-layout</c>).
+/// "overview.diaries". Kept on this PC (setting <c>card-layout</c>).
 /// </summary>
 public sealed record CardLayout
 {

@@ -294,10 +294,10 @@ public partial class DocumentEditorViewModel : ViewModelBase
     /// <summary>Set by the list the editor is open in: deletes the document there and offers Undo.</summary>
     public Action<string>? DeleteIt { get; set; }
 
-    /// <summary>A saved quote or invoice that has never reached Xero can be deleted here.</summary>
-    public string DeleteTip => UsesXero ? "It has not gone to Xero, so it is only deleted here. A note lets you put it back." : "It hasn't been sent, so it is only deleted here. A note lets you put it back.";
+    /// <summary>A saved quote or invoice that has never been in Xero can be deleted here, made final or not.</summary>
+    public string DeleteTip => stored is null ? "" : Approvals.DeleteTip(services.Documents.Get(stored.Id) ?? stored, UsesXero);
 
-    public bool CanDelete => DeleteIt is not null && stored is not null && Approvals.CanDelete(services.Documents.Get(stored.Id) ?? stored);
+    public bool CanDelete => DeleteIt is not null && stored is not null && Approvals.CanDeleteHere(services.Documents.Get(stored.Id) ?? stored);
 
     [RelayCommand]
     private void Delete()
