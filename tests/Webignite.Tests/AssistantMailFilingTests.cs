@@ -32,6 +32,7 @@ public sealed class AssistantMailFilingTests : IDisposable
         {
             store.SaveMailFolder(new MailFolder { AccountId = id, Path = "INBOX", Name = "Inbox", Role = FolderRole.Inbox });
             store.SaveMailFolder(new MailFolder { AccountId = id, Path = "INBOX.Trash", Name = "Trash", Role = FolderRole.Trash });
+            store.SaveMailFolder(new MailFolder { AccountId = id, Path = "INBOX.spam", Name = "spam", Role = FolderRole.Junk });
         }
         store.SaveMailFolder(new MailFolder { AccountId = "work", Path = "INBOX.Clients", Name = "Clients", Role = FolderRole.Other });
         store.SaveMailFolder(new MailFolder { AccountId = "work", Path = "INBOX.Clients.Karoo", Name = "Karoo", Role = FolderRole.Other });
@@ -49,6 +50,11 @@ public sealed class AssistantMailFilingTests : IDisposable
     [InlineData("", "Give the folder a name.")]
     [InlineData("Clients/Karoo", "Use a plain name")]
     [InlineData("Clients.Karoo", "Use a plain name")]
+    [InlineData("Trash", "Trash is the name of one of the mailbox's own folders")]
+    [InlineData(" inbox ", "inbox is the name of one of the mailbox's own folders")]
+    [InlineData("Deleted Items", "Deleted Items is the name of one of the mailbox's own folders")]
+    [InlineData("Junk E-mail", "Junk E-mail is the name of one of the mailbox's own folders")]
+    [InlineData("To Delete", null)]
     public void Folder_names_are_plain(string name, string? problem)
     {
         var said = AssistantMailMoves.CheckFolderName(name);
@@ -89,7 +95,7 @@ public sealed class AssistantMailFilingTests : IDisposable
     [Fact]
     public async Task Mail_from_two_mailboxes_is_refused()
     {
-        var e = await Assert.ThrowsAsync<AssistantException>(() => tools.MoveAsync(["work/41/INBOX", "accounts/1/INBOX"], "Trash", "Claude", Cancel));
+        var e = await Assert.ThrowsAsync<AssistantException>(() => tools.MoveAsync(["work/41/INBOX", "accounts/1/INBOX"], "Clients", "Claude", Cancel));
         Assert.Contains("more than one mailbox", e.Message);
     }
 
@@ -101,6 +107,33 @@ public sealed class AssistantMailFilingTests : IDisposable
         var twice = await Assert.ThrowsAsync<AssistantException>(() => tools.MoveAsync(["work/41/INBOX"], "Karoo", "Claude", Cancel));
         Assert.Contains("INBOX.Clients.Karoo", twice.Message);
         Assert.Contains("INBOX.Old.Karoo", twice.Message);
+    }
+
+    [Fact]
+    public async Task A_folder_called_other_is_that_folder_not_every_folder_made()
+    {
+        store.SaveMailFolder(new MailFolder { AccountId = "work", Path = "INBOX.Other", Name = "Other", Role = FolderRole.Other, Synced = DateTimeOffset.UtcNow });
+        store.SaveMailFolder(store.ListMailFolders("work").Single(f => f.Path == "INBOX.Clients") with { Synced = DateTimeOffset.UtcNow });
+        store.SaveMailSummaries([new MailSummary { AccountId = "work", Folder = "INBOX.Other", Uid = 3, Date = DateTimeOffset.Now, Subject = "Plugin update" }]);
+
+        var found = await tools.SearchAsync(null, "eddie@webignite.co.za", "Other", false, 50, cancel: Cancel);
+
+        Assert.Equal(["Plugin update"], found.Mail.Select(m => m.Subject));
+    }
+
+    [Theory]
+    [InlineData("Trash")]
+    [InlineData("trash")]
+    [InlineData("INBOX.Trash")]
+    [InlineData("Junk")]
+    [InlineData("spam")]
+    public async Task Assistants_never_put_mail_in_trash_or_junk(string folder)
+    {
+        var e = await Assert.ThrowsAsync<AssistantException>(() => tools.MoveAsync(["work/41/INBOX"], folder, "ChatGPT", Cancel));
+
+        Assert.Contains("To Delete", e.Message);
+        Assert.Empty(AssistantLog.List(store));
+        Assert.Equal("INBOX", store.ListMailSummaries("work", "INBOX", 10).Single().Folder);
     }
 
     [Fact]
@@ -117,7 +150,7 @@ public sealed class AssistantMailFilingTests : IDisposable
     public async Task A_mailbox_not_shared_with_assistants_is_out_of_reach()
     {
         store.SaveMailAccount(Accounts with { AssistantsMayRead = false });
-        await Assert.ThrowsAsync<AssistantException>(() => tools.MoveAsync(["accounts/1/INBOX"], "Trash", "Claude", Cancel));
+        await Assert.ThrowsAsync<AssistantException>(() => tools.MoveAsync(["accounts/1/INBOX"], "Inbox", "Claude", Cancel));
         await Assert.ThrowsAsync<AssistantException>(() => tools.CreateFolderAsync("accounts", "Receipts", null, "Claude", Cancel));
     }
 

@@ -313,7 +313,8 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
         var wanted = folder.Trim();
         return folders
             .Where(f => f.Path.Equals(wanted, StringComparison.OrdinalIgnoreCase) || f.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)
-                || f.Role.ToString().Equals(wanted, StringComparison.OrdinalIgnoreCase))
+                // A role by name (Trash, Sent): not "Other", which is every folder the person made, not one called Other.
+                || f.Role != FolderRole.Other && f.Role.ToString().Equals(wanted, StringComparison.OrdinalIgnoreCase))
             .Select(f => (account, f.Path));
     }
 

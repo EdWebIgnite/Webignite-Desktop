@@ -77,14 +77,18 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }
     }
 
-    /// <summary>Fetches the folder list and refreshes the folders that matter most.</summary>
+    /// <summary>
+    /// Fetches the folder list and refreshes the folders that matter most. Every folder on the server is listed, at
+    /// every level and whether or not another program has it subscribed: a folder left out here is dropped from this
+    /// PC with its mail, so it would look gone while still on the server.
+    /// </summary>
     public async Task SyncAccountAsync(MailAccount account, CancellationToken cancel = default)
     {
         var folders = await WithImap(account, async imap =>
         {
-            var personal = imap.GetFolder(imap.PersonalNamespaces[0]);
             var all = new List<IMailFolder> { imap.Inbox };
-            all.AddRange((await personal.GetSubfoldersAsync(true, cancel)).Where(f => !f.Attributes.HasFlag(FolderAttributes.NonExistent) && !f.Attributes.HasFlag(FolderAttributes.NoSelect)));
+            all.AddRange((await imap.GetFoldersAsync(imap.PersonalNamespaces[0], subscribedOnly: false, cancel))
+                .Where(f => !f.Attributes.HasFlag(FolderAttributes.NonExistent) && !f.Attributes.HasFlag(FolderAttributes.NoSelect)));
             return all.DistinctBy(f => f.FullName).ToList();
         }, cancel);
 
