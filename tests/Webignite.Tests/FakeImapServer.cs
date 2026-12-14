@@ -133,6 +133,19 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                         case "RENAME":
                             Rename(command);
                             break;
+                        case "CREATE":
+                            AddFolder(Name(command[7..]));
+                            break;
+                        case "DELETE":
+                            var gone = Name(command[7..]);
+                            if (folders.TryGetValue(gone, out var mail) && mail.Count > 0)
+                            {
+                                reply.Add($"{tag} NO folder not empty");
+                                break;
+                            }
+                            folders.Remove(gone);
+                            next.Remove(gone);
+                            break;
                         case "CLOSE" or "UNSELECT":
                             selected = null;
                             break;
@@ -158,7 +171,7 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
 
     private IEnumerable<string> List(string verb, string command)
     {
-        var pattern = Name(command[(command.LastIndexOf(' ') + 1)..]);
+        var pattern = Name(Words().Matches(command)[^1].Value);
         if (pattern.Length == 0)
         {
             yield return $"* {verb} (\\Noselect) \".\" \"\"";

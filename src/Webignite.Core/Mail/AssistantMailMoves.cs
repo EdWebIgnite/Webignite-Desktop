@@ -116,6 +116,15 @@ public static class AssistantMailMoves
     /// <summary>In the list of what assistants changed: a folder moved into another, which Put back moves back.</summary>
     public const string FolderMovedField = "mail-folder-moved";
 
+    /// <summary>A folder made, kept by its path; Put back removes it again while it is empty.</summary>
+    public const string FolderMadeField = "mail-folder-made";
+
+    /// <summary>A folder renamed, kept by <see cref="KeepFolder"/> with its path now and its old name; Put back renames it back.</summary>
+    public const string FolderRenamedField = "mail-folder-renamed";
+
+    /// <summary>An empty folder removed, kept by its path; Put back makes it again.</summary>
+    public const string FolderRemovedField = "mail-folder-removed";
+
     /// <summary>
     /// Why a folder can't be moved into another, or null when it can: never into itself or a folder inside it, never
     /// into Trash, Junk, Drafts or Sent, and never next to a folder of the same name.

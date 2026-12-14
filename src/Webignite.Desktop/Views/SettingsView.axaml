@@ -819,19 +819,33 @@
 
         <TextBlock FontWeight="SemiBold" Text="What they changed lately" Margin="0,6,0,0" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Everything Claude and ChatGPT change shows here, newest first. When they replaced writing (a description, a note, notes on a client or person) or a client's email or name, Put back brings the old version back." />
+                   Text="Everything Claude and ChatGPT change shows here, newest first, in runs as one request makes them. Put back undoes one change: old writing, a client's email or name, mail moved, folders made, renamed, moved or removed, and mail rules. Put back all undoes a whole run, newest first." />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Nothing yet." IsVisible="{Binding !AssistantChanges.HasAssistantChanges}" />
-        <ItemsControl ItemsSource="{Binding AssistantChanges}">
+        <!-- In runs: one assistant's changes close together, as one request makes them, with Put back all for the run -->
+        <ItemsControl ItemsSource="{Binding AssistantChanges.AssistantChanges}" IsEnabled="{Binding !AssistantChanges.IsPuttingBack}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:AssistantChangeRow">
-              <DockPanel Margin="0,0,0,6">
-                <Button DockPanel.Dock="Right" Classes="quiet" Content="Put back" Command="{Binding PutBackCommand}" IsVisible="{Binding CanPutBack}" VerticalAlignment="Center" />
-                <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="Put back" IsVisible="{Binding WasPutBack}" VerticalAlignment="Center" Margin="8,0" />
-                <StackPanel>
-                  <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
-                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" />
-                </StackPanel>
-              </DockPanel>
+            <DataTemplate x:DataType="vm:AssistantChangeRun">
+              <StackPanel Margin="0,0,0,10">
+                <DockPanel Margin="0,0,0,4">
+                  <Button DockPanel.Dock="Right" Classes="quiet" Content="Put back all" Command="{Binding PutBackAllCommand}" IsVisible="{Binding CanPutBackAll}"
+                          VerticalAlignment="Center" ToolTip.Tip="Puts back every change in this run, newest first" />
+                  <TextBlock Classes="muted" FontWeight="SemiBold" FontSize="{DynamicResource Text12}" Text="{Binding Heading}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AssistantChangeRow">
+                      <DockPanel Margin="10,0,0,6">
+                        <Button DockPanel.Dock="Right" Classes="quiet" Content="Put back" Command="{Binding PutBackCommand}" IsVisible="{Binding CanPutBack}" VerticalAlignment="Center" />
+                        <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="Put back" IsVisible="{Binding WasPutBack}" VerticalAlignment="Center" Margin="8,0" />
+                        <StackPanel>
+                          <TextBlock Text="{Binding What}" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
