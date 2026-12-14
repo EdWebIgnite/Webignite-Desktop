@@ -74,9 +74,15 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
         OnPropertyChanged(nameof(RecipientsToggleText));
     }
 
-    /// <summary>The sender's name, then their address apart, so a long address trims instead of wrapping.</summary>
-    public string FromName => Summary.From is { } f && !string.IsNullOrWhiteSpace(f.Name) ? f.Name! : Summary.From?.Address ?? "";
-    public string FromAddress => Summary.From is { Name.Length: > 0, Address: var a } ? a : "";
+    // Who the heading names: the sender, or on a mail sent from one of these mailboxes, who it went to.
+    private Webignite.Core.Mail.MailWho.Who Who => field ??= Webignite.Core.Mail.MailWho.For(Summary, [.. owner.Accounts.Select(a => a.Address)]);
+
+    /// <summary>
+    /// The sender's name ("To Leon" on a mail sent from here), then their address apart, so a long address trims
+    /// instead of wrapping.
+    /// </summary>
+    public string FromName => Who.Name;
+    public string FromAddress => Who.Person is { Name.Length: > 0, Address: var a } ? a : "";
 
     private (SenderChip? Client, SenderChip? Person)? chips;
 
@@ -84,7 +90,8 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
 
     private (SenderChip?, SenderChip?) MakeChips()
     {
-        var address = Summary.From?.Address;
+        // On a sent mail, the client and person it went to.
+        var address = Who.Person?.Address;
         if (string.IsNullOrWhiteSpace(address))
             return (null, null);
         var client = Webignite.Core.Mail.ClientMail.For(services.Clients.List(), address);
@@ -93,7 +100,7 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
             person is null ? null : new SenderChip(person.Name, $"Open {person.Name} in Contacts", () => services.Go.Person(person.Id)));
     }
 
-    /// <summary>The sender's client, as a small chip beside their name that opens the client; null when they aren't one.</summary>
+    /// <summary>The sender's client (on a sent mail, who it went to), as a small chip that opens the client; null when they aren't one.</summary>
     public SenderChip? ClientChip => Chips.Client;
 
     /// <summary>The sender in Contacts, as a small chip that opens them; null when they aren't in Contacts.</summary>
