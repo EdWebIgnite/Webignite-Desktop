@@ -858,6 +858,16 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("mail-folders-opened", value.ToList());
     }
 
+    /// <summary>
+    /// The person's folders whose folders inside are dropped down in Mail's folder list, by mailbox and path
+    /// (<c>MailboxFolding.FolderKey</c>); the rest start folded.
+    /// </summary>
+    public IReadOnlyList<string> OpenedMailFolders
+    {
+        get => store.GetSetting<List<string>>("mail-subfolders-opened") ?? [];
+        set => store.SetSetting("mail-subfolders-opened", value.ToList());
+    }
+
     /// <summary>The order the mailboxes were dragged into in Mail's folder list, by id (<c>MailboxOrder</c>).</summary>
     public IReadOnlyList<string> MailboxOrder
     {

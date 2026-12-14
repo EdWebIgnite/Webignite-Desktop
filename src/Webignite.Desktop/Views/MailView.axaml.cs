@@ -267,6 +267,9 @@ public partial class MailView : FullBleedView
         e.DragEffects = ok ? (folder!.Kind == FolderKind.Folder ? DragDropEffects.Move : DragDropEffects.Link) : DragDropEffects.None;
         if (folder is not null)
             folder.IsDropTarget = ok;
+        // Mail held over a folded folder drops the folders inside it down, so it can go into one of them.
+        if (folder is { ShowsFolded: true } && Dragged(e) is not null)
+            folder.ToggleFolderFoldCommand.Execute(null);
         e.Handled = true;
     }
 
