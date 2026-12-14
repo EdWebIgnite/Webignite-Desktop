@@ -4763,6 +4763,15 @@ Save("site-check");
         Avalonia.Controls.ControlExtensions.BringIntoView(peopleRow);
     Dispatcher.UIThread.RunJobs();
     Save("client-people");
+    // Who gets what: Peter gets the quotes too, so they go to Marlene in To and Peter in Cc.
+    withPeople.People.First(p => p.Person.Id == peter.Id).ToggleQuotesCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    var quotesTo = services.Contacts.SendTo(services.Clients.Get(bramleyId), Webignite.Core.Clients.MailFor.Quotes);
+    Check("Quotes for several people go to one in To and the rest in Cc", quotesTo.To is not null && quotesTo.Cc is { Length: > 0 });
+    if (window.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldSection>().FirstOrDefault(f => f.Key == "checklist") is { } afterPeople)
+        Avalonia.Controls.ControlExtensions.BringIntoView(afterPeople);
+    Dispatcher.UIThread.RunJobs();
+    Save("client-who-gets-what");
     withPeople.ContactPerson = "Peter J Walsh";
     withPeople.SaveCommand.Execute(null);
     Check("Changing the contact person on the client changes them in Contacts", services.Contacts.Get(peter.Id)!.Name == "Peter J Walsh");
