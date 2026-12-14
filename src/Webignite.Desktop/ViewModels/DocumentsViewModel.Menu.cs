@@ -17,28 +17,51 @@ public partial class DocumentsViewModel
         return Editor;
     }
 
-    /// <summary>Deletes a quote or invoice that never reached Xero; the note that follows puts it back.</summary>
+    /// <summary>Deletes a quote or invoice that has never been in Xero, payments and all; the note that follows puts it back.</summary>
     [RelayCommand]
     private void DeleteRow(DocumentRow row) => Delete(row.Stored.Id);
 
     internal void Delete(string id)
     {
-        if (services.Documents.Delete(id) is not { } gone)
+        if (services.Documents.Delete(id, out var problem) is not { } gone)
         {
-            services.ShowNote?.Invoke("It can't be deleted here", services.UsesXero
-                ? "It has gone to Xero, so it is voided or deleted from there: open it and use Void in Xero."
-                : "It has been sent, so it stays as a record. Open it and use Void if it is no longer owed.", null);
+            if (problem is not null)
+                services.ShowNote?.Invoke("It can't be deleted here", problem, null);
             Refresh();
             return;
         }
         Refresh();
-        var what = gone.Document.Kind == Webignite.Core.Documents.DocumentKind.Quote ? "quote" : "invoice";
-        var who = string.IsNullOrWhiteSpace(gone.Document.Customer.Name) ? "" : " for " + gone.Document.Customer.Name;
-        services.OfferUndo($"Deleted the {what}{who}", () =>
+        var what = gone.Document.Document.Kind == DocumentKind.Quote ? "quote" : "invoice";
+        var which = OwnInvoicing.NumberOf(gone.Document) is { Length: > 0 } number ? " " + number
+            : string.IsNullOrWhiteSpace(gone.Document.Document.Customer.Name) ? "" : " for " + gone.Document.Document.Customer.Name;
+        services.OfferUndo($"Deleted the {what}{which}", () =>
         {
             services.Documents.Restore(gone);
             Refresh();
         });
+    }
+
+    /// <summary>
+    /// The yes to voiding one made final here, from the list's menu: the view asks the same question as the open
+    /// invoice's Void button first, and only its yes runs this. Xero isn't touched.
+    /// </summary>
+    [RelayCommand]
+    private void VoidRow(DocumentRow row)
+    {
+        var all = services.Documents.List(DocumentKind.Invoice);
+        if (services.Documents.Get(row.Stored.Id) is not { } now || !OwnInvoicing.CanVoid(now))
+        {
+            services.ShowNote?.Invoke("It can't be voided", "It has been paid, credited or voided meanwhile. Open it to see.", null);
+            Refresh();
+            return;
+        }
+        if (Deposits.Locked(now, all) is { } locked)
+        {
+            services.ShowNote?.Invoke("It can't be voided", locked, null);
+            return;
+        }
+        services.Documents.Change(now.Id, s => OwnInvoicing.Void(s, DateTimeOffset.Now));
+        Refresh();
     }
 
     [RelayCommand]

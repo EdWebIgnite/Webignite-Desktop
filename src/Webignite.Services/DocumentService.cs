@@ -72,15 +72,39 @@ public sealed class DocumentService(LocalStore store)
     }
 
     /// <summary>
-    /// Deletes a quote or invoice that never reached Xero, as it is stored now. Returns what was deleted, for Undo
-    /// (<see cref="Restore"/>), or null when it has gone to Xero meanwhile or is no longer there.
+    /// Deletes a quote or invoice that has never been in Xero (<see cref="Approvals.CanDeleteHere"/>), as it is stored
+    /// now, on the other PC too. The lines its payments left under Money received go with it, so nothing points at an
+    /// invoice that isn't there. Returns what was deleted, for Undo (<see cref="Restore(DeletedDocument)"/>), or null
+    /// with why when it can't be: it went to Xero meanwhile, is gone already, or is a deposit a final invoice takes off.
     /// </summary>
-    public StoredDocument? Delete(string id)
+    public DeletedDocument? Delete(string id, out string? problem)
     {
-        if (store.Get(id) is not { } gone || !Approvals.CanDelete(gone))
+        problem = null;
+        if (store.Get(id) is not { } gone)
             return null;
+        if (!Approvals.CanDeleteHere(gone))
+        {
+            problem = "It has been in Xero, so it is voided or deleted from there: open it and use Void in Xero.";
+            return null;
+        }
+        if (gone.DepositFor is not null && Deposits.TakenBy(gone, store.List(DocumentKind.Invoice)) is { } final)
+        {
+            problem = $"{OwnInvoicing.NumberOf(final) ?? "The final invoice"} takes this deposit off. Delete that invoice first.";
+            return null;
+        }
+        var payments = store.ListAllEntries().Where(e => e.DocumentId == gone.Id).ToList();
+        foreach (var payment in payments)
+            store.DeleteEntry(payment.Id);
         store.DeleteDocument(gone.Id);
-        return gone;
+        return new DeletedDocument(gone, payments);
+    }
+
+    /// <summary>Puts back a deleted quote or invoice and the money lines that went with it, for Undo.</summary>
+    public StoredDocument Restore(DeletedDocument deleted)
+    {
+        foreach (var payment in deleted.Payments)
+            store.SaveEntry(payment);
+        return Restore(deleted.Document);
     }
 
     /// <summary>
@@ -167,3 +191,6 @@ public sealed class DocumentService(LocalStore store)
         return (store.SaveEntry(ClientCredit.Refund(client, amount!.Value, date!.Value, companyId, now)), null);
     }
 }
+
+/// <summary>A quote or invoice that was deleted, and the money lines its payments had left, kept for Undo.</summary>
+public sealed record DeletedDocument(StoredDocument Document, IReadOnlyList<Webignite.Core.Finance.MoneyEntry> Payments);

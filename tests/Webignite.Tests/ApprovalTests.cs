@@ -142,23 +142,70 @@ public sealed class ApprovalTests : IDisposable
     }
 
     [Fact]
-    public void Only_what_never_reached_Xero_can_be_deleted_here()
+    public void Only_what_has_never_been_in_Xero_can_be_deleted_here()
     {
         var service = new Webignite.Services.DocumentService(store);
         var local = store.Save(Doc(DocumentKind.Quote));
         var inXero = store.Save(Doc().WithXero(x => x with { State = XeroWriteState.Verified, Id = "x1" }) with { Status = DocumentStatus.InXero });
-        Assert.True(Approvals.CanDelete(local));
-        Assert.False(Approvals.CanDelete(inXero));
+        var fromXero = Doc();
+        var takenOver = store.Save(fromXero with { Document = fromXero.Document with { Origin = DocumentOrigin.Xero }, Status = DocumentStatus.InXero, FromXero = new XeroLink { Id = "x2", State = XeroWriteState.Verified } });
+        Assert.True(Approvals.CanDeleteHere(local));
+        Assert.False(Approvals.CanDeleteHere(inXero));
+        Assert.False(Approvals.CanDeleteHere(takenOver));
 
-        Assert.Null(service.Delete(inXero.Id));
+        Assert.Null(service.Delete(inXero.Id, out var problem));
+        Assert.Contains("Xero", problem, StringComparison.Ordinal);
         Assert.NotNull(store.Get(inXero.Id));
-        var gone = service.Delete(local.Id);
+        var gone = service.Delete(local.Id, out _);
         Assert.NotNull(gone);
         Assert.Null(store.Get(local.Id));
         // Undo puts it back as it was.
         service.Restore(gone!);
         Assert.Equal(local.Id, store.Get(local.Id)!.Id);
-        Assert.Null(service.Delete("nope"));
+        Assert.Null(service.Delete("nope", out problem));
+        Assert.Null(problem);
+    }
+
+    [Fact]
+    public void While_billing_is_tested_a_final_paid_invoice_is_deleted_with_its_payment_lines_and_Undo_puts_both_back()
+    {
+        var service = new Webignite.Services.DocumentService(store);
+        var now = DateTimeOffset.UtcNow;
+        var issued = OwnInvoicing.Issue(Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced("Website", 1, 1000m)))), [], now)!;
+        var paid = store.Save(OwnInvoicing.Record(issued, 400m, Samples.Today, "EFT", now)!);
+        var line = store.SaveEntry(new Webignite.Core.Finance.MoneyEntry
+            { Id = "m1", Kind = Webignite.Core.Finance.EntryKind.Received, Date = Samples.Today, Amount = 400m, DocumentId = paid.Id });
+        var other = store.SaveEntry(new Webignite.Core.Finance.MoneyEntry
+            { Id = "m2", Kind = Webignite.Core.Finance.EntryKind.Received, Date = Samples.Today, Amount = 50m });
+        Assert.False(Approvals.CanDelete(paid));
+        Assert.True(Approvals.CanDeleteHere(paid));
+        Assert.Contains(OwnInvoicing.NumberOf(paid)!, Approvals.DeleteTip(paid, usesXero: false), StringComparison.Ordinal);
+
+        var gone = service.Delete(paid.Id, out _);
+        Assert.NotNull(gone);
+        Assert.Null(store.Get(paid.Id));
+        Assert.Null(store.GetEntry(line.Id));
+        Assert.NotNull(store.GetEntry(other.Id));
+
+        service.Restore(gone!);
+        Assert.Equal(400m, OwnInvoicing.Paid(store.Get(paid.Id)!));
+        Assert.Equal(paid.Id, store.GetEntry(line.Id)!.DocumentId);
+    }
+
+    [Fact]
+    public void A_deposit_a_final_invoice_takes_off_is_kept_until_that_invoice_goes()
+    {
+        var service = new Webignite.Services.DocumentService(store);
+        var now = DateTimeOffset.UtcNow;
+        var quote = store.Save(OwnInvoicing.Issue(Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced("Website", 1, 10000m)) with { Kind = DocumentKind.Quote })), [], now)!);
+        var deposit = store.Save(OwnInvoicing.Issue(Deposits.Make(quote, 50m, Samples.Settings, Samples.Today), [quote], now)!);
+        var draft = DocumentCopies.Copy(quote, DocumentKind.Invoice, Samples.Settings, Samples.Today);
+        var final = store.Save(OwnInvoicing.Issue(Deposits.Take(draft, quote, [quote, deposit]), [quote, deposit], now)!);
+
+        Assert.Null(service.Delete(deposit.Id, out var problem));
+        Assert.Contains(OwnInvoicing.NumberOf(final)!, problem, StringComparison.Ordinal);
+        Assert.NotNull(service.Delete(final.Id, out _));
+        Assert.NotNull(service.Delete(deposit.Id, out _));
     }
 
     [Fact]
