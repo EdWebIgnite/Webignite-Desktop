@@ -44,7 +44,7 @@ public static class Briefs
     private static string Time(TimeOnly? time) => time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "All day";
 
     internal static bool DoneOn(ProjectTask t, DateOnly from, DateOnly to) =>
-        t.Done && (t.Fields.TryGetValue(nameof(ProjectTask.Done), out var stamp) ? stamp.At : t.Changed.At) is var at
+        t.Done && PlannerHome.DoneAt(t) is var at
         && DateOnly.FromDateTime(at.LocalDateTime) is var day && day >= from && day <= to;
 
     internal static bool DoneOn(TaskItem t, DateOnly from, DateOnly to) =>

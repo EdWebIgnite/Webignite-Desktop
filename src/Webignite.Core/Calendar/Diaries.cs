@@ -10,23 +10,24 @@ public sealed record DiaryCalendar(string Key, string Name, string Colour, bool 
 }
 
 /// <summary>
-/// The diaries looked after and the clock they run on. Diaries are kept in their owners' time (the UK for the
-/// demo); the assistant may be elsewhere, so times show in both (<see cref="Diaries.Both"/>). The working window is
-/// set in the owners' time, so it moves in the assistant's own time when the clocks change in one country only.
+/// The diaries looked after and the clock they run on. Diaries are kept in their owners' time, this PC's own zone until
+/// another is picked (the UK for the PA demo); an assistant may be elsewhere, so times show in both
+/// (<see cref="Diaries.Both"/>). The working window is set in the owners' time, so it moves in the assistant's own
+/// time when the clocks change in one country only.
 /// </summary>
 public sealed record DiarySettings
 {
     public IReadOnlyList<DiaryCalendar> Calendars { get; init; } = [];
 
     /// <summary>The time zone the diaries are kept in (IANA name).</summary>
-    public string TheirZone { get; init; } = "Europe/London";
+    public string TheirZone { get; init; } = TimeZones.Pc;
 
     /// <summary>The assistant's own time zone (IANA name).</summary>
-    public string MyZone { get; init; } = "Africa/Johannesburg";
+    public string MyZone { get; init; } = TimeZones.Pc;
 
-    /// <summary>When the assistant's working day starts and ends, in the diaries' time: 11:00 to 15:00 UK is 1pm to 5pm SAST in winter.</summary>
-    public TimeOnly WorkStart { get; init; } = new(11, 0);
-    public TimeOnly WorkEnd { get; init; } = new(15, 0);
+    /// <summary>When the working day starts and ends, in the diaries' time: 08:00 to 17:00 until changed.</summary>
+    public TimeOnly WorkStart { get; init; } = new(8, 0);
+    public TimeOnly WorkEnd { get; init; } = new(17, 0);
 
     /// <summary>The least time between two in-person meetings in different places.</summary>
     public int TravelMinutes { get; init; } = 30;

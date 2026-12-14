@@ -153,7 +153,7 @@ public static class Sweeps
             var urgent = flag.Date == today && flag.Kind is DiaryFlagKind.Clash or DiaryFlagKind.NoJoinLink;
             var day = Wording.Day(flag.Date, today);
             var when = char.ToUpperInvariant(day[0]) + day[1..];
-            alerts.Add(new($"diary:{flag.Kind}:{flag.Date:yyyy-MM-dd}:{string.Join(",", flag.Events.Select(e => e.Id).Order(StringComparer.Ordinal))}",
+            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"diary:{flag.Kind}:{flag.Date:yyyy-MM-dd}:{string.Join(",", flag.Events.Select(e => e.Id).Order(StringComparer.Ordinal))}"),
                 AlertKind.Diary, flag.Kind switch
                 {
                     DiaryFlagKind.Clash => $"{when}: a clash",
@@ -165,7 +165,7 @@ public static class Sweeps
         var late = facts.Entries.Where(e => e.Kind == EntryKind.Expense && e.Receipt is null && e.BillId is null
             && e.Date > today.AddDays(-AssistantCards.ReceiptDays) && now - e.Date.ToDateTime(TimeOnly.MinValue) > AssistantCards.ReceiptWithin).ToList();
         if (late.Count > 0)
-            alerts.Add(new($"receipts:{late.Count}:{late.Max(e => e.Date):yyyy-MM-dd}", AlertKind.Receipt,
+            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"receipts:{late.Count}:{late.Max(e => e.Date):yyyy-MM-dd}"), AlertKind.Receipt,
                 Wording.Count(late.Count, "receipt to get in", "receipts to get in"),
                 $"Past the 24 hours: {string.Join(", ", late.OrderBy(e => e.Date).Take(3).Select(e => e.Party ?? "a spend"))}{(late.Count > 3 ? " and more" : "")}.", false));
 
@@ -182,11 +182,11 @@ public static class Sweeps
                 string.Join(", ", dueToday.OrderBy(t => t.Due).Take(3).Select(t => t.Title)) + (dueToday.Count > 3 ? " and more." : "."), false));
 
         foreach (var waiting in facts.Tasks.Where(t => Waiting.DueANudge(t, today)))
-            alerts.Add(new($"waiting:{waiting.Id}:{Waiting.DaysWaiting(waiting, today) / Waiting.NudgeAfterDays}", AlertKind.Waiting,
+            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"waiting:{waiting.Id}:{Waiting.DaysWaiting(waiting, today) / Waiting.NudgeAfterDays}"), AlertKind.Waiting,
                 $"Chase {waiting.WaitingFor}", Waiting.Line(waiting, today) + ": " + waiting.Title, false));
 
         foreach (var over in Cards.Budgets(facts.Cards, facts.Entries, today).Where(b => b.Over))
-            alerts.Add(new($"budget:{over.Budget.CardId}:{over.Budget.Category}:{today:yyyy-MM}", AlertKind.Budget, "Over budget: " + over.Title,
+            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"budget:{over.Budget.CardId}:{over.Budget.Category}:{today:yyyy-MM}"), AlertKind.Budget, "Over budget: " + over.Title,
                 $"{Money.Show(over.Spent)} spent of {Money.Show(over.Budget.Monthly)} this month.", false));
 
         var wrong = Cards.WrongCompanies(facts.Entries.Where(e => e.Date > today.AddDays(-31)), facts.Entries, facts.Companies, facts.Shops);
@@ -207,7 +207,7 @@ public static class Sweeps
 
         // Birthdays of people in Contacts, two weeks ahead like the family's.
         foreach (var ahead in Clients.PeopleNotes.BirthdaysAhead(facts.Contacts, today))
-            alerts.Add(new($"birthday:{ahead.Person.Id}:{ahead.On:yyyy-MM-dd}", AlertKind.Birthday, Clients.PeopleNotes.BirthdayTitle(ahead, today),
+            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"birthday:{ahead.Person.Id}:{ahead.On:yyyy-MM-dd}"), AlertKind.Birthday, Clients.PeopleNotes.BirthdayTitle(ahead, today),
                 ahead.Person.Preferences.Count > 0 ? string.Join(" · ", ahead.Person.Preferences) : "A card or a message?", false));
 
         // Renewals at each of their reminders (30 and 7 days, a passport six months), and any gone past their date.

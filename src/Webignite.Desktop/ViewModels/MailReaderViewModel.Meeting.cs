@@ -51,7 +51,9 @@ public partial class MailReaderViewModel
     {
         var received = DateOnly.FromDateTime(Summary.Date.LocalDateTime);
         bodyText = body.Text;
-        meeting = IsDraft ? null : MeetingInvites.InMail(Summary.Subject, body.Text, body.Html, body.Calendar, received, TimeZoneInfo.Local);
+        meeting = IsDraft ? null : MeetingInvites.InMail(Summary.Subject, body.Text, body.Html, body.Calendar, received,
+            // Kept in the diaries' time, as every other event is.
+            TimeZones.Find(services.Settings.Diaries.TheirZone) ?? TimeZoneInfo.Local);
         addedMeeting = null;
         if (meeting is not null)
         {

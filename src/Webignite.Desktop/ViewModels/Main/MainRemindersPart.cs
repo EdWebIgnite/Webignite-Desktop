@@ -45,7 +45,8 @@ public partial class MainViewModel
             var names = services.Projects.Projects().ToDictionary(p => p.Id, p => p.Name);
             var me = services.Me().Id;
             // Events are read each time as well: one added a minute ago for ten minutes' time must not be missed.
-            coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me), names, services.Store.ListEvents(today.AddDays(-1), today.AddDays(1)),
+            var events = Reminders.InPcTime(services.Store.ListEvents(today.AddDays(-1), today.AddDays(1)), services.Settings.Diaries.TheirZone, TimeZones.Pc);
+            coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me), names, events,
                 now, settings.MinutesBefore, LookAhead + ReadEvery, services.Store.ListTasks(), settings.Snoozed);
             comingReadAt = now;
             comingStale = false;

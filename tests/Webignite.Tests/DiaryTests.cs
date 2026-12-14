@@ -103,6 +103,28 @@ public class DiaryTests
     }
 
     [Fact]
+    public void Outlooks_quoted_zone_and_a_reminder_inside_the_event_dont_lose_anything()
+    {
+        var invite = MeetingInvites.FromCalendar(string.Join("\r\n",
+            "BEGIN:VEVENT",
+            "SUMMARY:Site handover",
+            "DTSTART;TZID=\"(UTC+01:00) Made-up Town\":20261214T090000",
+            "BEGIN:VALARM",
+            "TRIGGER:-PT15M",
+            "DESCRIPTION:Reminder",
+            "END:VALARM",
+            "DTEND;TZID=\"(UTC+01:00) Made-up Town\":20261214T100000",
+            "LOCATION:Karoo Coffee\\, Paarl",
+            "END:VEVENT"), Sast)!;
+
+        Assert.Equal("Site handover", invite.Title);
+        // Written in UTC+1, read in SAST: an hour later.
+        Assert.Equal(new TimeOnly(10, 0), invite.Start);
+        Assert.Equal(new TimeOnly(11, 0), invite.End);
+        Assert.Equal("Karoo Coffee, Paarl", invite.Location);
+    }
+
+    [Fact]
     public void A_mail_with_only_a_meeting_link_gives_a_meeting_to_check()
     {
         var invite = MeetingInvites.InMail("RE: Catch-up on the new site", "Hi Eddie, let's talk on 17 November at 14:30. https://us02web.zoom.us/j/8123456789?pwd=abc.", null, null, Day, Sast)!;

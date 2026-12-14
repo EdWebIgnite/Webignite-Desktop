@@ -145,7 +145,14 @@ public static partial class DemoData
     };
 
     /// <summary>The diaries with the UK clock and the assistant's 1pm to 5pm SAST (11:00 to 15:00 UK), as the demo runs on.</summary>
-    public static DiarySettings DiarySetup { get; } = new() { Calendars = Calendars };
+    public static DiarySettings DiarySetup { get; } = new()
+    {
+        Calendars = Calendars,
+        TheirZone = "Europe/London",
+        MyZone = "Africa/Johannesburg",
+        WorkStart = new(11, 0),
+        WorkEnd = new(15, 0),
+    };
 
     /// <summary>The triage groups the demo mail falls into, as mail categories (keyword, name, colour).</summary>
     public static IReadOnlyList<(string Keyword, string Name, string Colour)> MailGroups { get; } =

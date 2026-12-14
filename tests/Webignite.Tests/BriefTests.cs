@@ -45,4 +45,18 @@ public sealed class BriefTests
         Assert.Contains("5. Waiting on others\n- Leah: Signed lease", body, StringComparison.Ordinal);
         Assert.Contains("6. Anything else", body, StringComparison.Ordinal);
     }
+    [Fact]
+    public void A_task_ticked_yesterday_and_changed_today_isnt_done_today()
+    {
+        var task = new ProjectTask
+        {
+            Id = "d", ProjectId = "p", Title = "Filed the return", Done = true,
+            Changed = new Stamp("me", new DateTimeOffset(Monday.ToDateTime(new TimeOnly(9, 0)))),
+            Fields = new Dictionary<string, Stamp> { ["done"] = new("me", new DateTimeOffset(Monday.AddDays(-1).ToDateTime(new TimeOnly(16, 0)))) },
+        };
+
+        var (_, body) = Briefs.Daily(Facts() with { Tasks = [task] }, "Eddie");
+
+        Assert.DoesNotContain("Filed the return", body, StringComparison.Ordinal);
+    }
 }

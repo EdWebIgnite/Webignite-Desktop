@@ -15,7 +15,7 @@ public sealed record DiaryAnswers
     public string End { get; init; } = "";
 
     /// <summary>The one time zone the diaries and the working day are in (IANA name).</summary>
-    public string Zone { get; init; } = "Africa/Johannesburg";
+    public string Zone { get; init; } = TimeZones.Pc;
 }
 
 /// <summary>
