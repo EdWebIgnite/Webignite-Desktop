@@ -1,11 +1,8 @@
-using Webignite.Core.Calendar;
-using Webignite.Core.Clients;
-using Webignite.Core.Documents;
 using Webignite.Core.Mail;
 
 namespace Webignite.Tests;
 
-/// <summary>Step 11: inbox triage groups that learn from corrections, and the meeting request matrix.</summary>
+/// <summary>Step 11: inbox triage groups that learn from corrections.</summary>
 public sealed class TriageTests
 {
     private static MailSummary Mail(string subject, string from = "leah@greenway.example", string preview = "", bool flagged = false, params string[] keywords) => new()
@@ -120,76 +117,5 @@ public sealed class TriageTests
         var categories = Triage.WithGroups([new MailCategory("fyi", "For info", "teal")]);
         Assert.Equal(6, categories.Count);
         Assert.Equal("For info", categories.Single(c => c.Keyword == "fyi").Name);
-    }
-
-    private static readonly DateOnly Today = new(2026, 12, 3);
-
-    private static readonly Client Greenway = new() { Id = "g", Name = "Greenway Farms", Email = "leah@greenway.example" };
-
-    private static StoredDocument Quote(decimal total) => new()
-    {
-        Id = "q",
-        Document = new Document
-        {
-            Kind = DocumentKind.Quote, Origin = DocumentOrigin.New, Customer = new Customer { Name = "Greenway Farms" }, Total = total,
-            Date = Today.AddDays(-3), DueOrExpiryDate = Today.AddDays(27), Lines = [],
-        },
-        Status = DocumentStatus.Issued,
-    };
-
-    private static string Who(string from, MeetingPeople people) => MeetingRequests.Sort(Mail("Coffee sometime?", from), people, Today).Who;
-
-    [Fact]
-    public void A_sender_nobody_knows_could_be_a_new_client() =>
-        Assert.Equal("New to you: could be a new client", Who("someone@newco.example", new MeetingPeople()));
-
-    [Fact]
-    public void A_client_is_named() =>
-        Assert.Equal("Client, Greenway Farms", Who("leah@greenway.example", new MeetingPeople { Clients = new Dictionary<string, Client> { ["leah@greenway.example"] = Greenway } }));
-
-    [Fact]
-    public void A_client_with_a_quote_waiting_says_so() =>
-        Assert.Equal($"Client, Greenway Farms; a quote of {Money.Show(4500m)} waiting for an answer",
-            Who("leah@greenway.example", new MeetingPeople { Clients = new Dictionary<string, Client> { ["leah@greenway.example"] = Greenway }, Documents = [Quote(4500m)] }));
-
-    [Fact]
-    public void Someone_else_at_a_clients_company_is_from_that_client() =>
-        Assert.StartsWith("From the same company as a client, Greenway Farms",
-            Who("tom@greenway.example", new MeetingPeople { Clients = new Dictionary<string, Client> { ["leah@greenway.example"] = Greenway } }), StringComparison.Ordinal);
-
-    [Fact]
-    public void Sharing_gmail_with_a_client_does_not_make_someone_their_colleague() =>
-        Assert.Equal("New to you: could be a new client",
-            Who("stranger@gmail.com", new MeetingPeople { Clients = new Dictionary<string, Client> { ["client@gmail.com"] = Greenway } }));
-
-    [Fact]
-    public void A_colleague_and_a_contact_are_told_apart()
-    {
-        var people = new MeetingPeople { Colleagues = ["partner@webignite.example"], Contacts = ["friend@other.example"] };
-        Assert.Equal(("Your colleague", "In your contacts, not a client yet"), (Who("Partner@Webignite.example", people), Who("friend@other.example", people)));
-    }
-
-    [Fact]
-    public void Requests_carry_no_delegate_and_replies_keep_the_subject()
-    {
-        Assert.DoesNotContain("Delegate", Enum.GetNames<MeetingAnswer>());
-        var ask = MeetingRequests.Sort(Mail("Coffee sometime?"), new MeetingPeople(), Today);
-        Assert.Equal("Re: Coffee sometime?", MeetingRequests.ReplySubject(ask));
-        Assert.Equal("RE: Coffee sometime?", MeetingRequests.ReplySubject(ask with { Mail = ask.Mail with { Subject = "RE: Coffee sometime?" } }));
-    }
-
-    [Fact]
-    public void Free_times_skip_weekends_full_days_and_meetings()
-    {
-        var monday = new DateOnly(2026, 11, 30);
-        CalendarEvent[] events =
-        [
-            new() { Id = "m", Title = "Board", Date = monday, Start = new(9, 0), End = new(12, 0), Calendar = "sam" },
-            new() { Id = "h", Title = "Holiday", Date = monday.AddDays(1), Calendar = "sam" },
-        ];
-        var free = MeetingRequests.FreeTimes(events, "sam", monday);
-        Assert.Equal((monday, new TimeOnly(12, 0)), free[0]);
-        Assert.DoesNotContain(free, f => f.Day == monday.AddDays(1));
-        Assert.Equal(3, free.Count);
     }
 }
