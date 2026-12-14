@@ -1811,9 +1811,17 @@ services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme
     Save("dark-mail-asana");
     foldedBox.ToggleFoldCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    Check("Its arrow drops every folder down, Inbox too, and that's kept",
-        !foldedBox.IsFolded && foldedBox.Folders.All(f => !f.IsHidden) && services.Settings.OpenedMailboxes.Contains(foldedBox.Account!.Id));
+    Check("Its arrow drops the mailbox's own folders down, Inbox too, and that's kept, while the ones made fold away under Folders",
+        !foldedBox.IsFolded && foldedBox.MainFolders.All(f => !f.IsHidden) && foldedBox.IsOwnFolded && foldedBox.ShowsOwnRow
+        && foldedBox.OwnFolders.All(f => f.IsHidden || f.IsCurrent) && services.Settings.OpenedMailboxes.Contains(foldedBox.Account!.Id));
     Save("dark-mail-asana-open");
+    foldedBox.ToggleOwnFoldCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("Folders drops the folders made down too, and that's kept",
+        !foldedBox.IsOwnFolded && foldedBox.Folders.All(f => !f.IsHidden) && foldedBox.ShowsNewFolder
+        && services.Settings.OpenedMailboxFolders.Contains(foldedBox.Account!.Id));
+    Save("dark-mail-asana-folders");
+    foldedBox.ToggleOwnFoldCommand.Execute(null);
     foldedBox.ToggleFoldCommand.Execute(null);
     Check("Folded again, that's kept too", foldedBox.IsFolded && services.Settings.OpenedMailboxes.Count == 0);
 }

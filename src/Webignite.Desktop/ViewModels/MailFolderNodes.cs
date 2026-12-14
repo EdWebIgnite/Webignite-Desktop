@@ -39,6 +39,13 @@ public partial class MailboxNodeViewModel : ViewModelBase
                 else if (e.PropertyName == nameof(FolderNodeViewModel.IsCurrent))
                     OnPropertyChanged(nameof(IsInboxCurrent));
             };
+        // The person's own folders sit under Folders, which carries their unread count while folded.
+        foreach (var own in OwnFolders)
+            own.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FolderNodeViewModel.Unread))
+                    OnPropertyChanged(nameof(OwnUnreadText));
+            };
     }
 
     /// <summary>All inboxes (when there is more than one mailbox) and Important.</summary>
@@ -57,6 +64,14 @@ public partial class MailboxNodeViewModel : ViewModelBase
     public bool HasTitle => Account is not null;
     public IReadOnlyList<FolderNodeViewModel> Folders { get; private set; } = [];
 
+    /// <summary>The mailbox's own folders: Inbox, Drafts, Sent, Archive, Junk and Trash (and All inboxes and Important on top).</summary>
+    public IReadOnlyList<FolderNodeViewModel> MainFolders => [.. Folders.Where(f => !IsOwn(f))];
+
+    /// <summary>The folders the person made, under the Folders row.</summary>
+    public IReadOnlyList<FolderNodeViewModel> OwnFolders => [.. Folders.Where(IsOwn)];
+
+    private static bool IsOwn(FolderNodeViewModel folder) => folder.Kind == FolderKind.Folder && folder.Role == FolderRole.Other;
+
     /// <summary>This mailbox's Inbox, which a click on its name opens.</summary>
     public FolderNodeViewModel? Inbox { get; }
 
@@ -69,26 +84,44 @@ public partial class MailboxNodeViewModel : ViewModelBase
     /// drops the folders down; the opened ones are kept in the setting <c>mail-opened</c>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(ShowsNewFolder))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(ShowsNewFolder), nameof(ShowsOwnRow))]
     public partial bool IsFolded { get; set; }
 
     public bool IsOpen => !IsFolded;
+
+    /// <summary>
+    /// The person's own folders folded away under the Folders row (as they start), the mailbox's own still showing.
+    /// The opened ones are kept in the setting <c>mail-folders-opened</c>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOwnOpen), nameof(ShowsNewFolder), nameof(OwnUnreadText))]
+    public partial bool IsOwnFolded { get; set; }
+
+    public bool IsOwnOpen => !IsOwnFolded;
+
+    /// <summary>The Folders row shows on an open mailbox.</summary>
+    public bool ShowsOwnRow => HasTitle && !IsFolded;
+
+    /// <summary>The unread mail in the person's own folders, on the Folders row while they're folded away.</summary>
+    public string OwnUnreadText => IsOwnFolded && OwnFolders.Sum(f => f.Unread) is > 0 and var unread ? unread.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
 
     /// <summary>A line above or below while another mailbox is dragged over this one, where it will go.</summary>
     [ObservableProperty] public partial bool DropAbove { get; set; }
 
     [ObservableProperty] public partial bool DropBelow { get; set; }
 
-    /// <summary>New folder shows on an open mailbox only.</summary>
-    public bool ShowsNewFolder => HasTitle && !IsFolded;
+    /// <summary>New folder shows on an open mailbox with its own folders showing.</summary>
+    public bool ShowsNewFolder => HasTitle && !IsFolded && !IsOwnFolded;
 
     partial void OnIsFoldedChanged(bool value) => ShowFolders();
+
+    partial void OnIsOwnFoldedChanged(bool value) => ShowFolders();
 
     /// <summary>Hides or shows the folders for the fold, keeping the folder open now in sight.</summary>
     public void ShowFolders()
     {
         foreach (var folder in Folders)
-            folder.IsHidden = !MailboxFolding.Shows(IsFolded, folder.Role, folder.IsCurrent);
+            folder.IsHidden = !MailboxFolding.Shows(IsFolded, IsOwnFolded && IsOwn(folder), folder.Role, folder.IsCurrent);
     }
 
     [RelayCommand]
@@ -96,6 +129,13 @@ public partial class MailboxNodeViewModel : ViewModelBase
     {
         if (Account is not null)
             owner.FoldMailbox(this);
+    }
+
+    [RelayCommand]
+    private void ToggleOwnFold()
+    {
+        if (Account is not null)
+            owner.FoldOwnFolders(this);
     }
 
     /// <summary>A click on the mailbox's name: its Inbox. A second click (a double-click) leaves it as it is.</summary>

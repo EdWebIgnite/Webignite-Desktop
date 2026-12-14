@@ -292,6 +292,29 @@
       <Setter Property="Padding" Value="6,1" />
     </Style>
   </UserControl.Styles>
+  <UserControl.Resources>
+    <!-- One folder in the folder list -->
+    <DataTemplate x:Key="FolderRow" x:DataType="vm:FolderNodeViewModel">
+      <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Classes.important="{Binding IsImportant}"
+              Padding="{Binding Indent}" Command="{Binding OpenCommand}" IsVisible="{Binding !IsHidden}"
+              DragDrop.AllowDrop="True" DragDrop.DragOver="FolderDragOver" DragDrop.DragLeave="FolderDragLeave" DragDrop.Drop="FolderDrop">
+        <Button.ContextMenu>
+          <ContextMenu IsVisible="{Binding IsRealFolder}">
+            <MenuItem Header="Mark all as read" Command="{Binding MarkAllReadCommand}" IsEnabled="{Binding IsRealFolder}" />
+            <Separator />
+            <MenuItem Header="New folder inside" Command="{Binding NewFolderCommand}" IsEnabled="{Binding IsRealFolder}" />
+            <MenuItem Header="Rename" Command="{Binding RenameCommand}" IsEnabled="{Binding CanChange}" />
+            <MenuItem Header="Remove" Command="{Binding RemoveCommand}" IsEnabled="{Binding CanChange}" />
+          </ContextMenu>
+        </Button.ContextMenu>
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding UnreadText}" />
+          <c:Icon Classes="foldericon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="13" Margin="0,0,7,0" />
+          <TextBlock Classes="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
 
   <Grid>
     <!-- Mail rules, and adding or changing a mailbox, each on a page of its own -->
@@ -396,30 +419,22 @@
                           </DockPanel>
                         </Button>
                       </DockPanel>
-                      <ItemsControl ItemsSource="{Binding Folders}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:FolderNodeViewModel">
-                            <Button Classes="folder" Classes.current="{Binding IsCurrent}" Classes.drop="{Binding IsDropTarget}" Classes.important="{Binding IsImportant}"
-                                    Padding="{Binding Indent}" Command="{Binding OpenCommand}" IsVisible="{Binding !IsHidden}"
-                                    DragDrop.AllowDrop="True" DragDrop.DragOver="FolderDragOver" DragDrop.DragLeave="FolderDragLeave" DragDrop.Drop="FolderDrop">
-                              <Button.ContextMenu>
-                                <ContextMenu IsVisible="{Binding IsRealFolder}">
-                                  <MenuItem Header="Mark all as read" Command="{Binding MarkAllReadCommand}" IsEnabled="{Binding IsRealFolder}" />
-                                  <Separator />
-                                  <MenuItem Header="New folder inside" Command="{Binding NewFolderCommand}" IsEnabled="{Binding IsRealFolder}" />
-                                  <MenuItem Header="Rename" Command="{Binding RenameCommand}" IsEnabled="{Binding CanChange}" />
-                                  <MenuItem Header="Remove" Command="{Binding RemoveCommand}" IsEnabled="{Binding CanChange}" />
-                                </ContextMenu>
-                              </Button.ContextMenu>
-                              <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding UnreadText}" />
-                                <c:Icon Classes="foldericon" Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="13" Margin="0,0,7,0" />
-                                <TextBlock Classes="name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                              </DockPanel>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                      <ItemsControl ItemsSource="{Binding MainFolders}" ItemTemplate="{StaticResource FolderRow}" />
+                      <!-- The folders the person made fold away under one row, which carries their unread count while folded.
+                           Mail dragged over it while folded opens it, so it can be dropped into one. -->
+                      <Button Classes="folder ownfolders" Padding="8,3" Command="{Binding ToggleOwnFoldCommand}" IsVisible="{Binding ShowsOwnRow}"
+                              DragDrop.AllowDrop="True" DragDrop.DragOver="OwnFoldersDragOver"
+                              ToolTip.Tip="Show the folders you made, or fold them away">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding OwnUnreadText}" />
+                          <Panel Width="13" Margin="0,0,7,0">
+                            <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsOwnOpen}" />
+                            <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsOwnFolded}" />
+                          </Panel>
+                          <TextBlock Classes="name" Text="Folders" />
+                        </DockPanel>
+                      </Button>
+                      <ItemsControl ItemsSource="{Binding OwnFolders}" ItemTemplate="{StaticResource FolderRow}" />
                       <Button Classes="folder newfolder onhover" Padding="8,3" Command="{Binding NewFolderCommand}" IsVisible="{Binding ShowsNewFolder}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                           <c:Icon Data="{StaticResource Icon.FolderPlus}" Size="13" />

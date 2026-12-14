@@ -95,6 +95,60 @@ public sealed class AssistantMailRulesTests : IDisposable
         Assert.Contains("which mailbox", e.Message);
     }
 
+    [Fact]
+    public void A_rule_is_changed_only_where_asked_and_can_be_put_back()
+    {
+        var made = tools.CreateRule("eddie@webignite.co.za", "domain", "fnb.co.za", "Banking", "Accounts", false, false, "Claude");
+
+        var changed = tools.UpdateRule(made.Id, null, null, "none", null, null, true, false, "Claude");
+
+        var rule = Assert.Single(Rules.Rules);
+        Assert.Equal((RuleMatch.Domain, "fnb.co.za", null, "accounts", true, false), (rule.Match, rule.Text, rule.MoveTo, rule.Category, rule.MarkRead, rule.On));
+        Assert.Equal("Mail from fnb.co.za gets Accounts and is marked read.", changed.Said);
+        var entry = AssistantLog.List(store).First();
+        Assert.Contains("Before: Mail from fnb.co.za goes to Banking and gets Accounts.", entry.What);
+
+        var back = MailRuleUndo.PutBack(Rules.Rules, entry.Before);
+        Assert.Equal(("INBOX.Banking", false, true), (back![0].MoveTo, back[0].MarkRead, back[0].On));
+
+        var same = tools.UpdateRule(made.Id, null, null, null, null, null, null, null, "Claude");
+        Assert.True(same.AlreadyThere);
+        var empty = Assert.Throws<AssistantException>(() => tools.UpdateRule(made.Id, null, null, null, "none", null, false, null, "Claude"));
+        Assert.Contains("Pick at least one thing to do", empty.Message);
+    }
+
+    [Fact]
+    public void A_removed_rule_can_be_put_back_and_a_made_one_taken_away()
+    {
+        var made = tools.CreateRule("eddie@webignite.co.za", "subject", "Statement", null, null, true, false, "Claude");
+        var other = tools.CreateRule("eddie@webignite.co.za", "domain", "xneelo.co.za", "Banking", null, false, false, "Claude");
+        var madeEntry = AssistantLog.List(store).Last();
+
+        tools.DeleteRule(made.Id, "ChatGPT");
+
+        Assert.Equal(other.Id, Assert.Single(Rules.Rules).Id);
+        var removed = AssistantLog.List(store).First();
+        Assert.Contains("Removed a mail rule", removed.What);
+        var back = MailRuleUndo.PutBack(Rules.Rules, removed.Before)!;
+        Assert.Equal([other.Id, made.Id], back.Select(r => r.Id));
+        Assert.Equal([other.Id], MailRuleUndo.PutBack(back, madeEntry.Before)!.Select(r => r.Id));
+        Assert.Null(MailRuleUndo.PutBack(back, "not json"));
+
+        Assert.Throws<AssistantException>(() => tools.DeleteRule(made.Id, "Claude"));
+        Assert.Throws<AssistantException>(() => tools.UpdateRule("", null, null, null, null, null, null, false, "Claude"));
+    }
+
+    [Fact]
+    public void A_rule_in_a_mailbox_not_shared_with_assistants_cant_be_changed_or_removed()
+    {
+        var made = tools.CreateRule("accounts@webignite.co.za", "subject", "Statement", null, null, true, false, "Claude");
+        store.SaveMailAccount(Accounts with { AssistantsMayRead = false });
+
+        Assert.Throws<AssistantException>(() => tools.UpdateRule(made.Id, null, null, null, null, null, null, false, "Claude"));
+        Assert.Throws<AssistantException>(() => tools.DeleteRule(made.Id, "Claude"));
+        Assert.Single(Rules.Rules);
+    }
+
     [Theory]
     [InlineData("Trash", "Customers", "can't be renamed")]
     [InlineData("Snoozed", "Later", "snoozed mail")]

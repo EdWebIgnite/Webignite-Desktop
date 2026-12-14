@@ -204,14 +204,19 @@ public sealed class MailKeywordStoreTests : IDisposable
     }
 
     [Fact]
-    public void A_folded_mailbox_shows_only_its_name_and_a_folder_open_now_other_than_the_inbox()
+    public void A_folded_mailbox_shows_only_its_name_and_a_folder_open_now_and_own_folders_fold_on_their_own()
     {
-        Assert.False(MailboxFolding.Shows(folded: true, FolderRole.Inbox, isCurrent: false));
-        Assert.False(MailboxFolding.Shows(folded: true, FolderRole.Inbox, isCurrent: true));
-        Assert.False(MailboxFolding.Shows(folded: true, FolderRole.Sent, isCurrent: false));
-        Assert.True(MailboxFolding.Shows(folded: true, FolderRole.Other, isCurrent: true));
-        Assert.True(MailboxFolding.Shows(folded: false, FolderRole.Trash, isCurrent: false));
-        Assert.True(MailboxFolding.Shows(folded: false, FolderRole.Inbox, isCurrent: false));
+        Assert.False(MailboxFolding.Shows(folded: true, ownFolded: false, FolderRole.Inbox, isCurrent: false));
+        Assert.False(MailboxFolding.Shows(folded: true, ownFolded: false, FolderRole.Inbox, isCurrent: true));
+        Assert.False(MailboxFolding.Shows(folded: true, ownFolded: false, FolderRole.Sent, isCurrent: false));
+        Assert.True(MailboxFolding.Shows(folded: true, ownFolded: true, FolderRole.Other, isCurrent: true));
+        Assert.True(MailboxFolding.Shows(folded: false, ownFolded: true, FolderRole.Trash, isCurrent: false));
+        Assert.True(MailboxFolding.Shows(folded: false, ownFolded: true, FolderRole.Inbox, isCurrent: false));
+
+        // The person's own folders fold away under Folders on their own, while the mailbox's own stay.
+        Assert.False(MailboxFolding.Shows(folded: false, ownFolded: true, FolderRole.Other, isCurrent: false));
+        Assert.True(MailboxFolding.Shows(folded: false, ownFolded: false, FolderRole.Other, isCurrent: false));
+        Assert.False(MailboxFolding.Shows(folded: true, ownFolded: false, FolderRole.Other, isCurrent: false));
 
         Assert.True(MailboxFolding.IsFolded(null, "eddie"));
         var opened = MailboxFolding.Toggle(null, "eddie");
