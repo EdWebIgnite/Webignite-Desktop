@@ -144,7 +144,6 @@ public partial class OverviewView : UserControl
         ("overview.proposals", "Waiting for you to confirm", ""),
         ("overview.touch", "Haven't been in touch", ""),
         ("overview.sweep", "From the sweep", ""),
-        ("overview.requests", "Meeting requests", ""),
         ("overview.diaries", "Diaries", ""),
         ("overview.needsyou", "Needs you", "needsyou"),
         ("overview.today", "Today", "today"),

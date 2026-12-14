@@ -147,8 +147,11 @@
                       <MenuItem Classes="extra" Header="Write a mail to the client" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).WriteToClientCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasClient}" />
                       <MenuItem Classes="extra" Header="Copy the number" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).CopyNumberCommand}" CommandParameter="{Binding}" IsVisible="{Binding HasNumber}" />
                       <Separator IsVisible="{Binding CanDelete}" />
+                      <!-- Void asks first, beside the row, as the open invoice's Void button does: it can't be undone. -->
+                      <MenuItem Header="Void" Click="VoidClicked" IsVisible="{Binding CanVoid}"
+                                ToolTip.Tip="It stays in the list marked void and is no longer owed. Asks first." />
                       <MenuItem Header="Delete" Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteRowCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanDelete}"
-                                ToolTip.Tip="It hasn't been sent, so it is only deleted here. A note lets you put it back." />
+                                ToolTip.Tip="{Binding DeleteTip}" />
                     </ContextMenu>
                   </Button.ContextMenu>
                   <Panel>

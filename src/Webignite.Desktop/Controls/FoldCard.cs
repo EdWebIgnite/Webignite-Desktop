@@ -25,7 +25,7 @@ public sealed class FoldCard : Border
     public static readonly StyledProperty<bool> ShowsProperty = AvaloniaProperty.Register<FoldCard, bool>(nameof(Shows), true);
     public static readonly StyledProperty<bool> HideableProperty = AvaloniaProperty.Register<FoldCard, bool>(nameof(Hideable), true);
 
-    /// <summary>The name it is kept under, e.g. "overview.requests".</summary>
+    /// <summary>The name it is kept under, e.g. "overview.diaries".</summary>
     public string Key { get => GetValue(KeyProperty); set => SetValue(KeyProperty, value); }
     public string Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public Geometry? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }

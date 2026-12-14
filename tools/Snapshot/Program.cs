@@ -7358,18 +7358,18 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         SaveDemo(Page.Overview, "demo-overview-owed");
         demoOverview.CloseFigureCommand.Execute(null);
         // Each card folds to its heading, takes a height, or hides until Customise brings it back.
-        CardLayouts.Change(l => l.Fold("overview.requests", true).Height("overview.sweep", 120));
+        CardLayouts.Change(l => l.Fold("overview.diaries", true).Height("overview.sweep", 120));
         Dispatcher.UIThread.RunJobs();
         demoWindow.Height = 1900;
         SaveDemo(Page.Overview, "demo-overview-cards-folded");
         demoWindow.Height = 860;
         var cards = demoWindow.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldCard>().ToList();
         Check("A folded card shows only its heading, and a sized one keeps its height",
-            cards.Any(c => c.Key == "overview.requests") && services.Settings.CardLayout.IsFolded("overview.requests")
+            cards.Any(c => c.Key == "overview.diaries") && services.Settings.CardLayout.IsFolded("overview.diaries")
             && services.Settings.CardLayout.HeightOf("overview.sweep") == 120);
-        CardLayouts.Change(l => l.Hide("overview.requests", true));
+        CardLayouts.Change(l => l.Hide("overview.diaries", true));
         Dispatcher.UIThread.RunJobs();
-        Check("A hidden card goes", demoWindow.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldCard>().Single(c => c.Key == "overview.requests").IsVisible == false);
+        Check("A hidden card goes", demoWindow.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldCard>().Single(c => c.Key == "overview.diaries").IsVisible == false);
         CardLayouts.Change(_ => new Webignite.Core.Layout.CardLayout());
         Dispatcher.UIThread.RunJobs();
         demoOverview.DiaryPart.AddCommand.Execute(null);
@@ -7537,13 +7537,6 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         if (proposalsShot is not null)
             Avalonia.Controls.ControlExtensions.BringIntoView(proposalsShot);
         SaveDemo(Page.Overview, "demo-diary-proposals");
-        // Step 11: requests for time from the Wants time group, each saying who it is from.
-        Check("Overview lists the demo's meeting requests, each saying who it is from", sweptOverview.HasRequests
-            && sweptOverview.Requests.All(r => r.Who.Length > 1));
-        var requestsShot = demoWindow.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().FirstOrDefault(t => t.Text == "Meeting requests");
-        if (requestsShot is not null)
-            Avalonia.Controls.ControlExtensions.BringIntoView(requestsShot);
-        SaveDemo(Page.Overview, "demo-meeting-requests");
         // Step 17: what Claude prepared waits on Overview for Confirm or Decline.
         sweptOverview.Refresh();
         Check("Overview shows what Claude and ChatGPT prepared, each to Confirm or Decline", sweptOverview.Proposals.Count == 3);

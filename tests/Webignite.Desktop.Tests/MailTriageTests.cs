@@ -14,18 +14,6 @@ public sealed class MailTriageTests
     }
 
     [Fact]
-    public Task Overview_lists_the_demo_s_requests_for_time_each_saying_who_it_is_from() => Ui.Run(() =>
-    {
-        using var app = new TestApp();
-        var demo = Demo(app);
-        var overview = new OverviewViewModel(demo);
-
-        Assert.True(overview.HasRequests);
-        Assert.All(overview.Requests, r => Assert.False(string.IsNullOrWhiteSpace(r.Who)));
-        overview.Dispose();
-    });
-
-    [Fact]
     public Task Family_addresses_come_from_the_family_group_in_contacts() => Ui.Run(() =>
     {
         using var app = new TestApp();
