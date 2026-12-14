@@ -208,7 +208,8 @@ public partial class FolderNodeViewModel : ViewModelBase
     public bool IsImportant => Kind == FolderKind.Important;
     public bool IsRealFolder => Kind == FolderKind.Folder;
     public int Depth { get; }
-    public Avalonia.Thickness Indent => new(8 + Depth * 12, 3, 8, 3);
+    /// <summary>A folder the person made sits a step in, under the Folders row; a folder inside one, a step more.</summary>
+    public Avalonia.Thickness Indent => new(8 + (Depth + (Kind == FolderKind.Folder && Role == FolderRole.Other ? 1 : 0)) * 12, 3, 8, 3);
 
     public string Key => Kind switch
     {
