@@ -47,12 +47,21 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE" ]; then
             echo "No release key in the secrets yet: signed with a throwaway key, and not published."
             exit 0
           fi
-          echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/ignis.keystore"
+          # Windows' Set-Clipboard adds a line break at the end, and a paste can carry spaces: base64 -d refuses both.
+          if ! printf '%s' "$ANDROID_KEYSTORE" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/ignis.keystore"; then
+            echo "::error::ANDROID_KEYSTORE isn't the key file as base64 text. Copy it again (docs/android-release-key.md) and replace the secret."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/ignis.keystore" -storepass:env ANDROID_KEY_PASSWORD -alias ignis > /dev/null; then
+            echo "::error::The key file opened wrong: either ANDROID_KEY_PASSWORD isn't its password, or the key isn't called ignis."
+            exit 1
+          fi
           echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Build
         env:
