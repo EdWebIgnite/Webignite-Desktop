@@ -114,7 +114,7 @@ public static class MorningSummary
             lines.Add(new($"{reminders.Count - MaxChaseLines} more overdue invoices.", SummaryTarget.Invoices, Problem: true));
 
         foreach (var renewal in input.Renewals.Where(r => RenewalRules.State(r, today) == RenewalState.Overdue).OrderBy(r => r.RenewsOn))
-            lines.Add(new($"{renewal.Name} was due for renewal {On(renewal.RenewsOn, today)}.", SummaryTarget.Renewals, Problem: true) { Key = $"renewal:{renewal.Id}:{renewal.RenewsOn:yyyy-MM-dd}:late" });
+            lines.Add(new($"{renewal.Name} was due for renewal {On(renewal.RenewsOn, today)}.", SummaryTarget.Renewals, Problem: true) { Key = string.Create(CultureInfo.InvariantCulture, $"renewal:{renewal.Id}:{renewal.RenewsOn:yyyy-MM-dd}:late") });
 
         var waiting = Approvals.Waiting(input.Documents).Count;
         if (waiting > 0)
@@ -156,13 +156,13 @@ public static class MorningSummary
         foreach (var renewal in input.Renewals.Where(r => r.RenewsOn >= today && r.RenewsOn <= today.AddDays(RenewalDays)).OrderBy(r => r.RenewsOn))
         {
             var who = renewal.ClientName is { Length: > 0 } client ? $" for {client}" : "";
-            lines.Add(new($"{renewal.Name}{who} renews {On(renewal.RenewsOn, today)}.", SummaryTarget.Renewals) { Key = $"renewal:{renewal.Id}:{renewal.RenewsOn:yyyy-MM-dd}" });
+            lines.Add(new($"{renewal.Name}{who} renews {On(renewal.RenewsOn, today)}.", SummaryTarget.Renewals) { Key = string.Create(CultureInfo.InvariantCulture, $"renewal:{renewal.Id}:{renewal.RenewsOn:yyyy-MM-dd}") });
         }
 
         var received = Trends.ReceivedThisMonth(input.Entries, today);
         if (received > 0)
             lines.Add(new($"{Money.Show(received)} has come in so far in {today.ToString("MMMM", CultureInfo.InvariantCulture)}.", SummaryTarget.Money)
-                { Key = $"received:{today:yyyy-MM}" });
+                { Key = string.Create(CultureInfo.InvariantCulture, $"received:{today:yyyy-MM}") });
 
         return [.. lines.Where(line => !IsDismissed(input.Dismissed, line, today))];
     }

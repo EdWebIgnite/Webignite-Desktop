@@ -345,8 +345,8 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         // A repeating task ticked for now: the page that ticked it says when it comes back, with its own Undo.
         if (TickedOffForNow(current, changed, now) is { } again)
             return (again, []);
-        // Unticked by hand while waiting to come back: it is back now, on the date it was moved to.
-        if (current.Done && !changed.Done)
+        // Unticked by hand, or set to not repeat, while waiting to come back: it is back now, or stays done.
+        if ((current.Done && !changed.Done) || changed.Repeat == TaskRepeat.None)
             changed = changed with { BackOn = null };
         var saved = ProjectRules.Stamped(current, TaskTalk.Followed(current, changed, now.By), now);
         store.SaveProjectWork([], [], [saved, .. subtasks]);
@@ -399,9 +399,21 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         var back = ProjectRules.BackToday(all, today);
         if (back.Count == 0)
             return 0;
-        var now = Now();
+        // Stamped as of the start of the day it was due back, not now: every PC brings it back the same way, so a
+        // tick or delete made on the other PC after that, not synced here yet, still wins when they meet.
         var byId = all.ToDictionary(t => t.Id);
-        store.SaveProjectWork([], [], [.. back.Select(t => ProjectRules.Stamped(byId[t.Id], t, now))]);
+        var me = Now().By;
+        var saved = new List<ProjectTask>();
+        foreach (var task in back)
+        {
+            var before = byId[task.Id];
+            var on = (task.ParentId is { } parent && byId.TryGetValue(parent, out var main) ? main.BackOn : before.BackOn) ?? today;
+            var at = on.ToDateTime(TimeOnly.MinValue);
+            var stamp = new Stamp(me, new DateTimeOffset(at, clock.LocalTimeZone.GetUtcOffset(at)));
+            var made = ProjectRules.Stamped(before, task, stamp);
+            saved.Add(made.Changed.At < before.Changed.At ? made with { Changed = before.Changed } : made);
+        }
+        store.SaveProjectWork([], [], saved);
         if (tell)
         {
             foreach (var project in back.Select(t => t.ProjectId).Distinct())

@@ -60,6 +60,12 @@ public static class TimeZones
         return TimeZoneInfo.TryConvertWindowsIdToIanaId(name, out var iana) ? iana : name;
     }
 
+    /// <summary>
+    /// This PC's own zone, by IANA name, from Windows' region settings: where diaries and the working day are kept until
+    /// another zone is picked, so a new install is right wherever it is used.
+    /// </summary>
+    public static string Pc => Iana(TimeZoneInfo.Local.Id);
+
     /// <summary>A short name for a zone: UK, New York, Sydney; a Windows id is named by its place too.</summary>
     public static string Label(string zone) => Diaries.Label(Iana(zone));
 

@@ -42,7 +42,7 @@ public static class DiaryProposals
             var text = flag.Kind == DiaryFlagKind.Clash
                 ? $"Move {moving.Title} to {Clock(at)} to {Clock(after.End!.Value)}, after {staying.Title}"
                 : $"Move {moving.Title} to {Clock(at)}, leaving {settings.TravelMinutes} minutes to get there";
-            var id = $"{flag.Kind}:{moving.Id}:{at:HHmm}";
+            var id = string.Create(CultureInfo.InvariantCulture, $"{flag.Kind}:{moving.Id}:{at:HHmm}");
             if (proposals.All(p => p.Before.Id != moving.Id))
                 proposals.Add(new DiaryProposal(id, flag.Kind, text, moving, after));
         }

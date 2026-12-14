@@ -10,6 +10,10 @@ public sealed class DiariesTests
     private static readonly DiarySettings Settings = new()
     {
         Calendars = [new("sam", "Sam", "blue"), new("alex", "Alex", "green"), new("family", "Family", "pink", Family: true)],
+        TheirZone = "Europe/London",
+        MyZone = "Africa/Johannesburg",
+        WorkStart = new(11, 0),
+        WorkEnd = new(15, 0),
     };
 
     private static CalendarEvent Event(string id, int h, int m, int minutes, string calendar = "sam", string? where = null, string? link = null,
@@ -97,5 +101,28 @@ public sealed class DiariesTests
         Assert.Equal("UK", Diaries.Label("Europe/London"));
         Assert.Equal("SAST", Diaries.Label("Africa/Johannesburg"));
         Assert.Equal("Los Angeles", Diaries.Label("America/Los_Angeles"));
+    }
+    [Fact]
+    public void A_new_install_keeps_the_diaries_and_the_day_in_this_pcs_zone()
+    {
+        var settings = new DiarySettings();
+
+        Assert.Equal(TimeZones.Pc, settings.TheirZone);
+        Assert.Equal(TimeZones.Pc, settings.MyZone);
+        Assert.Equal((new TimeOnly(8, 0), new TimeOnly(17, 0)), (settings.WorkStart, settings.WorkEnd));
+        Assert.Contains(FirstRun.Zones, z => z.Id == TimeZones.Pc);
+        Assert.Equal(TimeZones.Pc, new DiaryAnswers().Zone);
+    }
+
+    [Fact]
+    public void An_event_reminder_runs_on_the_pcs_clock_not_the_diaries()
+    {
+        var meeting = new CalendarEvent { Id = "m", Title = "Board", Date = new DateOnly(2026, 12, 14), Start = new TimeOnly(23, 0) };
+
+        var moved = Assert.Single(Reminders.InPcTime([meeting], "Europe/London", "Africa/Johannesburg"));
+        var same = Assert.Single(Reminders.InPcTime([meeting], "Africa/Johannesburg", "Africa/Johannesburg"));
+
+        Assert.Equal((new DateOnly(2026, 12, 15), new TimeOnly(1, 0)), (moved.Date, moved.Start));
+        Assert.Same(meeting, same);
     }
 }

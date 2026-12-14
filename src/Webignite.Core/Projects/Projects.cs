@@ -843,13 +843,13 @@ public static class ProjectRules
     }
 
     /// <summary>
-    /// The repeating tasks whose day to come back has arrived, unticked, each followed by its subtasks unticked
+    /// The tasks still set to repeat whose day to come back has arrived, unticked, each followed by its subtasks unticked
     /// for the new round. Empty when none is due back.
     /// </summary>
     public static IReadOnlyList<ProjectTask> BackToday(IReadOnlyCollection<ProjectTask> tasks, DateOnly today)
     {
         var back = new List<ProjectTask>();
-        foreach (var task in tasks.Where(t => t.Deleted is null && t.BackOn is { } on && on <= today))
+        foreach (var task in tasks.Where(t => t.Deleted is null && t.Repeat != TaskRepeat.None && t.BackOn is { } on && on <= today))
         {
             back.Add(task with { Done = false, BackOn = null });
             back.AddRange(tasks.Where(t => t.Deleted is null && t.ParentId == task.Id && t.Done).Select(t => t with { Done = false }));

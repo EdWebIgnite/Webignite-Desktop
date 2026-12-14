@@ -86,6 +86,8 @@ public partial class DocumentEditorViewModel
     {
         if (stored is null || !IsIssued)
             return;
+        // Against what is paid now, not when this opened, so the amount said is what the credit paid.
+        stored = services.Documents.Get(stored.Id) ?? stored;
         var before = OwnInvoicing.Paid(stored);
         var used = services.Documents.UseCredit(stored.Id, DateOnly.FromDateTime(DateTime.Today), DateTimeOffset.Now);
         if (used is null || OwnInvoicing.Paid(used) == before)

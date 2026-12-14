@@ -142,7 +142,7 @@ public static class Reminders
             var at = happening.Date.ToDateTime(time);
             if (at < earliest || at - lead > latest)
                 continue;
-            found.Add(new Reminder($"event:{happening.Id}:{at:yyyyMMddHHmm}", ReminderKind.Event, happening.Id, happening.Title, at, at - lead,
+            found.Add(new Reminder(string.Create(CultureInfo.InvariantCulture, $"event:{happening.Id}:{at:yyyyMMddHHmm}"), ReminderKind.Event, happening.Id, happening.Title, at, at - lead,
                 happening.Location ?? ""));
         }
         // Put off with Snooze: said again then, unless the task has been ticked off or deleted since.
@@ -154,6 +154,17 @@ public static class Reminders
         }
         return [.. found.OrderBy(r => r.From).ThenBy(r => r.Title, StringComparer.Ordinal)];
     }
+
+    /// <summary>
+    /// Events as this PC's clock reads them: diaries are kept in their own zone (<see cref="DiarySettings.TheirZone"/>),
+    /// reminders run on the PC's, so one at 10:00 UK is said at 12:00 on a PC in South Africa. Unchanged when the
+    /// zones are the same or either isn't known.
+    /// </summary>
+    public static IEnumerable<CalendarEvent> InPcTime(IEnumerable<CalendarEvent> events, string diaryZone, string pcZone) =>
+        TimeZones.Iana(diaryZone) == TimeZones.Iana(pcZone) ? events : events.Select(e =>
+            e.Start is { } start && TimeZones.Convert(e.Date, start, diaryZone, pcZone) is var (time, shift)
+                ? e with { Date = e.Date.AddDays(shift), Start = time }
+                : e);
 
     private static string SnoozeKey(SnoozedReminder put) =>
         $"{put.Key}:snoozed:{put.Until.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture)}";
