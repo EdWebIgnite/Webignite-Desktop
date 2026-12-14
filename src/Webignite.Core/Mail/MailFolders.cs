@@ -87,6 +87,21 @@ public static class FolderNames
         return cut < 0 ? "" : path[..cut];
     }
 
+    /// <summary>
+    /// A folder's path once it is renamed: the same parent and the same separator the server uses ("." or "/"),
+    /// e.g. "INBOX.Clients" renamed to Customers is "INBOX.Customers".
+    /// </summary>
+    public static string Renamed(string path, string name)
+    {
+        var parent = Parent(path);
+        return parent.Length == 0 ? name.Trim() : parent + path[parent.Length] + name.Trim();
+    }
+
+    /// <summary>Whether a path is this folder or a folder somewhere inside it.</summary>
+    public static bool IsAtOrInside(string path, string folder) =>
+        path.Equals(folder, StringComparison.Ordinal)
+        || path.Length > folder.Length + 1 && path.StartsWith(folder, StringComparison.Ordinal) && path[folder.Length] is '.' or '/';
+
     /// <summary>Only your own folders can be renamed or removed. Inbox, Sent, Drafts, Archive, Junk and Trash stay.</summary>
     public static bool CanChange(MailFolder folder) => folder.Role == FolderRole.Other;
 
@@ -110,17 +125,21 @@ public static class MailSearch
 }
 
 /// <summary>
-/// A mailbox folded up in the folder list: only its name and Inbox show (and the folder open now, so it's never
-/// hidden from under you). Which mailboxes are folded is kept by their ids.
+/// A mailbox in the folder list starts folded: only its name shows, and a click on the name opens its Inbox. Its
+/// arrow drops the folders down (Inbox among them). The folder open now stays in sight while folded, so it's never
+/// hidden from under you, except the Inbox, which the name itself stands for. Which mailboxes are opened is kept by
+/// their ids.
 /// </summary>
 public static class MailboxFolding
 {
-    public static bool Shows(bool folded, FolderRole role, bool isCurrent) => !folded || role == FolderRole.Inbox || isCurrent;
+    public static bool Shows(bool folded, FolderRole role, bool isCurrent) => !folded || isCurrent && role != FolderRole.Inbox;
 
-    /// <summary>The folded mailboxes after one is folded or opened again.</summary>
-    public static IReadOnlyList<string> Toggle(IReadOnlyList<string>? folded, string mailboxId)
+    public static bool IsFolded(IReadOnlyList<string>? opened, string mailboxId) => opened?.Contains(mailboxId, StringComparer.Ordinal) != true;
+
+/// <summary>The opened mailboxes after one is opened or folded again.</summary>
+    public static IReadOnlyList<string> Toggle(IReadOnlyList<string>? opened, string mailboxId)
     {
-        var now = folded ?? [];
+        var now = opened ?? [];
         return now.Contains(mailboxId, StringComparer.Ordinal)
             ? [.. now.Where(id => !string.Equals(id, mailboxId, StringComparison.Ordinal))]
             : [.. now, mailboxId];

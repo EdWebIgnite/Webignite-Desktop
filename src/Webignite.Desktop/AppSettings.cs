@@ -529,8 +529,8 @@ public sealed class AppSettings(LocalStore store)
 
     public IReadOnlyList<MailCategory> MailCategories
     {
-        get => store.GetSetting<List<MailCategory>>("mail-categories") ?? [];
-        set => store.SetSetting("mail-categories", value.ToList());
+        get => store.GetSetting<List<MailCategory>>(Webignite.Core.Mail.MailCategories.SettingName) ?? [];
+        set => store.SetSetting(Webignite.Core.Mail.MailCategories.SettingName, value.ToList());
     }
 
     /// <summary>Standard packages and items, for filling in quotes and invoices with one click.</summary>
@@ -841,11 +841,14 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("chatgpt-tunnel", value);
     }
 
-    /// <summary>The mailboxes folded up to their name and Inbox in Mail's folder list, by id.</summary>
-    public IReadOnlyList<string> FoldedMailboxes
+    /// <summary>
+    /// The mailboxes whose folders are dropped down in Mail's folder list, by id; the rest show only their name
+    /// (<c>MailboxFolding</c>). The old <c>mail-folded</c> setting is no longer read: every mailbox starts folded.
+    /// </summary>
+    public IReadOnlyList<string> OpenedMailboxes
     {
-        get => store.GetSetting<List<string>>("mail-folded") ?? [];
-        set => store.SetSetting("mail-folded", value.ToList());
+        get => store.GetSetting<List<string>>("mail-opened") ?? [];
+        set => store.SetSetting("mail-opened", value.ToList());
     }
 
     /// <summary>The order the mailboxes were dragged into in Mail's folder list, by id (<c>MailboxOrder</c>).</summary>
@@ -899,8 +902,8 @@ public sealed class AppSettings(LocalStore store)
     /// <summary>Mail rules and how far through each inbox they have looked.</summary>
     public MailRuleSettings MailRules
     {
-        get => store.GetSetting<MailRuleSettings>("mail-rules") ?? new MailRuleSettings();
-        set => store.SetSetting("mail-rules", value);
+        get => store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
+        set => store.SetSetting(MailRuleSettings.SettingName, value);
     }
 
     /// <summary>How the message list looks: which lists show one row per mail rather than conversations.</summary>

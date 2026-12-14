@@ -8,7 +8,7 @@ using Webignite.Desktop.ViewModels;
 namespace Webignite.Desktop.Views;
 
 // A mailbox is dragged by its name in the folder list and dropped above or below another; the order is kept
-// (MailViewModel.MoveMailbox, setting mail-order). A press that doesn't move still folds the mailbox.
+// (MailViewModel.MoveMailbox, setting mail-order). A press that doesn't move still opens the mailbox's Inbox.
 public partial class MailView
 {
     /// <summary>A mailbox being dragged by its name, to go above or below another.</summary>

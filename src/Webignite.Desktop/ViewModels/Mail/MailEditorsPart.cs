@@ -136,6 +136,12 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
                 }
                 if (!await page.Run(() => services.Mail.RenameFolderAsync(account, folder.Path, editor.Name), quiet: true, onError: e => editor.Problem = e))
                     return;
+                // Rules moving mail into it follow it.
+                var rules = services.Settings.MailRules;
+                services.Settings.MailRules = rules with
+                {
+                    Rules = MailRules.FolderRenamed(rules.Rules, account.Id, folder.Path, FolderNames.Renamed(folder.Path, editor.Name)),
+                };
                 FolderEditor = null;
                 page.Reload();
                 page.SetStatus($"Renamed {folder.Name} to {editor.Name.Trim()}.", false);

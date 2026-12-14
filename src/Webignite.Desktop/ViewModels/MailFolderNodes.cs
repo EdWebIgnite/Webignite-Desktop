@@ -29,6 +29,16 @@ public partial class MailboxNodeViewModel : ViewModelBase
             .Where(f => !Snooze.IsSnoozeFolder(f)) // the Snoozed folder stays out of sight
             .Select(f => new FolderNodeViewModel(f, account, owner))
             .ToList();
+        // The name stands for the Inbox: it opens it, carries its unread count and lights up while it's open.
+        Inbox = Folders.FirstOrDefault(f => f.Role == FolderRole.Inbox);
+        if (Inbox is not null)
+            Inbox.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FolderNodeViewModel.Unread))
+                    OnPropertyChanged(nameof(InboxUnreadText));
+                else if (e.PropertyName == nameof(FolderNodeViewModel.IsCurrent))
+                    OnPropertyChanged(nameof(IsInboxCurrent));
+            };
     }
 
     /// <summary>All inboxes (when there is more than one mailbox) and Important.</summary>
@@ -47,7 +57,17 @@ public partial class MailboxNodeViewModel : ViewModelBase
     public bool HasTitle => Account is not null;
     public IReadOnlyList<FolderNodeViewModel> Folders { get; private set; } = [];
 
-    /// <summary>Folded up: only the name and Inbox show, and the folder open now. Kept in the setting <c>mail-folded</c>.</summary>
+    /// <summary>This mailbox's Inbox, which a click on its name opens.</summary>
+    public FolderNodeViewModel? Inbox { get; }
+
+    public string InboxUnreadText => Inbox?.UnreadText ?? "";
+
+    public bool IsInboxCurrent => Inbox?.IsCurrent == true;
+
+    /// <summary>
+    /// Folded (as every mailbox starts): only the name shows, and a folder open now other than the Inbox. Its arrow
+    /// drops the folders down; the opened ones are kept in the setting <c>mail-opened</c>.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpen), nameof(ShowsNewFolder))]
     public partial bool IsFolded { get; set; }
@@ -64,7 +84,7 @@ public partial class MailboxNodeViewModel : ViewModelBase
 
     partial void OnIsFoldedChanged(bool value) => ShowFolders();
 
-    /// <summary>Hides or shows the folders for the fold, keeping Inbox and the folder open now in sight.</summary>
+    /// <summary>Hides or shows the folders for the fold, keeping the folder open now in sight.</summary>
     public void ShowFolders()
     {
         foreach (var folder in Folders)
@@ -76,6 +96,14 @@ public partial class MailboxNodeViewModel : ViewModelBase
     {
         if (Account is not null)
             owner.FoldMailbox(this);
+    }
+
+    /// <summary>A click on the mailbox's name: its Inbox. A second click (a double-click) leaves it as it is.</summary>
+    [RelayCommand]
+    private void OpenInbox()
+    {
+        if (Inbox is not null && !IsInboxCurrent)
+            owner.Open(Inbox);
     }
 
     [RelayCommand]

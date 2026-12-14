@@ -1797,19 +1797,25 @@ SaveLooks("mail");
 // The same mail in a dark look: it stays on white paper so it can be read.
 services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
 Save("dark-mail");
-// Asana's dark look, as Eddie uses it: calm rows, and a mailbox folded up to its name and Inbox.
+// Asana's dark look, as Eddie uses it: calm rows, and a mailbox folded up to its name, as every mailbox starts.
 services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Dark, DarkPalette = DarkPalette.Asana };
 {
     var foldedBox = vm.Mail.Mailboxes.First(m => m.HasTitle);
-    foldedBox.ToggleFoldCommand.Execute(null);
+    if (!foldedBox.IsFolded)
+        foldedBox.ToggleFoldCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
-    Check("A folded mailbox shows only its name, Inbox and the folder open, and stays folded",
-        foldedBox.IsFolded && foldedBox.Folders.Any(f => f.IsHidden)
-        && foldedBox.Folders.Where(f => !f.IsHidden).All(f => f.Role == Webignite.Core.Mail.FolderRole.Inbox || f.IsCurrent)
-        && services.Settings.FoldedMailboxes.Contains(foldedBox.Account!.Id));
+    Check("A mailbox starts folded: only its name shows, and a folder open now other than the Inbox",
+        foldedBox.IsFolded && foldedBox.Inbox is { IsHidden: true }
+        && foldedBox.Folders.Where(f => !f.IsHidden).All(f => f.IsCurrent && f.Role != Webignite.Core.Mail.FolderRole.Inbox)
+        && !services.Settings.OpenedMailboxes.Contains(foldedBox.Account!.Id));
     Save("dark-mail-asana");
     foldedBox.ToggleFoldCommand.Execute(null);
-    Check("Opened again, every folder shows", !foldedBox.IsFolded && foldedBox.Folders.All(f => !f.IsHidden) && services.Settings.FoldedMailboxes.Count == 0);
+    Dispatcher.UIThread.RunJobs();
+    Check("Its arrow drops every folder down, Inbox too, and that's kept",
+        !foldedBox.IsFolded && foldedBox.Folders.All(f => !f.IsHidden) && services.Settings.OpenedMailboxes.Contains(foldedBox.Account!.Id));
+    Save("dark-mail-asana-open");
+    foldedBox.ToggleFoldCommand.Execute(null);
+    Check("Folded again, that's kept too", foldedBox.IsFolded && services.Settings.OpenedMailboxes.Count == 0);
 }
 services.Settings.Appearance = services.Settings.Appearance with { Theme = Theme.Light };
 
@@ -1909,6 +1915,14 @@ Save("mail-all-inboxes");
 // Organising: a category across both mailboxes, several messages picked, a quick filter, the editors.
 vm.Mail.Open(vm.Mail.Categories.First(c => c.Keyword == "clients"));
 Save("mail-category");
+{
+    var named = vm.Mail.Mailboxes.First(m => m.HasTitle);
+    named.OpenInboxCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("A click on a mailbox's name opens its Inbox, and the name lights up with the Inbox's unread count",
+        vm.Mail.CurrentFolder == named.Inbox && named.IsInboxCurrent && named.Inbox!.IsHidden && named.InboxUnreadText == named.Inbox.UnreadText);
+    Save("mail-mailbox-inbox");
+}
 vm.Mail.Open(vm.Mail.Mailboxes[0].Folders[0]);
 foreach (var i in new[] { 3, 4, 5 })
     vm.Mail.Selection.Select(i);

@@ -4,12 +4,17 @@ using Webignite.Data;
 namespace Webignite.Mail;
 
 /// <summary>
-/// Claude and ChatGPT filing mail: making folders and moving mail between them, Trash and Junk included, never
-/// deleting. Each move is written in the list of what they changed, with Put back (Settings, Claude and ChatGPT).
+/// Claude and ChatGPT filing mail: making, renaming and removing folders (only empty ones of the person's own) and
+/// moving mail between them, Trash and Junk included, never deleting mail. Each move is written in the list of what
+/// they changed, with Put back (Settings, Claude and ChatGPT).
 /// </summary>
 public sealed partial class AssistantTools
 {
     public sealed record FolderMade(string Mailbox, string Name, string Path, bool AlreadyThere);
+
+    public sealed record FolderRenamed(string Mailbox, string From, string To, string Path, int RulesFollowed);
+
+    public sealed record FolderRemoved(string Mailbox, string Name, string Path);
 
     public sealed record MailFiled(string Mailbox, string Folder, int Moved, int AlreadyThere, IReadOnlyList<string> NewIds, string? Note);
 
@@ -34,6 +39,66 @@ public sealed partial class AssistantTools
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Made the mail folder {made.Name} in {account.Address}");
         AssistantSignal.Touch(store, "mail", clock);
         return new FolderMade(account.Address, made.Name, made.Path, false);
+    }
+
+    /// <summary>
+    /// Renames one of the person's own folders (never Inbox, Sent, Drafts, Archive, Junk or Trash). Rules moving mail
+    /// into it follow it to its new name.
+    /// </summary>
+    public async Task<FolderRenamed> RenameFolderAsync(string? mailbox, string folder, string name, string who, CancellationToken cancel = default)
+    {
+        var account = OneMailbox(mailbox);
+        var target = OwnFolder(account, folder, "renamed");
+        var folders = store.ListMailFolders(account.Id);
+        if (FolderNames.Check(name ?? "", FolderNames.Children(folders, FolderNames.Parent(target.Path)), target.Name) is { } problem)
+            throw new AssistantException(problem);
+        var wanted = name!.Trim();
+        if (wanted == target.Name)
+            return new FolderRenamed(account.Address, target.Name, wanted, target.Path, 0);
+        await mail.RenameFolderAsync(account, target.Path, wanted, cancel);
+        var path = FolderNames.Renamed(target.Path, wanted);
+        var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
+        var following = MailRules.MovingInto(rules.Rules, account.Id, target.Path).Count;
+        if (following > 0)
+            store.SetSetting(MailRuleSettings.SettingName, rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, target.Path, path) });
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Renamed the mail folder {target.Name} to {wanted} in {account.Address}");
+        AssistantSignal.Touch(store, "mail", clock);
+        return new FolderRenamed(account.Address, target.Name, wanted, path, following);
+    }
+
+    /// <summary>
+    /// Removes one of the person's own folders, only when it is empty with no folders inside it, and no rule moves mail
+    /// into it. Mail is never deleted this way.
+    /// </summary>
+    public async Task<FolderRemoved> RemoveFolderAsync(string? mailbox, string folder, string who, CancellationToken cancel = default)
+    {
+        var account = OneMailbox(mailbox);
+        var target = OwnFolder(account, folder, "removed");
+        var folders = store.ListMailFolders(account.Id);
+        if (folders.Any(f => f.Path != target.Path && FolderNames.IsAtOrInside(f.Path, target.Path)))
+            throw new AssistantException($"{target.Name} has folders inside it. Only an empty folder with nothing inside it can be removed.");
+        // Whether it is empty is asked of the mail server itself, as the count here can be a few minutes old.
+        var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
+        if (MailRules.MovingInto(rules.Rules, account.Id, target.Path).Count is > 0 and var count)
+            throw new AssistantException($"{count} mail rule{(count == 1 ? "" : "s")} move{(count == 1 ? "s" : "")} mail into {target.Name}, so it stays. "
+                + "Eddie can change or remove the rule in Mail, Rules first.");
+        await mail.DeleteFolderAsync(account, target.Path, cancel);
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Removed the empty mail folder {target.Name} from {account.Address}");
+        AssistantSignal.Touch(store, "mail", clock);
+        return new FolderRemoved(account.Address, target.Name, target.Path);
+    }
+
+    /// <summary>A folder the person made, which can be renamed or removed; Ignis's own Snoozed folder stays too.</summary>
+    private MailFolder OwnFolder(MailAccount account, string? folder, string what)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            throw new AssistantException("Say which folder: a name or path from list_mailboxes.");
+        var found = OneFolder(account, folder);
+        if (!FolderNames.CanChange(found))
+            throw new AssistantException($"{found.Name} is one of the mailbox's own folders (Inbox, Sent, Drafts, Archive, Junk or Trash) and can't be {what}.");
+        if (Snooze.IsSnoozeFolder(found))
+            throw new AssistantException($"{found.Name} is where Ignis keeps snoozed mail, so it can't be {what}.");
+        return found;
     }
 
     /// <summary>
