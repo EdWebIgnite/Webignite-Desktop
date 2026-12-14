@@ -715,6 +715,23 @@ settingsPage.AssistantFolders.Add(Path.GetPathRoot(workDocs)!);
 Check("A folder for assistants is added, and a whole drive is turned away", settingsPage.AssistantFolders.Rows.Count == 1
     && settingsPage.AssistantFolders.Message.Contains("whole drive", StringComparison.Ordinal)
     && settingsPage.AssistantFolders.ClientFolderNote.Contains(Directory.Exists(projects) ? projects : "Once client folders", StringComparison.Ordinal));
+// What they changed, in runs: ChatGPT's mailbox sort together with Put back all, then Claude's earlier note on its own.
+{
+    var now = DateTimeOffset.UtcNow;
+    var log = services.Store;
+    Webignite.Data.AssistantLog.Add(log, now.AddHours(-3), "Claude", "projects", "p1", "Changed the description of Fairfield Physio website", field: "project-description", before: "Old words");
+    Webignite.Data.AssistantLog.Add(log, now.AddMinutes(-14), "ChatGPT", "mail", "work", "Made the mail folder Finance in eddie@webignite.co.za",
+        field: Webignite.Core.Mail.AssistantMailMoves.FolderMadeField, before: "INBOX.Finance");
+    Webignite.Data.AssistantLog.Add(log, now.AddMinutes(-12), "ChatGPT", "mail", "work", "Moved 24 messages to Finance in eddie@webignite.co.za", field: "mail-moved", before: "[]");
+    Webignite.Data.AssistantLog.Add(log, now.AddMinutes(-11), "ChatGPT", "mail", "work", "Removed the empty mail folder Banking Emails from eddie@webignite.co.za",
+        field: Webignite.Core.Mail.AssistantMailMoves.FolderRemovedField, before: "INBOX.Banking Emails");
+    settingsPage.AssistantChanges.LoadAssistantChanges();
+    Dispatcher.UIThread.RunJobs();
+    var runs = settingsPage.AssistantChanges.AssistantChanges;
+    Check("What assistants changed shows in runs, newest first, a run of several with Put back all",
+        runs.Count == 2 && runs[0].Rows.Count == 3 && runs[0].CanPutBackAll && runs[0].Heading.StartsWith("ChatGPT, ", StringComparison.Ordinal)
+        && runs[1].Rows.Count == 1 && !runs[1].CanPutBackAll);
+}
 window.Height = 2300;
 Dispatcher.UIThread.RunJobs();
 Save("settings-assistant-folders");

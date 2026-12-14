@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Webignite.Core;
 using Webignite.Core.Mail;
 using Webignite.Data;
 using Webignite.Mail;
@@ -8,7 +9,8 @@ using Webignite.Services;
 
 namespace Webignite.Desktop.ViewModels;
 
-// Settings, Claude and ChatGPT: what they changed lately, newest first, with Put back for writing they replaced.
+// Settings, Claude and ChatGPT: what they changed lately, newest first in runs, with Put back for each change and Put
+// back all for a run.
 public sealed partial class SettingsAssistantChangesViewModel : ViewModelBase
 {
     private readonly AppServices services;
@@ -20,136 +22,90 @@ public sealed partial class SettingsAssistantChangesViewModel : ViewModelBase
 
     public const int ChangesShown = 40;
 
-    public ObservableCollection<AssistantChangeRow> AssistantChanges { get; } = [];
+    /// <summary>What they changed lately, in runs (<see cref="AssistantRuns"/>), newest first.</summary>
+    public ObservableCollection<AssistantChangeRun> AssistantChanges { get; } = [];
 
     public bool HasAssistantChanges => AssistantChanges.Count > 0;
 
     [ObservableProperty] public partial string AssistantChangesMessage { get; private set; } = "";
 
+    /// <summary>True while changes are being put back, so nothing else is started meanwhile.</summary>
+    [ObservableProperty] public partial bool IsPuttingBack { get; private set; }
+
     public void LoadAssistantChanges()
     {
         AssistantChanges.Clear();
-        foreach (var entry in AssistantLog.List(services.Store).Take(ChangesShown))
-            AssistantChanges.Add(new AssistantChangeRow(entry, this));
+        var shown = AssistantLog.List(services.Store).Take(ChangesShown).ToList();
+        foreach (var run in AssistantRuns.Group(shown, e => e.Who, e => e.At))
+            AssistantChanges.Add(new AssistantChangeRun(run, this));
         OnPropertyChanged(nameof(HasAssistantChanges));
     }
 
     internal void PutBack(AssistantLog.Entry entry)
     {
-        if (entry.Field == "mail-moved")
-        {
-            PutMailBackAsync(entry).Forget("Putting mail back where it was", tell: true);
-            return;
-        }
-        if (entry.Field == AssistantMailMoves.FolderMovedField)
-        {
-            PutFolderBackAsync(entry).Forget("Putting a mail folder back where it was", tell: true);
-            return;
-        }
-        if (entry.Field == MailRuleUndo.Field)
-        {
-            PutRuleBack(entry);
-            return;
-        }
-        var problem = new AssistantPutBack(services.Store, services.Projects, services.Clients, services.Contacts, services.Notes).Apply(entry);
-        AssistantChangesMessage = problem ?? "Put back.";
-        LoadAssistantChanges();
+        if (!IsPuttingBack)
+            PutBackAsync([entry]).Forget("Putting back what an assistant changed", tell: true);
     }
 
-    // A mail rule Claude or ChatGPT made, changed or removed goes back to how it was; the other rules stay as they are.
-    private void PutRuleBack(AssistantLog.Entry entry)
+    internal void PutBackAll(IReadOnlyList<AssistantLog.Entry> run)
     {
-        if (!entry.CanPutBack)
+        if (!IsPuttingBack)
+            PutBackAsync(run).Forget("Putting back what an assistant changed", tell: true);
+    }
+
+    // Newest first, so each step is undone before the one it built on (mail moves back before its folder goes); it stops
+    // at the first that can't be put back and says why.
+    private async Task PutBackAsync(IReadOnlyList<AssistantLog.Entry> changes)
+    {
+        var wanted = changes.Where(e => e.CanPutBack).OrderByDescending(e => e.At).ToList();
+        if (wanted.Count == 0)
         {
             AssistantChangesMessage = "That has been put back already.";
             return;
         }
-        var rules = services.Settings.MailRules;
-        if (MailRuleUndo.PutBack(rules.Rules, entry.Before) is not { } back)
-        {
-            AssistantChangesMessage = "That can't be put back.";
-            return;
-        }
-        services.Settings.MailRules = rules with { Rules = back };
-        AssistantLog.MarkPutBack(services.Store, entry.Id);
-        AssistantChangesMessage = "Put back.";
-        LoadAssistantChanges();
-        services.AreasChanged?.Invoke(["mail"]);
-    }
-
-    // A folder Claude or ChatGPT moved goes back into the folder it was in, and the rules that followed it follow it back.
-    private async Task PutFolderBackAsync(AssistantLog.Entry entry)
-    {
-        if (!entry.CanPutBack)
-        {
-            AssistantChangesMessage = "That has been put back already.";
-            return;
-        }
-        if (services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == entry.RecordId) is not { } account)
-        {
-            AssistantChangesMessage = "That mailbox isn't on this PC any more.";
-            return;
-        }
-        if (AssistantMailMoves.FolderBack(entry.Before) is not { } back)
-        {
-            AssistantChangesMessage = "That can't be put back.";
-            return;
-        }
-        AssistantChangesMessage = "Putting the folder back…";
-        string path;
+        IsPuttingBack = true;
+        AssistantChangesMessage = "Putting it back…";
+        var mailBack = new AssistantMailPutBack(services.Store, services.Mail);
+        var done = 0;
+        string? problem = null;
         try
         {
-            path = await services.Mail.MoveFolderAsync(account, back.Path, back.Into);
+            foreach (var entry in wanted)
+            {
+                problem = AssistantMailPutBack.Handles(entry.Field)
+                    ? await mailBack.ApplyAsync(entry)
+                    : new AssistantPutBack(services.Store, services.Projects, services.Clients, services.Contacts, services.Notes).Apply(entry);
+                if (problem is not null)
+                {
+                    AssistantChangesMessage = wanted.Count == 1 ? problem : AssistantRuns.PutBackSaid(done, wanted.Count, entry.What, problem);
+                    break;
+                }
+                done++;
+            }
+            if (problem is null)
+                AssistantChangesMessage = wanted.Count == 1 ? "Put back." : AssistantRuns.PutBackSaid(done, wanted.Count, null, null);
         }
-        catch (MailException e)
+        finally
         {
-            AssistantChangesMessage = $"Couldn't put it back: {e.Message}";
-            return;
+            IsPuttingBack = false;
+            LoadAssistantChanges();
+            if (done > 0 && wanted.Any(e => AssistantMailPutBack.Handles(e.Field)))
+                services.AreasChanged?.Invoke(["mail"]);
         }
-        var rules = services.Settings.MailRules;
-        if (MailRules.MovingInto(rules.Rules, account.Id, back.Path).Count > 0)
-            services.Settings.MailRules = rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, back.Path, path) };
-        AssistantLog.MarkPutBack(services.Store, entry.Id);
-        AssistantChangesMessage = "Put back.";
-        LoadAssistantChanges();
-        services.AreasChanged?.Invoke(["mail"]);
     }
+}
 
-    // Mail Claude or ChatGPT moved goes back to the folders it came from, by the numbers the server gave it where it went.
-    private async Task PutMailBackAsync(AssistantLog.Entry entry)
-    {
-        if (!entry.CanPutBack)
-        {
-            AssistantChangesMessage = "That has been put back already.";
-            return;
-        }
-        if (services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == entry.RecordId) is not { } account)
-        {
-            AssistantChangesMessage = "That mailbox isn't on this PC any more.";
-            return;
-        }
-        var groups = AssistantMailMoves.PutBack(account.Id, entry.Before);
-        if (groups.Count == 0)
-        {
-            AssistantChangesMessage = "That can't be put back.";
-            return;
-        }
-        AssistantChangesMessage = "Putting the mail back…";
-        try
-        {
-            foreach (var (folder, mail) in groups)
-                await services.Mail.MoveAsync(account, mail, folder);
-        }
-        catch (MailException e)
-        {
-            AssistantChangesMessage = $"Couldn't put it all back: {e.Message}";
-            return;
-        }
-        AssistantLog.MarkPutBack(services.Store, entry.Id);
-        AssistantChangesMessage = "Put back.";
-        LoadAssistantChanges();
-        services.AreasChanged?.Invoke(["mail"]);
-    }
+/// <summary>One assistant's changes close together: a heading, Put back all, and each change.</summary>
+public sealed partial class AssistantChangeRun(IReadOnlyList<AssistantLog.Entry> run, SettingsAssistantChangesViewModel page) : ObservableObject
+{
+    public string Heading => AssistantRuns.Heading(run[0].Who, run[^1].At, run[0].At, run.Count);
+    public IReadOnlyList<AssistantChangeRow> Rows { get; } = [.. run.Select(e => new AssistantChangeRow(e, page))];
+
+    /// <summary>Offered when more than one of them can still be put back.</summary>
+    public bool CanPutBackAll => run.Count(e => e.CanPutBack) > 1;
+
+    [RelayCommand]
+    private void PutBackAll() => page.PutBackAll(run);
 }
 
 /// <summary>One thing Claude or ChatGPT changed.</summary>

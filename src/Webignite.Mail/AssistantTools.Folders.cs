@@ -38,7 +38,8 @@ public sealed partial class AssistantTools
         if (already is not null)
             return new FolderMade(account.Address, already.Name, already.Path, true);
         var made = await mail.CreateFolderAsync(account, parentPath, wanted, cancel);
-        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Made the mail folder {made.Name} in {account.Address}");
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Made the mail folder {made.Name} in {account.Address}",
+            field: AssistantMailMoves.FolderMadeField, before: made.Path);
         AssistantSignal.Touch(store, "mail", clock);
         return new FolderMade(account.Address, made.Name, made.Path, false);
     }
@@ -63,7 +64,8 @@ public sealed partial class AssistantTools
         var following = MailRules.MovingInto(rules.Rules, account.Id, target.Path).Count;
         if (following > 0)
             store.SetSetting(MailRuleSettings.SettingName, rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, target.Path, path) });
-        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Renamed the mail folder {target.Name} to {wanted} in {account.Address}");
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Renamed the mail folder {target.Name} to {wanted} in {account.Address}",
+            field: AssistantMailMoves.FolderRenamedField, before: AssistantMailMoves.KeepFolder(path, target.Name));
         AssistantSignal.Touch(store, "mail", clock);
         return new FolderRenamed(account.Address, target.Name, wanted, path, following);
     }
@@ -116,7 +118,8 @@ public sealed partial class AssistantTools
             throw new AssistantException($"{count} mail rule{(count == 1 ? "" : "s")} move{(count == 1 ? "s" : "")} mail into {target.Name}, so it stays. "
                 + "Eddie can change or remove the rule in Mail, Rules first.");
         await mail.DeleteFolderAsync(account, target.Path, cancel);
-        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Removed the empty mail folder {target.Name} from {account.Address}");
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Removed the empty mail folder {target.Name} from {account.Address}",
+            field: AssistantMailMoves.FolderRemovedField, before: target.Path);
         AssistantSignal.Touch(store, "mail", clock);
         return new FolderRemoved(account.Address, target.Name, target.Path);
     }
