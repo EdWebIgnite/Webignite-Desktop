@@ -238,4 +238,24 @@ public sealed class XeroDocumentsTests : IDisposable
         var watch = new XeroDocumentWatch(store, () => null);
         Assert.Equal("Connect Xero in Settings first.", (await watch.RunAsync(cancel: TestContext.Current.CancellationToken)).Problem);
     }
+
+    [Fact]
+    public void One_deleted_in_Ignis_only_is_not_brought_in_again()
+    {
+        var plan = XeroDocuments.Plan([], [Invoice("x-left"), Invoice("x-new")], Now, leftOut: ["X-LEFT"]);
+
+        Assert.Equal(["x-new"], plan.ToAdd.Select(d => d.Xero.Id));
+    }
+
+    [Fact]
+    public void One_brought_in_again_is_known_as_left_out()
+    {
+        var first = XeroDocuments.ToStored(Invoice("x1"), Now, null);
+        var list = XeroLeftOuts.Add([], first, Now);
+
+        Assert.True(XeroLeftOuts.IsLeftOut(XeroDocuments.ToStored(Invoice("x1"), Now.AddHours(1), null), list));
+        Assert.False(XeroLeftOuts.IsLeftOut(XeroDocuments.ToStored(Invoice("x2"), Now, null), list));
+        Assert.Same(list, XeroLeftOuts.Add(list, first, Now));
+        Assert.Equal("Invoice INV-0001, Karoo Coffee Roasters", XeroLeftOuts.Line(list[0] with { Number = "INV-0001", Customer = "Karoo Coffee Roasters" }));
+    }
 }

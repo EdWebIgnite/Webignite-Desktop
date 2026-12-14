@@ -59,7 +59,11 @@ public sealed class XeroDocumentWatch(LocalStore store, Func<CancellationToken, 
         try
         {
             var rows = await reading;
-            var plan = XeroDocuments.Plan(store.List(), rows, started);
+            var leftOut = store.GetSetting<List<XeroLeftOut>>(XeroLeftOuts.SettingName) ?? [];
+            var plan = XeroDocuments.Plan(store.List(), rows, started, [.. leftOut.Select(l => l.XeroId)]);
+            // Deleted in Ignis only, but brought in again on the other PC before it heard: deleted here too.
+            foreach (var again in store.List().Where(d => XeroLeftOuts.IsLeftOut(d, leftOut)))
+                store.DeleteDocument(again.Id);
             var added = 0;
             // Looked for again, in case Webignite linked the same one while Xero was being read. Read once, not per
             // document: a first import can bring thousands.

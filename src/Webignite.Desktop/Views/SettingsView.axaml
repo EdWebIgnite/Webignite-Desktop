@@ -77,6 +77,27 @@
       </StackPanel>
     </Border>
 
+    <Border Classes="card" IsVisible="{Binding ShowXeroLeftOut}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Deleted in Ignis only" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Quotes and invoices you deleted here that Xero still has. Ignis doesn't bring them in from Xero again. Bring one back and it comes in the next time Ignis reads Xero." />
+        <ItemsControl ItemsSource="{Binding XeroLeftOut}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:XeroLeftOutRow">
+              <DockPanel Margin="0,3">
+                <Button DockPanel.Dock="Right" Classes="quiet" Content="Bring back" Command="{Binding BringBackCommand}" VerticalAlignment="Center" />
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Line}" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
     <Border Classes="card" IsVisible="{Binding ShowBackups}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Backups" />

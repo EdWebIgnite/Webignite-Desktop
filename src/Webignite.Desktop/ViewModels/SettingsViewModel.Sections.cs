@@ -224,6 +224,9 @@ public partial class SettingsViewModel
     partial void OnCurrentChanged(Section value)
     {
         OnPropertyChanged(nameof(CanGoBack));
+        if (value.Key == "xero")
+            LoadXeroLeftOut();
+        OnPropertyChanged(nameof(ShowXeroLeftOut));
         if (value.Key == "shortcuts")
             Shortcuts.Open();
         else
