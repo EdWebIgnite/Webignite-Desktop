@@ -13,6 +13,9 @@ public sealed record MailCategory(string Keyword, string Name, string Colour);
 
 public static class MailCategories
 {
+    /// <summary>The setting the person's own categories are kept in on this PC.</summary>
+    public const string SettingName = "mail-categories";
+
     /// <summary>
     /// The colours a category or tag can have, as macOS offers them, red and green included: these are colours the
     /// person picks for their own labels, so they don't carry the app's meaning of problem and done.

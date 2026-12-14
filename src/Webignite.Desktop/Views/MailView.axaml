@@ -202,7 +202,18 @@
       <Setter Property="CornerRadius" Value="1" />
       <Setter Property="Background" Value="{DynamicResource DropMark}" />
     </Style>
-    <!-- A mailbox's name: a click folds it up to its Inbox -->
+    <!-- A mailbox's name: a click opens its Inbox. Its arrow, to the left, drops the folders down. -->
+    <Style Selector="Button.mailboxfold">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="2,7,4,4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.mailboxfold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
     <Style Selector="Button.mailboxhead">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -212,6 +223,9 @@
     </Style>
     <Style Selector="Button.mailboxhead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    </Style>
+    <Style Selector="Button.mailboxhead.current">
+      <Setter Property="Background" Value="{DynamicResource TableHead}" />
     </Style>
     <!-- Quick filters above the list -->
     <Style Selector="Button.filterchip">
@@ -360,14 +374,21 @@
                       <Border Classes="mailboxdrop" IsVisible="{Binding DropAbove}" />
                       <DockPanel Margin="4,0,4,4" IsVisible="{Binding HasTitle}">
                         <Button DockPanel.Dock="Right" Classes="link onhover" FontSize="{DynamicResource Text12}" Content="Edit" Command="{Binding EditCommand}" />
-                        <!-- A click on the name folds the mailbox up to its name and Inbox, or opens it again -->
-                        <Button Classes="mailboxhead" Command="{Binding ToggleFoldCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                ToolTip.Tip="Fold up to the inbox, or show every folder. Drag it to move the mailbox up or down.">
+                        <!-- The arrow drops the mailbox's folders down, or folds them away -->
+                        <Button DockPanel.Dock="Left" Classes="mailboxfold" Command="{Binding ToggleFoldCommand}" VerticalAlignment="Top"
+                                ToolTip.Tip="Show this mailbox's folders, or fold them away">
+                          <Panel>
+                            <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsOpen}" />
+                            <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsFolded}" />
+                          </Panel>
+                        </Button>
+                        <!-- A click on the name opens the mailbox's Inbox; it shows the Inbox's unread count and lights up while it's open -->
+                        <Button Classes="mailboxhead" Classes.current="{Binding IsInboxCurrent}" Command="{Binding OpenInboxCommand}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                ToolTip.Tip="Open the inbox. Drag it to move the mailbox up or down.">
                           <DockPanel>
-                            <Panel DockPanel.Dock="Left" Width="16" Margin="0,2,4,0" VerticalAlignment="Top">
-                              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsOpen}" />
-                              <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding IsFolded}" />
-                            </Panel>
+                            <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" FontSize="{DynamicResource Text12}" Margin="6,0,0,0" VerticalAlignment="Top"
+                                       Text="{Binding InboxUnreadText}" />
                             <StackPanel>
                               <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                               <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Address}" TextTrimming="CharacterEllipsis" />

@@ -45,6 +45,10 @@ public sealed record MailRule
 /// <summary>The rules, and per mailbox the newest inbox mail they have already looked at.</summary>
 public sealed record MailRuleSettings
 {
+    /// <summary>The setting the rules are kept in on this PC.</summary>
+    public const string SettingName = "mail-rules";
+
+
     public IReadOnlyList<MailRule> Rules { get; init; } = [];
 
     /// <summary>Per mailbox id, the highest inbox UID the rules have seen. New mail is anything above it.</summary>
@@ -83,6 +87,26 @@ public static class MailRules
             problems.Add("Moving needs one mailbox, since each mailbox has its own folders.");
         return problems;
     }
+
+    /// <summary>
+    /// The rules once a folder is renamed: those moving mail into it, or into a folder inside it, follow it to the new
+    /// path, so they don't go on moving mail into a folder that is no longer there.
+    /// </summary>
+    public static IReadOnlyList<MailRule> FolderRenamed(IEnumerable<MailRule> rules, string accountId, string oldPath, string newPath) =>
+        rules.Select(r => r.AccountId == accountId && r.MoveTo is { } to && FolderNames.IsAtOrInside(to, oldPath)
+                ? r with { MoveTo = newPath + to[oldPath.Length..] }
+                : r)
+            .ToList();
+
+    /// <summary>The rules that move mail into this folder, or into a folder inside it.</summary>
+    public static IReadOnlyList<MailRule> MovingInto(IEnumerable<MailRule> rules, string accountId, string path) =>
+        rules.Where(r => r.AccountId == accountId && r.MoveTo is { } to && FolderNames.IsAtOrInside(to, path)).ToList();
+
+    /// <summary>Whether two rules do the same thing to the same mail, so the second would add nothing.</summary>
+    public static bool Same(MailRule a, MailRule b) =>
+        a.AccountId == b.AccountId && a.Match == b.Match && a.Text.Trim().Equals(b.Text.Trim(), StringComparison.OrdinalIgnoreCase)
+        && a.MoveTo == b.MoveTo && string.Equals(a.Category, b.Category, StringComparison.OrdinalIgnoreCase)
+        && a.MarkImportant == b.MarkImportant && a.MarkRead == b.MarkRead;
 
     public static bool Matches(MailRule rule, MailSummary mail)
     {

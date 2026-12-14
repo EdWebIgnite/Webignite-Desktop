@@ -347,9 +347,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         Mailboxes.Add(MailboxNodeViewModel.Smart(this, accounts.Count > 1
             ? accounts.Sum(a => services.Store.ListMailFolders(a.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Unread ?? 0)
             : (int?)null));
-        var folded = services.Settings.FoldedMailboxes;
+        var opened = services.Settings.OpenedMailboxes;
         foreach (var account in MailboxOrder.Sort(accounts, services.Settings.MailboxOrder))
-            Mailboxes.Add(new MailboxNodeViewModel(account, services.Store.ListMailFolders(account.Id), this) { IsFolded = folded.Contains(account.Id) });
+            Mailboxes.Add(new MailboxNodeViewModel(account, services.Store.ListMailFolders(account.Id), this) { IsFolded = MailboxFolding.IsFolded(opened, account.Id) });
         LoadCategories();
         LoadClientChoices();
 
@@ -426,10 +426,10 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             mailbox.ShowFolders();
     }
 
-    /// <summary>Folds a mailbox up to its name and Inbox in the folder list, or opens it again, and keeps that.</summary>
+    /// <summary>Drops a mailbox's folders down in the folder list, or folds them away again, and keeps that.</summary>
     internal void FoldMailbox(MailboxNodeViewModel mailbox)
     {
-        services.Settings.FoldedMailboxes = MailboxFolding.Toggle(services.Settings.FoldedMailboxes, mailbox.Account!.Id);
+        services.Settings.OpenedMailboxes = MailboxFolding.Toggle(services.Settings.OpenedMailboxes, mailbox.Account!.Id);
         mailbox.IsFolded = !mailbox.IsFolded;
     }
 
