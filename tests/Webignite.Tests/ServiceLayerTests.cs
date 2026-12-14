@@ -49,6 +49,30 @@ public sealed class ServiceLayerTests : IDisposable
     }
 
     [Fact]
+    public void A_bank_payment_made_in_time_keeps_the_discount_though_the_statement_came_in_after_it_lapsed()
+    {
+        var documents = new DocumentService(store);
+        var import = new BankImport(store, documents);
+        var due = new DateOnly(2026, 11, 10);
+        var doc = Samples.Completed(Samples.NewInvoice(Samples.Priced("Website", 1, 10000m)) with { Currency = "ZAR", DocumentDiscountPercent = 10m, DueOrExpiryDate = due });
+        var issued = OwnInvoicing.Issue(Samples.Stored(doc), [], new DateTimeOffset(2026, 11, 1, 10, 0, 0, TimeSpan.FromHours(2)))!;
+        var invoice = store.Save(ConditionalDiscount.Check(issued, new DateOnly(2026, 11, 27)));
+        Assert.Equal(10000m, OwnInvoicing.Due(invoice));
+        var now = new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.FromHours(2));
+
+        // The client paid the full price on the due date, not taking the discount: R9 000 pays it, R1 000 is theirs.
+        var line = new Webignite.Core.Finance.BankLine(due, 10000m, "FNB APP PAYMENT", "k");
+        import.Apply(line, new Webignite.Core.Finance.BankMatch(Webignite.Core.Finance.BankMatchKind.Invoice, invoice.Id, "", true), null, null, now);
+
+        var paid = store.Get(invoice.Id)!;
+        Assert.Equal(Settlement.Paid, paid.Settled?.As);
+        Assert.Null(paid.Own!.DiscountLapsed);
+        var entries = store.ListEntries(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30));
+        Assert.Contains(entries, e => e.DocumentId == invoice.Id && e.Amount == 9000m);
+        Assert.Contains(entries, e => e.DocumentId is null && e.Amount == 1000m && e.ClientCredit);
+    }
+
+    [Fact]
     public void A_bank_payment_of_more_than_an_own_invoice_owes_holds_the_extra_as_credit_for_the_next_invoice()
     {
         var documents = new DocumentService(store);

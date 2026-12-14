@@ -6,16 +6,43 @@ namespace Webignite.Core.Projects;
 /// </summary>
 public static class TaskDependencies
 {
-    /// <summary>The tasks it's waiting on that are still in the project.</summary>
+    /// <summary>
+    /// The tasks it's waiting on that are still in the project. A circle (each PC made one wait on the other before
+    /// hearing of it, or a task was put back) is read with one of its links left out, the same one on every PC, so
+    /// no two tasks wait on each other for ever: see <see cref="Counted"/>.
+    /// </summary>
     public static IReadOnlyList<ProjectTask> BlockedBy(ProjectTask task, IEnumerable<ProjectTask> tasks)
     {
         var byId = Live(tasks, task.ProjectId).ToDictionary(t => t.Id);
-        return [.. task.BlockedBy.Select(id => byId.GetValueOrDefault(id)).OfType<ProjectTask>()];
+        var counted = Counted(task, byId);
+        return [.. task.BlockedBy.Where(counted.Contains).Select(id => byId.GetValueOrDefault(id)).OfType<ProjectTask>()];
     }
 
     /// <summary>The tasks waiting on it.</summary>
-    public static IReadOnlyList<ProjectTask> Blocking(ProjectTask task, IEnumerable<ProjectTask> tasks) =>
-        [.. Live(tasks, task.ProjectId).Where(t => t.BlockedBy.Contains(task.Id)).OrderBy(t => t.Order)];
+    public static IReadOnlyList<ProjectTask> Blocking(ProjectTask task, IEnumerable<ProjectTask> tasks)
+    {
+        var byId = Live(tasks, task.ProjectId).ToDictionary(t => t.Id);
+        return [.. byId.Values.Where(t => t.BlockedBy.Contains(task.Id) && Counted(t, byId).Contains(task.Id)).OrderBy(t => t.Order)];
+    }
+
+    // Which of a task's links count. All of them, unless one closes a circle; then the project's links are gone
+    // through in a fixed order (tasks by id, each one's links as kept) and one that would close a circle is left out.
+    // Taking a counted link off the circle brings the one left out back, so nothing is hidden for good.
+    private static HashSet<string> Counted(ProjectTask task, Dictionary<string, ProjectTask> all)
+    {
+        if (!task.BlockedBy.Any(id => id != task.Id && Reaches(id, task.Id, all)))
+            return task.BlockedBy.Where(id => id != task.Id).ToHashSet();
+        var kept = all.Keys.ToDictionary(id => id, _ => new List<string>());
+        foreach (var waiting in all.Values.OrderBy(t => t.Id, StringComparer.Ordinal))
+        {
+            foreach (var on in waiting.BlockedBy.Where(id => id != waiting.Id && all.ContainsKey(id)))
+            {
+                if (!Reaches(on, waiting.Id, kept))
+                    kept[waiting.Id].Add(on);
+            }
+        }
+        return kept.TryGetValue(task.Id, out var mine) ? [.. mine] : [];
+    }
 
     /// <summary>Still waiting: one of the tasks it's waiting on isn't done yet.</summary>
     public static bool IsWaiting(ProjectTask task, IEnumerable<ProjectTask> tasks) => BlockedBy(task, tasks).Any(t => !t.Done);
@@ -72,7 +99,13 @@ public static class TaskDependencies
         tasks.Where(t => t.Deleted is null && t.ProjectId == projectId);
 
     // Whether "from" waits on "to", directly or through others.
-    private static bool Reaches(string from, string to, Dictionary<string, ProjectTask> all)
+    private static bool Reaches(string from, string to, Dictionary<string, ProjectTask> all) =>
+        Reaches(from, to, id => all.TryGetValue(id, out var task) ? task.BlockedBy : null);
+
+    private static bool Reaches(string from, string to, Dictionary<string, List<string>> links) =>
+        Reaches(from, to, id => links.GetValueOrDefault(id));
+
+    private static bool Reaches(string from, string to, Func<string, IEnumerable<string>?> waitsOn)
     {
         var seen = new HashSet<string>();
         var stack = new Stack<string>([from]);
@@ -80,10 +113,10 @@ public static class TaskDependencies
         {
             if (id == to)
                 return true;
-            if (!seen.Add(id) || !all.TryGetValue(id, out var task))
+            if (!seen.Add(id) || waitsOn(id) is not { } next)
                 continue;
-            foreach (var next in task.BlockedBy)
-                stack.Push(next);
+            foreach (var on in next)
+                stack.Push(on);
         }
         return false;
     }

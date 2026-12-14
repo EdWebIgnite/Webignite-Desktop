@@ -135,18 +135,21 @@ public static partial class OwnInvoicing
         amount is null ? "Type the amount paid, like 500 or 1 250.50."
         : amount <= 0 ? $"Type an amount above {Money.Show(0, s.Document.Currency)}."
         : date is null ? "Pick the day it was paid."
-        : amount > OwedOn(s, date.Value) ? $"That's more than the {Money.Show(OwedOn(s, date.Value), s.Document.Currency)} still owed"
-            + (OwedOn(s, date.Value) < Due(s) ? " if paid by then, as the discount holds." : ".")
+        : OwedOn(s, date.Value, amount.Value) is var owed && amount > owed ? $"That's more than the {Money.Show(owed, s.Document.Currency)} still owed"
+            + (owed < Due(s) ? " if paid by then, as the discount holds." : ".")
         : date > today ? "The day it was paid can't be in the future."
         : null;
 
     /// <summary>
-    /// What a payment made on <paramref name="date"/> can be at most: a lapsed discount comes back for one dated by the
-    /// deadline, so it can't be more than what's owed with the discount.
+    /// What a payment of <paramref name="amount"/> made on <paramref name="date"/> can pay at most. A lapsed discount
+    /// comes back only for a payment dated by the deadline that pays the invoice in full by then, so such a payment
+    /// can't be more than what's owed with the discount. A smaller one leaves the invoice short on the deadline, the
+    /// discount stays lapsed, and it pays towards the full price like any other.
     /// </summary>
-    public static decimal OwedOn(StoredDocument s, DateOnly date) =>
+    public static decimal OwedOn(StoredDocument s, DateOnly date, decimal amount) =>
         ConditionalDiscount.Added(s) > 0 && ConditionalDiscount.Deadline(s.Document) is { } last && date <= last
-            ? Math.Max(0, Due(s) - ConditionalDiscount.Added(s)) : Due(s);
+        && amount >= ConditionalDiscount.ShortInTime(s)
+            ? Math.Max(0, Money.Cents(Due(s) - ConditionalDiscount.Added(s))) : Due(s);
 
     /// <summary>
     /// Records a payment. Once nothing is owed the invoice is settled as paid, on the day of the last payment.

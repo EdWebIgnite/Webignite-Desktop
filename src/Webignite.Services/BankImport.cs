@@ -42,7 +42,9 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
                 var paying = amount;
                 if (invoice.Status == DocumentStatus.Issued)
                 {
-                    paying = Math.Min(amount, OwnInvoicing.Due(invoice));
+                    // What it pays goes by the day on the statement: a discount that lapsed before the statement was
+                    // brought in comes back for a payment made in time, and the rest is credit, not a payment turned away.
+                    paying = ClientCredit.Split(invoice, amount, line.Date).Pays;
                     if (paying > 0 && documents.Change(id, s => OwnInvoicing.Record(s, paying, line.Date, "Bank", now)) is not null)
                         documentId = id;
                 }

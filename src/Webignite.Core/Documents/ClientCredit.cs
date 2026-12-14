@@ -56,7 +56,7 @@ public static class ClientCredit
 
     /// <summary>How much of the credit would go on the invoice paid on the day: all of it, or just what is owed.</summary>
     public static decimal ToUse(StoredDocument invoice, decimal held, DateOnly date) =>
-        OwnInvoicing.CanRecord(invoice) ? Math.Max(0, Math.Min(held, OwnInvoicing.OwedOn(invoice, date))) : 0;
+        OwnInvoicing.CanRecord(invoice) ? Math.Max(0, Math.Min(held, OwnInvoicing.OwedOn(invoice, date, held))) : 0;
 
     /// <summary>The invoice with the client's credit set against it, as a payment from credit. Null when none can be used.</summary>
     public static StoredDocument? Use(StoredDocument invoice, decimal held, DateOnly date, DateTimeOffset now) =>
@@ -68,7 +68,7 @@ public static class ClientCredit
     /// </summary>
     public static (decimal Pays, decimal Over) Split(StoredDocument invoice, decimal amount, DateOnly date)
     {
-        var owed = Math.Max(0, OwnInvoicing.OwedOn(invoice, date));
+        var owed = Math.Max(0, OwnInvoicing.OwedOn(invoice, date, amount));
         return amount > owed ? (owed, Money.Cents(amount - owed)) : (amount, 0);
     }
 }

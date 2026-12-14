@@ -59,7 +59,11 @@ public static class AgendaMenu
     /// <summary>Takes a meeting out of the diary, or a to-do off the list; Undo puts it back.</summary>
     public static void Remove(AppServices services, AgendaItem item, Action refresh)
     {
-        if (item.Kind == AgendaKind.Event && services.Store.GetEvent(item.SourceId) is { } gone)
+        if (item.Kind == AgendaKind.Event && services.Store.GetEvent(item.SourceId) is { GoogleId: not null } inGoogle)
+        {
+            services.ShowNote?.Invoke("Not taken out", AgendaMoves.InGoogle(inGoogle, "deleted"), null);
+        }
+        else if (item.Kind == AgendaKind.Event && services.Store.GetEvent(item.SourceId) is { } gone)
         {
             services.Store.DeleteEvent(gone.Id);
             Changed(services, refresh);

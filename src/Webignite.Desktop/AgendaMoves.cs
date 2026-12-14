@@ -17,6 +17,9 @@ public static class AgendaMoves
         {
             case AgendaKind.Event when services.Store.ListEvents(item.Date, item.Date).FirstOrDefault(e => e.Id == item.SourceId) is { } was:
             {
+                // Moved only here, it would jump back at the next read from Google, and the guests would never hear of it.
+                if (was.GoogleId is not null)
+                    return InGoogle(was, "moved");
                 var (start, end) = at is { } to ? DayHours.Moved(was.Start, was.End, to) : (was.Start ?? default, was.End);
                 var moved = was with { Date = day, Start = at is null ? was.Start : start, End = at is null ? was.End : end };
                 services.Store.SaveEvent(moved);
@@ -51,4 +54,8 @@ public static class AgendaMoves
         }
         return null;
     }
+
+    /// <summary>Why a meeting read from Google Calendar isn't moved or deleted from the calendar here.</summary>
+    public static string InGoogle(CalendarEvent meeting, string done) =>
+        $"{meeting.Title} is in Google Calendar, so it is {done} there. It follows here at the next read from Google.";
 }
