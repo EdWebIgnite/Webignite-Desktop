@@ -73,8 +73,10 @@ public partial class ClientDetailViewModel
             return;
         }
         var (subject, body) = Onboarding.Reminder(client, services.SenderName(null));
-        var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(client, MailFor.Projects) ?? client.Email, subject, body)
+        var (to, cc) = services.Contacts.SendTo(client, MailFor.Projects);
+        var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? client.Email, subject, body)
         {
+            Cc = cc,
             NoAddress = "This client has no email address. Type it in To.",
         });
         OnboardingMessage = opened ? "" : MailDrafts.AnotherOpen;

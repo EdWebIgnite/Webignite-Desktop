@@ -166,11 +166,11 @@
               <TextBlock Classes="h2" Text="Details" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel>
-              <TextBlock Classes="label" Text="Name, as it appears on quotes and invoices" />
-              <TextBox Text="{Binding Name}" PlaceholderText="Business or person" />
+              <TextBlock Classes="label" Text="Name or company name" />
+              <TextBox Text="{Binding Name}" PlaceholderText="As it appears on quotes and invoices" />
             </StackPanel>
             <StackPanel>
-              <TextBlock Classes="label" Text="Company, if you know them by another name" />
+              <TextBlock Classes="label" Text="Also known as" />
               <TextBox Text="{Binding Company}" PlaceholderText="e.g. G3. Their folder is named after it" />
             </StackPanel>
             <CheckBox IsChecked="{Binding Direct}" Content="We work with them directly, not through another studio" />
@@ -380,10 +380,10 @@
                                         <MenuItem Header="Write a mail" Command="{Binding WriteCommand}" IsEnabled="{Binding HasEmail}" />
                                         <Separator />
                                         <MenuItem Classes="extra" Header="Make the contact person" Command="{Binding MakeMainCommand}" IsEnabled="{Binding NotMain}" />
-                                        <MenuItem Classes="extra" Header="Send quotes to them" Command="{Binding SendQuotesCommand}" IsEnabled="{Binding CanGetQuotes}" />
-                                        <MenuItem Classes="extra" Header="Send invoices to them" Command="{Binding MakeBillingCommand}" IsEnabled="{Binding CanGetInvoices}" />
-                                        <MenuItem Classes="extra" Header="Send statements and reminders to them" Command="{Binding SendStatementsCommand}" IsEnabled="{Binding CanGetStatements}" />
-                                        <MenuItem Classes="extra" Header="Send project mail to them" Command="{Binding SendProjectsCommand}" IsEnabled="{Binding CanGetProjects}" />
+                                        <MenuItem Classes="extra" Header="Gets quotes" ToggleType="CheckBox" IsChecked="{Binding GetsQuotes, Mode=OneWay}" Command="{Binding ToggleQuotesCommand}" IsEnabled="{Binding CanGetQuotes}" />
+                                        <MenuItem Classes="extra" Header="Gets invoices" ToggleType="CheckBox" IsChecked="{Binding GetsInvoices, Mode=OneWay}" Command="{Binding ToggleInvoicesCommand}" IsEnabled="{Binding CanGetInvoices}" />
+                                        <MenuItem Classes="extra" Header="Gets statements and reminders" ToggleType="CheckBox" IsChecked="{Binding GetsStatements, Mode=OneWay}" Command="{Binding ToggleStatementsCommand}" IsEnabled="{Binding CanGetStatements}" />
+                                        <MenuItem Classes="extra" Header="Gets project mail" ToggleType="CheckBox" IsChecked="{Binding GetsProjects, Mode=OneWay}" Command="{Binding ToggleProjectsCommand}" IsEnabled="{Binding CanGetProjects}" />
                                         <Separator />
                                         <MenuItem Header="Not with this client any more" Command="{Binding UnlinkCommand}" />
                                       </ContextMenu>
@@ -402,13 +402,13 @@
                                       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextWrapping="Wrap" />
                                       <WrapPanel ItemSpacing="12">
                                         <Button Classes="link" Content="Make contact person" Padding="0,2" Command="{Binding MakeMainCommand}" IsVisible="{Binding NotMain}" />
-                                        <Button Classes="link" Content="Send here…" Padding="0,2" IsVisible="{Binding HasEmail}" ToolTip.Tip="Choose which mail goes to this person">
+                                        <Button Classes="link" Content="What they get…" Padding="0,2" IsVisible="{Binding HasEmail}" ToolTip.Tip="Tick or untick which mail goes to this person">
                                           <Button.Flyout>
                                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                              <MenuItem Header="Quotes" Command="{Binding SendQuotesCommand}" IsEnabled="{Binding CanGetQuotes}" />
-                                              <MenuItem Header="Invoices" Command="{Binding MakeBillingCommand}" IsEnabled="{Binding CanGetInvoices}" />
-                                              <MenuItem Header="Statements and reminders" Command="{Binding SendStatementsCommand}" IsEnabled="{Binding CanGetStatements}" />
-                                              <MenuItem Header="Project mail" Command="{Binding SendProjectsCommand}" IsEnabled="{Binding CanGetProjects}" />
+                                              <MenuItem Header="Quotes" ToggleType="CheckBox" IsChecked="{Binding GetsQuotes, Mode=OneWay}" Command="{Binding ToggleQuotesCommand}" IsEnabled="{Binding CanGetQuotes}" />
+                                              <MenuItem Header="Invoices" ToggleType="CheckBox" IsChecked="{Binding GetsInvoices, Mode=OneWay}" Command="{Binding ToggleInvoicesCommand}" IsEnabled="{Binding CanGetInvoices}" />
+                                              <MenuItem Header="Statements and reminders" ToggleType="CheckBox" IsChecked="{Binding GetsStatements, Mode=OneWay}" Command="{Binding ToggleStatementsCommand}" IsEnabled="{Binding CanGetStatements}" />
+                                              <MenuItem Header="Project mail" ToggleType="CheckBox" IsChecked="{Binding GetsProjects, Mode=OneWay}" Command="{Binding ToggleProjectsCommand}" IsEnabled="{Binding CanGetProjects}" />
                                             </MenuFlyout>
                                           </Button.Flyout>
                                         </Button>
@@ -418,6 +418,57 @@
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                <StackPanel Spacing="6" IsVisible="{Binding HasPeople}" Margin="0,6,0,0">
+                  <TextBlock Classes="label" Text="Who gets what" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                             Text="The contact person goes in To when they get it, the rest in Cc. Nobody picked for quotes or statements means they go where invoices go." />
+                  <ItemsControl ItemsSource="{Binding MailKinds}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MailKindRow">
+                        <Grid ColumnDefinitions="200,*" Margin="0,3">
+                          <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                          <WrapPanel Grid.Column="1" ItemSpacing="6" LineSpacing="4">
+                            <ItemsControl ItemsSource="{Binding Getting}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <WrapPanel ItemSpacing="6" LineSpacing="4" />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MailKindPerson">
+                                  <Border Classes="pill" ToolTip.Tip="{Binding Tip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                      <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Where}" VerticalAlignment="Center" />
+                                      <TextBlock FontSize="{DynamicResource Text11}" Text="{Binding Name}" VerticalAlignment="Center" />
+                                      <Button Classes="link" Padding="2,0" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}"
+                                              ToolTip.Tip="Stop sending this to them">
+                                        <c:Icon Data="{StaticResource Icon.Close}" Size="10" />
+                                      </Button>
+                                    </StackPanel>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Follows}" IsVisible="{Binding IsFollowing}" VerticalAlignment="Center" />
+                            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Nobody yet" IsVisible="{Binding Nobody}" VerticalAlignment="Center" />
+                            <Button Classes="link" Content="Add…" Padding="2,1" IsVisible="{Binding HasOthers}" ToolTip.Tip="Send this to someone else here too">
+                              <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding Others}">
+                                  <MenuFlyout.ItemContainerTheme>
+                                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:MailKindChoice">
+                                      <Setter Property="Header" Value="{Binding Name}" />
+                                      <Setter Property="Command" Value="{Binding AddCommand}" />
+                                    </ControlTheme>
+                                  </MenuFlyout.ItemContainerTheme>
+                                </MenuFlyout>
+                              </Button.Flyout>
+                            </Button>
+                          </WrapPanel>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </StackPanel>
             </c:FoldSection>
             <c:FoldSection Key="checklist" Title="New site checklist" Icon="{StaticResource Icon.Todo}" Summary="{Binding ChecklistSummary}" IsVisible="{Binding IsSaved}">

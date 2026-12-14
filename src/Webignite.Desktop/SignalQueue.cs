@@ -120,6 +120,7 @@ public sealed class SignalQueue(AppServices services)
             {
                 AccountId = mail.Mailbox.Id,
                 To = to.People,
+                Cc = Recipients.Parse(wait.Cc).People,
                 Subject = mail.Filled.Subject,
                 Body = RichText.ToText(writing),
                 Html = RichHtml.Write(writing, PictureId),

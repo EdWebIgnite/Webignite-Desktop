@@ -18,6 +18,9 @@ public sealed record SignalWait
     /// <summary>Who the mail goes to, as typed or found when it was clicked.</summary>
     public string? To { get; init; }
 
+    /// <summary>Who gets a copy: the others at the client who get this kind of mail.</summary>
+    public string? Cc { get; init; }
+
     /// <summary>The last time it was tried and the server still couldn't be reached.</summary>
     public DateTimeOffset? Tried { get; init; }
 }
@@ -38,9 +41,15 @@ public static class WaitingForSignal
             .OrderBy(s => s.Waiting!.Since).ToList();
 
     /// <summary>Sets it waiting. Null when it isn't a draft any more (made final or sent meanwhile).</summary>
-    public static StoredDocument? Start(StoredDocument s, string device, bool email, string? to, DateTimeOffset now) =>
+    public static StoredDocument? Start(StoredDocument s, string device, bool email, string? to, DateTimeOffset now, string? cc = null) =>
         !CanWait(s) ? null
-        : s with { Waiting = new SignalWait { Since = now, By = device, Email = email, To = string.IsNullOrWhiteSpace(to) ? null : to.Trim() }, Updated = now };
+        : s with
+        {
+            Waiting = new SignalWait { Since = now, By = device, Email = email, To = Trimmed(to), Cc = Trimmed(to) is null ? null : Trimmed(cc) },
+            Updated = now,
+        };
+
+    private static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     /// <summary>Stops waiting and puts it back to a draft that can be changed. Null when it wasn't waiting.</summary>
     public static StoredDocument? Stop(StoredDocument s, DateTimeOffset now) =>

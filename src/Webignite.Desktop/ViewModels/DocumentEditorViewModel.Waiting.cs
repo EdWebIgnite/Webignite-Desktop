@@ -17,7 +17,7 @@ public partial class DocumentEditorViewModel
     {
         if (stored is null)
             return;
-        var to = email ? OwnDocumentMail.AddressFor(services, stored) : null;
+        var (to, cc) = email ? OwnDocumentMail.AddressFor(services, stored) : (null, null);
         var why = !email ? null
             : services.Drafts.InvoiceMailboxFor(CompanyIdNow) is null ? MailDrafts.NoInvoiceMailbox
             : to is null ? $"No email address is saved for {stored.Document.Customer.Name}, so it can't be emailed by itself."
@@ -25,7 +25,7 @@ public partial class DocumentEditorViewModel
         var mail = email && why is null;
         // Change hands back the document as stored even when nothing was changed, so what Start made says whether it waits.
         StoredDocument? started = null;
-        var waiting = services.Documents.Change(stored.Id, s => started = WaitingForSignal.Start(s, SignalQueue.Device, mail, to, DateTimeOffset.Now));
+        var waiting = services.Documents.Change(stored.Id, s => started = WaitingForSignal.Start(s, SignalQueue.Device, mail, to, DateTimeOffset.Now, cc));
         if (started is null || waiting is null)
         {
             ShowXero("It couldn't be set to wait: it changed on another page meanwhile.", problem: true);

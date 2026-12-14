@@ -8,6 +8,9 @@ public sealed record MailDraft(MailAccount From, string? To, string Subject, str
 {
     public IReadOnlyList<OutgoingAttachment> Attachments { get; init; } = [];
 
+    /// <summary>Who gets a copy, e.g. the others at a client who get its invoices.</summary>
+    public string? Cc { get; init; }
+
     /// <summary>What to say when there's nobody to send it to, e.g. "Xero has no email address for Karoo. Type it in To."</summary>
     public string NoAddress { get; init; } = "Type who it goes to in To.";
 
@@ -107,6 +110,7 @@ public sealed class MailDrafts(AppServices services)
         {
             AccountId = draft.From.Id,
             To = to.People,
+            Cc = Recipients.Parse(draft.Cc).People.Where(p => !to.People.Any(t => t.Address.Equals(p.Address, StringComparison.OrdinalIgnoreCase))).ToList(),
             Subject = draft.Subject,
             Body = draft.Body,
             Attachments = draft.Attachments,

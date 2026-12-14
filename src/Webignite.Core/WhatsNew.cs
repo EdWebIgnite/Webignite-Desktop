@@ -37,6 +37,7 @@ public static class WhatsNew
             "In Mail, a folder with folders inside it has its own arrow, so each one folds away on its own.",
             "Settings, Claude and ChatGPT shows an assistant's changes in runs, with Put back all to undo a run in one go.",
             "This note: after an update, what's new. Read it again in Settings, Help and what's new.",
+            "On a client's People, quotes, invoices, statements and project mail can each go to several people: the contact person in To, the rest in Cc. Tick or untick what each person gets, or use Who gets what.",
         ],
         [Mail]),
     ];
