@@ -144,8 +144,10 @@ public sealed partial class AssistantTools
     private string RuleFolder(MailAccount account, string moveTo)
     {
         var folder = OneFolder(account, moveTo);
-        if (folder.Role is FolderRole.Inbox or FolderRole.Drafts)
-            throw new AssistantException($"A rule can't move mail to {folder.Name}. Pick another folder, or make one with create_mail_folder.");
+        if (folder.Role is FolderRole.Inbox or FolderRole.Drafts or FolderRole.Trash or FolderRole.Junk)
+            throw new AssistantException(folder.Role is FolderRole.Trash or FolderRole.Junk
+                ? $"An assistant's rule can't move mail to {folder.Name}: deleting is Eddie's. He can make that rule himself in Mail, Rules."
+                : $"A rule can't move mail to {folder.Name}. Pick another folder, or make one with create_mail_folder.");
         return folder.Path;
     }
 

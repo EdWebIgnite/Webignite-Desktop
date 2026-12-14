@@ -79,6 +79,8 @@ public sealed class AssistantMailRulesTests : IDisposable
     [InlineData("domain", "fnb.co.za", null, null, false, "Pick at least one thing to do")]
     [InlineData("domain", "fnb.co.za", "Inbox", null, false, "can't move mail to Inbox")]
     [InlineData("domain", "fnb.co.za", "Drafts", null, false, "can't move mail to Drafts")]
+    [InlineData("domain", "fnb.co.za", "Trash", null, false, "deleting is Eddie's")]
+    [InlineData("domain", "fnb.co.za", "INBOX.Trash", null, false, "deleting is Eddie's")]
     [InlineData("domain", "fnb.co.za", "Receipts", null, false, "create_mail_folder")]
     [InlineData("domain", "fnb.co.za", null, "Urgent", false, "Accounts, Waiting on someone")]
     public void A_rule_that_cant_work_is_refused_in_plain_words(string match, string text, string? moveTo, string? category, bool important, string said)
@@ -154,6 +156,10 @@ public sealed class AssistantMailRulesTests : IDisposable
     [InlineData("Snoozed", "Later", "snoozed mail")]
     [InlineData("Clients", "Clients.Old", "can't have a dot")]
     [InlineData("Clients", "banking", "already a folder with that name")]
+    [InlineData("Clients", "Trash", "already a folder with that name")]
+    [InlineData("Clients", "Deleted Items", "mailbox's own folders")]
+    [InlineData("Clients", "Spam", "mailbox's own folders")]
+    [InlineData("Clients", "inbox", "Inbox is taken")]
     [InlineData("Receipts", "Bills", "no folder called Receipts")]
     public async Task Only_a_folder_eddie_made_can_be_renamed_and_to_a_plain_free_name(string from, string to, string said)
     {

@@ -5,8 +5,8 @@ namespace Webignite.Mail;
 
 /// <summary>
 /// Claude and ChatGPT filing mail: making, renaming and removing folders (only empty ones of the person's own) and
-/// moving mail between them, Trash and Junk included, never deleting mail. Each move is written in the list of what
-/// they changed, with Put back (Settings, Claude and ChatGPT).
+/// moving mail between them, never into Trash or Junk and never deleting mail: mail they think should go goes to To
+/// Delete for Eddie. Each move is written in the list of what they changed, with Put back (Settings, Claude and ChatGPT).
 /// </summary>
 public sealed partial class AssistantTools
 {
@@ -50,7 +50,7 @@ public sealed partial class AssistantTools
         var account = OneMailbox(mailbox);
         var target = OwnFolder(account, folder, "renamed");
         var folders = store.ListMailFolders(account.Id);
-        if (FolderNames.Check(name ?? "", FolderNames.Children(folders, FolderNames.Parent(target.Path)), target.Name) is { } problem)
+        if ((FolderNames.Check(name ?? "", FolderNames.Children(folders, FolderNames.Parent(target.Path)), target.Name) ?? AssistantMailMoves.CheckFolderName(name)) is { } problem)
             throw new AssistantException(problem);
         var wanted = name!.Trim();
         if (wanted == target.Name)
@@ -102,8 +102,8 @@ public sealed partial class AssistantTools
     }
 
     /// <summary>
-    /// Moves mail into a folder of the same mailbox. Archive is made if the mailbox has none yet; any other folder
-    /// has to be there already. Returns each mail's new id.
+    /// Moves mail into a folder of the same mailbox, never Trash, Junk or Drafts. Archive and To Delete are made if the
+    /// mailbox has none yet; any other folder has to be there already. Returns each mail's new id.
     /// </summary>
     public async Task<MailFiled> MoveAsync(IReadOnlyList<string>? ids, string folder, string who, CancellationToken cancel = default)
     {
@@ -137,11 +137,14 @@ public sealed partial class AssistantTools
     private async Task<MailFolder> TargetAsync(MailAccount account, string folder, CancellationToken cancel)
     {
         if (string.IsNullOrWhiteSpace(folder))
-            throw new AssistantException("Say which folder to move the mail to: a name or path from list_mailboxes, or Inbox, Archive, Trash or Junk.");
+            throw new AssistantException($"Say which folder to move the mail to: a name or path from list_mailboxes, or Inbox, Archive or {AssistantMailMoves.ToDelete}.");
         var folders = store.ListMailFolders(account.Id);
         if (folder.Trim().Equals("archive", StringComparison.OrdinalIgnoreCase) && FolderNames.Archive(folders) is null && !Matches(folders, folder).Any())
             return await mail.CreateFolderAsync(account, null, "Archive", cancel);
-        return OneFolder(account, folder);
+        if (folder.Trim().Equals(AssistantMailMoves.ToDelete, StringComparison.OrdinalIgnoreCase) && !Matches(folders, folder).Any())
+            return await mail.CreateFolderAsync(account, null, AssistantMailMoves.ToDelete, cancel);
+        var target = OneFolder(account, folder);
+        return AssistantMailMoves.CheckTarget(target) is { } problem ? throw new AssistantException(problem) : target;
     }
 
     private MailFolder OneFolder(MailAccount account, string folder)
