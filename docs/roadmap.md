@@ -10,7 +10,7 @@ The app has no browser engine of its own, to stay small and light on memory. Web
 - It starts when one of those tools' windows opens and is shut down when the window closes. The Site crawler's is the one without a window: it starts when a JavaScript crawl starts and is shut down when that crawl ends. While open it costs roughly 200 to 400 MB in its own `msedgewebview2.exe` processes; closed, nothing.
 - Nothing at start-up touches it. `WebView2Tests` checks on Windows that no WebView2 process is left after it is closed (`tools/Measure` runs on Linux, where there is no WebView2).
 - Mail keeps its own light renderer. Nothing outside the web tools uses WebView2.
-- The Browser and phone preview tool is one of the web tools: a window of its own under Web tools, on the same terms. It is for looking at and testing sites, not a replacement for the PC's browser, so links elsewhere in the app still open in that.
+- The Browser and phone preview tool is one of the web tools: a window of its own under Tools, on the same terms. It is for looking at and testing sites, not a replacement for the PC's browser, so links elsewhere in the app still open in that.
 - WebView2 is Windows only, so `tools/Snapshot` (which runs on Linux) needs a stand-in, as `IVideoTools` is for video.
 
 How it is hosted (built in step 4): Microsoft's own small wrapper (`Microsoft.Web.WebView2`, only its `Core` library and loader, under 1 MB) drawing in a plain pane of the tool's window. A tool asks `services.NewBrowser()` for an `IWebEngine` and disposes it when its window closes; see Page to PDF or picture in [architecture.md](architecture.md). Avalonia's own `Avalonia.Controls.WebView` was looked at and left: it is free now, but the tools need the browser's developer tools (whole-page pictures, pretending to be a phone), which Microsoft's wrapper gives directly.
@@ -23,19 +23,19 @@ Everything on the agreed list is built; the order and where each one lives is be
 
 Web first, as that is most of the work; branding last. Each step is its own PR.
 
-1. ~~Small web tools~~ Built: Web helpers, under Web tools.
-2. ~~DNS and mail record tool~~ Built: DNS records, under Web tools.
-3. ~~Site crawler, reading HTML only~~ Built: Site crawler, under Web tools.
-4. ~~WebView2 groundwork, with Save a web page as a PDF and Website screenshots~~ Built: Page to PDF or picture, under Web tools.
+1. ~~Small web tools~~ Built: Web helpers, under Tools.
+2. ~~DNS and mail record tool~~ Built: DNS records, under Tools.
+3. ~~Site crawler, reading HTML only~~ Built: Site crawler, under Tools.
+4. ~~WebView2 groundwork, with Save a web page as a PDF and Website screenshots~~ Built: Page to PDF or picture, under Tools.
 5. ~~Responsive preview and Phone simulator~~ Built: Show as, in Page to PDF or picture. The device sizes were written from memory, not looked up, so correct any that are off in `Devices.All`.
 6. ~~Site crawler for sites that need JavaScript~~ Built: a tick on the Site crawler page.
-7. ~~Screen ruler~~ Built: Screen ruler, under Web tools, and Ctrl+Alt+M from any program.
+7. ~~Screen ruler~~ Built: Screen ruler, under Tools, and Ctrl+Alt+M from any program.
 8. ~~Text snippets from any program~~ Built: Text snippets, under Computer, and Ctrl+Alt+T from any program. A snippet is picked from a small window (by name or code), not by typing its code straight into the other program: that would need a hook on every key typed on the PC, which was left out on purpose.
 9. ~~Copy text from a picture~~ Built: Text from the screen, under Computer, and Ctrl+Alt+X from any program.
 10. ~~Compare, then Duplicate file finder~~ Built: Compare and Duplicate files, under Computer and on Files' right-click.
 11. ~~Palette builder~~ Built: the Palette and Contrast parts of the Colours tool.
-12. ~~Favicon and app icon maker, then Logo export pack~~ Built: Logo pack and favicons, under Web tools.
-13. ~~Social image sizer~~ Built: Social images, under Web tools.
+12. ~~Favicon and app icon maker, then Logo export pack~~ Built: Logo pack and favicons, under Tools.
+13. ~~Social image sizer~~ Built: Social images, under Tools.
 14. ~~Brand sheet maker~~ Built: the Brand sheet card in Logos and brand sheet, using the palette from Colours.
 
 ## Looks
@@ -43,10 +43,9 @@ Web first, as that is most of the work; branding last. Each step is its own PR.
 The app is getting more than one style to try side by side, so we can see what works. Colours and style are separate choices (Settings, Style), and Classic stays as it is.
 
 - **Airy** covers the whole app: Classic's soft grey page (a white page was tried and was too bright), flat cards, soft boxes, light borderless toolbars, taller sidebar rows, and its own touches on Mail, writing a mail, the Projects list and board, and Chat. Every screen has been drawn in it and looked over. The client page's folding rows, Files' side list and rows, and Settings' side menu have had their own pass too. What's left is whatever shows up in daily use.
-- **Light sidebar** works with every style and palette.
-- **The menu is a choice too**: a dock along the bottom, which a new install starts with, or the sidebar. The third, a Menu button that opened every page over the one on screen, was taken out on 25 Nov 2026 as nobody used it; the dock's More (or Ctrl+M) opens that same menu, and a PC that had the button gets the dock.
+- **The menu is a choice too** (Settings, Look and feel, Menu): the tabs across the top with their ribbon, which a new install starts with, the side menu down the left, the dock along the bottom, or the tabs and the dock (`MenuPlaces` in Core). A Menu button that opened every page over the one on screen was taken out on 25 Nov 2026 as nobody used it; More (or Ctrl+M) opens that same menu.
 - Still to build: **Compact** (dense, small corners, thin lines) and **Soft** (rounder, pill buttons, tinted panels).
-- Later, if styles aren't enough: a density choice, and bigger layout changes such as a top bar.
+- Later, if styles aren't enough: a density choice. The bar along the top is built.
 - Small text sizes now have names every page uses, and Airy makes each a size bigger. Body text and headings are unchanged.
 
 ## Later
@@ -55,7 +54,11 @@ The app is getting more than one style to try side by side, so we can see what w
 
 Ignis is built for Webignite: Eddie and Jaco, one business, South African defaults, and names such as Eddie in the assistant instructions. Before it is offered to other people it needs a proper rewrite, not a rename: the Webignite names left in code, data paths, the pack id, update feed and connector id; the business-specific wording and defaults; and licences, sign-up and support (Task #90 is on hold). Decide then what carries over and what starts fresh.
 
+The plans still being worked out with Eddie (moving off Xero and QuickBooks, the clean-up passes, the questions waiting) are in [handover.md](handover.md).
+
 ### Client portal
+
+The first step being talked about is smaller: knowing when a client has opened a quote or invoice ("Viewed"), from an online copy on the sync server locked with a key after the `#` in the link (see [handover.md](handover.md)). The full portal below would build on that.
 
 A page online for each quote and invoice, linked from the mail, where the client can read it, accept a quote, and pay an invoice with Pay now. It also says when the client opened it, which covers the email tracking that is pinned for now.
 

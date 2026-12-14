@@ -1,14 +1,15 @@
 # Setting up the sync server on the Synology NAS
 
-This puts the Webignite sync server on the Synology NAS at home, so both PCs can sync from anywhere. It's all
+This puts the Ignis sync server on the Synology NAS at home, so both PCs can sync from anywhere. It's all
 clicking in DSM and in the router, no commands to type. Plan on about an hour.
 
 What you end up with:
 
 - The sync server running on the NAS in Container Manager, starting by itself whenever the NAS starts.
 - An address for the apps, like `https://sync.yourname.synology.me`, with a proper HTTPS certificate that
-  renews by itself. Webignite has Webignite's own address built in, so people joining only need an invite code.
+  renews by itself. Ignis has Webignite's own address built in, so people joining only need an invite code.
 - A backup of the server's database every night, kept for 30 days.
+- The server updating itself every night at 03:00 when there is a new version.
 
 Everything that syncs is locked on your PCs before it leaves, so the NAS never holds anything it can read.
 
@@ -72,8 +73,9 @@ This also makes a shared folder called **docker**.
 7. Click **Next**. If it asks about a web portal through Web Station, leave that **unticked**. Click **Next**
    again, then **Done**.
 
-It downloads the server and starts it. When it's finished, the project shows **system_sync-server-1** running,
-with a green dot. Its **Log** tab shows **Application started**.
+It downloads the server and its updater and starts them. When it's finished, the project shows two containers
+running, each with a green dot: **system_sync-server-1** (its **Log** tab shows **Application started**) and
+**system_sync-updater-1** (its **Log** says when it will next look for an update).
 
 ## 6. Get an address and a certificate for the NAS
 
@@ -156,21 +158,27 @@ half of the server's licence key. It's safe to share. It goes into the app (`Lic
 work; for Webignite's own NAS it's in already. (The app doesn't check licences for now, as it is only the two of
 you using it, so there is nothing to do here.)
 
-## 12. Sign up in Webignite
+## 12. Sign up in Ignis
 
-On your PC, in Webignite, open **Settings**, **Account and sync**:
+On your PC, in Ignis, open **Settings**, **Account and sync**:
 
 1. **Sync server:** Webignite's own is filled in. For another server, click **Change** and type its address.
 2. **New account** with your email, a long password and the workspace name (Webignite).
 3. Write down or print the **recovery key** it shows, and keep it away from the PC. It's the only way back in
    if you forget your password.
 4. **Turn on two-factor** with your authenticator app, and keep the recovery codes with the recovery key.
-5. **Make an invite code** and send it to your partner somewhere only they can see it.
+5. **Make an invite** and send the code to your partner somewhere only they can see it.
 
 On your partner's PC: **Join with an invite**, then the code, their own email and password. The sync server is
 filled in already. They keep their own recovery key and turn on two-factor too.
 
-Projects ticked **Shared** then sync every 15 minutes while you're both signed in (chat every minute).
+Quotes, invoices, clients, contacts, money, the business's settings and projects ticked **Shared** then sync every
+15 minutes while you're both signed in (chat every minute), and at once from **Sync now** on the top bar.
+
+**A phone.** Once Ignis is on an Android phone: on the PC, **Settings**, **Account and sync**, **Put Ignis on a
+phone**; on the phone, **Settings**, **Sign in from the PC**, scan the code and type the 8 letters. Each mailbox
+goes to the phone separately, from **Manage mailboxes** in Mail (**Put on a phone**), and never over
+the internet.
 
 ## 13. Back up somewhere other than the NAS
 
@@ -220,7 +228,8 @@ A new workspace starts on a 30-day trial. To make yours free with no end date (f
 4. Type this, with your own email, and press Enter:
    `dotnet Webignite.Server.dll set-plan eddie@webignite.co.za complimentary`
 5. It answers that the workspace is now on complimentary. Close the terminal.
-6. In Webignite, click **Sync now** in Settings, Account and sync. Licence shows "Licensed, free of charge".
+6. Nothing shows in Ignis yet: licences aren't checked for now (step 11). The plan is kept on the server for
+   when they are.
 
 ## Power cuts and the NAS being off
 
@@ -242,7 +251,7 @@ cuts and protects the NAS's disks.
 - **Anything else:** in Container Manager, **Container**, **system_sync-server-1**, **Log**. Copy the last lines
   and send them to me.
 
-## Later, when Webignite is sold to clients
+## Later, when Ignis is sold to clients
 
 Clients' sync should then run on a proper hosted server, not on a NAS at home. The app only needs a new sync
 server address for that. [server-setup.md](server-setup.md) has the steps for a hosted server.

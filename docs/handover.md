@@ -27,7 +27,7 @@ dotnet test --solution Webignite.slnx --no-build
 tests/Webignite.Tests/bin/Debug/net10.0/Webignite.Tests -class Webignite.Tests.SomeTests   # one class, fast
 timeout 1500 dotnet run --project tools/Snapshot --no-build -- /tmp/claude-0/snapN > /tmp/claude-0/snapN.log 2>&1
 dotnet run --project tools/PhoneSnapshot -- /tmp/claude-0/phone   # prints "All phone checks passed."
-dotnet run --project tools/Measure --no-build
+dotnet run --project tools/Measure -c Release   # as CI runs it; the limits are for Release
 ```
 
 - Without `DOTNET_ROOT` the test executables fail to start ("app-launch-failed").
@@ -68,7 +68,7 @@ Built in parts, all merged (#444 to #460):
 1. ~~Update the sync server on the NAS~~: done 14 Dec 2026. The NAS now updates the server itself: the `system_sync` project has a second container, `system_sync-updater-1` (Watchtower, the `nickfedor/watchtower` fork), which looks at 03:00 every night for a newer `ghcr.io/edwebignite/webignite-server`, restarts the server with it and removes the old copy, watching only `system_sync-server-1` (`deploy/synology/compose.yaml`, `docs/synology-setup.md`). So a server change reaches the NAS by the next morning with nothing for Eddie to do; tell him when one ships. Its Log tab in Container Manager shows each check. The sync address is `https://sync.greatgraphicgroup.synology.me` (`/health` says ok). The NAS is at 192.168.50.42 on the home network; never touch the `docker/system_sync/data` folder.
 2. **Android signing key:** make it and put it in GitHub's secrets (`docs/android-release-key.md`), then install the signed APK from the release.
 3. **Account safety:** he doesn't remember his passwords. Check the recovery key, and change the password in Settings, Account and sync.
-4. **Put Ignis on a phone again** on the PC once the NAS is updated, and scan the code, so the phone gets the tasks, the calendar and its personal key.
+4. **Put Ignis on a phone again** on the PC (the NAS is updated now), and scan the code, so the phone gets the tasks, the calendar and its personal key.
 5. **Update Ignis on both PCs**, then refresh the ChatGPT connector (ChatGPT Settings, Apps and Connectors, Webignite, Refresh, new chat) and try the mail date-range search again.
 6. When ready, switch Use Xero off.
 

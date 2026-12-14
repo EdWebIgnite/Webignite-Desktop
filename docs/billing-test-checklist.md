@@ -2,7 +2,12 @@
 
 Run this on your own PC with a test client (for example "Test Client", with your own email address) before you move your billing off Xero. Each step says what to do and what you should see. Tick it off when it passes; if it doesn't, note what you saw and send it to Claude.
 
-Before you start: Settings, Quotes and invoices, Where quotes and invoices are made: tick "Make them in Webignite". Check your branding, bank details and next numbers are right.
+Before you start, either untick **Use Xero** in Settings, Xero (Ignis then does all the billing, and asks first), or keep Xero and tick **Make quotes and invoices in Ignis instead of Xero** in Settings, Quotes and invoices. Check your branding, bank details and next numbers are right.
+
+## 0. Taking over from Xero (only when you untick Use Xero)
+
+- [ ] **Untick Use Xero.** It asks first and says how many quotes and invoices still open in Xero will be run in Ignis. Say yes: the note under it says how many were taken over, and Xero's buttons are gone everywhere.
+- [ ] **Open one that was taken over.** It keeps its Xero number and amount owed, and a payment recorded here counts against it.
 
 ## 1. Quote
 
@@ -48,14 +53,16 @@ Before you start: Settings, Quotes and invoices, Where quotes and invoices are m
 
 - [ ] **Ask for a quote by part of the client's name** ("make a quote for Test for a logo at R2 500"). It is for Test Client, with the price on the line (not R0), under To approve.
 - [ ] **Ask it to change one line's price.** Open the quote first and leave it open; press Back after the change. The change is still there.
-- [ ] **Ask what Test Client still owes.** It should give the amount owed on invoices made in Webignite.
+- [ ] **Ask what Test Client still owes.** It should give the amount owed on invoices made in Ignis.
 - [ ] **Ask it to bill last month's invoice again.** A copy with today's date waits under To approve.
 - [ ] **Check Settings, Claude and ChatGPT.** Each thing it did is listed.
 
 ## 8. Two PCs (if you use both)
 
 - [ ] **Record a payment on one PC**, wait for sync, open the invoice on the other. The payment is there and the amount owed matches.
+- [ ] **Numbers from the server.** Make a quote final on one PC and another on the other PC straight after. They get the next two numbers, never the same one.
+- [ ] **No signal.** With the internet off, make an invoice final and email it. It says it waits for signal; turn the internet back on and within a minute it gets its number and goes, with a note.
 
 ## 9. Clean up
 
-- [ ] Void the test invoices and decline the test quote so they don't count in your figures.
+- [ ] **Delete the test quotes and invoices** (right-click on the list, Delete). Anything never in Xero goes, with its payments, on both PCs; Undo brings it back if you delete the wrong one. Delete only works like this while billing is being tested.

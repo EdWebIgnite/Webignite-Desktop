@@ -4,7 +4,7 @@
 > a server you fully control (xneelo Cloud or a Self-Managed Server). A xneelo **Managed** Server can't run it,
 > as it doesn't allow installing Docker.
 
-This walks you through putting the Webignite sync server on a small xneelo Cloud server in Johannesburg, from
+This walks you through putting the Ignis sync server on a small xneelo Cloud server in Johannesburg, from
 nothing to both PCs syncing. Plan on an hour or two the first time. You'll type commands into PowerShell on your
 PC and into the server once you're logged in to it; copy them as they are.
 
@@ -131,8 +131,9 @@ cp .env.example .env
 openssl rand -base64 32
 ```
 
-Copy the line `openssl` printed: it's the server's secret. Save a copy in your password manager now. Then open
-the settings file:
+Copy the line `openssl` printed: it's the server's secret. Save a copy in your password manager now. (If you leave
+it out, the server makes its own and keeps it in its data folder, as on the NAS; giving it here means it's in your
+password manager too.) Then open the settings file:
 
 ```
 nano .env
@@ -164,21 +165,21 @@ curl https://sync.webignite.co.za/health
 Both should say `{"status":"ok"}`. If the second one fails, give Caddy a minute to get its certificate, and see
 Troubleshooting below.
 
-## 9. Sign up in Webignite
+## 9. Sign up in Ignis
 
-On your PC, in Webignite, open **Settings, Account and sync**:
+On your PC, in Ignis, open **Settings, Account and sync**:
 
-1. Sync server: `https://sync.webignite.co.za`.
-2. **Create an account** with your email, a long password and the workspace name (Webignite).
+1. Sync server: click **Change** beside the address shown and type `https://sync.webignite.co.za`.
+2. **New account**, with your email, a long password and the workspace name (Webignite), then **Create the account**.
 3. Write down or print the **recovery key** it shows, and keep it away from the PC. It's the only way back in
    if you forget your password.
 4. **Turn on two-factor** with your authenticator app, and keep the recovery codes with the recovery key.
-5. **Make an invite code** and send it to your partner somewhere only they can see it.
+5. **Make an invite** and send the code to your partner somewhere only they can see it.
 
 On your partner's PC: the same server address, then **Join with an invite**, their own email and password, and
 the code. They keep their own recovery key and turn on two-factor too.
 
-Projects ticked **Shared** then sync every 15 minutes while you're both signed in (chat every minute).
+Quotes, invoices, clients, contacts, money, the business's settings and projects ticked **Shared** then sync every 15 minutes while you're both signed in (chat every minute), and at once from Sync now on the top bar.
 
 ## 10. Nightly backups
 
@@ -213,7 +214,7 @@ ssh ubuntu@sync.webignite.co.za "rm -rf ~/backup-copies"
 
 Each workspace gets a 30-day free trial when it's made. The server signs every licence with its own licence key,
 and the app checks it with the public half built into the app, so it works offline and can't be made up. After
-a licence runs out there are 14 days' grace, then Webignite will lock until it's renewed (the lock is switched
+a licence runs out there are 14 days' grace, then Ignis will lock until it's renewed (the lock is switched
 off until payments are set up). Payments through PayFast come later.
 
 To set it up, once, on the server:
@@ -224,8 +225,9 @@ docker compose run --rm server make-licence-key
 ```
 
 Put the **private key** it prints after `WEBIGNITE_LICENCE_KEY=` in `.env` (and in your password manager), then
-`docker compose up -d`. Send me the **public key**: it goes into the app (`LicenceKey.Public`), and from that
-build on Settings, Account and sync shows each workspace's licence.
+`docker compose up -d`. (Left out, the server makes its own and keeps it in its data folder; `/licence-public-key`
+then shows the public half.) Send me the **public key**: it goes into the app (`LicenceKey.Public`). Licences
+aren't checked yet (`LicenceKey.Checked` is false), so for now Settings shows nothing about them and nothing locks.
 
 To set a workspace's plan by hand, by the owner's email:
 
@@ -272,9 +274,9 @@ their next sync, as they still have it.
 - **See what's happening:** `cd /opt/webignite/deploy && docker compose logs --tail 100`.
 - **HTTPS doesn't work:** the name must point at this server (step 3) and ports 80 and 443 must be open both in
   xneelo's firewall and in `ufw`. `docker compose logs caddy` says what Let's Encrypt answered.
-- **The server stops straight away:** `docker compose logs server`. "Set WEBIGNITE_SERVER_SECRET" means `.env`
-  is missing the secret.
-- **Webignite says it couldn't reach the sync server:** check `https://sync.webignite.co.za/health` in a browser.
+- **The server stops straight away:** `docker compose logs server`. "WEBIGNITE_SERVER_SECRET must be at least
+  32 bytes" means the secret in `.env` is too short: make a new one with `openssl rand -base64 32`.
+- **Ignis says it couldn't reach the sync server:** check `https://sync.webignite.co.za/health` in a browser.
 - **Locked out of SSH:** use the console in the xneelo control panel to log in and fix it.
 
 ## What's on the server
