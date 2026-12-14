@@ -401,8 +401,10 @@ public partial class DocumentEditorViewModel
             var pdf = await services.Drafts.AttachAsync(ready.PdfName, ready.Pdf);
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(Kind), ready.Values);
             var stamped = stored;
-            var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(stored.Document.Customer.Name, Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Invoices) ?? ready.ContactEmail, filled.Subject, filled.Body)
+            var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Invoices);
+            var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? ready.ContactEmail, filled.Subject, filled.Body)
             {
+                Cc = cc,
                 Attachments = [pdf],
                 NoAddress = $"Xero has no email address for {ready.Values.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,

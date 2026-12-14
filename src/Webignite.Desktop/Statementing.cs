@@ -65,8 +65,10 @@ public static class Statementing
                 TradingName = services.SenderName(companyId),
             };
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.Statement, values);
-            var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(customer, MailFor.Statements) ?? ready.Email, filled.Subject, filled.Body)
+            var (to, cc) = services.Contacts.SendTo(customer, MailFor.Statements);
+            var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? ready.Email, filled.Subject, filled.Body)
             {
+                Cc = cc,
                 NoAddress = $"No email address is saved for {ready.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
                 AfterSent = _ =>

@@ -13,6 +13,13 @@ public sealed class WaitingForSignalTests
     };
 
     [Fact]
+    public void The_copies_wait_with_it_but_only_when_there_is_someone_in_To()
+    {
+        Assert.Equal("pm@karoo.co.za", WaitingForSignal.Start(Draft(), "LAPTOP", true, "accounts@karoo.co.za", Now, " pm@karoo.co.za ")!.Waiting!.Cc);
+        Assert.Null(WaitingForSignal.Start(Draft(), "LAPTOP", true, null, Now, "pm@karoo.co.za")!.Waiting!.Cc);
+    }
+
+    [Fact]
     public void Only_a_draft_can_wait_and_stop_puts_it_back()
     {
         var waiting = WaitingForSignal.Start(Draft(), "LAPTOP", email: true, to: " accounts@karoo.co.za ", Now)!;

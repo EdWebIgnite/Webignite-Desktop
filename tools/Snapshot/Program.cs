@@ -4751,7 +4751,10 @@ Save("site-check");
     Open(Page.Clients);
     vm.Clients.OpenCommand.Execute(vm.Clients.Rows.First(r => r.Client.Name == "Bramley Builders"));
     var withPeople = vm.Clients.Detail!;
-    withPeople.People.First(p => p.Person.Id == marlene.Id).MakeBillingCommand.Execute(null);
+    withPeople.People.First(p => p.Person.Id == marlene.Id).ToggleInvoicesCommand.Execute(null);
+    Check("Invoices can go to several people at a client", withPeople.MailKinds.First(k => k.Kind == Webignite.Core.Clients.MailFor.Invoices).Getting.Any(g => g.Person.Id == marlene.Id));
+    foreach (var other in withPeople.People.Where(p => p.Person.Id != marlene.Id && p.GetsInvoices).ToList())
+        other.ToggleInvoicesCommand.Execute(null);
     Check("Sending invoices to someone puts their address first on the client", services.Clients.Get(bramleyId)!.Email!.StartsWith("accounts@bramleybuilders.co.uk", StringComparison.Ordinal)
         && withPeople.Email.StartsWith("accounts@bramleybuilders.co.uk", StringComparison.Ordinal));
     Dispatcher.UIThread.RunJobs();

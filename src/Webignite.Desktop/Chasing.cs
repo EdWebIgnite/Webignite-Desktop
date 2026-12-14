@@ -29,8 +29,10 @@ public static class Chasing
 
             var pdf = await services.Drafts.AttachAsync(ready.PdfName, ready.Pdf);
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.ChaserFor(stored.Document.Kind), ready.Values);
-            var opened = services.Drafts.Open(new MailDraft(mailbox, services.Contacts.AddressFor(stored.Document.Customer.Name, stored.Document.Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Statements) ?? ready.ContactEmail, filled.Subject, filled.Body)
+            var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, stored.Document.Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Statements);
+            var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? ready.ContactEmail, filled.Subject, filled.Body)
             {
+                Cc = cc,
                 Attachments = [pdf],
                 NoAddress = $"Xero has no email address for {ready.Values.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
@@ -87,10 +89,10 @@ public static class Chasing
             };
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.ChaserFor(kind), values);
             var id = stored.Id;
-            var opened = services.Drafts.Open(new MailDraft(mailbox,
-                services.Contacts.AddressFor(stored.Document.Customer.Name, kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Statements) ?? ClientMail.First(client?.Email) ?? stored.Document.Customer.Email,
-                filled.Subject, filled.Body)
+            var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Statements);
+            var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? ClientMail.First(client?.Email) ?? stored.Document.Customer.Email, filled.Subject, filled.Body)
             {
+                Cc = cc,
                 Attachments = [pdf],
                 NoAddress = $"No email address is saved for {values.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,

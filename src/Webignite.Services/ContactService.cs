@@ -110,6 +110,27 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
     /// <summary>The same, for the customer named on a quote or invoice.</summary>
     public string? AddressFor(string? customer, MailFor kind) => AddressFor(ClientDirectory.Find(store.ListClients(), customer), kind);
 
+    /// <summary>
+    /// Who this kind of mail goes to for a client: the To address, and everyone else picked for it in Cc. Both null
+    /// when nobody with an address was picked.
+    /// </summary>
+    public (string? To, string? Cc) SendTo(Client? client, MailFor kind)
+    {
+        if (client is null)
+            return (null, null);
+        var (to, cc) = ClientMailTo.Recipients(client, kind, store.GetContact);
+        return (to?.Email, cc.Count == 0 ? null : string.Join(", ", cc.Select(p => p.Email)));
+    }
+
+    /// <summary>The same, for the customer named on a quote or invoice.</summary>
+    public (string? To, string? Cc) SendTo(string? customer, MailFor kind) => SendTo(ClientDirectory.Find(store.ListClients(), customer), kind);
+
+    /// <summary>This person gets this kind of mail for the client too.</summary>
+    public Client? AddTo(string clientId, string contactId, MailFor kind) => Point(clientId, c => ClientMailTo.Add(c, kind, contactId), contactId);
+
+    /// <summary>This person no longer gets this kind of mail for the client.</summary>
+    public Client? TakeOff(string clientId, string contactId, MailFor kind) => Point(clientId, c => ClientMailTo.Remove(c, kind, contactId), contactId);
+
     /// <summary>Puts a person with a client, or with none.</summary>
     public Person? Link(string contactId, string? clientId)
     {

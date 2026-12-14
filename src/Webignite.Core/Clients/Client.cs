@@ -38,6 +38,18 @@ public sealed record Client
     /// <summary>Who gets mail about the work (proofs, the checklist), when that isn't the contact person.</summary>
     public string? ProjectContactId { get; init; }
 
+    /// <summary>Everyone else who gets quotes, after <see cref="QuoteContactId"/> (<see cref="ClientMailTo"/>).</summary>
+    public IReadOnlyList<string> QuoteAlso { get; init; } = [];
+
+    /// <summary>Everyone else who gets invoices, after <see cref="BillingContactId"/>.</summary>
+    public IReadOnlyList<string> InvoiceAlso { get; init; } = [];
+
+    /// <summary>Everyone else who gets statements and reminders, after <see cref="StatementContactId"/>.</summary>
+    public IReadOnlyList<string> StatementAlso { get; init; } = [];
+
+    /// <summary>Everyone else who gets mail about the work, after <see cref="ProjectContactId"/>.</summary>
+    public IReadOnlyList<string> ProjectAlso { get; init; } = [];
+
     /// <summary>The matching contact in Xero, once known.</summary>
     public string? XeroContactId { get; init; }
 
