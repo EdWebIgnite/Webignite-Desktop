@@ -250,7 +250,7 @@ shell.ShowMyDayCommand.Execute(null);
 Settle();
 var myDayPage = (MyDayViewModel)shell.Current!;
 Check("My day shows today's calendar, then my tasks from the PC by when they're due, overdue first",
-    myDayPage.Today.Count == 3 && myDayPage.Groups.Count >= 3 && myDayPage.Groups[0].Title == "Overdue" && myDayPage.Headline.Contains("overdue", StringComparison.Ordinal));
+    myDayPage.Today.Count == 4 && myDayPage.Groups.Count >= 3 && myDayPage.Groups[0].Title == "Overdue" && myDayPage.Headline.Contains("overdue", StringComparison.Ordinal));
 Save("myday");
 myDayPage.OpenCommand.Execute(myDayPage.Groups[0].Rows[0]);
 Settle();
@@ -260,9 +260,27 @@ Save("task");
 shell.ShowCalendarCommand.Execute(null);
 Settle();
 var calendarPage = (CalendarViewModel)shell.Current!;
-Check("Calendar shows my days from today, with times and where", calendarPage.Days.Count >= 3 && calendarPage.Days[0].Title == "Today" && !calendarPage.IsLocked);
+calendarPage.ShowMonthCommand.Execute(null);
+Check("Calendar opens on the month, today picked, busy days marked and today's entries underneath",
+    calendarPage.IsMonth && !calendarPage.IsLocked && calendarPage.MonthCells.Count % 7 == 0 && calendarPage.MonthCells.Single(c => c.IsPicked).IsToday
+    && calendarPage.MonthCells.Count(c => c.HasEntries) >= 3 && calendarPage.PickedTitle == "Today" && calendarPage.PickedEntries.Count == 4);
 Save("calendar");
-calendarPage.OpenCommand.Execute(calendarPage.Days[0].Entries.First(e => e.Title == "Kendal Coffee, shop phase 2"));
+Check("The month goes back to last month, which came over too", calendarPage.CanGoBack);
+calendarPage.ShowWeekCommand.Execute(null);
+Settle();
+Check("The week shows seven days across with the picked day's entries underneath", calendarPage.IsWeek && calendarPage.WeekCells.Count == 7 && calendarPage.PickedEntries.Count == 4);
+Save("calendar-week");
+calendarPage.ShowDayCommand.Execute(null);
+Settle();
+Check("The day shows its hours, all-day entries above, and the entries that share time side by side",
+    calendarPage.IsDay && calendarPage.HourLines.Count >= 10 && calendarPage.Blocks.Count == 4 && calendarPage.Blocks.Count(b => b.Lanes == 2) == 2);
+Save("calendar-day");
+calendarPage.GoBackCommand.Execute(null);
+Check("Back a day shows yesterday", calendarPage.Heading != "Today");
+calendarPage.GoTodayCommand.Execute(null);
+calendarPage.ShowMonthCommand.Execute(null);
+Settle();
+calendarPage.OpenCommand.Execute(calendarPage.PickedEntries.First(e => e.Title == "Kendal Coffee, shop phase 2"));
 Settle();
 var eventPage = (EventViewModel)shell.Current!;
 Check("An entry shows when, where with a map, who's coming, and Join for an online meeting",
@@ -352,6 +370,8 @@ void SeedBusiness()
                 Attendees = ["Thandi Mokoena", "Sipho Dlamini"], Notes = "Go through the wholesale pages and the delivery prices. Bring the sitemap.",
             },
             Entry("dentist", "Dentist", 0, 16, 45) with { Location = "Claremont Dental, Main Road" },
+            Entry("quote", "Call Bramley Builders about the quote", 0, 12, 30),
+            Entry("handover", "Website handover, Karoo Homes", -12, 10),
             Entry("leave", "Hannah on leave", 1, null),
             Entry("greenway", "Greenway SEO review", 1, 10) with { JoinLink = "https://zoom.us/j/123456789", Attendees = ["Leah Green"] },
             Entry("fairfield", "Photos at Fairfield Physio", 3, 9, 120) with { Location = "Fairfield Physio, Rondebosch" },

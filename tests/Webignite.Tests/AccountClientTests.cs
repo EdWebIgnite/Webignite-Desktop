@@ -129,6 +129,25 @@ public sealed class AccountClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Two_clients_in_one_app_renewing_at_once_dont_sign_the_phone_out()
+    {
+        using (var client = Client())
+            Assert.True((await client.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, TestContext.Current.CancellationToken)).Worked);
+
+        // On the phone after an update: the look for new mail in the background has its own client while Ignis opens
+        // with another, both fresh, both needing the kept sign-in renewed at once.
+        using var background = Client();
+        using var app = Client();
+        var replies = await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
+            (i % 2 == 0 ? background : app).RefreshAccountAsync(TestContext.Current.CancellationToken)));
+        Assert.All(replies, reply => Assert.True(reply.Worked, reply.Problem));
+
+        using var next = Client();
+        Assert.True((await next.RefreshAccountAsync(TestContext.Current.CancellationToken)).Worked);
+        Assert.True(next.IsSignedIn);
+    }
+
+    [Fact]
     public async Task A_partner_joins_with_an_invite_code()
     {
         using var eddie = Client();

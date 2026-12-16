@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-16-phone-calendar",
+        [
+            "On the phone, Calendar shows a month, a week or a day with its hours: pick one at the top, and swipe or use the arrows to go back or on. It now goes back a month too.",
+        ],
+        [Phone]),
         new("2026-12-16-certificates", [], [Mail, Phone]),
         new("2026-12-16-mail", [], [Mail]),
         new("2026-12-14-back",

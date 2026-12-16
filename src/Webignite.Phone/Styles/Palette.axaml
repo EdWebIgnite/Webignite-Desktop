@@ -24,6 +24,9 @@
       <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
       <!-- The dot beside unread mail and its count: blue, as the PC marks where something lands. -->
       <SolidColorBrush x:Key="Unread" Color="#2E7CF6" />
+      <!-- The calendar: days with something on, today, and the entries in a day's hours. -->
+      <SolidColorBrush x:Key="Mark" Color="#2E7CF6" />
+      <SolidColorBrush x:Key="MarkSoft" Color="#E6EFFE" />
       <!-- Under a mail being swiped: right to archive, left to Trash. -->
       <SolidColorBrush x:Key="SwipeArchive" Color="#2E7CF6" />
       <SolidColorBrush x:Key="SwipeTrash" Color="#5F6B66" />
@@ -47,6 +50,8 @@
       <SolidColorBrush x:Key="Primary" Color="#E8E9EC" />
       <SolidColorBrush x:Key="OnPrimary" Color="#1C1D21" />
       <SolidColorBrush x:Key="Unread" Color="#5B9BFF" />
+      <SolidColorBrush x:Key="Mark" Color="#5B9BFF" />
+      <SolidColorBrush x:Key="MarkSoft" Color="#26364F" />
       <SolidColorBrush x:Key="SwipeArchive" Color="#2E7CF6" />
       <SolidColorBrush x:Key="SwipeTrash" Color="#5F6B66" />
       <SolidColorBrush x:Key="OnSwipe" Color="#FFFFFF" />

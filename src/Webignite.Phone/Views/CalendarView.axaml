@@ -1,8 +1,13 @@
-<!-- My calendar from the PC: a day at a time from today, each entry with its times, what it is and where. -->
+<!--
+  My calendar from the PC: Month, Week or Day picked at the top, with Today; the arrows (or a swipe) go a month, week
+  or day back or on. The month and the week list the picked day's entries underneath; the day shows its hours, with
+  entries that share time side by side.
+-->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
              xmlns:v="using:Webignite.Phone.Views"
+             xmlns:c="using:Webignite.Phone.Controls"
              x:Class="Webignite.Phone.Views.CalendarView"
              x:DataType="vm:CalendarViewModel">
   <DockPanel>
@@ -18,39 +23,226 @@
         <Button Classes="link" HorizontalAlignment="Center" Content="Open Settings" Command="{Binding OpenSettingsCommand}" IsVisible="{Binding IsLocked}" />
         <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" IsVisible="{Binding !IsLocked}" />
       </StackPanel>
-      <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
-        <ScrollViewer>
-          <StackPanel Margin="0,0,0,16">
-            <ItemsControl ItemsSource="{Binding Days}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:CalendarDay">
-                  <StackPanel>
-                    <TextBlock Classes="day" Text="{Binding Title}" Margin="16,14,16,6" />
-                    <ItemsControl ItemsSource="{Binding Entries}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:CalendarRow">
-                          <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:CalendarViewModel)DataContext).OpenCommand}"
-                                  CommandParameter="{Binding}">
-                            <v:CalendarLine />
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button Classes="link" Content="Show more days" Command="{Binding ShowMoreCommand}" IsVisible="{Binding HasMore}" Margin="16,8,16,0" />
-            <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="16,16,16,0" IsVisible="{Binding !IsEmpty}"
-                       Text="To add or change something, use Ignis on the PC." />
+      <DockPanel IsVisible="{Binding !IsEmpty}">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="12,10,12,4">
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="*,Auto">
+              <Border Classes="looks" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <Button Classes="look" Classes.on="{Binding IsMonth}" Content="Month" Command="{Binding ShowMonthCommand}" />
+                  <Button Classes="look" Classes.on="{Binding IsWeek}" Content="Week" Command="{Binding ShowWeekCommand}" />
+                  <Button Classes="look" Classes.on="{Binding IsDay}" Content="Day" Command="{Binding ShowDayCommand}" />
+                </StackPanel>
+              </Border>
+              <Button Grid.Column="1" Classes="link" Content="Today" Command="{Binding GoTodayCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Button Classes="tool" Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Earlier">
+                <Path Classes="icon" Data="{StaticResource Icon.Earlier}" />
+              </Button>
+              <TextBlock Grid.Column="1" Classes="heading" Text="{Binding Heading}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="2" Classes="tool" Command="{Binding GoOnCommand}" IsEnabled="{Binding CanGoOn}" ToolTip.Tip="Later">
+                <Path Classes="icon" Data="{StaticResource Icon.Later}" />
+              </Button>
+            </Grid>
           </StackPanel>
-        </ScrollViewer>
-      </RefreshContainer>
+        </Border>
+        <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
+          <ScrollViewer x:Name="Scroller">
+            <StackPanel x:Name="Swipe" Margin="0,0,0,16" Background="Transparent">
+              <!-- The month: the weekday names, then the days in whole weeks. -->
+              <StackPanel IsVisible="{Binding IsMonth}" Background="{DynamicResource Surface}" Margin="0,0,0,8">
+                <ItemsControl ItemsSource="{Binding WeekdayNames}" Margin="6,8,6,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes="muted small" Text="{Binding}" HorizontalAlignment="Center" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding MonthCells}" Margin="6,4,6,8">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CalendarCell">
+                      <Button Classes="plain day" Command="{Binding $parent[UserControl].((vm:CalendarViewModel)DataContext).PickCommand}"
+                              CommandParameter="{Binding}" IsEnabled="{Binding Covered}">
+                        <StackPanel Spacing="3" HorizontalAlignment="Center" Margin="0,4">
+                          <Border Classes="number" Classes.picked="{Binding IsPicked}" Classes.today="{Binding IsPlainToday}"
+                                  Classes.other="{Binding !InMonth}">
+                            <TextBlock Text="{Binding Number}" />
+                          </Border>
+                          <Ellipse Classes="dot" IsVisible="{Binding HasEntries}" />
+                          <Border Height="5" IsVisible="{Binding !HasEntries}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <!-- The week: seven days across, each with its weekday. -->
+              <ItemsControl ItemsSource="{Binding WeekCells}" IsVisible="{Binding IsWeek}" Background="{DynamicResource Surface}" Padding="6,8"
+                            Margin="0,0,0,8">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CalendarCell">
+                    <Button Classes="plain day" Command="{Binding $parent[UserControl].((vm:CalendarViewModel)DataContext).PickCommand}"
+                            CommandParameter="{Binding}" IsEnabled="{Binding Covered}">
+                      <StackPanel Spacing="3" HorizontalAlignment="Center" Margin="0,2">
+                        <TextBlock Classes="muted small" Text="{Binding Weekday}" HorizontalAlignment="Center" />
+                        <Border Classes="number" Classes.picked="{Binding IsPicked}" Classes.today="{Binding IsPlainToday}">
+                          <TextBlock Text="{Binding Number}" />
+                        </Border>
+                        <Ellipse Classes="dot" IsVisible="{Binding HasEntries}" />
+                        <Border Height="5" IsVisible="{Binding !HasEntries}" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <!-- Under the month or the week: the picked day's entries. -->
+              <StackPanel IsVisible="{Binding ShowsList}">
+                <TextBlock Classes="dayname" Text="{Binding PickedTitle}" Margin="16,8,16,6" />
+                <TextBlock Classes="muted" Text="{Binding PickedEmptyText}" Margin="16,0,16,8" TextWrapping="Wrap" IsVisible="{Binding PickedIsEmpty}" />
+                <ItemsControl ItemsSource="{Binding PickedEntries}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CalendarRow">
+                      <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:CalendarViewModel)DataContext).OpenCommand}"
+                              CommandParameter="{Binding}">
+                        <v:CalendarLine />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <!-- The day: all-day entries, then the hours with each entry where it falls. -->
+              <StackPanel IsVisible="{Binding IsDay}">
+                <ItemsControl ItemsSource="{Binding AllDay}" IsVisible="{Binding HasAllDay}" Margin="0,0,0,4">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CalendarRow">
+                      <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:CalendarViewModel)DataContext).OpenCommand}"
+                              CommandParameter="{Binding}">
+                        <v:CalendarLine />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid Margin="0,16,0,0">
+                  <ItemsControl ItemsSource="{Binding HourLines}" ClipToBounds="False">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HourLine">
+                        <Grid ColumnDefinitions="58,*" Height="56">
+                          <TextBlock Classes="muted small" Text="{Binding Label}" Margin="12,-8,0,0" VerticalAlignment="Top" />
+                          <Border Grid.Column="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ItemsControl ItemsSource="{Binding Blocks}" Margin="60,0,10,0" Height="{Binding DayHeight}" VerticalAlignment="Top">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><c:DayBlocksPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DayBlock">
+                        <Button Classes="plain" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch" MinHeight="0"
+                                Command="{Binding $parent[UserControl].((vm:CalendarViewModel)DataContext).OpenCommand}" CommandParameter="{Binding Row}">
+                          <Border Classes="block">
+                            <StackPanel Spacing="1">
+                              <TextBlock Text="{Binding Row.Title}" FontSize="{DynamicResource Text12}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="muted small" Text="{Binding Row.Times}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsShort}" />
+                            </StackPanel>
+                          </Border>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </StackPanel>
+              <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="16,16,16,0"
+                         Text="To add or change something, use Ignis on the PC." />
+            </StackPanel>
+          </ScrollViewer>
+        </RefreshContainer>
+      </DockPanel>
     </Panel>
   </DockPanel>
   <UserControl.Styles>
-    <Style Selector="TextBlock.day">
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontSize" Value="{DynamicResource Text16}" />
       <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.dayname">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.looks">
+      <Setter Property="Background" Value="{DynamicResource Surface2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="3" />
+    </Style>
+    <Style Selector="Button.look">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Padding" Value="16,6" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="Button.look.on /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+    </Style>
+    <Style Selector="Button.day">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.day:disabled /template/ ContentPresenter">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
+    <Style Selector="Border.number">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.number TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="{DynamicResource Text14}" />
+    </Style>
+    <Style Selector="Border.number.other TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="Border.number.today TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Mark}" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Border.number.picked">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+    </Style>
+    <Style Selector="Border.number.picked TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Ellipse.dot">
+      <Setter Property="Width" Value="5" />
+      <Setter Property="Height" Value="5" />
+      <Setter Property="Fill" Value="{DynamicResource Mark}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.block">
+      <Setter Property="Background" Value="{DynamicResource MarkSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Mark}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="ClipToBounds" Value="True" />
     </Style>
   </UserControl.Styles>
 </UserControl>
