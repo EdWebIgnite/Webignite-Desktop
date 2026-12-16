@@ -49,7 +49,7 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
             {
                 if (secrets.Read(MailService.SecretName(account)) is not { Length: > 0 } password)
                     return;
-                using var client = new ImapClient { Timeout = 60_000 };
+                using var client = MailTls.Checked(new ImapClient { Timeout = 60_000 });
                 await client.ConnectAsync(account.ImapHost, account.ImapPort, SecureSocketOptions.Auto, stop);
                 await client.AuthenticateAsync(account.SignInName, password, stop);
                 if (!client.Capabilities.HasFlag(ImapCapabilities.Idle))

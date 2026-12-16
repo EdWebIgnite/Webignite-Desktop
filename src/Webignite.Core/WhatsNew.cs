@@ -31,6 +31,7 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-16-certificates", [], [Mail, Phone]),
         new("2026-12-16-mail", [], [Mail]),
         new("2026-12-14-back",
         [

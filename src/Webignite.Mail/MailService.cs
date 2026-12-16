@@ -57,13 +57,13 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     {
         try
         {
-            using (var imap = new ImapClient { Timeout = 30_000 })
+            using (var imap = MailTls.Checked(new ImapClient { Timeout = 30_000 }))
             {
                 await imap.ConnectAsync(account.ImapHost, account.ImapPort, SecureSocketOptions.Auto, cancel);
                 await imap.AuthenticateAsync(account.SignInName, password, cancel);
                 await imap.DisconnectAsync(true, cancel);
             }
-            using (var smtp = new SmtpClient { Timeout = 30_000 })
+            using (var smtp = MailTls.Checked(new SmtpClient { Timeout = 30_000 }))
             {
                 await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, SecureSocketOptions.Auto, cancel);
                 await smtp.AuthenticateAsync(account.SignInName, password, cancel);
@@ -525,7 +525,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         var handedOver = false;
         try
         {
-            using var smtp = new SmtpClient { Timeout = 120_000 };
+            using var smtp = MailTls.Checked(new SmtpClient { Timeout = 120_000 });
             await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, SecureSocketOptions.Auto, cancel);
             await smtp.AuthenticateAsync(account.SignInName, password, cancel);
             handedOver = true;
@@ -737,7 +737,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         SocketException or IOException when e.Message.Contains("host", StringComparison.OrdinalIgnoreCase)
             => new MailException("Couldn't reach the mail server. Check the internet connection and the server name.", e),
         SocketException or IOException or ServiceNotConnectedException => new MailException("The connection to the mail server dropped. Try again in a moment.", e),
-        SslHandshakeException => new MailException("The mail server's security certificate couldn't be checked.", e),
+        SslHandshakeException ssl => new MailException(
+            "The mail server's security certificate couldn't be checked." + (MailTls.Reason(ssl) is { } why ? " " + why : ""), e),
         FolderNotFoundException => new MailException("That folder is no longer on the server.", e),
         MessageNotFoundException => new MailException("That message is no longer on the server.", e),
         _ => new MailException("The mail server said: " + e.Message, e),
@@ -752,13 +753,13 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
 
     private sealed class Connection : IAsyncDisposable
     {
-        public ImapClient Client { get; private set; } = new() { Timeout = 60_000 };
+        public ImapClient Client { get; private set; } = MailTls.Checked(new ImapClient { Timeout = 60_000 });
         public SemaphoreSlim Lock { get; } = new(1, 1);
 
         public void Reset()
         {
             Client.Dispose();
-            Client = new ImapClient { Timeout = 60_000 };
+            Client = MailTls.Checked(new ImapClient { Timeout = 60_000 });
         }
 
         /// <summary>
