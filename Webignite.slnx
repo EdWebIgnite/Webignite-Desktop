@@ -19,6 +19,7 @@
   <Folder Name="/tools/">
     <Project Path="tools/Measure/Measure.csproj" />
     <Project Path="tools/PhoneSnapshot/PhoneSnapshot.csproj" />
+    <Project Path="tools/Showcase/Showcase.csproj" />
     <Project Path="tools/Snapshot/Snapshot.csproj" />
   </Folder>
 </Solution>
