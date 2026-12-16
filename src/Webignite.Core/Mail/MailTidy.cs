@@ -14,7 +14,11 @@ namespace Webignite.Core.Mail;
 ///   keeping its shape, and a table made 600 wide for a browser takes the width there is, up to its own;
 /// - Word's own tags (&lt;o:p&gt;) and its notes to Outlook (&lt;!--[if mso]&gt;), which swallowed blank lines or
 ///   showed as stray text;
-/// - links dressed as buttons ("Pay now", "Review and approve"), which lost their padding and height, or vanished.
+/// - links dressed as buttons ("Pay now", "Review and approve"), which lost their padding and height, or vanished,
+///   also when the look comes from the mail's style sheet (class="btn") or from the cell around the link;
+/// - colours given in the short form (background: #ff6a00), which the viewer skips, leaving white words on white;
+/// - room above and below words in a line (a coloured label), which the viewer draws out of place, cutting the
+///   words off at the top.
 /// </summary>
 public static partial class MailTidy
 {
@@ -69,7 +73,10 @@ public static partial class MailTidy
         tidy = ConditionMarks().Replace(tidy, "");
         tidy = WordParagraphMarks().Replace(tidy, "");
         tidy = BlankParagraphs().Replace(tidy, "${open}<br>${close}");
-        tidy = ButtonLinks().Replace(tidy, AsButton);
+        tidy = WithBackgroundColours(tidy);
+        var classes = LinkClasses(tidy);
+        tidy = ButtonLinks().Replace(tidy, link => AsButton(link, classes));
+        tidy = InlineTags().Replace(tidy, FlatInline);
         // Which of the tables we are inside were made to give way, innermost last: their cells give way with them.
         var tables = new Stack<bool>();
         var sized = SizedTags().Replace(tidy, m =>
@@ -157,30 +164,41 @@ public static partial class MailTidy
     [GeneratedRegex(@"<a\b(?<attrs>[^>]*)>(?<inner>(?:(?!</?a\b|<table\b|<div\b|<p\b).)*?)</a\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex ButtonLinks();
 
-    [GeneratedRegex(@"^(#[0-9a-f]{3,8}|rgba?\([^)]*\)|[a-z]+)$", RegexOptions.IgnoreCase)]
-    private static partial Regex PlainColour();
-
     // A link made to look like a button (a background colour, with padding or a height) is how most senders write
     // "Pay now" and "Review and approve". The viewer gives a link no padding or height, so the words sat jammed in
     // a strip, or the button vanished. A one-cell table of the same colour and size is something it draws properly.
-    private static string AsButton(Match link)
+    private static string AsButton(Match link, IReadOnlyDictionary<string, string> classes)
     {
         var attributes = link.Groups["attrs"].Value;
-        if (StyleAttribute().Match(attributes) is not { Success: true } styled)
+        // The look a class in the mail's style sheet gives it comes first, and what the link says itself wins.
+        var fromClasses = ClassAttribute().Match(attributes) is { Success: true } named
+            ? string.Join(";", named.Groups["v"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => classes.GetValueOrDefault(n)).OfType<string>())
+            : "";
+        var own = StyleAttribute().Match(attributes) is { Success: true } styled ? styled.Groups["v"].Value : "";
+        if (fromClasses.Length == 0 && own.Length == 0)
             return link.Value;
-        var parts = styled.Groups["v"].Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(d => d.Split(':', 2)).Where(d => d.Length == 2).Select(d => (Name: d[0].Trim().ToLowerInvariant(), Value: d[1].Trim())).ToList();
+        var parts = (fromClasses + ";" + own).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => d.Split(':', 2)).Where(d => d.Length == 2)
+            .Select(d => (Name: d[0].Trim().ToLowerInvariant(), Value: d[1].Replace("!important", "", StringComparison.OrdinalIgnoreCase).Trim())).ToList();
         string? Value(params string[] names) => parts.LastOrDefault(d => names.Contains(d.Name)).Value;
-        var colour = Value("background-color", "background")?.Replace("!important", "", StringComparison.OrdinalIgnoreCase).Trim();
-        if (colour is null || !PlainColour().IsMatch(colour) || colour.ToLowerInvariant() is "transparent" or "none" or "inherit" or "initial")
-            return link.Value;
+        var colour = ColourIn(Value("background-color") ?? Value("background") ?? "");
         var padding = Value("padding");
         var height = PixelsOf(Value("height")) ?? PixelsOf(Value("line-height"));
-        if (padding is null && height is not >= 24 && !parts.Any(d => d.Name.StartsWith("padding-", StringComparison.Ordinal)))
+        var padded = padding is not null || parts.Any(d => d.Name.StartsWith("padding-", StringComparison.Ordinal));
+        if (colour is null)
+        {
+            // With no colour of its own it is a button only when it has room above and below its words: the colour
+            // is the cell's around it ("bulletproof" buttons), and the room was drawn out of place, cutting them off.
+            if (!(Vertical(padding) >= 4 || PixelsOf(Value("padding-top")) >= 4))
+                return link.Value;
+        }
+        else if (!padded && height is not >= 24)
             return link.Value; // a highlighted word, not a button
 
-        string[] boxOnly = ["background", "background-color", "padding", "display", "height", "line-height", "width", "min-width", "max-width", "border", "border-radius", "box-sizing", "margin"];
-        var cell = new List<string> { "background-color:" + colour };
+        string[] boxOnly = ["background", "background-color", "background-image", "padding", "display", "height", "line-height", "width", "min-width", "max-width", "border", "border-radius", "box-sizing", "margin", "vertical-align"];
+        var cell = new List<string>();
+        if (colour is not null)
+            cell.Add("background-color:" + colour);
         // A set height becomes room above and below the words rather than a fixed box, so words that wrap onto a
         // second line (a long button in a narrow pane) make the button taller instead of being cut off.
         if (height >= 24)
@@ -195,9 +213,124 @@ public static partial class MailTidy
         var text = string.Join(";", parts.Where(d => !boxOnly.Contains(d.Name) && !d.Name.StartsWith("padding-", StringComparison.Ordinal) && !d.Name.StartsWith("margin-", StringComparison.Ordinal))
             .Select(d => d.Name + ":" + d.Value));
         var size = PixelsOf(Value("width")) is >= 24 and var width ? $" width=\"{Math.Round(width).ToString(CultureInfo.InvariantCulture)}\"" : "";
-        var rest = StyleAttribute().Replace(attributes, "").TrimEnd();
+        // Its class is taken off once its look is written out, or the style sheet would put the room back inside the cell.
+        var rest = StyleAttribute().Replace(fromClasses.Length > 0 ? ClassAttribute().Replace(attributes, "") : attributes, "").TrimEnd();
         return $"<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\"{size} style=\"{string.Join(";", cell).Replace("\"", "'", StringComparison.Ordinal)}\">"
             + $"<a{rest}{(text.Length > 0 ? " style=\"" + text.Replace("\"", "'", StringComparison.Ordinal) + "\"" : "")}>{link.Groups["inner"].Value}</a></td></tr></table>";
+    }
+
+    [GeneratedRegex(@"\sclass\s*=\s*(?:""(?<v>[^""]*)""|'(?<v>[^']*)'|(?<v>[^\s>]+))", RegexOptions.IgnoreCase)]
+    private static partial Regex ClassAttribute();
+
+    [GeneratedRegex(@"<style\b[^>]*>(?<css>.*?)</style\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex StyleBlocks();
+
+    [GeneratedRegex(@"/\*.*?\*/|@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex CommentsAndMedia();
+
+    [GeneratedRegex(@"(?<selectors>[^{}]+)\{(?<body>[^{}]*)\}")]
+    private static partial Regex Rules();
+
+    [GeneratedRegex(@"^(?:a)?\.(?<name>[\w-]+)(?::link|:visited)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex ClassSelector();
+
+    [GeneratedRegex(@"(?<![\w-])background\s*:\s*(?<v>[^;}""']+)", RegexOptions.IgnoreCase)]
+    private static partial Regex BackgroundShorthand();
+
+    [GeneratedRegex(@"url\([^)]*\)", RegexOptions.IgnoreCase)]
+    private static partial Regex Urls();
+
+    [GeneratedRegex(@"#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\([^)]*\)|\b(?:white|black|red|green|blue|yellow|orange|purple|pink|brown|gray|grey|silver|gold|navy|teal|maroon|olive|lime|aqua|cyan|fuchsia|magenta|indigo|violet|crimson|coral|tomato|salmon|khaki|beige|ivory|lavender|turquoise|whitesmoke|gainsboro|lightgray|lightgrey|darkgray|darkgrey|dimgray|dimgrey)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ColourWord();
+
+    [GeneratedRegex(@"<(?<tag>span|a|b|i|u|strong|em|font|small|big|mark|label|code)\b(?<rest>[^>]*)>", RegexOptions.IgnoreCase)]
+    private static partial Regex InlineTags();
+
+    /// <summary>
+    /// The colour in a background given the short way: #ff6a00 from "#ff6a00 url(x.png) no-repeat", the first colour of
+    /// a gradient, or null when it names none (a picture alone, transparent).
+    /// </summary>
+    public static string? ColourIn(string background)
+    {
+        var match = ColourWord().Match(Urls().Replace(background.Replace("!important", "", StringComparison.OrdinalIgnoreCase), ""));
+        return match.Success ? match.Value : null;
+    }
+
+    // Next to each colour given the short way, the same colour as background-color, the one the viewer draws.
+    // Only in styles: on a tag, or in the mail's style sheet.
+    private static string WithBackgroundColours(string html)
+    {
+        string Expand(string css) => BackgroundShorthand().Replace(css, m =>
+            ColourIn(m.Groups["v"].Value) is { } colour
+                ? m.Value.TrimEnd() + ";background-color:" + colour + (m.Groups["v"].Value.Contains("!important", StringComparison.OrdinalIgnoreCase) ? " !important" : "")
+                : m.Value);
+        var styled = StyleBlocks().Replace(html, m => m.Value[..(m.Groups["css"].Index - m.Index)] + Expand(m.Groups["css"].Value)
+            + m.Value[(m.Groups["css"].Index - m.Index + m.Groups["css"].Length)..]);
+        return StyleAttribute().Replace(styled, m => m.Value[..(m.Groups["v"].Index - m.Index)] + Expand(m.Groups["v"].Value)
+            + m.Value[(m.Groups["v"].Index - m.Index + m.Groups["v"].Length)..]);
+    }
+
+    // What the mail's style sheet says for each plain class (.btn, a.btn), outside its rules for small screens.
+    private static Dictionary<string, string> LinkClasses(string html)
+    {
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match block in StyleBlocks().Matches(html))
+            foreach (Match rule in Rules().Matches(CommentsAndMedia().Replace(block.Groups["css"].Value, "")))
+                foreach (var selector in rule.Groups["selectors"].Value.Split(','))
+                    if (ClassSelector().Match(selector.Trim()) is { Success: true } named)
+                        found[named.Groups["name"].Value] = found.TryGetValue(named.Groups["name"].Value, out var before)
+                            ? before + ";" + rule.Groups["body"].Value : rule.Groups["body"].Value;
+        return found;
+    }
+
+    // The top of a padding written the short way ("14px 36px" is 14), in pixels.
+    private static double? Vertical(string? padding) =>
+        padding?.Replace("!important", "", StringComparison.OrdinalIgnoreCase).Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } values ? PixelsOf(values[0]) : null;
+
+    // Room above and below words in a line (a coloured label, a link) is drawn out of place by the viewer and cuts
+    // the words off at the top, so a tag in a line keeps only the room at its sides.
+    private static string FlatInline(Match tag)
+    {
+        if (StyleAttribute().Match(tag.Groups["rest"].Value) is not { Success: true } styled)
+            return tag.Value;
+        var changed = false;
+        var kept = new List<string>();
+        foreach (var declaration in styled.Groups["v"].Value.Split(';'))
+        {
+            var pair = declaration.Split(':', 2);
+            var name = pair[0].Trim().ToLowerInvariant();
+            if (pair.Length == 2 && name is "padding-top" or "padding-bottom")
+            {
+                changed |= PixelsOf(pair[1]) is not 0;
+                continue;
+            }
+            if (pair.Length == 2 && name == "padding")
+            {
+                var values = pair[1].Replace("!important", "", StringComparison.OrdinalIgnoreCase).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var (top, right, bottom, left) = values.Length switch
+                {
+                    1 => (values[0], values[0], values[0], values[0]),
+                    2 => (values[0], values[1], values[0], values[1]),
+                    3 => (values[0], values[1], values[2], values[1]),
+                    >= 4 => (values[0], values[1], values[2], values[3]),
+                    _ => ("0", "0", "0", "0"),
+                };
+                if (PixelsOf(top) is not 0 || PixelsOf(bottom) is not 0)
+                {
+                    changed = true;
+                    kept.Add($"padding:0 {right} 0 {left}");
+                    continue;
+                }
+            }
+            if (declaration.Trim().Length > 0)
+                kept.Add(declaration.Trim());
+        }
+        if (!changed)
+            return tag.Value;
+        var rest = tag.Groups["rest"].Value;
+        var value = styled.Groups["v"];
+        var at = value.Index;
+        return "<" + tag.Groups["tag"].Value + rest[..at] + string.Join(";", kept) + rest[(at + value.Length)..] + ">";
     }
 
     /// <summary>A length in the units Word uses, as pixels: 2.5in is 240.</summary>
