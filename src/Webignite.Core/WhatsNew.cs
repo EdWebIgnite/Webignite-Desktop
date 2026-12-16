@@ -31,6 +31,7 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-16-mail", [], [Mail]),
         new("2026-12-14-back",
         [
             "A back arrow before the tabs across the top (in the side menu under Search, or on the dock) takes you back within the page you're on, keeping what you typed. Esc and your mouse's back button do the same.",

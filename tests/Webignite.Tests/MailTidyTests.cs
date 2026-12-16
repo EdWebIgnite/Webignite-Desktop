@@ -62,7 +62,7 @@ public class MailTidyTests
     public void A_table_made_for_a_browser_takes_the_room_there_is_up_to_its_own_width()
     {
         var tidy = MailTidy.Tidy("<table class=\"container\" width=\"600\" style=\"width:600px;max-width:600px;background:#ffffff\"><tr><td width=\"600\">Hi</td><td width=50%>x</td></tr></table>");
-        Assert.StartsWith("<table class=\"container\" style=\"background:#ffffff;width:100%;max-width:600px\">", tidy);
+        Assert.StartsWith("<table class=\"container\" style=\"background:#ffffff;background-color:#ffffff;width:100%;max-width:600px\">", tidy);
         Assert.Contains("<td>Hi</td>", tidy);
         Assert.Contains("<td width=50%>x</td>", tidy);
     }
@@ -131,5 +131,46 @@ public class MailTidyTests
     {
         const string html = "<a href=\"#\" style=\"background-color:yellow\">note</a> and <a href=\"#\" style=\"color:#1a73e8\">site</a>";
         Assert.Equal(html, MailTidy.Tidy(html));
+    }
+
+    [Fact]
+    public void A_colour_given_the_short_way_is_also_given_the_way_the_viewer_draws()
+    {
+        // The viewer skipped "background:", so white words sat on white and vanished.
+        Assert.Equal("<td style=\"background:#1e293b;background-color:#1e293b;color:#fff\">Q</td>",
+            MailTidy.Tidy("<td style=\"background:#1e293b;color:#fff\">Q</td>"));
+        Assert.Contains(".card{background:#fff url(x.png) no-repeat;background-color:#fff}", MailTidy.Tidy("<style>.card{background:#fff url(x.png) no-repeat}</style>"));
+        Assert.Equal("#7c3aed", MailTidy.ColourIn("linear-gradient(90deg,#7c3aed,#2563eb)"));
+        Assert.Null(MailTidy.ColourIn("url(white.png) no-repeat"));
+        Assert.Null(MailTidy.ColourIn("transparent"));
+    }
+
+    [Fact]
+    public void A_button_whose_look_is_in_the_style_sheet_is_drawn_whole()
+    {
+        // Its class put the room back inside the new cell, pushing the words out of the top.
+        var tidy = MailTidy.Tidy("<style>.btn { display:inline-block; background:#ff6a00; color:#ffffff !important; padding:14px 36px; }"
+            + " @media (max-width:600px) { .btn { width:100% !important; } }</style>"
+            + "<a class=\"btn\" href=\"https://example.com/r\" style=\"font-weight:700\">See your full result</a>");
+        Assert.Contains("<td align=\"center\" valign=\"middle\" style=\"background-color:#ff6a00;padding:14px 36px\">", tidy);
+        Assert.Contains("<a href=\"https://example.com/r\" style=\"color:#ffffff;font-weight:700\">See your full result</a>", tidy);
+    }
+
+    [Fact]
+    public void A_button_coloured_by_the_cell_around_it_keeps_its_room_in_a_cell_of_its_own()
+    {
+        var tidy = MailTidy.Tidy("<td bgcolor=\"#2563eb\"><a href=\"#\" style=\"display:inline-block;padding:12px 24px;color:#ffffff;text-decoration:none\">Open</a></td>");
+        Assert.Contains("<td bgcolor=\"#2563eb\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\" style=\"padding:12px 24px\">", tidy);
+        Assert.Contains("<a href=\"#\" style=\"color:#ffffff;text-decoration:none\">Open</a>", tidy);
+    }
+
+    [Fact]
+    public void A_label_in_a_line_keeps_the_room_at_its_sides_only()
+    {
+        Assert.Equal("<span style=\"display:inline-block;background-color:#b91c1c;color:#fff;padding:0 14px 0 14px\">Not named</span>",
+            MailTidy.Tidy("<span style=\"display:inline-block;background-color:#b91c1c;color:#fff;padding:6px 14px\">Not named</span>"));
+        Assert.Equal("<span style=\"color:red;padding-left:4px\">x</span>", MailTidy.Tidy("<span style=\"color:red;padding-top:3px;padding-left:4px\">x</span>"));
+        const string plain = "<span style=\"padding:0 4px\">x</span><a href=\"#\" style=\"padding:0\">y</a>";
+        Assert.Equal(plain, MailTidy.Tidy(plain));
     }
 }

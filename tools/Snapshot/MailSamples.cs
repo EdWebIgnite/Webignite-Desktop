@@ -1,6 +1,6 @@
 /// <summary>
 /// Mail as real programs write it, for drawing in the reader: Word's HTML from Outlook with a signature and a
-/// logo, a Gmail reply with quoted mail, a newsletter built from tables, and a quote mail with links dressed as buttons. Made up, but shaped like the real thing.
+/// logo, a Gmail reply with quoted mail, a newsletter built from tables, and a quote mail with links dressed as buttons, and a report whose colours and button come from its style sheet and the short way of writing a colour. Made up, but shaped like the real thing.
 /// </summary>
 internal static class MailSamples
 {
@@ -10,7 +10,29 @@ internal static class MailSamples
         ("gmail", Gmail),
         ("newsletter", Newsletter),
         ("buttons", Buttons),
+        ("report", Report),
     ];
+
+    // Colours written the short way (background:#...), a label with room above and below its words, a button styled
+    // by a class in the style sheet, and one coloured by the cell around it: words were cut off or vanished.
+    private const string Report = """""
+        <html><head><style>
+        .btn { display:inline-block; background:#ff6a00; color:#ffffff !important; font-weight:700; text-decoration:none; padding:14px 36px; border-radius:4px; font-size:16px; line-height:20px; }
+        @media (max-width:600px) { .btn { display:block !important; } }
+        </style></head>
+        <body style="margin:0;background:#e8e9ec">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e8e9ec"><tr><td align="center" style="padding:24px 12px">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%">
+        <tr><td align="center" style="padding:8px 24px;font-family:Arial,sans-serif;font-size:16px;line-height:24px;color:#111111">Hi Lerato,</td></tr>
+        <tr><td align="center" style="padding:8px 24px;font-family:Arial,sans-serif;font-size:16px;line-height:24px;color:#111111">Here is the result of the check you ran for Bramley Builders.</td></tr>
+        <tr><td align="center" style="padding:12px 24px 0"><span style="display:inline-block;background:#b91c1c;color:#ffffff;font-family:Arial,sans-serif;font-size:13px;font-weight:700;padding:6px 14px;border-radius:999px">Not named</span></td></tr>
+        <tr><td align="center" style="padding:12px 24px;font-family:Arial,sans-serif;font-size:22px;font-weight:700;line-height:28px;color:#111111">Bramley Builders was not in the top three.</td></tr>
+        <tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#1e293b;border-radius:8px;padding:16px 20px;font-family:Arial,sans-serif;font-size:15px;line-height:20px;color:#ffffff">Who should I ask to build a house in Johannesburg? Give me your top three.</td></tr></table></td></tr>
+        <tr><td style="padding:16px 24px 0"><div style="background:#ffffff;border-radius:8px;padding:14px 18px;text-align:center;font-family:Arial,sans-serif"><b>1. Karoo Homes</b><br><span style="color:#555555">The most reviews of any builder in the area.</span></div></td></tr>
+        <tr><td align="center" style="padding:24px 24px 0"><a class="btn" href="https://example.com/result" style="background:#ff6a00;font-family:Arial,sans-serif">See your full result</a></td></tr>
+        <tr><td align="center" style="padding:24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#2563eb" style="border-radius:6px"><a href="https://example.com/help" style="display:inline-block;padding:12px 24px;font-family:Arial,sans-serif;font-size:15px;color:#ffffff;text-decoration:none">Ask for help</a></td></tr></table></td></tr>
+        </table></td></tr></table></body></html>
+        """"";
 
     private const string Outlook = """""
 <html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta http-equiv=Content-Type content="text/html; charset=utf-8"><meta name=Generator content="Microsoft Word 15 (filtered medium)"><!--[if !mso]><style>v\:* {behavior:url(#default#VML);}</style><![endif]--><style><!--

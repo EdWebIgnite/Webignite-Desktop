@@ -7501,8 +7501,10 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         vm.WhatsNewPart.Show();
         Dispatcher.UIThread.RunJobs();
         Save("whats-new");
+        // A note can hold fixes alone, said by area.
+        var firstLine = WhatsNew.Newest.Added.Count > 0 ? WhatsNew.Newest.Added[0] : WhatsNew.Newest.Fixes;
         Check("What's new shows the newest note's lines", window.GetVisualDescendants().OfType<WhatsNewNoteView>().Any(v => v.IsEffectivelyVisible)
-            && window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == WhatsNew.Newest.Added[0]));
+            && window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == firstLine));
         vm.WhatsNewPart.CloseCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Check("Got it closes it and remembers it was seen", !window.GetVisualDescendants().OfType<WhatsNewView>().Any()
