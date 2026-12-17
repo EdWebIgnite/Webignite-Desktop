@@ -21,6 +21,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     /// <summary>The client's people on the open project, on its Overview.</summary>
     public ProjectPeoplePart PeoplePart { get; }
+    public ProjectGlancePart GlancePart { get; }
     public ProjectTimelinePart TimelinePart { get; }
     public ProjectFieldsPart FieldsPart { get; }
 
@@ -47,6 +48,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             CardLayouts.Changed += CardsChanged;
         OverviewPart = new(services, this);
         PeoplePart = new(services, this);
+        GlancePart = new(services, this);
         TimelinePart = new(services, this);
         FieldsPart = new(services, this);
         MessagesPart = new(services, this);
@@ -135,12 +137,13 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     public const string ShowingMine = "#mine";
     public const string ShowingTemplates = "#templates";
+    public const string ShowingAll = "#all";
 
     /// <summary>
-    /// What is on the right now: My tasks, the templates, a project's id, or null for nothing. The sidebar's
-    /// Projects group marks the matching entry.
+    /// What is on the right now: My tasks, the templates, a project's id, All projects, or null for nothing. The
+    /// sidebar's Projects group marks the matching entry.
     /// </summary>
-    public string? Showing => IsMyTasks ? ShowingMine : IsTemplates ? ShowingTemplates : open?.Id;
+    public string? Showing => IsMyTasks ? ShowingMine : IsTemplates ? ShowingTemplates : open?.Id ?? (GlancePart.IsOn ? ShowingAll : null);
 
     public bool HoldsWork => open is not null || Detail is not null || typed.Count > 0;
 
@@ -184,6 +187,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         }
         if (IsMessages)
             MessagesPart.ListMessages();
+        GlancePart.Load();
     }
 
     internal void ShowList()
@@ -1455,7 +1459,12 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         if (projectId is null || projectId == open?.Id || IsMyTasks || Detail is not null)
             Refresh();
         else
+        {
             ShowList();
+            // All projects lists every running project, so any change shows in it.
+            if (GlancePart.Shows)
+                GlancePart.Load();
+        }
     }
 
     /// <summary>A note under the project's header, such as a file that's gone.</summary>

@@ -5010,8 +5010,42 @@ Save("site-check");
         Check("The list of projects tucks away while a project is open; Planner's menu lists them", !projectsPage.Panels["list"].IsShown);
         vm.SelectedNav = vm[Page.Projects];
         Dispatcher.UIThread.RunJobs();
-        Check("Projects on Planner's menu goes back to all projects, with the list showing", projectsPage.Showing is null && projectsPage.Panels["list"].IsShown);
+        Check("Projects on Planner's menu goes back to all projects, with the list showing", projectsPage.Showing == ProjectsViewModel.ShowingAll && projectsPage.Panels["list"].IsShown);
+        {
+            // All projects at a glance: every running project in one table, worst status first.
+            var glance = projectsPage.GlancePart;
+            var glanceRows = glance.Groups.SelectMany(g => g.Items).ToList();
+            Check("All projects lists every running project in a table, with its client, status and who's on it",
+                glance.Shows && !glance.ShowsPick && glanceRows.Count == Webignite.Core.Projects.ProjectRules.Listed(services.Projects.Projects(), false).Count
+                && glanceRows.Any(r => r.Name == site.Name && r.Client == "Bramley Builders" && r.Faces.Count > 0));
+            Check("All projects is first under Projects on Planner's menu, and marked", vm.Sidebar.PlannerItems.OfType<ProjectLink>().First().Kind == ProjectLinkKind.All
+                && vm.SelectedNav is ProjectLink { Kind: ProjectLinkKind.All });
+        }
         Save("projects-all");
+        SaveLooks("projects-all");
+        {
+            var lookWas = services.Settings.Appearance;
+            services.Settings.Appearance = lookWas with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
+            Dispatcher.UIThread.RunJobs();
+            Save("projects-all-dark");
+            services.Settings.Appearance = lookWas;
+            Dispatcher.UIThread.RunJobs();
+            var glance = projectsPage.GlancePart;
+            glance.Group = glance.GroupChoices.First(g => g.Value == Webignite.Core.Projects.GlanceGroup.Status);
+            Dispatcher.UIThread.RunJobs();
+            Check("All projects groups by status, worst first", glance.Groups.Count > 0 && glance.Groups.All(g => g.HasTitle));
+            Save("projects-all-grouped");
+            glance.Group = glance.GroupChoices[0];
+            services.Settings.Features = services.Settings.Features.With(Feature.ProjectGlance, false);
+            Dispatcher.UIThread.RunJobs();
+            var offPage = (ProjectsViewModel)vm[Page.Projects].Main.Page;
+            Check("Switched off, Projects says pick a project and Planner's menu has no All projects", offPage.IsClosed && offPage.GlancePart.ShowsPick && !offPage.GlancePart.Shows
+                && vm.Sidebar.PlannerItems.OfType<ProjectLink>().All(l => l.Kind != ProjectLinkKind.All));
+            Save("projects-all-off");
+            services.Settings.Features = services.Settings.Features.With(Feature.ProjectGlance, true);
+            Dispatcher.UIThread.RunJobs();
+        }
+        projectsPage = (ProjectsViewModel)vm[Page.Projects].Main.Page;
         projectsPage.OpenProject(site.Id);
         Dispatcher.UIThread.RunJobs();
         Check("Projects lists shared and personal projects, the client's older projects moved in among the shared",
@@ -5805,8 +5839,8 @@ SaveLooks("projects");
             return vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Entries.First(which);
         }
         var links = vm.Sidebar.PlannerItems.OfType<ProjectLink>().ToList();
-        Check("Planner's menu lists each running project and Templates under Projects, and no My tasks of its own",
-            links.Select(l => l.Title).SequenceEqual(["Bramley Builders new website", "Webignite SEO month", "Kendal Coffee website", "Templates"])
+        Check("Planner's menu lists All projects, each running project and Templates under Projects, and no My tasks of its own",
+            links.Select(l => l.Title).SequenceEqual(["All projects", "Bramley Builders new website", "Webignite SEO month", "Kendal Coffee website", "Templates"])
             || (links.All(l => l.Kind != ProjectLinkKind.MyTasks) && links.Last().Kind == ProjectLinkKind.Templates
                 && links.Any(l => l.Title == "Kendal Coffee website") && links.Any(l => l.Title == "Bramley Builders new website")));
         Check("The project open on the page is the one marked in Planner's menu", vm.SelectedNav is ProjectLink { Title: "Kendal Coffee website" }
