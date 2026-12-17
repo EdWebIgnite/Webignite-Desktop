@@ -218,10 +218,16 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
 
     /// <summary>What Claude and ChatGPT prepared, each to Confirm or Decline.</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasProposals))]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasProposals), nameof(ProposalsCard))]
     public partial IReadOnlyList<ProposalWaitingRow> Proposals { get; private set; } = [];
 
     public bool HasProposals => Proposals.Count > 0;
+
+    /// <summary>
+    /// The page itself while something waits, else nothing, so the card is only built when it has something to show
+    /// (most days it has not, and a card's parts cost memory at start even when hidden).
+    /// </summary>
+    public OverviewViewModel? ProposalsCard => HasProposals ? this : null;
 
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ProposalsWritingElsewhere))]

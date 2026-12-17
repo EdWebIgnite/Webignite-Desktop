@@ -268,6 +268,33 @@ public sealed class AssistantDraftTests
     });
 
     [Fact]
+    public Task Overview_builds_Waiting_for_you_to_confirm_only_while_something_waits() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var demo = Demo(app);
+        var overview = new OverviewViewModel(demo);
+        Assert.True(overview.HasProposals);
+        var window = new Window { Width = 1200, Height = 900, Content = new OverviewView { DataContext = overview } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        FoldCard? Card() => window.GetVisualDescendants().OfType<FoldCard>().FirstOrDefault(c => c.Key == "overview.proposals");
+        Assert.NotNull(Card());
+        Assert.Contains(Card()!.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, "Confirm"));
+
+        // Nothing waiting: the card isn't there at all, and comes back when something does.
+        var waiting = demo.Proposals.Waiting;
+        app.Store.SetSetting("assistant-proposals", new List<Webignite.Core.Assistants.AssistantProposal>());
+        demo.Proposals.ChangedElsewhere();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(Card());
+        app.Store.SetSetting("assistant-proposals", waiting.ToList());
+        demo.Proposals.ChangedElsewhere();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Card());
+        window.Close();
+    });
+
+    [Fact]
     public Task It_lists_them_newest_first_opens_one_with_a_click_and_lets_them_go_with_Undo_in_step_with_Overview() => Ui.Run(async () =>
     {
         using var app = new TestApp();
