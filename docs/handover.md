@@ -1,4 +1,4 @@
-# Ignis: where we are (handover, 13 Dec 2026)
+# Ignis: where we are (handover, 17 Dec 2026)
 
 For the next working session. Read this with `CLAUDE.md` (the house rules), `docs/architecture.md` (the map of the app, kept up to date in every PR), `docs/adding-things.md` (recipes) and `docs/roadmap.md`.
 
@@ -11,6 +11,10 @@ For the next working session. Read this with `CLAUDE.md` (the house rules), `doc
   - Ask questions before answering when something is unclear. When guiding a setup (NAS, Windows, phone), go one step at a time and wait for him.
   - Plain South African English, short and to the point, no em dashes, nothing that reads like AI writing. Start an explanation with a short "what it is, how it works".
   - Send before and after screenshots of UI changes when it helps.
+  - Work in this session only: no subagents or side sessions.
+  - Links and anything important go in the last message of a turn; text between tool calls doesn't reach him.
+  - Billing work on the platform leaves Xero alone: "this should not touch xero".
+  - Deleting any quote or invoice stays on, with no switch, until Eddie says testing is over; then it is taken out again in its own PR.
 - Security, not negotiable:
   - Invoice and quote mail goes only from the app's own mailbox, never through Xero's email.
   - No bank details, keys or other secrets in the repo (it is public). The Android signing key is made and held by Eddie; never ask for it or commit it.
@@ -27,27 +31,32 @@ dotnet test --solution Webignite.slnx --no-build
 tests/Webignite.Tests/bin/Debug/net10.0/Webignite.Tests -class Webignite.Tests.SomeTests   # one class, fast
 timeout 1500 dotnet run --project tools/Snapshot --no-build -- /tmp/claude-0/snapN > /tmp/claude-0/snapN.log 2>&1
 dotnet run --project tools/PhoneSnapshot -- /tmp/claude-0/phone   # prints "All phone checks passed."
+dotnet run --project tools/Showcase -- /tmp/claude-0/showcase     # pictures for the website, made-up sample data; run by hand, not in CI
 dotnet run --project tools/Measure -c Release   # as CI runs it; the limits are for Release
 ```
 
 - Without `DOTNET_ROOT` the test executables fail to start ("app-launch-failed").
 - Snapshot (PC, about 20 minutes): grep the log for `^FAIL`, `check(s) failed` and `Unhandled`. Don't rebuild while it runs.
 - Measure limits are in `tools/Measure/limits.json`. CI fails on them, so run it before pushing anything that touches styles or animations.
-- CI checks on a PR: windows, screens, dates (the tests as if today were each awkward day of the next week), apk (the Android build) and image (the sync server, only when server files change).
+- CI checks on a PR: windows, screens, dates (the tests as if today were each awkward day of the next week), apk (the Android build) and image (the sync server). Image sometimes fails on Docker Hub's rate limit (429) through no fault of the PR: re-run the failed job (`gh api -X POST repos/EdWebIgnite/Webignite-Desktop/actions/runs/{run_id}/rerun-failed-jobs`).
+- Releases are automatic: every merge to main makes a PC release (`v0.2.<run>`, `release.yml`) and a phone release (`phone-<run>`, `android.yml`). So merging is releasing. The phone APK link is `https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/phone-<run>/za.co.webignite.ignis-Signed.apk`; give Eddie the full link, not the release page.
 
 ## What Ignis is now
 
 ### On the PC (Windows, Avalonia)
 
-- **Mail:** several mailboxes, cards like Thunderbird, sorting groups that learn per sender and kind of mail, money mail sorted to its own folders, rules on arrival, send later, snooze, drafts, attachments, Put back.
-- **Business:** clients (the client page is the hub), contacts, quotes, invoices, credit notes, deposits, conditional discounts, client credit, recurring invoices and retainers, domains and hosting renewals, expenses with receipts, supplier bills, bank and card statement import with matching, books (profit and loss, balance sheet, trial balance, export for the accountant), VAT from a registration date.
+- **Mail:** several mailboxes, cards like Thunderbird, sorting groups that learn per sender and kind of mail, money mail sorted to its own folders, rules on arrival, send later, snooze, drafts, attachments, Put back. Folders inside folders are kept and fold away under their own arrow (#474, #477). Sent mail is headed with who it went to (#480). Newsletter colours and buttons draw whole (#484). Certificates whose withdrawal status can't be reached are trusted, as browsers do; a bad one is still refused and the note says why (#485, `MailTls`).
+- **Business:** clients (the client page is the hub), contacts, quotes, invoices, credit notes, deposits, conditional discounts, client credit, recurring invoices and retainers, domains and hosting renewals, expenses with receipts, supplier bills, bank and card statement import with matching, books (profit and loss, balance sheet, trial balance, export for the accountant), VAT from a registration date. A client's quotes, invoices, statements and project mail can each go to several people: the contact person in To, the rest in Cc (#482, `ClientMailTo`). Any quote or invoice can be deleted in Ignis, ones in Xero too; Xero keeps its copy and Ignis doesn't bring it back (Settings, Xero, Deleted in Ignis only has Bring back; #483).
 - **Xero is a switch:** Settings, Xero, Use Xero. Off, Ignis numbers, emails and takes payments on its own and takes over what was open in Xero. Eddie hasn't switched it off yet.
 - **Planner:** projects, tasks with due times and reminders, My day, Tasks drawer on the right edge, give a to-do to your partner, both-tick to-dos, templates, ClickUp (PA tools only).
 - **Sync between the two PCs:** through Eddie's own sync server on the Synology NAS. Records are locked with the workspace key, so the server can't read them. Quote, invoice and credit note numbers come from the server so the two PCs never clash.
 - **Chat** between Eddie and Jaco, with emoji and own stickers.
 - **Tools:** website tools (site check and uptime, crawler, DNS records, screen ruler, browser with bookmarks), Files, My pages with widgets.
 - **Claude and ChatGPT** reach Ignis through the connector (`Webignite.Connector`, MCP): Claude Desktop starts it on the PC; ChatGPT reaches it through OpenAI's tunnel. They read mail, clients, quotes and invoices, tasks and the calendar, and draft. Since #462 the mail search takes a date range, pages past 50 results, and fetches older mail from the server when the range goes back past the PC's copy.
+  - After the mailbox incident of 14 Dec (folders an assistant made inside other folders seemed to vanish with their mail; the cause was Ignis not listing folders inside folders): assistants can move a whole folder (`move_mail_folder`), Ignis checks on the server that every move landed, they never use Trash or Junk, and their changes are grouped into runs with Put back all, folders included (#474 to #478). Settings, Claude and ChatGPT shows the runs.
 - **Looks:** side menu, tabs with ribbon, dock, or tabs and dock; colour palettes and styles; Settings is in the ... menu on the top bar (#461).
+- **Back arrow** before the tabs (a Back row in the side menu, first item on the dock): back within the page on screen, keeping what was typed; Esc and the mouse's back button too. No forward (#479, `IGoesBack`).
+- **What's new:** after an update a card shows the newest note once; Settings, Help and what's new keeps it (#481). Every change a person would notice gets a line in `WhatsNew` (Core).
 
 ### On Android (`src/Webignite.Phone`, wrapped by `src/Webignite.Phone.Android`)
 
@@ -61,15 +70,21 @@ Built in parts, all merged (#444 to #460):
    - 5a sign-in, 5b clients, contacts, quotes and invoices (read only: call, mail, open),
    - 5c My day: your own open tasks, sent by your PC for your phone only (your partner's PC never shows them),
    - 5d Calendar tab and today's meetings on My day, with Join and map links. The calendar is locked a second time with a personal key that only your PC and your phone hold, carried in the sign-in QR code, so your partner's PC can't read it at all.
+6. Since then:
+   - Mailboxes come over by themselves once the phone is signed in from the PC, passwords included, locked with the personal key (#471, `MyMailboxes`).
+   - The mail certificate fix above (#485): Android often couldn't check whether a certificate was withdrawn and refused the mailbox.
+   - Calendar shows a month, a week or a day with its hours, picked at the top; swipe or the arrows go back or on. It goes from a month back to two months ahead (the PC sends that range, so the PC needs the update too). (#486)
+   - Updating the phone no longer signs it out. The cause was the app and the background mail check renewing the sync sign-in at the same moment; the server took the second renewal as a stolen token. Renewals now take turns across the app (#486, `AccountClient`).
 - The phone only reads from the sync server; it sends nothing. No Xero on the phone.
+- The newest phone release is phone-112 (17 Dec 2026). Eddie's phone is signed in from his PC.
 
 ## Eddie's to-do list (things only he can do)
 
 1. ~~Update the sync server on the NAS~~: done 14 Dec 2026. The NAS now updates the server itself: the `system_sync` project has a second container, `system_sync-updater-1` (Watchtower, the `nickfedor/watchtower` fork), which looks at 03:00 every night for a newer `ghcr.io/edwebignite/webignite-server`, restarts the server with it and removes the old copy, watching only `system_sync-server-1` (`deploy/synology/compose.yaml`, `docs/synology-setup.md`). So a server change reaches the NAS by the next morning with nothing for Eddie to do; tell him when one ships. Its Log tab in Container Manager shows each check. The sync address is `https://sync.greatgraphicgroup.synology.me` (`/health` says ok). The NAS is at 192.168.50.42 on the home network; never touch the `docker/system_sync/data` folder.
-2. **Android signing key:** make it and put it in GitHub's secrets (`docs/android-release-key.md`), then install the signed APK from the release.
+2. ~~Android signing key~~: done 14 Dec 2026; releases are signed and installed. He can now delete `Documents\ignis-key.txt` on his PC: a text copy of the key made only to paste into GitHub. The key file itself (`ignis-release.keystore`) and its password must stay kept safe; losing them means the phone app can't be updated over the top.
 3. **Account safety:** he doesn't remember his passwords. Check the recovery key, and change the password in Settings, Account and sync.
-4. **Put Ignis on a phone again** on the PC (the NAS is updated now), and scan the code, so the phone gets the tasks, the calendar and its personal key.
-5. **Update Ignis on both PCs**, then refresh the ChatGPT connector (ChatGPT Settings, Apps and Connectors, Webignite, Refresh, new chat) and try the mail date-range search again.
+4. ~~Put Ignis on a phone again~~: done 16 Dec 2026, signed in from the PC's QR code.
+5. **Update Ignis on both PCs** (the phone's month-back calendar needs the PC from 17 Dec), then refresh the ChatGPT connector (ChatGPT Settings, Apps and Connectors, Webignite, Refresh, new chat) and try the mail date-range search again.
 6. When ready, switch Use Xero off.
 
 ## Agreed, not started
@@ -89,6 +104,9 @@ Two passes over the app, each agreed with Eddie before anything is taken out (a 
 
 ## Questions waiting for Eddie
 
+- **A Mac version.** He asked how hard it would be. Avalonia runs on a Mac, so most of the app comes along; the Windows-only parts (WebView2 tools, Credential Manager, taskbar, the installer and updater) need Mac versions or have to be left out. Asked, not answered: is there a Mac to test on (Apple Silicon or Intel), is it for the team or for clients, does he have an Apple Developer account (needed to sign it so a Mac opens it without warnings), and the same look as on Windows or the Mac's own menu bar?
+- **Hours log for clients and retainers.** Suggested: a kind of work on each time entry, hours covered by a retainer or extra (only extra goes to Invoice this time), an optional allowance of hours per month on a retainer, Log time from a client's page and a mail, and a monthly client report as a PDF in a mail draft. Asked, not answered: hours only or rands too, per calendar month or any range, do retainers come with set hours, is every client's report the same, does anyone else log hours (so it has to sync), and logging from the phone too?
+- If a mail still draws cut off after #484, ask for the mail saved as an .eml to see why.
 - He pasted `node install.mjs C:\path\to\project` and asked to "have a look at this", without saying what it installs. Ask for the link or the file and read it before he runs anything.
 - Ticking tasks off from the phone (the phone would send changes for the first time). Mentioned, not asked for.
 - Personal spends on the company card and the card account: both need a "money moved, not spent or earned" kind on the money page (see Bugs left).
@@ -122,7 +140,7 @@ Eddie wants Ignis to be the business's own accounting, simple for him and comple
 ## PR routine
 
 1. Work on the session branch, merged up to date with `origin/main`. Build, test (all three suites), snapshot (PC or phone, whichever changed), and measure when styles or animations change.
-2. Update `docs/architecture.md` (and `CLAUDE.md` when a rule changes) in the same PR.
+2. Update `docs/architecture.md` (and `CLAUDE.md` when a rule changes) in the same PR, and add a line to `WhatsNew` for anything a person would notice.
 3. Push, open the PR, subscribe to its activity, and set a 50-minute safety check-in.
 4. When every check is green and the PR is clean: squash-merge with the head sha, unsubscribe, delete the check-in, merge `origin/main` back into the branch and push.
 5. Commits end with the Co-Authored-By and Claude-Session lines. PR bodies end with the Claude Code line and the session link. No model names anywhere else.
