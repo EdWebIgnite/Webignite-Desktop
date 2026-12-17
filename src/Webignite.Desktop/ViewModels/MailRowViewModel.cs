@@ -44,17 +44,17 @@ public partial class MailRowViewModel(MailSummary summary, MailAccount account, 
     public bool HasDots => Dots.Count > 0;
     public string DotsTip => string.Join(", ", Dots.Select(c => c.Name));
 
-    public string When
+    public string When => ShowWhen(Summary.Date);
+
+    /// <summary>When, as a mail list says it: the time today, the day this week, else the date.</summary>
+    internal static string ShowWhen(DateTimeOffset when)
     {
-        get
-        {
-            var local = Summary.Date.ToLocalTime();
-            var today = DateTime.Today;
-            return local.Date == today ? local.ToString("HH:mm")
-                : local.Date > today.AddDays(-7) ? local.ToString("ddd HH:mm")
-                : local.Year == today.Year ? local.ToString("d MMM")
-                : local.ToString("d MMM yyyy");
-        }
+        var local = when.ToLocalTime();
+        var today = DateTime.Today;
+        return local.Date == today ? local.ToString("HH:mm")
+            : local.Date > today.AddDays(-7) ? local.ToString("ddd HH:mm")
+            : local.Year == today.Year ? local.ToString("d MMM")
+            : local.ToString("d MMM yyyy");
     }
 
     internal void Update(MailSummary updated) => Update(new Dictionary<(string, string, uint), MailSummary> { [MailViewModel.Key(updated)] = updated });

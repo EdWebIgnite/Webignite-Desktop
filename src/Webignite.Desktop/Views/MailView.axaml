@@ -677,8 +677,44 @@
           </Border>
           <Grid>
             <TextBlock Classes="muted" Margin="16" Text="{Binding EmptyText}" IsVisible="{Binding NoMessages}" TextWrapping="Wrap" />
+            <!-- From Claude and ChatGPT: what they prepared to be sent, in the list's place. One click opens one. -->
+            <ScrollViewer IsVisible="{Binding ShowsAssistants}" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Margin="8,6" Spacing="6">
+                <TextBlock Classes="muted" Margin="8" Text="{x:Static vm:MailAssistantsPart.EmptyText}" TextWrapping="Wrap"
+                           IsVisible="{Binding AssistantsPart.IsEmpty}" />
+                <Border Classes="card" Padding="12,8" IsVisible="{Binding AssistantsPart.HasMessage}">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="quiet" Content="Show that mail" Margin="10,0,0,0" VerticalAlignment="Center"
+                            Command="{Binding AssistantsPart.ShowWritingCommand}" IsVisible="{Binding AssistantsPart.WritingElsewhere}" />
+                    <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding AssistantsPart.Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  </DockPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding AssistantsPart.Items}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AssistantMailRow">
+                      <Border Classes="mailcard" Margin="0,0,0,6">
+                        <DockPanel>
+                          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                            <Button Classes="primary" Padding="10,3" Content="Open" Command="{Binding OpenCommand}" ToolTip.Tip="Opens it in the editor to read, change and send" />
+                            <Button Classes="quiet" Padding="10,3" Content="{Binding DismissText}" Command="{Binding DismissCommand}" ToolTip.Tip="{Binding DismissTip}" />
+                          </StackPanel>
+                          <Button Classes="sharerow" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Cursor="Hand">
+                            <StackPanel Spacing="2">
+                              <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Preview}" TextWrapping="Wrap" MaxLines="2"
+                                         TextTrimming="CharacterEllipsis" IsVisible="{Binding HasPreview}" />
+                            </StackPanel>
+                          </Button>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
             <!-- A ListBox builds only the rows on screen and reuses them while scrolling. -->
-            <ListBox x:Name="MessageList" Classes="messages" Classes.previews="{Binding ShowPreview}" ItemsSource="{Binding Messages}" Selection="{Binding Selection}" SelectionMode="Multiple"
+            <ListBox x:Name="MessageList" IsVisible="{Binding ShowsMailList}" Classes="messages" Classes.previews="{Binding ShowPreview}" ItemsSource="{Binding Messages}" Selection="{Binding Selection}" SelectionMode="Multiple"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsTextSearchEnabled="False" KeyDown="MessageKeyDown">
               <ListBox.ContextMenu>
                 <ContextMenu Opening="MessageMenuOpening" />

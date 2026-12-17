@@ -13,8 +13,19 @@ public sealed class AssistantProposals(AppServices services)
 {
     public IReadOnlyList<AssistantProposal> Waiting => services.Store.GetSetting<List<AssistantProposal>>("assistant-proposals") ?? [];
 
-    private void Forget(string id) =>
+    /// <summary>
+    /// Something was confirmed, declined, put back with Undo, or prepared by Claude or ChatGPT: Overview and Mail's
+    /// From Claude and ChatGPT, which show the same ones, read them again.
+    /// </summary>
+    public event Action? Changed;
+
+    internal void ChangedElsewhere() => Changed?.Invoke();
+
+    private void Forget(string id)
+    {
         services.Store.SetSetting("assistant-proposals", Waiting.Where(p => p.Id != id).ToList());
+        Changed?.Invoke();
+    }
 
     /// <summary>Lets it go, with Undo; <paramref name="undone"/> shows it again on the page it was declined from.</summary>
     public void Decline(AssistantProposal proposal, Action? undone = null)
@@ -23,6 +34,7 @@ public sealed class AssistantProposals(AppServices services)
         services.OfferUndo($"Declined: {proposal.Title}", () =>
         {
             services.Store.SetSetting("assistant-proposals", Proposals.With(Waiting, proposal));
+            Changed?.Invoke();
             undone?.Invoke();
         });
     }

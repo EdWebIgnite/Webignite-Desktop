@@ -64,13 +64,20 @@ public partial class MailboxNodeViewModel : ViewModelBase
         ShowFolders();
     }
 
-    /// <summary>All inboxes (when there is more than one mailbox) and Important.</summary>
-    public static MailboxNodeViewModel Smart(MailViewModel owner, int? allInboxesUnread)
+    /// <summary>
+    /// From Claude and ChatGPT on top while anything waits there (or while it is open), then All inboxes (when there is
+    /// more than one mailbox) and Important.
+    /// </summary>
+    public static MailboxNodeViewModel Smart(MailViewModel owner, int? allInboxesUnread, int fromAssistants = 0, bool assistantsOpen = false)
     {
         var node = new MailboxNodeViewModel("", "", null, owner);
-        node.Folders = allInboxesUnread is { } unread
-            ? [FolderNodeViewModel.SmartView(FolderKind.AllInboxes, owner, unread), FolderNodeViewModel.SmartView(FolderKind.Important, owner, 0)]
-            : [FolderNodeViewModel.SmartView(FolderKind.Important, owner, 0)];
+        var folders = new List<FolderNodeViewModel>();
+        if (fromAssistants > 0 || assistantsOpen)
+            folders.Add(FolderNodeViewModel.SmartView(FolderKind.FromAssistants, owner, fromAssistants));
+        if (allInboxesUnread is { } unread)
+            folders.Add(FolderNodeViewModel.SmartView(FolderKind.AllInboxes, owner, unread));
+        folders.Add(FolderNodeViewModel.SmartView(FolderKind.Important, owner, 0));
+        node.Folders = folders;
         return node;
     }
 
@@ -185,6 +192,9 @@ public enum FolderKind
     Folder,
     AllInboxes,
     Important,
+
+    /// <summary>What Claude and ChatGPT prepared to be sent: mail proposals and the drafts they saved.</summary>
+    FromAssistants,
 }
 
 public partial class FolderNodeViewModel : ViewModelBase
@@ -210,7 +220,12 @@ public partial class FolderNodeViewModel : ViewModelBase
         Folder = null!;
         Kind = kind;
         Path = "";
-        Name = kind == FolderKind.AllInboxes ? "All inboxes" : "Important";
+        Name = kind switch
+        {
+            FolderKind.AllInboxes => "All inboxes",
+            FolderKind.FromAssistants => Webignite.Core.Assistants.AssistantMailbox.Name,
+            _ => "Important",
+        };
         Role = kind == FolderKind.AllInboxes ? FolderRole.Inbox : FolderRole.Other;
         Unread = unread;
     }
@@ -277,6 +292,7 @@ public partial class FolderNodeViewModel : ViewModelBase
     {
         FolderKind.AllInboxes => "*",
         FolderKind.Important => "!important",
+        FolderKind.FromAssistants => "!assistants",
         _ => Mailbox.Id + "|" + Path,
     };
 
@@ -285,6 +301,7 @@ public partial class FolderNodeViewModel : ViewModelBase
     {
         FolderKind.AllInboxes => "Inbox",
         FolderKind.Important => "Flag",
+        FolderKind.FromAssistants => "Chat",
         _ => Role switch
         {
             FolderRole.Inbox => "Inbox",

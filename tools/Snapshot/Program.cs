@@ -7421,6 +7421,84 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
     services.Settings.ComposePlace = null;
 }
 
+// Mail's From Claude and ChatGPT: on top of the folders with a count while anything waits, listing the mail they
+// prepared and the drafts they saved, newest first, each to open or let go. In every menu layout and look.
+{
+    var draftsPath = store.ListMailFolders(invoiceBox.Id).First(f => f.Role == Webignite.Core.Mail.FolderRole.Drafts).Path;
+    var drafted = Webignite.Mail.MailComposer.Build(new Webignite.Core.Mail.OutgoingMail
+    {
+        AccountId = invoiceBox.Id, To = [new("Thandi Mokoena", "thandi@kendalcoffee.co.za")], Subject = "Brochure proofs",
+        Body = "Hi Thandi,\n\nThe brochure proofs are attached. Shout if anything needs changing before Friday.",
+    }, invoiceBox);
+    drafted.Headers.Add(Webignite.Mail.MailComposer.DraftedByHeader, "Claude");
+    const uint proofsUid = 9002;
+    store.SaveMailBody(invoiceBox.Id, draftsPath, proofsUid, Webignite.Mail.MailComposer.ToBytes(drafted));
+    store.SaveMailSummaries([new Webignite.Core.Mail.MailSummary
+    {
+        AccountId = invoiceBox.Id, Folder = draftsPath, Uid = proofsUid, MessageId = drafted.MessageId, Date = DateTimeOffset.Now.AddMinutes(-12),
+        From = new(invoiceBox.DisplayName, invoiceBox.Address), To = [new("Thandi Mokoena", "thandi@kendalcoffee.co.za")], Subject = "Brochure proofs", Seen = true,
+        Preview = "Hi Thandi, The brochure proofs are attached. Shout if anything needs changing before Friday.",
+    }]);
+    var proposalsWere = services.Proposals.Waiting;
+    store.SetSetting("assistant-proposals", new List<Webignite.Core.Assistants.AssistantProposal>
+    {
+        new()
+        {
+            Id = "snap-chase", Kind = Webignite.Core.Assistants.ProposalKind.Chase, From = "ChatGPT", Created = DateTimeOffset.Now.AddMinutes(-3),
+            Title = "Chase Bramley Builders for the site photos", To = "pieter@bramleybuilders.co.za", Subject = "Photos for the new site",
+            Body = "Hi Pieter,\n\nJust checking in on the photos from the Sandton job. Could you send them by Friday so the gallery page can go live?\n\nThanks,\nEddie",
+        },
+        new()
+        {
+            Id = "snap-task", Kind = Webignite.Core.Assistants.ProposalKind.Task, From = "Claude", Created = DateTimeOffset.Now.AddMinutes(-1),
+            Title = "Renew the SSL for kendalcoffee.co.za", TaskLine = "Renew the SSL for kendalcoffee.co.za Friday",
+        },
+    });
+    Open(Page.Mail);
+    var mailPage = vm.Mail;
+    if (mailPage.Composer is not null)
+        mailPage.Composer.DiscardCommand.Execute(null);
+    mailPage.Reload();
+    var fromAssistants = mailPage.Mailboxes[0].Folders.FirstOrDefault(f => f.Kind == FolderKind.FromAssistants);
+    Check("From Claude and ChatGPT is on top of the folders with a count of the mail waiting (a task stays on Overview)",
+        fromAssistants is { UnreadText: "2" } && mailPage.Mailboxes[0].Folders[0] == fromAssistants);
+    mailPage.Open(fromAssistants!);
+    Dispatcher.UIThread.RunJobs();
+    Check("It lists the chase and the draft, newest first, each with Open and Decline or Delete draft",
+        mailPage.AssistantsPart.Items.Select(i => i.DismissText).SequenceEqual(["Decline", "Delete draft"]) && mailPage.ShowsAssistants);
+    var layoutWas = services.Settings.Appearance;
+    foreach (var (places, name) in new[] { (MenuPlaces.Both, "tabs-dock"), (MenuPlaces.Top, "tabs"), (MenuPlaces.Dock, "dock"), (MenuPlaces.Side, "side") })
+    {
+        services.Settings.Appearance = layoutWas with { Places = places };
+        Dispatcher.UIThread.RunJobs();
+        Save($"mail-from-assistants-{name}");
+    }
+    services.Settings.Appearance = layoutWas;
+    Dispatcher.UIThread.RunJobs();
+    SaveLooks("mail-from-assistants");
+    services.Settings.Appearance = layoutWas with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
+    Dispatcher.UIThread.RunJobs();
+    Save("mail-from-assistants-dark");
+    services.Settings.Appearance = layoutWas with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite, Style = LookStyle.Airy };
+    Dispatcher.UIThread.RunJobs();
+    Save("mail-from-assistants-dark-airy");
+    services.Settings.Appearance = layoutWas;
+    Dispatcher.UIThread.RunJobs();
+
+    // Declined in Mail, it goes from Overview too.
+    mailPage.AssistantsPart.Items[0].DismissCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("Declining in Mail takes it off Overview's list too", services.Proposals.Waiting.All(p => p.Id != "snap-chase")
+        && mailPage.AssistantsPart.Items.Count == 1);
+    store.SetSetting("assistant-proposals", proposalsWere.ToList());
+    store.DeleteMailMessages(invoiceBox.Id, draftsPath, [proofsUid]);
+    mailPage.Reload();
+    Check("With nothing waiting, the row goes once you leave it", mailPage.Mailboxes[0].Folders.All(f => f.Kind != FolderKind.FromAssistants || f.IsCurrent));
+    mailPage.Open(mailPage.Mailboxes[0].Folders.First(f => f.Kind != FolderKind.FromAssistants));
+    mailPage.Reload();
+    Check("With nothing waiting and another folder open, From Claude and ChatGPT isn't there", mailPage.Mailboxes[0].Folders.All(f => f.Kind != FolderKind.FromAssistants));
+}
+
 // Quotes and invoices made in Webignite instead of Xero: numbered here, locked, paid off here.
 {
     services.Settings.Documents = services.Settings.Documents with { MakeInWebignite = true };

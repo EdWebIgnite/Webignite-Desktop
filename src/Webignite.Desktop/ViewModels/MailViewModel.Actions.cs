@@ -131,15 +131,17 @@ public partial class MailViewModel
     }
 
     [RelayCommand]
-    private async Task Delete()
+    private Task Delete() => DeleteMail(Targets());
+
+    /// <summary>Puts this mail in Trash, with Undo (from the note or Ctrl+Z).</summary>
+    internal async Task DeleteMail(IReadOnlyList<MailSummary> mail)
     {
-        var mail = Targets();
         if (mail.Count == 0)
             return;
         var gone = new List<MailSummary>();
         var moved = new List<MailMoved>();
         foreach (var (account, group) in ByMailbox(mail))
-            if (await Run(async () => moved.AddRange(await services.Mail.DeleteAsync(account, group)), quiet: true))
+            if (await Run(async () => moved.AddRange(await DeleteMailAsync(account, group)), quiet: true))
                 gone.AddRange(group);
         if (gone.Count == 0)
             return;
@@ -212,6 +214,12 @@ public partial class MailViewModel
     /// <summary>Moves mail on the server, or for the demo's mailbox (which has none) the copy on this PC. Returns where each went, for Undo.</summary>
     internal async Task<IReadOnlyList<MailMoved>> MoveMailAsync(MailAccount account, IReadOnlyList<MailSummary> mail, string target) =>
         services.IsDemo ? DemoMailbox.Move(services.Store, account, mail, target) : await services.Mail.MoveAsync(account, mail, target);
+
+    // The demo's mailbox has no server: its Trash is the copy kept on this PC.
+    private async Task<IReadOnlyList<MailMoved>> DeleteMailAsync(MailAccount account, IReadOnlyList<MailSummary> mail) =>
+        services.IsDemo && services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Trash) is { } trash
+            ? DemoMailbox.Move(services.Store, account, mail, trash.Path)
+            : await services.Mail.DeleteAsync(account, mail);
 
     private async Task<IReadOnlyList<MailMoved>> ArchiveMailAsync(MailAccount account, IReadOnlyList<MailSummary> mail) =>
         services.IsDemo ? DemoMailbox.Move(services.Store, account, mail, DemoMailbox.ArchivePath(services.Store, account)) : await services.Mail.ArchiveAsync(account, mail);

@@ -26,6 +26,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         services.FridayReconcile.Changed += ShowSweep;
         services.MonthEnd.Changed += ShowSweep;
         services.Contacts.Changed += ShowTouch;
+        services.Proposals.Changed += ShowProposals;
         // The person's own widgets are only built when there are some, so a plain Overview starts as light as before.
         if (services.Settings.OverviewBoard is { Widgets.Count: > 0 })
             Board = new MyPagesViewModel(services, home: true);
@@ -40,6 +41,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         services.FridayReconcile.Changed -= ShowSweep;
         services.MonthEnd.Changed -= ShowSweep;
         services.Contacts.Changed -= ShowTouch;
+        services.Proposals.Changed -= ShowProposals;
         Board?.Keep();
         Board?.Dispose();
     }
@@ -235,6 +237,10 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         services.Go.ShowWriting();
     }
 
+    // Confirmed or declined here or in Mail's From Claude and ChatGPT, or just prepared: both show the same ones.
+    private void ShowProposals() =>
+        Proposals = [.. services.Proposals.Waiting.OrderBy(p => p.Created).Take(8).Select(p => new ProposalWaitingRow(p, this))];
+
     internal async Task Confirm(Webignite.Core.Assistants.AssistantProposal proposal)
     {
         ProposalsMessage = await services.Proposals.ConfirmAsync(proposal) ?? "";
@@ -335,7 +341,7 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         Board?.Refresh();
         ShowSweep();
         ShowTouch();
-        Proposals = [.. services.Proposals.Waiting.OrderBy(p => p.Created).Take(8).Select(p => new ProposalWaitingRow(p, this))];
+        ShowProposals();
         Approvals.Refresh();
         var today = DateOnly.FromDateTime(DateTime.Today);
         DiaryPart.Refresh();

@@ -846,6 +846,10 @@ public sealed class AppServices : IDisposable
     public AssistantProposals Proposals => proposals ??= new AssistantProposals(this);
     private AssistantProposals? proposals;
 
+    /// <summary>The drafts Claude and ChatGPT saved in Drafts (<see cref="Desktop.AssistantDrafts"/>).</summary>
+    public AssistantDrafts AssistantDrafts => assistantDrafts ??= new AssistantDrafts(this);
+    private AssistantDrafts? assistantDrafts;
+
     /// <summary>ClickUp both ways (<see cref="ClickUpSync"/>).</summary>
     public ClickUpSync ClickUp => clickUp ??= new ClickUpSync(this);
     private ClickUpSync? clickUp;
