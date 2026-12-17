@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-17-project-people",
+        [
+            "A project's Overview has People: the client's people on it, each with their role and a Gets updates tick. Roles you save in a template come back as empty slots to fill. Switch it off in Settings, Features.",
+        ],
+        []),
         new("2026-12-17-features",
         [
             "Settings, Features: switch off what your business doesn't use, the same for everyone in the workspace. Time is the first: off, its page, the timer and the rates are hidden, and nothing is deleted.",

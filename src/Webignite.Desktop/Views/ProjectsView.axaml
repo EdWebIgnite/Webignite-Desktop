@@ -1194,6 +1194,63 @@
                            IsVisible="{Binding ShowShareHint}" TextWrapping="Wrap" />
               </StackPanel>
 
+              <!-- The client's people on the project, with their role and who gets updates (People on projects). -->
+              <StackPanel Spacing="8" IsVisible="{Binding PeoplePart.Shows}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="quiet coltool" Command="{Binding PeoplePart.StartAddCommand}" ToolTip.Tip="Add someone from the client">
+                    <c:Icon Data="{StaticResource Icon.Plus}" Size="14" />
+                  </Button>
+                  <TextBlock Classes="overviewhead" Text="People" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding PeoplePart.NoPeople}"
+                           Text="Who you deal with at the client, and their role: the decision maker, the day-to-day contact, finance. Tick who gets updates." />
+                <ItemsControl ItemsSource="{Binding PeoplePart.People}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ProjectPersonRow">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="quiet coltool" Command="{Binding RemoveCommand}" ToolTip.Tip="Take off the project" VerticalAlignment="Center" Margin="8,0,0,0">
+                          <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                        </Button>
+                        <CheckBox DockPanel.Dock="Right" Content="Gets updates" IsChecked="{Binding GetsUpdates}" IsVisible="{Binding IsFilled}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <TextBox DockPanel.Dock="Right" Text="{Binding Role, UpdateSourceTrigger=LostFocus}" PlaceholderText="Role" Width="170" VerticalAlignment="Center"
+                                 IsVisible="{Binding IsFilled}" ToolTip.Tip="Their role on this project" />
+                        <Button DockPanel.Dock="Right" Classes="link" Content="Add someone" Command="{Binding FillCommand}" IsVisible="{Binding IsWaiting}" VerticalAlignment="Center" />
+                        <c:Monogram DockPanel.Dock="Left" Text="{Binding Name}" Size="34" VerticalAlignment="Center" IsVisible="{Binding IsFilled}" />
+                        <Border DockPanel.Dock="Left" Classes="linkicon" IsVisible="{Binding IsWaiting}" VerticalAlignment="Center">
+                          <c:Icon Data="{StaticResource Icon.Contacts}" Size="15" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" Margin="10,0,0,0" IsVisible="{Binding IsFilled}">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Email}" IsVisible="{Binding HasEmail}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="10,0,0,0" IsVisible="{Binding IsWaiting}">
+                          <TextBlock Text="{Binding RoleShown}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Nobody yet" />
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Classes="description" Padding="12" IsVisible="{Binding PeoplePart.IsAdding}"
+                        c:FormKeys.Enter="{Binding PeoplePart.AddCommand}" c:FormKeys.Escape="{Binding PeoplePart.CancelAddCommand}">
+                  <StackPanel Spacing="8">
+                    <AutoCompleteBox Text="{Binding PeoplePart.NewPerson}" ItemsSource="{Binding PeoplePart.PersonChoices}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
+                                     PlaceholderText="Someone in Contacts, the client's people first" />
+                    <AutoCompleteBox Text="{Binding PeoplePart.NewRole}" ItemsSource="{Binding PeoplePart.RoleChoices}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
+                                     PlaceholderText="Their role, e.g. Decision maker" />
+                    <CheckBox Content="Gets updates" IsChecked="{Binding PeoplePart.NewGetsUpdates}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="primary" Content="Add" Command="{Binding PeoplePart.AddCommand}" />
+                      <Button Classes="quiet" Content="Cancel" Command="{Binding PeoplePart.CancelAddCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding PeoplePart.UpdatesLine}" TextWrapping="Wrap" IsVisible="{Binding !PeoplePart.NoPeople}" />
+              </StackPanel>
+
               <StackPanel Spacing="8">
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Classes="quiet coltool" Click="StartLinkClicked" ToolTip.Tip="Add a link">

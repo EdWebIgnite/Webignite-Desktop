@@ -18,6 +18,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 {
     private readonly AppServices services;
     public ProjectOverviewPart OverviewPart { get; }
+
+    /// <summary>The client's people on the open project, on its Overview.</summary>
+    public ProjectPeoplePart PeoplePart { get; }
     public ProjectTimelinePart TimelinePart { get; }
     public ProjectFieldsPart FieldsPart { get; }
 
@@ -43,6 +46,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         if (myDay)
             CardLayouts.Changed += CardsChanged;
         OverviewPart = new(services, this);
+        PeoplePart = new(services, this);
         TimelinePart = new(services, this);
         FieldsPart = new(services, this);
         MessagesPart = new(services, this);

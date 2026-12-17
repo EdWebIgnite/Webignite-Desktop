@@ -1,3 +1,4 @@
+using Webignite.Core.Layout;
 using System.Globalization;
 using Webignite.Core.Assistants;
 using Webignite.Core.Clients;
@@ -61,7 +62,14 @@ public sealed class AssistantPlanner
     public sealed record UpdateLine(string Health, string Text, string By, string When);
 
     public sealed record ProjectDetail(ProjectLine Project, string Description, IReadOnlyList<string> Headings, IReadOnlyList<FieldLine> Fields,
-        IReadOnlyList<LinkLine> Links, UpdateLine? LatestUpdate, IReadOnlyList<TaskLine> Tasks);
+        IReadOnlyList<LinkLine> Links, UpdateLine? LatestUpdate, IReadOnlyList<TaskLine> Tasks)
+    {
+        /// <summary>The client's people on it, while People on projects is switched on; null (left out) while it's off.</summary>
+        public IReadOnlyList<PersonLine>? People { get; init; }
+    }
+
+    /// <summary>Someone on a project's client side: their name and address (empty while a role waits for someone), role, and whether updates go to them.</summary>
+    public sealed record PersonLine(string Name, string Email, string Role, bool GetsUpdates);
 
     public sealed record CommentLine(string By, string When, string Text);
 
@@ -107,7 +115,14 @@ public sealed class AssistantPlanner
             found.Updates.FirstOrDefault() is { } update
                 ? new UpdateLine(ProjectLooks.Label(update.Health), update.Text, Team().NameOf(update.By), update.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
                 : null,
-            [.. tasks.Where(t => t.ParentId is null).Select(t => Line(t, found, tasks))]);
+            [.. tasks.Where(t => t.ParentId is null).Select(t => Line(t, found, tasks))])
+        {
+            People = (store.GetSetting<FeatureSettings>(FeatureCatalogue.SettingName) ?? new FeatureSettings()).Has(Feature.ProjectPeople)
+                ? [.. found.People.Select(p => p.ContactId is { } id && store.GetContact(id) is { } person
+                    ? new PersonLine(person.Name, person.Email ?? "", p.Role, p.GetsUpdates)
+                    : new PersonLine("", "", p.Role, false))]
+                : null,
+        };
     }
 
     /// <summary>Tasks across the projects still going, or one project's; given to me, my partner, no one or anyone.</summary>

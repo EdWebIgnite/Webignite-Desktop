@@ -112,6 +112,9 @@ public sealed record ProjectTemplate
     /// Templates kept before this have none and use each task's <see cref="TemplateTask.WaitsOn"/> instead.
     /// </summary>
     public IReadOnlyList<TemplateWait> Waits { get; init; } = [];
+
+    /// <summary>The roles on the client's side ("Decision maker", "Finance"), without the people: a project made from it starts with them to fill.</summary>
+    public IReadOnlyList<string> Roles { get; init; } = [];
 }
 
 /// <summary>
@@ -248,6 +251,13 @@ public sealed record Project : ITracked
     public IReadOnlyList<CustomField> CustomFields { get; init; } = [];
 
     /// <summary>
+    /// People on the client's side, each with their role on this project and whether they get updates (<see cref="ProjectPeople"/>).
+    /// A role from a template can wait for someone to fill it. Stamped person by person, as "person:{id}", so two PCs
+    /// changing different people both keep their change.
+    /// </summary>
+    public IReadOnlyList<ProjectPerson> People { get; init; } = [];
+
+    /// <summary>
     /// The template laid on its board after it was made (a project for a client started blank), by name; a project
     /// takes one only once, so Use a template goes once this is set.
     /// </summary>
@@ -271,6 +281,18 @@ public sealed record Project : ITracked
     public Stamp Changed { get; init; }
     public Stamp? Deleted { get; init; }
     public IReadOnlyDictionary<string, Stamp> Fields { get; init; } = new Dictionary<string, Stamp>();
+}
+
+/// <summary>
+/// Someone on the client's side of a project: a person in Contacts (<see cref="ContactId"/>, null while a role from a
+/// template waits to be filled), their role here ("Decision maker", "Finance") and whether project updates go to them.
+/// </summary>
+public sealed record ProjectPerson
+{
+    public required string Id { get; init; }
+    public string? ContactId { get; init; }
+    public string Role { get; init; } = "";
+    public bool GetsUpdates { get; init; }
 }
 
 /// <summary>A heading groups tasks in a project (Design, Build, Launch); on the board it's a column.</summary>
@@ -1014,6 +1036,7 @@ public static class ProjectRules
         {
             Template = template.Name,
             CustomFields = [.. project.CustomFields, .. made.CustomFields],
+            People = ProjectPeople.WithSlots(project.People, template.Roles),
         };
         return (onto, [.. headings.Select(h => h with { ProjectId = project.Id })], [.. tasks.Select(t => t with { ProjectId = project.Id })]);
     }
@@ -1040,6 +1063,7 @@ public static class ProjectRules
         var project = new Project
         {
             Id = NewId(), Name = string.IsNullOrWhiteSpace(name) ? template.Name : name.Trim(), Order = order, CustomFields = fields,
+            People = ProjectPeople.Slots(template.Roles),
         };
         var headings = template.Headings.Select((h, i) => new Heading { Id = NewId(), ProjectId = project.Id, Name = h, Order = i + 1 }).ToList();
         // By place when the template has it; templates kept before that find their heading by name.
@@ -1190,10 +1214,14 @@ public static class ProjectRules
 
     private static readonly (string Prefix, Func<TaskComment, IReadOnlyList<string>> Members)[] CommentSets = [(Sets.Like, c => c.LikedBy)];
 
+    // The people on a project are stamped one by one, as "person:{id}", each covering that person's whole row.
+    private static readonly (string Prefix, Func<Project, IEnumerable<(string Id, object Value)>> Items)[] ProjectItems =
+        [(Sets.Person, p => p.People.Select(x => (x.Id, (object)x)))];
+
     /// <summary>The project as saved: who made it, and who changed which field, now.</summary>
     public static Project Stamped(Project? before, Project after, Stamp now)
     {
-        var (created, fields, changed) = Mark(before, after, now, ProjectFields);
+        var (created, fields, changed) = Mark(before, after, now, ProjectFields, items: ProjectItems);
         return after with { Created = created, Fields = fields, Changed = changed ? now : before!.Changed, Deleted = before?.Deleted };
     }
 
@@ -1228,13 +1256,17 @@ public static class ProjectRules
     }
 
     private static (Stamp Created, IReadOnlyDictionary<string, Stamp> Fields, bool Changed) Mark<T>(T? before, T after, Stamp now,
-        (string Name, Func<T, object?> Value)[] fields, (string Prefix, Func<T, IReadOnlyList<string>> Members)[]? sets = null) where T : class, ITracked
+        (string Name, Func<T, object?> Value)[] fields, (string Prefix, Func<T, IReadOnlyList<string>> Members)[]? sets = null,
+        (string Prefix, Func<T, IEnumerable<(string Id, object Value)>> Items)[]? items = null) where T : class, ITracked
     {
         if (before is null)
         {
             var made = fields.ToDictionary(f => f.Name, _ => now);
             foreach (var (prefix, members) in sets ?? [])
                 foreach (var id in members(after))
+                    made[Sets.Key(prefix, id)] = now;
+            foreach (var (prefix, list) in items ?? [])
+                foreach (var (id, _) in list(after))
                     made[Sets.Key(prefix, id)] = now;
             return (now, made, true);
         }
@@ -1253,6 +1285,18 @@ public static class ProjectRules
             var after_ = members(after).ToHashSet(StringComparer.Ordinal);
             foreach (var id in was.Union(after_).Where(id => was.Contains(id) != after_.Contains(id)))
             {
+                stamps[Sets.Key(prefix, id)] = now;
+                changed = true;
+            }
+        }
+        foreach (var (prefix, list) in items ?? [])
+        {
+            var was = list(before).ToDictionary(i => i.Id, i => i.Value, StringComparer.Ordinal);
+            var now_ = list(after).ToDictionary(i => i.Id, i => i.Value, StringComparer.Ordinal);
+            foreach (var id in was.Keys.Union(now_.Keys))
+            {
+                if (was.TryGetValue(id, out var a) && now_.TryGetValue(id, out var b) && Equals(a, b))
+                    continue;
                 stamps[Sets.Key(prefix, id)] = now;
                 changed = true;
             }
@@ -1405,6 +1449,9 @@ public static class Sets
 {
     public const string Follower = "follower";
     public const string Like = "like";
+
+    /// <summary>A person on a project's client side (<see cref="Project.People"/>), stamped as a whole row.</summary>
+    public const string Person = "person";
 
     public static string Key(string prefix, string id) => $"{prefix}:{id}";
 
