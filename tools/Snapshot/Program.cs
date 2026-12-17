@@ -254,6 +254,17 @@ void SaveLooks(string name)
 }
 
 Save("overview-start");
+// Choosing where Overview goes on the tabs' row: a tab of its own before Mail, or a button by My pages.
+{
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+    Save("choose-overview-tab-left");
+    vm.OverviewOnRight = true;
+    Dispatcher.UIThread.RunJobs();
+    Save("choose-overview-button-right");
+    vm.OverviewOnRight = false;
+    Dispatcher.UIThread.RunJobs();
+}
 
 // The app in five areas: tabs across the top (Mail, Business, Planner, Computer, Tools), a page of tiles for
 // Business, Computer and Tools, and the sidebar as the shortlist of what is pinned.

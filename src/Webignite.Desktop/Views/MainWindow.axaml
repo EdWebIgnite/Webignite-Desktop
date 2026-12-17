@@ -424,7 +424,7 @@
             <Button Classes="pageback" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" ToolTip.Tip="Back (Esc)">
               <c:Icon Data="{StaticResource Icon.Back}" Size="15" />
             </Button>
-            <c:AreaBar x:Name="Areas" Tabs="{Binding AreaTabs}" VerticalAlignment="Center" />
+            <c:AreaBar x:Name="Areas" Tabs="{Binding TopTabs}" VerticalAlignment="Center" />
           </StackPanel>
           <ContentControl x:Name="MenuBarHost" VerticalAlignment="Center" ClipToBounds="False" />
         </c:SqueezeRow>

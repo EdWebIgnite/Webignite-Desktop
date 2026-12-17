@@ -415,6 +415,7 @@ public partial class MainViewModel : ViewModelBase
         services.Go.IsOnMenusAsked = Sidebar.IsOnMenus;
         services.Go.ShowOnMenusAction = Sidebar.ShowOnMenus;
         AreaTabs = [.. ToolCatalogue.TabOrder.Select(area => new AreaTab(area, a => GoTo(ToolCatalogue.AreaPage(a)), a => OpenInWindow(this[ToolCatalogue.AreaPage(a)]), PeekArea))];
+        OverviewTab = new BarTab("Overview", "Overview", () => GoTo(Page.Overview), () => OpenInWindow(this[Page.Overview]));
         BillingTabs = [.. BillingTabPages.Select(page => new PageTab(this[page], module => Selected = module, OpenInWindow))];
         Sidebar.LayoutChanged += MenuPart.MenusChanged;
         services.Go.EditMenuAction = () => MenuPart.EditMenuCommand.Execute(null);
@@ -1128,12 +1129,27 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<AreaTab> AreaTabs { get; private set; } = [];
 
+    /// <summary>Overview, a tab of its own before the areas: it is no area's page.</summary>
+    public BarTab OverviewTab { get; private set; } = null!;
+
+    /// <summary>The row of tabs across the top: Overview, then the areas.</summary>
+    public IReadOnlyList<BarTab> TopTabs => OverviewOnRight ? [.. AreaTabs] : [OverviewTab, .. AreaTabs];
+
+    /// <summary>For the pictures only, while the place is being chosen: Overview as a button by My pages instead.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TopTabs))]
+    public partial bool OverviewOnRight { get; set; }
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenOverview() => GoTo(Page.Overview);
+
     /// <summary>
     /// A single click on a tab across the top: its ribbon shows that area's pages and tools, the tab lit, while the
     /// page on screen stays. Picking from the ribbon opens the page; opening any page puts the ribbon back to its area.
     /// </summary>
     public void PeekArea(AppArea area)
     {
+        OverviewTab.IsOn = false;
         foreach (var tab in AreaTabs)
             tab.IsOn = tab.Area == area;
         DrawerPart.RibbonFolded = false;
@@ -1142,7 +1158,8 @@ public partial class MainViewModel : ViewModelBase
 
     private void ShowArea(Module? on)
     {
-        var area = on is null ? null : ToolCatalogue.AreaOf(on.Key, on.InPlanner);
+        OverviewTab.IsOn = on?.Key == Page.Overview;
+        var area = on is null || on.Key == Page.Overview ? null : ToolCatalogue.AreaOf(on.Key, on.InPlanner);
         foreach (var tab in AreaTabs)
             tab.IsOn = tab.Area == area;
         DrawerPart.Follow(area, on?.Key);
