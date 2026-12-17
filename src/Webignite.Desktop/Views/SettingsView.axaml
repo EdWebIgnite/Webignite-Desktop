@@ -2024,6 +2024,16 @@
     </Border>
     <Border Classes="card" IsVisible="{Binding ShowHelp}">
       <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="Demo walkthrough" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Shows Ignis to someone, step by step, on a made-up web studio: mail, clients, quotes and invoices, money, projects, the planner, notes, files and time. It opens in a window of its own, so your data isn't shown or touched, and waits on each step until you click Next. Closing the window throws the demo away." />
+        <Button Classes="primary" Content="Start the demo walkthrough" Command="{Binding StartWalkthroughCommand}" HorizontalAlignment="Left" />
+        <TextBlock Classes="problem" TextWrapping="Wrap" Text="{Binding WalkthroughMessage}"
+                   IsVisible="{Binding WalkthroughMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+    <Border Classes="card" IsVisible="{Binding ShowHelp}">
+      <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="What's new" />
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="What the latest update brought. It shows once after each update, and stays here to read again." />
         <v:WhatsNewNoteView DataContext="{Binding WhatsNewNote}" />

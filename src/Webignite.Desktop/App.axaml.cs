@@ -32,9 +32,12 @@ public partial class App : Application
         {
             if (Services is null)
             {
-                if (StartTour)
+                if (StartTour || StartWalkthrough)
                 {
                     Services = TourDemo();
+                    // The walkthrough plays on the web studio; the tour on the PA demo loaded below.
+                    if (StartWalkthrough)
+                        DemoLoader.LoadStudio(Services, DateOnly.FromDateTime(DateTime.Today), DateTimeOffset.Now);
                 }
                 else
                 {
@@ -70,11 +73,18 @@ public partial class App : Application
                 // Started with --tour: the tour plays after a 3, 2, 1, so recording can start first.
                 if (StartTour)
                     window.PlayTour(services, main, Showcase.TourClock.Real, countdown: true);
+                // Started from Settings, Help and what's new: a copy of its own, apart from the one already running.
+                if (StartWalkthrough)
+                {
+                    window.PlayTour(services, main, Showcase.TourClock.Real, countdown: false, walkthrough: true);
+                    return;
+                }
                 SingleCopy.Listen(opening => OpenedAgain(window, services, opening));
             };
             desktop.Exit += (_, _) =>
             {
-                SingleCopy.Release();
+                if (!StartWalkthrough)
+                    SingleCopy.Release();
                 Services.Dispose();
                 ForgetTourDemo();
                 // The database is closed now, so the new copy of the app can swap in a restored backup.
@@ -93,6 +103,32 @@ public partial class App : Application
 
     /// <summary>Started with --tour: a fresh demo, kept only for this run, with the tour played over it.</summary>
     public static bool StartTour { get; set; }
+
+    /// <summary>The command-line switch that opens the demo walkthrough, in a copy of Ignis of its own.</summary>
+    public const string WalkthroughSwitch = "--walkthrough";
+
+    /// <summary>
+    /// Started with --walkthrough (Settings, Help and what's new): a fresh web studio demo in a throwaway folder,
+    /// with the walkthrough over it, beside the copy already running. Closing it throws the demo away.
+    /// </summary>
+    public static bool StartWalkthrough { get; set; }
+
+    /// <summary>Opens the demo walkthrough: Ignis again, as a copy of its own (see <see cref="StartWalkthrough"/>).</summary>
+    public static bool OpenWalkthrough()
+    {
+        if (Environment.ProcessPath is not { } exe)
+            return false;
+        try
+        {
+            System.Diagnostics.Process.Start(exe, WalkthroughSwitch);
+            return true;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AppLog.Write("The demo walkthrough couldn't start", e);
+            return false;
+        }
+    }
 
     /// <summary>Started with --tour --clean: the tour's keys aren't shown, for a clean recording.</summary>
     public static bool CleanTour { get; set; }

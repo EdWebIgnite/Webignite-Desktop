@@ -31,6 +31,54 @@ public static class DemoLoader
         return true;
     }
 
+    /// <summary>
+    /// Loads the made-up South African web studio (<see cref="StudioDemo"/>) the demo walkthrough plays on, with the
+    /// PA demo's own setup (companies, cards, trips, the family) put back to a plain business. Only into an empty
+    /// demo folder, as <see cref="Load"/>.
+    /// </summary>
+    public static void LoadStudio(AppServices services, DateOnly today, DateTimeOffset now)
+    {
+        Load(services, StudioDemo.Build(today, now));
+        var store = services.Store;
+        services.Settings.Companies = new Core.People.CompanySettings();
+        services.Settings.Cards = new Core.Finance.CardSettings();
+        services.Settings.Shops = new Core.Finance.ShopSettings();
+        services.Settings.Bank = new Core.Finance.BankSettings();
+        services.Settings.Trips = [];
+        services.Settings.Family = [];
+        services.Settings.KitLists = [];
+        services.Settings.TravelProfiles = [];
+        services.Settings.ColourCoding = new Core.Layout.ColourCodingSettings { Tags = new Dictionary<string, string> { ["design"] = "#5B4B8A", ["content"] = "#F2B84B", ["seo"] = "#4FB3BF", ["launch"] = "#C8553D" } };
+        services.Settings.Diaries = new Core.Calendar.DiarySettings { Calendars = [new("work", "Work", "#586BA4"), new("team", "Team", "#2A9D8F")] };
+        services.Settings.Team = new Core.Projects.TeamSettings
+        {
+            Me = new Core.Projects.Teammate { Id = "me", Name = "Nadia" },
+            Partner = new Core.Projects.Teammate { Id = "partner", Name = "Ruan" },
+        };
+        services.Settings.MailCategories = [.. Core.Mail.Triage.BuiltIn.Where(g => g.Keyword != Core.Mail.Triage.Family).Select(g => new Core.Mail.MailCategory(g.Keyword, g.Name, g.Colour))];
+        store.SetSetting("assistant-proposals", new List<Core.Assistants.AssistantProposal>());
+        if (store.ListMailAccounts().FirstOrDefault(a => a.Id == DemoData.SamMailbox) is { } studio)
+            store.SaveMailAccount(studio with
+            {
+                DisplayName = "Webignite", Address = "hello@webignite.example", ImapHost = "imap.webignite.example", SmtpHost = "smtp.webignite.example", Signature = "Nadia\nWebignite",
+            });
+        if (store.ListMailAccounts().FirstOrDefault(a => a.Id == DemoData.BooksMailbox) is { } accounts)
+            store.SaveMailAccount(accounts with
+            {
+                DisplayName = "Webignite accounts", Address = "accounts@webignite.example", ImapHost = "imap.webignite.example", SmtpHost = "smtp.webignite.example", Signature = "Accounts\nWebignite",
+            });
+        services.Settings.MorningSweep = services.Settings.MorningSweep with { On = false };
+        services.Settings.FridayReconcile = services.Settings.FridayReconcile with { On = false };
+        services.Settings.MonthEnd = services.Settings.MonthEnd with { On = false };
+        services.Settings.Morning = new Core.Alerts.MorningResult();
+        services.Settings.Friday = new Core.Alerts.FridayResult();
+        services.Settings.MonthEndResult = new Core.Alerts.MonthEndResult();
+        services.Settings.MorningLastRun = null;
+        services.Settings.FridayLastRun = null;
+        services.Settings.MonthEndLast = null;
+        services.Settings.WhatsNewSeen = Core.WhatsNew.Newest.Id;
+    }
+
     public static void Load(AppServices services, DemoSet demo)
     {
         var store = services.Store;

@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-17-walkthrough",
+        [
+            "Settings, Help and what's new has a demo walkthrough: Ignis shown step by step on a made-up web studio, in a window of its own, waiting for you to click Next on each step. Handy for showing the app to someone without showing your own data.",
+        ],
+        []),
         new("2026-12-17-all-projects",
         [
             "Projects has All projects: every running project in one table, with its client, status, next milestone, progress, due date, last update, overdue tasks and who's on it. Click a heading to sort, filter by client or status, or group by either. Switch it off in Settings, Features.",

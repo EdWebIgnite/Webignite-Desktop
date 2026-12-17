@@ -20,8 +20,10 @@ internal sealed class Program
                     TaskbarPin.Refresh(root, exe);
             });
         velopack.Run();
+        // The demo walkthrough is a copy of its own, beside the one running, on a throwaway demo.
+        App.StartWalkthrough = args.Contains(App.WalkthroughSwitch, StringComparer.OrdinalIgnoreCase);
         // A second start hands over to the copy already running (and what it was asked to open) and stops here.
-        if (OperatingSystem.IsWindows() && !SingleCopy.Claim(args))
+        if (OperatingSystem.IsWindows() && !App.StartWalkthrough && !SingleCopy.Claim(args))
             return;
         App.StartTour = args.Contains(App.TourSwitch, StringComparer.OrdinalIgnoreCase);
         App.CleanTour = args.Contains("--clean", StringComparer.OrdinalIgnoreCase);

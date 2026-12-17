@@ -471,6 +471,17 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         services.Go.Folder(BackupFolder);
     }
 
+    /// <summary>Why the demo walkthrough didn't open, under its button.</summary>
+    [ObservableProperty] public partial string WalkthroughMessage { get; private set; } = "";
+
+    /// <summary>Set by tests and the screenshot tool, which can't start Ignis again.</summary>
+    internal Func<bool>? OpenWalkthrough { get; set; }
+
+    /// <summary>Opens the demo walkthrough in a copy of Ignis of its own, on a throwaway web studio demo.</summary>
+    [RelayCommand]
+    private void StartWalkthrough() =>
+        WalkthroughMessage = (OpenWalkthrough ?? App.OpenWalkthrough)() ? "" : "The demo walkthrough couldn't open. Try again, or restart Ignis first.";
+
     [RelayCommand]
     private void OpenLogFolder()
     {

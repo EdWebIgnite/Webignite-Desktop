@@ -27,8 +27,14 @@
         <TextBlock x:Name="CaptionText" Text="{Binding Caption}" FontSize="{DynamicResource Text22}" TextWrapping="Wrap"
                    Foreground="{DynamicResource Text}" />
         <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Waits}" Margin="16,0,0,0">
+            <Button Content="Stop" Command="{Binding StopTourCommand}" />
+            <Button Content="{Binding PlayText}" Command="{Binding PlayCommand}" />
+            <Button Content="Back" Command="{Binding BackStepCommand}" />
+            <Button Classes="primary" Content="Next" Command="{Binding NextStepCommand}" />
+          </StackPanel>
           <TextBlock DockPanel.Dock="Right" IsVisible="{Binding ShowKeys}" Opacity="0.6" FontSize="{DynamicResource Text12}"
-                     Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" Text="Space pause   Right next   Left back   Esc stop   H hide this" />
+                     Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="16,0,0,0" Text="{Binding KeysText}" />
           <TextBlock DockPanel.Dock="Left" Text="{Binding Progress}" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}"
                      VerticalAlignment="Center" Margin="0,0,16,0" />
           <ProgressBar Value="{Binding Fraction}" Minimum="0" Maximum="100" Height="3" MinHeight="3" VerticalAlignment="Center" />
@@ -46,10 +52,17 @@
           <TextBlock Text="{Binding Caption}" IsVisible="{Binding HasCardLine}" FontSize="{DynamicResource Text22}"
                      Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center" />
         </StackPanel>
-        <TextBlock Text="{Binding Progress}" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}"
-                   HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,40" />
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,40" Spacing="16">
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Waits}" HorizontalAlignment="Center">
+            <Button Content="Stop" Command="{Binding StopTourCommand}" />
+            <Button Content="{Binding PlayText}" Command="{Binding PlayCommand}" />
+            <Button Content="Back" Command="{Binding BackStepCommand}" />
+            <Button Classes="primary" Content="Next" Command="{Binding NextStepCommand}" />
+          </StackPanel>
+          <TextBlock Text="{Binding Progress}" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
+        </StackPanel>
         <TextBlock IsVisible="{Binding ShowKeys}" Opacity="0.6" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource Muted}"
-                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,40" Text="Space pause   Right next   Left back   Esc stop   H hide this" />
+                   HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,40" Text="{Binding KeysText}" />
       </Panel>
     </Border>
 
