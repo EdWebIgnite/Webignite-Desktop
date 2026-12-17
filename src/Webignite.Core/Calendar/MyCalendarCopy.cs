@@ -22,7 +22,7 @@ public sealed record MyCalendarEntry
 }
 
 /// <summary>
-/// My calendar for my phone: from yesterday to two months ahead, as one record for each person. It is locked twice,
+/// My calendar for my phone: from a month back to two months ahead, as one record for each person. It is locked twice,
 /// with the workspace key like every record and inside that with the personal key only my PC and my phone hold
 /// (<see cref="PersonalLock"/>), so my partner's PC can't read it at all. The PC sends it once a phone was signed in
 /// from it, with the tasks (<see cref="Projects.MyWorkCopy"/>).
@@ -31,10 +31,11 @@ public sealed record MyCalendarCopy(string Of, string Locked);
 
 public static class MyCalendarCopies
 {
-    public const int DaysBack = 1;
+    /// <summary>Days back the phone gets, so its calendar can look back over the last month.</summary>
+    public const int DaysBack = 31;
     public const int DaysAhead = 60;
 
-    /// <summary>Entries kept at most, the soonest first, so the record stays well under what the server takes.</summary>
+    /// <summary>Entries kept at most, today and after first, then the past back from yesterday, so the record stays well under what the server takes.</summary>
     public const int MostEntries = 600;
 
     public const int NotesKept = 280;
@@ -48,8 +49,9 @@ public static class MyCalendarCopies
     public static MyCalendarCopy Make(string meId, IEnumerable<CalendarEvent> events, DateOnly today, byte[] personalKey)
     {
         var entries = events.Where(e => e.Date >= today.AddDays(-DaysBack) && e.Date <= today.AddDays(DaysAhead))
-            .OrderBy(e => e.Date).ThenBy(e => e.Start ?? TimeOnly.MinValue).ThenBy(e => e.Id, StringComparer.Ordinal)
+            .OrderBy(e => e.Date < today).ThenBy(e => Math.Abs(e.Date.DayNumber - today.DayNumber))
             .Take(MostEntries)
+            .OrderBy(e => e.Date).ThenBy(e => e.Start ?? TimeOnly.MinValue).ThenBy(e => e.Id, StringComparer.Ordinal)
             .Select(e => new MyCalendarEntry
             {
                 Id = e.Id,

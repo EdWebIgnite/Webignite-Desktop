@@ -138,10 +138,12 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
 
     private const string SignInAgain = "Sign in again.";
 
-    // One at a time. The server hands out a new kept sign-in with each renewal and takes an old one coming back as
-    // stolen, signing the PC out. Two requests renewing at once (a sync and the licence check, say) would send the
-    // same one twice and do just that.
-    private readonly SemaphoreSlim renewing = new(1, 1);
+    // One at a time, across the whole app. The server hands out a new kept sign-in with each renewal and takes an old
+    // one coming back as stolen, signing the device out. Two requests renewing at once (a sync and the licence check,
+    // say) would send the same one twice and do just that; so would two AccountClients in one app, as on the phone,
+    // where the look for new mail in the background has its own while Ignis opens (after an update, both start
+    // fresh). The one that waits then reads the kept sign-in the other just saved.
+    private static readonly SemaphoreSlim renewing = new(1, 1);
 
     /// <summary>
     /// A fresh access token from the kept sign-in when the one in memory has (nearly) run out. Null when there is one
@@ -537,7 +539,6 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     public void Dispose()
     {
         http.Dispose();
-        renewing.Dispose();
         if (EncryptionKey is { } key)
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
     }

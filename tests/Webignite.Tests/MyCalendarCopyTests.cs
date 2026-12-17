@@ -31,12 +31,12 @@ public class MyCalendarCopyTests
     }
 
     [Fact]
-    public void The_copy_holds_yesterday_to_two_months_ahead_locked_so_only_the_key_opens_it()
+    public void The_copy_holds_a_month_back_to_two_months_ahead_locked_so_only_the_key_opens_it()
     {
         var key = PersonalLock.NewKey();
         CalendarEvent[] events =
         [
-            Event("Too old", -2), Event("Yesterday", -1), Event("Stand-up", 0, 9, 10) with { JoinLink = "https://meet.example/abc", Attendees = ["Hannah", " ", "Thandi "] },
+            Event("Too old", -MyCalendarCopies.DaysBack - 1), Event("A month ago", -MyCalendarCopies.DaysBack), Event("Yesterday", -1), Event("Stand-up", 0, 9, 10) with { JoinLink = "https://meet.example/abc", Attendees = ["Hannah", " ", "Thandi "] },
             Event("Far ahead", MyCalendarCopies.DaysAhead + 1), Event("Long notes", 3) with { Notes = new string('n', MyCalendarCopies.NotesKept + 10), Location = "  " },
         ];
         var copy = MyCalendarCopies.Make("me", events, Today, key);
@@ -45,12 +45,12 @@ public class MyCalendarCopyTests
         Assert.Null(MyCalendarCopies.Open(copy, PersonalLock.NewKey()));
 
         var entries = MyCalendarCopies.Open(copy, key)!;
-        Assert.Equal(["Yesterday", "Stand-up", "Long notes"], entries.Select(e => e.Title));
-        var standUp = entries[1];
+        Assert.Equal(["A month ago", "Yesterday", "Stand-up", "Long notes"], entries.Select(e => e.Title));
+        var standUp = entries[2];
         Assert.Equal(["Hannah", "Thandi"], standUp.Attendees);
         Assert.Equal("https://meet.example/abc", standUp.JoinLink);
-        Assert.EndsWith("…", entries[2].Notes);
-        Assert.Null(entries[2].Location);
+        Assert.EndsWith("…", entries[3].Notes);
+        Assert.Null(entries[3].Location);
         Assert.Equal(copy, MyCalendarCopies.Make("me", events.Reverse(), Today, key));
     }
 
