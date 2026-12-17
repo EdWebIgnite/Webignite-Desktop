@@ -711,7 +711,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         var now = Now();
         var project = store.GetProject(laid.Before.Id);
         store.SaveProjectWork(
-            project is null ? [] : [ProjectRules.Stamped(project, project with { Template = laid.Before.Template, CustomFields = laid.Before.CustomFields }, now)],
+            project is null ? [] : [ProjectRules.Stamped(project, project with { Template = laid.Before.Template, CustomFields = laid.Before.CustomFields, People = laid.Before.People }, now)],
             laid.Headings.Select(h => store.GetHeading(h.Id) is { Deleted: null } stored ? Remove(stored, now) : null).OfType<Heading>(),
             laid.Tasks.Select(t => store.GetProjectTask(t.Id) is { Deleted: null } stored ? Remove(stored, now) : null).OfType<ProjectTask>());
         Restore(laid.Gone);
@@ -719,7 +719,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
 
     /// <summary>A project as a template, to start others from.</summary>
     public ProjectTemplate TemplateOf(string projectId, string name) =>
-        ProjectRules.TemplateOf(name, Headings(projectId), AllTasks(projectId), Get(projectId)?.CustomFields);
+        ProjectRules.TemplateOf(name, Headings(projectId), AllTasks(projectId), Get(projectId)?.CustomFields) with { Roles = ProjectPeople.TemplateRoles(Get(projectId)) };
 
     /// <summary>Deletes a task with its subtasks. Returns what went, for Undo.</summary>
     public ProjectWork? DeleteTask(string id)

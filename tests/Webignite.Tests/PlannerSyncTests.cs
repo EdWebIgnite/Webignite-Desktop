@@ -453,4 +453,43 @@ public sealed class PlannerSyncTests : IDisposable
         var third = (await member.Account.PullAsync(second.Cursor, Cancel)).Value!;
         Assert.Equal("bmV3ZXI=", Assert.Single(third.Records).Payload);
     }
+
+    [Fact]
+    public async Task People_added_to_a_project_on_both_pcs_at_once_are_both_kept_and_a_removal_follows()
+    {
+        var (owner, member) = await TwoPcs();
+        var project = Shared(owner, "Strategy review");
+        await Sync(owner);
+        await Sync(member);
+
+        // Each adds someone different before either has synced.
+        clock.Now = clock.Now.AddMinutes(1);
+        owner.Projects.Change(project.Id, p => ProjectPeople.Add(p, "contact-thandi", "Decision maker", getsUpdates: true));
+        clock.Now = clock.Now.AddMinutes(1);
+        member.Projects.Change(project.Id, p => ProjectPeople.Add(p, "contact-pieter", "Finance", getsUpdates: false));
+        await Sync(owner);
+        await Sync(member);
+        await Sync(owner);
+
+        string[] Who(Pc pc) => [.. pc.Store.GetProject(project.Id)!.People.Select(p => p.ContactId!).Order()];
+        Assert.Equal(["contact-pieter", "contact-thandi"], Who(owner));
+        Assert.Equal(["contact-pieter", "contact-thandi"], Who(member));
+
+        // One takes Pieter off while the other changes Thandi's role: both changes are kept.
+        clock.Now = clock.Now.AddMinutes(1);
+        var pieter = owner.Store.GetProject(project.Id)!.People.Single(p => p.ContactId == "contact-pieter");
+        owner.Projects.Change(project.Id, p => ProjectPeople.Remove(p, pieter.Id));
+        clock.Now = clock.Now.AddMinutes(1);
+        var thandi = member.Store.GetProject(project.Id)!.People.Single(p => p.ContactId == "contact-thandi");
+        member.Projects.Change(project.Id, p => ProjectPeople.WithRole(p, thandi.Id, "Sponsor"));
+        await Sync(owner);
+        await Sync(member);
+        await Sync(owner);
+
+        foreach (var pc in new[] { owner, member })
+        {
+            var person = Assert.Single(pc.Store.GetProject(project.Id)!.People);
+            Assert.Equal(("contact-thandi", "Sponsor"), (person.ContactId, person.Role));
+        }
+    }
 }

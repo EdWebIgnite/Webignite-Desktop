@@ -8,6 +8,7 @@ namespace Webignite.Core.Layout;
 public enum Feature
 {
     Time,
+    ProjectPeople,
 }
 
 /// <summary>One feature as Settings lists it: the key it is stored under, its name, a line on what it is, and the assistants' tools that belong to it.</summary>
@@ -21,6 +22,7 @@ public static class FeatureCatalogue
 
     public static readonly IReadOnlyList<FeatureInfo> All =
     [
+        new(Feature.ProjectPeople, "project-people", "People on projects", "The client's people on each project, with their role and who gets updates.", []),
         new(Feature.Time, "time", "Time", "Log hours with a timer or by hand, see them per client and project, and invoice them.", ["list_time", "log_time"]),
     ];
 

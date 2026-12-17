@@ -107,6 +107,20 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
     /// <summary>The address this kind of mail goes to for a client, or null when nobody was picked for it.</summary>
     public string? AddressFor(Client? client, MailFor kind) => client is null ? null : ClientMailTo.Address(client, kind, store.GetContact);
 
+    /// <summary>
+    /// Who mail about a project goes to: its own people who get updates (<see cref="ProjectPeople"/>), or the client's
+    /// people for project mail while nobody on it is ticked or <paramref name="ownPeople"/> is off (People on projects
+    /// switched off).
+    /// </summary>
+    public (string? To, string? Cc) SendTo(Webignite.Core.Projects.Project project, bool ownPeople)
+    {
+        var client = project.ClientId is { } id ? store.GetClient(id) : null;
+        var (to, cc) = ownPeople
+            ? Webignite.Core.Projects.ProjectPeople.Recipients(project, client, store.GetContact)
+            : client is null ? (null, []) : ClientMailTo.Recipients(client, MailFor.Projects, store.GetContact);
+        return (to?.Email, cc.Count == 0 ? null : string.Join(", ", cc.Select(p => p.Email)));
+    }
+
     /// <summary>The same, for the customer named on a quote or invoice.</summary>
     public string? AddressFor(string? customer, MailFor kind) => AddressFor(ClientDirectory.Find(store.ListClients(), customer), kind);
 

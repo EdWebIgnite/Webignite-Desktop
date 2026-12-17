@@ -199,13 +199,18 @@ public static class RecordMerge
     /// <summary>Whether a stamp is later than another; at the same moment, the one by the later id, so both PCs agree.</summary>
     public static bool Later(Stamp a, Stamp b) => a.At != b.At ? a.At > b.At : string.CompareOrdinal(a.By, b.By) > 0;
 
-    public static Project Merge(Project local, Project remote) => Merge(local, remote, ProjectMap, NoSets);
+    // Lists of rows with their own ids, merged row by row by their own stamps ("person:{id}"): the row as the side
+    // that changed it last has it, or gone when that side took it out.
+    private static readonly (string Prefix, string Property)[] ProjectItems = [(Sets.Person, "People")];
+
+    public static Project Merge(Project local, Project remote) => Merge(local, remote, ProjectMap, NoSets, ProjectItems);
     public static Heading Merge(Heading local, Heading remote) => Merge(local, remote, HeadingMap, NoSets);
     public static ProjectTask Merge(ProjectTask local, ProjectTask remote) => Merge(local, remote, TaskMap, TaskSets);
     public static TaskComment Merge(TaskComment local, TaskComment remote) => Merge(local, remote, CommentMap, CommentSets);
     public static ProjectMessage Merge(ProjectMessage local, ProjectMessage remote) => Merge(local, remote, MessageMap, CommentSets);
 
-    private static T Merge<T>(T local, T remote, Dictionary<string, string[]> map, (string Prefix, string Property)[] sets) where T : ITracked
+    private static T Merge<T>(T local, T remote, Dictionary<string, string[]> map, (string Prefix, string Property)[] sets,
+        (string Prefix, string Property)[]? items = null) where T : ITracked
     {
         var mine = JsonSerializer.SerializeToNode(local, RecordLock.Json)!.AsObject();
         var theirs = JsonSerializer.SerializeToNode(remote, RecordLock.Json)!.AsObject();
@@ -255,6 +260,34 @@ public static class RecordMerge
             }
             result[property] = kept;
         }
+        foreach (var (prefix, property) in items ?? [])
+        {
+            var mineRows = Rows(mine[property]);
+            var theirRows = Rows(theirs[property]);
+            var key = prefix + ":";
+            // In the order of the copy changed last, then the other's, then rows known only by a stamp (taken out).
+            var everyone = (remoteNewer ? theirRows.Concat(mineRows) : mineRows.Concat(theirRows)).Select(r => r.Id)
+                .Concat(local.Fields.Keys.Concat(remote.Fields.Keys).Where(k => k.StartsWith(key, StringComparison.Ordinal)).Select(k => k[key.Length..]))
+                .Distinct(StringComparer.Ordinal);
+            var kept = new JsonArray();
+            foreach (var id in everyone)
+            {
+                var l = local.Fields.TryGetValue(key + id, out var ls) ? ls : (Stamp?)null;
+                var r = remote.Fields.TryGetValue(key + id, out var rs) ? rs : (Stamp?)null;
+                var takeRemote = (l, r) switch
+                {
+                    (null, null) => remoteNewer,
+                    (null, _) => true,
+                    (_, null) => false,
+                    _ => Later(r!.Value, l!.Value),
+                };
+                if ((takeRemote ? theirRows : mineRows).FirstOrDefault(row => row.Id == id).Row is { } row)
+                    kept.Add(row.DeepClone());
+                if (takeRemote && r is { } stamp)
+                    stamps[key + id] = stamp;
+            }
+            result[property] = kept;
+        }
         // Properties no field covers go with the copy changed last (already in result); the bookkeeping is worked out here.
         result["Created"] = JsonSerializer.SerializeToNode(Later(local.Created, remote.Created) ? remote.Created : local.Created, RecordLock.Json);
         result["Changed"] = JsonSerializer.SerializeToNode(remoteNewer ? remote.Changed : local.Changed, RecordLock.Json);
@@ -262,6 +295,9 @@ public static class RecordMerge
         result["Deleted"] = JsonSerializer.SerializeToNode(Deleted(local, remote), RecordLock.Json);
         return result.Deserialize<T>(RecordLock.Json)!;
     }
+
+    private static List<(string Id, JsonNode Row)> Rows(JsonNode? list) =>
+        list is JsonArray array ? [.. array.OfType<JsonObject>().Where(o => o["Id"] is not null).Select(o => (o["Id"]!.GetValue<string>(), (JsonNode)o))] : [];
 
     private static List<string> Members(JsonNode? list) =>
         list is JsonArray array ? [.. array.Select(n => n?.GetValue<string>()).OfType<string>()] : [];

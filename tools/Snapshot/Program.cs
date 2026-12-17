@@ -5270,11 +5270,49 @@ SaveLooks("projects");
         projectsPage.OverviewPart.PostUpdateCommand.Execute(null);
         Check("A status update posted goes on the Overview and sets the header's status",
             projectsPage.OverviewPart.Updates.Count == 1 && projectsPage.EditHealth == Webignite.Core.Projects.ProjectHealth.AtRisk && !projectsPage.OverviewPart.IsWritingUpdate);
+        // People: the client's people on it, with their role and who gets updates; a role from a template waits for someone.
+        var peopleClient = services.Projects.Get(site.Id)!.ClientId;
+        var peterAshby = services.Contacts.Save(new Webignite.Core.Clients.Person { Id = Webignite.Core.Clients.Person.NewId(), Name = "Peter Ashby", ClientId = peopleClient, Emails = [new("Work", "peter@example.com")] }).Saved!;
+        var nomsa = services.Contacts.Save(new Webignite.Core.Clients.Person { Id = Webignite.Core.Clients.Person.NewId(), Name = "Nomsa Dlamini", ClientId = peopleClient, Role = "Office manager", Emails = [new("Work", "nomsa@example.com")] });
+        services.Projects.Change(site.Id, p => p with { People = Webignite.Core.Projects.ProjectPeople.Slots(["Finance"]) });
+        projectsPage.Refresh();
+        Dispatcher.UIThread.RunJobs();
+        projectsPage.PeoplePart.StartAddCommand.Execute(null);
+        projectsPage.PeoplePart.NewPerson = "Peter Ashby";
+        projectsPage.PeoplePart.NewRole = "Decision maker";
+        projectsPage.PeoplePart.AddCommand.Execute(null);
+        projectsPage.PeoplePart.StartAddCommand.Execute(null);
+        projectsPage.PeoplePart.NewPerson = "Nomsa Dlamini";
+        projectsPage.PeoplePart.NewRole = "Day-to-day contact";
+        projectsPage.PeoplePart.NewGetsUpdates = false;
+        projectsPage.PeoplePart.AddCommand.Execute(null);
+        Check("People on the Overview: a waiting role, then the people added, with who gets updates",
+            projectsPage.PeoplePart.People.Select(r => r.Role).SequenceEqual(["Finance", "Decision maker", "Day-to-day contact"])
+            && projectsPage.PeoplePart.People[0].IsWaiting && projectsPage.PeoplePart.UpdatesLine == "Updates go to Peter Ashby."
+            && services.Contacts.SendTo(services.Projects.Get(site.Id)!, ownPeople: true).To == peterAshby.Email);
         window.Width = 1900;
         Dispatcher.UIThread.RunJobs();
         Save("projects-overview");
+        SaveLooks("projects-overview");
+        {
+            var lookWas = services.Settings.Appearance;
+            services.Settings.Appearance = lookWas with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
+            Dispatcher.UIThread.RunJobs();
+            Save("projects-overview-dark");
+            services.Settings.Appearance = lookWas;
+            Dispatcher.UIThread.RunJobs();
+        }
+        projectsPage.PeoplePart.StartAddCommand.Execute(null);
+        projectsPage.PeoplePart.NewPerson = "Sipho Mokoena";
+        Dispatcher.UIThread.RunJobs();
+        Check("A name not in Contacts asks for their email, to add them there too", projectsPage.PeoplePart.IsNewContact);
+        Save("projects-overview-add-person");
+        projectsPage.PeoplePart.CancelAddCommand.Execute(null);
         window.Width = 1280;
         // Put the project back for the checks after.
+        services.Projects.Change(site.Id, p => p with { People = [] });
+        services.Contacts.Delete(peterAshby.Id);
+        services.Contacts.Delete(nomsa.Saved!.Id);
         services.Projects.DeleteTask(projectsPage.OverviewPart.Milestones.First(m => m.Title == "Client sign-off").Task.Id);
         services.Projects.ChangeTask(projectsPage.OverviewPart.Milestones.First().Task.Id, t => t with { Milestone = false });
         services.Projects.Change(site.Id, p => p with { Health = healthBefore, Updates = [], Links = [] });

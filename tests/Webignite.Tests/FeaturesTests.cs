@@ -57,7 +57,7 @@ public sealed class FeaturesTests
     public void The_switches_are_shared_and_each_feature_is_listed_once_with_a_line()
     {
         Assert.True(SharedSettings.IsShared(FeatureCatalogue.SettingName));
-        Assert.Equal(Enum.GetValues<Feature>(), FeatureCatalogue.All.Select(f => f.Feature));
+        Assert.Equal(Enum.GetValues<Feature>().Order(), FeatureCatalogue.All.Select(f => f.Feature).Order());
         Assert.Equal(FeatureCatalogue.All.Count, FeatureCatalogue.All.Select(f => f.Key).Distinct().Count());
         Assert.All(FeatureCatalogue.All, f => Assert.False(string.IsNullOrWhiteSpace(f.Line)));
     }

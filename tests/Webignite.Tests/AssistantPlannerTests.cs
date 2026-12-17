@@ -133,6 +133,22 @@ public sealed class AssistantPlannerTests : IDisposable
     }
 
     [Fact]
+    public void A_project_lists_the_clients_people_while_people_on_projects_is_on()
+    {
+        store.SaveContact(new Person { Id = "thandi", Name = "Thandi Nkosi", Emails = [new ContactWay("Work", "thandi@example.com")] });
+        var made = planner.CreateProject("Strategy review");
+        var project = store.ListProjects().Single(p => p.Name == "Strategy review");
+        store.SaveProject(project with { People = [new Webignite.Core.Projects.ProjectPerson { Id = "x", ContactId = "thandi", Role = "Decision maker", GetsUpdates = true }, new() { Id = "y", Role = "Finance" }] });
+
+        var people = planner.GetProject("Strategy review").People;
+        Assert.Equal([new AssistantPlanner.PersonLine("Thandi Nkosi", "thandi@example.com", "Decision maker", true), new AssistantPlanner.PersonLine("", "", "Finance", false)], people);
+
+        store.SetSetting(Webignite.Core.Layout.FeatureCatalogue.SettingName, new Webignite.Core.Layout.FeatureSettings().With(Webignite.Core.Layout.Feature.ProjectPeople, on: false));
+        Assert.Null(planner.GetProject("Strategy review").People);
+        Assert.NotNull(made);
+    }
+
+    [Fact]
     public void Unclear_or_wrong_input_comes_back_in_plain_words()
     {
         planner.CreateProject("Karoo shop");

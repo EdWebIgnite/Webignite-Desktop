@@ -29,7 +29,7 @@ public sealed class PlannerTools(AssistantPlanner planner)
 
     [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, OpenWorld = false)]
     [Description("One project in full: description, headings (sections), custom fields with their options, links, the latest "
-        + "status update and every top-level task.")]
+        + "status update, every top-level task, and the client's people on it with their role and whether they get updates (when Eddie uses that).")]
     public string GetProject([Description(ProjectHint)] string project) => Run(() => planner.GetProject(project));
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, OpenWorld = false)]
