@@ -222,7 +222,18 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     public bool HasProposals => Proposals.Count > 0;
 
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ProposalsWritingElsewhere))]
     public partial string ProposalsMessage { get; private set; } = "";
+
+    /// <summary>A mail couldn't open because another is being written: Show that mail goes to it.</summary>
+    public bool ProposalsWritingElsewhere => ProposalsMessage == MailDrafts.AnotherOpen;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void ShowWriting()
+    {
+        ProposalsMessage = "";
+        services.Go.ShowWriting();
+    }
 
     internal async Task Confirm(Webignite.Core.Assistants.AssistantProposal proposal)
     {

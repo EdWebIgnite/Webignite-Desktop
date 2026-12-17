@@ -7336,6 +7336,91 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
     services.Settings.ComposeInWindow = false;
 }
 
+// A draft Claude saved in Drafts: one click opens it in the editor, saying who drafted it, here or in a window of its
+// own that fits on the screen. With another mail being written, the draft says so where you look, with Show that mail.
+{
+    var draftsFolder = store.ListMailFolders(invoiceBox.Id).FirstOrDefault(f => f.Role == Webignite.Core.Mail.FolderRole.Drafts);
+    if (draftsFolder is null)
+    {
+        draftsFolder = new Webignite.Core.Mail.MailFolder { AccountId = invoiceBox.Id, Path = "Drafts", Name = "Drafts", Role = Webignite.Core.Mail.FolderRole.Drafts };
+        store.SaveMailFolder(draftsFolder);
+    }
+    var proofs = new Webignite.Core.Mail.OutgoingMail
+    {
+        AccountId = invoiceBox.Id, To = [new("Thandi Mokoena", "thandi@kendalcoffee.co.za")], Subject = "Brochure proofs",
+        Body = "Hi Thandi,\n\nThe brochure proofs are attached. Shout if anything needs changing before Friday." + Webignite.Core.Mail.Replies.StartBody(invoiceBox.Signature),
+    };
+    var drafted = Webignite.Mail.MailComposer.Build(proofs, invoiceBox, files: [("Brochure proofs.pdf", new byte[24_000])]);
+    drafted.Headers.Add(Webignite.Mail.MailComposer.DraftedByHeader, "Claude");
+    const uint proofsUid = 9001;
+    store.SaveMailBody(invoiceBox.Id, draftsFolder.Path, proofsUid, Webignite.Mail.MailComposer.ToBytes(drafted));
+    store.SaveMailSummaries([new Webignite.Core.Mail.MailSummary
+    {
+        AccountId = invoiceBox.Id, Folder = draftsFolder.Path, Uid = proofsUid, MessageId = drafted.MessageId, Date = DateTimeOffset.Now,
+        From = new(invoiceBox.DisplayName, invoiceBox.Address), To = proofs.To, Subject = proofs.Subject, Seen = true, HasAttachments = true,
+        Preview = "The brochure proofs are attached.",
+    }]);
+    Open(Page.Mail);
+    var drafts = vm.Mail;
+    if (drafts.Composer is not null)
+        drafts.Composer.DiscardCommand.Execute(null);
+    drafts.Reload();
+    drafts.Open(drafts.Mailboxes.SelectMany(m => m.Folders).First(f => f.Kind == FolderKind.Folder && f.Mailbox.Id == invoiceBox.Id && f.Path == draftsFolder.Path));
+    void ClickDraft()
+    {
+        var clicked = drafts.Select(drafts.Messages.First(r => r.Summary.Uid == proofsUid));
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (!clicked.IsCompleted && DateTime.UtcNow < until)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(10);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+    ClickDraft();
+    Check("One click on a draft Claude saved opens it in the editor, saying who drafted it, with its file",
+        drafts.Composer is { HasDraftedBy: true, Heading: "Draft", Attachments.Count: 1 } && drafts.ShowComposerHere);
+    Save("mail-assistant-draft");
+    drafts.Composer!.DiscardCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    services.Settings.ComposePlace = null;
+    services.Settings.ComposeInWindow = true;
+    drafts.Reader!.EditDraftCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    var draftWindow = window.ComposeWindows.FirstOrDefault();
+    var onScreen = window.Screens.ScreenFromWindow(window)?.WorkingArea;
+    Check("In a window of its own, the draft opens no bigger than the screen and wholly on it",
+        draftWindow is not null && draftWindow.Height <= WindowFit.StartHeight
+        && (onScreen is not { } area || (draftWindow.Position.X >= area.X && draftWindow.Position.Y >= area.Y
+            && draftWindow.Position.Y + (draftWindow.Height + WindowFit.FrameHeight) <= area.Bottom + 1)));
+    if (draftWindow is not null)
+    {
+        SaveWindow(draftWindow, "mail-assistant-draft-window");
+        draftWindow.Width = 700;
+        draftWindow.Position = new PixelPoint(draftWindow.Position.X + 10, draftWindow.Position.Y);
+    }
+    drafts.Composer!.CloseCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("A mail window's size and place are kept for the next one on this PC", services.Settings.ComposePlace is { Width: 700 });
+
+    // Another mail with something typed in it, in its own window: clicking the draft says so in the reader.
+    drafts.WriteCommand.Execute(null);
+    drafts.Composer!.Subject = "Hosting renewal";
+    Dispatcher.UIThread.RunJobs();
+    ClickDraft();
+    Check("With another mail being written, clicking the draft says so where you look, with Show that mail",
+        drafts.Reader is { WritingElsewhere: true } && drafts.Composer is { Subject: "Hosting renewal" });
+    Save("mail-assistant-draft-writing-elsewhere");
+    drafts.Reader!.ShowWritingCommand.Execute(null);
+    Check("Show that mail clears the note", drafts.Reader is { WritingElsewhere: false });
+    drafts.Composer!.DiscardCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    services.Settings.ComposeInWindow = false;
+    store.DeleteMailMessages(invoiceBox.Id, draftsFolder.Path, [proofsUid]);
+    services.Settings.ComposePlace = null;
+}
+
 // Quotes and invoices made in Webignite instead of Xero: numbered here, locked, paid off here.
 {
     services.Settings.Documents = services.Settings.Documents with { MakeInWebignite = true };

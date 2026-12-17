@@ -13,6 +13,12 @@ public static partial class MailComposer
     /// <summary>Header on drafts that Claude or ChatGPT saved, so the app can say who wrote it.</summary>
     public const string DraftedByHeader = "X-Webignite-Drafted-By";
 
+    /// <summary>
+    /// Header on an assistant's draft once the person has changed and saved it: Claude or ChatGPT saving the same mail
+    /// again then puts theirs beside it rather than replacing what the person wrote.
+    /// </summary>
+    public const string EditedHeader = "X-Webignite-Edited";
+
     /// <param name="files">Files to attach as they are, beside the mail's own attachments: those Claude or ChatGPT put on a draft.</param>
     public static MimeMessage Build(OutgoingMail mail, MailAccount from, byte[]? source = null, IReadOnlyList<(string Name, byte[] Data)>? files = null)
     {
@@ -186,6 +192,7 @@ public static partial class MailComposer
             References = draft.References.ToList(),
             Attachments = MailReader.Attachments(draft).Select(a => new OutgoingAttachment(a.FileName, a.Size, SourceIndex: a.Index)).ToList(),
             DraftUid = uid,
+            DraftedBy = draft.Headers[DraftedByHeader] is { Length: > 0 } who ? who : null,
         };
     }
 

@@ -41,6 +41,12 @@ public sealed partial class ComposeViewModel : PhonePage
         startedAs = Written();
     }
 
+    /// <summary>Claude or ChatGPT, when one of them drafted this mail; said above it.</summary>
+    public string? DraftedBy => start.DraftedBy;
+
+    public bool HasDraftedBy => DraftedBy is not null;
+    public string DraftedByText => $"Drafted by {DraftedBy}. Read it through before you send it.";
+
     public override string Title => start.DraftUid is not null ? "Draft"
         : start.Quote is { IsForward: true } ? "Forward"
         : start.Quote is not null ? "Reply"
@@ -206,7 +212,7 @@ public sealed partial class ComposeViewModel : PhonePage
         {
             try
             {
-                DraftUid = await Services.Mail.SaveDraftAsync(From, Build(), DraftUid);
+                DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid);
                 return (false, e.Message + " It's kept in Drafts.");
             }
             catch (MailException)
@@ -219,7 +225,7 @@ public sealed partial class ComposeViewModel : PhonePage
     [RelayCommand]
     private async Task KeepDraft()
     {
-        if (await Busy(async () => DraftUid = await Services.Mail.SaveDraftAsync(From, Build(), DraftUid)))
+        if (await Busy(async () => DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid)))
         {
             handedOver = true;
             Shell.Back();
@@ -263,7 +269,7 @@ public sealed partial class ComposeViewModel : PhonePage
         await Task.Yield();
         try
         {
-            DraftUid = await Services.Mail.SaveDraftAsync(From, Build(), DraftUid);
+            DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid);
         }
         catch (MailException e)
         {
@@ -297,6 +303,21 @@ public sealed partial class ComposeViewModel : PhonePage
 
     private MimeKit.MimeMessage Build() =>
         MailComposer.Build(Outgoing(), From, source, [.. Files.Where(f => f.Data is not null).Select(f => (f.Name, f.Data!))]);
+
+    /// <summary>
+    /// The mail as kept in Drafts: an assistant's draft still says who drafted it, and that it was changed since, so
+    /// Claude or ChatGPT saving the same mail again doesn't replace it. The mail that goes carries neither.
+    /// </summary>
+    private MimeKit.MimeMessage Draft()
+    {
+        var message = Build();
+        if (DraftedBy is { } who)
+        {
+            message.Headers.Add(MailComposer.DraftedByHeader, who);
+            message.Headers.Add(MailComposer.EditedHeader, "yes");
+        }
+        return message;
+    }
 
     private static string Boxed(IReadOnlyList<MailPerson> people) => people.Count == 0 ? "" : Recipients.Format(people) + ", ";
 }

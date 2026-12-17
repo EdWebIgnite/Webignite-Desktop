@@ -54,6 +54,9 @@ public sealed record OutgoingMail
 
     /// <summary>A designed frame put around the words as the mail goes (quotes and invoices); null for plain mail.</summary>
     public MailLayout? Layout { get; init; }
+
+    /// <summary>Claude or ChatGPT, when one of them drafted it. Kept on the draft as it is saved; never on the mail that goes.</summary>
+    public string? DraftedBy { get; init; }
 }
 
 /// <summary>A picture inside the mail's text, sent as part of the message.</summary>
@@ -107,6 +110,16 @@ public static class Recipients
     }
 
     public static string Format(IEnumerable<MailPerson> people) => string.Join(", ", people.Select(p => p.ToString()));
+
+    /// <summary>
+    /// What an address box says, as the people in it: the same for "Lucy &lt;lucy@x.co.za&gt;" and the box's own
+    /// "Lucy &lt;lucy@x.co.za&gt;, " with a place to type the next one, so showing a mail doesn't count as changing it.
+    /// </summary>
+    public static string Key(string? text)
+    {
+        var (people, bad) = Parse(text);
+        return Format(people) + (bad.Count > 0 ? " | " + string.Join(", ", bad) : "");
+    }
 
     // Splits on commas and semicolons, except inside quotes or angle brackets ("Mokoena, Thandi" <t@k.co.za>).
     /// <summary>

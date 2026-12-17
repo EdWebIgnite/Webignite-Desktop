@@ -94,6 +94,9 @@
         <Button DockPanel.Dock="Right" Classes="link" Content="Close" Command="{Binding CloseCommand}" />
         <TextBlock Classes="h2" Text="{Binding Heading}" />
       </DockPanel>
+      <Border Classes="card" Padding="12,8" IsVisible="{Binding HasDraftedBy}" Background="{DynamicResource InvoiceSoft}">
+        <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding DraftedByText}" />
+      </Border>
 
       <DockPanel IsVisible="{Binding ManyAccounts}">
         <TextBlock DockPanel.Dock="Left" Width="64" Classes="muted" Text="From" VerticalAlignment="Center" />

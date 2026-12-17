@@ -53,6 +53,9 @@
 
     <ScrollViewer>
       <StackPanel>
+        <Border Margin="16,10,16,0" Padding="12,8" CornerRadius="8" Background="{DynamicResource MarkSoft}" IsVisible="{Binding HasDraftedBy}">
+          <TextBlock Classes="small" Text="{Binding DraftedByText}" TextWrapping="Wrap" />
+        </Border>
         <Border Classes="field" IsVisible="{Binding CanPickFrom}">
           <Grid ColumnDefinitions="64,*">
             <TextBlock Classes="muted" Text="From" VerticalAlignment="Center" />

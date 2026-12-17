@@ -184,6 +184,26 @@ Settle();
 shell.Back();
 shell.CloseNoteCommand.Execute(null);
 
+// A reply Claude saved in Drafts opens on the phone ready to change, saying who drafted it.
+{
+    var leah = shell.Services.Store.GetMailBody(seeded.Id, "INBOX", 45)!;
+    var drafted = Webignite.Mail.MailComposer.Reply(leah, seeded, [seeded.Address], all: false) with
+    {
+        Body = "Hi Leah,\n\nThanks for letting me know. I'm looking at the form now and will let you know once it's sending again.",
+    };
+    var message = Webignite.Mail.MailComposer.Build(drafted, seeded);
+    message.Headers.Add(Webignite.Mail.MailComposer.DraftedByHeader, "Claude");
+    var bytes = Webignite.Mail.MailComposer.ToBytes(message);
+    var opened = new ComposeViewModel(shell, seeded, Webignite.Mail.MailComposer.FromDraft(bytes, seeded, 12), source: bytes);
+    shell.Go(opened);
+    Settle();
+    Check("A draft Claude saved opens on the phone saying who drafted it, threaded to the mail it answers",
+        opened is { HasDraftedBy: true, Title: "Draft" } && opened.Body.StartsWith("Hi Leah", StringComparison.Ordinal) && opened.Quoted is not null);
+    Save("assistant-draft");
+    shell.Back();
+    shell.CloseNoteCommand.Execute(null);
+}
+
 list.WriteCommand.Execute(null);
 Settle();
 var write = (ComposeViewModel)shell.Current!;
