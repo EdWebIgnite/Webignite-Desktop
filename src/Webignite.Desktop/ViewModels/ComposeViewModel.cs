@@ -228,7 +228,7 @@ public partial class ComposeViewModel : ViewModelBase
     /// <summary>Whether anything has changed since it was opened or last saved.</summary>
     public bool HasChanges => State() != savedState;
 
-    private string State() => string.Join('\u0001', From.Id, To, Cc, Bcc, ReplyTo, Subject, RichHtml.Write(Document, PictureId),
+    private string State() => string.Join('\u0001', From.Id, Recipients.Key(To), Recipients.Key(Cc), Recipients.Key(Bcc), Recipients.Key(ReplyTo), Subject, RichHtml.Write(Document, PictureId),
         string.Join('|', Attachments.Select(a => a.Name)));
 
     // The same picture keeps the same id through undo and copies, which share its bytes.

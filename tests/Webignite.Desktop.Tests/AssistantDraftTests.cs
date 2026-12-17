@@ -95,10 +95,13 @@ public sealed class AssistantDraftTests
         Assert.Equal(reply, composer.HasQuote);
         Assert.Equal(reply, !string.IsNullOrEmpty(composer.Subject) && composer.Subject.StartsWith("Re:", StringComparison.Ordinal));
 
-        // Typed into, in a window of its own as the app shows it.
+        // Typed into, in a window of its own as the app shows it. Only opened, it has nothing to save.
         var window = new ComposeWindow(composer);
         window.Show();
         Dispatcher.UIThread.RunJobs();
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(composer.HasChanges, $"To '{composer.To}' Cc '{composer.Cc}' Subject '{composer.Subject}'");
         var editor = window.GetVisualDescendants().OfType<RichTextEditor>().First();
         editor.StartTyping();
         Dispatcher.UIThread.RunJobs();

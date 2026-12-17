@@ -108,4 +108,13 @@ public sealed class AssistantDraftReplaceTests : IDisposable
         Assert.False(DraftsOpen.IsOpen(open, "work", 1, now));
         Assert.Empty(DraftsOpen.Without(open, "work", 2));
     }
+
+    [Fact]
+    public void An_address_box_s_trailing_comma_is_not_a_change_but_another_person_is()
+    {
+        Assert.Equal(Recipients.Key("Lucy <lucy@example.com>"), Recipients.Key("Lucy <lucy@example.com>, "));
+        Assert.Equal(Recipients.Key(""), Recipients.Key(" "));
+        Assert.NotEqual(Recipients.Key("lucy@example.com"), Recipients.Key("lucy@example.com, sam@example.com"));
+        Assert.NotEqual(Recipients.Key("lucy@example.com"), Recipients.Key("lucy@example.com, sam@"));
+    }
 }

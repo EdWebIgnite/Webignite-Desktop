@@ -111,6 +111,16 @@ public static class Recipients
 
     public static string Format(IEnumerable<MailPerson> people) => string.Join(", ", people.Select(p => p.ToString()));
 
+    /// <summary>
+    /// What an address box says, as the people in it: the same for "Lucy &lt;lucy@x.co.za&gt;" and the box's own
+    /// "Lucy &lt;lucy@x.co.za&gt;, " with a place to type the next one, so showing a mail doesn't count as changing it.
+    /// </summary>
+    public static string Key(string? text)
+    {
+        var (people, bad) = Parse(text);
+        return Format(people) + (bad.Count > 0 ? " | " + string.Join(", ", bad) : "");
+    }
+
     // Splits on commas and semicolons, except inside quotes or angle brackets ("Mokoena, Thandi" <t@k.co.za>).
     /// <summary>
     /// An address box as chips, as Gmail shows them: every address followed by a comma or semicolon is done (a
