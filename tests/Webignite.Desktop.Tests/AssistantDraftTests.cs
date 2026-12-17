@@ -240,4 +240,118 @@ public sealed class AssistantDraftTests
         Assert.Equal("Claude", opened!.DraftedBy);
         Assert.Equal("lucy@example.com", Assert.Single(opened.To).Address);
     });
+
+    private static FolderNodeViewModel? FromAssistants(MailViewModel mail) =>
+        mail.Mailboxes[0].Folders.FirstOrDefault(f => f.Kind == FolderKind.FromAssistants);
+
+    [Fact]
+    public Task From_Claude_and_ChatGPT_sits_on_top_with_a_count_only_while_something_waits() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var demo = Demo(app);
+        // The demo waits with a task, a chase and a meeting move: only the chase is mail.
+        var mail = new MailViewModel(demo);
+        var row = FromAssistants(mail);
+        Assert.NotNull(row);
+        Assert.Same(row, mail.Mailboxes[0].Folders[0]);
+        Assert.Equal("1", row.UnreadText);
+
+        SaveAssistantDraft(demo, reply: false);
+        mail.Reload();
+        Assert.Equal("2", FromAssistants(mail)!.UnreadText);
+
+        app.Store.SetSetting("assistant-proposals", new List<Webignite.Core.Assistants.AssistantProposal>());
+        app.Store.DeleteMailMessages(DemoLoader.MailAccountId, "Drafts", [1]);
+        mail.Reload();
+        Assert.Null(FromAssistants(mail));
+        mail.Dispose();
+    });
+
+    [Fact]
+    public Task Overview_builds_Waiting_for_you_to_confirm_only_while_something_waits() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var demo = Demo(app);
+        var overview = new OverviewViewModel(demo);
+        Assert.True(overview.HasProposals);
+        var window = new Window { Width = 1200, Height = 900, Content = new OverviewView { DataContext = overview } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        FoldCard? Card() => window.GetVisualDescendants().OfType<FoldCard>().FirstOrDefault(c => c.Key == "overview.proposals");
+        Assert.NotNull(Card());
+        Assert.Contains(Card()!.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, "Confirm"));
+
+        // Nothing waiting: the card isn't there at all, and comes back when something does.
+        var waiting = demo.Proposals.Waiting;
+        app.Store.SetSetting("assistant-proposals", new List<Webignite.Core.Assistants.AssistantProposal>());
+        demo.Proposals.ChangedElsewhere();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(Card());
+        app.Store.SetSetting("assistant-proposals", waiting.ToList());
+        demo.Proposals.ChangedElsewhere();
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(Card());
+        window.Close();
+    });
+
+    [Fact]
+    public Task It_lists_them_newest_first_opens_one_with_a_click_and_lets_them_go_with_Undo_in_step_with_Overview() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        var demo = Demo(app);
+        demo.Settings.ComposeInWindow = false;
+        var opened = new List<OutgoingMail>();
+        demo.Go.ComposeMailAction = (m, _, _, _) =>
+        {
+            opened.Add(m);
+            return true;
+        };
+        SaveAssistantDraft(demo, reply: false);
+        var mail = new MailViewModel(demo);
+        var overview = new OverviewViewModel(demo);
+        var waiting = overview.Proposals.Count;
+        mail.Open(FromAssistants(mail)!);
+
+        Assert.True(mail.ShowsAssistants);
+        Assert.Equal("From Claude and ChatGPT", mail.ListTitle);
+        var items = mail.AssistantsPart.Items;
+        Assert.Equal(2, items.Count);
+        Assert.True(items[0].Entry.IsDraft);
+        Assert.Equal("Delete draft", items[0].DismissText);
+        Assert.Equal("Decline", items[1].DismissText);
+
+        // Decline the chase: gone from here and from Overview; Undo brings it back to both.
+        var chase = items[1].Entry.Proposal!;
+        await items[1].DismissCommand.ExecuteAsync(null);
+        Assert.Single(mail.AssistantsPart.Items);
+        Assert.Equal("1", FromAssistants(mail)!.UnreadText);
+        Assert.DoesNotContain(overview.Proposals, p => p.Title == chase.Title);
+        Assert.Equal(waiting - 1, overview.Proposals.Count);
+        Assert.True(demo.UndoLast());
+        Assert.Equal(2, mail.AssistantsPart.Items.Count);
+        Assert.Equal(waiting, overview.Proposals.Count);
+
+        // Open the chase: it opens in Mail to send, saying who drafted it, and goes from both lists.
+        await mail.AssistantsPart.Items.Single(i => !i.Entry.IsDraft).OpenCommand.ExecuteAsync(null);
+        Assert.Equal("Claude", Assert.Single(opened).DraftedBy);
+        Assert.Single(mail.AssistantsPart.Items);
+        Assert.Equal(waiting - 1, overview.Proposals.Count);
+
+        // Open the draft: one click, straight into the editor.
+        await mail.AssistantsPart.Items[0].OpenCommand.ExecuteAsync(null);
+        Assert.Equal("Claude", Assert.IsType<ComposeViewModel>(mail.Composer).DraftedBy);
+        mail.Composer!.DiscardCommand.Execute(null);
+
+        // Delete draft puts it in Trash, with Undo.
+        await mail.AssistantsPart.Items[0].DismissCommand.ExecuteAsync(null);
+        Assert.Empty(app.Store.ListMailSummaries(DemoLoader.MailAccountId, "Drafts"));
+        Assert.True(mail.AssistantsPart.IsEmpty);
+        Assert.True(mail.ShowsAssistants);
+        Assert.True(demo.UndoLast());
+        for (var i = 0; i < 50 && app.Store.ListMailSummaries(DemoLoader.MailAccountId, "Drafts").Count == 0; i++)
+            await Task.Delay(10);
+        Assert.Single(app.Store.ListMailSummaries(DemoLoader.MailAccountId, "Drafts"));
+        overview.Dispose();
+        mail.Dispose();
+    });
 }

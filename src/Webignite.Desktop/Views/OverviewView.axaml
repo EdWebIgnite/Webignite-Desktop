@@ -178,32 +178,38 @@
     </Border>
     </StackPanel>
 
-    <!-- What Claude and ChatGPT prepared: nothing happens until Confirm; a mail only opens in Mail. -->
-    <c:FoldCard Key="overview.proposals" Header="Waiting for you to confirm" Icon="{StaticResource Icon.Check}" Shows="{Binding HasProposals}">
-      <StackPanel Spacing="8">
-        <ItemsControl ItemsSource="{Binding Proposals}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ProposalWaitingRow">
-              <DockPanel Margin="0,4">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
-                  <Button Classes="primary" Content="Confirm" Command="{Binding ConfirmCommand}" />
-                  <Button Classes="quiet" Content="Decline" Command="{Binding DeclineCommand}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                  <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextWrapping="Wrap" />
-                </StackPanel>
+    <!-- What Claude and ChatGPT prepared: nothing happens until Confirm; a mail only opens in Mail. Built only while something waits. -->
+    <ContentControl Content="{Binding ProposalsCard}">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:OverviewViewModel">
+          <c:FoldCard Key="overview.proposals" Header="Waiting for you to confirm" Icon="{StaticResource Icon.Check}">
+            <StackPanel Spacing="8">
+              <ItemsControl ItemsSource="{Binding Proposals}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ProposalWaitingRow">
+                    <DockPanel Margin="0,4">
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <Button Classes="primary" Content="Confirm" Command="{Binding ConfirmCommand}" />
+                        <Button Classes="quiet" Content="Decline" Command="{Binding DeclineCommand}" />
+                      </StackPanel>
+                      <StackPanel Spacing="1">
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <DockPanel IsVisible="{Binding ProposalsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <Button DockPanel.Dock="Right" Classes="quiet" Content="Show that mail" Margin="10,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding ShowWritingCommand}" IsVisible="{Binding ProposalsWritingElsewhere}" />
+                <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding ProposalsMessage}" TextWrapping="Wrap" VerticalAlignment="Center" />
               </DockPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <DockPanel IsVisible="{Binding ProposalsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-          <Button DockPanel.Dock="Right" Classes="quiet" Content="Show that mail" Margin="10,0,0,0" VerticalAlignment="Center"
-                  Command="{Binding ShowWritingCommand}" IsVisible="{Binding ProposalsWritingElsewhere}" />
-          <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding ProposalsMessage}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        </DockPanel>
-      </StackPanel>
-    </c:FoldCard>
+            </StackPanel>
+          </c:FoldCard>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
 
     <!-- The daily summary and the weekly agenda, drafted in Mail from what is in the app. -->
     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowBriefs}">

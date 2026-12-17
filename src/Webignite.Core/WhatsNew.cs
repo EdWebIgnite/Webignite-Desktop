@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-17-from-assistants",
+        [
+            "Mail has From Claude and ChatGPT at the top of the folders while anything waits there: the mail they prepared and the drafts they saved, newest first. Click one to open it, or Decline or Delete draft, with Undo. What you confirm or decline here goes from Overview too.",
+        ],
+        []),
         new("2026-12-17-assistant-drafts",
         [
             "A draft Claude or ChatGPT saved in Drafts opens straight into the editor with one click, on the PC and the phone, with who drafted it said above it. If Claude saves the same mail again while you have it open, yours is left as it is and you're told.",

@@ -66,6 +66,9 @@ public partial class MainViewModel : ViewModelBase
             if (area == "mail")
                 foreach (var mail in Built<MailViewModel>(Page.Mail))
                     mail.Reload();
+            // What Claude or ChatGPT prepared shows on Overview and in Mail's From Claude and ChatGPT.
+            if (area == "proposals")
+                services.Proposals.ChangedElsewhere();
             if (area == "projects")
             {
                 services.Projects.ChangedElsewhere();

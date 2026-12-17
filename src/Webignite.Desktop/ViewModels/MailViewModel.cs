@@ -41,6 +41,21 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     public MailTaskPart TaskPart { get; }
     public MailFocusPart FocusPart { get; }
     public MailSummaryPart SummaryPart { get; }
+
+    /// <summary>From Claude and ChatGPT: what they prepared to be sent, shown in the list's place while it is open.</summary>
+    public MailAssistantsPart AssistantsPart { get; }
+
+    /// <summary>From Claude and ChatGPT is open (and no search typed): its own list shows instead of the mail.</summary>
+    public bool ShowsAssistants => CurrentFolder is { Kind: FolderKind.FromAssistants } && Search.Trim().Length == 0;
+
+    public bool ShowsMailList => !ShowsAssistants;
+
+    // Confirmed or declined on Overview, or prepared by Claude or ChatGPT: the count and the list follow.
+    private void AssistantsChanged()
+    {
+        if (!letGo)
+            Reload();
+    }
     private IReadOnlyList<MailAccount> accounts = [];
     private IReadOnlyList<MailCategory> categories = [];
     private bool syncing;
@@ -56,6 +71,8 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         TaskPart = new(services, this);
         FocusPart = new(services, this);
         SummaryPart = new(services, this);
+        AssistantsPart = new(services, this);
+        services.Proposals.Changed += AssistantsChanged;
         Setup = new MailSetupViewModel(services, OnSetupDone);
         Panels = new PanelsViewModel(services.Settings, "mail",
             [("folders", "Folders"), ("messages", "Messages"), ("reader", "Reading pane")]);
@@ -79,7 +96,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     public MailSetupViewModel Setup { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ListTitle), nameof(CanLoadOlder))]
+    [NotifyPropertyChangedFor(nameof(ListTitle), nameof(CanLoadOlder), nameof(ShowsAssistants), nameof(ShowsMailList))]
     public partial FolderNodeViewModel? CurrentFolder { get; set; }
 
     [ObservableProperty]
@@ -110,6 +127,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     public void Dispose()
     {
         letGo = true;
+        services.Proposals.Changed -= AssistantsChanged;
         searching?.Cancel();
         searching?.Dispose();
         searching = null;
@@ -220,7 +238,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             CloseComposer(empty);
     }
     public bool HasReader => Reader is not null;
-    public bool NoMessages => Messages.Count == 0;
+    public bool NoMessages => Messages.Count == 0 && !ShowsAssistants;
     public bool HasCategories => Categories.Count > 0;
 
     /// <summary>The projects picked for the folder list, under their clients, each a list of the mail filed under it.</summary>
@@ -284,6 +302,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         {
             FolderKind.AllInboxes => "All inboxes",
             FolderKind.Important => "Important",
+            FolderKind.FromAssistants => Webignite.Core.Assistants.AssistantMailbox.Name,
             _ => $"{f.Name}  ·  {f.Mailbox.Address}",
         }
         : "";
@@ -324,6 +343,8 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     partial void OnSearchChanged(string value)
     {
         OnPropertyChanged(nameof(ListTitle));
+        OnPropertyChanged(nameof(ShowsAssistants));
+        OnPropertyChanged(nameof(ShowsMailList));
         OnPropertyChanged(nameof(EmptyText));
         searching?.Cancel();
         searching = null;
@@ -370,7 +391,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         Mailboxes.Clear();
         Mailboxes.Add(MailboxNodeViewModel.Smart(this, accounts.Count > 1
             ? accounts.Sum(a => services.Store.ListMailFolders(a.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Unread ?? 0)
-            : (int?)null));
+            : (int?)null, AssistantsPart.Count(), assistantsOpen: currentKey == "!assistants"));
         var opened = services.Settings.OpenedMailboxes;
         var ownOpened = services.Settings.OpenedMailboxFolders;
         var foldersOpened = services.Settings.OpenedMailFolders;
@@ -555,6 +576,11 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             list = services.Store.FindMail(ids, s => MailCategories.Has(s, category.Keyword) && !InBin(s), 500);
         else if (CurrentFolder is { Kind: FolderKind.Important })
             list = services.Store.FindMail(ids, s => s.Flagged && !InBin(s), 500);
+        else if (CurrentFolder is { Kind: FolderKind.FromAssistants })
+        {
+            list = [];
+            AssistantsPart.Load();
+        }
         else if (CurrentFolder is { Kind: FolderKind.AllInboxes })
             list = accounts
                 .SelectMany(a => services.Store.ListMailFolders(a.Id).Where(f => f.Role == FolderRole.Inbox)

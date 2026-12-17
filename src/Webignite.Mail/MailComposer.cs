@@ -19,6 +19,24 @@ public static partial class MailComposer
     /// </summary>
     public const string EditedHeader = "X-Webignite-Edited";
 
+    /// <summary>
+    /// Claude or ChatGPT, when one of them drafted this mail (its <see cref="DraftedByHeader"/>); null otherwise. Reads
+    /// only the headers.
+    /// </summary>
+    public static string? DraftedByOf(byte[] mime)
+    {
+        try
+        {
+            using var stream = new MemoryStream(mime, writable: false);
+            var headers = HeaderList.Load(stream);
+            return headers[DraftedByHeader] is { Length: > 0 } who ? who.Trim() : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
     /// <param name="files">Files to attach as they are, beside the mail's own attachments: those Claude or ChatGPT put on a draft.</param>
     public static MimeMessage Build(OutgoingMail mail, MailAccount from, byte[]? source = null, IReadOnlyList<(string Name, byte[] Data)>? files = null)
     {
