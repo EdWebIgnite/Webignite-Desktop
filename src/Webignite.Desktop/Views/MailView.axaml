@@ -631,7 +631,7 @@
               <ComboBox Grid.Column="1" ItemsSource="{Binding ClientChoices}" SelectedItem="{Binding ClientFilter}" IsVisible="{Binding HasClientChoices}"
                         Width="130" Margin="8,0,0,0" ToolTip.Tip="Show only one client's mail in this list" />
             </Grid>
-            <ItemsControl ItemsSource="{Binding Filters}">
+            <ItemsControl ItemsSource="{Binding Filters}" IsVisible="{Binding ShowsMailList}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
