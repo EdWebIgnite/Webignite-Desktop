@@ -89,6 +89,7 @@ Features that make the Planner fit any business running long client jobs (consul
 - **Order agreed (quick wins first):** 4 People on a project with roles, 1 All projects at a glance, 7 Needed from the client, 12 Forms and surveys, 16 Feedback, 10 Time and money, 6 Timeline phases and zoom, 8 Sessions, 14 Dependencies across projects.
 - **Ask before building 10:** time entries don't sync between the PCs today (no sync kind for them), so a project's time card would only show this PC's time. Ask whether time should sync, and whether to fold in the hours log idea below.
 - For each feature: say what's there first, ask questions one at a time with a recommendation, then build.
+- Branches: Eddie allowed a branch of its own per feature (`claude/<feature>`, 17 Dec), so a PR needn't wait for the one before to merge. One built on another unmerged PR says so, and takes main in once that one merges.
 
 ## Eddie's to-do list (things only he can do)
 
