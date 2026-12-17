@@ -184,7 +184,7 @@
                 <TextBox Text="{Binding Phone}" PlaceholderText="Optional" />
               </StackPanel>
             </Grid>
-            <StackPanel>
+            <StackPanel IsVisible="{Binding ShowsTime}">
               <TextBlock Classes="label" Text="Hourly rate" />
               <TextBox Text="{Binding HourlyRate}" PlaceholderText="e.g. 650, so Time shows what the hours are worth" />
             </StackPanel>
@@ -508,10 +508,10 @@
                            IsVisible="{Binding OnboardingMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </c:FoldSection>
-            <c:FoldSection Key="projects" Title="Projects and time" Icon="{StaticResource Icon.Time}" Summary="{Binding ProjectsSummary}" IsVisible="{Binding IsSaved}">
+            <c:FoldSection Key="projects" Title="{Binding ProjectsTitle}" Icon="{StaticResource Icon.Time}" Summary="{Binding ProjectsSummary}" IsVisible="{Binding IsSaved}">
               <StackPanel Spacing="10">
                 <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasProjects}"
-                           Text="Add a project, like New website or Monthly SEO. It's in the Planner too, and you can log time and file mail under it." />
+                           Text="{Binding ProjectsHint}" />
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" IsVisible="{Binding HasProjects}"
                            Text="Click a project to open it in the Planner. Tick it when it's finished; its time is kept." />
                 <ItemsControl ItemsSource="{Binding ProjectRows}" IsVisible="{Binding HasProjects}">
@@ -526,7 +526,7 @@
                                   ToolTip.Tip="Open this project in the Planner" />
                           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding For}" IsVisible="{Binding HasFor}" />
                           <!-- Time logged, and the project's own rate when it differs from the client's. -->
-                          <StackPanel Orientation="Horizontal" Spacing="8">
+                          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowsTime}">
                             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Time}" VerticalAlignment="Center" />
                             <TextBox Text="{Binding Rate, UpdateSourceTrigger=LostFocus}" Width="96" MinHeight="0" FontSize="{DynamicResource Text12}" Padding="6,2"
                                      PlaceholderText="Own rate, R" Classes.problem="{Binding RateProblem}"

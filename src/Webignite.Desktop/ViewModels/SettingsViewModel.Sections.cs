@@ -26,6 +26,7 @@ public partial class SettingsViewModel
         new("screenshots", "Screenshots and screen tools"),
         new("reminders", "Reminders and sweeps"),
         new("shortcuts", "Shortcuts"),
+        new("features", "Features"),
         new("look", "Look and feel"),
         new("colours", "Colours"),
         new("xero", "Xero"),
@@ -44,7 +45,7 @@ public partial class SettingsViewModel
     public IReadOnlyList<Section> ShownSections => [.. Sections.Where(s => services.Settings.PaTools || !PaSections.Contains(s.Key))];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
+    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
         nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPaDiaries), nameof(ShowBusinessDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]
     public partial Section Current { get; set; } = Sections[0];
 
@@ -64,6 +65,10 @@ public partial class SettingsViewModel
     public SettingsMoneySortViewModel MoneySort => field ??= new SettingsMoneySortViewModel(services);
     public bool ShowBackups => Current.Key == "backups";
     public bool ShowLook => Current.Key == "look";
+    public bool ShowFeatures => Current.Key == "features";
+
+    /// <summary>Settings, Features: the switches the whole workspace shares, made the first time its section shows.</summary>
+    public SettingsFeaturesViewModel Features => field ??= new SettingsFeaturesViewModel(services);
     public bool ShowMail => Current.Key == "mail";
     public bool ShowFiles => Current.Key == "files";
     public bool ShowScreenshots => Current.Key == "screenshots";

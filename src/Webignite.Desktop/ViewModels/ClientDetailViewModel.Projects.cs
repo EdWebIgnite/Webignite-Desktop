@@ -111,6 +111,7 @@ public sealed partial class ClientProjectRow : ObservableObject
     public string For => string.IsNullOrWhiteSpace(project.For) ? "" : "For " + project.For.Trim();
     public bool HasFor => For.Length > 0;
     public string Time { get; }
+    public bool ShowsTime => owner.ShowsTime;
     public string Line { get; }
     public bool IsLate { get; }
 

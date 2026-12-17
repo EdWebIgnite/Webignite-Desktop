@@ -320,7 +320,7 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Family, "Family", () => new FamilyViewModel(services), "Family") { InPlanner = true, ForPa = true },
             new Module(Page.Renewals, "Renewals", () => new RenewalsViewModel(services), "Renewals") { InPlanner = true },
             // Tucked away: the work isn't billed by the hour, so Time is off the ribbon, last under More and in search.
-            new Module(Page.Time, "Time", () => new TimeViewModel(services), "Time") { InPlanner = true, OffRibbon = true },
+            new Module(Page.Time, "Time", () => new TimeViewModel(services), "Time") { InPlanner = true, OffRibbon = true, Feature = Webignite.Core.Layout.Feature.Time },
             new Module(Page.MyPages, "My pages", () => new MyPagesViewModel(services), "Tiles"),
             Tab(AppArea.Business, "accounts"),
             // The pages behind the tabs across the top: everything in an area as tiles. The tabs open them; they
@@ -391,12 +391,20 @@ public partial class MainViewModel : ViewModelBase
         }
         Sidebar = new SidebarViewModel(services.Settings, [.. nav.Where(item => item is not Module { IsArea: true } and not Module { Under: not null })], ToolCatalogue.OffToStart, Keep) { EditAsked = () => MenuPart.EditMenuCommand.Execute(null) };
         // The personal assistant tools are left off the menus unless switched on, and follow at once when they are.
-        Sidebar.Hides = item => item is Module { ForPa: true } && !services.Settings.PaTools;
+        // So are the features switched off in Settings, Features, here or on the other PC.
+        Sidebar.Hides = item => item is Module module && module.IsOff(services.Settings);
         services.Settings.PaToolsChanged += () =>
         {
             Sidebar.Refresh();
             DrawerPart.Refresh();
             MenuPart.FillDock();
+        };
+        services.Settings.FeaturesChanged += () =>
+        {
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+                FeaturesChanged();
+            else
+                Avalonia.Threading.Dispatcher.UIThread.Post(FeaturesChanged);
         };
         // Xero switched on or off, here or on the other PC: pages built already are let go so they're built again
         // with or without Xero's parts, and the one on screen reads again.
@@ -677,11 +685,14 @@ public partial class MainViewModel : ViewModelBase
             Selected = this[Page.Invoices];
             return null;
         };
-        Search = new QuickSearchViewModel(services, OpenHit);
+        Search = new QuickSearchViewModel(services, OpenHit, page => Modules.FirstOrDefault(m => m.Key == page)?.IsOff(services.Settings) == true);
         // The menu's kind and the dock's pages are part of the look; whichever is picked follows it at once.
         services.Settings.AppearanceChanged += _ => MenuPart.MenuKindChanged();
         MenuPart.FillDock();
         DockBarPart.FillBar();
+        // Time switched off on the other PC while this one was closed: a timer left running here is stopped and kept.
+        if (!ShowsTime && services.Timer.IsRunning)
+            services.Timer.StopAndKeep("");
     }
 
     /// <summary>Ctrl+Z away from a box: undoes the newest change made anywhere. False when there was nothing.</summary>
@@ -799,6 +810,30 @@ public partial class MainViewModel : ViewModelBase
         return true;
     }
 
+    /// <summary>Whether a feature is switched on (Settings, Features), for the parts of the window that show it.</summary>
+    public bool ShowsTime => services.Settings.Features.Has(Webignite.Core.Layout.Feature.Time);
+
+    /// <summary>
+    /// A feature was switched on or off, here or on the other PC: the menus follow, a running timer is stopped and kept
+    /// when Time goes off, a page that went off isn't left on screen, and pages built already are built again with or
+    /// without its parts, as when Xero is switched.
+    /// </summary>
+    private void FeaturesChanged()
+    {
+        if (!ShowsTime && services.Timer.IsRunning)
+            services.Timer.StopAndKeep("");
+        OnPropertyChanged(nameof(ShowsTime));
+        Sidebar.Refresh();
+        DrawerPart.Refresh();
+        MenuPart.FillDock();
+        DockBarPart.FillBar();
+        if (Selected.IsOff(services.Settings))
+            Selected = this[Page.Overview];
+        foreach (var tab in Tabs.Where(t => t.Module.IsOff(services.Settings)).ToList())
+            CloseTab(tab);
+        XeroSwitched();
+    }
+
     private void XeroSwitched()
     {
         foreach (var host in Open.Where(h => h != Current && !IsElsewhere(h) && h.IsBuilt).ToList())
@@ -820,7 +855,11 @@ public partial class MainViewModel : ViewModelBase
     public TimerClock Timer => services.Timer;
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void OpenTime() => Selected = this[Page.Time];
+    private void OpenTime()
+    {
+        if (ShowsTime)
+            Selected = this[Page.Time];
+    }
 
     private void OpenHit(Webignite.Core.Search.SearchHit hit)
     {
@@ -1125,6 +1164,12 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedChanged(Module value)
     {
+        // A feature switched off in Settings stays shut, however it was reached (a link, a note's button).
+        if (value.Feature is { } feature && !services.Settings.Features.Has(feature))
+        {
+            Selected = this[Page.Overview];
+            return;
+        }
         // An entry that is several pages in one (Billing) has no page of its own: it opens the tab used last.
         if (value.Tabs is not null)
         {

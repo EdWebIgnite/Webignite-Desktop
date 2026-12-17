@@ -10,7 +10,7 @@ namespace Webignite.Desktop.ViewModels;
 /// the app's pages, tools and Settings sections.
 /// Files are found by name, by tag, and (once typing stops) by the words inside them.
 /// </summary>
-public sealed partial class QuickSearchViewModel(AppServices services, Action<SearchHit> open) : ViewModelBase
+public sealed partial class QuickSearchViewModel(AppServices services, Action<SearchHit> open, Func<Page, bool>? pageOff = null) : ViewModelBase
 {
     /// <summary>
     /// The pages and tools (the catalogue, and Planner's own pages) and the Settings sections, so their names find
@@ -82,7 +82,8 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
             Notes = services.Notes.List(),
             Logins = services.Clients.AllLogins(),
             People = services.Contacts.List(),
-            Places = services.Settings.PaTools ? Places : [.. Places.Where(p => !IsPa(p))],
+            // The personal assistant's places while those tools are off, and the pages of features switched off, are left out.
+            Places = [.. Places.Where(p => (services.Settings.PaTools || !IsPa(p)) && !(PlaceOpens(p).Page is { } page && pageOff?.Invoke(page) == true))],
         };
         mail = [];
         files = [];
