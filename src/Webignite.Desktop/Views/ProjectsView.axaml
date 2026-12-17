@@ -547,6 +547,15 @@
                      IsVisible="{Binding ListMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
           <Border Classes="card" Padding="0">
+            <StackPanel>
+            <!-- All projects at a glance: the table on the right (shown while it's switched on in Settings, Features). -->
+            <Button Classes="row" Classes.open="{Binding GlancePart.Shows}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Command="{Binding GlancePart.ShowAllCommand}" IsVisible="{Binding GlancePart.IsOn}" ToolTip.Tip="Every running project in one table">
+              <Grid ColumnDefinitions="Auto,10,*" Margin="8,0">
+                <c:Icon Data="{StaticResource Icon.Projects}" Size="16" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="All projects" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </Grid>
+            </Button>
             <Button Classes="row" Classes.open="{Binding IsMyTasks}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                     Command="{Binding GoToMyDayCommand}" ToolTip.Tip="Your tasks across every project, on My day">
               <Grid ColumnDefinitions="Auto,10,*,Auto" Margin="8,0">
@@ -555,6 +564,7 @@
                 <TextBlock Grid.Column="3" Classes="muted" Text="{Binding MyCount}" VerticalAlignment="Center" />
               </Grid>
             </Button>
+            </StackPanel>
           </Border>
 
           <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Projects}" Title="No projects yet"
@@ -580,8 +590,151 @@
     <!-- The open project -->
     <ScrollViewer c:PanelGrid.Pane="project" c:PanelGrid.DefaultWidth="660" x:Name="ProjectScroll">
       <Panel Margin="32,30" HorizontalAlignment="Stretch">
-        <c:EmptyState IsVisible="{Binding IsClosed}" Icon="{StaticResource Icon.Projects}" Title="Pick a project"
+        <c:EmptyState IsVisible="{Binding GlancePart.ShowsPick}" Icon="{StaticResource Icon.Projects}" Title="Pick a project"
                       Text="Its headings and tasks show here. Give each task a day, and it shows in My day and the Calendar." VerticalAlignment="Top" />
+        <!-- All projects at a glance: every running project in one table, sorted, filtered and grouped (ProjectGlancePart) -->
+        <StackPanel Spacing="16" IsVisible="{Binding GlancePart.Shows}">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="h1" Text="All projects" />
+            <TextBlock Classes="muted" Text="{Binding GlancePart.CountLine}" IsVisible="{Binding !GlancePart.NoProjects}" />
+          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding !GlancePart.NoProjects}">
+            <ComboBox ItemsSource="{Binding GlancePart.ClientChoices}" SelectedItem="{Binding GlancePart.Client}" MinWidth="150" ToolTip.Tip="Only one client's projects" />
+            <ComboBox ItemsSource="{Binding GlancePart.StatusChoices}" SelectedItem="{Binding GlancePart.Status}" MinWidth="130" ToolTip.Tip="Only projects with this status" />
+            <ComboBox ItemsSource="{Binding GlancePart.SharedChoices}" SelectedItem="{Binding GlancePart.Shared}" MinWidth="150" IsVisible="{Binding GlancePart.ShowsShared}" ToolTip.Tip="Shared projects or this PC's own" />
+            <ComboBox ItemsSource="{Binding GlancePart.GroupChoices}" SelectedItem="{Binding GlancePart.Group}" MinWidth="140" />
+            <CheckBox IsChecked="{Binding GlancePart.OverdueOnly}" Content="With overdue tasks" VerticalAlignment="Center" />
+            <Button Classes="link" Content="Clear filters" Command="{Binding GlancePart.ClearFiltersCommand}" IsVisible="{Binding GlancePart.IsFiltered}" VerticalAlignment="Center" />
+          </WrapPanel>
+          <c:EmptyState IsVisible="{Binding GlancePart.NoProjects}" Icon="{StaticResource Icon.Projects}" Title="No projects running"
+                        Text="Start one on the left. Each running project shows here with its status, next milestone and who's on it." VerticalAlignment="Top" />
+          <c:EmptyState IsVisible="{Binding GlancePart.NoMatches}" Icon="{StaticResource Icon.Projects}" Title="Nothing matches"
+                        Text="No running project fits these filters. Clear them to see every project." VerticalAlignment="Top" />
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding !GlancePart.NoProjects}">
+            <Border Classes="card" Padding="0" MinWidth="1080" IsVisible="{Binding !GlancePart.NoMatches}"
+                    c:Table.Columns="*>170,140,110,190,120,110,110,80,=140" c:Table.Key="project-glance">
+              <StackPanel>
+                <Border Classes="tablehead">
+                  <c:TableHead>
+                      <Button Grid.Column="0" Classes="sorthead" Command="{Binding GlancePart.NameHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.NameHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.NameHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.NameHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Grid.Column="1" Classes="sorthead" Command="{Binding GlancePart.ClientHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.ClientHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.ClientHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.ClientHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Grid.Column="2" Classes="sorthead" Command="{Binding GlancePart.StatusHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.StatusHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.StatusHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.StatusHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Grid.Column="3" Classes="sorthead" Command="{Binding GlancePart.MilestoneHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.MilestoneHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.MilestoneHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.MilestoneHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Grid.Column="4" Classes="sorthead" Command="{Binding GlancePart.ProgressHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.ProgressHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.ProgressHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.ProgressHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Grid.Column="5" Classes="sorthead" Command="{Binding GlancePart.DueHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.DueHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.DueHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.DueHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Grid.Column="6" Classes="sorthead" Command="{Binding GlancePart.UpdatedHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.UpdatedHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.UpdatedHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.UpdatedHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Grid.Column="7" Classes="sorthead" Command="{Binding GlancePart.OverdueHead.SortCommand}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.OverdueHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.OverdueHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.OverdueHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                    <TextBlock Grid.Column="8" Text="Who's on it" VerticalAlignment="Center" />
+                  </c:TableHead>
+                </Border>
+                <ItemsControl ItemsSource="{Binding GlancePart.Groups}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GlanceGroupRow">
+                      <StackPanel>
+                        <Border Background="{DynamicResource Surface2}" Padding="12,8" IsVisible="{Binding HasTitle}"
+                                BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" Text="{Binding Count}" />
+                          </StackPanel>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Items}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GlanceItem">
+                              <Button Classes="trow" Command="{Binding #Root.((vm:ProjectsViewModel)DataContext).GlancePart.OpenCommand}" CommandParameter="{Binding}">
+                                <c:TableRow>
+                                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Name}" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Client}" Classes.muted="{Binding !HasClient}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Ellipse Width="9" Height="9" Fill="{Binding Health, Converter={x:Static c:ProjectColours.Health}}" VerticalAlignment="Center" IsVisible="{Binding HasStatus}" />
+                                    <TextBlock Text="{Binding StatusText}" Classes.muted="{Binding !HasStatus}" VerticalAlignment="Center" />
+                                  </StackPanel>
+                                  <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Milestone}" Classes.muted="{Binding !HasMilestone}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Milestone}" />
+                                    <TextBlock FontSize="{DynamicResource Text12}" Text="{Binding MilestoneWhen}" Classes.muted="{Binding !MilestoneLate}" Classes.problem="{Binding MilestoneLate}" IsVisible="{Binding HasMilestone}" />
+                                  </StackPanel>
+                                  <StackPanel Grid.Column="4" Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Progress}" Classes.muted="{Binding !HasTasks}" />
+                                    <ProgressBar Value="{Binding Share}" Minimum="0" Maximum="100" Height="4" MinWidth="0" IsVisible="{Binding HasTasks}" />
+                                  </StackPanel>
+                                  <TextBlock Grid.Column="5" Text="{Binding Due}" Classes.muted="{Binding !HasDue}" Classes.problem="{Binding DueLate}" VerticalAlignment="Center" />
+                                  <TextBlock Grid.Column="6" Text="{Binding Updated}" Classes.muted="{Binding !HasUpdate}" VerticalAlignment="Center" />
+                                  <TextBlock Grid.Column="7" Text="{Binding OverdueText}" Classes.muted="{Binding !HasOverdue}" Classes.problem="{Binding HasOverdue}" VerticalAlignment="Center" />
+                                  <StackPanel Grid.Column="8" Orientation="Horizontal" VerticalAlignment="Center" ToolTip.Tip="{Binding WhoTip}" Background="Transparent">
+                                    <ItemsControl ItemsSource="{Binding Faces}">
+                                      <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="-6" /></ItemsPanelTemplate>
+                                      </ItemsControl.ItemsPanel>
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                          <c:Monogram Text="{Binding}" Size="26" BorderBrush="{DynamicResource Surface}" BorderThickness="2" />
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Classes="muted" Text="{Binding More}" IsVisible="{Binding HasMore}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Classes="muted" Text="Nobody yet" IsVisible="{Binding HasNobody}" VerticalAlignment="Center" />
+                                  </StackPanel>
+                                </c:TableRow>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </StackPanel>
         <!-- The template gallery, as Asana's: categories along the top, a card per template, a blank project -->
         <StackPanel Spacing="18" IsVisible="{Binding GalleryPart.IsGallery}">
           <TextBlock Classes="h2" Text="{Binding GalleryPart.ApplyHeading}" IsVisible="{Binding GalleryPart.IsApplying}" />

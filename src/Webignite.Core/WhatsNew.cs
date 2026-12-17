@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-17-all-projects",
+        [
+            "Projects has All projects: every running project in one table, with its client, status, next milestone, progress, due date, last update, overdue tasks and who's on it. Click a heading to sort, filter by client or status, or group by either. Switch it off in Settings, Features.",
+        ],
+        []),
         new("2026-12-17-project-people",
         [
             "A project's Overview has People: the client's people on it, each with their role and a Gets updates tick. Someone new is added to Contacts from there too. Roles you save in a template come back as empty slots to fill. Switch it off in Settings, Features.",

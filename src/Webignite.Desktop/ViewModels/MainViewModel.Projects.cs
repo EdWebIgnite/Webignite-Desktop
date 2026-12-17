@@ -8,6 +8,7 @@ namespace Webignite.Desktop.ViewModels;
 public partial class MainViewModel
 {
     private readonly SectionLink plannerSection = new("planner", "Planner", "Planner");
+    private readonly ProjectLink allLink = new(ProjectLinkKind.All, null, "All projects", "Projects");
     private readonly ProjectLink templatesLink = new(ProjectLinkKind.Templates, null, "Templates", "Clipboard");
     private readonly Dictionary<string, ProjectLink> projectLinks = [];
     private ProjectsViewModel? watchedProjects;
@@ -28,7 +29,8 @@ public partial class MainViewModel
         }
         foreach (var gone in projectLinks.Keys.Except(running.Select(p => p.Id)).ToList())
             projectLinks.Remove(gone);
-        Sidebar.ShowLinks(Page.Projects, [], [.. links, templatesLink]);
+        // All projects first, while it's switched on (Settings, Features).
+        Sidebar.ShowLinks(Page.Projects, [], services.Settings.Features.Has(Webignite.Core.Layout.Feature.ProjectGlance) ? [allLink, .. links, templatesLink] : [.. links, templatesLink]);
         OnPropertyChanged(nameof(SelectedNav));
     }
 
@@ -43,6 +45,7 @@ public partial class MainViewModel
         var link = showing switch
         {
             ProjectsViewModel.ShowingTemplates => templatesLink,
+            ProjectsViewModel.ShowingAll => allLink,
             _ => projectLinks.GetValueOrDefault(showing),
         };
         return link is not null && Sidebar.PlannerItems.Contains(link) ? link : null;
@@ -60,6 +63,9 @@ public partial class MainViewModel
                 break;
             case ProjectLinkKind.Templates:
                 projects.ShowTemplates();
+                break;
+            case ProjectLinkKind.All:
+                projects.ShowAll();
                 break;
             default:
                 projects.OpenProject(link.Id!);

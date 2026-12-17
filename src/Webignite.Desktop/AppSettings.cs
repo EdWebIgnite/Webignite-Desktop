@@ -917,6 +917,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("project-layouts", value.ToDictionary(p => p.Key, p => p.Value));
     }
 
+    /// <summary>How All projects on the Projects page was left on this PC: its sort, filters and grouping.</summary>
+    public Webignite.Core.Projects.GlanceSettings ProjectGlanceView
+    {
+        get => store.GetSetting<Webignite.Core.Projects.GlanceSettings>(Webignite.Core.Projects.ProjectGlance.SettingName) ?? new Webignite.Core.Projects.GlanceSettings();
+        set => store.SetSetting(Webignite.Core.Projects.ProjectGlance.SettingName, value);
+    }
+
     /// <summary>List or board on the Projects page, for a project not yet shown either way.</summary>
     public ProjectViewSettings ProjectView
     {

@@ -823,6 +823,7 @@ public partial class MainViewModel : ViewModelBase
         if (!ShowsTime && services.Timer.IsRunning)
             services.Timer.StopAndKeep("");
         OnPropertyChanged(nameof(ShowsTime));
+        ListProjects();
         Sidebar.Refresh();
         DrawerPart.Refresh();
         MenuPart.FillDock();
