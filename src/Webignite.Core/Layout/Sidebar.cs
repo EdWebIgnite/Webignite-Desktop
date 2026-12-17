@@ -37,7 +37,8 @@ public sealed record SidebarLayout
 
     public bool IsOpen(string group) => !Folded.Contains(group, StringComparer.Ordinal);
 
-    public bool IsOff(string key) => Off.Contains(key, StringComparer.Ordinal);
+    /// <summary>Taken off the menus. Overview never is (<see cref="Sidebar.First"/>), even when a layout from before says so.</summary>
+    public bool IsOff(string key) => key != Sidebar.First && Off.Contains(key, StringComparer.Ordinal);
 }
 
 /// <summary>The three ways the sidebar can be: open with names, folded to icons, or tucked away.</summary>
@@ -56,6 +57,12 @@ public enum SidebarMode
 public static class Sidebar
 {
     public const string HeadingMark = "#";
+
+    /// <summary>
+    /// Overview, the page the app opens on, is always the first entry, above every group, and stays on the menus: it
+    /// is the way home, as Settings is the way to everything else.
+    /// </summary>
+    public const string First = "Overview";
 
     public static string Heading(string group) => HeadingMark + group;
     public static bool IsHeading(string key) => key.StartsWith(HeadingMark, StringComparison.Ordinal);
@@ -81,9 +88,9 @@ public static class Sidebar
 
     /// <summary>
     /// Whether an entry may be taken off the menus. Headings can't (a group with nothing showing goes by itself),
-    /// nor Settings, which is the way back, nor Planner's Home, which Planner opens on.
+    /// nor Settings, which is the way back, nor Planner's Home, which Planner opens on, nor Overview (<see cref="First"/>).
     /// </summary>
-    public static bool CanTakeOff(string key) => !IsHeading(key) && key is not ("Settings" or "Home");
+    public static bool CanTakeOff(string key) => !IsHeading(key) && key is not ("Settings" or "Home" or First);
 
     /// <summary>Takes an entry off every menu. It keeps its place for when it is put back.</summary>
     public static SidebarLayout TakeOff(SidebarLayout layout, string key) =>
@@ -159,20 +166,26 @@ public static class Sidebar
 
     /// <summary>
     /// The entries top to bottom: the saved order where there is one, with anything the app has added since
-    /// slotted in after the entry it follows by default, and anything that no longer exists dropped.
+    /// slotted in after the entry it follows by default, and anything that no longer exists dropped. Overview is
+    /// first whatever was saved: an order saved while it sat under Planner has it moved to the top.
     /// </summary>
     public static List<string> Resolve(SidebarLayout layout, IReadOnlyList<string> defaults)
     {
         var order = layout.Order.Where(defaults.Contains).Distinct().ToList();
         if (order.Count == 0)
-            return defaults.ToList();
-        for (var i = 0; i < defaults.Count; i++)
+            order = [.. defaults];
+        else
         {
-            if (order.Contains(defaults[i]))
-                continue;
-            var after = i == 0 ? -1 : order.IndexOf(defaults[i - 1]);
-            order.Insert(after + 1, defaults[i]);
+            for (var i = 0; i < defaults.Count; i++)
+            {
+                if (order.Contains(defaults[i]))
+                    continue;
+                var after = i == 0 ? -1 : order.IndexOf(defaults[i - 1]);
+                order.Insert(after + 1, defaults[i]);
+            }
         }
+        if (order.Remove(First))
+            order.Insert(0, First);
         return order;
     }
 
@@ -224,7 +237,8 @@ public static class Sidebar
         var at = order.IndexOf(key);
         var to = order.IndexOf(target);
         var pinned = order.FindLastIndex(IsHeading);
-        if (at < 0 || to < 0 || key == target || pinned < 0 || at >= pinned || to > pinned || (to == pinned && below))
+        if (at < 0 || to < 0 || key == target || pinned < 0 || at >= pinned || to > pinned || (to == pinned && below)
+            || key == First || (target == First && !below))
             return null;
         if (!IsHeading(key))
         {
@@ -254,13 +268,13 @@ public static class Sidebar
     {
         var at = order.IndexOf(key);
         var pinned = order.FindLastIndex(IsHeading);
-        if (at < 0 || by == 0 || pinned < 0 || at >= pinned)
+        if (at < 0 || by == 0 || pinned < 0 || at >= pinned || key == First)
             return null;
         var step = Math.Sign(by);
         if (!IsHeading(key))
         {
             var to = at + step;
-            if (to < 0 || to >= pinned)
+            if (to < 0 || to >= pinned || order[to] == First)
                 return null;
             (order[at], order[to]) = (order[to], order[at]);
             return order;

@@ -10,8 +10,11 @@ public sealed class MenuRulesTests
     {
         string[] known = ["Overview", "Mail", "Billing", "Files", "Notes"];
         Assert.Equal(["Overview", "Mail", "Billing", "Files", "Notes"], DockPages.Shown(null, known));
-        Assert.Equal(["Notes", "Mail"], DockPages.Shown(["Notes", "Gone", "Mail", "Notes"], known));
-        Assert.Empty(DockPages.Shown([], known));
+        // Overview is always first, even on a dock saved without it or with it further along.
+        Assert.Equal(["Overview", "Notes", "Mail"], DockPages.Shown(["Notes", "Gone", "Mail", "Notes"], known));
+        Assert.Equal(["Overview", "Mail", "Notes"], DockPages.Shown(["Mail", "Overview", "Notes"], known));
+        Assert.Equal(["Overview"], DockPages.Shown([], known));
+        Assert.Empty(DockPages.Shown([], ["Mail"]));
         Assert.Equal(DockPages.Most, DockPages.Shown([.. Enumerable.Range(1, 30).Select(i => "P" + i)], [.. Enumerable.Range(1, 30).Select(i => "P" + i)]).Count);
     }
 
@@ -30,10 +33,12 @@ public sealed class MenuRulesTests
     }
 
     [Fact]
-    public void A_page_comes_off_the_dock_but_never_the_last_one()
+    public void A_page_comes_off_the_dock_but_never_Overview_or_the_last_one()
     {
         IReadOnlyList<string> dock = ["Overview", "Mail"];
         Assert.Equal(["Overview"], DockPages.Remove(dock, "Mail"));
+        Assert.False(DockPages.CanRemove(dock, "Overview"));
+        Assert.Same(dock, DockPages.Remove(dock, "Overview"));
         Assert.False(DockPages.CanRemove(dock, "Notes"));
         Assert.Same(dock, DockPages.Remove(dock, "Notes"));
         IReadOnlyList<string> one = ["Overview"];
@@ -214,10 +219,12 @@ public sealed class MenuRulesTests
     public void Something_on_the_dock_is_moved_to_just_before_or_after_another()
     {
         string[] dock = ["Overview", "Mail", "Clients", "Files"];
-        Assert.Equal(["Files", "Overview", "Mail", "Clients"], DockPages.Move(dock, "Files", "Overview", after: false));
         Assert.Equal(["Overview", "Files", "Mail", "Clients"], DockPages.Move(dock, "Files", "Overview", after: true));
-        Assert.Equal(["Mail", "Clients", "Overview", "Files"], DockPages.Move(dock, "Overview", "Clients", after: true));
-        Assert.Equal(["Mail", "Overview", "Clients", "Files"], DockPages.Move(dock, "Overview", "Clients", after: false));
+        Assert.Equal(["Overview", "Mail", "Files", "Clients"], DockPages.Move(dock, "Files", "Clients", after: false));
+        Assert.Equal(["Overview", "Clients", "Files", "Mail"], DockPages.Move(dock, "Mail", "Files", after: true));
+        // Overview stays first: it doesn't move, and nothing goes before it.
+        Assert.Same(dock, DockPages.Move(dock, "Overview", "Clients", after: true));
+        Assert.Same(dock, DockPages.Move(dock, "Files", "Overview", after: false));
         // Onto itself, or with one not on the dock: nothing moves.
         Assert.Same(dock, DockPages.Move(dock, "Mail", "Mail", after: true));
         Assert.Same(dock, DockPages.Move(dock, "Notes", "Mail", after: true));

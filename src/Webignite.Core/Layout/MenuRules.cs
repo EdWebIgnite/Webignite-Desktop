@@ -191,9 +191,14 @@ public static class DockPages
     /// <summary>What the dock holds until the person changes it.</summary>
     public static readonly IReadOnlyList<string> Usual = ["Overview", "Mail", "Home", "Billing", "Files", "Notes"];
 
-    /// <summary>The dock as saved, without pages the app no longer has, or the usual ones when nothing is saved.</summary>
+    /// <summary>
+    /// The dock as saved, without pages the app no longer has, or the usual ones when nothing is saved. Overview, the
+    /// page the app opens on, is always first (<see cref="Sidebar.First"/>), even on a dock saved without it.
+    /// </summary>
     public static IReadOnlyList<string> Shown(IReadOnlyList<string>? saved, IReadOnlyCollection<string> known) =>
-        [.. Moved(saved ?? Usual).Where(known.Contains).Distinct().Take(Most)];
+        [.. Pinned(Moved(saved ?? Usual)).Where(known.Contains).Distinct().Take(Most)];
+
+    private static IReadOnlyList<string> Pinned(IReadOnlyList<string> dock) => [Sidebar.First, .. dock.Where(p => p != Sidebar.First)];
 
     /// <summary>
     /// A dock saved before clients, quotes, invoices, money and what recurs became tabs of one entry (Clients and
@@ -206,18 +211,18 @@ public static class DockPages
 
     public static IReadOnlyList<string> Add(IReadOnlyList<string> dock, string page) => CanAdd(dock, page) ? [.. dock, page] : dock;
 
-    /// <summary>The last page can't be taken off: an empty dock would leave only More.</summary>
-    public static bool CanRemove(IReadOnlyList<string> dock, string page) => dock.Contains(page) && dock.Count > 1;
+    /// <summary>Overview can't be taken off, nor the last page: an empty dock would leave only More.</summary>
+    public static bool CanRemove(IReadOnlyList<string> dock, string page) => page != Sidebar.First && dock.Contains(page) && dock.Count > 1;
 
     public static IReadOnlyList<string> Remove(IReadOnlyList<string> dock, string page) => CanRemove(dock, page) ? [.. dock.Where(p => p != page)] : dock;
 
     /// <summary>
     /// Moves one along the dock, to just before or just after another. The dock is left as it is when either isn't
-    /// on it, or when one is moved onto itself.
+    /// on it, or when one is moved onto itself. Overview stays first: it isn't moved, and nothing goes before it.
     /// </summary>
     public static IReadOnlyList<string> Move(IReadOnlyList<string> dock, string page, string beside, bool after)
     {
-        if (page == beside || !dock.Contains(page) || !dock.Contains(beside))
+        if (page == beside || !dock.Contains(page) || !dock.Contains(beside) || page == Sidebar.First || (beside == Sidebar.First && !after))
             return dock;
         var moved = dock.Where(p => p != page).ToList();
         moved.Insert(moved.IndexOf(beside) + (after ? 1 : 0), page);

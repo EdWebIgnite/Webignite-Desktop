@@ -231,7 +231,7 @@ public sealed partial class SidebarViewModel : ObservableObject
     internal bool CanMove(object item, int by) => Sidebar.CanMove(layout, defaults, Key(item), by);
 
     /// <summary>True for an entry that can be dragged: a page, a group heading, a tool or a section.</summary>
-    public bool CanDrag(object item) => item is NavGroup { CanFold: true } or Module or ToolLink or SectionLink && byKey.ContainsKey(Key(item));
+    public bool CanDrag(object item) => item is NavGroup { CanFold: true } or Module or ToolLink or SectionLink && byKey.ContainsKey(Key(item)) && Key(item) != Sidebar.First;
 
     /// <summary>Whether an entry dragged onto another would land just above it, or just below it.</summary>
     public bool CanMoveTo(object item, object target, bool below) =>

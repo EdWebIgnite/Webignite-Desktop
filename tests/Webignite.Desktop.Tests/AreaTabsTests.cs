@@ -18,7 +18,11 @@ public sealed class AreaTabsTests
         var main = new MainViewModel(app.Services);
 
         Assert.Equal(["Mail", "Planner", "Business", "Computer", "Tools"], main.AreaTabs.Select(t => t.Title));
-        Assert.Equal([Page.Mail, Page.Overview, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnMenus(main));
+        // Overview is a tab of its own before them, and on the menus it is first, above the groups.
+        Assert.Equal(["Overview", "Mail", "Planner", "Business", "Computer", "Tools"], main.TopTabs.Select(t => t.Title));
+        Assert.IsType<Module>(main.Sidebar.OnMenus()[0]);
+        Assert.Null(((Module)main.Sidebar.OnMenus()[0]).Group);
+        Assert.Equal([Page.Overview, Page.Mail, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnMenus(main));
         // Tools has nothing on the menus to start with (its tools are pinned from its page), so its heading waits too.
         Assert.Equal(["mail", "planner", "accounts", "computer", "end"], main.Sidebar.OnMenus().OfType<NavGroup>().Select(g => g.Key));
         Assert.Contains(main.Sidebar.OnMenus(), item => item is SectionLink);
@@ -45,6 +49,20 @@ public sealed class AreaTabsTests
 
         main.Selected = main[Page.Settings];
         Assert.DoesNotContain(main.AreaTabs, t => t.IsOn);
+
+        // Overview lights its own tab and has no ribbon; a click on a tab still shows that tab's ribbon over it.
+        main.Selected = main[Page.Overview];
+        Assert.True(main.OverviewTab.IsOn);
+        Assert.DoesNotContain(main.AreaTabs, t => t.IsOn);
+        Assert.False(main.DrawerPart.HasRibbon);
+        main.PeekArea(AppArea.Mail);
+        Assert.False(main.OverviewTab.IsOn);
+        Assert.True(main.DrawerPart.HasRibbon);
+        Assert.Equal(Page.Overview, main.Selected.Key);
+        // Planner's ribbon has no Overview now: it has a tab of its own.
+        main.Selected = main[Page.Home];
+        Assert.DoesNotContain(main.DrawerPart.RibbonItems, i => i.Page == Page.Overview);
+        Assert.Contains(main.DrawerPart.RibbonItems, i => i.Page == Page.Calendar);
     });
 
     [Fact]
@@ -124,7 +142,7 @@ public sealed class AreaTabsTests
         var main = new MainViewModel(app.Services);
 
         Assert.Equal(DockPages.Usual, main.MenuPart.Dock.Select(e => e.PageKey));
-        Assert.Equal([Page.Mail, Page.Overview, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnMenus(main));
+        Assert.Equal([Page.Overview, Page.Mail, Page.Billing, Page.Files, Page.Notes, Page.Settings], OnMenus(main));
     });
 
     [Fact]
@@ -139,7 +157,7 @@ public sealed class AreaTabsTests
         Assert.DoesNotContain(Page.Time, OnMenus(main));
 
         main.Selected = main[Page.Business];
-        Assert.Equal("1 of these is pinned to the menu.", ((AreaViewModel)main.Current.Page).Summary); // Overview is under Planner, Contacts under Mail
+        Assert.Equal("1 of these is pinned to the menu.", ((AreaViewModel)main.Current.Page).Summary); // Contacts is under Mail
     });
 
     [Fact]
@@ -193,7 +211,8 @@ public sealed class AreaTabsTests
         main.MenuPart.ToggleMenuCommand.Execute(null);
 
         var columns = main.MenuPart.MenuColumns;
-        Assert.Equal(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"], columns.Select(c => c.Title));
+        Assert.Equal(["Overview", "Mail", "Planner", "Business", "Computer", "Tools", "Ignis"], columns.Select(c => c.Title));
+        Assert.Equal("Overview", Assert.Single(columns[0].Entries).PageKey);
         foreach (var area in ToolCatalogue.TabOrder)
         {
             var column = columns.Single(c => c.Title == ToolCatalogue.AreaTitle(area));

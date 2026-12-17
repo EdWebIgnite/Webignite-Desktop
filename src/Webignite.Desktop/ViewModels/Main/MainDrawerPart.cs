@@ -104,7 +104,21 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
 
     public bool ShowsRibbon => !RibbonFolded && RibbonItems.Count > 0;
 
-    partial void OnRibbonItemsChanged(IReadOnlyList<DrawerItem> value) => OnPropertyChanged(nameof(ShowsRibbon));
+    /// <summary>The ribbon's strip is there at all: not on Overview, which has none (<see cref="Clear"/>).</summary>
+    public bool HasRibbon => RibbonItems.Count > 0;
+
+    partial void OnRibbonItemsChanged(IReadOnlyList<DrawerItem> value)
+    {
+        OnPropertyChanged(nameof(ShowsRibbon));
+        OnPropertyChanged(nameof(HasRibbon));
+    }
+
+    /// <summary>Overview is on screen: no ribbon, so the strip goes and the page has the room.</summary>
+    public void Clear()
+    {
+        RibbonArea = null;
+        RibbonItems = [];
+    }
 
     [RelayCommand]
     private void ToggleRibbon() => RibbonFolded = !RibbonFolded;
@@ -142,9 +156,8 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
                 Page("Contacts", "Contacts", Desktop.Page.Contacts);
                 break;
             case AppArea.Planner:
-                // The day first (Overview), the Planner's own pages as its menu lists them, the template gallery for
-                // a new project, then the person's own pages.
-                Page("Overview", "Overview", Desktop.Page.Overview);
+                // The Planner's own pages as its menu lists them, the template gallery for a new project, then the
+                // person's own pages. Overview is a tab of its own, so it isn't here.
                 // Its Inbox holds what others do on shared projects, so it waits until there is someone to share with.
                 foreach (var module in main.Modules.Where(m => m.InPlanner && !m.OffRibbon && (m.Key != Desktop.Page.Inbox || services.MaySync) && !m.IsOff(services.Settings)))
                     Page(module.Title, module.Icon, module.Key);

@@ -254,6 +254,41 @@ void SaveLooks(string name)
 }
 
 Save("overview-start");
+// Overview on the top bar: the first tab, before Mail, lit while it is open, with no ribbon under it. On the side
+// menu and the dock it is the first entry, above the groups.
+{
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+    Check("Overview is the first tab across the top, lit while it is open, and no area's tab is",
+        vm.TopTabs[0] == vm.OverviewTab && vm.OverviewTab.IsOn && !vm.AreaTabs.Any(t => t.IsOn));
+    Check("Overview has no ribbon under the tabs", !vm.DrawerPart.HasRibbon);
+    Check("On the menus Overview is first, above the groups",
+        vm.Sidebar.OnMenus().FirstOrDefault() is Module { Key: Page.Overview, Group: null });
+    var placesWere = services.Settings.Appearance;
+    foreach (var (places, name) in new[] { (MenuPlaces.Both, "tabs-dock"), (MenuPlaces.Top, "tabs"), (MenuPlaces.Dock, "dock"), (MenuPlaces.Side, "side") })
+    {
+        services.Settings.Appearance = placesWere with { Places = places };
+        Dispatcher.UIThread.RunJobs();
+        if (places == MenuPlaces.Dock)
+            Check("On the dock Overview is first", vm.MenuPart.Dock.FirstOrDefault()?.PageKey == "Overview");
+        Save($"overview-top-{name}");
+    }
+    services.Settings.Appearance = placesWere;
+    Dispatcher.UIThread.RunJobs();
+    // Planner's ribbon goes without Overview now: it starts at My day.
+    Open(Page.Calendar);
+    Dispatcher.UIThread.RunJobs();
+    Check("Planner's ribbon has no Overview", vm.DrawerPart.RibbonItems.FirstOrDefault()?.Page == Page.Home);
+    Save("overview-top-planner-ribbon");
+    Open(Page.Overview);
+    Dispatcher.UIThread.RunJobs();
+    SaveLooks("overview-top");
+    services.Settings.Appearance = placesWere with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
+    Dispatcher.UIThread.RunJobs();
+    Save("overview-top-dark");
+    services.Settings.Appearance = placesWere;
+    Dispatcher.UIThread.RunJobs();
+}
 
 // The app in five areas: tabs across the top (Mail, Business, Planner, Computer, Tools), a page of tiles for
 // Business, Computer and Tools, and the sidebar as the shortlist of what is pinned.
@@ -262,8 +297,8 @@ Save("overview-start");
         !vm.Sidebar.OnMenus().OfType<ToolLink>().Any()
         && vm.Sidebar.OnMenus().OfType<Module>().Where(m => !m.InPlanner).Select(m => m.Key).Order().SequenceEqual(
             new[] { Page.Overview, Page.Mail, Page.Billing, Page.Files, Page.Notes, Page.Settings }.Order()));
-    Check("Five tabs across the top, the one for the page on screen lit",
-        vm.AreaTabs.Select(t => t.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools"]) && vm.AreaTabs.Single(t => t.IsOn).Area == AppArea.Planner);
+    Check("Five area tabs across the top after Overview's, Overview's lit while it is open",
+        vm.AreaTabs.Select(t => t.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools"]) && vm.OverviewTab.IsOn && !vm.AreaTabs.Any(t => t.IsOn));
     Check("The areas' own pages are opened by the tabs only: never on the menus, nor among what can be put there",
         !vm.Sidebar.OnMenus().OfType<Module>().Any(m => m.IsArea) && !vm.Sidebar.CanTakeOff(vm[Page.Business]) && !vm.Sidebar.IsOnMenus("Tools"));
     Save("areas-start");
@@ -2998,9 +3033,9 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Dispatcher.UIThread.RunJobs();
 }
 // A double click on the ribbon's empty space folds it away; on the strip left behind, it comes back. A double click
-// on a page in the ribbon only opens the page.
+// on a page in the ribbon only opens the page. (Overview has no ribbon, so on a Planner page.)
 {
-    Open(Page.Overview);
+    Open(Page.Calendar);
     Dispatcher.UIThread.RunJobs();
     var ribbon = window.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.Classes.Contains("ribbon"));
     void DoubleClick(Point at)
@@ -3020,7 +3055,7 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     var item = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.Classes.Contains("ribbonitem"));
     DoubleClick(item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value);
     Check("A double click on a page in the ribbon leaves the ribbon open", vm.DrawerPart.ShowsRibbon);
-    Open(Page.Overview);
+    Open(Page.Calendar);
     Dispatcher.UIThread.RunJobs();
     DoubleClick(Empty());
     Check("A double click on the ribbon's empty space folds it away", !vm.DrawerPart.ShowsRibbon && services.Settings.Appearance.RibbonFolded);
@@ -3878,8 +3913,9 @@ Save("invoice-sum");
         vm.MenuPart.IsDockMenu && !vm.MenuPart.IsMenuOpen
         && !window.GetVisualDescendants().OfType<MenuBarView>().Single().GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(t => t.Text == "Menu"));
     vm.MenuPart.ToggleMenuCommand.Execute(null);
-    Check("The menu lists the ribbon's tabs in their order, named as the tabs are, then Settings",
-        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
+    Check("The menu lists the tabs across the top in their order, named as the tabs are, then Settings",
+        vm.MenuPart.IsMenuOpen && vm.MenuPart.MenuColumns.Select(c => c.Title).SequenceEqual(["Overview", "Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
+        && vm.MenuPart.MenuColumns[0].Entries.Single().PageKey == "Overview"
         && vm.MenuPart.MenuColumns.Single(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "Home")
         && vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Count(e => e.IsCurrent) == 1);
     Check("The menu says how things stand beside its pages", vm.MenuPart.MenuColumns.SelectMany(c => c.Entries).Any(e => e.HasFigure));
@@ -3970,7 +4006,7 @@ Save("invoice-sum");
         Dispatcher.UIThread.RunJobs();
         var titles = vm.MenuPart.MenuColumns.Select(c => c.Title).ToList();
         Check("Each tab is in the menu, with everything its ribbon has",
-            titles.SequenceEqual(["Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
+            titles.SequenceEqual(["Overview", "Mail", "Planner", "Business", "Computer", "Tools", "Ignis"])
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Business").Entries.Any(e => e.PageKey == "Billing")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Mail").Entries.Any(e => e.PageKey == "Contacts")
             && vm.MenuPart.MenuColumns.First(c => c.Title == "Planner").Entries.Any(e => e.PageKey == "MyPages"));
@@ -3995,15 +4031,18 @@ Save("invoice-sum");
                 pop.Close();
             }
             var plannerList = vm.MenuPart.OnDock(DockKeys.Group("planner"))!.Inside;
-            Check("Planner's pop-up is the Planner tab: Overview, its pages, the projects under Work, the planning pages under Plan",
+            Check("Planner's pop-up is the Planner tab: its pages, the projects under Work, the planning pages under Plan (Overview is a tab of its own)",
                 plannerList.Any(e => e.IsSection && e.Title == "WORK") && plannerList.Any(e => e.IsLink)
-                && plannerList.First().PageKey == "Overview" && plannerList.Any(e => e.PageKey == "Home") && plannerList.Any(e => e.PageKey == "Calendar"));
+                && plannerList.All(e => e.PageKey != "Overview") && plannerList.Any(e => e.PageKey == "Home") && plannerList.Any(e => e.PageKey == "Calendar"));
             var order = vm.MenuPart.Dock.Select(e => e.PageKey).ToList();
             vm.MenuPart.MoveOnDock(vm.MenuPart.Dock[^1], vm.MenuPart.Dock[0], false);
             Dispatcher.UIThread.RunJobs();
+            Check("Nothing goes before Overview on the dock", vm.MenuPart.Dock.Select(e => e.PageKey).SequenceEqual(order) && order[0] == "Overview");
+            vm.MenuPart.MoveOnDock(vm.MenuPart.Dock[^1], vm.MenuPart.Dock[1], false);
+            Dispatcher.UIThread.RunJobs();
             Check("Dragging something along the dock moves it there, and it stays",
-                vm.MenuPart.Dock[0].PageKey == order[^1] && vm.MenuPart.Dock[1].PageKey == order[0] && services.Settings.Appearance.Dock![0] == order[^1]);
-            vm.MenuPart.MoveOnDock(vm.MenuPart.Dock[0], vm.MenuPart.Dock[^1], true);
+                vm.MenuPart.Dock[1].PageKey == order[^1] && vm.MenuPart.Dock[2].PageKey == order[1] && services.Settings.Appearance.Dock![1] == order[^1]);
+            vm.MenuPart.MoveOnDock(vm.MenuPart.Dock[1], vm.MenuPart.Dock[^1], true);
             Dispatcher.UIThread.RunJobs();
             Check("Dragged back, the dock is as it was", vm.MenuPart.Dock.Select(e => e.PageKey).SequenceEqual(order));
         }
@@ -7734,8 +7773,12 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         demoVm.DrawerPart.For(AppArea.Business).Select(i => i.Title).Take(5).SequenceEqual(["Clients", "Quotes", "Invoices", "Money", "Recurring"]));
     demoVm.GoTo(Page.Overview);
     Dispatcher.UIThread.RunJobs();
-    Check("On Overview the ribbon shows the Planner's pages, Overview marked",
-        demoVm.DrawerPart.RibbonArea == AppArea.Planner && demoVm.DrawerPart.RibbonItems.Single(i => i.IsCurrent).Title == "Overview" && demoVm.DrawerPart.ShowsRibbon);
+    Check("On Overview there is no ribbon: it is a tab of its own", !demoVm.DrawerPart.HasRibbon && demoVm.OverviewTab.IsOn);
+    // A click on Planner's tab shows its ribbon over Overview; a page picked there opens.
+    demoVm.PeekArea(AppArea.Planner);
+    Dispatcher.UIThread.RunJobs();
+    Check("A click on Planner's tab shows its ribbon over Overview, nothing marked", demoVm.DrawerPart.RibbonArea == AppArea.Planner
+        && demoVm.DrawerPart.ShowsRibbon && !demoVm.DrawerPart.RibbonItems.Any(i => i.IsCurrent) && demoVm.Selected.Key == Page.Overview);
     demoVm.DrawerPart.RibbonItems.First(i => i.Title == "Calendar").OpenCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
     Check("Picking a page in the ribbon opens it and marks it", demoVm.Selected.Key == Page.Calendar && demoVm.DrawerPart.RibbonItems.Single(i => i.IsCurrent).Title == "Calendar");
