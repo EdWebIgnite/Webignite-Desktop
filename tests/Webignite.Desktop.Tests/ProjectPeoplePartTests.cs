@@ -71,12 +71,33 @@ public sealed class ProjectPeoplePartTests
     });
 
     [Fact]
-    public Task Someone_not_in_contacts_is_not_added() => Ui.Run(() =>
+    public Task Someone_new_is_added_to_contacts_under_the_client_and_to_the_project() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var (page, project, _, _) = Setup(app);
+        var part = page.PeoplePart;
+        part.StartAddCommand.Execute(null);
+        part.NewPerson = "Thandi Nkosi";
+        Assert.False(part.IsNewContact);
+        part.NewPerson = "Sipho Mokoena";
+        Assert.True(part.IsNewContact);
+        Assert.Equal("Add to Contacts and the project", part.AddText);
+        part.NewEmail = "sipho@example.com";
+        part.NewRole = "Day-to-day contact";
+        part.AddCommand.Execute(null);
+
+        var sipho = Assert.Single(app.Services.Contacts.List(), c => c.Name == "Sipho Mokoena");
+        Assert.Equal((project.ClientId, "sipho@example.com"), (sipho.ClientId, sipho.Email));
+        Assert.Equal(("Sipho Mokoena", "Day-to-day contact"), (part.People[^1].Name, part.People[^1].Role));
+        Assert.False(part.IsAdding);
+    });
+
+    [Fact]
+    public Task Nothing_typed_adds_nobody() => Ui.Run(() =>
     {
         using var app = new TestApp();
         var (page, _, _, _) = Setup(app);
         page.PeoplePart.StartAddCommand.Execute(null);
-        page.PeoplePart.NewPerson = "Nobody Here";
         page.PeoplePart.AddCommand.Execute(null);
 
         Assert.True(page.PeoplePart.IsAdding);

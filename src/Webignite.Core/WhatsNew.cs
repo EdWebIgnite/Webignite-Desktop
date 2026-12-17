@@ -33,7 +33,7 @@ public static class WhatsNew
     [
         new("2026-12-17-project-people",
         [
-            "A project's Overview has People: the client's people on it, each with their role and a Gets updates tick. Roles you save in a template come back as empty slots to fill. Switch it off in Settings, Features.",
+            "A project's Overview has People: the client's people on it, each with their role and a Gets updates tick. Someone new is added to Contacts from there too. Roles you save in a template come back as empty slots to fill. Switch it off in Settings, Features.",
         ],
         []),
         new("2026-12-17-features",

@@ -5303,7 +5303,9 @@ SaveLooks("projects");
             Dispatcher.UIThread.RunJobs();
         }
         projectsPage.PeoplePart.StartAddCommand.Execute(null);
+        projectsPage.PeoplePart.NewPerson = "Sipho Mokoena";
         Dispatcher.UIThread.RunJobs();
+        Check("A name not in Contacts asks for their email, to add them there too", projectsPage.PeoplePart.IsNewContact);
         Save("projects-overview-add-person");
         projectsPage.PeoplePart.CancelAddCommand.Execute(null);
         window.Width = 1280;

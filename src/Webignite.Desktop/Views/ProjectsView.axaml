@@ -1238,12 +1238,17 @@
                         c:FormKeys.Enter="{Binding PeoplePart.AddCommand}" c:FormKeys.Escape="{Binding PeoplePart.CancelAddCommand}">
                   <StackPanel Spacing="8">
                     <AutoCompleteBox Text="{Binding PeoplePart.NewPerson}" ItemsSource="{Binding PeoplePart.PersonChoices}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
-                                     PlaceholderText="Someone in Contacts, the client's people first" />
+                                     PlaceholderText="Someone in Contacts, or a new person's name" />
+                    <StackPanel Spacing="4" IsVisible="{Binding PeoplePart.IsNewContact}">
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                                 Text="Not in Contacts yet. They'll be added to Contacts under this project's client." />
+                      <TextBox Text="{Binding PeoplePart.NewEmail}" PlaceholderText="Their email (optional)" />
+                    </StackPanel>
                     <AutoCompleteBox Text="{Binding PeoplePart.NewRole}" ItemsSource="{Binding PeoplePart.RoleChoices}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
                                      PlaceholderText="Their role, e.g. Decision maker" />
                     <CheckBox Content="Gets updates" IsChecked="{Binding PeoplePart.NewGetsUpdates}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Button Classes="primary" Content="Add" Command="{Binding PeoplePart.AddCommand}" />
+                      <Button Classes="primary" Content="{Binding PeoplePart.AddText}" Command="{Binding PeoplePart.AddCommand}" />
                       <Button Classes="quiet" Content="Cancel" Command="{Binding PeoplePart.CancelAddCommand}" />
                     </StackPanel>
                   </StackPanel>

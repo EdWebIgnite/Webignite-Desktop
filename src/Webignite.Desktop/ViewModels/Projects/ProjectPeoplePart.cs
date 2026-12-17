@@ -26,7 +26,17 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
     /// <summary>The add form is open: picking someone new, or someone for a role that waits (<see cref="FillingId"/>).</summary>
     [ObservableProperty] public partial bool IsAdding { get; set; }
 
-    [ObservableProperty] public partial string NewPerson { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNewContact), nameof(AddText))]
+    public partial string NewPerson { get; set; } = "";
+
+    /// <summary>The address for someone typed who isn't in Contacts yet: Add puts them in Contacts under the project's client too.</summary>
+    [ObservableProperty] public partial string NewEmail { get; set; } = "";
+
+    /// <summary>A name typed that isn't in Contacts: the form asks for their address and Add makes them a contact.</summary>
+    public bool IsNewContact => NewPerson.Trim().Length > 0 && !byChoice.ContainsKey(NewPerson.Trim());
+
+    public string AddText => IsNewContact ? "Add to Contacts and the project" : "Add";
     [ObservableProperty] public partial string NewRole { get; set; } = "";
     [ObservableProperty] public partial bool NewGetsUpdates { get; set; } = true;
 
@@ -102,6 +112,7 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
         FillChoices();
         FillingId = filling;
         NewPerson = "";
+        NewEmail = "";
         NewRole = role;
         NewGetsUpdates = true;
         IsAdding = true;
@@ -114,6 +125,7 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
         IsAdding = false;
         FillingId = null;
         NewPerson = "";
+        NewEmail = "";
         NewRole = "";
     }
 
@@ -122,10 +134,27 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
     {
         if (page.open is null)
             return;
-        if (!byChoice.TryGetValue(NewPerson.Trim(), out var contactId))
+        var name = NewPerson.Trim();
+        if (name.Length == 0)
         {
-            page.Message = NewPerson.Trim().Length == 0 ? "Pick someone from Contacts." : $"There's nobody called {NewPerson.Trim()} in Contacts. Add them there first.";
+            page.Message = "Pick someone from Contacts, or type a new person's name.";
             return;
+        }
+        if (!byChoice.TryGetValue(name, out var contactId))
+        {
+            // Someone new: made a contact under the project's client, then added.
+            var email = NewEmail.Trim();
+            var (made, problems) = services.Contacts.Save(new Person
+            {
+                Id = Person.NewId(), Name = name, ClientId = page.open.ClientId,
+                Emails = email.Length == 0 ? [] : [new ContactWay("Work", email)],
+            });
+            if (made is null)
+            {
+                page.Message = string.Join(" ", problems);
+                return;
+            }
+            contactId = made.Id;
         }
         var role = NewRole.Trim();
         var filling = FillingId;
