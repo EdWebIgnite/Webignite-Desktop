@@ -21,7 +21,7 @@ using Webignite.Desktop.ViewModels;
 using Webignite.Desktop.Views;
 using Webignite.Xero.Auth;
 
-// Pictures of Ignis for the website, with made-up South African sample data (Sample.cs), light look,
+// Pictures of Ignis for the website, with made-up South African sample data (StudioDemo in Core, which the demo walkthrough plays on too), light look,
 // tabs on top and the dock, 1600 by 1000 drawn at twice the size. Run on Linux:
 //   mkdir -p /home/Nadia/Documents
 //   HOME=/home/Nadia TZ=Africa/Johannesburg SHOWCASE_DATA=/home/Nadia/Documents/Webignite \
@@ -46,33 +46,7 @@ AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOp
 
 var today = DateOnly.FromDateTime(DateTime.Today);
 var now = DateTimeOffset.Now;
-DemoLoader.Load(services, Sample.Build(today, now));
-// What the demo loader sets for its own story, put back to a plain business.
-services.Settings.Companies = new Webignite.Core.People.CompanySettings();
-services.Settings.Cards = new CardSettings();
-services.Settings.Shops = new ShopSettings();
-services.Settings.Bank = new BankSettings();
-services.Settings.Trips = [];
-services.Settings.Family = [];
-services.Settings.KitLists = [];
-services.Settings.TravelProfiles = [];
-services.Settings.ColourCoding = new ColourCodingSettings { Tags = new Dictionary<string, string> { ["design"] = "#5B4B8A", ["content"] = "#F2B84B", ["seo"] = "#4FB3BF", ["launch"] = "#C8553D" } };
-services.Settings.Diaries = new DiarySettings { Calendars = [new("work", "Work", "#586BA4"), new("team", "Team", "#2A9D8F")] };
-services.Settings.Team = new TeamSettings
-{
-    Me = new Teammate { Id = "me", Name = "Nadia" },
-    Partner = new Teammate { Id = "partner", Name = "Ruan" },
-};
-services.Settings.MailCategories = [.. Triage.BuiltIn.Where(g => g.Keyword != Triage.Family).Select(g => new MailCategory(g.Keyword, g.Name, g.Colour))];
-store.SetSetting("assistant-proposals", new List<Webignite.Core.Assistants.AssistantProposal>());
-store.SaveMailAccount(store.ListMailAccounts().First(a => a.Id == DemoData.SamMailbox) with
-{
-    DisplayName = "Webignite", Address = "hello@webignite.example", ImapHost = "imap.webignite.example", SmtpHost = "smtp.webignite.example", Signature = "Nadia\nWebignite",
-});
-store.SaveMailAccount(store.ListMailAccounts().First(a => a.Id == DemoData.BooksMailbox) with
-{
-    DisplayName = "Webignite accounts", Address = "accounts@webignite.example", ImapHost = "imap.webignite.example", SmtpHost = "smtp.webignite.example", Signature = "Accounts\nWebignite",
-});
+DemoLoader.LoadStudio(services, today, now);
 foreach (var account in store.ListMailAccounts())
     services.Secrets.Write(Webignite.Mail.MailService.SecretName(account), "sample");
 // Real-looking sizes for the sample files.
@@ -84,16 +58,6 @@ foreach (var file in Directory.EnumerateFiles(Path.Combine(data, "Clients"), "*"
     File.WriteAllBytes(file, bytes);
     File.SetLastWriteTime(file, when);
 }
-services.Settings.MorningSweep = services.Settings.MorningSweep with { On = false };
-services.Settings.FridayReconcile = services.Settings.FridayReconcile with { On = false };
-services.Settings.MonthEnd = services.Settings.MonthEnd with { On = false };
-services.Settings.Morning = new Webignite.Core.Alerts.MorningResult();
-services.Settings.Friday = new Webignite.Core.Alerts.FridayResult();
-services.Settings.MonthEndResult = new Webignite.Core.Alerts.MonthEndResult();
-services.Settings.MorningLastRun = null;
-services.Settings.FridayLastRun = null;
-services.Settings.MonthEndLast = null;
-services.Settings.WhatsNewSeen = Webignite.Core.WhatsNew.Newest.Id;
 services.Settings.Appearance = new AppearanceSettings { Motion = Motion.Off, Menu = MenuKind.Dock, Places = MenuPlaces.Both, Theme = Theme.Light };
 
 var vm = new MainViewModel(services);

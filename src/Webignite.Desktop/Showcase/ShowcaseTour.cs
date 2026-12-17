@@ -47,8 +47,13 @@ public sealed partial class ShowcaseTour : ObservableObject
     private int? jump;
     private bool stopped;
 
-    public ShowcaseTour(MainViewModel main, AppServices services, TourClock clock, Func<Visual?> screen, IReadOnlyList<TourStep>? steps = null)
+    /// <param name="waits">
+    /// The demo walkthrough: each step stays until Next is clicked (or Play lets it run on by itself), for
+    /// someone showing the app while they talk.
+    /// </param>
+    public ShowcaseTour(MainViewModel main, AppServices services, TourClock clock, Func<Visual?> screen, IReadOnlyList<TourStep>? steps = null, bool waits = false)
     {
+        Waits = waits;
         this.main = main;
         this.services = services;
         this.clock = clock;
@@ -58,6 +63,21 @@ public sealed partial class ShowcaseTour : ObservableObject
     }
 
     public IReadOnlyList<TourStep> Steps { get; }
+
+    /// <summary>Each step waits for Next (the demo walkthrough), unless <see cref="IsPlaying"/>.</summary>
+    public bool Waits { get; }
+
+    /// <summary>The walkthrough runs on by itself, a step at a time, until Play is clicked again.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayText))]
+    public partial bool IsPlaying { get; private set; }
+
+    public string PlayText => IsPlaying ? "Pause" : "Play";
+
+    /// <summary>The keys, faintly in a corner while <see cref="ShowKeys"/>.</summary>
+    public string KeysText => Waits
+        ? "Right or Page Down next   Left back   Space play   Esc stop   H hide this"
+        : "Space pause   Right next   Left back   Esc stop   H hide this";
 
     /// <summary>Why the tour won't play here, or null: only ever on demo data.</summary>
     public static string? Refusal(AppServices services) => services.IsDemo
@@ -120,10 +140,10 @@ public sealed partial class ShowcaseTour : ObservableObject
                 jump = null;
                 await ShowAsync(Steps[Index]);
                 var left = TourTiming.Hold(Steps[Index]);
-                while (left > TimeSpan.Zero && jump is null && !stopped)
+                while ((left > TimeSpan.Zero || (Waits && !IsPlaying)) && jump is null && !stopped)
                 {
                     await clock.Delay(Tick);
-                    if (!IsPaused)
+                    if (!IsPaused && (!Waits || IsPlaying))
                         left -= Tick;
                     PlaceHole();
                 }
@@ -137,6 +157,21 @@ public sealed partial class ShowcaseTour : ObservableObject
     }
 
     public void TogglePause() => IsPaused = !IsPaused;
+
+    /// <summary>The walkthrough's Play: runs on by itself; again, it waits for Next once more.</summary>
+    public void TogglePlay() => IsPlaying = !IsPlaying;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void NextStep() => Next();
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void BackStep() => Back();
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Play() => TogglePlay();
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void StopTour() => Stop();
 
     public void Next() => GoTo(Index + 1);
 
@@ -154,9 +189,11 @@ public sealed partial class ShowcaseTour : ObservableObject
     {
         switch (key)
         {
+            case Key.Space when Waits: TogglePlay(); return true;
             case Key.Space: TogglePause(); return true;
-            case Key.Right: Next(); return true;
-            case Key.Left: Back(); return true;
+            // A presenter's clicker sends Page Down and Page Up.
+            case Key.Right or Key.PageDown or Key.Enter: Next(); return true;
+            case Key.Left or Key.PageUp: Back(); return true;
             case Key.Escape: Stop(); return true;
             case Key.H: ToggleKeys(); return true;
             default: return false;

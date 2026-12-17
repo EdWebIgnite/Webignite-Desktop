@@ -8371,6 +8371,61 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
     Environment.SetEnvironmentVariable(Webignite.Data.DataPaths.EnvironmentVariable, wasDataDir);
 }
 
+// The demo walkthrough (Settings, Help and what's new): the web studio demo in a store of its own, at 1920 by 1080,
+// waiting on each step for Next. Its title card, a client, All projects and a project's People, in light and dark.
+{
+    var walkFolder = Directory.CreateTempSubdirectory("webignite-snapshot-walk-").FullName;
+    var wasDataDir = Environment.GetEnvironmentVariable(Webignite.Data.DataPaths.EnvironmentVariable);
+    Environment.SetEnvironmentVariable(Webignite.Data.DataPaths.EnvironmentVariable, walkFolder);
+    var walkKey = RandomNumberGenerator.GetBytes(32);
+    var walkServices = AppServices.ForDemo(new LocalStore(Path.Combine(walkFolder, "walk.db"), new Vault(walkKey)));
+    walkServices.Settings.Appearance = new AppearanceSettings { Motion = Motion.Off };
+    DemoLoader.LoadStudio(walkServices, DateOnly.FromDateTime(DateTime.Today), DateTimeOffset.Now);
+    Check("The walkthrough's web studio demo loads with its clients and projects",
+        walkServices.Store.ListClients().Count >= 8 && walkServices.Projects.Get("s-proj-bramley")?.People.Count == 2);
+    var walkVm = new MainViewModel(walkServices);
+    var walkWindow = new MainWindow { DataContext = walkVm, Width = 1920, Height = 1080 };
+    walkWindow.Show();
+    void SaveWalk(string name)
+    {
+        for (var i = 0; i < 4; i++)
+            Dispatcher.UIThread.RunJobs();
+        using var frame = walkWindow.CaptureRenderedFrame();
+        using var file = File.Create(Path.Combine(output, name + ".png"));
+        frame?.Save(file, new PngBitmapEncoderOptions());
+        Console.WriteLine("Saved " + name);
+    }
+    var walk = walkWindow.PlayTour(walkServices, walkVm, Webignite.Desktop.Showcase.TourClock.Fast, countdown: false, walkthrough: true);
+    Check("The demo walkthrough plays on the studio demo, waiting for Next", walk is { Waits: true });
+    if (walk is not null)
+    {
+        Check("It opens on its title card, with Next and Back", Until(() => walk.IsCard && walk.Index == 0));
+        SaveWalk("walkthrough-title");
+        var walkSteps = Webignite.Core.Showcase.WalkthroughScript.Steps.ToList();
+        foreach (var (doing, name) in new[] { ("walk.client", "walkthrough-client"), ("walk.projects.all", "walkthrough-all-projects") })
+        {
+            var at = walkSteps.FindIndex(st => st.Do == doing);
+            walk.GoTo(at);
+            Check($"The walkthrough stays on its step ({name}) with the caption up", Until(() => walk.Index == at && walk.IsStep));
+            SaveWalk(name);
+        }
+        var people = walkSteps.FindIndex(st => st.Target == "text:People");
+        walk.GoTo(people);
+        Check("A project's People are outlined", Until(() => walk.Index == people && walk.IsStep && walk.Hole is not null));
+        SaveWalk("walkthrough-people");
+        var walkLook = walkServices.Settings.Appearance;
+        walkServices.Settings.Appearance = walkLook with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
+        Palettes.Apply(walkServices.Settings.Appearance);
+        SaveWalk("walkthrough-people-dark");
+        walkServices.Settings.Appearance = walkLook;
+        Palettes.Apply(walkLook);
+        walk.Stop();
+        Check("Stop ends the walkthrough, every outline found", Until(() => !walk.IsRunning) && walk.Missed.Count == 0);
+    }
+    walkWindow.Close();
+    Environment.SetEnvironmentVariable(Webignite.Data.DataPaths.EnvironmentVariable, wasDataDir);
+}
+
 // Flyouts and menus as WinUI 3 has them: a flyout, a menu with an icon, a shortcut, a greyed line, a separator, a
 // submenu and a tick, a right-click menu and a yes-or-no question on its button, in light and dark and in Airy.
 {

@@ -1,7 +1,6 @@
 using Webignite.Core;
 using Webignite.Core.Calendar;
 using Webignite.Core.Clients;
-using Webignite.Core.Demo;
 using Webignite.Core.Documents;
 using Webignite.Core.Finance;
 using Webignite.Core.Notes;
@@ -9,11 +8,14 @@ using Webignite.Core.Projects;
 using Webignite.Core.Tasks;
 using Webignite.Core.Xero;
 
+namespace Webignite.Core.Demo;
+
 /// <summary>
 /// A made-up South African web studio's month: clients, quotes and invoices in rand, mail, projects, a diary,
-/// money, notes and client files. Every name, address and number is invented; addresses end in .example.
+/// money, notes and client files. Every name, address and number is invented; addresses end in .example. The demo
+/// walkthrough plays on it (Settings, Help and what's new), and tools/Showcase draws the website's pictures from it.
 /// </summary>
-internal static class Sample
+public static class StudioDemo
 {
     public static DemoSet Build(DateOnly today, DateTimeOffset now) => new()
     {
@@ -235,9 +237,17 @@ internal static class Sample
     private static List<Project> Projects(DateOnly today) =>
     [
         new() { Id = "s-proj-bramley", Name = "Bramley Builders: new website", ClientId = "s-bramley", Colour = "#586BA4", Due = today.AddDays(15), Health = ProjectHealth.OnTrack,
-            Notes = "Six pages, a project gallery and a quote request form. Go-live in two weeks." },
+            Notes = "Six pages, a project gallery and a quote request form. Go-live in two weeks.",
+            Updates = [new StatusUpdate("s-upd-bramley", ProjectHealth.OnTrack, "Home and About pages signed off. Gallery photos come in this week.", "me", new DateTimeOffset(today.AddDays(-2).ToDateTime(new TimeOnly(10, 0))))],
+            People =
+            [
+                new ProjectPerson { Id = "s-pp-pieter", ContactId = "s-p-pieter", Role = "Decision maker", GetsUpdates = true },
+                new ProjectPerson { Id = "s-pp-finance", Role = "Finance" },
+            ] },
         new() { Id = "s-proj-swartland", Name = "Swartland Cellars: shop and wine club", ClientId = "s-swartland", Colour = "#8E6CC4", Due = today.AddDays(12), Health = ProjectHealth.AtRisk,
-            Notes = "Online shop, wine club sign-up and monthly boxes." },
+            Notes = "Online shop, wine club sign-up and monthly boxes.",
+            Updates = [new StatusUpdate("s-upd-swartland", ProjectHealth.AtRisk, "Waiting on product photos and prices for the wine club boxes.", "me", new DateTimeOffset(today.AddDays(-6).ToDateTime(new TimeOnly(15, 0))))],
+            People = [new ProjectPerson { Id = "s-pp-johan", ContactId = "s-p-johan", Role = "Decision maker", GetsUpdates = true }] },
         new() { Id = "s-proj-hillcrest", Name = "Hillcrest Accounting: logo refresh", ClientId = "s-hillcrest", Colour = "#2A9D8F", Due = today.AddDays(9), Health = ProjectHealth.OnTrack },
         new() { Id = "s-proj-studio", Name = "Studio admin", Colour = "#F2B84B", Notes = "Invoices, renewals, the portfolio and everything that isn't a client project." },
     ];
