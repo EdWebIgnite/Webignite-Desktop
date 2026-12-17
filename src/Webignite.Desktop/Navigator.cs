@@ -102,6 +102,11 @@ public sealed class Navigator
         Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = null) =>
         ComposeMailAction?.Invoke(mail, note, afterSent, beforeSend) ?? false;
 
+    internal Action? ShowWritingAction { get; set; }
+
+    /// <summary>Goes to the mail being written: the Mail page, with the mail's own window brought to the front.</summary>
+    public void ShowWriting() => ShowWritingAction?.Invoke();
+
     /// <summary>Opens a quote or invoice on its own page, e.g. a copy just made.</summary>
     public void Document(StoredDocument stored) => OpenDocumentAction?.Invoke(stored);
 

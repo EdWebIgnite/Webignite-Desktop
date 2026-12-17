@@ -226,27 +226,34 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
             try { await mail.DeleteDraftAsync(account, older, cancel); }
             catch (MailException e) { AppLog.Write("Removing an older assistant draft", e); }
         }
+        // Mail open in Ignis shows the new draft, and a mail being written from the earlier one says a newer one came.
+        AssistantSignal.Touch(store, "mail", clock);
         return new DraftSaved(account.Address, draft.Subject, Recipients.Format(draft.To),
             $"Saved in the Drafts folder of {account.Address}"
             + (attached.Count > 0 ? $", with {string.Join(", ", attached.Select(f => f.Name))} attached" : "")
             + ". It has not been sent: Eddie reads it and sends it from Ignis or the phone.");
     }
 
-    /// <summary>Earlier drafts of the same mail that an assistant saved (never ones Eddie wrote), newest first.</summary>
-    private async Task<IReadOnlyList<uint>> EarlierAssistantDraftsAsync(MailAccount account, OutgoingMail draft, CancellationToken cancel)
+    /// <summary>
+    /// Earlier drafts of the same mail that an assistant saved, newest first: never ones Eddie wrote or changed, and
+    /// never one open in Ignis right now, which stay as they are beside the new one.
+    /// </summary>
+    internal async Task<IReadOnlyList<uint>> EarlierAssistantDraftsAsync(MailAccount account, OutgoingMail draft, CancellationToken cancel)
     {
         if (store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Drafts) is not { } drafts)
             return [];
         await Refresh(account, drafts.Path, [], cancel);
         var found = new List<uint>();
-        foreach (var candidate in AssistantMail.SameDraft(store.ListMailSummaries(account.Id, drafts.Path), draft))
+        var open = store.GetSetting<List<DraftOpen>>(DraftsOpen.SettingName) ?? [];
+        foreach (var candidate in AssistantMail.SameDraft(store.ListMailSummaries(account.Id, drafts.Path), draft)
+                     .Where(d => !DraftsOpen.IsOpen(open, account.Id, d.Uid, clock.GetUtcNow())))
         {
             try
             {
                 var bytes = store.GetMailBody(account.Id, drafts.Path, candidate.Uid)
                     ?? await mail.GetMessageAsync(account, drafts.Path, candidate.Uid, cancel);
                 var mime = await MimeKit.MimeMessage.LoadAsync(new MemoryStream(bytes), cancel);
-                if (mime.Headers.Contains(MailComposer.DraftedByHeader))
+                if (mime.Headers.Contains(MailComposer.DraftedByHeader) && !mime.Headers.Contains(MailComposer.EditedHeader))
                     found.Add(candidate.Uid);
             }
             catch (Exception e) when (e is MailException or FormatException or IOException)

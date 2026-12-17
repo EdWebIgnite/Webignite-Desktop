@@ -54,6 +54,9 @@ public sealed record OutgoingMail
 
     /// <summary>A designed frame put around the words as the mail goes (quotes and invoices); null for plain mail.</summary>
     public MailLayout? Layout { get; init; }
+
+    /// <summary>Claude or ChatGPT, when one of them drafted it. Kept on the draft as it is saved; never on the mail that goes.</summary>
+    public string? DraftedBy { get; init; }
 }
 
 /// <summary>A picture inside the mail's text, sent as part of the message.</summary>

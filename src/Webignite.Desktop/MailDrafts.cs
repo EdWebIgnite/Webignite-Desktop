@@ -20,6 +20,9 @@ public sealed record MailDraft(MailAccount From, string? To, string Subject, str
     /// <summary>Anything else worth saying above the mail.</summary>
     public string? Note { get; init; }
 
+    /// <summary>Claude or ChatGPT, when one of them drafted it: said above the mail.</summary>
+    public string? DraftedBy { get; init; }
+
     /// <summary>The Message-ID of the mail this answers or follows up, so it joins that conversation (a chase).</summary>
     public string? InReplyTo { get; init; }
 
@@ -49,7 +52,7 @@ public sealed class MailDrafts(AppServices services)
 {
     public const string NoInvoiceMailbox = "No mailbox is set up to send invoices. In Mail, Manage mailboxes, tick \"Invoices are sent from this mailbox\" on accounts@.";
     public const string NoMailbox = "Add a mailbox under Mail first.";
-    public const string AnotherOpen = "Another mail is open in Mail with changes. Send or close it first, then try again.";
+    public const string AnotherOpen = "Another mail is being written. Send or close it first, then try again.";
 
     /// <summary>The mailbox invoices, quotes, reminders and statements go from.</summary>
     public MailAccount? InvoiceMailbox => MailAccounts.ForInvoices(services.Store.ListMailAccounts());
@@ -116,6 +119,7 @@ public sealed class MailDrafts(AppServices services)
             Attachments = draft.Attachments,
             InReplyTo = draft.InReplyTo,
             References = draft.InReplyTo is { Length: > 0 } answered ? [answered] : [],
+            DraftedBy = draft.DraftedBy,
         };
         // Only a step given in BeforeSend tells Xero anything; putting on the branded layout doesn't.
         Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = draft.Layout is null && draft.BeforeSend is null ? null : async m =>

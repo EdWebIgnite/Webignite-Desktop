@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-17-assistant-drafts",
+        [
+            "A draft Claude or ChatGPT saved in Drafts opens straight into the editor with one click, on the PC and the phone, with who drafted it said above it. If Claude saves the same mail again while you have it open, yours is left as it is and you're told.",
+        ],
+        [Mail]),
         new("2026-12-17-walkthrough",
         [
             "Settings, Help and what's new has a demo walkthrough: Ignis shown step by step on a made-up web studio, in a window of its own, waiting for you to click Next on each step. Handy for showing the app to someone without showing your own data.",

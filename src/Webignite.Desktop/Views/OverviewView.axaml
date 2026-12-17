@@ -197,8 +197,11 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding ProposalsMessage}" TextWrapping="Wrap"
-                   IsVisible="{Binding ProposalsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <DockPanel IsVisible="{Binding ProposalsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <Button DockPanel.Dock="Right" Classes="quiet" Content="Show that mail" Margin="10,0,0,0" VerticalAlignment="Center"
+                  Command="{Binding ShowWritingCommand}" IsVisible="{Binding ProposalsWritingElsewhere}" />
+          <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding ProposalsMessage}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
       </StackPanel>
     </c:FoldCard>
 

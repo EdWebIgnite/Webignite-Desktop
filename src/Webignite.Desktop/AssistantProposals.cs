@@ -45,7 +45,7 @@ public sealed class AssistantProposals(AppServices services)
                 problem = await services.GoogleDiaries.MakeAsync(new DiaryProposal(proposal.Id, DiaryFlagKind.Clash, proposal.Title, meeting, moved));
                 break;
             default:
-                problem = Open(proposal);
+                problem = await OpenAsync(proposal);
                 break;
         }
         if (problem is null)
@@ -53,20 +53,37 @@ public sealed class AssistantProposals(AppServices services)
         return problem;
     }
 
-    // A mail opens in Mail for the person to read, change and send; the reply goes from the mailbox it came to.
-    private string? Open(AssistantProposal proposal)
+    // A mail opens in Mail for the person to read, change and send. A reply goes from the mailbox the mail came to,
+    // answers it as Reply does (addressed, threaded and quoting it), and says who drafted it.
+    private async Task<string?> OpenAsync(AssistantProposal proposal)
     {
         var accounts = services.Store.ListMailAccounts();
         var mailbox = accounts.FirstOrDefault(a => a.Id == proposal.ReplyToAccount) ?? services.Drafts.EverydayMailbox;
         if (mailbox is null)
             return MailDrafts.NoMailbox;
+        if (proposal.Kind == ProposalKind.Reply && proposal.ReplyToUid is { } uid && proposal.ReplyToFolder is { } folder
+            && mailbox.Id == proposal.ReplyToAccount)
+        {
+            byte[] original;
+            try
+            {
+                original = await services.Mail.GetMessageAsync(mailbox, folder, uid);
+            }
+            catch (Webignite.Mail.MailException e)
+            {
+                return "The mail it answers couldn't be opened: " + e.Message;
+            }
+            var reply = Webignite.Mail.MailComposer.Reply(original, mailbox, accounts.Select(a => a.Address).ToList(), all: false) with
+            {
+                Body = proposal.Body ?? "",
+                DraftedBy = proposal.From,
+            };
+            return services.Go.ComposeMail(reply, null, null, null) ? null : MailDrafts.AnotherOpen;
+        }
         var to = proposal.To is { } who && !who.Contains('@', StringComparison.Ordinal)
             ? services.Store.ListContacts().FirstOrDefault(c => c.Name.StartsWith(who, StringComparison.OrdinalIgnoreCase))?.Emails.FirstOrDefault()?.Value ?? who
             : proposal.To;
-        var opened = services.Drafts.Open(new MailDraft(mailbox, to, proposal.Subject ?? "", proposal.Body ?? "")
-        {
-            Note = $"Prepared by {proposal.From}. Read it through and change anything before you send it.",
-        });
+        var opened = services.Drafts.Open(new MailDraft(mailbox, to, proposal.Subject ?? "", proposal.Body ?? "") { DraftedBy = proposal.From });
         return opened ? null : MailDrafts.AnotherOpen;
     }
 }

@@ -249,11 +249,30 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     /// <summary>A conversation long enough to be worth a summary (three mails or more).</summary>
     public bool CanSummarise => ThreadSummaries.WorthIt(Thread.Count);
 
+    /// <summary>A reply, forward or draft couldn't open because another mail is being written in its own window.</summary>
+    [ObservableProperty] public partial bool WritingElsewhere { get; private set; }
+
+    public const string WritingElsewhereText = "Another mail is being written. Send or close it first, then try again.";
+
+    internal void SayWritingElsewhere() => WritingElsewhere = true;
+
+    internal void ClearWritingElsewhere() => WritingElsewhere = false;
+
+    /// <summary>Brings the mail being written to the front.</summary>
+    [RelayCommand]
+    private void ShowWriting() => owner.ShowWriting();
+
     [RelayCommand]
     private void EditDraft()
     {
         if (mime is null)
             return;
+        // Already open in the editor: that one comes to the front rather than a second copy.
+        if (owner.Composer?.Edits(account.Id, Summary.Uid) == true)
+        {
+            owner.ShowWriting();
+            return;
+        }
         // Saving the edited draft makes a new one, so a send set for this one would find nothing: it is taken off,
         // but only once the editor has opened it (it refuses while another mail is being written).
         var scheduled = Scheduled is not null;

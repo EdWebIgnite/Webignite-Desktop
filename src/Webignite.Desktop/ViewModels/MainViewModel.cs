@@ -493,6 +493,11 @@ public partial class MainViewModel : ViewModelBase
             }
             return true;
         };
+        go.ShowWritingAction = () =>
+        {
+            Selected = mailModule;
+            Mail.ShowWriting();
+        };
         go.OpenDocumentAction = stored =>
         {
             var list = stored.Document.Kind == DocumentKind.Quote ? Quotes : Invoices;

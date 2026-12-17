@@ -761,6 +761,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting<bool?>("mail-compose-window", value);
     }
 
+    /// <summary>Where and how big a mail's own window was last left on this PC (<see cref="Webignite.Core.Layout.WindowFit"/>).</summary>
+    public Webignite.Core.Layout.ComposePlace? ComposePlace
+    {
+        get => store.GetSetting<Webignite.Core.Layout.ComposePlace>(Webignite.Core.Layout.WindowFit.SettingName);
+        set => store.SetSetting(Webignite.Core.Layout.WindowFit.SettingName, value);
+    }
+
     /// <summary>The showcase tour shows its keys (Space, the arrows, Esc) faintly in a corner; off for a clean recording.</summary>
     public bool TourShowsKeys
     {

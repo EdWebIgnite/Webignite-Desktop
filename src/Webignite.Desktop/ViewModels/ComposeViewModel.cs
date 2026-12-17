@@ -63,9 +63,76 @@ public partial class ComposeViewModel : ViewModelBase
             : mail.Quote is { IsForward: true } ? "Forward"
             : mail.Quote is not null ? "Reply"
             : "New mail";
+        DraftedBy = mail.DraftedBy is { Length: > 0 } who ? who : null;
         savedState = State();
+        MarkOpen(null, null);
         // Names on the chips are a help: if Contacts can't be read, the addresses show instead.
         LoadNamesAsync().Forget("Reading names for the address boxes");
+    }
+
+    /// <summary>Claude or ChatGPT, when one of them drafted this mail; shown above it.</summary>
+    public string? DraftedBy { get; }
+
+    public bool HasDraftedBy => DraftedBy is not null;
+    public string DraftedByText => $"Drafted by {DraftedBy}. Read it through and change anything before you send it.";
+
+    private readonly DateTimeOffset opened = DateTimeOffset.UtcNow;
+    private readonly HashSet<uint> toldAbout = [];
+    private bool left;
+
+    /// <summary>
+    /// Keeps the list of drafts open in a mail being written (<see cref="DraftsOpen"/>) right, so Claude or ChatGPT
+    /// saving the same mail again leaves this one alone.
+    /// </summary>
+    private void MarkOpen(string? wasAccount, uint? wasUid)
+    {
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var open = services.Store.GetSetting<List<DraftOpen>>(DraftsOpen.SettingName) ?? [];
+            var next = wasUid is { } was ? DraftsOpen.Without(open, wasAccount ?? draftAccountId, was) : DraftsOpen.Fresh(open, now);
+            if (!left && draftUid is { } uid)
+                next = DraftsOpen.With(next, new DraftOpen(draftAccountId, uid, now), now);
+            if (next.Count != open.Count || !next.SequenceEqual(open))
+                services.Store.SetSetting(DraftsOpen.SettingName, next.ToList());
+        }
+        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or System.Text.Json.JsonException)
+        {
+            Webignite.Data.AppLog.Write("Noting a draft as open", e);
+        }
+    }
+
+    /// <summary>Whether this is that draft, opened for editing.</summary>
+    internal bool Edits(string accountId, uint uid) => draftUid == uid && draftAccountId == accountId;
+
+    /// <summary>Called when this mail is sent, saved and closed, or thrown away: its draft is no longer open here.</summary>
+    internal void Left()
+    {
+        if (left)
+            return;
+        left = true;
+        MarkOpen(draftAccountId, draftUid);
+    }
+
+    /// <summary>
+    /// After Claude or ChatGPT saved mail: when one of them saved this same mail again while it is open here, says so.
+    /// Theirs is in Drafts beside this one, and nothing here changes.
+    /// </summary>
+    internal void LookForNewerVersion()
+    {
+        if (DraftedBy is null || left)
+            return;
+        var drafts = services.Store.ListMailFolders(draftAccountId).FirstOrDefault(f => f.Role == FolderRole.Drafts);
+        if (drafts is null)
+            return;
+        var newer = AssistantMail.SameDraft(services.Store.ListMailSummaries(draftAccountId, drafts.Path), start)
+            .FirstOrDefault(d => d.Uid != draftUid && d.Date >= opened.AddMinutes(-1) && !toldAbout.Contains(d.Uid));
+        if (newer is null)
+            return;
+        toldAbout.Add(newer.Uid);
+        var who = services.Store.GetMailBody(draftAccountId, drafts.Path, newer.Uid) is { } bytes
+            ? MailReader.Parse(bytes).Headers[MailComposer.DraftedByHeader] : null;
+        Say($"{(string.IsNullOrWhiteSpace(who) ? DraftedBy : who)} saved a newer version of this mail in Drafts. This one stays as you have it.", false);
     }
 
     public IReadOnlyList<MailAccount> Accounts { get; }
@@ -379,6 +446,13 @@ public partial class ComposeViewModel : ViewModelBase
         {
             var (mail, _) = Current();
             var message = MailComposer.Build(mail, From, source);
+            // Saved here, an assistant's draft still says who drafted it, and that it has been changed since, so
+            // Claude or ChatGPT saving the same mail again doesn't replace it.
+            if (DraftedBy is not null)
+            {
+                message.Headers.Add(MailComposer.DraftedByHeader, DraftedBy);
+                message.Headers.Add(MailComposer.EditedHeader, "yes");
+            }
             var previous = draftUid;
             // A draft moved to another mailbox is saved there first, then removed from the one it was in.
             var movedFrom = previous is not null && draftAccountId != From.Id ? Accounts.FirstOrDefault(a => a.Id == draftAccountId) : null;
@@ -389,6 +463,7 @@ public partial class ComposeViewModel : ViewModelBase
             draftUid = await services.Mail.SaveDraftAsync(From, message, previous);
             draftAccountId = From.Id;
             draftMessageId = message.MessageId ?? "";
+            MarkOpen(replacedIn, replaced);
             if (movedFrom is not null && replaced is { } left)
             {
                 try { await services.Mail.DeleteDraftAsync(movedFrom, left); }

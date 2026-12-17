@@ -159,6 +159,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
 
     partial void OnComposerChanged(ComposeViewModel? oldValue, ComposeViewModel? newValue)
     {
+        oldValue?.Left();
         if (oldValue is not null && ComposerOut)
             services.HideComposer?.Invoke(oldValue);
         ComposerOut = newValue is not null && services.ShowComposer?.Invoke(newValue) == true;
@@ -363,6 +364,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     /// <summary>Re-reads mailboxes, folders and categories from this PC, keeping the open folder if it still exists.</summary>
     public void Reload()
     {
+        Composer?.LookForNewerVersion();
         accounts = services.Store.ListMailAccounts();
         var currentKey = CurrentCategory?.Key ?? CurrentFolder?.Key;
         Mailboxes.Clear();
@@ -663,6 +665,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         var reader = new MailReaderViewModel(summary, account, services, this) { Thread = thread };
         Reader = reader;
         await reader.Load();
+        // A draft Claude or ChatGPT saved opens straight into the editor with one click.
+        if (Reader == reader && reader is { IsDraft: true, HasDraftedBy: true } && SelectedCount <= 1)
+            reader.EditDraftCommand.Execute(null);
         var unread = thread.Where(m => !m.Seen).ToList();
         if (unread.Count > 0 && Reader == reader)
         {
@@ -670,6 +675,14 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             await Run(async () => seen.AddRange(await services.Mail.MarkAsync(account, unread, MailMark.Read, true)), quiet: true);
             Updated(seen);
         }
+    }
+
+    /// <summary>Brings the mail being written to the front: its own window, or this page when it is written here.</summary>
+    public void ShowWriting()
+    {
+        Reader?.ClearWritingElsewhere();
+        if (Composer is { } writing && ComposerOut)
+            services.BringComposerForward?.Invoke(writing);
     }
 
     [RelayCommand]
@@ -713,6 +726,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         {
             open.Message = "Finish or close this mail before starting another.";
             open.MessageIsProblem = true;
+            // Said where the person is looking too: the mail open in the reader, with a way to the one being written.
+            if (ComposerOut)
+                Reader?.SayWritingElsewhere();
             return false;
         }
         Reload();
