@@ -95,11 +95,22 @@ public partial class ClientDetailViewModel
 
     public string ChecklistSummary => HasOnboarding ? Onboarding.Progress(client) : "Not started";
 
-    public string ProjectsSummary => ProjectRows.Count switch
+    public string ProjectsSummary => (ProjectRows.Count, ShowsTime) switch
     {
-        0 => TimeSummary.TrimEnd('.'),
-        var n => $"{(n == 1 ? "1 project" : $"{n} projects")}, {LowerFirst(TimeSummary.TrimEnd('.'))}",
+        (0, true) => TimeSummary.TrimEnd('.'),
+        (0, false) => "No projects yet",
+        (var n, true) => $"{(n == 1 ? "1 project" : $"{n} projects")}, {LowerFirst(TimeSummary.TrimEnd('.'))}",
+        (var n, false) => n == 1 ? "1 project" : $"{n} projects",
     };
+
+    /// <summary>Time is switched on (Settings, Features): the hourly rates and the time logged show. Off, the section is only projects.</summary>
+    public bool ShowsTime => services.Settings.Features.Has(Webignite.Core.Layout.Feature.Time);
+
+    public string ProjectsTitle => ShowsTime ? "Projects and time" : "Projects";
+
+    public string ProjectsHint => ShowsTime
+        ? "Add a project, like New website or Monthly SEO. It's in the Planner too, and you can log time and file mail under it."
+        : "Add a project, like New website or Monthly SEO. It's in the Planner too, and you can file mail under it.";
 
     private static string LowerFirst(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 

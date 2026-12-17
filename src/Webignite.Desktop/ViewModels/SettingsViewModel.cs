@@ -302,6 +302,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public void Refresh()
     {
         LoadShared();
+        Features.Refresh();
         UpdateAssistantStatus();
         ChatGpt.LoadChatGpt();
         AssistantChanges.LoadAssistantChanges();

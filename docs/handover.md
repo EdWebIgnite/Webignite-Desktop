@@ -78,6 +78,15 @@ Built in parts, all merged (#444 to #460):
 - The phone only reads from the sync server; it sends nothing. No Xero on the phone.
 - The newest phone release is phone-112 (17 Dec 2026). Eddie's phone is signed in from his PC.
 
+## Project features (brief of 17 Dec 2026, in progress)
+
+Features that make the Planner fit any business running long client jobs (consultancy, agency, coach). General only: no client's or industry's name anywhere. Internal only: nothing reaches a client except mail, always a draft through `services.Drafts`. Each feature is one PR, with tests, Snapshot pictures, `docs/architecture.md`, a `WhatsNew` line and its own switch in Settings, Features.
+
+- **Step 0, Features switches:** shared setting `features` (`FeatureSettings`, `FeatureCatalogue` in Core/Layout), the same for the whole workspace, on by default. Each new feature adds its own switch in its own PR (a switch for something not built would do nothing). Time is the first switch. The PA tools switch stays per PC for now (Eddie, 17 Dec); revisit it in the PA clean-up below.
+- **Order agreed (quick wins first):** 4 People on a project with roles, 1 All projects at a glance, 7 Needed from the client, 12 Forms and surveys, 16 Feedback, 10 Time and money, 6 Timeline phases and zoom, 8 Sessions, 14 Dependencies across projects.
+- **Ask before building 10:** time entries don't sync between the PCs today (no sync kind for them), so a project's time card would only show this PC's time. Ask whether time should sync, and whether to fold in the hours log idea below.
+- For each feature: say what's there first, ask questions one at a time with a recommendation, then build.
+
 ## Eddie's to-do list (things only he can do)
 
 1. ~~Update the sync server on the NAS~~: done 14 Dec 2026. The NAS now updates the server itself: the `system_sync` project has a second container, `system_sync-updater-1` (Watchtower, the `nickfedor/watchtower` fork), which looks at 03:00 every night for a newer `ghcr.io/edwebignite/webignite-server`, restarts the server with it and removes the old copy, watching only `system_sync-server-1` (`deploy/synology/compose.yaml`, `docs/synology-setup.md`). So a server change reaches the NAS by the next morning with nothing for Eddie to do; tell him when one ships. Its Log tab in Container Manager shows each check. The sync address is `https://sync.greatgraphicgroup.synology.me` (`/health` says ok). The NAS is at 192.168.50.42 on the home network; never touch the `docker/system_sync/data` folder.

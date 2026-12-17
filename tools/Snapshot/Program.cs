@@ -614,6 +614,35 @@ settingsPage.Open("shortcuts");
 Dispatcher.UIThread.RunJobs();
 Check("Settings has the shortcuts in a section of their own", settingsPage.ShowShortcuts && settingsPage.Shortcuts.Groups.Count > 5);
 Save("settings-shortcuts");
+{
+    // Settings, Features: a switch per feature, shared by the workspace. Time is the first.
+    settingsPage.Open("features");
+    Dispatcher.UIThread.RunJobs();
+    var timeRow = settingsPage.Features.Rows.Single(r => r.Title == "Time");
+    Check("Settings, Features lists Time, switched on after an update", settingsPage.ShowFeatures && timeRow.IsOn);
+    Save("settings-features");
+    SaveLooks("settings-features");
+    var lookWas = services.Settings.Appearance;
+    services.Settings.Appearance = lookWas with { Theme = Theme.Dark };
+    Dispatcher.UIThread.RunJobs();
+    Save("dark-settings-features");
+    services.Settings.Appearance = lookWas;
+    timeRow.IsOn = false;
+    Dispatcher.UIThread.RunJobs();
+    Save("settings-features-time-off");
+    var timePage = vm[Page.Time];
+    foreach (var places in Enum.GetValues<MenuPlaces>())
+    {
+        services.Settings.Appearance = lookWas with { Places = places };
+        Dispatcher.UIThread.RunJobs();
+        Check($"With Time switched off and the menu as {places}, Time is off the menus and the ribbon",
+            !vm.Sidebar.OnMenus().Contains(timePage) && vm.DrawerPart.For(AppArea.Planner).All(i => i.Title != "Time"));
+    }
+    services.Settings.Appearance = lookWas;
+    timeRow.IsOn = true;
+    Dispatcher.UIThread.RunJobs();
+    Check("Time switched on again is back on the menus", !vm.Sidebar.Hides(timePage));
+}
 settingsPage.Open("documents");
 settingsPage.NewFieldName = "PO number";
 settingsPage.AddFieldCommand.Execute(null);

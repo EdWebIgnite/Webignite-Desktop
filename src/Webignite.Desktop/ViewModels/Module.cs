@@ -45,6 +45,13 @@ public sealed partial class Module : ObservableObject
     /// <summary>One of the personal assistant tools (Trips, Family): on the menus only while they're switched on in Settings.</summary>
     public bool ForPa { get; init; }
 
+    /// <summary>The feature this page belongs to (Settings, Features): on the menus and in search only while it's switched on. Null for a page that is always there.</summary>
+    public Webignite.Core.Layout.Feature? Feature { get; init; }
+
+    /// <summary>Whether the page is switched off: a PA tool while they're off, or a feature that is switched off.</summary>
+    public bool IsOff(AppSettings settings) =>
+        ForPa && !settings.PaTools || Feature is { } feature && !settings.Features.Has(feature);
+
     /// <summary>
     /// An area's page of tiles (Business, Computer, Tools). The tab across the top opens it; it is never on the
     /// sidebar, the open menu or the dock.

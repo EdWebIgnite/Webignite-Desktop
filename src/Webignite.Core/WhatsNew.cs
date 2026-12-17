@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-17-features",
+        [
+            "Settings, Features: switch off what your business doesn't use, the same for everyone in the workspace. Time is the first: off, its page, the timer and the rates are hidden, and nothing is deleted.",
+        ],
+        []),
         new("2026-12-16-phone-calendar",
         [
             "On the phone, Calendar shows a month, a week or a day with its hours: pick one at the top, and swipe or use the arrows to go back or on. It now goes back a month too.",

@@ -37,12 +37,14 @@ public sealed partial class MainDockBarPart(AppServices services, MainViewModel 
         BarAvailable.Clear();
         if (main.MenuPart.IsDockMenu)
         {
+            // The timer is left out while Time is switched off, and kept in the saved layout for when it's back.
             var bar = Bar;
-            foreach (var widget in bar.Left)
+            bool Shown(BarWidget widget) => widget != BarWidget.Timer || services.Settings.Features.Has(Feature.Time);
+            foreach (var widget in bar.Left.Where(Shown))
                 BarLeft.Add(new BarItem(widget));
-            foreach (var widget in bar.Right)
+            foreach (var widget in bar.Right.Where(Shown))
                 BarRight.Add(new BarItem(widget));
-            foreach (var widget in DockBar.Available(bar))
+            foreach (var widget in DockBar.Available(bar).Where(Shown))
                 BarAvailable.Add(new BarItem(widget));
             TickClock();
         }

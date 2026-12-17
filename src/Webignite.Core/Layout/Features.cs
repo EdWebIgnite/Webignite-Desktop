@@ -1,0 +1,57 @@
+namespace Webignite.Core.Layout;
+
+/// <summary>
+/// A part of Ignis a business can switch off when it doesn't use it (Settings, Features). Off, it is hidden everywhere
+/// (menus, search, the pages that show it, the assistants' tools) and its data is kept, so switching it back on brings
+/// everything back.
+/// </summary>
+public enum Feature
+{
+    Time,
+}
+
+/// <summary>One feature as Settings lists it: the key it is stored under, its name, a line on what it is, and the assistants' tools that belong to it.</summary>
+public sealed record FeatureInfo(Feature Feature, string Key, string Title, string Line, IReadOnlyList<string> AssistantTools);
+
+/// <summary>Every feature that can be switched off, in the order Settings lists them.</summary>
+public static class FeatureCatalogue
+{
+    /// <summary>The shared setting the switches are kept under: the same for everyone in the workspace.</summary>
+    public const string SettingName = "features";
+
+    public static readonly IReadOnlyList<FeatureInfo> All =
+    [
+        new(Feature.Time, "time", "Time", "Log hours with a timer or by hand, see them per client and project, and invoice them.", ["list_time", "log_time"]),
+    ];
+
+    public static FeatureInfo Of(Feature feature) => All.First(f => f.Feature == feature);
+
+    /// <summary>Whether an assistant is offered this tool: only while the feature it belongs to, if any, is on.</summary>
+    public static bool OffersTool(FeatureSettings settings, string tool) =>
+        All.All(f => settings.Has(f.Feature) || !f.AssistantTools.Contains(tool, StringComparer.Ordinal));
+}
+
+/// <summary>
+/// Which features are switched off, for the whole workspace (setting <c>features</c>, shared, so a switch on one PC
+/// reaches the other and the later change wins). Only what is off is kept, by key, so a feature added later starts on.
+/// A key this version doesn't know (from a newer one) is kept as it is.
+/// </summary>
+public sealed record FeatureSettings
+{
+    public IReadOnlyList<string> Off { get; init; } = [];
+
+    public bool Has(Feature feature) => !Off.Contains(FeatureCatalogue.Of(feature).Key, StringComparer.Ordinal);
+
+    public FeatureSettings With(Feature feature, bool on)
+    {
+        var key = FeatureCatalogue.Of(feature).Key;
+        var off = Off.Where(k => k != key);
+        return this with { Off = on ? [.. off] : [.. off, key] };
+    }
+
+    /// <summary>The same switches, whatever order they were switched in.</summary>
+    public bool Equals(FeatureSettings? other) =>
+        other is not null && Off.Order(StringComparer.Ordinal).SequenceEqual(other.Off.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+
+    public override int GetHashCode() => Off.Count;
+}

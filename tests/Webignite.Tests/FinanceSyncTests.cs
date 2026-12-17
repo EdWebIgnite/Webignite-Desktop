@@ -447,4 +447,25 @@ public sealed class FinanceSyncTests : IDisposable
         Assert.Equal("Jaco van Wyk", eddie.Store.GetSetting<TeamSettings>("team")!.Partner!.Name);
         Assert.Equal("Eddie", jaco.Store.GetSetting<TeamSettings>("team")!.Partner!.Name);
     }
+
+    [Fact]
+    public async Task A_feature_switched_off_on_one_pc_is_off_on_the_other_and_back_on_again()
+    {
+        var (eddie, jaco) = await TwoPcs();
+        var features = Webignite.Core.Layout.FeatureCatalogue.SettingName;
+        Webignite.Core.Layout.FeatureSettings On(Pc pc) => pc.Store.GetSetting<Webignite.Core.Layout.FeatureSettings>(features) ?? new();
+
+        eddie.Store.SetSetting(features, On(eddie).With(Webignite.Core.Layout.Feature.Time, on: false));
+        await Sync(eddie);
+        await Sync(jaco);
+        Assert.False(On(jaco).Has(Webignite.Core.Layout.Feature.Time));
+
+        // Switched back on by the partner, later: the later change wins on both.
+        await Task.Delay(20, Cancel);
+        jaco.Store.SetSetting(features, On(jaco).With(Webignite.Core.Layout.Feature.Time, on: true));
+        await Sync(jaco);
+        await Sync(eddie);
+        Assert.True(On(eddie).Has(Webignite.Core.Layout.Feature.Time));
+        Assert.True(On(jaco).Has(Webignite.Core.Layout.Feature.Time));
+    }
 }

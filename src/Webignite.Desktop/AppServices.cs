@@ -225,6 +225,7 @@ public sealed class AppServices : IDisposable
     {
         var xeroApp = Settings.Xero.ClientId;
         var usedXero = Settings.UsesXero;
+        var features = Settings.Features;
         var quick = !byHand && !full && !Webignite.Core.Sync.SyncTiming.FullDue(lastFullSync, DateTimeOffset.UtcNow);
         var result = await Task.Run(() => Sync.SyncAsync(quick));
         if (!quick && result.Worked)
@@ -245,6 +246,9 @@ public sealed class AppServices : IDisposable
                 TakeOverFromXero();
             Settings.SayXeroSwitched();
         }
+        // A feature switched on or off on the other PC: it shows or hides here too.
+        if (!Settings.Features.Equals(features))
+            Settings.SayFeaturesChanged();
         // The licence is fetched again twice a day while signed in, and at once from Sync now, so a renewal, a lapse or a
         // change of plan reaches this PC.
         if (!result.Skipped && result.Problem is null)

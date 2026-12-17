@@ -162,6 +162,27 @@
       </StackPanel>
     </Border>
 
+    <Border Classes="card" IsVisible="{Binding ShowFeatures}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="Features" />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                   Text="Switch off what your business doesn't use. It's the same for everyone in the workspace, so the other PC follows after the next sync. Off, it's hidden everywhere and nothing is deleted: switch it back on and it's all there." />
+        <ItemsControl ItemsSource="{Binding Features.Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="10" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FeatureRow">
+              <StackPanel Spacing="2">
+                <CheckBox IsChecked="{Binding IsOn}" Content="{Binding Title}" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Line}" Margin="28,0,0,0" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
     <Border Classes="card" IsVisible="{Binding ShowLook}">
       <StackPanel Spacing="10">
         <TextBlock Classes="h2" Text="Personal assistant tools" />

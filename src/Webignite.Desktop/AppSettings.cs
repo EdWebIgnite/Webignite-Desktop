@@ -312,6 +312,28 @@ public sealed class AppSettings(LocalStore store)
     public event Action? PaToolsChanged;
 
     /// <summary>
+    /// The features switched on and off for the whole workspace (Settings, Features). Shared, so a switch on one PC
+    /// reaches the other with the next sync. Check one with <c>Features.Has(Feature.Time)</c>.
+    /// </summary>
+    public Webignite.Core.Layout.FeatureSettings Features
+    {
+        get => store.GetSetting<Webignite.Core.Layout.FeatureSettings>(Webignite.Core.Layout.FeatureCatalogue.SettingName) ?? new Webignite.Core.Layout.FeatureSettings();
+        set
+        {
+            var was = Features;
+            store.SetSetting(Webignite.Core.Layout.FeatureCatalogue.SettingName, value);
+            if (!value.Equals(was))
+                FeaturesChanged?.Invoke();
+        }
+    }
+
+    /// <summary>A feature was switched on or off, here or on the other PC once its settings arrive; the menus and open pages follow at once.</summary>
+    public event Action? FeaturesChanged;
+
+    /// <summary>Tells everything showing a feature to look again, as when the other PC's switches arrive.</summary>
+    public void SayFeaturesChanged() => FeaturesChanged?.Invoke();
+
+    /// <summary>
     /// The menu's places came in Dec 2026 (side menu, tabs across the top, dock, or tabs and dock). A PC that had the
     /// sidebar keeps it as the side menu, and one that had the dock keeps the dock; asked once.
     /// </summary>

@@ -137,10 +137,13 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
         loading = true;
         EditName = page.Name;
         loading = false;
-        foreach (var widget in page.Widgets.Where(w => !MyPages.IsGone(w.Kind)))
+        foreach (var widget in page.Widgets.Where(w => !MyPages.IsGone(w.Kind) && Shows(w.Kind)))
             Widgets.Add(Made(page, widget));
         Changed();
     }
+
+    /// <summary>Whether a kind of widget is offered and drawn: the timer only while Time is switched on. One that isn't stays on the page, for when it is.</summary>
+    public bool Shows(WidgetKind kind) => kind != WidgetKind.Timer || services.Settings.Features.Has(Webignite.Core.Layout.Feature.Time);
 
     private void Close()
     {
