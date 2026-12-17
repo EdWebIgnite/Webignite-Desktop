@@ -429,9 +429,16 @@
           <ContentControl x:Name="MenuBarHost" VerticalAlignment="Center" ClipToBounds="False" />
         </c:SqueezeRow>
       </Border>
-      <Border DockPanel.Dock="Top" Classes="ribbon" IsVisible="{Binding MenuPart.HasTopTabs}" DoubleTapped="RibbonDoubleTapped"
+      <!-- Not on Overview, which has no ribbon: the page has the room. -->
+      <Border DockPanel.Dock="Top" Classes="ribbon" DoubleTapped="RibbonDoubleTapped"
               Classes.mail="{Binding DrawerPart.RibbonIsMail}" Classes.planner="{Binding DrawerPart.RibbonIsPlanner}" Classes.accounts="{Binding DrawerPart.RibbonIsAccounts}"
               Classes.computer="{Binding DrawerPart.RibbonIsComputer}" Classes.tools="{Binding DrawerPart.RibbonIsTools}">
+        <Border.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="MenuPart.HasTopTabs" />
+            <Binding Path="DrawerPart.HasRibbon" />
+          </MultiBinding>
+        </Border.IsVisible>
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="ribbonfold" Command="{Binding DrawerPart.ToggleRibbonCommand}" VerticalAlignment="Top"
                   ToolTip.Tip="Fold the ribbon away, or bring it back (Ctrl+F1, or double-click an empty part of it)">

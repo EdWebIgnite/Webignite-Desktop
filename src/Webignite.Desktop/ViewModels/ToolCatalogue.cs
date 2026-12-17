@@ -124,10 +124,13 @@ public static class ToolCatalogue
 
     /// <summary>
     /// The area a page belongs to, so its tab is lit while the page is open: its own area, an area's page of tiles,
-    /// or Planner for the Planner pages. Settings belongs to none.
+    /// or Planner for the Planner pages. Overview and Settings belong to none.
     /// </summary>
     public static AppArea? AreaOf(Page page, bool inPlanner)
     {
+        // Overview is a tab of its own, before the areas.
+        if (page == Page.Overview)
+            return null;
         if (inPlanner)
             return AppArea.Planner;
         if (All.FirstOrDefault(e => e.Page == page) is { } entry)

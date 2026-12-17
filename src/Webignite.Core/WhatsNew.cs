@@ -31,6 +31,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-17-overview-tab",
+        [
+            "Overview has a tab of its own, first across the top before Mail, and is first on the side menu and the dock. It has no ribbon under it, so the page has more room, and it is no longer on Planner's ribbon.",
+        ],
+        []),
         new("2026-12-17-from-assistants",
         [
             "Mail has From Claude and ChatGPT at the top of the folders while anything waits there: the mail they prepared and the drafts they saved, newest first. Click one to open it, or Decline or Delete draft, with Undo. What you confirm or decline here goes from Overview too.",

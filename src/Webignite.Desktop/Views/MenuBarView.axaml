@@ -64,12 +64,6 @@
             <TextBlock x:Name="BrowserWord" Text="Browser" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Classes="barbutton" IsVisible="{Binding OverviewOnRight}" Command="{Binding OpenOverviewCommand}" ToolTip.Tip="Overview: what needs you today">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:Icon Data="{StaticResource Icon.Overview}" Size="15" VerticalAlignment="Center" />
-            <TextBlock Text="Overview" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
         <!-- What the sidebar held besides its pages: My pages, notifications, Settings, and More with every page. -->
         <Button Classes="barbutton" ToolTip.Tip="My pages: your own pages">
           <Button.Flyout>

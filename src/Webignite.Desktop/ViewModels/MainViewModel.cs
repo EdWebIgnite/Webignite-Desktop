@@ -306,11 +306,13 @@ public partial class MainViewModel : ViewModelBase
         static NavGroup Tab(AppArea area, string key) => new(key, ToolCatalogue.AreaTitle(area).ToUpperInvariant()) { Icon = ToolCatalogue.AreaIcon(area) };
         object[] nav =
         [
+            // Overview first, above the groups: the page the app opens on is no area's, and it stays at the top
+            // (Sidebar.First), as it is the first tab across the top and the first on the dock.
+            new Module(Page.Overview, "Overview", () => BuildOverview(services), "Overview"),
             Tab(AppArea.Mail, "mail"),
             new Module(Page.Mail, "Mail", () => new MailViewModel(services), "Mail", fullBleed: true),
             new Module(Page.Contacts, "Contacts", () => new ContactsViewModel(services), "Contacts", fullBleed: true),
             Tab(AppArea.Planner, PlannerKey),
-            new Module(Page.Overview, "Overview", () => BuildOverview(services), "Overview"),
             plannerSection,
             new Module(Page.Home, "My day", () => new ProjectsViewModel(services, myDay: true), "Home", fullBleed: true) { InPlanner = true },
             new Module(Page.Inbox, "Inbox", () => new InboxViewModel(services), "Inbox") { InPlanner = true },
@@ -1133,15 +1135,7 @@ public partial class MainViewModel : ViewModelBase
     public BarTab OverviewTab { get; private set; } = null!;
 
     /// <summary>The row of tabs across the top: Overview, then the areas.</summary>
-    public IReadOnlyList<BarTab> TopTabs => OverviewOnRight ? [.. AreaTabs] : [OverviewTab, .. AreaTabs];
-
-    /// <summary>For the pictures only, while the place is being chosen: Overview as a button by My pages instead.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TopTabs))]
-    public partial bool OverviewOnRight { get; set; }
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void OpenOverview() => GoTo(Page.Overview);
+    public IReadOnlyList<BarTab> TopTabs => [OverviewTab, .. AreaTabs];
 
     /// <summary>
     /// A single click on a tab across the top: its ribbon shows that area's pages and tools, the tab lit, while the
@@ -1159,10 +1153,14 @@ public partial class MainViewModel : ViewModelBase
     private void ShowArea(Module? on)
     {
         OverviewTab.IsOn = on?.Key == Page.Overview;
-        var area = on is null || on.Key == Page.Overview ? null : ToolCatalogue.AreaOf(on.Key, on.InPlanner);
+        var area = on is null ? null : ToolCatalogue.AreaOf(on.Key, on.InPlanner);
         foreach (var tab in AreaTabs)
             tab.IsOn = tab.Area == area;
-        DrawerPart.Follow(area, on?.Key);
+        // Overview has no ribbon: the page gets the room. A click on a tab still shows that tab's ribbon over it.
+        if (on?.Key == Page.Overview)
+            DrawerPart.Clear();
+        else
+            DrawerPart.Follow(area, on?.Key);
     }
 
     /// <summary>

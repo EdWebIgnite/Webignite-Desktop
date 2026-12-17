@@ -351,6 +351,12 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         var folded = services.Settings.Appearance.MenuFolded ?? [];
         // A column for each of the ribbon's tabs, named as the tab is, holding what its ribbon holds, then Settings.
         // While editing, only what can be taken off or moved is listed, so not the links that come and go with a page.
+        // Overview, above the groups as it is the first tab across the top, has a column of its own first.
+        var first = Column("Overview", "overview");
+        foreach (var item in main.Sidebar.OnMenus().TakeWhile(item => item is not NavGroup))
+            if (Entry(item) is { } entry)
+                first.Entries.Add(entry);
+        Keep(first);
         foreach (var group in main.Sidebar.OnMenus().OfType<NavGroup>())
         {
             // The space above Settings has no name; what follows it is about the app itself.

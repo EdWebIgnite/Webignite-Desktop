@@ -124,15 +124,36 @@ public sealed class SidebarOrderTests
         var layout = Sidebar.MoveTo(new SidebarLayout(), Defaults, "Todo", "Mail", below: false);
         Assert.Equal(["Overview", "Todo", "Mail", "#client-work", "Clients", "Retainers", "#billing", "Quotes", "Invoices", "#planning", "#end", "Settings"],
             Sidebar.Resolve(layout, Defaults));
-        layout = Sidebar.MoveTo(new SidebarLayout(), Defaults, "Overview", "#billing", below: true);
-        Assert.Equal("billing", Sidebar.GroupOf(Sidebar.Resolve(layout, Defaults), "Overview"));
-        Assert.Equal("Quotes", Sidebar.Resolve(layout, Defaults)[Sidebar.Resolve(layout, Defaults).IndexOf("Overview") + 1]);
+        layout = Sidebar.MoveTo(new SidebarLayout(), Defaults, "Mail", "#billing", below: true);
+        Assert.Equal("billing", Sidebar.GroupOf(Sidebar.Resolve(layout, Defaults), "Mail"));
+        Assert.Equal("Quotes", Sidebar.Resolve(layout, Defaults)[Sidebar.Resolve(layout, Defaults).IndexOf("Mail") + 1]);
         // Above the bottom heading is the end of the last group; past it is not allowed.
         layout = Sidebar.MoveTo(new SidebarLayout(), Defaults, "Mail", "#end", below: false);
         Assert.Equal("planning", Sidebar.GroupOf(Sidebar.Resolve(layout, Defaults), "Mail"));
         Assert.False(Sidebar.CanMoveTo(new SidebarLayout(), Defaults, "Mail", "#end", below: true));
         Assert.False(Sidebar.CanMoveTo(new SidebarLayout(), Defaults, "Mail", "Settings", below: false));
         Assert.False(Sidebar.CanMoveTo(new SidebarLayout(), Defaults, "Mail", "Overview", below: true));
+    }
+
+    [Fact]
+    public void Overview_is_always_first_above_the_groups_and_stays_on_the_menus()
+    {
+        // A layout saved while Overview sat under Planner: it moves to the top, and a group keeps the rest.
+        string[] defaults = ["Overview", "#mail", "Mail", "#planner", "Home", "#end", "Settings"];
+        var saved = new SidebarLayout { Order = ["#mail", "Mail", "#planner", "Overview", "Home", "#end", "Settings"], Off = ["Overview"] };
+        Assert.Equal(defaults, Sidebar.Resolve(saved, defaults));
+        Assert.Null(Sidebar.GroupOf(Sidebar.Resolve(saved, defaults), "Overview"));
+        // Taken off before, it shows all the same, and can't be taken off now.
+        Assert.Equal("Overview", Sidebar.Shown(saved, defaults)[0]);
+        Assert.False(Sidebar.CanTakeOff("Overview"));
+        Assert.Same(saved, Sidebar.TakeOff(saved, "Overview"));
+        Assert.DoesNotContain("Overview", Sidebar.TakenOff(saved, defaults));
+        // It doesn't move, and nothing goes above it.
+        Assert.False(Sidebar.CanMove(new SidebarLayout(), defaults, "Overview", 1));
+        Assert.False(Sidebar.CanMove(new SidebarLayout(), defaults, "#mail", -1));
+        Assert.False(Sidebar.CanMoveTo(new SidebarLayout(), defaults, "Overview", "Home", below: true));
+        Assert.False(Sidebar.CanMoveTo(new SidebarLayout(), defaults, "Home", "Overview", below: false));
+        Assert.True(Sidebar.CanMoveTo(new SidebarLayout(), defaults, "Home", "Overview", below: true));
     }
 
     [Fact]
@@ -158,7 +179,8 @@ public sealed class SidebarOrderTests
         var defaults = Defaults.ToList();
         defaults.Insert(defaults.IndexOf("Retainers") + 1, "Renewals");
         var order = Sidebar.Resolve(layout, [.. defaults]);
-        Assert.Equal(["Mail", "Overview", "#client-work", "Retainers", "Renewals", "Clients", "#billing", "Quotes", "Invoices", "#planning", "Todo", "#end", "Settings"], order);
+        // Overview comes first whatever was saved.
+        Assert.Equal(["Overview", "Mail", "#client-work", "Retainers", "Renewals", "Clients", "#billing", "Quotes", "Invoices", "#planning", "Todo", "#end", "Settings"], order);
     }
 
     [Fact]
