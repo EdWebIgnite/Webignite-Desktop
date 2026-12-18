@@ -576,9 +576,10 @@ public sealed class AppServices : IDisposable
     /// <summary>After something is removed: a note that puts it back when clicked.</summary>
     /// <summary>
     /// Waves a mail off as needing no reply, from Needs you or the mail's right-click: it and older mail from that
-    /// person stop waiting until they write again. Offers Undo. <see cref="RepliesChanged"/> tells Overview.
+    /// person stop waiting until they write again. Offers Undo, which also runs <paramref name="alsoUndo"/> when given
+    /// (Needs a decision puts the mail back in its group). <see cref="RepliesChanged"/> tells Overview.
     /// </summary>
-    public void NoReplyNeeded(Webignite.Core.Mail.MailSummary mail)
+    public void NoReplyNeeded(Webignite.Core.Mail.MailSummary mail, Action? alsoUndo = null)
     {
         var before = Settings.NoReplyNeeded;
         Settings.NoReplyNeeded = Webignite.Core.Overview.MorningSummary.NoReply(before, mail, DateOnly.FromDateTime(DateTime.Today));
@@ -587,6 +588,7 @@ public sealed class AppServices : IDisposable
         {
             Settings.NoReplyNeeded = Webignite.Core.Overview.MorningSummary.ReplyNeeded(Settings.NoReplyNeeded, mail);
             RepliesChanged?.Invoke();
+            alsoUndo?.Invoke();
         });
     }
 

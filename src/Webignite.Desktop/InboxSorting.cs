@@ -85,6 +85,19 @@ public static class InboxSorting
         return null;
     }
 
+    /// <summary>Puts a mail back in a group it was taken out of (Undo). Returns a problem, or null.</summary>
+    public static async Task<string?> PutBackAsync(AppServices services, MailSummary mail, string keyword)
+    {
+        if (services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == mail.AccountId) is not { } account)
+            return "Its mailbox isn't set up here any more.";
+        var without = MailCategories.With(mail, keyword, false);
+        if (await SetAsync(services, account, [without], keyword, true) is { } problem)
+            return problem;
+        if (!services.IsDemo)
+            services.Store.SaveMailSummaries([MailCategories.With(without, keyword, true)]);
+        return null;
+    }
+
     private static async Task<string?> SetAsync(AppServices services, MailAccount account, IReadOnlyList<MailSummary> mail, string keyword, bool on)
     {
         if (services.IsDemo)
