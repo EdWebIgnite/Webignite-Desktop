@@ -174,7 +174,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         }
     }
 
-    /// <summary>The personal assistant tools on the menus and in Settings (Trips, Family, ClickUp, voice notes, demo data).</summary>
+    /// <summary>The personal assistant tools on the menus and in Settings, on this PC only (Settings, Features).</summary>
     public bool PaTools
     {
         get => services.Settings.PaTools;
@@ -185,6 +185,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             OnPropertyChanged(nameof(ShownSections));
             OnPropertyChanged(nameof(ShowPaDiaries));
             OnPropertyChanged(nameof(ShowBusinessDiaries));
+            OnPropertyChanged(nameof(ShowPaReminders));
         }
     }
     public bool ShowsDock => Webignite.Core.Layout.MenuPlacesRules.ShowsDock(services.Settings.Appearance.Places);

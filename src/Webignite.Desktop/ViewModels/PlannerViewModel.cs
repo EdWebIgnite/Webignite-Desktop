@@ -188,7 +188,7 @@ public sealed partial class PlannerDayViewModel : ObservableObject
     [ObservableProperty] public partial bool IsAdding { get; set; }
     [ObservableProperty] public partial string NewTask { get; set; } = "";
 
-    public string AddHint => $"Add on {Date:ddd d}, e.g. Call the school at 3pm";
+    public string AddHint => $"Add on {Date:ddd d}, e.g. Call Sam at 3pm";
 
     [RelayCommand]
     private void StartAdding() => IsAdding = true;

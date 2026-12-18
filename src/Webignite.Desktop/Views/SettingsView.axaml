@@ -180,15 +180,13 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-      </StackPanel>
-    </Border>
-
-    <Border Classes="card" IsVisible="{Binding ShowLook}">
-      <StackPanel Spacing="10">
-        <TextBlock Classes="h2" Text="Personal assistant tools" />
-        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Tools for running someone else's admin: Trips, Family, ClickUp, voice notes made into tasks, and demo data. Off, they're left off the menus and Settings." />
-        <CheckBox IsChecked="{Binding PaTools}" Content="Show the personal assistant tools" />
+        <!-- Unlike the rest, a choice for this PC only (AppSettings.PaTools). -->
+        <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
+        <StackPanel Spacing="2">
+          <CheckBox IsChecked="{Binding PaTools}" Content="Personal assistant tools" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Margin="28,0,0,0"
+                     Text="For running someone else's admin: Lists of what each person you work for asked, the Friday reconcile and month-end for card spends and receipts, Trips, Family, ClickUp, voice notes made into tasks, assistant routines among the templates, and demo data. On this PC only: the other PC keeps its own choice." />
+        </StackPanel>
       </StackPanel>
     </Border>
 
@@ -1561,8 +1559,8 @@
       </StackPanel>
     </Border>
 
-    <!-- The Friday reconcile: once a week it goes over the card spends, receipts, categories, budgets and money in. -->
-    <Border Classes="card" IsVisible="{Binding ShowReminders}">
+    <!-- The Friday reconcile: once a week it goes over the card spends, receipts, categories, budgets and money in. A personal assistant tool. -->
+    <Border Classes="card" IsVisible="{Binding ShowPaReminders}">
       <StackPanel Spacing="12" DataContext="{Binding FridayReconcile}" x:DataType="vm:SettingsFridayReconcileViewModel">
         <TextBlock Classes="h2" Text="Friday reconcile" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -1595,8 +1593,8 @@
       </StackPanel>
     </Border>
 
-    <!-- The month-end: once a month each company's pack, what is still missing and a mail to each accountant. -->
-    <Border Classes="card" IsVisible="{Binding ShowReminders}">
+    <!-- The month-end: once a month each company's pack, what is still missing and a mail to each accountant. A personal assistant tool. -->
+    <Border Classes="card" IsVisible="{Binding ShowPaReminders}">
       <StackPanel Spacing="12" DataContext="{Binding MonthEnd}" x:DataType="vm:SettingsMonthEndViewModel">
         <TextBlock Classes="h2" Text="Month-end" />
         <TextBlock Classes="muted" TextWrapping="Wrap"

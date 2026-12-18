@@ -45,7 +45,7 @@ public partial class SettingsViewModel
     public IReadOnlyList<Section> ShownSections => [.. Sections.Where(s => services.Settings.PaTools || !PaSections.Contains(s.Key))];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
+    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowPaReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
         nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPaDiaries), nameof(ShowBusinessDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]
     public partial Section Current { get; set; } = Sections[0];
 
@@ -75,6 +75,9 @@ public partial class SettingsViewModel
     public bool ShowNotes => Current.Key == "notes";
     public bool ShowShortcuts => Current.Key == "shortcuts";
     public bool ShowReminders => Current.Key == "reminders";
+
+    /// <summary>The Friday reconcile and the month-end under Reminders and sweeps: personal assistant tools, so only while those are on.</summary>
+    public bool ShowPaReminders => ShowReminders && services.Settings.PaTools;
 
     /// <summary>The morning sweep's card under Reminders and sweeps, made the first time its section shows.</summary>
     public SettingsMorningSweepViewModel MorningSweep => field ??= new SettingsMorningSweepViewModel(services);

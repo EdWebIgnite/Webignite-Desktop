@@ -16,6 +16,7 @@ public sealed class FridayReconcilePageTests
     {
         var demo = AppServices.ForDemo(app.Store);
         DemoLoader.LoadIfEmpty(demo, Today);
+        demo.Settings.PaTools = true; // card spends and receipts are personal assistant tools
         return demo;
     }
 
@@ -63,6 +64,33 @@ public sealed class FridayReconcilePageTests
         // Overview has a line.
         var overview = new OverviewViewModel(demo);
         Assert.StartsWith("Your Friday reconcile: ", overview.FridayLine, StringComparison.Ordinal);
+        overview.Dispose();
+        myDay.Dispose();
+    });
+
+    [Fact]
+    public Task With_the_personal_assistant_tools_off_neither_routine_runs_or_shows() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var demo = Demo(app);
+        demo.Settings.PaTools = false;
+
+        // Due on Friday afternoon, but card spends are someone else's admin: nothing starts.
+        demo.Settings.FridayLastRun = null;
+        var due = new DateTimeOffset(Friday.ToDateTime(new TimeOnly(15, 30)));
+        Assert.True(Webignite.Core.Alerts.FridayReconcile.Due(demo.Settings.FridayReconcile, null, due));
+        demo.FridayReconcile.Tick(due);
+        Assert.False(demo.FridayReconcile.IsRunning);
+        demo.MonthEnd.Tick(DateTimeOffset.Now);
+        Assert.False(demo.MonthEnd.IsRunning);
+
+        // The results the demo has are kept, but no card on My day and no line on Overview.
+        var myDay = new ProjectsViewModel(demo, myDay: true);
+        Assert.Null(myDay.Friday);
+        Assert.Null(myDay.MonthEnd);
+        var overview = new OverviewViewModel(demo);
+        Assert.Equal("", overview.FridayLine);
+        Assert.Equal("", overview.MonthEndLine);
         overview.Dispose();
         myDay.Dispose();
     });

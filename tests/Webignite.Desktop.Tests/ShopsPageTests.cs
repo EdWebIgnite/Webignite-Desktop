@@ -13,6 +13,7 @@ public sealed class ShopsPageTests
     {
         var demo = AppServices.ForDemo(app.Store);
         DemoLoader.LoadIfEmpty(demo, Today);
+        demo.Settings.PaTools = true; // card spends and receipts are personal assistant tools
         return demo;
     }
 

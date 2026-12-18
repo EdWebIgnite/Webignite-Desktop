@@ -72,7 +72,7 @@ public sealed class AssistantBusiness
         IReadOnlyList<PersonLine> People, IReadOnlyList<string> NoteTitles, IReadOnlyList<RenewalLine> Renewals, IReadOnlyList<RetainerLine> Retainers)
     {
         /// <summary>Changes suggested to the details that Eddie hasn't accepted yet: what it says now and what it would say.</summary>
-        public IReadOnlyList<SuggestedLine> WaitingForEddie { get; init; } = [];
+        public IReadOnlyList<SuggestedLine> WaitingToConfirm { get; init; } = [];
     }
 
     public sealed record SuggestedLine(string Detail, string Now, string Suggested);
@@ -98,7 +98,7 @@ public sealed class AssistantBusiness
             [.. store.ListRenewals().Where(r => ClientDirectory.Key(r.ClientName ?? "") == key).Select(Line)],
             [.. store.ListRetainers().Where(r => ClientDirectory.Key(r.ClientName) == key).Select(Line)])
         {
-            WaitingForEddie = found.Suggested is { } waiting
+            WaitingToConfirm = found.Suggested is { } waiting
                 ? [.. ClientSuggestions.Changes(found, waiting).Select(c => new SuggestedLine(c.Label, c.Before, c.After))]
                 : [],
         };

@@ -28,7 +28,7 @@ public sealed partial class MonthEndCardPart : ObservableObject
     public static MonthEndCardPart? For(AppServices services)
     {
         var result = services.Settings.MonthEndResult;
-        return MonthEndRunner.Shows(result) ? new MonthEndCardPart(services, result) : null;
+        return services.Settings.PaTools && MonthEndRunner.Shows(result) ? new MonthEndCardPart(services, result) : null;
     }
 
     /// <summary>The result changed: the lines are read again; open lists are made again.</summary>

@@ -315,11 +315,13 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     private void ShowSweep()
     {
         var monthEnd = services.Settings.MonthEndResult;
-        MonthEndLine = MonthEndRunner.Shows(monthEnd)
+        // The Friday reconcile and the month-end are personal assistant tools: no line for them while those are off.
+        var pa = services.Settings.PaTools;
+        MonthEndLine = pa && MonthEndRunner.Shows(monthEnd)
             ? $"Your month-end for {monthEnd.Month.ToString("MMMM", System.Globalization.CultureInfo.CurrentCulture)}: "
                 + string.Join(". ", Webignite.Core.Alerts.MonthEndLines.All(monthEnd, services.Settings.Cards, services.Settings.Companies).Take(3)) + "." : "";
         var friday = services.Settings.Friday;
-        FridayLine = FridayReconciler.Shows(friday, DateOnly.FromDateTime(DateTime.Today))
+        FridayLine = pa && FridayReconciler.Shows(friday, DateOnly.FromDateTime(DateTime.Today))
             ? "Your Friday reconcile: " + string.Join(". ", Webignite.Core.Alerts.FridayLines.All(friday, services.Settings.Cards).Take(4)) + "." : "";
         var morning = services.Settings.Morning;
         var lines = Webignite.Core.Alerts.MorningLines.All(morning);

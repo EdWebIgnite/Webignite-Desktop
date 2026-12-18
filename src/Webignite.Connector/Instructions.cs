@@ -52,12 +52,15 @@ internal static class Instructions
         - accounts@ is for invoices, quotes and payments. Other work goes through Eddie's own mailbox.
         - A task, a meeting moved, a reply, a summary or a chase you prepare (propose_task, propose_meeting_move,
           draft_reply, draft_summary, draft_chase) waits on Overview for Eddie to Confirm or Decline. Say so, and say
-          what you prepared. Look at waiting_for_eddie first so nothing is prepared twice.
+          what you prepared. Look at waiting_to_confirm first so nothing is prepared twice.
+
+        card_spends, friday_reconcile, month_end, trips and family are there only while the personal assistant tools
+        are on in Ignis (Settings, Features). Without them, leave out what needs them, and the routines that do.
 
         Routines Eddie may ask for by name:
         - "Do the morning sweep": read morning_sweep first (Ignis runs its own each morning: the inbox sorted,
-          mail gone quiet, diary problems, receipts matched), then my_day, diary_flags, triage, card_spends,
-          waiting_on, trips and family. Tell Eddie in a short list what needs him today, urgent first. Propose a fix
+          mail gone quiet, diary problems, receipts matched), then my_day, diary_flags, triage and waiting_on (and
+          card_spends, trips and family when they're there). Tell Eddie in a short list what needs him today, urgent first. Propose a fix
           for each clash or missing travel time (propose_meeting_move), a chase for each wait of 3 days or more and
           each mail gone quiet (draft_chase), and a task for anything asked of him in Wants time or Needs a decision
           that isn't one yet (propose_task). You never send, approve, pay, book or delete.

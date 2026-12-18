@@ -59,3 +59,18 @@ public sealed record FeatureSettings
 
     public override int GetHashCode() => Off.Count;
 }
+
+/// <summary>
+/// The personal assistant tools' switch: for running someone else's admin, on this PC only (setting <c>pa-tools</c>,
+/// not shared), off to start. Claude and ChatGPT are offered the tools for card spends, the Friday reconcile, the
+/// month-end, trips and family only while it is on, as the connector shares this PC's store.
+/// </summary>
+public static class PaSwitch
+{
+    public const string SettingName = "pa-tools";
+
+    public static IReadOnlyList<string> AssistantTools { get; } = ["card_spends", "friday_reconcile", "month_end", "trips", "family"];
+
+    /// <summary>Whether an assistant is offered this tool: a personal assistant tool only while the switch is on.</summary>
+    public static bool OffersTool(bool on, string tool) => on || !AssistantTools.Contains(tool, StringComparer.Ordinal);
+}

@@ -49,7 +49,7 @@ public sealed class BusinessTools(AssistantBusiness business)
 
     [McpServerTool(Name = "update_client", Title = "Suggest changes to a client", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Suggests changes to a client's details. Nothing changes until Eddie accepts them on the client's page; "
-        + "what's still waiting comes back as waiting_for_eddie. Only what you give is suggested. An empty value suggests clearing that detail.")]
+        + "what's still waiting comes back as waiting_to_confirm. Only what you give is suggested. An empty value suggests clearing that detail.")]
     public string UpdateClient(
         [Description(ClientHint)] string client,
         [Description("A new name.")] string? name = null,

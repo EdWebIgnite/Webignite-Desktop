@@ -150,7 +150,7 @@ public partial class ProjectsViewModel
     {
         if (!IsMyDay)
             return;
-        if (!MonthEndRunner.Shows(services.Settings.MonthEndResult))
+        if (!services.Settings.PaTools || !MonthEndRunner.Shows(services.Settings.MonthEndResult))
             MonthEnd = null;
         else if (MonthEnd is { } card)
             card.Reload(services.Settings.MonthEndResult);

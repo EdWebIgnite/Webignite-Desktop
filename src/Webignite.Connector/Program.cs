@@ -31,20 +31,24 @@ builder.Services
         options.ServerInstructions = Instructions.Text;
     })
     .WithStdioServerTransport()
-    // A feature switched off in Settings, Features leaves its tools out: the switches are read each time, so one
-    // turned off while Claude or ChatGPT is connected is left out of the next list and refused if called.
+    // A feature switched off in Settings, Features leaves its tools out, and so do the personal assistant tools while
+    // they're off on this PC: the switches are read each time, so one turned off while Claude or ChatGPT is connected
+    // is left out of the next list and refused if called.
     .WithRequestFilters(filters =>
     {
         filters.AddListToolsFilter(next => async (request, cancel) =>
         {
             var result = await next(request, cancel);
             var features = Features(request.Services);
-            result.Tools = [.. result.Tools.Where(t => FeatureCatalogue.OffersTool(features, t.Name))];
+            var pa = PaOn(request.Services);
+            result.Tools = [.. result.Tools.Where(t => FeatureCatalogue.OffersTool(features, t.Name) && PaSwitch.OffersTool(pa, t.Name))];
             return result;
         });
         filters.AddCallToolFilter(next => async (request, cancel) =>
             request.Params is { } call && !FeatureCatalogue.OffersTool(Features(request.Services), call.Name)
                 ? throw new McpException($"{call.Name} isn't available: its feature is switched off in Ignis (Settings, Features).")
+                : request.Params is { } pa && !PaSwitch.OffersTool(PaOn(request.Services), pa.Name)
+                ? throw new McpException($"{pa.Name} isn't available: the personal assistant tools are off in Ignis (Settings, Features).")
                 : await next(request, cancel));
     })
     .WithTools<MailTools>()
@@ -55,6 +59,8 @@ builder.Services
     .WithTools<PaTools>();
 
 await builder.Build().RunAsync();
+
+static bool PaOn(IServiceProvider? services) => services?.GetService<LocalStore>()?.GetSetting<bool?>(PaSwitch.SettingName) == true;
 
 static FeatureSettings Features(IServiceProvider? services) =>
     services?.GetService<LocalStore>()?.GetSetting<FeatureSettings>(FeatureCatalogue.SettingName) ?? new FeatureSettings();
