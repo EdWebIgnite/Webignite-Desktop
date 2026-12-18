@@ -182,7 +182,7 @@ public static class TourActions
 
     private static Task<Action?> OpenBoard(TourContext c)
     {
-        c.Services.Go.Project("demo-proj-clickup");
+        c.Services.Go.Project("demo-proj-requests");
         var projects = c.Page<ProjectsViewModel>(Desktop.Page.Projects);
         var wasBoard = projects.IsBoard;
         projects.BoardViewCommand.Execute(null);

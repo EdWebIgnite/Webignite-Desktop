@@ -8236,17 +8236,6 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         Check("My day as a matrix puts high-priority tasks due soon in Do now",
             myDayPage.MatrixBoxes.Count == 4 && myDayPage.MatrixBoxes[0].Tasks.Any(t => t.Title == "Book Sam's train to London"));
         SaveDemo(Page.Home, "demo-my-day-matrix");
-        // Step 13: a voice note made into tasks, each to tick, change and send to ClickUp.
-        myDayPage.MyDayListCommand.Execute(null);
-        myDayPage.OpenVoiceNoteCommand.Execute(null);
-        myDayPage.VoiceNote!.Words = "Hi, it's Sam. Can you book my train to London for Thursday, and remind Alex about the school forms tomorrow. Also chase Leah for the signed lease. Thanks!";
-        myDayPage.VoiceNote.MakeTasksCommand.Execute(null);
-        for (var i = 0; i < 4; i++)
-            Dispatcher.UIThread.RunJobs();
-        Check("A voice note makes one task per thing asked", myDayPage.VoiceNote.Rows.Count == 3);
-        SaveDemo(Page.Home, "demo-voice-note");
-        myDayPage.VoiceNote.CloseCommand.Execute(null);
-        myDayPage.MyDayMatrixCommand.Execute(null);
         myDayPage.MyDayListCommand.Execute(null);
         demoVm.GoTo(Page.Settings);
         Dispatcher.UIThread.RunJobs();

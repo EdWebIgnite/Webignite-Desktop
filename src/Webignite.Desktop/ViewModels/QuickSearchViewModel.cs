@@ -28,8 +28,6 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
         .. SettingsViewModel.Sections.Select(s => new SearchPlace("setting:" + s.Key, s.Title, "", IsSetting: true)),
     ];
 
-    // The personal assistant's settings, left out of search while those tools are off.
-    private static bool IsPa(SearchPlace place) => SettingsViewModel.PaSections.Any(k => place.Key == "setting:" + k);
 
     /// <summary>What a place's key opens: a page, a tool, or a Settings section by its key.</summary>
     public static (Page? Page, ToolKind? Tool, string? Setting) PlaceOpens(SearchPlace place)
@@ -78,8 +76,8 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
             Notes = services.Notes.List(),
             Logins = services.Clients.AllLogins(),
             People = services.Contacts.List(),
-            // The personal assistant's places while those tools are off, and the pages of features switched off, are left out.
-            Places = [.. Places.Where(p => (services.Settings.PaTools || !IsPa(p)) && !(PlaceOpens(p).Page is { } page && pageOff?.Invoke(page) == true))],
+            // The pages of features switched off are left out.
+            Places = [.. Places.Where(p => !(PlaceOpens(p).Page is { } page && pageOff?.Invoke(page) == true))],
         };
         mail = [];
         files = [];

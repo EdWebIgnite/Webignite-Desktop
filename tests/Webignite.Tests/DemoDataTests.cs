@@ -103,7 +103,6 @@ public sealed class DemoDataTests
     public void The_story_has_board_columns()
     {
         Assert.All(Demo.Tasks.Where(t => t.HeadingId is not null), t => Assert.Contains(Demo.Headings, h => h.Id == t.HeadingId && h.ProjectId == t.ProjectId));
-        Assert.Contains(Demo.Tasks, t => t.ClickUpId is not null);
         Assert.All(Demo.Files, f => Assert.Contains(Demo.Clients, c => c.Name == f.Folder));
     }
 

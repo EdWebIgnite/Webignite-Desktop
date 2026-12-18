@@ -182,7 +182,6 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         {
             services.Settings.PaTools = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(ShownSections));
             OnPropertyChanged(nameof(ShowPaDiaries));
             OnPropertyChanged(nameof(ShowBusinessDiaries));
             OnPropertyChanged(nameof(ShowPaReminders));

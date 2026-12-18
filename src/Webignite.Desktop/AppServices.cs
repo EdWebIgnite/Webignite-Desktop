@@ -114,9 +114,6 @@ public sealed class AppServices : IDisposable
             OfferUndo(
                 Webignite.Core.Projects.TaskUndo.Describe(before, after, DateOnly.FromDateTime(DateTime.Today), id => Team().NameOf(id)),
                 () => service.UndoChange(before, after));
-            // A ClickUp task ticked off here: a note offers to tick it off there too; nothing changes in ClickUp otherwise.
-            if (!before.Done && after.Done && after.ClickUpId is not null)
-                ClickUp.OfferClose(after);
         };
         return service;
     }
@@ -849,10 +846,6 @@ public sealed class AppServices : IDisposable
     /// <summary>The drafts Claude and ChatGPT saved in Drafts (<see cref="Desktop.AssistantDrafts"/>).</summary>
     public AssistantDrafts AssistantDrafts => assistantDrafts ??= new AssistantDrafts(this);
     private AssistantDrafts? assistantDrafts;
-
-    /// <summary>ClickUp both ways (<see cref="ClickUpSync"/>).</summary>
-    public ClickUpSync ClickUp => clickUp ??= new ClickUpSync(this);
-    private ClickUpSync? clickUp;
 
     /// <summary>The diaries read from Google, and changes clicked written back (<see cref="GoogleDiaries"/>).</summary>
     public GoogleDiaries GoogleDiaries => googleDiaries ??= new GoogleDiaries(this);

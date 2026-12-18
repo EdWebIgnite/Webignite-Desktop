@@ -765,7 +765,7 @@ public partial class ProjectsView : FullBleedView
     }
 
     // Right-click on a task, wherever it shows (the list, the board, the calendar, My day, the matrix): when it's due,
-    // the diary, ClickUp, its client and who it waits on (TaskMenus), then moving it under another heading, a
+    // the diary, its client and who it waits on (TaskMenus), then moving it under another heading, a
     // milestone, and Remove.
     private void TaskMenu(object? sender, ContextRequestedEventArgs e)
     {
@@ -1187,30 +1187,10 @@ public partial class ProjectsView : FullBleedView
     private static MatrixBoxRow? MatrixBoxAt(DragEventArgs e) =>
         (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("matrixbox"))?.DataContext as MatrixBoxRow;
 
-    /// <summary>Picks a voice note recording (WAV) in the app's own explorer and writes it out on this PC.</summary>
-    private void PickVoiceRecording(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if ((sender as Avalonia.Controls.Control)?.DataContext is VoiceNotePart voice)
-            PickVoice(voice).Forget("Writing out a voice note", tell: true);
-    }
-
-    private async Task PickVoice(VoiceNotePart voice)
-    {
-        var picked = await Webignite.Desktop.Files.Picker.Files(this, "Pick the voice note", ["*.wav"], kindName: "Recordings (WAV)");
-        if (picked.Count > 0)
-            await voice.ReadRecordingAsync(picked[0]);
-    }
-
     private void PlanDayClicked(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
         if (DataContext is ProjectsViewModel page)
             page.OpenPlanDayCommand.Execute(null);
-    }
-
-    private void VoiceNoteClicked(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-    {
-        if (DataContext is ProjectsViewModel page)
-            page.OpenVoiceNoteCommand.Execute(null);
     }
 
     // One of today's meetings on My day: opens the diary at its day.

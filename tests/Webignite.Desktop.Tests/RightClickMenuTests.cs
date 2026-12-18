@@ -34,7 +34,6 @@ public sealed class RightClickMenuTests
         var headers = Menus.Headers(lines);
         Assert.Contains("Due/Tomorrow", headers);
         Assert.Contains("Draft a chase", headers);
-        Assert.DoesNotContain("Send to ClickUp", headers);
 
         Click(lines, "Due/Tomorrow");
         Assert.Equal(Today.AddDays(1), app.Services.Projects.GetTask(task.Id)!.Due);

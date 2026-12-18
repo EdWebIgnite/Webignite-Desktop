@@ -57,27 +57,6 @@ public sealed class PlannerBugRunTests
         Assert.True(next.BackOn <= next.Due);
     }
 
-    [Fact]
-    public void Clickup_knows_a_task_moved_to_another_project_and_leaves_one_deleted_here_deleted()
-    {
-        var moved = new ProjectTask { Id = "a", ProjectId = "website", Title = "Survey", ClickUpId = "86a", Start = new DateOnly(2026, 12, 10) };
-        var deleted = new ProjectTask { Id = "b", ProjectId = "cu", Title = "Old", ClickUpId = "86b", Deleted = new Stamp("eddie", Start) };
-        ClickUpTask[] read =
-        [
-            new("86a", "Site survey", null, new DateOnly(2026, 12, 8), false, "https://app.clickup.com/t/86a", null),
-            new("86b", "Old", null, null, false, "https://app.clickup.com/t/86b", null),
-        ];
-
-        var changed = ClickUp.Merge([moved, deleted], read, "cu", () => "new");
-
-        var only = Assert.Single(changed);
-        Assert.Equal(("a", "website", "Site survey"), (only.Id, only.ProjectId, only.Title));
-        // Due moved before the start: the start comes with it, so the Planner doesn't turn the change down.
-        Assert.Equal(new DateOnly(2026, 12, 8), only.Due);
-        Assert.Equal(new DateOnly(2026, 12, 8), only.Start);
-        Assert.Empty(ProjectRules.Check(only, null));
-    }
-
     [Theory]
     [InlineData(16, 0, true)]
     [InlineData(16, 31, false)]

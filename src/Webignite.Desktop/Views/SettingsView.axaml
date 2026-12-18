@@ -14,7 +14,7 @@
     <TextBlock Classes="h1" Text="Settings" />
     <Grid ColumnDefinitions="208,*" ColumnSpacing="28">
       <!-- The side menu: one section at a time, so nothing has to be hunted for. -->
-      <ListBox Grid.Column="0" Classes="sections" ItemsSource="{Binding ShownSections}" SelectedItem="{Binding Current}"
+      <ListBox Grid.Column="0" Classes="sections" ItemsSource="{x:Static vm:SettingsViewModel.Sections}" SelectedItem="{Binding Current}"
                VerticalAlignment="Top">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:SettingsViewModel+Section">
@@ -185,7 +185,7 @@
         <StackPanel Spacing="2">
           <CheckBox IsChecked="{Binding PaTools}" Content="Personal assistant tools" FontWeight="SemiBold" />
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Margin="28,0,0,0"
-                     Text="For running someone else's admin: Lists of what each person you work for asked, the Friday reconcile and month-end for card spends and receipts, Trips, Family, ClickUp, voice notes made into tasks, assistant routines among the templates, and demo data. On this PC only: the other PC keeps its own choice." />
+                     Text="For running someone else's admin: Lists of what each person you work for asked, the Friday reconcile and month-end for card spends and receipts, and assistant routines among the templates. On this PC only: the other PC keeps its own choice." />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -1862,37 +1862,6 @@
       </StackPanel>
     </Border>
 
-    <!-- ClickUp both ways: tasks assigned to you come in; a task goes there only when Send to ClickUp is clicked. -->
-    <Border Classes="card" IsVisible="{Binding ShowClickUp}">
-      <StackPanel Spacing="12" DataContext="{Binding ClickUp}" x:DataType="vm:SettingsClickUpViewModel">
-        <TextBlock Classes="h2" Text="ClickUp" />
-        <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Tasks assigned to you in ClickUp come into a ClickUp project in the Planner every 15 minutes. A task goes to ClickUp only when you click Send to ClickUp on it, and ticking a ClickUp task off here offers to tick it there too. Nothing changes in ClickUp otherwise." />
-        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-        <StackPanel Spacing="12" IsVisible="{Binding !IsDemo}">
-          <StackPanel>
-            <TextBlock Classes="label" Text="Your API token" />
-            <TextBox Text="{Binding Token}" PasswordChar="•" PlaceholderText="pk_… from ClickUp, Settings, Apps. Kept in Windows Credential Manager" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Classes="primary" Content="Connect ClickUp" Command="{Binding ConnectCommand}" />
-            <Button Classes="quiet" Content="Read now" Command="{Binding ReadNowCommand}" IsVisible="{Binding IsConnected}" />
-            <Button Classes="link" Content="Disconnect" Command="{Binding DisconnectCommand}" IsVisible="{Binding IsConnected}" VerticalAlignment="Center" />
-          </StackPanel>
-          <Grid ColumnDefinitions="*,16,*" IsVisible="{Binding IsConnected}">
-            <StackPanel>
-              <TextBlock Classes="label" Text="Workspace" />
-              <ComboBox ItemsSource="{Binding Workspaces}" SelectedItem="{Binding Workspace}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Classes="label" Text="Tasks you send go to" />
-              <ComboBox ItemsSource="{Binding Lists}" SelectedItem="{Binding List}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
-            </StackPanel>
-          </Grid>
-          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap" />
-        </StackPanel>
-      </StackPanel>
-    </Border>
 
     <!-- Google Calendar: each diary read from one of the Google calendars, and a change clicked on Overview written back. -->
     <Border Classes="card" IsVisible="{Binding ShowDiaries}">
@@ -2003,23 +1972,6 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="card" IsVisible="{Binding ShowDemo}">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="h2" Text="Demo data" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Demo.State}" />
-        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Ignis closes and opens again to switch. Anything you have open is saved first." />
-        <Button Classes="quiet" Content="{Binding Demo.SwitchText}" Command="{Binding Demo.SwitchCommand}" HorizontalAlignment="Left" />
-        <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
-        <TextBlock FontWeight="SemiBold" Text="Showcase tour" />
-        <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="About three minutes on the demo, with captions, to screen-record: the morning, mail, diaries, travel, bookkeeping, family and ClickUp. Space pauses, the arrows go on and back, Esc stops. It only shows; nothing is sent. Webignite.exe --tour starts it after a 3, 2, 1." />
-        <CheckBox Content="Show the keys in a corner during the tour" IsChecked="{Binding Demo.TourShowsKeys}" />
-        <Button Classes="quiet" Content="Play the showcase tour" Command="{Binding Demo.PlayTourCommand}" HorizontalAlignment="Left" />
-        <TextBlock Classes="problem" TextWrapping="Wrap" Text="{Binding Demo.TourMessage}"
-                   IsVisible="{Binding Demo.TourMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      </StackPanel>
-    </Border>
     <Border Classes="card" IsVisible="{Binding ShowHelp}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Demo walkthrough" />

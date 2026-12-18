@@ -70,13 +70,6 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("google", value);
     }
 
-    /// <summary>Where ClickUp tasks go both ways (<see cref="Webignite.Core.Projects.ClickUpSettings"/>). The token is in Credential Manager.</summary>
-    public Webignite.Core.Projects.ClickUpSettings ClickUp
-    {
-        get => store.GetSetting<Webignite.Core.Projects.ClickUpSettings>("clickup") ?? new Webignite.Core.Projects.ClickUpSettings();
-        set => store.SetSetting("clickup", value);
-    }
-
     /// <summary>The cards and their budgets (<see cref="Webignite.Core.Finance.CardSettings"/>). Shared with the other PC.</summary>
     public Webignite.Core.Finance.CardSettings Cards
     {

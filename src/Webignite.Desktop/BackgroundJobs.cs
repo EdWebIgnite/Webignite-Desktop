@@ -142,9 +142,6 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
         // A sweep that fails is logged and tried again next minute.
         // The diaries given a Google calendar are read every 15 minutes.
         services.GoogleDiaries.Tick(now);
-        // Tasks assigned in ClickUp come into the Planner every 15 minutes.
-        if (services.Settings.PaTools)
-            services.ClickUp.Tick(now);
         try
         {
             services.Sweep.Tick(now);

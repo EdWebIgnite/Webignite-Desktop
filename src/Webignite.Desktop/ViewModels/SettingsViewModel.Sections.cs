@@ -30,34 +30,21 @@ public partial class SettingsViewModel
         new("look", "Look and feel"),
         new("colours", "Colours"),
         new("xero", "Xero"),
-        new("clickup", "ClickUp"),
         new("assistants", "Claude and ChatGPT"),
         new("account", "Account and sync"),
         new("backups", "Backups"),
-        new("demo", "Demo data"),
         new("help", "Help and what's new"),
     ];
 
-    /// <summary>The sections that belong to the personal assistant tools: listed only while they're switched on.</summary>
-    public static IReadOnlyList<string> PaSections { get; } = ["clickup", "demo"];
-
-    /// <summary>The side menu as it shows now: the personal assistant tools' sections only while they're switched on.</summary>
-    public IReadOnlyList<Section> ShownSections => [.. Sections.Where(s => services.Settings.PaTools || !PaSections.Contains(s.Key))];
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowPaReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
-        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowDemo), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPaDiaries), nameof(ShowBusinessDiaries), nameof(DiariesSummary), nameof(ShowPeople), nameof(ShowClickUp))]
+        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPaDiaries), nameof(ShowBusinessDiaries), nameof(DiariesSummary), nameof(ShowPeople))]
     public partial Section Current { get; set; } = Sections[0];
 
     /// <summary>Opens a section by its key, e.g. from a "Connect Xero in Settings first" note.</summary>
     public void Open(string key) => Current = Sections.FirstOrDefault(s => s.Key == key) ?? Sections[0];
 
     public bool ShowXero => Current.Key == "xero";
-    public bool ShowClickUp => Current.Key == "clickup";
-
-    /// <summary>ClickUp both ways, made the first time its section shows.</summary>
-    public SettingsClickUpViewModel ClickUp => field ??= new SettingsClickUpViewModel(services);
-
     /// <summary>Settings, Mail, Sorting groups: Webignite's own and the person's own.</summary>
     public SettingsTriageViewModel Triage => field ??= new SettingsTriageViewModel(services);
 
@@ -252,7 +239,6 @@ public partial class SettingsViewModel
     public bool ShowAssistants => Current.Key == "assistants";
     public bool ShowEmails => Current.Key == "emails";
     public bool ShowDocuments => Current.Key == "documents";
-    public bool ShowDemo => Current.Key == "demo";
     public bool ShowDiaries => Current.Key == "diaries";
 
     /// <summary>The assistant's diaries (who you work for, a family diary, two time zones) with the PA tools on; a plain editor without.</summary>
