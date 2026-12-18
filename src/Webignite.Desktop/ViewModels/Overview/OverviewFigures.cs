@@ -164,12 +164,28 @@ public sealed partial class OverviewViewModel
     [
         new("Decided", () => Regroup(mail, keyword, null, "Taken out of Needs a decision")),
         new("Not a decision", () => Regroup(mail, keyword, Triage.Fyi, "Moved to FYI; mail from this sender goes there from now on")),
-        new("No reply needed", () =>
-        {
-            services.NoReplyNeeded(mail);
-            return Task.CompletedTask;
-        }),
+        new("No reply needed", () => NoReply(mail, keyword)),
     ], () => services.Go.Mail(mail));
+
+    // Nothing to answer, so nothing to decide either: the mail leaves Needs a decision as well as Needs you's replies,
+    // and one Undo puts it back in both.
+    private async Task NoReply(MailSummary mail, string keyword)
+    {
+        if (await InboxSorting.RegroupAsync(services, mail, keyword, null) is { } problem)
+        {
+            services.ShowNote?.Invoke("Couldn't change the mail", problem, null);
+            return;
+        }
+        services.NoReplyNeeded(mail, () => PutBack(mail, keyword).Forget("Putting a mail back in Needs a decision", tell: true));
+        Refresh();
+    }
+
+    private async Task PutBack(MailSummary mail, string keyword)
+    {
+        if (await InboxSorting.PutBackAsync(services, mail, keyword) is { } problem)
+            services.ShowNote?.Invoke("Couldn't put the mail back", problem, null);
+        Refresh();
+    }
 
     private async Task Regroup(MailSummary mail, string from, string? to, string done)
     {

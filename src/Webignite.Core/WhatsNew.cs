@@ -27,17 +27,23 @@ public static class WhatsNew
 {
     // The areas fixes are named by.
     public const string Mail = "Mail", Billing = "Quotes and invoices", Clients = "Clients", Planner = "Planner",
-        Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app";
+        Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app",
+        Overview = "Overview";
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-18-pa-removed",
+        [
+            "Trips, Family, ClickUp, voice notes into tasks, the welcome card, the assistant's diary set-up, the Demo data section and its showcase tour are gone: they were for running a family's admin and live on in Clerkwell. Ignis is lighter for it. A PC left on demo data opens on its own data again.",
+        ],
+        []),
         new("2026-12-18-pa-switch",
         [
             "The personal assistant tools switch is now in Settings, Features, still for this PC only. Lists, the Friday reconcile and the month-end (card spends and receipts) are part of it, so with it off they don't run or show, and Claude and ChatGPT aren't offered them.",
             "The Planner's examples suit any business now, not a personal assistant's day.",
-            "Trips, Family, ClickUp, voice notes into tasks, the welcome card, the assistant's diary set-up, the Demo data section and its showcase tour are gone: they were for running a family's admin and live on in Clerkwell. Ignis is lighter for it. A PC left on demo data opens on its own data again.",
         ],
         []),
+        new("2026-12-18-fixes", [], [Overview]),
         new("2026-12-17-overview-tab",
         [
             "Overview has a tab of its own, first across the top before Mail, and is first on the side menu and the dock. It has no ribbon under it, so the page has more room, and it is no longer on Planner's ribbon.",
