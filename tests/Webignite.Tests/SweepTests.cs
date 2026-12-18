@@ -130,7 +130,6 @@ public sealed class SweepTests
     [Fact]
     public void Each_find_knows_where_it_opens()
     {
-        Assert.Equal(new AlertLink(AlertKind.Trip, "trip-1", null), Sweeps.Link(new("trip:trip-1:No hotel|No train", AlertKind.Trip, "", "", false)));
         Assert.Equal(new AlertLink(AlertKind.Task, "t1", null), Sweeps.Link(new("tasks:t1,t2", AlertKind.Task, "", "", false)));
         Assert.Equal(new AlertLink(AlertKind.Waiting, "t3", null), Sweeps.Link(new("waiting:t3:1", AlertKind.Waiting, "", "", false)));
         Assert.Equal(new AlertLink(AlertKind.Diary, null, new DateOnly(2026, 12, 1)), Sweeps.Link(new("diary:Clash:2026-12-01:e1,e2", AlertKind.Diary, "", "", false)));

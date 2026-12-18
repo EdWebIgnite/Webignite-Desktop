@@ -218,11 +218,6 @@ public sealed class Navigator
     /// <summary>Opens Lists on one person's list, by their id.</summary>
     public void PersonList(string personId) => OpenPersonListAction?.Invoke(personId);
 
-    internal Action? PlayTourAction { get; set; }
-
-    /// <summary>Plays the showcase tour over the main window (demo data only).</summary>
-    public void PlayTour() => PlayTourAction?.Invoke();
-
     internal Action? OpenCardsAction { get; set; }
 
     /// <summary>Opens Money on its Cards tab: the cards, budgets and receipts to get in.</summary>

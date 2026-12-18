@@ -172,13 +172,13 @@ public static class BuiltInTemplates
             T("Offer a care plan (updates, backups, small changes)", "Aftercare", 67)),
 
         Make("morning-sweep", "Morning sweep", Assistant,
-            "The start of every working day: the mail sorted, the diaries checked two weeks ahead, card spends matched to receipts, and the voice notes turned into tasks.",
+            "The start of every working day: the mail sorted, the diaries checked two weeks ahead, card spends matched to receipts, and what was asked turned into tasks.",
             "Check", "Blue", board: false,
             ["Every working day"],
             T("Sort the inbox into its groups", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "Needs a decision, To reply, To file, Receipts."),
             T("Check every diary two weeks ahead", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "Clashes, missing links, nobody invited, no time to travel."),
             T("Match yesterday's card spends to receipts", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "Chase any that are past 24 hours."),
-            T("Turn the voice notes into tasks", "Every working day", 0, repeat: TaskRepeat.Daily),
+            T("Turn what was asked into tasks", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "From mail, messages and calls."),
             T("Send the daily summary", "Every working day", 0, repeat: TaskRepeat.Daily, notes: "What was done, what's waiting on a decision, what's coming up.")),
 
         Make("friday-reconcile", "Friday reconcile", Assistant,

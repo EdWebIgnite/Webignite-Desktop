@@ -20,7 +20,6 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public SettingsFileTagsViewModel FileTags { get; }
     public SettingsPicturesViewModel Pictures { get; }
     public SettingsSpellingViewModel Spelling { get; }
-    public SettingsDemoViewModel Demo { get; }
     public SettingsPeopleViewModel People { get; }
     public SettingsMailBrandViewModel MailBrand { get; }
     public SettingsChatGptViewModel ChatGpt { get; }
@@ -37,7 +36,6 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         FileTags = new(services);
         Pictures = new(services);
         Spelling = new(services);
-        Demo = new(services);
         People = new(services);
         MailBrand = new(services);
         ChatGpt = new(services);
@@ -182,8 +180,6 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         {
             services.Settings.PaTools = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(ShowPaDiaries));
-            OnPropertyChanged(nameof(ShowBusinessDiaries));
             OnPropertyChanged(nameof(ShowPaReminders));
         }
     }

@@ -110,7 +110,7 @@ public sealed class DiariesTests
         Assert.Equal(TimeZones.Pc, settings.TheirZone);
         Assert.Equal(TimeZones.Pc, settings.MyZone);
         Assert.Equal((new TimeOnly(8, 0), new TimeOnly(17, 0)), (settings.WorkStart, settings.WorkEnd));
-        Assert.Contains(FirstRun.Zones, z => z.Id == TimeZones.Pc);
+        Assert.Contains(ZoneChoices.Zones, z => z.Id == TimeZones.Pc);
         Assert.Equal(TimeZones.Pc, new DiaryAnswers().Zone);
     }
 

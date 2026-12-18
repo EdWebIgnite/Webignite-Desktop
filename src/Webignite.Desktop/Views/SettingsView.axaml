@@ -1826,7 +1826,7 @@
     </Border>
 
     <!-- With the personal assistant tools off: your name, a diary per name, one time zone and your hours, edited here. -->
-    <Border Classes="card" IsVisible="{Binding ShowBusinessDiaries}">
+    <Border Classes="card" IsVisible="{Binding ShowDiaries}">
       <StackPanel Spacing="12" DataContext="{Binding DiarySetup}" x:DataType="vm:SettingsDiariesViewModel">
         <TextBlock Classes="h2" Text="Diaries and hours" />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
@@ -1851,17 +1851,6 @@
         </StackPanel>
       </StackPanel>
     </Border>
-
-    <Border Classes="card" IsVisible="{Binding ShowPaDiaries}">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="h2" Text="Diaries and hours" />
-        <TextBlock TextWrapping="Wrap" Text="{Binding DiariesSummary}" />
-        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                   Text="Your name, the people you work for (a diary each, and a family one), their time zone and yours, and your working hours in their time. The diary checks on Overview and the week's hours use them." />
-        <Button Classes="quiet" Content="Change these" Command="{Binding ChangeDiariesCommand}" HorizontalAlignment="Left" />
-      </StackPanel>
-    </Border>
-
 
     <!-- Google Calendar: each diary read from one of the Google calendars, and a change clicked on Overview written back. -->
     <Border Classes="card" IsVisible="{Binding ShowDiaries}">

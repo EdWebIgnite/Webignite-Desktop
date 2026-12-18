@@ -340,13 +340,6 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("whats-new-seen", value);
     }
 
-    /// <summary>The first-run card was answered or skipped, so it doesn't come back.</summary>
-    public bool FirstRunDone
-    {
-        get => store.GetSetting<bool?>("first-run-done") ?? false;
-        set => store.SetSetting("first-run-done", value);
-    }
-
     public DocumentSettings Documents
     {
         get => store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
@@ -733,7 +726,7 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting(Webignite.Core.Layout.WindowFit.SettingName, value);
     }
 
-    /// <summary>The showcase tour shows its keys (Space, the arrows, Esc) faintly in a corner; off for a clean recording.</summary>
+    /// <summary>The demo walkthrough shows its keys (Space, the arrows, Esc) faintly in a corner; off for a clean recording.</summary>
     public bool TourShowsKeys
     {
         get => store.GetSetting<bool?>("tour-shows-keys") ?? true;

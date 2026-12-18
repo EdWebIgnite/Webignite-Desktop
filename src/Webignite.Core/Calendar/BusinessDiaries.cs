@@ -50,7 +50,7 @@ public static class BusinessDiaries
             return (null, null, "Write your hours like 08:00 and 16:00.");
         if (end <= start)
             return (null, null, "Your hours end before they start. Write them like 08:00 and 16:00.");
-        if (!FirstRun.Zones.Any(z => z.Id == answers.Zone))
+        if (!ZoneChoices.Zones.Any(z => z.Id == answers.Zone))
             return (null, null, "Pick your time zone from the list.");
 
         var names = answers.Diaries.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

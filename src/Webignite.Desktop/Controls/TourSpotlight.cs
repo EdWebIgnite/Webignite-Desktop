@@ -5,7 +5,7 @@ using Avalonia.Media;
 namespace Webignite.Desktop.Controls;
 
 /// <summary>
-/// The showcase tour's spotlight: the window dimmed a little, with a soft rounded outline around the part being
+/// The demo walkthrough's spotlight: the window dimmed a little, with a soft rounded outline around the part being
 /// talked about, which is left clear. Colours are the palette's Scrim and Primary. Made only while a tour plays.
 /// </summary>
 public sealed class TourSpotlight : Control

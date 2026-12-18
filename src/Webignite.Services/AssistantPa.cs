@@ -15,7 +15,7 @@ namespace Webignite.Services;
 
 /// <summary>
 /// The assistant's view of the PA work for Claude and ChatGPT: read the day, the matrix, who is waited on, the two
-/// weeks ahead, diary problems, the inbox by group, card spends and receipts, trips, family dates and the sweep;
+/// weeks ahead, diary problems, the inbox by group, card spends and receipts and the sweep;
 /// and prepare what the person then confirms or declines in Webignite (a task, a meeting moved, a reply, a summary,
 /// a chase). Nothing here sends, books, pays, approves or deletes; a prepared action only waits.
 /// </summary>

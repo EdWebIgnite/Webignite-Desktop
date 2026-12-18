@@ -534,9 +534,6 @@ public sealed class AppServices : IDisposable
     /// <summary>Set by the main window: shows a note in the corner. The action runs when the note is clicked.</summary>
     public Action<string, string, Action?>? ShowNote { get; set; }
 
-    /// <summary>Opens the first-run card again to change your name, who you work for and your hours; set by the main window's model.</summary>
-    public Action? ChangeDiarySetup { get; set; }
-
     /// <summary>Set by the main window: shows a mail being written in a window of its own. False when it stays in the Mail page (switched off, or no window to show it).</summary>
     public Func<ViewModels.ComposeViewModel, bool>? ShowComposer { get; set; }
 

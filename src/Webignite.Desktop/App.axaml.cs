@@ -32,20 +32,20 @@ public partial class App : Application
         {
             if (Services is null)
             {
-                if (StartTour || StartWalkthrough)
+                if (StartWalkthrough)
                 {
+                    // The walkthrough plays on the web studio, in a throwaway folder.
                     Services = TourDemo();
-                    // The walkthrough plays on the web studio; the tour on the PA demo loaded below.
-                    if (StartWalkthrough)
-                        DemoLoader.LoadStudio(Services, DateOnly.FromDateTime(DateTime.Today), DateTimeOffset.Now);
+                    DemoLoader.LoadStudio(Services, DateOnly.FromDateTime(DateTime.Today), DateTimeOffset.Now);
                 }
                 else
                 {
                     ApplyRestoredBackup();
-                    // Demo data has a folder of its own and never reads what is saved for the real data.
-                    Services = DataPaths.IsDemo() ? AppServices.ForDemo(LocalStore.OpenDefault()) : new AppServices(LocalStore.OpenDefault());
+                    // The demo data switch went with the personal assistant tools: a PC left on it opens on its own data again.
+                    if (DataPaths.IsDemo())
+                        DataPaths.UseDemo(false);
+                    Services = new AppServices(LocalStore.OpenDefault());
                 }
-                DemoLoader.LoadIfEmpty(Services, DateOnly.FromDateTime(DateTime.Today));
             }
             // Amounts show in the currency picked in Settings, Quotes and invoices.
             Webignite.Core.Documents.Money.Currency = Services.Settings.Documents.Currency;
@@ -56,8 +56,6 @@ public partial class App : Application
             Services.Settings.MoveToMenuPlaces();
             Services.Settings.MoveToWebigniteLook();
             Services.Settings.MoveToWebigniteDark();
-            // The first time on real data, a short card asks who you are and who you work for.
-            ViewModels.MainFirstRunPart.OfferAtStart = true;
             ViewModels.MainWhatsNewPart.OfferAtStart = true;
             MainWelcomePart.AskToSignInAtStart = true;
             var main = new MainViewModel(Services);
@@ -70,13 +68,10 @@ public partial class App : Application
                 // Started from a picture in Explorer: show it. Later starts hand theirs over here.
                 if (StartPicture is { } picture)
                     services.Go.Picture(picture);
-                // Started with --tour: the tour plays after a 3, 2, 1, so recording can start first.
-                if (StartTour)
-                    window.PlayTour(services, main, Showcase.TourClock.Real, countdown: true);
                 // Started from Settings, Help and what's new: a copy of its own, apart from the one already running.
                 if (StartWalkthrough)
                 {
-                    window.PlayTour(services, main, Showcase.TourClock.Real, countdown: false, walkthrough: true);
+                    window.PlayTour(services, main, Showcase.TourClock.Real, countdown: false);
                     return;
                 }
                 SingleCopy.Listen(opening => OpenedAgain(window, services, opening));
@@ -97,12 +92,6 @@ public partial class App : Application
 
     /// <summary>A picture the app was started with, e.g. double-clicked in Explorer, shown once the window is up.</summary>
     public static string? StartPicture { get; set; }
-
-    /// <summary>The command-line switch that plays the showcase tour.</summary>
-    public const string TourSwitch = "--tour";
-
-    /// <summary>Started with --tour: a fresh demo, kept only for this run, with the tour played over it.</summary>
-    public static bool StartTour { get; set; }
 
     /// <summary>The command-line switch that opens the demo walkthrough, in a copy of Ignis of its own.</summary>
     public const string WalkthroughSwitch = "--walkthrough";
@@ -130,13 +119,13 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Started with --tour --clean: the tour's keys aren't shown, for a clean recording.</summary>
+    /// <summary>Started with --walkthrough --clean: the keys aren't shown, for a clean recording.</summary>
     public static bool CleanTour { get; set; }
 
     private static string? tourFolder;
 
-    // The tour's own demo, loaded today in a throwaway folder, so its dates are always fresh and nothing the
-    // person keeps (their data, or the demo they switched on in Settings) is touched.
+    // The walkthrough's own demo, loaded today in a throwaway folder, so its dates are always fresh and nothing the
+    // person keeps is touched.
     private static AppServices TourDemo()
     {
         tourFolder = Path.Combine(Path.GetTempPath(), "Webignite tour", Guid.NewGuid().ToString("N")[..8]);
@@ -162,18 +151,12 @@ public partial class App : Application
         }
     }
 
-    // Webignite started again while running: come to the front, and show the picture it was opened with, or play
-    // the tour when started with --tour.
+    // Webignite started again while running: come to the front, and show the picture it was opened with.
     private static void OpenedAgain(MainWindow window, AppServices services, string opening)
     {
         if (window.WindowState == Avalonia.Controls.WindowState.Minimized)
             window.WindowState = Avalonia.Controls.WindowState.Normal;
         window.Activate();
-        if (opening == TourSwitch && window.DataContext is MainViewModel main)
-        {
-            window.PlayTour(services, main, Showcase.TourClock.Real, countdown: true);
-            return;
-        }
         if (Webignite.Core.Files.PictureAssociation.PictureFrom([opening], File.Exists) is { } picture)
             services.Go.Picture(picture);
     }

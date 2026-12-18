@@ -16,8 +16,6 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>The ribbon under the tabs across the top, as Word has one.</summary>
     public MainDrawerPart DrawerPart { get; }
 
-    /// <summary>The first-run card: who you are and who you work for.</summary>
-    public MainFirstRunPart FirstRunPart { get; }
     public MainWhatsNewPart WhatsNewPart { get; }
 
     /// <summary>A page nobody has looked at for this long is let go, and built again when next opened.</summary>
@@ -276,9 +274,7 @@ public partial class MainViewModel : ViewModelBase
     {
         this.services = services;
         WelcomePart = new(services, this);
-        FirstRunPart = new(services);
         WhatsNewPart = new(services);
-        services.ChangeDiarySetup = FirstRunPart.Show;
         // Meetings read from Google, or a change made there, show on the Calendar and Overview at once.
         services.GoogleDiaries.Changed += () => ShowAssistantChanges(["calendar"]);
         DockBarPart = new(services, this);
@@ -469,7 +465,6 @@ public partial class MainViewModel : ViewModelBase
         if (OperatingSystem.IsWindows() && services.Settings.ChatGptTunnel.On)
             services.ChatGpt.KeepRunning();
         WelcomePart.Welcome();
-        FirstRunPart.OfferIfNew();
         WhatsNewPart.OfferIfNew();
         UpdateInboxBadgeAsync().Forget("Counting what's new in Inbox");
 

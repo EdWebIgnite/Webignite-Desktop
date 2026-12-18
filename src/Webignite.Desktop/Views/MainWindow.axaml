@@ -729,8 +729,6 @@
         </StackPanel>
       </Border>
     </Grid>
-    <!-- The first-run card (Views/FirstRunView), made only while it shows. -->
-    <ContentControl x:Name="FirstRunHost" />
     <!-- What's new after an update (Views/WhatsNewView), made only while it shows. -->
     <ContentControl x:Name="WhatsNewHost" />
     <!-- F1: the keyboard shortcuts. Click outside the box or press Esc to close. -->
@@ -747,7 +745,7 @@
         </DockPanel>
       </Border>
     </Grid>
-    <!-- The showcase tour (Views/TourOverlay), over everything, made only while it plays (MainWindow.Tour.cs). -->
+    <!-- The demo walkthrough (Views/TourOverlay), over everything, made only while it plays (MainWindow.Tour.cs). -->
     <ContentControl x:Name="TourHost" />
   </Grid>
 </Window>

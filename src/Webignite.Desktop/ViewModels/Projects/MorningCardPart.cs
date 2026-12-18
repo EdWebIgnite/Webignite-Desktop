@@ -67,7 +67,7 @@ public sealed partial class MorningCardPart : ObservableObject
     public bool CanUndoReceipts => !result.KeptUndone && result.Kept.Count > 0;
     public bool CanOpenReceipts => result.ToCheck.Count > 0 || (!result.KeptUndone && result.Kept.Count > 0);
 
-    /// <summary>What the regular sweep found too (budgets, trips, family), short; all of it on Overview.</summary>
+    /// <summary>What the regular sweep found too (budgets, renewals, birthdays), short; all of it on Overview.</summary>
     public string SweepLine
     {
         get

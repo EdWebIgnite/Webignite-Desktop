@@ -5,7 +5,7 @@
              x:Class="Webignite.Desktop.Views.TourOverlay"
              x:DataType="s:ShowcaseTour"
              Background="Transparent">
-  <!-- The showcase tour over the window, made only while it plays (MainWindow.Tour.cs). It takes the clicks, so a
+  <!-- The demo walkthrough over the window, made only while it plays (MainWindow.Tour.cs). It takes the clicks, so a
        stray click while recording changes nothing; the keys are in ShowcaseTour.HandleKey. -->
   <UserControl.Styles>
     <Style Selector="Border.tourcaption">
@@ -72,7 +72,7 @@
         <Viewbox Height="200">
           <TextBlock Text="{Binding Countdown}" FontSize="{DynamicResource Text44}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" />
         </Viewbox>
-        <TextBlock Text="The showcase tour starts in a moment" FontSize="{DynamicResource Text22}" Foreground="{DynamicResource Muted}"
+        <TextBlock Text="The walkthrough starts in a moment" FontSize="{DynamicResource Text22}" Foreground="{DynamicResource Muted}"
                    HorizontalAlignment="Center" />
       </StackPanel>
     </Border>

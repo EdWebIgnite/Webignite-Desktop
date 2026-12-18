@@ -33,7 +33,7 @@ public static class DemoLoader
 
     /// <summary>
     /// Loads the made-up South African web studio (<see cref="StudioDemo"/>) the demo walkthrough plays on, with the
-    /// PA demo's own setup (companies, cards, trips, the family) put back to a plain business. Only into an empty
+    /// PA demo's own setup (companies and cards) put back to a plain business. Only into an empty
     /// demo folder, as <see cref="Load"/>.
     /// </summary>
     public static void LoadStudio(AppServices services, DateOnly today, DateTimeOffset now)
