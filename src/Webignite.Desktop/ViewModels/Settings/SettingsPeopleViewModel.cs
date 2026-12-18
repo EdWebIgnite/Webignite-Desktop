@@ -7,7 +7,7 @@ using Webignite.Core.Projects;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
-/// Settings, People and companies: the people the assistant works for (a task can be for one; one can be the family)
+/// Settings, Companies: the companies and, with the personal assistant tools on, the people worked for (a task can be for one; one can be the family)
 /// and the companies (a task can belong to one), each with a colour. Changes save as they are made.
 /// </summary>
 public sealed partial class SettingsPeopleViewModel : ObservableObject
@@ -121,7 +121,7 @@ public sealed partial class SettingsPeopleViewModel : ObservableObject
     }
 }
 
-/// <summary>One person in Settings, People and companies: the name, colour and whether it is the family.</summary>
+/// <summary>One person in Settings, Companies, People you work for: the name, colour and whether it is the family.</summary>
 public sealed partial class PersonEditRow : ObservableObject
 {
     private readonly SettingsPeopleViewModel owner;
@@ -183,7 +183,7 @@ public sealed partial class PersonEditRow : ObservableObject
     private void Remove() => owner.Remove(person);
 }
 
-/// <summary>One company in Settings, People and companies: its name and colour, and how it bills under Billing.</summary>
+/// <summary>One company in Settings, Companies: its name and colour, and how it bills under Billing.</summary>
 public sealed partial class CompanyEditRow : ObservableObject
 {
     private readonly SettingsPeopleViewModel owner;

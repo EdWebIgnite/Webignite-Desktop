@@ -32,6 +32,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-18-companies",
+        [
+            "Settings, People and companies is now Companies. The people you work for show there only with the personal assistant tools on, and the words suit any business.",
+        ],
+        []),
         new("2026-12-18-pa-removed",
         [
             "Trips, Family, ClickUp, voice notes into tasks, the welcome card, the assistant's diary set-up, the Demo data section and its showcase tour are gone: they were for running a family's admin and live on in Clerkwell. Ignis is lighter for it. A PC left on demo data opens on its own data again.",

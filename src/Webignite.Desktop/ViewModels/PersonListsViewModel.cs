@@ -7,7 +7,7 @@ using Webignite.Core.Projects;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
-/// Lists, in the Planner: one list for each person worked for (Settings, People and companies), with everything they
+/// Lists, in the Planner: one list for each person worked for (Settings, Companies, People you work for), with everything they
 /// asked for and where it stands (<see cref="PersonLists"/>). Draft the update opens a short status mail to them, and
 /// Add to Monday's agenda opens the weekly call's agenda with a section for each person; both are drafts in Mail,
 /// sent only when the person clicks Send.

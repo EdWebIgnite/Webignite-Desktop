@@ -853,7 +853,7 @@ public sealed class AppServices : IDisposable
     /// <summary>Xero's accounting API for the connected organisation, or null when Xero isn't connected.</summary>
     public Webignite.Xero.XeroApi? XeroApi => XeroApiFor(null);
 
-    /// <summary>A company set up in Settings, People and companies, by its id; null for none or one not found.</summary>
+    /// <summary>A company set up in Settings, Companies, by its id; null for none or one not found.</summary>
     public Webignite.Core.People.Company? CompanyOf(string? id) => CompanyBilling.Of(Settings.Companies, id);
 
     /// <summary>Whether Xero is used at all (Settings, Xero, Use Xero). Off, nothing reaches Xero and its parts are hidden.</summary>

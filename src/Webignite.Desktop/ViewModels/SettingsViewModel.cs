@@ -181,6 +181,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             services.Settings.PaTools = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(ShowPaReminders));
+            OnPropertyChanged(nameof(ShowPaPeople));
         }
     }
     public bool ShowsDock => Webignite.Core.Layout.MenuPlacesRules.ShowsDock(services.Settings.Appearance.Places);

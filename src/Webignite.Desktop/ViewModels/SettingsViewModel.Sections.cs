@@ -15,7 +15,7 @@ public partial class SettingsViewModel
     public static IReadOnlyList<Section> Sections { get; } =
     [
         new("organisation", "Your organisation"),
-        new("people", "People and companies"),
+        new("people", "Companies"),
         new("mail", "Mail"),
         new("emails", "Email wording"),
         new("documents", "Quotes and invoices"),
@@ -38,7 +38,7 @@ public partial class SettingsViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowPaReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
-        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPeople))]
+        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPeople), nameof(ShowPaPeople))]
     public partial Section Current { get; set; } = Sections[0];
 
     /// <summary>Opens a section by its key, e.g. from a "Connect Xero in Settings first" note.</summary>
@@ -248,6 +248,9 @@ public partial class SettingsViewModel
             google.DiariesChanged();
     });
     public bool ShowPeople => Current.Key == "people";
+
+    /// <summary>The people you work for, under Companies: one of the personal assistant tools.</summary>
+    public bool ShowPaPeople => ShowPeople && services.Settings.PaTools;
 
     /// <summary>Google Calendar for the diaries, made the first time Diaries and hours shows it.</summary>
     public SettingsGoogleViewModel Google => google ??= new SettingsGoogleViewModel(services);

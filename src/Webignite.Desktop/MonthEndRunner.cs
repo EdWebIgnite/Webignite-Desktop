@@ -422,7 +422,7 @@ public sealed class MonthEndRunner(AppServices services)
         var opened = services.Drafts.Open(new MailDraft(mailbox, company?.AccountantEmail, subject, body)
         {
             Attachments = attachments,
-            NoAddress = $"Type the accountant's address in To, or add it for {ready.Name} in Settings, People and companies, Billing.",
+            NoAddress = $"Type the accountant's address in To, or add it for {ready.Name} in Settings, Companies, Billing.",
         });
         return opened ? null : MailDrafts.AnotherOpen;
     }

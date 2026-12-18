@@ -7,7 +7,7 @@ namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
 /// Settings, Reminders and sweeps, Month-end: whether it runs, on which day of the month and at what time, which steps
-/// it does, each company's accountant (set under People and companies), and Run now for last month. Each change is
+/// it does, each company's accountant (set under Companies), and Run now for last month. Each change is
 /// saved at once (setting <c>month-end-settings</c>).
 /// </summary>
 public sealed partial class SettingsMonthEndViewModel(AppServices services, Action openPeople) : ObservableObject
@@ -103,7 +103,7 @@ public sealed partial class SettingsMonthEndViewModel(AppServices services, Acti
 
     /// <summary>Each company's accountant and where its packs go: "Mercer Studio Ltd: Hannah Lowe".</summary>
     public IReadOnlyList<string> Accountants => services.Settings.Companies.Companies.Count == 0
-        ? ["No companies yet: add them under People and companies."]
+        ? ["No companies yet: add them under Companies."]
         : [.. services.Settings.Companies.Companies.Select(c => $"{c.Name}: " + (c.AccountantEmail is { Length: > 0 } email ? $"{c.AccountantName ?? email}, {email}" : "no accountant yet"))];
 
     /// <summary>"Next month-end Tuesday 1 December at 09:00, for November", or why there is none.</summary>
