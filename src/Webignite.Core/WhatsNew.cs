@@ -32,6 +32,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-18-pa-removed",
+        [
+            "Trips, Family, ClickUp, voice notes into tasks, the welcome card, the assistant's diary set-up, the Demo data section and its showcase tour are gone: they were for running a family's admin and live on in Clerkwell. Ignis is lighter for it. A PC left on demo data opens on its own data again.",
+        ],
+        []),
         new("2026-12-18-pa-switch",
         [
             "The personal assistant tools switch is now in Settings, Features, still for this PC only. Lists, the Friday reconcile and the month-end (card spends and receipts) are part of it, so with it off they don't run or show, and Claude and ChatGPT aren't offered them.",

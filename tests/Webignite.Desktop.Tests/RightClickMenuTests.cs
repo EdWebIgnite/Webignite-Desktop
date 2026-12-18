@@ -1,8 +1,6 @@
 using Webignite.Core.Calendar;
-using Webignite.Core.Family;
 using Webignite.Core.Finance;
 using Webignite.Core.Projects;
-using Webignite.Core.Travel;
 using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Tests;
@@ -36,7 +34,6 @@ public sealed class RightClickMenuTests
         var headers = Menus.Headers(lines);
         Assert.Contains("Due/Tomorrow", headers);
         Assert.Contains("Draft a chase", headers);
-        Assert.DoesNotContain("Send to ClickUp", headers);
 
         Click(lines, "Due/Tomorrow");
         Assert.Equal(Today.AddDays(1), app.Services.Projects.GetTask(task.Id)!.Due);
@@ -73,40 +70,6 @@ public sealed class RightClickMenuTests
     });
 
     [Fact]
-    public Task A_trip_leg_goes_in_the_diary_once_and_undo_takes_it_out() => Ui.Run(() =>
-    {
-        using var app = new TestApp();
-        var leg = new Leg { Id = "out", Kind = LegKind.Train, Title = "LNER 09:00", Date = Today.AddDays(3), Starts = new TimeOnly(9, 0) };
-        app.Services.Settings.Trips = [new Trip { Id = "york", Name = "York", Starts = Today.AddDays(3), Ends = Today.AddDays(4), Legs = [leg] }];
-        var trips = new TripsViewModel(app.Services);
-
-        Assert.Equal(["Add to the diary", "Remove"], Menus.Headers(trips.LegMenu(leg)));
-        Click(trips.LegMenu(leg), "Add to the diary");
-        Assert.Equal("Train: LNER 09:00", Assert.Single(app.Store.ListEvents(Today, Today.AddDays(7))).Title);
-        Click(trips.LegMenu(leg), "Add to the diary");
-        Assert.Contains("already", trips.Message, StringComparison.Ordinal);
-        Assert.True(app.Services.UndoLast());
-        Assert.Empty(app.Store.ListEvents(Today, Today.AddDays(7)));
-    });
-
-    [Fact]
-    public Task A_birthday_s_menu_makes_the_gift_to_do_once() => Ui.Run(() =>
-    {
-        using var app = new TestApp();
-        var birthday = new FamilyDate { Id = "b", Kind = FamilyKind.Birthday, Title = "Ella's birthday", Date = Today.AddDays(20) };
-        app.Services.Settings.Family = [birthday];
-        var family = new FamilyViewModel(app.Services);
-        var occasion = new FamilyOccasion(birthday, Today.AddDays(20), null);
-
-        Assert.Contains("Make a task for the gift", Menus.Headers(family.Menu(occasion, inDiary: false)));
-        Click(family.Menu(occasion, false), "Make a task for the gift");
-        Click(family.Menu(occasion, false), "Make a task for the gift");
-
-        var task = Assert.Single(app.Store.ListTasks());
-        Assert.Equal(Today.AddDays(6), task.Due);
-    });
-
-    [Fact]
     public Task A_mail_attachment_or_file_is_kept_as_a_card_spend_s_receipt_and_undo_takes_it_off() => Ui.Run(() =>
     {
         using var app = new TestApp();
@@ -128,19 +91,6 @@ public sealed class RightClickMenuTests
         Assert.Empty(ReceiptKeeping.Near(app.Services, Today));
         Assert.True(app.Services.UndoLast());
         Assert.Null(app.Store.ListEntries(Today, Today).Single(e => e.Id == spend.Id).Receipt);
-    });
-
-    [Fact]
-    public Task A_booking_made_into_a_leg_starts_a_new_trip_that_undo_takes_away() => Ui.Run(() =>
-    {
-        using var app = new TestApp();
-        var leg = Trips.FromBooking("Your LNER booking", "Travelling on 12 December", "LNER", Today);
-
-        var trip = TripLegs.AddLeg(app.Services, null, leg);
-
-        Assert.Equal(trip.Id, Assert.Single(app.Services.Settings.Trips).Id);
-        Assert.True(app.Services.UndoLast());
-        Assert.Empty(app.Services.Settings.Trips);
     });
 
     [Fact]

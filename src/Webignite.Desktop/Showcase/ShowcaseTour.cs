@@ -25,7 +25,7 @@ public class TourClock
 }
 
 /// <summary>
-/// The showcase tour, played on the demo for a screen recording: each step of <see cref="TourScript"/> opens its
+/// The demo walkthrough, played on the web studio demo: each step of <see cref="WalkthroughScript"/> opens its
 /// page through the app's own navigation, does its action, outlines what it talks about and shows its caption for
 /// as long as it takes to read. Space pauses, the arrows go on and back, Esc stops, H hides the keys. It only
 /// runs on demo data, and only shows: nothing is sent, paid, booked or written anywhere real. Made when the tour
@@ -51,14 +51,14 @@ public sealed partial class ShowcaseTour : ObservableObject
     /// The demo walkthrough: each step stays until Next is clicked (or Play lets it run on by itself), for
     /// someone showing the app while they talk.
     /// </param>
-    public ShowcaseTour(MainViewModel main, AppServices services, TourClock clock, Func<Visual?> screen, IReadOnlyList<TourStep>? steps = null, bool waits = false)
+    public ShowcaseTour(MainViewModel main, AppServices services, TourClock clock, Func<Visual?> screen, IReadOnlyList<TourStep> steps, bool waits = false)
     {
         Waits = waits;
         this.main = main;
         this.services = services;
         this.clock = clock;
         this.screen = screen;
-        Steps = steps ?? TourScript.Steps;
+        Steps = steps;
         ShowKeys = services.Settings.TourShowsKeys;
     }
 
@@ -82,7 +82,7 @@ public sealed partial class ShowcaseTour : ObservableObject
     /// <summary>Why the tour won't play here, or null: only ever on demo data.</summary>
     public static string? Refusal(AppServices services) => services.IsDemo
         ? null
-        : "The showcase tour plays only on demo data, so nothing real is shown. Switch to it in Settings, Demo data, then play the tour.";
+        : "The walkthrough plays only on demo data, so nothing real is shown. Start it from Settings, Help and what's new.";
 
     /// <summary>The targets that weren't on screen when their step came, for the log and the tests.</summary>
     public List<string> Missed { get; } = [];
@@ -204,7 +204,7 @@ public sealed partial class ShowcaseTour : ObservableObject
     {
         target = null;
         Hole = null;
-        Progress = TourScript.Progress(Steps, Index);
+        Progress = WalkthroughScript.Progress(Steps, Index);
         Fraction = Steps.Count <= 1 ? 1 : 100.0 * Index / (Steps.Count - 1);
         if (step.IsCard)
         {
@@ -233,7 +233,7 @@ public sealed partial class ShowcaseTour : ObservableObject
             }
             catch (Exception e)
             {
-                AppLog.Write($"The showcase tour couldn't do {key}", e);
+                AppLog.Write($"The walkthrough couldn't do {key}", e);
             }
             await Settle();
         }
@@ -260,7 +260,7 @@ public sealed partial class ShowcaseTour : ObservableObject
         {
             // The caption still shows, without the outline.
             Missed.Add(wanted);
-            AppLog.Write($"The showcase tour couldn't find {wanted} on {page}");
+            AppLog.Write($"The walkthrough couldn't find {wanted} on {page}");
             return;
         }
         found.BringIntoView();
@@ -319,7 +319,7 @@ public sealed partial class ShowcaseTour : ObservableObject
             }
             catch (Exception e)
             {
-                AppLog.Write("The showcase tour couldn't put a page back", e);
+                AppLog.Write("The walkthrough couldn't put a page back", e);
             }
             putBack.RemoveAt(i);
         }
@@ -333,7 +333,7 @@ public sealed partial class ShowcaseTour : ObservableObject
         IsCard = IsStep = IsCounting = false;
         IsRunning = false;
         if (Missed.Count > 0)
-            AppLog.Write("The showcase tour ran without an outline on: " + string.Join(", ", Missed));
+            AppLog.Write("The walkthrough ran without an outline on: " + string.Join(", ", Missed));
         main.GoTo(Page.Overview);
         Ended?.Invoke();
     }

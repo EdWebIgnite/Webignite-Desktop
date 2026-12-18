@@ -5,13 +5,13 @@ using Webignite.Core.Tasks;
 namespace Webignite.Core.Demo;
 
 // The Planner side: the PA's routines, each company's admin, Sam's client projects, Alex's book launch, the family
-// and the ClickUp tasks from Sam's voice notes, each with its board columns; to-dos, notes and client files.
+// and Sam's requests, each with its board columns; to-dos, notes and client files.
 public static partial class DemoData
 {
     private static List<Project> Projects(DateOnly today) =>
     [
         new() { Id = "demo-proj-pa", Name = "PA routines", Colour = "#2A9D8F",
-            Notes = "The daily, weekly and monthly routines: inbox, voice notes into ClickUp, reconcile, diaries two weeks ahead, the daily summary, Monday's Zoom and the month-end." },
+            Notes = "The daily, weekly and monthly routines: inbox, Sam's requests into tasks, reconcile, diaries two weeks ahead, the daily summary, Monday's Zoom and the month-end." },
         new() { Id = "demo-proj-sales", Name = "Mercer Sales Systems admin", For = "sam", Colour = "#324376", Notes = "Everything for Sam and the company that isn't a client project." },
         new() { Id = "demo-proj-books", Name = "Alex Mercer Books admin", For = "alex", Colour = "#F68E5F", Notes = "Everything for Alex and the company: festivals, schools, contracts, royalties." },
         new() { Id = "demo-proj-launch", Name = "The Salt Road: launch", For = "alex", Colour = "#F76C5E", Due = today.AddDays(12), Health = ProjectHealth.AtRisk,
@@ -21,7 +21,7 @@ public static partial class DemoData
         new() { Id = "demo-proj-greenway", Name = "Greenway: CRM and pipeline rebuild", For = "sam", ClientId = "demo-greenway", Colour = "#5E9E6E", Health = ProjectHealth.OnTrack,
             Notes = "Phase 1 (pipeline stages) done; phase 2 (reporting and forecasting) quoted." },
         new() { Id = "demo-proj-family", Name = "Family admin", For = "family", Colour = "#E07AA6", Notes = "School, nursery, clubs, birthdays, bookings and the house." },
-        new() { Id = "demo-proj-clickup", Name = ClickUp.ProjectName, Colour = "#8E6CC4", Notes = "Tasks in ClickUp, from Sam's voice notes, kept in step every 15 minutes (off in the demo)." },
+        new() { Id = "demo-proj-requests", Name = "Sam's requests", For = "sam", Colour = "#8E6CC4", Notes = "What Sam asked for, a task each." },
     ];
 
     // The board columns of each project.
@@ -79,7 +79,7 @@ public static partial class DemoData
 
         // The PA's routines.
         Add("demo-proj-pa", "Inbox sweep: Sam's inbox and the Books office", 0, "sam", heading: "demo-h-01", repeat: TaskRepeat.Daily, minutes: 30);
-        Add("demo-proj-pa", "Voice notes into ClickUp tasks", 0, "sam", heading: "demo-h-01", repeat: TaskRepeat.Daily, minutes: 15);
+        Add("demo-proj-pa", "Sam's requests into tasks", 0, "sam", heading: "demo-h-01", repeat: TaskRepeat.Daily, minutes: 15);
         Add("demo-proj-pa", "Review the three diaries, two weeks ahead", 0, "family", heading: "demo-h-01", repeat: TaskRepeat.Daily, minutes: 20);
         Add("demo-proj-pa", "Match receipts to card spends", 0, "sam", heading: "demo-h-01", repeat: TaskRepeat.Daily, minutes: 20);
         Add("demo-proj-pa", "Send the daily summary: done, coming up, needs a decision", 0, "sam", heading: "demo-h-01", repeat: TaskRepeat.Daily, minutes: 10);
@@ -149,14 +149,10 @@ public static partial class DemoData
         Add("demo-proj-family", "Grandma Jean's card in the post", 6, "family", heading: "demo-h-12");
         Add("demo-proj-family", "Tell Grandma Jean the Cornwall dates", null, "family", done: true, heading: "demo-h-13");
 
-        // ClickUp, from Sam's voice note.
-        ProjectTask Up(ProjectTask task, string id) => task with { ClickUpId = id, ClickUpUrl = "https://app.clickup.example/t/" + id };
-        Add("demo-proj-clickup", "Send Fraser the pre-workshop questionnaire", 2, "sam", notes: "From Sam's voice note.");
-        list[^1] = Up(list[^1], "86c1a7f2");
-        Add("demo-proj-clickup", "Two lunch quotes for the Brightwater workshop", 2, "sam", notes: "From Sam's voice note. Nothing with nuts.");
-        list[^1] = Up(list[^1], "86c1a7f3");
-        Add("demo-proj-clickup", "Chase Kestrel on MSS-0136 before the Manchester visit", 1, "sam", TaskPriority.High, notes: "From Sam's voice note.");
-        list[^1] = Up(list[^1], "86c1a7f4");
+        // What Sam asked for this morning.
+        Add("demo-proj-requests", "Send Fraser the pre-workshop questionnaire", 2, "sam");
+        Add("demo-proj-requests", "Two lunch quotes for the Brightwater workshop", 2, "sam", notes: "Nothing with nuts.");
+        Add("demo-proj-requests", "Chase Kestrel on MSS-0136 before the Manchester visit", 1, "sam", TaskPriority.High);
 
         // Labels, each in its own colour on the board, the list and My day (Settings, Colours).
         var labels = new Dictionary<string, string[]>(StringComparer.Ordinal)

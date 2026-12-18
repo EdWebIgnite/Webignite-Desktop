@@ -2,11 +2,11 @@ using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Tests;
 
-/// <summary>The personal assistant tools (Trips, Family, cards, ClickUp, voice notes, demo data): off unless switched on.</summary>
+/// <summary>The personal assistant tools (Lists, the Friday reconcile and month-end): off unless switched on.</summary>
 public sealed class PaToolsTests
 {
     [Fact]
-    public Task They_are_off_the_menus_and_settings_until_switched_on() => Ui.Run(() =>
+    public Task They_are_off_the_menus_until_switched_on() => Ui.Run(() =>
     {
         using var app = new TestApp();
         var main = new MainViewModel(app.Services);
@@ -14,15 +14,16 @@ public sealed class PaToolsTests
         bool Listed(Page page) => main.Sidebar.PlannerItems.OfType<Module>().Any(m => m.Key == page);
 
         Assert.False(app.Services.Settings.PaTools);
-        Assert.False(Listed(Page.Trips) || Listed(Page.Family));
-        Assert.DoesNotContain(settings.ShownSections, s => s.Key is "clickup" or "demo");
+        Assert.False(Listed(Page.Lists));
 
         settings.PaTools = true;
 
-        Assert.True(Listed(Page.Trips) && Listed(Page.Family));
-        Assert.Contains(settings.ShownSections, s => s.Key == "clickup");
-        Assert.Contains(settings.ShownSections, s => s.Key == "demo");
+        Assert.True(Listed(Page.Lists));
         // Still there to open by a link, whichever way it is switched.
-        Assert.Contains(main.Modules, m => m.Key == Page.Trips);
+        Assert.Contains(main.Modules, m => m.Key == Page.Lists);
     });
+
+    [Fact]
+    public void Trips_family_clickup_voice_notes_and_demo_data_are_gone_from_settings() =>
+        Assert.DoesNotContain(SettingsViewModel.Sections, s => s.Key is "clickup" or "demo");
 }

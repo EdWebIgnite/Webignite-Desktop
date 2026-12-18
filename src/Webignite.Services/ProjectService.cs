@@ -262,8 +262,6 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return [.. store.ListProjectTasks().Where(t => t.Deleted is null && live.Contains(t.ProjectId))];
     }
 
-    /// <summary>Every task linked to ClickUp, in any project and deleted ones too, for matching what ClickUp sends.</summary>
-    public IReadOnlyList<ProjectTask> LinkedToClickUp() => [.. store.ListProjectTasks().Where(t => t.ClickUpId is not null)];
 
     public ProjectTask? GetTask(string id) => store.GetProjectTask(id) is { Deleted: null } task ? task : null;
 

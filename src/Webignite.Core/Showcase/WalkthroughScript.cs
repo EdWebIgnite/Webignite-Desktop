@@ -2,7 +2,7 @@ namespace Webignite.Core.Showcase;
 
 /// <summary>
 /// The demo walkthrough: Ignis shown section by section on the made-up South African web studio
-/// (<see cref="Demo.StudioDemo"/>), for showing the app to someone. Unlike the showcase tour it waits on each step
+/// (<see cref="Demo.StudioDemo"/>), for showing the app to someone. It waits on each step
 /// until the presenter clicks Next, so they can talk over it. Started from Settings, Help and what's new; it opens
 /// in a copy of Ignis of its own, so the presenter's data is never shown or touched. Captions are short plain South
 /// African English. No web tools, and nothing reaches Xero: the demo is never connected to anything.
@@ -88,5 +88,6 @@ public static class WalkthroughScript
     ];
 
     /// <summary>"Projects · 22 of 38".</summary>
-    public static string Progress(IReadOnlyList<TourStep> steps, int index) => TourScript.Progress(steps, index);
+    public static string Progress(IReadOnlyList<TourStep> steps, int index) =>
+        $"{steps[index].Section} · {index + 1} of {steps.Count}";
 }

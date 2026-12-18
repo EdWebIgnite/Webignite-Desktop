@@ -339,7 +339,7 @@ public sealed record ProjectTask : ITracked
     /// <summary>Marked urgent in the priority matrix, whatever its date (<see cref="Matrix"/>).</summary>
     public bool Urgent { get; init; }
 
-    /// <summary>Its copy in ClickUp, once it was sent there or came from there (<see cref="ClickUp"/>): the task's id and web address.</summary>
+    /// <summary>Its copy in ClickUp, from when Ignis linked tasks to ClickUp (that went to Clerkwell): kept so older tasks still read and sync.</summary>
     public string? ClickUpId { get; init; }
     public string? ClickUpUrl { get; init; }
 

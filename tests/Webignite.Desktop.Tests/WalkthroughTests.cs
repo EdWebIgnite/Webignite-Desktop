@@ -41,7 +41,7 @@ public sealed class WalkthroughTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var tour = window.PlayTour(demo, main, TourClock.Fast, countdown: false, walkthrough: true)!;
+        var tour = window.PlayTour(demo, main, TourClock.Fast, countdown: false)!;
         Assert.True(tour.Waits);
         var ended = new TaskCompletionSource();
         tour.Ended += ended.SetResult;
@@ -82,7 +82,7 @@ public sealed class WalkthroughTests
         var main = new MainViewModel(demo);
         var window = new MainWindow { DataContext = main, Width = 1280, Height = 860 };
         window.Show();
-        var tour = window.PlayTour(demo, main, TourClock.Fast, countdown: false, walkthrough: true)!;
+        var tour = window.PlayTour(demo, main, TourClock.Fast, countdown: false)!;
         var ended = new TaskCompletionSource();
         tour.Ended += ended.SetResult;
 

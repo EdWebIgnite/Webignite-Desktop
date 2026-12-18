@@ -23,11 +23,11 @@ public sealed record TouchDue(Person Person, DateOnly? Last);
 /// The PA's little black book: what to remember about people (coffee, allergies, when to call), their assistant,
 /// birthdays, and keeping in touch. "Last in touch" is the latest mail from or to them, or diary meeting with them,
 /// up to today; someone set to "every 3 months" not in touch for that long is due, unless snoozed. Birthdays are
-/// shown two weeks ahead, as the family's are. Text is English with the invariant culture.
+/// shown two weeks ahead. Text is English with the invariant culture.
 /// </summary>
 public static class PeopleNotes
 {
-    /// <summary>How far ahead a birthday is shown: two weeks, like the family's (<see cref="Family.FamilyDates.GiftDaysBefore"/>).</summary>
+    /// <summary>How far ahead a birthday is shown: two weeks.</summary>
     public const int BirthdayDaysAhead = 14;
 
     /// <summary>How long "Snooze 2 weeks" keeps someone off Haven't been in touch.</summary>

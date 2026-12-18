@@ -6,8 +6,7 @@ namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
 /// Settings, Diaries and hours, with the personal assistant tools off: your name, a diary per name, one time zone
-/// and your working day, edited in place (<see cref="BusinessDiaries"/>). The assistant's welcome card, with "who you
-/// work for" and a family diary, is for the personal assistant tools only.
+/// and your working day, edited in place (<see cref="BusinessDiaries"/>).
 /// </summary>
 public sealed partial class SettingsDiariesViewModel : ObservableObject
 {
@@ -23,10 +22,10 @@ public sealed partial class SettingsDiariesViewModel : ObservableObject
         Diaries = saved.Diaries;
         Start = saved.Start;
         End = saved.End;
-        ZoneName = FirstRun.Zones.FirstOrDefault(z => z.Id == saved.Zone).Name ?? "";
+        ZoneName = ZoneChoices.Zones.FirstOrDefault(z => z.Id == saved.Zone).Name ?? "";
     }
 
-    public IReadOnlyList<string> ZoneNames => [.. FirstRun.Zones.Select(z => z.Name)];
+    public IReadOnlyList<string> ZoneNames => [.. ZoneChoices.Zones.Select(z => z.Name)];
 
     [ObservableProperty] public partial string MyName { get; set; }
     [ObservableProperty] public partial string Diaries { get; set; }
@@ -39,7 +38,7 @@ public sealed partial class SettingsDiariesViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
-        var zone = FirstRun.Zones.FirstOrDefault(z => z.Name == ZoneName).Id ?? "";
+        var zone = ZoneChoices.Zones.FirstOrDefault(z => z.Name == ZoneName).Id ?? "";
         var (name, diaries, problem) = BusinessDiaries.Read(new DiaryAnswers { MyName = MyName, Diaries = Diaries, Start = Start, End = End, Zone = zone }, services.Settings.Diaries);
         Problem = problem is not null;
         if (problem is not null)

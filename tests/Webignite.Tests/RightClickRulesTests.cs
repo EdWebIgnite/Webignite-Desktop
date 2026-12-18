@@ -1,13 +1,11 @@
 using System.Globalization;
 using Webignite.Core.Calendar;
-using Webignite.Core.Family;
 using Webignite.Core.Finance;
 using Webignite.Core.People;
-using Webignite.Core.Travel;
 
 namespace Webignite.Tests;
 
-/// <summary>The rules behind the right-click menus: receipts near a date, trip legs, diary entries, gift to-dos, moving companies.</summary>
+/// <summary>The rules behind the right-click menus: receipts near a date, diary entries, moving companies.</summary>
 public sealed class RightClickRulesTests
 {
     private static readonly DateOnly Today = new(2026, 11, 30);
@@ -64,58 +62,6 @@ public sealed class RightClickRulesTests
         Assert.Equal(2, WhoFor.MoveTargets(two, null).Count);
     }
 
-    private static Leg Leg(string title, DateOnly date, int? start = null, int? end = null, DateOnly? until = null) => new()
-    {
-        Id = title, Kind = LegKind.Train, Title = title, Date = date, EndDate = until, From = "King's Cross", To = "York", Provider = "LNER", Reference = "ABC123",
-        Starts = start is { } s ? new TimeOnly(s / 100, s % 100) : null, Ends = end is { } e ? new TimeOnly(e / 100, e % 100) : null,
-    };
-
-    [Fact]
-    public void Upcoming_trips_are_the_ones_not_over_soonest_first()
-    {
-        Trip T(string name, int from, int to) => new() { Id = name, Name = name, Starts = Today.AddDays(from), Ends = Today.AddDays(to) };
-        Assert.Equal(["now", "later"], Trips.Upcoming([T("later", 10, 12), T("past", -5, -2), T("now", -1, 1)], Today).Select(t => t.Id));
-    }
-
-    [Fact]
-    public void A_leg_added_outside_a_trip_stretches_its_days()
-    {
-        var trip = new Trip { Id = "t", Name = "York", Starts = Today.AddDays(5), Ends = Today.AddDays(6) };
-        var longer = Trips.WithLeg(trip, Leg("Back", Today.AddDays(8)));
-        Assert.Equal((Today.AddDays(5), Today.AddDays(8)), (longer.Starts, longer.Ends));
-        Assert.Single(longer.Legs);
-        Assert.Single(Trips.WithLeg(longer, Leg("Back", Today.AddDays(8))).Legs);
-    }
-
-    [Fact]
-    public void A_new_trip_from_a_leg_is_named_after_it_and_spans_its_days()
-    {
-        var trip = Trips.FromLeg(Leg("York visit", Today, until: Today.AddDays(2)));
-        Assert.Equal("York visit", trip.Name);
-        Assert.Equal((Today, Today.AddDays(2)), (trip.Starts, trip.Ends));
-    }
-
-    [Fact]
-    public void A_file_is_kept_with_a_leg_once()
-    {
-        var trip = new Trip { Id = "t", Name = "York", Starts = Today, Ends = Today, Legs = [Leg("Out", Today)] };
-        var kept = Trips.WithFile(Trips.WithFile(trip, "Out", @"C:\Tickets\out.pdf"), "Out", @"C:\Tickets\out.pdf");
-        Assert.Equal([@"C:\Tickets\out.pdf"], kept.Legs[0].Files);
-    }
-
-    [Fact]
-    public void A_leg_in_the_diary_runs_from_its_start_to_its_end_with_where_and_the_reference()
-    {
-        var entry = Trips.ToEvent(Leg("LNER 09:00", Today, 900, 1112), "sam");
-        Assert.Equal("Train: LNER 09:00", entry.Title);
-        Assert.Equal((new TimeOnly(9, 0), new TimeOnly(11, 12)), (entry.Start!.Value, entry.End!.Value));
-        Assert.Equal("King's Cross to York", entry.Location);
-        Assert.Equal("LNER, ref ABC123", entry.Notes);
-        Assert.Equal("sam", entry.Calendar);
-        Assert.Equal(new TimeOnly(10, 0), Trips.ToEvent(Leg("No end", Today, 900), null).End);
-        Assert.Null(Trips.ToEvent(Leg("All day", Today), null).Start);
-    }
-
     [Fact]
     public void A_task_in_the_diary_goes_on_its_due_day_or_today()
     {
@@ -141,20 +87,5 @@ public sealed class RightClickRulesTests
         Assert.Equal("mercerstudio.example", Webignite.Core.Mail.ClientMail.SearchFor(new Webignite.Core.Clients.Client { Id = "a", Name = "Mercer Studio", Email = "sam@mercerstudio.example" }));
         Assert.Equal("alex@gmail.com", Webignite.Core.Mail.ClientMail.SearchFor(new Webignite.Core.Clients.Client { Id = "b", Name = "Alex", Email = "alex@gmail.com" }));
         Assert.Equal("Northfield Homes", Webignite.Core.Mail.ClientMail.SearchFor(new Webignite.Core.Clients.Client { Id = "c", Name = "Northfield Homes" }));
-    }
-
-    [Fact]
-    public void The_gift_to_do_is_due_two_weeks_before_the_birthday_and_for_the_family()
-    {
-        var birthday = new FamilyDate { Id = "b", Kind = FamilyKind.Birthday, Title = "Ella's birthday", Date = new DateOnly(2018, 12, 20), Gift = "Lego" };
-        var occasion = new FamilyOccasion(birthday, new DateOnly(2026, 12, 20), null);
-
-        var task = FamilyDates.GiftTask(occasion, Today, "family", DateTimeOffset.UtcNow);
-
-        Assert.Equal("Get a gift for Ella's birthday", task.Title);
-        Assert.Equal(new DateOnly(2026, 12, 6), task.Due);
-        Assert.Equal("family", task.For);
-        Assert.StartsWith("Gift: Lego.", task.Notes, StringComparison.Ordinal);
-        Assert.Equal(Today, FamilyDates.GiftTask(occasion with { On = Today.AddDays(5) }, Today, null, DateTimeOffset.UtcNow).Due);
     }
 }

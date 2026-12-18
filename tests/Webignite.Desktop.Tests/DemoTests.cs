@@ -77,22 +77,6 @@ public sealed class DemoTests
     });
 
     [Fact]
-    public Task Settings_switches_between_the_demo_and_the_real_data() => Ui.Run(() =>
-    {
-        using var app = new TestApp();
-        var demo = AppServices.ForDemo(app.Store); // shares the test's store, which the test app closes
-        bool? asked = null;
-        var real = new SettingsViewModel(app.Services);
-        real.Demo.Switched = on => asked = on;
-
-        Assert.Equal("Show demo data", real.Demo.SwitchText);
-        real.Demo.SwitchCommand.Execute(null);
-        Assert.True(asked);
-        Assert.Equal("Back to my own data", new SettingsViewModel(demo).Demo.SwitchText);
-        real.Dispose();
-    });
-
-    [Fact]
     public void A_folder_set_for_tests_never_opens_on_the_demo()
     {
         using var app = new TestApp();

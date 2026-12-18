@@ -70,41 +70,6 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("google", value);
     }
 
-    /// <summary>Where ClickUp tasks go both ways (<see cref="Webignite.Core.Projects.ClickUpSettings"/>). The token is in Credential Manager.</summary>
-    public Webignite.Core.Projects.ClickUpSettings ClickUp
-    {
-        get => store.GetSetting<Webignite.Core.Projects.ClickUpSettings>("clickup") ?? new Webignite.Core.Projects.ClickUpSettings();
-        set => store.SetSetting("clickup", value);
-    }
-
-    /// <summary>The family's dates: terms, clubs, appointments, birthdays (<see cref="Webignite.Core.Family.FamilyDate"/>). Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Family.FamilyDate> Family
-    {
-        get => store.GetSetting<List<Webignite.Core.Family.FamilyDate>>("family") ?? [];
-        set => store.SetSetting("family", value.ToList());
-    }
-
-    /// <summary>The trips planned (<see cref="Webignite.Core.Travel.Trip"/>). Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Travel.Trip> Trips
-    {
-        get => store.GetSetting<List<Webignite.Core.Travel.Trip>>("trips") ?? [];
-        set => store.SetSetting("trips", value.ToList());
-    }
-
-    /// <summary>How each person travels (<see cref="Webignite.Core.Travel.TravelProfile"/>); their passport and card numbers are in the password store, not here. Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Travel.TravelProfile> TravelProfiles
-    {
-        get => store.GetSetting<List<Webignite.Core.Travel.TravelProfile>>("travel-profiles") ?? [];
-        set => store.SetSetting("travel-profiles", value.ToList());
-    }
-
-    /// <summary>Kit and packing lists for clubs, weekdays and trips (<see cref="Webignite.Core.Family.KitList"/>). Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Family.KitList> KitLists
-    {
-        get => store.GetSetting<List<Webignite.Core.Family.KitList>>("kit-lists") ?? [];
-        set => store.SetSetting("kit-lists", value.ToList());
-    }
-
     /// <summary>The cards and their budgets (<see cref="Webignite.Core.Finance.CardSettings"/>). Shared with the other PC.</summary>
     public Webignite.Core.Finance.CardSettings Cards
     {
@@ -373,13 +338,6 @@ public sealed class AppSettings(LocalStore store)
     {
         get => store.GetSetting<string>("whats-new-seen");
         set => store.SetSetting("whats-new-seen", value);
-    }
-
-    /// <summary>The first-run card was answered or skipped, so it doesn't come back.</summary>
-    public bool FirstRunDone
-    {
-        get => store.GetSetting<bool?>("first-run-done") ?? false;
-        set => store.SetSetting("first-run-done", value);
     }
 
     public DocumentSettings Documents
@@ -768,7 +726,7 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting(Webignite.Core.Layout.WindowFit.SettingName, value);
     }
 
-    /// <summary>The showcase tour shows its keys (Space, the arrows, Esc) faintly in a corner; off for a clean recording.</summary>
+    /// <summary>The demo walkthrough shows its keys (Space, the arrows, Esc) faintly in a corner; off for a clean recording.</summary>
     public bool TourShowsKeys
     {
         get => store.GetSetting<bool?>("tour-shows-keys") ?? true;

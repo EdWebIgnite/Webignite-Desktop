@@ -11,7 +11,7 @@ namespace Webignite.Core.Search;
 public enum HitKind { Client, Person, Quote, Invoice, Mail, Todo, Note, Login, File, Page, Setting }
 
 /// <summary>
-/// A page, a tool or a Settings section, so typing its name ("trips", "backups") goes there. The key is the app's own
+/// A page, a tool or a Settings section, so typing its name ("renewals", "backups") goes there. The key is the app's own
 /// way of opening it; the words are more it can be found by, such as what it does.
 /// </summary>
 public sealed record SearchPlace(string Key, string Title, string Detail, bool IsSetting = false);

@@ -89,8 +89,6 @@ public partial class MailViewModel
                 AddToProject(mail, p);
                 return Task.CompletedTask;
             }))] };
-        if (services.Settings.PaTools)
-            yield return new("Make a trip leg from this mail") { Icon = "Plane", Items = TripMenu(mail) };
         if (OpenReader(mail) is { CanOfferMeeting: true } reader)
             yield return new("Add to the diary…", () =>
             {
@@ -105,33 +103,6 @@ public partial class MailViewModel
     /// <summary>The reader, when it has this mail open.</summary>
     private MailReaderViewModel? OpenReader(MailSummary mail) =>
         Reader is { } reader && reader.Summary.AccountId == mail.AccountId && reader.Summary.Folder == mail.Folder && reader.Summary.Uid == mail.Uid ? reader : null;
-
-    // The trips coming up, then a new trip, each making a leg read from the mail (Trips.FromBooking) to check on Trips.
-    private List<MailMenuItem> TripMenu(MailSummary mail)
-    {
-        var items = Webignite.Core.Travel.Trips.Upcoming(services.Settings.Trips, DateOnly.FromDateTime(DateTime.Today))
-            .Select(trip => new MailMenuItem(trip.Name, () =>
-            {
-                MakeLeg(mail, trip.Id);
-                return Task.CompletedTask;
-            }))
-            .ToList();
-        if (items.Count > 0)
-            items.Add(MailMenuItem.Separator);
-        items.Add(new("A new trip", () =>
-        {
-            MakeLeg(mail, null);
-            return Task.CompletedTask;
-        }));
-        return items;
-    }
-
-    private void MakeLeg(MailSummary mail, string? tripId)
-    {
-        var leg = Webignite.Core.Travel.Trips.FromBooking(string.IsNullOrWhiteSpace(mail.Subject) ? "Booking" : mail.Subject, OpenReader(mail)?.BodyText ?? "",
-            mail.From is { } from ? (string.IsNullOrWhiteSpace(from.Name) ? from.Address : from.Name) : null, DateOnly.FromDateTime(mail.Date.LocalDateTime));
-        TripLegs.AddLeg(services, tripId, leg with { MailId = mail.MessageId });
-    }
 
     // The sender as a new person, with their client when their address or website is a client's, opened to check.
     private void AddPersonFrom(MailPerson from, Client? client)

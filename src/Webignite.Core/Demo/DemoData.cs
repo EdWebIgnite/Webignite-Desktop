@@ -48,8 +48,6 @@ public sealed record DemoSet
 
     /// <summary>Supplier's bills: one per company in the month-end's month, and an older one paid.</summary>
     public IReadOnlyList<SupplierBill> Bills { get; init; } = [];
-    public IReadOnlyList<Webignite.Core.Travel.Trip> Trips { get; init; } = [];
-    public IReadOnlyList<Webignite.Core.Family.FamilyDate> Family { get; init; } = [];
     public IReadOnlyList<CalendarEvent> Events { get; init; } = [];
     public IReadOnlyList<DemoMail> Mail { get; init; } = [];
     public IReadOnlyList<DemoSentMail> Sent { get; init; } = [];
@@ -58,8 +56,6 @@ public sealed record DemoSet
     public IReadOnlyList<ProjectTask> Tasks { get; init; } = [];
     public IReadOnlyList<TaskItem> Todos { get; init; } = [];
     public IReadOnlyList<Renewal> Renewals { get; init; } = [];
-    public IReadOnlyList<Webignite.Core.Travel.TravelProfile> Profiles { get; init; } = [];
-    public IReadOnlyList<Webignite.Core.Family.KitList> KitLists { get; init; } = [];
     public IReadOnlyList<Retainer> Retainers { get; init; } = [];
     public IReadOnlyList<RecurringExpense> Recurring { get; init; } = [];
     public IReadOnlyList<Notebook> Notebooks { get; init; } = [];
@@ -241,8 +237,6 @@ public static partial class DemoData
             Received = Received(today),
             Spends = Spends(today),
             Bills = Bills(today),
-            Trips = TripsFor(today),
-            Family = FamilyFor(today),
             Events = Events(today),
             Mail = Mail(now),
             Sent = SentMail(now),
@@ -251,8 +245,6 @@ public static partial class DemoData
             Tasks = Tasks(today),
             Todos = Todos(today, now),
             Renewals = RenewalsFor(today),
-            Profiles = ProfilesFor(today),
-            KitLists = KitListsFor(today),
             Retainers = RetainersFor(today, now),
             Recurring = RecurringFor(today, now),
             Notebooks = NotebooksFor(now),

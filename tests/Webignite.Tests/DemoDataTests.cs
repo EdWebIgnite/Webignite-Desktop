@@ -100,13 +100,9 @@ public sealed class DemoDataTests
     }
 
     [Fact]
-    public void The_story_has_four_children_four_trips_and_board_columns()
+    public void The_story_has_board_columns()
     {
-        Assert.Equal(["Ella's birthday", "Isla's birthday", "Noah's birthday", "Theo's birthday"],
-            Demo.Family.Where(f => f.Kind == Webignite.Core.Family.FamilyKind.Birthday).Select(f => f.Title).Order(StringComparer.Ordinal));
-        Assert.Equal(4, Demo.Trips.Count);
         Assert.All(Demo.Tasks.Where(t => t.HeadingId is not null), t => Assert.Contains(Demo.Headings, h => h.Id == t.HeadingId && h.ProjectId == t.ProjectId));
-        Assert.Contains(Demo.Tasks, t => t.ClickUpId is not null);
         Assert.All(Demo.Files, f => Assert.Contains(Demo.Clients, c => c.Name == f.Folder));
     }
 

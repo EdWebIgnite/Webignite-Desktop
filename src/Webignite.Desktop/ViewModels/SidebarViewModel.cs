@@ -199,7 +199,7 @@ public sealed partial class SidebarViewModel : ObservableObject
 
     /// <summary>
     /// Planner's own list: My day and Inbox, Projects with each running project under Work, and the planning pages
-    /// (Calendar, Time, Trips, Family) under Plan. The menu's Planner column and the dock's Planner list show it.
+    /// (Calendar, Time, Renewals) under Plan. The menu's Planner column and the dock's Planner list show it.
     /// </summary>
     public ObservableCollection<object> PlannerItems { get; }
 

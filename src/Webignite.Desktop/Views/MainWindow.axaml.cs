@@ -48,15 +48,7 @@ public partial class MainWindow : Window
         WirePopOuts(main);
         WireSplit(main);
         WireTasksButton(main);
-        // The first-run card is made when it shows and let go when it closes.
-        void FirstRun() => FirstRunHost.Content = main.FirstRunPart.Showing ? new FirstRunView { DataContext = main.FirstRunPart } : null;
-        main.FirstRunPart.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(MainFirstRunPart.Showing))
-                FirstRun();
-        };
-        FirstRun();
-        // What's new after an update, the same way.
+        // What's new after an update: made when it shows and let go when it closes.
         void WhatsNew() => WhatsNewHost.Content = main.WhatsNewPart.Showing ? new WhatsNewView { DataContext = main.WhatsNewPart } : null;
         main.WhatsNewPart.PropertyChanged += (_, e) =>
         {
@@ -109,7 +101,6 @@ public partial class MainWindow : Window
             WireShortcuts(services);
             WirePictures(services);
             WireChat(services, main);
-            WireTour(services, main);
         }
     }
 

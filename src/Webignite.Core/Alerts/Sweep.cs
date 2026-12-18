@@ -19,6 +19,7 @@ public sealed record SweepSettings
     public bool QuietOutsideHours { get; init; } = true;
 }
 
+/// <summary>What an alert is about. Trip, Family and Passport are no longer found (the personal assistant tools went to Clerkwell) but stay so older saved sweeps still read.</summary>
 public enum AlertKind { Diary, Receipt, Invoice, Task, Waiting, Budget, WrongCompany, Trip, Family, Birthday, Renewal, Passport }
 
 /// <summary>
@@ -27,7 +28,7 @@ public enum AlertKind { Diary, Receipt, Invoice, Task, Waiting, Budget, WrongCom
 /// </summary>
 public sealed record SweepAlert(string Key, AlertKind Kind, string Title, string Text, bool Urgent);
 
-/// <summary>Where an alert's row opens: the thing it is about (a trip, a task, a card) by id, or the day in the diary.</summary>
+/// <summary>Where an alert's row opens: the thing it is about (a task, a card) by id, or the day in the diary.</summary>
 public sealed record AlertLink(AlertKind Kind, string? Id, DateOnly? Day);
 
 /// <summary>What a sweep found, and when.</summary>
@@ -40,7 +41,7 @@ public sealed record SweepResult
     public IReadOnlyList<string> Told { get; init; } = [];
 }
 
-/// <summary>What the sweep looks at. Later steps add to it: triage groups, budgets, trip gaps and family dates.</summary>
+/// <summary>What the sweep looks at.</summary>
 public sealed record SweepFacts
 {
     public IReadOnlyList<CalendarEvent> Events { get; init; } = [];
@@ -53,17 +54,12 @@ public sealed record SweepFacts
 
     /// <summary>The shops named with their spellings, so a spend counts as its shop however the bank wrote it.</summary>
     public ShopSettings Shops { get; init; } = new();
-    public IReadOnlyList<Travel.Trip> Trips { get; init; } = [];
-    public IReadOnlyList<Family.FamilyDate> Family { get; init; } = [];
 
     /// <summary>People in Contacts, for their birthdays two weeks ahead.</summary>
     public IReadOnlyList<Clients.Person> Contacts { get; init; } = [];
 
     /// <summary>Things that expire or renew (car insurance, passports, the TV licence), each reminded at its days before.</summary>
     public IReadOnlyList<Renewals.Renewal> Renewals { get; init; } = [];
-
-    /// <summary>Travel profiles, so a passport running out near a trip is told.</summary>
-    public IReadOnlyList<Travel.TravelProfile> Profiles { get; init; } = [];
 
     /// <summary>The people worked for, to name whose a renewal is.</summary>
     public IReadOnlyList<Projects.Principal> People { get; init; } = [];
@@ -195,17 +191,7 @@ public static class Sweeps
                 Wording.Count(wrong.Count, "spend on the wrong company?", "spends on the wrong company?"),
                 string.Join(" ", wrong.Take(2).Select(w => w.Why + ".")), false));
 
-        // A trip in the next two weeks with something missing: somewhere to stay, a way between, a charge.
-        foreach (var trip in facts.Trips.Where(t => t.Ends >= today && t.Starts <= today.AddDays(14)))
-            if (Travel.Trips.Gaps(trip) is { Count: > 0 } gaps)
-                alerts.Add(new($"trip:{trip.Id}:{string.Join("|", gaps.Select(g => g.Text))}", AlertKind.Trip,
-                    $"{trip.Name}: {Wording.Count(gaps.Count, "gap")}", string.Join(" ", gaps.Take(2).Select(g => g.Text + ".")), trip.Starts <= today.AddDays(1)));
-
-        // Family dates coming up: a birthday until its gift is bought, a holiday, an appointment tomorrow.
-        foreach (var reminder in Family.FamilyDates.Due(facts.Family, today))
-            alerts.Add(new($"family:{reminder.Occasion.Key}", AlertKind.Family, reminder.Title, reminder.Text, false));
-
-        // Birthdays of people in Contacts, two weeks ahead like the family's.
+        // Birthdays of people in Contacts, two weeks ahead.
         foreach (var ahead in Clients.PeopleNotes.BirthdaysAhead(facts.Contacts, today))
             alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"birthday:{ahead.Person.Id}:{ahead.On:yyyy-MM-dd}"), AlertKind.Birthday, Clients.PeopleNotes.BirthdayTitle(ahead, today),
                 ahead.Person.Preferences.Count > 0 ? string.Join(" · ", ahead.Person.Preferences) : "A card or a message?", false));
@@ -223,16 +209,11 @@ public static class Sweeps
                 }.OfType<string>()), due.Late || due.DaysLeft <= 1));
         }
 
-        // A passport that runs out before a trip ends, or within six months of coming home.
-        foreach (var warning in Travel.TravelProfiles.Warnings(facts.Trips, facts.Profiles, today))
-            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"passport:{warning.Trip.Id}:{warning.Profile.Id}:{warning.Profile.PassportExpires:yyyy-MM-dd}"),
-                AlertKind.Passport, $"{warning.Profile.Name}'s passport and {warning.Trip.Name}", warning.Text + ".", warning.BeforeReturn && warning.Trip.Starts <= today.AddDays(30)));
-
         return [.. alerts.OrderByDescending(a => a.Urgent)];
     }
 
     /// <summary>
-    /// Where an alert opens, read back from its key: the trip, the first task (or the one waited on), the card of a
+    /// Where an alert opens, read back from its key: the first task (or the one waited on), the card of a
     /// budget, or the day of a diary problem. Nothing for the rest, which open their page.
     /// </summary>
     public static AlertLink Link(SweepAlert alert)
@@ -244,7 +225,7 @@ public static class Sweeps
             AlertKind.Diary => new(alert.Kind, null,
                 DateOnly.TryParseExact(Part(2), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null),
             AlertKind.Task => new(alert.Kind, Part(1)?.Split(',')[0], null),
-            AlertKind.Waiting or AlertKind.Trip or AlertKind.Budget or AlertKind.Birthday or AlertKind.Renewal or AlertKind.Passport => new(alert.Kind, Part(1), null),
+            AlertKind.Waiting or AlertKind.Budget or AlertKind.Birthday or AlertKind.Renewal => new(alert.Kind, Part(1), null),
             _ => new(alert.Kind, null, null),
         };
     }

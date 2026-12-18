@@ -8,7 +8,7 @@ namespace Webignite.Desktop;
 
 /// <summary>
 /// What the right-click menu on a project task offers, wherever the task shows (a project's list and board, My day,
-/// the matrix, the calendar): when it is due, a diary entry for it, ClickUp, its client and the person it waits on,
+/// the matrix, the calendar): when it is due, a diary entry for it, its client and the person it waits on,
 /// a chase while it waits, and moving it to another project or to My tasks (<see cref="TaskMoving"/>). A change goes through <c>services.Projects</c>, which offers Undo and tells the pages.
 /// </summary>
 public static class TaskMenus
@@ -30,8 +30,6 @@ public static class TaskMenus
             },
             new("Put in the diary", () => PutInDiary(services, task)) { Tip = "An entry on the day it's due, or today. A note lets you take it out again." },
         };
-        if (CanSendToClickUp(services, task))
-            lines.Add(new("Send to ClickUp", () => SendToClickUp(services, task).Forget("Sending a task to ClickUp", tell: true)));
         if (ClientOf(services, task) is { } client)
             lines.Add(new($"Open {client.Name}", () => services.Go.Client(client)));
         if (ContactRules.Named(services.Contacts.List(), task.WaitingFor) is { } person)
@@ -65,17 +63,6 @@ public static class TaskMenus
             services.Store.DeleteEvent(made.Id);
             services.AreasChanged?.Invoke(["calendar"]);
         });
-    }
-
-    /// <summary>Send to ClickUp, as on the task panel: once ClickUp is set up and the task isn't there yet.</summary>
-    public static bool CanSendToClickUp(AppServices services, ProjectTask task) =>
-        services.Settings.PaTools && task.ClickUpId is null && task.ClickUpUrl is not { Length: > 0 } && services.Settings.ClickUp.ListId is not null && services.ClickUp.Client is not null;
-
-    private static async Task SendToClickUp(AppServices services, ProjectTask task)
-    {
-        var problem = await services.ClickUp.SendAsync(task);
-        services.ShowNote?.Invoke(problem is null ? "In ClickUp" : "Couldn't send it to ClickUp",
-            problem ?? $"{task.Title} is in {services.Settings.ClickUp.ListName}.", null);
     }
 
     /// <summary>Opens a short chase to the person waited on, by name from Contacts when there; nothing is sent until Send.</summary>

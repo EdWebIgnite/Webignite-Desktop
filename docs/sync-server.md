@@ -92,8 +92,8 @@ Docker on the office Synology NAS at `https://sync.greatgraphicgroup.synology.me
 - **Which.** The business's own setup (`SharedSettings.Names` in Core): how long quotes and invoices run, the email
   wording, the look of quote and invoice mails (logo, details, banking details), the price list, project templates, the income plan, the Xero app with its sales account and branding
   theme, the companies and their brands, how mail is sorted into groups and what it has learned, money mail sorting,
-  cards, shops, the colours offered and what is colour-coded, and when old files are cleared from the server; with
-  the PA tools, trips, travel profiles, family dates and kit lists too. So a partner joining finds them filled in, and only signs in to Xero. Looks, layout, mail, the ChatGPT tunnel
+  cards, shops, the colours offered and what is colour-coded, and when old files are cleared from the server.
+  So a partner joining finds them filled in, and only signs in to Xero. Looks, layout, mail, the ChatGPT tunnel
   and each Xero sign-in stay on each PC.
 - **Merging.** Each travels whole (kind `setting`, id its name) with when it was last changed on a PC (setting
   `shared-settings-changed`); the later change wins. Settings set before they ever synced carry no time: then the

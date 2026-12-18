@@ -65,7 +65,7 @@ public sealed class FeaturesTests
     [Fact]
     public void The_personal_assistant_tools_are_offered_to_assistants_only_while_switched_on()
     {
-        foreach (var tool in new[] { "card_spends", "friday_reconcile", "month_end", "trips", "family" })
+        foreach (var tool in new[] { "card_spends", "friday_reconcile", "month_end" })
         {
             Assert.False(PaSwitch.OffersTool(false, tool));
             Assert.True(PaSwitch.OffersTool(true, tool));
@@ -73,6 +73,8 @@ public sealed class FeaturesTests
         // The rest of the day-to-day tools stay, switch or not.
         Assert.True(PaSwitch.OffersTool(false, "my_day"));
         Assert.True(PaSwitch.OffersTool(false, "waiting_to_confirm"));
+        // Trips and family went to Clerkwell: no longer among them.
+        Assert.DoesNotContain("trips", PaSwitch.AssistantTools);
         Assert.True(PaSwitch.OffersTool(false, "draft_reply"));
     }
 }

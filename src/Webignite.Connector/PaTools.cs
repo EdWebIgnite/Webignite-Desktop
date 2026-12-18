@@ -11,7 +11,7 @@ namespace Webignite.Connector;
 /// <summary>
 /// The day-to-day work for Claude and ChatGPT: read the day, the matrix, waiting on, the two weeks ahead, diary problems
 /// and the inbox by group; and prepare a task, a meeting move, a reply, a summary or a chase, each of which waits in
-/// Ignis for Eddie to Confirm or Decline. Card spends, the Friday reconcile, the month-end, trips and family are offered
+/// Ignis for Eddie to Confirm or Decline. Card spends, the Friday reconcile and the month-end are offered
 /// only while the personal assistant tools are on (<see cref="Webignite.Core.Layout.PaSwitch"/>, filtered in Program).
 /// Nothing here sends, books, pays, approves or deletes.
 /// </summary>
@@ -48,14 +48,6 @@ public sealed class PaTools(AssistantPa pa, LocalStore store)
     [McpServerTool(Name = "card_spends", Title = "Card spends and receipts", ReadOnly = true, OpenWorld = false)]
     [Description("Card spends still without a receipt (on the 24 hour clock), spends that look like the other company's, and budgets this month.")]
     public string CardSpends() => Run(pa.Spends);
-
-    [McpServerTool(Name = "trips", Title = "Trips", ReadOnly = true, OpenWorld = false)]
-    [Description("Trips from today on, each leg in order, with what is still missing (somewhere to stay, a way between, a charge).")]
-    public string Trips() => Run(pa.Trips);
-
-    [McpServerTool(Name = "family", Title = "Family", ReadOnly = true, OpenWorld = false)]
-    [Description("The family's reminders due and their next eight weeks: terms, holidays, clubs, appointments and birthdays.")]
-    public string Family() => Run(pa.Family);
 
     [McpServerTool(Name = "morning_sweep", Title = "Today's morning sweep", ReadOnly = true, OpenWorld = false)]
     [Description("What today's morning sweep did in Ignis: the inbox sorted into groups, sent mail gone quiet (no answer after a few days), diary "

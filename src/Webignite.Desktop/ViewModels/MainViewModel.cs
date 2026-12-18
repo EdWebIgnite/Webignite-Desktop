@@ -16,8 +16,6 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>The ribbon under the tabs across the top, as Word has one.</summary>
     public MainDrawerPart DrawerPart { get; }
 
-    /// <summary>The first-run card: who you are and who you work for.</summary>
-    public MainFirstRunPart FirstRunPart { get; }
     public MainWhatsNewPart WhatsNewPart { get; }
 
     /// <summary>A page nobody has looked at for this long is let go, and built again when next opened.</summary>
@@ -276,9 +274,7 @@ public partial class MainViewModel : ViewModelBase
     {
         this.services = services;
         WelcomePart = new(services, this);
-        FirstRunPart = new(services);
         WhatsNewPart = new(services);
-        services.ChangeDiarySetup = FirstRunPart.Show;
         // Meetings read from Google, or a change made there, show on the Calendar and Overview at once.
         services.GoogleDiaries.Changed += () => ShowAssistantChanges(["calendar"]);
         DockBarPart = new(services, this);
@@ -322,8 +318,6 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Calendar, "Calendar", () => new CalendarViewModel(services), "Calendar", fullBleed: true) { InPlanner = true },
             new Module(Page.Briefs, "Briefs", () => new MeetingBriefsViewModel(services), "Briefs") { InPlanner = true },
             new Module(Page.FindTime, "Find a time", () => new FindTimeViewModel(services), "FindTime") { InPlanner = true },
-            new Module(Page.Trips, "Trips", () => new TripsViewModel(services), "Trips") { InPlanner = true, ForPa = true },
-            new Module(Page.Family, "Family", () => new FamilyViewModel(services), "Family") { InPlanner = true, ForPa = true },
             new Module(Page.Renewals, "Renewals", () => new RenewalsViewModel(services), "Renewals") { InPlanner = true },
             // Tucked away: the work isn't billed by the hour, so Time is off the ribbon, last under More and in search.
             new Module(Page.Time, "Time", () => new TimeViewModel(services), "Time") { InPlanner = true, OffRibbon = true, Feature = Webignite.Core.Layout.Feature.Time },
@@ -471,7 +465,6 @@ public partial class MainViewModel : ViewModelBase
         if (OperatingSystem.IsWindows() && services.Settings.ChatGptTunnel.On)
             services.ChatGpt.KeepRunning();
         WelcomePart.Welcome();
-        FirstRunPart.OfferIfNew();
         WhatsNewPart.OfferIfNew();
         UpdateInboxBadgeAsync().Forget("Counting what's new in Inbox");
 
@@ -587,11 +580,6 @@ public partial class MainViewModel : ViewModelBase
         {
             Selected = this[Page.Lists];
             PageOf<PersonListsViewModel>(Page.Lists).Show(id);
-        };
-        go.OpenTripAction = id =>
-        {
-            Selected = this[Page.Trips];
-            PageOf<TripsViewModel>(Page.Trips).OpenTrip(id);
         };
         go.OpenCardsAction = () =>
         {
