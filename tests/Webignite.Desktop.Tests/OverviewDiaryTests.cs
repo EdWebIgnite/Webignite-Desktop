@@ -32,6 +32,31 @@ public sealed class OverviewDiaryTests
     });
 
     [Fact]
+    public Task No_reply_needed_takes_a_mail_out_of_Needs_a_decision_and_Undo_puts_it_back() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        var demo = AppServices.ForDemo(app.Store);
+        DemoLoader.LoadIfEmpty(demo, Today);
+        Action? undo = null;
+        demo.ShowNote = (_, _, action) => undo = action;
+        var overview = new OverviewViewModel(demo);
+        overview.ToggleFigureCommand.Execute("Decisions");
+        var title = overview.FigureRows[0].Title;
+
+        await overview.FigureRows[0].Actions.Single(a => a.Label == "No reply needed").RunCommand.ExecuteAsync(null);
+
+        Assert.Equal("4", overview.DecisionsCard.Figure);
+        Assert.DoesNotContain(overview.FigureRows, r => r.Title == title);
+        Assert.NotNull(undo);
+        undo!();
+        for (var i = 0; i < 20 && overview.FigureRows.All(r => r.Title != title); i++)
+            await Task.Delay(25);
+        Assert.Equal("5", overview.DecisionsCard.Figure);
+        Assert.Contains(overview.FigureRows, r => r.Title == title);
+        overview.Dispose();
+    });
+
+    [Fact]
     public Task An_appointment_is_added_changed_and_taken_out_from_Overview_with_undo() => Ui.Run(() =>
     {
         using var app = new TestApp();
