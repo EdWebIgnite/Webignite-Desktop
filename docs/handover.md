@@ -1,4 +1,4 @@
-# Ignis: where we are (handover, 17 Dec 2026)
+# Ignis: where we are (handover, 18 Dec 2026)
 
 For the next working session. Read this with `CLAUDE.md` (the house rules), `docs/architecture.md` (the map of the app, kept up to date in every PR), `docs/adding-things.md` (recipes) and `docs/roadmap.md`.
 
@@ -48,7 +48,7 @@ dotnet run --project tools/Measure -c Release   # as CI runs it; the limits are 
 - **Mail:** several mailboxes, cards like Thunderbird, sorting groups that learn per sender and kind of mail, money mail sorted to its own folders, rules on arrival, send later, snooze, drafts, attachments, Put back. Folders inside folders are kept and fold away under their own arrow (#474, #477). Sent mail is headed with who it went to (#480). Newsletter colours and buttons draw whole (#484). Certificates whose withdrawal status can't be reached are trusted, as browsers do; a bad one is still refused and the note says why (#485, `MailTls`).
 - **Business:** clients (the client page is the hub), contacts, quotes, invoices, credit notes, deposits, conditional discounts, client credit, recurring invoices and retainers, domains and hosting renewals, expenses with receipts, supplier bills, bank and card statement import with matching, books (profit and loss, balance sheet, trial balance, export for the accountant), VAT from a registration date. A client's quotes, invoices, statements and project mail can each go to several people: the contact person in To, the rest in Cc (#482, `ClientMailTo`). Any quote or invoice can be deleted in Ignis, ones in Xero too; Xero keeps its copy and Ignis doesn't bring it back (Settings, Xero, Deleted in Ignis only has Bring back; #483).
 - **Xero is a switch:** Settings, Xero, Use Xero. Off, Ignis numbers, emails and takes payments on its own and takes over what was open in Xero. Eddie hasn't switched it off yet.
-- **Planner:** projects, tasks with due times and reminders, My day, Tasks drawer on the right edge, give a to-do to your partner, both-tick to-dos, templates, ClickUp (PA tools only).
+- **Planner:** projects, tasks with due times and reminders, My day, Tasks drawer on the right edge, give a to-do to your partner, both-tick to-dos, templates.
 - **Sync between the two PCs:** through Eddie's own sync server on the Synology NAS. Records are locked with the workspace key, so the server can't read them. Quote, invoice and credit note numbers come from the server so the two PCs never clash.
 - **Chat** between Eddie and Jaco, with emoji and own stickers.
 - **Tools:** website tools (site check and uptime, crawler, DNS records, screen ruler, browser with bookmarks), Files, My pages with widgets.
@@ -82,7 +82,7 @@ Built in parts, all merged (#444 to #460):
 
 Features that make the Planner fit any business running long client jobs (consultancy, agency, coach). General only: no client's or industry's name anywhere. Internal only: nothing reaches a client except mail, always a draft through `services.Drafts`. Each feature is one PR, with tests, Snapshot pictures, `docs/architecture.md`, a `WhatsNew` line and its own switch in Settings, Features.
 
-- **Step 0, Features switches (done, #488, v0.2.442):** shared setting `features` (`FeatureSettings`, `FeatureCatalogue` in Core/Layout), the same for the whole workspace, on by default. Each new feature adds its own switch in its own PR (a switch for something not built would do nothing). Time is the first switch. The PA tools switch stays per PC for now (Eddie, 17 Dec); revisit it in the PA clean-up below.
+- **Step 0, Features switches (done, #488, v0.2.442):** shared setting `features` (`FeatureSettings`, `FeatureCatalogue` in Core/Layout), the same for the whole workspace, on by default. Each new feature adds its own switch in its own PR (a switch for something not built would do nothing). Time is the first switch. The PA tools switch stays per PC (Eddie, 17 Dec); it moved to Settings, Features in the PA clean-up (#497).
 - **4, People on a project (done, #489, v0.2.443):** People on a project's Overview (`ProjectPeople`, `ProjectPeoplePart`), stamped per person. Decided: mail falls back to the client's project-mail people while nobody on the project is ticked for updates; a template's roles come back as empty slots to fill.
 - **1, All projects at a glance (done, #490, v0.2.444):** the table on Projects while nothing is open (`ProjectGlance`, `ProjectGlancePart`). Decided: it replaces Pick a project, with All projects on the list and Planner's menus; who's on it is the team and the client's people. Sort, filters and grouping are kept per PC. Later features add their own columns (outstanding items, budget used, latest rating) only while their switch is on.
 - **Demo walkthrough (done, #491, v0.2.445, built before the rest of the features at Eddie's ask, 17 Dec):** Settings, Help and what's new, Start the demo walkthrough. Decided: on the made-up South African web studio (`StudioDemo`), waits for Next on each step (Play runs it on), only in Settings (not the ... menu), opens as a copy of its own on a throwaway demo, covers Overview, Mail, Clients, Quotes and invoices, Money, Projects, Planner, Notes and files, Time, Assistants and the phone; no web tools.
@@ -108,11 +108,11 @@ Features that make the Planner fit any business running long client jobs (consul
   - Plan: the connector gets a web mode (Streamable HTTP) with an OAuth sign-in where the first connect asks for a code shown in Ignis; a Settings section "Claude on the web, phone and Duet" with an on/off switch, the address to paste, the code, what's connected and Sign out; it runs in the background like the ChatGPT tunnel. Not confirmed: whether Duet itself uses a custom connector; it will certainly work in Claude on the phone and claude.ai.
   - Eddie said "we will get to that". Confirm with him before building.
 
-## Clean-up Eddie asked for (13 Dec 2026, not started)
+## Clean-up Eddie asked for (13 Dec 2026)
 
 Two passes over the app, each agreed with Eddie before anything is taken out (a list first, with a recommendation per item):
 
-1. **PA leftovers.** Ignis was rebuilt from Clerkwell, the PA version. Cull what is left that clearly belongs to a personal assistant and not to Webignite as a business. Trips, Family, ClickUp, voice notes, demo data and the first-run card are already behind the PA tools switch (`AppSettings.PaTools`, `Module.ForPa`); look for what still shows with the switch off (Overview's assistant cards, the daily summary and weekly agenda buttons, wording, settings, assistant tools), and decide with Eddie whether the switched-off tools themselves go from this codebase.
+1. **PA leftovers (done, 18 Dec 2026).** Wording and switch: #497. Removals: the PR after it. Eddie agreed every recommendation, with reworded examples general enough for any business, not studio-only. Kept: Draft today's summary and the weekly agenda, the morning sweep, Assistant routines among the templates (behind the switch). Behind the switch, which moved to Settings, Features (this PC only): Lists, the Friday reconcile and the month-end, and the connector's `card_spends`, `friday_reconcile` and `month_end`. Renamed `waiting_for_eddie` to `waiting_to_confirm`. Removed (they live on in Clerkwell): Trips, Family, ClickUp, voice notes into tasks, the welcome card, the assistant's diary set-up, the Demo data section with its demo switch and showcase tour (a PC left on demo data opens on its own data again). The PA demo data (`DemoData`, `DemoLoader`) stays only as a fixture for tests and Snapshot. Still to look at: Settings, People and companies says "the people you work for" with the switch off.
 2. **What turned out not to be useful.** Go through the pages, tools and settings and list what the business doesn't use, for Eddie to say keep or remove. Removing means the page, its settings, its tables or stored data (with a plan for data already on the two PCs), its assistant tools, tests and its lines in `docs/architecture.md`.
 
 ## Questions waiting for Eddie
@@ -123,7 +123,6 @@ Two passes over the app, each agreed with Eddie before anything is taken out (a 
 - He pasted `node install.mjs C:\path\to\project` and asked to "have a look at this", without saying what it installs. Ask for the link or the file and read it before he runs anything.
 - Ticking tasks off from the phone (the phone would send changes for the first time). Mentioned, not asked for.
 - Personal spends on the company card and the card account: both need a "money moved, not spent or earned" kind on the money page (see Bugs left).
-- Overview's assistant cards and the daily summary and weekly agenda buttons show whether or not the PA tools are on: should they follow the switch?
 - Merge the two top bars into one row when the dock is in use (asked, never answered).
 
 ## The big goal: move off Xero and QuickBooks
