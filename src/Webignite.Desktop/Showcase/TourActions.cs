@@ -18,7 +18,7 @@ public sealed class TourContext(MainViewModel main, AppServices services, Func<F
 /// <summary>
 /// The things a tour step does on the demo, by the key a step names in <see cref="TourStep.Do"/>: open a list on a
 /// card, switch the calendar's view, open a trip or a mail one at a time. Each only shows what the app already
-/// has; nothing is sent, paid, booked or written to Xero, Google or ClickUp. An action can be done again (going
+/// has; nothing is sent, paid, booked or written to Xero or Google. An action can be done again (going
 /// back a step) without harm, and returns what puts the page back as it was, run when the tour ends.
 /// </summary>
 public static class TourActions
@@ -32,10 +32,8 @@ public static class TourActions
             ["calendar.week"] = c => CalendarView(c, calendar => calendar.ShowWeekCommand.Execute(null)),
             ["calendar.fortnight"] = c => CalendarView(c, calendar => calendar.ShowFortnightCommand.Execute(null)),
             ["findtime.start"] = StartFindTime,
-            ["trip.cornwall"] = OpenCornwall,
             ["money.cards"] = OpenCards,
             ["friday.open"] = OpenFriday,
-            ["voice.split"] = SplitVoiceNote,
             ["projects.board"] = OpenBoard,
             // The demo walkthrough, on the web studio (WalkthroughScript).
             ["walk.mail.open"] = OpenFirstMail,
@@ -160,12 +158,6 @@ public static class TourActions
         return Task.FromResult<Action?>(null);
     }
 
-    private static Task<Action?> OpenCornwall(TourContext c)
-    {
-        c.Services.Go.Trip("demo-trip-cornwall");
-        return Task.FromResult<Action?>(null);
-    }
-
     private static Task<Action?> OpenCards(TourContext c)
     {
         c.Services.Go.Cards();
@@ -186,18 +178,6 @@ public static class TourActions
             foreach (var list in lists.Where(l => l.Open))
                 list.ToggleCommand.Execute(null);
         };
-    }
-
-    private static Task<Action?> SplitVoiceNote(TourContext c)
-    {
-        var page = c.Page<ProjectsViewModel>(Desktop.Page.Home);
-        page.OpenVoiceNoteCommand.Execute(null);
-        if (page.VoiceNote is { } note)
-        {
-            note.Words = TourScript.VoiceNote;
-            note.MakeTasksCommand.Execute(null);
-        }
-        return Task.FromResult<Action?>(() => page.VoiceNote?.CloseCommand.Execute(null));
     }
 
     private static Task<Action?> OpenBoard(TourContext c)

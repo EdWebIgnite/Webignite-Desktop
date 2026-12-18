@@ -9,21 +9,6 @@ namespace Webignite.Desktop.Tests;
 public sealed class LinksBetweenPagesTests
 {
     [Fact]
-    public Task A_trip_gap_from_the_sweep_opens_that_trip() => Ui.Run(() =>
-    {
-        using var app = new TestApp();
-        var demo = AppServices.ForDemo(app.Store);
-        DemoLoader.LoadIfEmpty(demo, DateOnly.FromDateTime(DateTime.Today));
-        var main = new MainViewModel(demo);
-        var trip = demo.Settings.Trips[0];
-
-        main.Overview.OpenAlert(new SweepAlert($"trip:{trip.Id}:No hotel", AlertKind.Trip, trip.Name, "", false));
-
-        Assert.Equal(Page.Trips, main.Selected.Key);
-        Assert.Equal(trip.Id, main.PageOf<TripsViewModel>(Page.Trips).Open?.Id);
-    });
-
-    [Fact]
     public Task A_budget_or_receipt_find_opens_money_on_its_cards_tab() => Ui.Run(() =>
     {
         using var app = new TestApp();
@@ -72,14 +57,13 @@ public sealed class LinksBetweenPagesTests
     public Task Typing_a_page_or_a_settings_section_in_search_goes_there() => Ui.Run(() =>
     {
         using var app = new TestApp();
-        app.Services.Settings.PaTools = true; // Trips is one of the personal assistant tools
         var main = new MainViewModel(app.Services);
 
         main.Search.Show();
-        main.Search.Query = "trips";
+        main.Search.Query = "renewals";
         Assert.Equal(HitKind.Page, main.Search.Chosen?.Kind);
         main.Search.OpenChosen();
-        Assert.Equal(Page.Trips, main.Selected.Key);
+        Assert.Equal(Page.Renewals, main.Selected.Key);
 
         main.Search.Show();
         main.Search.Query = "backups";

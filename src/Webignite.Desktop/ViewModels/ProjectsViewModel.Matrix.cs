@@ -86,19 +86,6 @@ public partial class ProjectsViewModel
         ShowMorning();
         ShowFriday();
         ShowMonthEnd();
-        ShowKit();
-    }
-
-    /// <summary>The kit lists needed today ("Ella: swimming kit"), or null so nothing is built on a day with none.</summary>
-    [ObservableProperty]
-    public partial KitTodayRow? KitToday { get; private set; }
-
-    private void ShowKit()
-    {
-        if (!IsMyDay || !services.Settings.PaTools)
-            return;
-        var due = Webignite.Core.Family.KitLists.Today(services.Settings.KitLists, services.Settings.Family, services.Settings.Trips, DateOnly.FromDateTime(DateTime.Today));
-        KitToday = due.Count == 0 ? null : new KitTodayRow(due, () => services.Go.To(Page.Family));
     }
 
     /// <summary>My day's Your morning card, or null so nothing is built: the morning sweep hasn't run today, was dismissed or found nothing.</summary>
@@ -222,15 +209,6 @@ public sealed partial class SweepLineRow(string text, bool urgent, Action open)
 {
     public string Text => text;
     public bool Urgent => urgent;
-
-    [RelayCommand]
-    private void Open() => open();
-}
-
-/// <summary>My day's kit for today: each list needed and what is still to pack, and Family to tick it off.</summary>
-public sealed partial class KitTodayRow(IReadOnlyList<Webignite.Core.Family.KitDue> due, Action open)
-{
-    public IReadOnlyList<string> Lines { get; } = [.. due.Select(d => d.Left.Count == 0 ? d.Title + ": all packed" : $"{d.Title}: {string.Join(", ", d.Left)}")];
 
     [RelayCommand]
     private void Open() => open();

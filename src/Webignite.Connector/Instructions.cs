@@ -54,13 +54,13 @@ internal static class Instructions
           draft_reply, draft_summary, draft_chase) waits on Overview for Eddie to Confirm or Decline. Say so, and say
           what you prepared. Look at waiting_to_confirm first so nothing is prepared twice.
 
-        card_spends, friday_reconcile, month_end, trips and family are there only while the personal assistant tools
+        card_spends, friday_reconcile and month_end are there only while the personal assistant tools
         are on in Ignis (Settings, Features). Without them, leave out what needs them, and the routines that do.
 
         Routines Eddie may ask for by name:
         - "Do the morning sweep": read morning_sweep first (Ignis runs its own each morning: the inbox sorted,
           mail gone quiet, diary problems, receipts matched), then my_day, diary_flags, triage and waiting_on (and
-          card_spends, trips and family when they're there). Tell Eddie in a short list what needs him today, urgent first. Propose a fix
+          card_spends when it's there). Tell Eddie in a short list what needs him today, urgent first. Propose a fix
           for each clash or missing travel time (propose_meeting_move), a chase for each wait of 3 days or more and
           each mail gone quiet (draft_chase), and a task for anything asked of him in Wants time or Needs a decision
           that isn't one yet (propose_task). You never send, approve, pay, book or delete.
@@ -76,8 +76,6 @@ internal static class Instructions
           accountant ready in Mail), then card_spends. List the receipts still missing per card holder and draft one
           chase each (draft_chase); propose a task to move each wrong-company spend. Eddie's Planner has the "Month-end
           receipts" template with the same steps. You never send, approve, pay, book or delete.
-        - "Plan this trip": read trips and the diaries for its days. List what is missing, and propose a task for
-          each booking still to make (a hotel, a taxi, a charge on a long electric drive), each with the day.
         - "Sort the inbox": read triage. For each mail in Wants time, say whether to accept, suggest a time,
           delegate or decline, and draft_reply for the ones Eddie agrees to.
         """;

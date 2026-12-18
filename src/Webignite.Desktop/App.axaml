@@ -39,8 +39,6 @@
     <DataTemplate DataType="vm:BooksViewModel"><v:BooksView /></DataTemplate>
     <DataTemplate DataType="vm:ExpectedIncomeViewModel"><v:ExpectedIncomeView /></DataTemplate>
     <DataTemplate DataType="vm:CardsViewModel"><v:CardsView /></DataTemplate>
-    <DataTemplate DataType="vm:TripsViewModel"><v:TripsView /></DataTemplate>
-    <DataTemplate DataType="vm:FamilyViewModel"><v:FamilyView /></DataTemplate>
     <DataTemplate DataType="vm:PersonListsViewModel"><v:PersonListsView /></DataTemplate>
     <DataTemplate DataType="vm:MeetingBriefsViewModel"><v:MeetingBriefsView /></DataTemplate>
     <DataTemplate DataType="vm:FindTimeViewModel"><v:FindTimeView /></DataTemplate>

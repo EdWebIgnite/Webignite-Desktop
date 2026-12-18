@@ -44,10 +44,6 @@ public static class DemoLoader
         services.Settings.Cards = new Core.Finance.CardSettings();
         services.Settings.Shops = new Core.Finance.ShopSettings();
         services.Settings.Bank = new Core.Finance.BankSettings();
-        services.Settings.Trips = [];
-        services.Settings.Family = [];
-        services.Settings.KitLists = [];
-        services.Settings.TravelProfiles = [];
         services.Settings.ColourCoding = new Core.Layout.ColourCodingSettings { Tags = new Dictionary<string, string> { ["design"] = "#5B4B8A", ["content"] = "#F2B84B", ["seo"] = "#4FB3BF", ["launch"] = "#C8553D" } };
         services.Settings.Diaries = new Core.Calendar.DiarySettings { Calendars = [new("work", "Work", "#586BA4"), new("team", "Team", "#2A9D8F")] };
         services.Settings.Team = new Core.Projects.TeamSettings
@@ -108,18 +104,7 @@ public static class DemoLoader
         services.Settings.Cards = DemoData.CardSetup;
         services.Settings.Shops = DemoData.ShopSetup;
         services.Settings.Bank = DemoData.BankSetup;
-        services.Settings.Trips = demo.Trips;
-        services.Settings.Family = demo.Family;
-        services.Settings.KitLists = demo.KitLists;
-        services.Settings.TravelProfiles = demo.Profiles;
-        // Numbers go to the password store; the demo's is in memory only (AppServices.ForDemo).
-        if (services.IsDemo)
-            foreach (var (name, number) in DemoData.ProfileNumbers)
-                services.Secrets.Write(name, number);
-        var renewals = demo.Renewals.ToList();
-        foreach (var profile in demo.Profiles)
-            renewals = [.. Webignite.Core.Travel.TravelProfiles.WithPassport(renewals, profile, DateTimeOffset.UtcNow)];
-        foreach (var renewal in renewals)
+        foreach (var renewal in demo.Renewals)
             store.SaveRenewal(renewal);
         // Three things Claude and ChatGPT prepared, waiting on Overview for Confirm or Decline.
         var now = DateTimeOffset.UtcNow;

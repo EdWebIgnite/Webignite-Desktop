@@ -4,13 +4,11 @@ using Webignite.Core.Alerts;
 using Webignite.Core.Assistants;
 using Webignite.Core.Calendar;
 using Webignite.Core.Documents;
-using Webignite.Core.Family;
 using Webignite.Core.Finance;
 using Webignite.Core.Mail;
 using Webignite.Core.Overview;
 using Webignite.Core.People;
 using Webignite.Core.Projects;
-using Webignite.Core.Travel;
 using Webignite.Data;
 
 namespace Webignite.Services;
@@ -131,26 +129,6 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
             Receipts = Cards.ReceiptsDue(cards, entries, Now).Take(30).Select(r => new { r.Entry.Id, Date = D(r.Entry.Date), r.Entry.Party, r.Entry.AsOnStatement, Amount = Money.Show(r.Entry.Amount), Card = r.Card?.Name, Clock = Cards.Clock(r) }),
             WrongCompany = Cards.WrongCompanies(entries.Where(e => e.Date > Today.AddDays(-31)), entries, Setting<CompanySettings>("companies"), Setting<ShopSettings>(Shops.SettingName)).Select(w => new { w.Entry.Id, w.Entry.Party, w.Entry.AsOnStatement, Amount = Money.Show(w.Entry.Amount), w.Why }),
             Budgets = Cards.Budgets(cards, entries, Today).Select(b => new { b.Title, Spent = Money.Show(b.Spent), Monthly = Money.Show(b.Budget.Monthly), b.Over }),
-        };
-    }
-
-    /// <summary>Trips from today on, each leg in order, with what is still missing.</summary>
-    public IReadOnlyList<object> Trips() =>
-        [.. List<Trip>("trips").Where(t => t.Ends >= Today).OrderBy(t => t.Starts).Select(t => (object)new
-        {
-            t.Id, t.Name, For = PersonName(t.For), Starts = D(t.Starts), Ends = D(t.Ends),
-            Legs = Core.Travel.Trips.InOrder(t).Select(l => new { Date = D(l.Date), Line = Core.Travel.Trips.Line(l) }),
-            Gaps = Core.Travel.Trips.Gaps(t).Select(g => new { Date = D(g.Date), g.Text }),
-        })];
-
-    /// <summary>The family's next eight weeks and the reminders due.</summary>
-    public object Family()
-    {
-        var dates = List<FamilyDate>("family");
-        return new
-        {
-            Reminders = FamilyDates.Due(dates, Today).Select(r => new { r.Title, r.Text }),
-            Coming = FamilyDates.Between(dates, Today, Today.AddDays(56)).Select(o => new { Date = D(o.On), o.Date.Title, o.Date.Who, Kind = o.Date.Kind.ToString(), Time = T(o.Date.Time) }),
         };
     }
 

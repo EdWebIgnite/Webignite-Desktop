@@ -67,12 +67,8 @@ public sealed class SweepWatch(AppServices services)
             Cards = services.Settings.Cards,
             Companies = services.Settings.Companies,
             Shops = services.Settings.Shops,
-            // Trips, family and passports only while the personal assistant tools are on.
-            Trips = services.Settings.PaTools ? services.Settings.Trips : [],
-            Family = services.Settings.PaTools ? services.Settings.Family : [],
             Contacts = services.Store.ListContacts(),
             Renewals = services.Store.ListRenewals(),
-            Profiles = services.Settings.TravelProfiles,
             People = services.Team().People,
             Zones = AttendeeZones.Of(services),
         };

@@ -914,8 +914,6 @@
                         Text="Your tasks show here, soonest first: the ones you type above and the ones in your projects. Ones with a date show in the Calendar too." />
           <!-- One line from the sweep; the whole list is on Overview. -->
           <ContentControl Content="{Binding SweepLine}" />
-          <!-- Kit needed today, from Family's kit lists; made only on a day with some. -->
-          <ContentControl Content="{Binding KitToday}" />
           <!-- Waiting on others: who, how long, a chase once it has been 3 days, and Got it. -->
           <c:FoldCard Key="myday.waiting" Header="Waiting on others" Padding="16,12" Shows="{Binding HasWaiting}">
             <StackPanel Spacing="6">
@@ -2585,21 +2583,6 @@
     </DataTemplate>
     <DataTemplate DataType="vm:MonthEndCardPart">
       <v:MonthEndCardView />
-    </DataTemplate>
-    <!-- Kit for today: a line a list, what is still to pack; Family ticks it off. -->
-    <DataTemplate DataType="vm:KitTodayRow">
-      <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenCommand}" ToolTip.Tip="Tick it off on Family">
-        <StackPanel Spacing="2">
-          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Kit for today" />
-          <ItemsControl ItemsSource="{Binding Lines}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Button>
     </DataTemplate>
     <!-- My day's one line from the sweep, made only when the sweep found something. -->
     <DataTemplate DataType="vm:SweepLineRow">

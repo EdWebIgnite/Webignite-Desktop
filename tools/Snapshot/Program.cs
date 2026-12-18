@@ -212,10 +212,10 @@ void Save(string name)
     frame?.Save(file, new PngBitmapEncoderOptions());
     Console.WriteLine("Saved " + name);
 }
-// The personal assistant tools are off in a new install, so Trips and Family aren't in Planner's list; this run
-// switches them on to draw their screens too.
-Check("The personal assistant tools start switched off, Trips and Family off the menus",
-    !services.Settings.PaTools && !vm.Sidebar.PlannerItems.OfType<Module>().Any(m => m.Key is Page.Trips or Page.Family));
+// The personal assistant tools are off in a new install, so Lists isn't in Planner's list; this run switches them
+// on to draw their screens too.
+Check("The personal assistant tools start switched off, Lists off the menus",
+    !services.Settings.PaTools && !vm.Sidebar.PlannerItems.OfType<Module>().Any(m => m.Key is Page.Lists));
 services.Settings.PaTools = true;
 
 // The corners and room that the cards and list rows on screen have, each kind once: what a style changes. Only
@@ -5955,9 +5955,9 @@ SaveLooks("projects");
         vm.MenuPart.PickFromMenuCommand.Execute(vm.MenuPart.Dock.Single(e => e.PageKey == "Home"));
         Dispatcher.UIThread.RunJobs();
         var myDayPage = (ProjectsViewModel)vm.Current.Page;
-        Check("Planner on the dock opens My day, and Planner's menu has My day, Inbox, Projects, Lists, Calendar, Briefs, Find a time, Trips, Family, Renewals and, tucked at the end, Time",
+        Check("Planner on the dock opens My day, and Planner's menu has My day, Inbox, Projects, Lists, Calendar, Briefs, Find a time, Renewals and, tucked at the end, Time",
             vm.Selected.Key == Page.Home && vm.Selected.InPlanner && myDayPage.IsMyDay && myDayPage.IsMyTasks
-            && vm.Sidebar.PlannerItems.OfType<Module>().Select(m => m.Title).SequenceEqual(["My day", "Inbox", "Projects", "Lists", "Calendar", "Briefs", "Find a time", "Trips", "Family", "Renewals", "Time"])
+            && vm.Sidebar.PlannerItems.OfType<Module>().Select(m => m.Title).SequenceEqual(["My day", "Inbox", "Projects", "Lists", "Calendar", "Briefs", "Find a time", "Renewals", "Time"])
             && !vm.Sidebar.PlannerItems.OfType<ProjectLink>().Any(l => l.Kind == ProjectLinkKind.MyTasks));
         Check("My day says the day, then lists my tasks by when they're due, with nothing of the old Home left", myDayPage.MyHeading == "My day"
             && myDayPage.MyDayLine.EndsWith(DateTime.Today.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture) + ".", StringComparison.Ordinal)
@@ -8348,24 +8348,6 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         Check("Back to the look's colours takes Mail's own away", !Application.Current.Resources.ContainsKey("AreaMail"));
     }
     {
-        // Step 15: the travel planner: Sam's Manchester visit booked end to end opens first, Edinburgh has no hotel yet,
-        // and the family's drive home from Cornwall has no charge planned.
-        demoVm.GoTo(Page.Trips);
-        Dispatcher.UIThread.RunJobs();
-        var demoTrips = (TripsViewModel)demoVm[Page.Trips].Main.Page;
-        Check("The next trip, Manchester, is open with its legs, and the travel document is made as a PDF",
-            demoTrips.HasOpen && demoTrips.Open!.Id == "demo-trip-manchester" && demoTrips.MakeDocument() is { Length: > 1000 });
-        demoWindow.Height = 1500;
-        SaveDemo(Page.Trips, "demo-trips");
-        demoTrips.OpenTrip("demo-trip-edinburgh");
-        Check("Edinburgh has no hotel yet", demoTrips.Gaps.Any(g => g.StartsWith("Nowhere to stay", StringComparison.Ordinal)));
-        demoTrips.OpenTrip("demo-trip-cornwall");
-        Check("The family's Cornwall week flags the electric drive home with no charge", demoTrips.Gaps.Any(g => g.Contains("no charge", StringComparison.Ordinal)));
-        SaveDemo(Page.Trips, "demo-trip-cornwall");
-        demoTrips.OpenTrip("demo-trip-manchester");
-        demoWindow.Height = 860;
-    }
-    {
         // Planner picks: Sam's and Alex's lists, Plan my day, meeting briefs and Find a time, light and one dark.
         void Dark(bool on)
         {
@@ -8425,25 +8407,12 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         demoWindow.Height = 860;
     }
     {
-        // Step 16: family dates, with the dentist tomorrow and Isla's birthday present still to buy.
-        demoVm.GoTo(Page.Family);
-        Dispatcher.UIThread.RunJobs();
-        var demoFamily = (FamilyViewModel)demoVm[Page.Family].Main.Page;
-        Check("Family reminds of the dentist tomorrow and the birthday gift", demoFamily.Reminders.Any(r => r.Title.Contains("Dentist", StringComparison.Ordinal))
-            && demoFamily.Reminders.Any(r => r.IsBirthday));
-        demoWindow.Height = 1400;
-        SaveDemo(Page.Family, "demo-family");
-        demoWindow.Height = 860;
-    }
-    {
-        // Planner picks: renewals, travel profiles on a trip, both times for someone abroad, term dates and kit lists,
-        // kit on My day, a contact's time zone; one dark shot.
+        // Planner picks: renewals, both times for someone abroad, a contact's time zone; one dark shot.
         demoVm.GoTo(Page.Renewals);
         Dispatcher.UIThread.RunJobs();
         var demoRenewals = (RenewalsViewModel)demoVm[Page.Renewals].Main.Page;
-        Check("Renewals has the demo's car insurance coming up in six days and Sam's passport from his profile",
-            demoRenewals.Due.Any(r => r.Title == "Sam's car insurance (the Volvo)" && r.DueWords == "Renews in 6 days") && demoRenewals.Due.Any(r => r.Title == "Sam's passport")
-            && demoRenewals.All.Count >= 4);
+        Check("Renewals has the demo's car insurance coming up in six days",
+            demoRenewals.Due.Any(r => r.Title == "Sam's car insurance (the Volvo)" && r.DueWords == "Renews in 6 days") && demoRenewals.All.Count >= 4);
         demoWindow.Height = 1300;
         SaveDemo(Page.Renewals, "planner-renewals");
         demoServices.Settings.Appearance = demoServices.Settings.Appearance with { Theme = Theme.Dark, DarkPalette = DarkPalette.Midnight };
@@ -8454,50 +8423,6 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         demoRenewals.Edit(demoRenewals.Due[0].Renewal);
         SaveDemo(Page.Renewals, "planner-renewals-change");
         demoRenewals.ClearCommand.Execute(null);
-
-        demoVm.GoTo(Page.Trips);
-        Dispatcher.UIThread.RunJobs();
-        var pickTrips = (TripsViewModel)demoVm[Page.Trips].Main.Page;
-        pickTrips.OpenTrip("demo-trip-manchester");
-        Check("The Manchester trip lists Sam with his profile and warns his passport runs out within six months of coming home",
-            pickTrips.Travellers.Count == 1 && pickTrips.Travellers[0].HasWarning && pickTrips.Gaps.Any(g => g.Contains("Sam's passport", StringComparison.Ordinal)));
-        Check("Copy to booking offers the passport number masked", pickTrips.Travellers[0].CopyMenu().Any(l => l.Header == "Passport number: •••••• 345"));
-        demoWindow.Height = 1100;
-        SaveDemo(Page.Trips, "planner-trip-travellers");
-        pickTrips.ToggleProfilesCommand.Execute(null);
-        Check("Travel profiles list Sam, Alex and Ella", pickTrips.Profiles!.Profiles.Select(p => p.Name).SequenceEqual(["Alex", "Sam", "Ella"]));
-        pickTrips.Profiles.Edit(pickTrips.Profiles.Profiles.Single(p => p.Name == "Sam").Profile);
-        Check("A profile's passport number shows masked, never in full", pickTrips.Profiles.PassportKept == "•••••• 345" && pickTrips.Profiles.PassportNumber.Length == 0);
-        demoWindow.Height = 1300;
-        SaveDemo(Page.Trips, "planner-travel-profiles");
-        pickTrips.ToggleProfilesCommand.Execute(null);
-
-        demoVm.GoTo(Page.Family);
-        Dispatcher.UIThread.RunJobs();
-        var pickFamily = (FamilyViewModel)demoVm[Page.Family].Main.Page;
-        pickFamily.ImportWho = "Noah and Isla";
-        string Day(int days) => DateOnly.FromDateTime(DateTime.Today).AddDays(days).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
-        var schoolIcs = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:inset@stannes.example\nSUMMARY:INSET day\nDTSTART;VALUE=DATE:" + Day(8)
-            + "\nEND:VEVENT\nBEGIN:VEVENT\nUID:spring@stannes.example\nSUMMARY:Spring term starts\nDTSTART;VALUE=DATE:" + Day(36)
-            + "\nEND:VEVENT\nBEGIN:VEVENT\nUID:sports@stannes.example\nSUMMARY:Sports day\nDTSTART;VALUE=DATE:" + Day(40) + "\nEND:VEVENT\nEND:VCALENDAR";
-        var familyBefore = demoServices.Settings.Family.Count;
-        pickFamily.Import(schoolIcs);
-        pickFamily.Import(schoolIcs);
-        Check("Term dates import once: a second import adds nothing", demoServices.Settings.Family.Count == familyBefore + 2 && pickFamily.Message.StartsWith("No new term dates", StringComparison.Ordinal));
-        demoWindow.Height = 2100;
-        SaveDemo(Page.Family, "planner-family-kit-and-term-dates");
-        demoWindow.Height = 860;
-        demoServices.UndoLast();
-        Check("Undo takes the imported term dates off again", demoServices.Settings.Family.Count == familyBefore);
-
-        demoVm.GoTo(Page.Home);
-        for (var i = 0; i < 4; i++)
-            Dispatcher.UIThread.RunJobs();
-        var kitDay = (ProjectsViewModel)demoVm[Page.Home].Main.Page;
-        Check("My day shows today's kit: Noah's PE kit", kitDay.KitToday?.Lines.Any(l => l.StartsWith("Noah: PE kit", StringComparison.Ordinal)) == true);
-        demoWindow.Height = 2600;
-        SaveDemo(Page.Home, "planner-myday-kit");
-        demoWindow.Height = 860;
 
         demoVm.GoTo(Page.Overview);
         Dispatcher.UIThread.RunJobs();

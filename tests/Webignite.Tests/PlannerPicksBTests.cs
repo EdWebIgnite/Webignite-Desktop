@@ -1,13 +1,11 @@
 using Webignite.Core.Alerts;
 using Webignite.Core.Calendar;
-using Webignite.Core.Family;
 using Webignite.Core.Layout;
 using Webignite.Core.Renewals;
-using Webignite.Core.Travel;
 
 namespace Webignite.Tests;
 
-/// <summary>The Planner picks: renewals, travel profiles, time zones, school calendars and kit lists.</summary>
+/// <summary>The Planner picks: renewals, time zones and the timer.</summary>
 public sealed class PlannerPicksBTests
 {
     private static readonly DateOnly Today = new(2026, 11, 30);
@@ -107,64 +105,6 @@ public sealed class PlannerPicksBTests
         Assert.Equal("r1", Sweeps.Link(alert).Id);
     }
 
-    // Travel profiles
-
-    private static Trip Trip(int startsIn, int days) => new() { Id = "t1", Name = "York", For = "sam", Starts = Today.AddDays(startsIn), Ends = Today.AddDays(startsIn + days) };
-
-    private static TravelProfile Sam(int? expiresIn) => new()
-    {
-        Id = "p-sam", Name = "Sam", PrincipalId = "sam", For = "sam", PassportExpires = expiresIn is { } d ? Today.AddDays(d) : null, Seat = SeatChoice.Window,
-    };
-
-    [Fact]
-    public void A_passport_must_run_six_months_past_the_trip_home()
-    {
-        var trip = Trip(10, 3); // home on 13 December 2026
-        Assert.Null(TravelProfiles.Check(Sam(400), trip));
-        Assert.Null(TravelProfiles.Check(Sam(null), trip));
-        var close = TravelProfiles.Check(Sam(150), trip)!;
-        Assert.False(close.BeforeReturn);
-        Assert.Contains("within six months", close.Text, StringComparison.Ordinal);
-        Assert.True(TravelProfiles.Check(Sam(12), trip)!.BeforeReturn);
-        // The edge: six months to the day after coming home is fine; a day short is not.
-        Assert.Null(TravelProfiles.Check(Sam(0) with { PassportExpires = new DateOnly(2027, 6, 13) }, trip));
-        Assert.NotNull(TravelProfiles.Check(Sam(0) with { PassportExpires = new DateOnly(2027, 6, 12) }, trip));
-    }
-
-    [Fact]
-    public void A_trip_has_its_person_and_the_travellers_added_and_the_sweep_warns()
-    {
-        var ella = new TravelProfile { Id = "p-ella", Name = "Ella", PassportExpires = Today.AddDays(12) };
-        var trip = Trip(10, 3) with { Travellers = ["p-ella", "p-gone"] };
-        Assert.Equal(["Sam", "Ella"], TravelProfiles.OnTrip(trip, [ella, Sam(400)]).Select(p => p.Name));
-        var alerts = Sweeps.Check(new SweepFacts { Trips = [trip], Profiles = [ella, Sam(400)] }, new DateTimeOffset(Today.ToDateTime(new TimeOnly(9, 0))));
-        var passport = Assert.Single(alerts, a => a.Kind == AlertKind.Passport);
-        Assert.Equal("t1", Sweeps.Link(passport).Id);
-        Assert.Contains("before York is over", passport.Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Numbers_are_shown_masked_and_the_summary_reads_well()
-    {
-        Assert.Equal("•••••• 345", TravelProfiles.Masked("548812345"));
-        Assert.Equal("•••", TravelProfiles.Masked("123"));
-        Assert.Equal("", TravelProfiles.Masked(null));
-        Assert.Equal("Window seat · passport to Apr 2027", TravelProfiles.Summary(Sam(150)));
-        Assert.Equal("Travel/p-sam/passport", TravelProfiles.PassportSecret(Sam(1)));
-    }
-
-    [Fact]
-    public void A_passport_keeps_a_renewal_in_step()
-    {
-        var added = Assert.Single(TravelProfiles.WithPassport([], Sam(150), DateTimeOffset.UnixEpoch));
-        Assert.Equal((RenewalKind.Passport, Today.AddDays(150), "passport:p-sam", "Sam's passport", "sam"), (added.Kind, added.RenewsOn, added.Source, added.Name, added.For));
-        var moved = Assert.Single(TravelProfiles.WithPassport([added], Sam(3000), DateTimeOffset.UnixEpoch));
-        Assert.Equal((added.Id, Today.AddDays(3000)), (moved.Id, moved.RenewsOn));
-        Assert.Empty(TravelProfiles.WithPassport([moved], Sam(null), DateTimeOffset.UnixEpoch));
-        var other = Insurance(5);
-        Assert.Same(other, Assert.Single(TravelProfiles.WithPassport([other], Sam(null), DateTimeOffset.UnixEpoch)));
-    }
-
     // Time zones
 
     private static readonly IReadOnlyDictionary<string, string> Zones =
@@ -247,145 +187,6 @@ public sealed class PlannerPicksBTests
         Assert.True(TimeZones.OutsideTheirDay(new AbroadTime("Jo", "America/New_York", new TimeOnly(7, 30), new TimeOnly(8, 30), 0)));
         Assert.True(TimeZones.OutsideTheirDay(new AbroadTime("Jo", "America/New_York", new TimeOnly(19, 30), new TimeOnly(20, 30), 0)));
         Assert.False(TimeZones.OutsideTheirDay(new AbroadTime("Jo", "America/New_York", new TimeOnly(8, 0), new TimeOnly(20, 0), 0)));
-    }
-
-    // School calendars
-
-    private const string School = """
-        BEGIN:VCALENDAR
-        VERSION:2.0
-        BEGIN:VEVENT
-        UID:half-term-1@school.example
-        SUMMARY:February half term
-        DTSTART;VALUE=DATE:20270215
-        DTEND;VALUE=DATE:20270220
-        END:VEVENT
-        BEGIN:VEVENT
-        UID:inset-1@school.example
-        SUMMARY:INSET day (school closed to pupils)
-        DTSTART;VALUE=DATE:20270104
-        DTEND;VALUE=DATE:20270105
-        END:VEVENT
-        BEGIN:VEVENT
-        UID:spring-start@school.example
-        SUMMARY:Spring term starts
-        DTSTART;VALUE=DATE:20270105
-        END:VEVENT
-        BEGIN:VEVENT
-        UID:summer-start@school.example
-        SUMMARY:Summer term begins
-        DTSTART:20270419T083000
-        END:VEVENT
-        BEGIN:VEVENT
-        UID:sports@school.example
-        SUMMARY:Sports day
-        DTSTART;VALUE=DATE:20270610
-        END:VEVENT
-        BEGIN:VEVENT
-        UID:old@school.example
-        SUMMARY:October half term
-        DTSTART;VALUE=DATE:20261026
-        DTEND;VALUE=DATE:20261031
-        BEGIN:VALARM
-        SUMMARY:Reminder
-        END:VALARM
-        END:VEVENT
-        END:VCALENDAR
-        """;
-
-    [Fact]
-    public void A_school_calendar_is_read_with_all_day_ends_the_day_before()
-    {
-        var events = SchoolCalendar.Read(School, TimeZoneInfo.Utc);
-        Assert.Equal(6, events.Count);
-        var halfTerm = events[0];
-        Assert.Equal((new DateOnly(2027, 2, 15), (DateOnly?)new DateOnly(2027, 2, 19)), (halfTerm.Starts, halfTerm.Until));
-        Assert.Null(events[1].Until); // one day
-        Assert.Equal(new TimeOnly(8, 30), events[3].Time);
-        Assert.Equal("October half term", events[5].Title); // the alarm's summary doesn't take its place
-    }
-
-    [Theory]
-    [InlineData("February half term", FamilyKind.Holiday)]
-    [InlineData("INSET day", FamilyKind.Holiday)]
-    [InlineData("Staff training day", FamilyKind.Holiday)]
-    [InlineData("Christmas holidays", FamilyKind.Holiday)]
-    [InlineData("Spring term starts", FamilyKind.Term)]
-    [InlineData("Summer term begins", FamilyKind.Term)]
-    [InlineData("Last day of autumn term", FamilyKind.Term)]
-    [InlineData("Sports day", null)]
-    public void School_events_are_sorted_into_holidays_and_terms(string title, FamilyKind? kind) => Assert.Equal(kind, SchoolCalendar.KindOf(title));
-
-    [Fact]
-    public void Importing_again_updates_and_never_adds_twice()
-    {
-        var events = SchoolCalendar.Read(School, TimeZoneInfo.Utc);
-        var handWritten = new FamilyDate { Id = "h", Kind = FamilyKind.Term, Title = "Spring term starts", Date = new DateOnly(2027, 1, 5) };
-        var first = SchoolCalendar.Merge([handWritten], events, "Ella", Today);
-        Assert.Equal((3, 0, 1, 1), (first.Added, first.Updated, first.Same, first.Skipped)); // the October half term is over; the term start was there
-        Assert.Equal("Added 3 term dates, 1 already there. 1 other school event left out.", first.Summary);
-        Assert.All(first.Dates.Where(d => d.Source is not null), d => Assert.Equal("Ella", d.Who));
-
-        var again = SchoolCalendar.Merge(first.Dates, events, "Ella", Today);
-        Assert.Equal((0, 0, 4), (again.Added, again.Updated, again.Same));
-        Assert.Equal(first.Dates.Count, again.Dates.Count);
-
-        // The school moves half term: it is updated, not added.
-        var moved = SchoolCalendar.Read(School.Replace("20270215", "20270222", StringComparison.Ordinal).Replace("20270220", "20270227", StringComparison.Ordinal), TimeZoneInfo.Utc);
-        var third = SchoolCalendar.Merge(again.Dates, moved, "Ella", Today);
-        Assert.Equal((0, 1), (third.Added, third.Updated));
-        Assert.Contains(third.Dates, d => d.Title == "February half term" && d.Date == new DateOnly(2027, 2, 22) && d.Until == new DateOnly(2027, 2, 26));
-    }
-
-    [Fact]
-    public void A_calendar_link_may_be_webcal()
-    {
-        Assert.Equal("https://school.example/terms.ics", SchoolCalendar.Link("webcal://school.example/terms.ics")!.AbsoluteUri);
-        Assert.Null(SchoolCalendar.Link("not a link"));
-    }
-
-    // Kit lists
-
-    private static readonly FamilyDate Swimming = new() { Id = "swim", Kind = FamilyKind.Club, Title = "Swimming", Who = "Ella", Date = new DateOnly(2026, 11, 4) }; // Wednesdays
-
-    private static KitList SwimKit => new() { Id = "k1", Name = "Swimming kit", Who = "Ella", For = KitFor.Club, ClubId = "swim", Items = ["Costume", "Towel", "Goggles"] };
-
-    [Fact]
-    public void A_club_kit_list_shows_on_its_day_with_what_is_left()
-    {
-        var wednesday = new DateOnly(2026, 12, 2);
-        Assert.Empty(KitLists.Today([SwimKit], [Swimming], [], Today)); // Monday
-        var due = Assert.Single(KitLists.Today([SwimKit], [Swimming], [], wednesday));
-        Assert.Equal("Ella: swimming kit", due.Title);
-        var ticked = KitLists.Tick(SwimKit, "Towel", true, [Swimming], wednesday);
-        Assert.Equal(["Costume", "Goggles"], Assert.Single(KitLists.Today([ticked], [Swimming], [], wednesday)).Left);
-    }
-
-    [Fact]
-    public void Ticks_start_again_each_week_and_count_from_the_night_before()
-    {
-        var tuesday = new DateOnly(2026, 12, 1);
-        var ticked = KitLists.Tick(SwimKit, "Towel", true, [Swimming], tuesday);
-        Assert.Equal(["Towel"], KitLists.TickedNow(ticked, [Swimming], new DateOnly(2026, 12, 2)));
-        Assert.Empty(KitLists.TickedNow(ticked, [Swimming], new DateOnly(2026, 12, 3)));
-        Assert.Empty(KitLists.TickedNow(ticked, [Swimming], new DateOnly(2026, 12, 9)));
-    }
-
-    [Fact]
-    public void Weekday_and_trip_lists_show_on_their_days()
-    {
-        var pe = new KitList { Id = "k2", Name = "PE kit", Who = "Noah", For = KitFor.Weekday, Day = DayOfWeek.Monday, Items = ["Trainers"] };
-        Assert.Equal("Noah: PE kit", Assert.Single(KitLists.Today([pe], [], [], Today)).Title);
-        Assert.Empty(KitLists.Today([pe], [], [], Today.AddDays(1)));
-        var trip = Trip(2, 2);
-        var packing = new KitList { Id = "k3", Name = "Packing for York", For = KitFor.Trip, TripId = "t1", Items = ["Boots"] };
-        Assert.Empty(KitLists.Today([packing], [], [trip], Today));
-        Assert.Single(KitLists.Today([packing], [], [trip], Today.AddDays(1)));
-        Assert.Single(KitLists.Today([packing], [], [trip], Today.AddDays(2)));
-        // A trip's ticks last for the trip.
-        var ticked = KitLists.Tick(packing, "Boots", true, [], Today);
-        Assert.Equal(["Boots"], KitLists.TickedNow(ticked, [], Today.AddDays(30)));
-        Assert.Equal(["Costume", "Towel"], KitLists.ReadItems("Costume, Towel\ncostume"));
     }
 
     // The timer tucked away

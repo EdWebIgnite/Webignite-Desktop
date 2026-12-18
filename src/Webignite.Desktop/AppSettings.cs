@@ -77,34 +77,6 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("clickup", value);
     }
 
-    /// <summary>The family's dates: terms, clubs, appointments, birthdays (<see cref="Webignite.Core.Family.FamilyDate"/>). Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Family.FamilyDate> Family
-    {
-        get => store.GetSetting<List<Webignite.Core.Family.FamilyDate>>("family") ?? [];
-        set => store.SetSetting("family", value.ToList());
-    }
-
-    /// <summary>The trips planned (<see cref="Webignite.Core.Travel.Trip"/>). Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Travel.Trip> Trips
-    {
-        get => store.GetSetting<List<Webignite.Core.Travel.Trip>>("trips") ?? [];
-        set => store.SetSetting("trips", value.ToList());
-    }
-
-    /// <summary>How each person travels (<see cref="Webignite.Core.Travel.TravelProfile"/>); their passport and card numbers are in the password store, not here. Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Travel.TravelProfile> TravelProfiles
-    {
-        get => store.GetSetting<List<Webignite.Core.Travel.TravelProfile>>("travel-profiles") ?? [];
-        set => store.SetSetting("travel-profiles", value.ToList());
-    }
-
-    /// <summary>Kit and packing lists for clubs, weekdays and trips (<see cref="Webignite.Core.Family.KitList"/>). Shared with the other PC.</summary>
-    public IReadOnlyList<Webignite.Core.Family.KitList> KitLists
-    {
-        get => store.GetSetting<List<Webignite.Core.Family.KitList>>("kit-lists") ?? [];
-        set => store.SetSetting("kit-lists", value.ToList());
-    }
-
     /// <summary>The cards and their budgets (<see cref="Webignite.Core.Finance.CardSettings"/>). Shared with the other PC.</summary>
     public Webignite.Core.Finance.CardSettings Cards
     {

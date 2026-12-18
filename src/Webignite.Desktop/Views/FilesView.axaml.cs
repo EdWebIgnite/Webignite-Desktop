@@ -492,8 +492,6 @@ public partial class FilesView : FullBleedView
                 }
             }, "Use as a receipt"),
         };
-        if (services.Settings.PaTools)
-            lines.Add(TripLegs.FileMenu(services, path));
         if (Webignite.Core.Files.FileKinds.IsPicture(path) && services.ReadPictureText is not null)
             lines.Add(new MenuLine("Read the text", () => services.Go.ReadPictureText(path)) { Tip = "Copies the words in the picture and shows them in Text from the screen" });
         return lines;

@@ -20,8 +20,6 @@ public enum Page
     Diary,
     Studio,
     Domains,
-    Trips,
-    Family,
     Lists,
     Briefs,
     FindTime,
@@ -225,11 +223,6 @@ public sealed class Navigator
     /// <summary>Plays the showcase tour over the main window (demo data only).</summary>
     public void PlayTour() => PlayTourAction?.Invoke();
 
-    internal Action<string>? OpenTripAction { get; set; }
-
-    /// <summary>Opens a trip on the Trips page.</summary>
-    public void Trip(string id) => OpenTripAction?.Invoke(id);
-
     internal Action? OpenCardsAction { get; set; }
 
     /// <summary>Opens Money on its Cards tab: the cards, budgets and receipts to get in.</summary>
@@ -261,17 +254,14 @@ public sealed class Navigator
     public void MoneyMonth(DateOnly month) => OpenMoneyMonthAction?.Invoke(month);
 
     /// <summary>
-    /// Opens what one of the sweep's finds is about: the trip, the task, the diary at that day, the cards (a budget,
-    /// a receipt, a spend on the wrong company), the invoices or Family.
+    /// Opens what one of the sweep's finds is about: the task, the diary at that day, the cards (a budget,
+    /// a receipt, a spend on the wrong company), or the invoices.
     /// </summary>
     public void Alert(Webignite.Core.Alerts.SweepAlert alert)
     {
         var link = Webignite.Core.Alerts.Sweeps.Link(alert);
         switch (alert.Kind)
         {
-            case Webignite.Core.Alerts.AlertKind.Trip or Webignite.Core.Alerts.AlertKind.Passport when link.Id is { } trip:
-                Trip(trip);
-                break;
             case Webignite.Core.Alerts.AlertKind.Renewal:
                 To(Page.Renewals);
                 break;
@@ -287,14 +277,8 @@ public sealed class Navigator
             case Webignite.Core.Alerts.AlertKind.Invoice:
                 To(Page.Invoices);
                 break;
-            case Webignite.Core.Alerts.AlertKind.Family:
-                To(Page.Family);
-                break;
             case Webignite.Core.Alerts.AlertKind.Birthday when link.Id is { } person:
                 Person(person);
-                break;
-            case Webignite.Core.Alerts.AlertKind.Trip:
-                To(Page.Trips);
                 break;
             case Webignite.Core.Alerts.AlertKind.Diary:
                 To(Page.Calendar);
