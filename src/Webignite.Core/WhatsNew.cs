@@ -27,10 +27,12 @@ public static class WhatsNew
 {
     // The areas fixes are named by.
     public const string Mail = "Mail", Billing = "Quotes and invoices", Clients = "Clients", Planner = "Planner",
-        Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app";
+        Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app",
+        Overview = "Overview";
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-18-fixes", [], [Overview]),
         new("2026-12-17-overview-tab",
         [
             "Overview has a tab of its own, first across the top before Mail, and is first on the side menu and the dock. It has no ribbon under it, so the page has more room, and it is no longer on Planner's ribbon.",
