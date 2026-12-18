@@ -1626,7 +1626,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="Set each company's accountant and folder" Command="{Binding OpenPeopleCommand}"
-                  ToolTip.Tip="Under People and companies, a company's Billing" />
+                  ToolTip.Tip="Under Companies, a company's Billing" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Button Classes="quiet" Content="Run now for last month" Command="{Binding RunNowCommand}" IsEnabled="{Binding !Running}" />
@@ -1894,39 +1894,10 @@
 
     <Border Classes="card titled" IsVisible="{Binding ShowPeople}">
       <StackPanel Spacing="12">
-        <TextBlock Classes="h2" Text="People and companies" />
+        <TextBlock Classes="h2" Text="Companies" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="The people you work for and their companies. A task can be for one person and belong to one company; each shows as a dot in its own colour, and My day and projects can show just one person's or one company's tasks. In the add box, @Sam is who it's for and #Northfield its company." />
-        <StackPanel c:Table.Columns="*>180,=160,=110,=48" Margin="-20,0">
-        <Border Classes="tablehead">
-          <c:TableHead>
-            <TextBlock Grid.Column="0" Text="Person" />
-            <TextBlock Grid.Column="1" Text="Colour" />
-            <TextBlock Grid.Column="2" Text="Family" />
-          </c:TableHead>
-        </Border>
-        <ItemsControl ItemsSource="{Binding People.People}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PersonEditRow">
-              <Border Classes="trow">
-              <c:TableRow>
-                <TextBox Grid.Column="0" Text="{Binding Name}" />
-                <c:ColourButton Grid.Column="1" Code="{Binding Code}" ShowAlpha="False" PickCommand="{Binding PickColourCommand}" HorizontalAlignment="Left" />
-                <CheckBox Grid.Column="2" IsChecked="{Binding Family}" ToolTip.Tip="For family tasks: school, clubs, birthdays, the house" />
-                <Button Grid.Column="3" Classes="link" Padding="6,4" Command="{Binding RemoveCommand}" HorizontalAlignment="Right" ToolTip.Tip="Take off. Their tasks stay; Undo puts them back.">
-                  <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
-                </Button>
-              </c:TableRow>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        </StackPanel>
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="quiet" Content="Add" Command="{Binding People.AddPersonCommand}" Margin="8,0,0,0" />
-          <TextBox Text="{Binding People.NewPerson}" PlaceholderText="Someone you work for, e.g. Sam" />
-        </DockPanel>
-        <StackPanel c:Table.Columns="*>180,=110,=160,=48" Margin="-20,8,-20,0">
+                   Text="The companies you run, if there's more than one. Each bills its own way under Billing (its Xero organisation, currency, VAT and numbers) and has its own colour. A task can belong to one, and My day and projects can show just one company's tasks. In the add box, #Northfield is its company." />
+        <StackPanel c:Table.Columns="*>180,=110,=160,=48" Margin="-20,0">
         <Border Classes="tablehead">
           <c:TableHead>
             <TextBlock Grid.Column="0" Text="Company" />
@@ -1957,6 +1928,43 @@
         <DockPanel>
           <Button DockPanel.Dock="Right" Classes="quiet" Content="Add" Command="{Binding People.AddCompanyCommand}" Margin="8,0,0,0" />
           <TextBox Text="{Binding People.NewCompany}" PlaceholderText="A company, e.g. Northfield Homes Ltd" />
+        </DockPanel>
+      </StackPanel>
+    </Border>
+    <!-- The people you work for: a personal assistant tool, only while those are switched on. -->
+    <Border Classes="card titled" IsVisible="{Binding ShowPaPeople}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="People you work for" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Whose admin you run. A task can be for one of them, with a dot in their colour, and Lists, My day and projects can show just one person's tasks. In the add box, @Sam says who it's for. Tick Household for the home's own tasks." />
+        <StackPanel c:Table.Columns="*>180,=160,=110,=48" Margin="-20,0">
+        <Border Classes="tablehead">
+          <c:TableHead>
+            <TextBlock Grid.Column="0" Text="Person" />
+            <TextBlock Grid.Column="1" Text="Colour" />
+            <TextBlock Grid.Column="2" Text="Household" />
+          </c:TableHead>
+        </Border>
+        <ItemsControl ItemsSource="{Binding People.People}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PersonEditRow">
+              <Border Classes="trow">
+              <c:TableRow>
+                <TextBox Grid.Column="0" Text="{Binding Name}" />
+                <c:ColourButton Grid.Column="1" Code="{Binding Code}" ShowAlpha="False" PickCommand="{Binding PickColourCommand}" HorizontalAlignment="Left" />
+                <CheckBox Grid.Column="2" IsChecked="{Binding Family}" ToolTip.Tip="For the home's own tasks: school, clubs, birthdays, the house" />
+                <Button Grid.Column="3" Classes="link" Padding="6,4" Command="{Binding RemoveCommand}" HorizontalAlignment="Right" ToolTip.Tip="Take off. Their tasks stay; Undo puts them back.">
+                  <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                </Button>
+              </c:TableRow>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </StackPanel>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="quiet" Content="Add" Command="{Binding People.AddPersonCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding People.NewPerson}" PlaceholderText="Someone you work for, e.g. Sam" />
         </DockPanel>
       </StackPanel>
     </Border>

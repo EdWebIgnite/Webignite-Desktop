@@ -12,8 +12,8 @@
     </StackPanel>
 
     <c:EmptyState IsVisible="{Binding NoPeople}" Icon="{StaticResource Icon.Contacts}" Title="Nobody to list yet"
-                  Text="Add the people you work for in Settings, People and companies, and give their tasks a For." />
-    <Button Classes="quiet" Content="Open People and companies" Command="{Binding OpenPeopleSettingsCommand}" IsVisible="{Binding NoPeople}" HorizontalAlignment="Left" />
+                  Text="Add the people you work for in Settings, Companies, and give their tasks a For." />
+    <Button Classes="quiet" Content="Open People you work for" Command="{Binding OpenPeopleSettingsCommand}" IsVisible="{Binding NoPeople}" HorizontalAlignment="Left" />
 
     <StackPanel Spacing="12" IsVisible="{Binding HasPeople}">
       <c:TabRow Classes="tabs-line">

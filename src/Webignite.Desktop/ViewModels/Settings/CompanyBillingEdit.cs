@@ -6,7 +6,7 @@ using Webignite.Core.People;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
-/// How one company bills, under its row in Settings, People and companies: its Xero organisation, currency, VAT,
+/// How one company bills, under its row in Settings, Companies: its Xero organisation, currency, VAT,
 /// numbering and sending mailbox. Made when Billing is opened. Each change saves as it is made; anything left on
 /// "as in Settings" uses the app-wide setting.
 /// </summary>

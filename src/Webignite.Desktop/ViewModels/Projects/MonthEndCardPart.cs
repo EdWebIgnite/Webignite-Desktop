@@ -161,7 +161,7 @@ public sealed partial class MonthAccountantRow(MonthPack pack, Webignite.Core.Pe
 {
     public string Name => pack.Name;
     public string About =>
-        (company?.AccountantEmail is { Length: > 0 } email ? $"To {company.AccountantName ?? email}, {email}. " : "No accountant's address yet (Settings, People and companies, Billing). ")
+        (company?.AccountantEmail is { Length: > 0 } email ? $"To {company.AccountantName ?? email}, {email}. " : "No accountant's address yet (Settings, Companies, Billing). ")
         + (pack.Zip is not null ? "With the summary, the spends sheet and the receipts zipped." : pack.TooBigToAttach ? $"With the summary and the spends sheet; the receipts come to {MonthEnd.Megabytes(pack.Bytes)}, so the mail says where the folder is." : "With the summary and the spends sheet.");
 
     [RelayCommand]

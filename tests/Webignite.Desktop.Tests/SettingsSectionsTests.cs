@@ -65,7 +65,7 @@ public sealed class SettingsSectionsTests
     {
         Assert.Equal(
         [
-            "Your organisation", "People and companies", "Mail", "Email wording", "Quotes and invoices", "Shops", "Diaries and hours", "Files", "Notes",
+            "Your organisation", "Companies", "Mail", "Email wording", "Quotes and invoices", "Shops", "Diaries and hours", "Files", "Notes",
             "Screenshots and screen tools", "Reminders and sweeps", "Shortcuts", "Features", "Look and feel", "Colours", "Xero", "Claude and ChatGPT",
             "Account and sync", "Backups", "Help and what's new",
         ], SettingsViewModel.Sections.Select(s => s.Title));

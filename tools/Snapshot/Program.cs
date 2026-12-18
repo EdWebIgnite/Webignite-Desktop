@@ -8223,6 +8223,13 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         var demoSettings = (SettingsViewModel)demoVm[Page.Settings].Main.Page;
         demoSettings.Open("people");
         SaveDemo(Page.Settings, "demo-settings-people");
+        // With the personal assistant tools off, only the companies show: nobody to work for.
+        demoSettings.PaTools = false;
+        Dispatcher.UIThread.RunJobs();
+        Check("Companies without the PA tools has no People you work for", demoSettings.ShowPeople && !demoSettings.ShowPaPeople);
+        SaveDemo(Page.Settings, "demo-settings-companies-pa-off");
+        demoSettings.PaTools = true;
+        Dispatcher.UIThread.RunJobs();
         var homesRow = demoSettings.People.Companies.Single(c => c.Name == "Alex Mercer Books Ltd");
         homesRow.ToggleBillingCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
