@@ -41,7 +41,7 @@ public sealed class AssistantBusinessTests : IDisposable
 
         // A client an assistant adds has only its name until Eddie accepts the rest.
         Assert.Null(added.Client.ContactPerson);
-        Assert.Equal(["Contact person", "Email", "Hourly rate"], added.WaitingForEddie.Select(w => w.Detail));
+        Assert.Equal(["Contact person", "Email", "Hourly rate"], added.WaitingToConfirm.Select(w => w.Detail));
         var clients = new ClientService(store);
         clients.Accept(added.Client.Id);
 
@@ -52,7 +52,7 @@ public sealed class AssistantBusinessTests : IDisposable
         // Suggested only: the phone waits for Eddie, and the client is as it was.
         Assert.Null(changed.Client.Phone);
         Assert.Equal("Anna", changed.Client.ContactPerson);
-        Assert.Equal([new AssistantBusiness.SuggestedLine("Phone", "", "082 555 0100")], changed.WaitingForEddie);
+        Assert.Equal([new AssistantBusiness.SuggestedLine("Phone", "", "082 555 0100")], changed.WaitingToConfirm);
         var (accepted, problems) = clients.Accept(added.Client.Id, [ClientSuggestions.Phone]);
         Assert.Empty(problems);
         Assert.Equal("082 555 0100", accepted!.Phone);

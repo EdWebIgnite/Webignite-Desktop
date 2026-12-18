@@ -61,4 +61,18 @@ public sealed class FeaturesTests
         Assert.Equal(FeatureCatalogue.All.Count, FeatureCatalogue.All.Select(f => f.Key).Distinct().Count());
         Assert.All(FeatureCatalogue.All, f => Assert.False(string.IsNullOrWhiteSpace(f.Line)));
     }
+
+    [Fact]
+    public void The_personal_assistant_tools_are_offered_to_assistants_only_while_switched_on()
+    {
+        foreach (var tool in new[] { "card_spends", "friday_reconcile", "month_end", "trips", "family" })
+        {
+            Assert.False(PaSwitch.OffersTool(false, tool));
+            Assert.True(PaSwitch.OffersTool(true, tool));
+        }
+        // The rest of the day-to-day tools stay, switch or not.
+        Assert.True(PaSwitch.OffersTool(false, "my_day"));
+        Assert.True(PaSwitch.OffersTool(false, "waiting_to_confirm"));
+        Assert.True(PaSwitch.OffersTool(false, "draft_reply"));
+    }
 }

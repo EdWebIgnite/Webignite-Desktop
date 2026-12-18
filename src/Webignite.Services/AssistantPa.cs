@@ -111,7 +111,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     public IReadOnlyList<object> Triage(int each = 15)
     {
         var learned = Setting<TriageLearning>("triage-learned");
-        var groups = Core.Mail.Triage.Groups(Setting<TriageSettings>("triage-groups").Own, Setting<bool?>("pa-tools") == true);
+        var groups = Core.Mail.Triage.Groups(Setting<TriageSettings>("triage-groups").Own, Setting<bool?>(Core.Layout.PaSwitch.SettingName) == true);
         var inbox = Inbox().Where(m => !m.Answered).OrderByDescending(m => m.Date).ToList();
         return [.. groups.Select(g => (object)new
         {

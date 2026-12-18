@@ -295,15 +295,15 @@ public sealed class AppSettings(LocalStore store)
     }
 
     /// <summary>
-    /// The personal assistant tools: Trips, Family, ClickUp and voice notes, made for running
-    /// someone else's admin. Off unless switched on in Settings, Look and feel.
+    /// The personal assistant tools, made for running someone else's admin (<see cref="Webignite.Core.Layout.PaSwitch"/>).
+    /// Off unless switched on in Settings, Features; on this PC only.
     /// </summary>
     public bool PaTools
     {
-        get => store.GetSetting<bool?>("pa-tools") ?? false;
+        get => store.GetSetting<bool?>(Webignite.Core.Layout.PaSwitch.SettingName) ?? false;
         set
         {
-            store.SetSetting("pa-tools", value);
+            store.SetSetting(Webignite.Core.Layout.PaSwitch.SettingName, value);
             PaToolsChanged?.Invoke();
         }
     }

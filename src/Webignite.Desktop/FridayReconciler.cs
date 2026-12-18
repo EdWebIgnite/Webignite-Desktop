@@ -28,7 +28,8 @@ public sealed class FridayReconciler(AppServices services)
     /// <summary>The minute's look: runs it when due, else tells a result still waiting to be told once the quiet ends.</summary>
     public void Tick(DateTimeOffset now)
     {
-        if (IsRunning)
+        // Card spends and receipts are someone else's admin: one of the personal assistant tools.
+        if (IsRunning || !services.Settings.PaTools)
             return;
         if (FridayReconcile.Due(services.Settings.FridayReconcile, services.Settings.FridayLastRun, now))
         {

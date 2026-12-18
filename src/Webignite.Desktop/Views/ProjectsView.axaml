@@ -568,7 +568,7 @@
           </Border>
 
           <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Projects}" Title="No projects yet"
-                        Text="Type a name above to start one: a trip, the month-end receipts, a party, anything with steps." />
+                        Text="Type a name above to start one: a move, a product launch, an event, anything with steps." />
 
           <StackPanel Spacing="6" IsVisible="{Binding HasShared}">
             <TextBlock Classes="section" Text="{Binding SharedHeading}" />
@@ -895,7 +895,7 @@
           </StackPanel>
           <DockPanel>
             <Button DockPanel.Dock="Right" Classes="primary" Content="Add" Command="{Binding MyTodosPart.AddTodoCommand}" Margin="8,0,0,0" />
-            <TextBox Text="{Binding MyTodosPart.NewTodo}" PlaceholderText="Add a task, e.g. Call the school Friday at 3pm #Family, then Enter" KeyDown="TodoKey"
+            <TextBox Text="{Binding MyTodosPart.NewTodo}" PlaceholderText="Add a task, e.g. Call Sam Friday at 3pm #Work, then Enter" KeyDown="TodoKey"
                      ToolTip.Tip="Write when (today, Friday, next week, 4 Dec, at 3pm), who (@name), which project (#name) and ! for high priority, anywhere in the line." />
           </DockPanel>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding MyTodosPart.MyMessage}" IsVisible="{Binding MyTodosPart.HasMyMessage}" />

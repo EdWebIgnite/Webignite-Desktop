@@ -31,7 +31,7 @@ public sealed partial class FridayCardPart : ObservableObject
     public static FridayCardPart? For(AppServices services)
     {
         var result = services.Settings.Friday;
-        return FridayReconciler.Shows(result, DateOnly.FromDateTime(DateTime.Today)) ? new FridayCardPart(services, result) : null;
+        return services.Settings.PaTools && FridayReconciler.Shows(result, DateOnly.FromDateTime(DateTime.Today)) ? new FridayCardPart(services, result) : null;
     }
 
     /// <summary>The result changed: the lines are read again; open lists are made again.</summary>

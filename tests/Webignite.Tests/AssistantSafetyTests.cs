@@ -107,7 +107,7 @@ public sealed class AssistantSafetyTests : IDisposable
         var changed = business.UpdateClient("Karoo", email: "accounts@kar00.co.za", name: "Karoo Roasters");
         Assert.Equal("accounts@karoo.co.za", changed.Client.Email);
         Assert.Equal("Karoo Coffee Roasters", changed.Client.Name);
-        Assert.Equal(["Name", "Email"], changed.WaitingForEddie.Select(w => w.Detail));
+        Assert.Equal(["Name", "Email"], changed.WaitingToConfirm.Select(w => w.Detail));
         // A name another client already has can't even be suggested.
         business.AddClient("Bosveld Builders");
         Assert.Throws<ArgumentException>(() => business.UpdateClient("Karoo", name: "Bosveld Builders"));

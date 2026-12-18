@@ -44,7 +44,7 @@ public static class BriefDrafts
         var opened = services.Drafts.Open(new MailDraft(mailbox, to.Count == 0 ? null : string.Join(", ", to), draft.Subject, draft.Body)
         {
             Note = note,
-            NoAddress = "Type who it goes to in To: the people you work for.",
+            NoAddress = "Type who it goes to in To.",
         });
         return opened ? null : MailDrafts.AnotherOpen;
     }

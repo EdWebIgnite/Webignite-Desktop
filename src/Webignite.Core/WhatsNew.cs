@@ -32,6 +32,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-18-pa-switch",
+        [
+            "The personal assistant tools switch is now in Settings, Features, still for this PC only. Lists, the Friday reconcile and the month-end (card spends and receipts) are part of it, so with it off they don't run or show, and Claude and ChatGPT aren't offered them.",
+            "The Planner's examples suit any business now, not a personal assistant's day.",
+        ],
+        []),
         new("2026-12-18-fixes", [], [Overview]),
         new("2026-12-17-overview-tab",
         [

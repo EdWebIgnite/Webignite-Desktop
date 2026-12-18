@@ -317,7 +317,8 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Home, "My day", () => new ProjectsViewModel(services, myDay: true), "Home", fullBleed: true) { InPlanner = true },
             new Module(Page.Inbox, "Inbox", () => new InboxViewModel(services), "Inbox") { InPlanner = true },
             new Module(Page.Projects, "Projects", () => new ProjectsViewModel(services), "Projects", fullBleed: true) { InPlanner = true },
-            new Module(Page.Lists, "Lists", () => new PersonListsViewModel(services), "Lists") { InPlanner = true },
+            // A list for each person worked for: one of the personal assistant tools.
+            new Module(Page.Lists, "Lists", () => new PersonListsViewModel(services), "Lists") { InPlanner = true, ForPa = true },
             new Module(Page.Calendar, "Calendar", () => new CalendarViewModel(services), "Calendar", fullBleed: true) { InPlanner = true },
             new Module(Page.Briefs, "Briefs", () => new MeetingBriefsViewModel(services), "Briefs") { InPlanner = true },
             new Module(Page.FindTime, "Find a time", () => new FindTimeViewModel(services), "FindTime") { InPlanner = true },

@@ -21,7 +21,7 @@
     <!-- Find a time and the meeting briefs, a click away from the diaries they work from. -->
     <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Top">
       <Button Classes="quiet" Content="Meeting briefs" Command="{Binding OpenBriefsCommand}" ToolTip.Tip="A brief for each of the next working day's meetings" />
-      <Button Classes="quiet" Content="Find a time" Command="{Binding FindTimeCommand}" ToolTip.Tip="Times free in the diaries of the people you work for, to offer by mail" />
+      <Button Classes="quiet" Content="Find a time" Command="{Binding FindTimeCommand}" ToolTip.Tip="Times you're free, to offer them by mail" />
     </StackPanel>
 
     <!-- The card, with a handle under it to make the month shorter or taller -->

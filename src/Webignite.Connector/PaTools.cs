@@ -9,15 +9,16 @@ using Webignite.Services;
 namespace Webignite.Connector;
 
 /// <summary>
-/// The PA work for Claude and ChatGPT: read the day, the matrix, waiting on, the two weeks ahead, diary problems,
-/// the inbox by group, card spends, trips and family; and prepare a task, a meeting move, a reply, a summary or a
-/// chase, each of which waits in Webignite for Eddie to Confirm or Decline. Nothing here sends, books, pays,
-/// approves or deletes.
+/// The day-to-day work for Claude and ChatGPT: read the day, the matrix, waiting on, the two weeks ahead, diary problems
+/// and the inbox by group; and prepare a task, a meeting move, a reply, a summary or a chase, each of which waits in
+/// Ignis for Eddie to Confirm or Decline. Card spends, the Friday reconcile, the month-end, trips and family are offered
+/// only while the personal assistant tools are on (<see cref="Webignite.Core.Layout.PaSwitch"/>, filtered in Program).
+/// Nothing here sends, books, pays, approves or deletes.
 /// </summary>
 [McpServerToolType]
 public sealed class PaTools(AssistantPa pa, LocalStore store)
 {
-    private const string Waits = " It only waits in Ignis for Eddie to Confirm or Decline; nothing happens until he does. Check waiting_for_eddie first so it isn't prepared twice.";
+    private const string Waits = " It only waits in Ignis for Eddie to Confirm or Decline; nothing happens until he does. Check waiting_to_confirm first so it isn't prepared twice.";
 
     [McpServerTool(Name = "my_day", Title = "My day", ReadOnly = true, OpenWorld = false)]
     [Description("Today: meetings with any diary problems, tasks due and overdue, who is being waited on, and what the sweep found.")]
@@ -73,9 +74,9 @@ public sealed class PaTools(AssistantPa pa, LocalStore store)
         + "categories set and to choose. Read it first for the month-end routine.")]
     public string MonthEnd() => Run(pa.MonthEnd);
 
-    [McpServerTool(Name = "waiting_for_eddie", Title = "Prepared, waiting for Eddie", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = "waiting_to_confirm", Title = "Waiting to be confirmed", ReadOnly = true, OpenWorld = false)]
     [Description("What you or the other assistant prepared that still waits for Eddie to Confirm or Decline.")]
-    public string WaitingForEddie() => Run(pa.StillWaiting);
+    public string WaitingToConfirm() => Run(pa.StillWaiting);
 
     [McpServerTool(Name = "propose_task", Title = "Propose a task", ReadOnly = false, Destructive = false, OpenWorld = false)]
     [Description("Prepares a task for Eddie to add. Write it as the add box reads it: what, then a day (Friday, 4 Dec), a time (at 3pm), @who it's for, #project or company, ! for high priority." + Waits)]
