@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Text.Json;
 
@@ -52,15 +53,17 @@ public sealed class LockedSecretStore(string path, Func<byte[], byte[]> protect,
 
     private FileStream WaitForTurn()
     {
-        for (var tries = 0; ; tries++)
+        // By the clock, not by counting tries: a wait can be cut short, and then the tries run out in no time.
+        var waiting = Stopwatch.StartNew();
+        while (true)
         {
             try
             {
                 return new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException) when (tries < 100)
+            catch (IOException) when (waiting.Elapsed < TimeSpan.FromSeconds(10))
             {
-                Thread.Sleep(50);
+                Thread.Sleep(Random.Shared.Next(10, 50));
             }
         }
     }

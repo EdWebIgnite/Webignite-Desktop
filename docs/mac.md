@@ -31,6 +31,10 @@ Not there: screenshots, screen recording, the ruler, picking a colour or text fr
 - `tools/MacCheck` tries what only a real Mac can: the Keychain, the database, the Bin, the PDF library, the browser. Started without `check` it is a small browser to try by hand.
 - `.github/workflows/mac.yml` runs on GitHub's Intel Mac at every push to a working branch: MacCheck, an update from one version to the next, then the real app, started twice on data of its own. What it found is in the notes on the run, and the app is there to download (`ignis-mac-intel`).
 
+## Updates
+
+Ignis updates itself as on Windows (Velopack). Tried on GitHub's Mac: a test app went from one version to the next and started again. After it the program's own signature holds, but the Mac's check of the whole app doesn't, as the update package drops the signatures of the .NET files beside it. The updated app still ran. If a Mac ever refuses it, download it again; the data is in another folder and stays.
+
 ## Putting out a version
 
 In GitHub, Actions, Mac, Run workflow, on main. It builds the version, tries it, and puts it on the release tagged `mac`, where installed copies look. By hand, not at every merge, as each one may make the Mac ask about the Keychain again.
