@@ -571,15 +571,16 @@ notifications and the taskbar pin; sync on the PC (what goes, how records are me
 copies), the account client and its keys, and the whole sync server; what Claude and ChatGPT can do through the
 connector for mail, attachments, folders, rules, quotes and invoices, clients, contacts, notes, the calendar, time,
 renewals, projects, tasks and to-dos, the day, triage and proposal tools, and how their changes are put back;
-Overview, its approvals and its Needs you list, quick search, the chat window and its service; on the phone, signing in from a PC, the mailbox QR code, its services, the
+Overview, its approvals, figures, cards and Needs you list, quick search and its ranking, the chat window, its
+service and rules; on the phone, signing in from a PC, the mailbox QR code, its services, the
 background mail check and the mail viewer.
 
 On the phone the screens were read too: the shell and its lock, the mail list, the reader, writing and sending,
 settings, signing in by QR code, adding a mailbox, and the calendar, My day, client, task and billing screens, with
 the Android wrapper's key, secret store, background worker, viewer and links.
 
-Not read line by line yet: the wording of each connector tool; the chat's stickers; the rules behind Overview's
-figures, briefs and cards other than Needs you; the areas' tile pages; the phone's quote and invoice screen and its small controls; the page layouts; the demo data
+Not read line by line yet: the wording of each connector tool (what each does was read); the chat's stickers; the
+wording of the daily and weekly briefs; the areas' tile pages; the phone's quote and invoice screen and its small controls; the page layouts; the demo data
 and the walkthrough; the code for looks, motion and palettes.
 
 ### Medium
