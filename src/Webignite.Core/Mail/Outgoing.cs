@@ -236,6 +236,9 @@ public static class Replies
     /// <summary>Marks the typed part of the HTML, so a reopened draft gets back exactly what was written.</summary>
     public const string BodyClass = "webignite-body";
 
+    /// <summary>How the quoted mail starts in a reply's HTML, so a reopened draft finds it again.</summary>
+    public const string QuoteOpen = "<blockquote style=\"margin:0 0 0 .8ex; border-left:1px solid #ccc; padding-left:1ex\">";
+
     /// <summary>The HTML version: the new text, then the earlier message in a quote block.</summary>
     public static string HtmlPart(OutgoingMail mail, string? signatureImageId = null)
     {
@@ -250,7 +253,7 @@ public static class Replies
         if (mail.Quote is { } quote)
         {
             html.Append("<br><div>").Append(WebUtility.HtmlEncode(quote.Header).Replace("\n", "<br>")).Append("</div>");
-            html.Append(quote.IsForward ? "<div>" : "<blockquote style=\"margin:0 0 0 .8ex; border-left:1px solid #ccc; padding-left:1ex\">");
+            html.Append(quote.IsForward ? "<div>" : QuoteOpen);
             html.Append(quote.Html ?? MailHtml.FromText(quote.Text));
             html.Append(quote.IsForward ? "</div>" : "</blockquote>");
         }

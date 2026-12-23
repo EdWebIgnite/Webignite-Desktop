@@ -723,6 +723,10 @@ public sealed class AppServices : IDisposable
     public Webignite.Mail.MailWatch MailWatch => mailWatch ??= new Webignite.Mail.MailWatch(Secrets);
     private Webignite.Mail.MailWatch? mailWatch;
 
+    /// <summary>Copies of mail between Send and gone, so none is lost when the app stops in between.</summary>
+    public MailsOnTheirWay OnTheirWay => onTheirWay ??= new MailsOnTheirWay(this);
+    private MailsOnTheirWay? onTheirWay;
+
     /// <summary>Files copied or cut in Files, waiting to be pasted, in any Files tab or window.</summary>
     public Files.FileClipboard FileClipboard { get; } = new();
 

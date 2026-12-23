@@ -22,7 +22,7 @@ public sealed partial class ContactsViewModel
             return;
         try
         {
-            var text = await File.ReadAllTextAsync(path);
+            var text = await Webignite.Core.TextFiles.ReadAsync(path);
             var now = DateTimeOffset.UtcNow;
             var read = Path.GetExtension(path).Equals(".csv", StringComparison.OrdinalIgnoreCase)
                 ? ContactFiles.FromCsv(text, now)

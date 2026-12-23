@@ -7,8 +7,11 @@ namespace Webignite.Mail;
 /// <summary>Builds the message that goes out, and reads a saved draft back into something editable.</summary>
 public static partial class MailComposer
 {
-    /// <summary>Header that marks the part of a draft that was typed, so a reopened draft doesn't quote the quote.</summary>
-    private const string QuoteHeader = "X-Webignite-Quote";
+    /// <summary>
+    /// Header on a draft that marks the part that was typed, so a reopened one doesn't quote the quote. Taken off when the
+    /// mail is sent.
+    /// </summary>
+    public const string QuoteHeader = "X-Webignite-Quote";
 
     /// <summary>Header on drafts that Claude or ChatGPT saved, so the app can say who wrote it.</summary>
     public const string DraftedByHeader = "X-Webignite-Drafted-By";
@@ -189,7 +192,7 @@ public static partial class MailComposer
                 var quoted = newline > 0 ? rest[(newline + 1)..] : "";
                 if (kind != "forward")
                     quoted = string.Join('\n', quoted.Split('\n').Select(l => l.StartsWith("> ", StringComparison.Ordinal) ? l[2..] : l == ">" ? "" : l));
-                quote = new Quoted(header, quoted.TrimEnd(), null, kind == "forward");
+                quote = new Quoted(header, quoted.TrimEnd(), QuotedHtml(draft, kind == "forward"), kind == "forward");
                 text = text[..marker].TrimEnd();
             }
         }
@@ -219,10 +222,48 @@ public static partial class MailComposer
     {
         if (draft.HtmlBody is not { } html)
             return (null, []);
+        var (start, end) = Typed(html);
+        if (start < 0)
+            return (null, []);
+        var inner = html[start..end];
+        var images = draft.BodyParts.OfType<MimePart>()
+            .Where(p => p.ContentId is { Length: > 0 } && p.Content is not null && inner.Contains("cid:" + p.ContentId, StringComparison.Ordinal))
+            .Select(p =>
+            {
+                using var bytes = new MemoryStream();
+                p.Content!.DecodeTo(bytes);
+                return new InlineImage(p.ContentId!, bytes.ToArray(), p.ContentType.MimeType);
+            })
+            .ToList();
+        return (inner, images);
+    }
+
+    /// <summary>
+    /// The earlier mail in a draft made here, laid out as it was and with its pictures, so finishing the draft later
+    /// quotes it as it would have at once. Null when the draft was changed elsewhere; its plain text is used then.
+    /// </summary>
+    private static string? QuotedHtml(MimeMessage draft, bool forward)
+    {
+        if (draft.HtmlBody is not { } html || Typed(html) is not (>= 0, var end))
+            return null;
+        const string headerOpen = "<br><div>", close = "</div>";
+        var rest = html[(end + close.Length)..].Trim();
+        if (!rest.StartsWith(headerOpen, StringComparison.Ordinal))
+            return null;
+        rest = rest[(rest.IndexOf(close, StringComparison.Ordinal) + close.Length)..];
+        var (open, shut) = forward ? ("<div>", "</div></div>") : (Replies.QuoteOpen, "</blockquote></div>");
+        return rest.StartsWith(open, StringComparison.Ordinal) && rest.EndsWith(shut, StringComparison.Ordinal) && rest.Length >= open.Length + shut.Length
+            ? MailHtml.Sanitise(MailReader.InlineImages(draft, rest[open.Length..^shut.Length]), allowRemoteImages: true)
+            : null;
+    }
+
+    // Where the typed part of a draft's HTML starts and ends, or (-1, -1) when the draft wasn't made here.
+    private static (int Start, int End) Typed(string html)
+    {
         var marker = $"<div class=\"{Replies.BodyClass}\">";
         var start = html.IndexOf(marker, StringComparison.Ordinal);
         if (start < 0)
-            return (null, []);
+            return (-1, -1);
         start += marker.Length;
         // The matching </div>: count the divs opened and closed inside.
         var depth = 1;
@@ -232,7 +273,7 @@ public static partial class MailComposer
             var open = html.IndexOf("<div", at, StringComparison.OrdinalIgnoreCase);
             var close = html.IndexOf("</div>", at, StringComparison.OrdinalIgnoreCase);
             if (close < 0)
-                return (null, []);
+                return (-1, -1);
             if (open >= 0 && open < close)
             {
                 depth++;
@@ -244,17 +285,7 @@ public static partial class MailComposer
                 at = close + 6;
             }
         }
-        var inner = html[start..(at - 6)];
-        var images = draft.BodyParts.OfType<MimePart>()
-            .Where(p => p.ContentId is { Length: > 0 } && p.Content is not null && inner.Contains("cid:" + p.ContentId, StringComparison.Ordinal))
-            .Select(p =>
-            {
-                using var bytes = new MemoryStream();
-                p.Content!.DecodeTo(bytes);
-                return new InlineImage(p.ContentId!, bytes.ToArray(), p.ContentType.MimeType);
-            })
-            .ToList();
-        return (inner, images);
+        return (start, at - 6);
     }
 
     private static int FindReplyHeader(string text)

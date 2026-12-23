@@ -158,7 +158,7 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
         }
         catch (MailException e)
         {
-            Problem = e.Message + " Mail opened before can still be read without internet.";
+            Problem = e is MailUnreadableException ? e.Message : e.Message + " Mail opened before can still be read without internet.";
         }
         finally
         {

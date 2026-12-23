@@ -14,6 +14,11 @@
     <Using Include="Webignite.Core.Documents" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The stand-in mail servers, shared with the other tests. -->
+    <Compile Include="..\Webignite.Tests\FakeImapServer.cs" Link="FakeImapServer.cs" />
+    <Compile Include="..\Webignite.Tests\FakeSmtpServer.cs" Link="FakeSmtpServer.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Webignite.Desktop\Webignite.Desktop.csproj" />
     <ProjectReference Include="..\..\src\Webignite.Data\Webignite.Data.csproj" />
   </ItemGroup>

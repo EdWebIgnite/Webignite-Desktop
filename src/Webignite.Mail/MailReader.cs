@@ -6,10 +6,18 @@ namespace Webignite.Mail;
 /// <summary>Turns a raw message into what the reader shows, and gets attachments out of it.</summary>
 public static class MailReader
 {
+    /// <summary>The message, taken apart. Throws <see cref="MailUnreadableException"/> when it isn't written as mail is.</summary>
     public static MimeMessage Parse(byte[] mime)
     {
-        using var stream = new MemoryStream(mime);
-        return MimeMessage.Load(stream);
+        try
+        {
+            using var stream = new MemoryStream(mime);
+            return MimeMessage.Load(stream);
+        }
+        catch (FormatException e)
+        {
+            throw new MailUnreadableException(e);
+        }
     }
 
     /// <param name="forViewer">Tidied to fit the app's viewer (<see cref="MailTidy"/>); off for what a reply or forward quotes, which stays as sent.</param>
@@ -144,7 +152,7 @@ public static class MailReader
     }
 
     /// <summary>Pictures sent inside the mail (cid: links) are shown from the message itself.</summary>
-    private static string InlineImages(MimeMessage message, string html)
+    internal static string InlineImages(MimeMessage message, string html)
     {
         foreach (var part in message.BodyParts.OfType<MimePart>())
         {

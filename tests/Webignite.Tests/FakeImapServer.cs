@@ -8,7 +8,8 @@ namespace Webignite.Tests;
 /// <summary>
 /// A small mail server on this PC for tests, laid out as xneelo's is: folders under "INBOX." with "." between levels.
 /// It keeps each folder's mail as numbers and Message-IDs, and answers what Ignis asks when it moves mail and checks
-/// a move: LIST, SELECT, UID SEARCH, UID MOVE (with the new numbers, as UIDPLUS servers give them) and CLOSE.
+/// a move: LIST, SELECT, UID SEARCH, UID MOVE (with the new numbers, as UIDPLUS servers give them) and CLOSE. Mail can
+/// also be added to a folder (APPEND) and marked (UID STORE); the marks asked for are listed, and FETCH gives none.
 /// </summary>
 internal sealed partial class FakeImapServer : IAsyncDisposable
 {
@@ -21,6 +22,32 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
 
     /// <summary>A server that copies on MOVE and leaves the mail where it was, to show a move that didn't happen.</summary>
     public bool MoveLeavesMail { get; init; }
+
+    /// <summary>What the server says it keeps on a mail, e.g. "\\Seen \\Deleted" for one without categories. Not said when null.</summary>
+    public string? Keeps { get; init; }
+
+    /// <summary>The marks asked for, as "INBOX 3 +FLAGS.SILENT (\Answered)".</summary>
+    public IReadOnlyList<string> Marked
+    {
+        get
+        {
+            lock (gate)
+                return [.. marked];
+        }
+    }
+
+    /// <summary>The mail added, whole, with the folder it went to.</summary>
+    public IReadOnlyList<(string Folder, string Mail)> Added
+    {
+        get
+        {
+            lock (gate)
+                return [.. added];
+        }
+    }
+
+    private readonly List<string> marked = [];
+    private readonly List<(string Folder, string Mail)> added = [];
 
     public FakeImapServer(params string[] folderPaths)
     {
@@ -96,6 +123,20 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                 var verb = command.Split(' ')[0].ToUpperInvariant();
                 var uidVerb = verb == "UID" ? command.Split(' ')[1].ToUpperInvariant() : "";
                 var reply = new List<string>();
+                if (verb == "APPEND" && Literal().Match(command) is { Success: true } size)
+                {
+                    await writer.WriteLineAsync("+ go on");
+                    var sent = new char[int.Parse(size.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)];
+                    await reader.ReadBlockAsync(sent, cancel);
+                    await reader.ReadLineAsync(cancel);
+                    var (to, mail) = (Name(Words().Matches(command[7..])[0].Value), new string(sent));
+                    AddFolder(to);
+                    var uid = Add(to, MessageId().Match(mail).Groups[1].Value);
+                    lock (gate)
+                        added.Add((to, mail));
+                    await writer.WriteLineAsync($"{tag} OK [APPENDUID 1 {uid}] done");
+                    continue;
+                }
                 lock (gate)
                 {
                     switch (verb)
@@ -118,6 +159,8 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                                 break;
                             }
                             reply.Add("* FLAGS (\\Seen \\Deleted)");
+                            if (Keeps is not null)
+                                reply.Add($"* OK [PERMANENTFLAGS ({Keeps})] kept");
                             reply.Add($"* {open.Count} EXISTS");
                             reply.Add("* 0 RECENT");
                             reply.Add("* OK [UIDVALIDITY 1] ok");
@@ -129,6 +172,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             break;
                         case "UID" when uidVerb == "MOVE" && selected is not null:
                             reply.AddRange(Move(selected, command));
+                            break;
+                        case "UID" when uidVerb == "STORE" && selected is not null:
+                            marked.Add($"{selected} {command["UID STORE ".Length..]}");
+                            break;
+                        case "UID" when uidVerb == "FETCH" && selected is not null:
+                            reply.AddRange(folders[selected].Select((m, i) => $"* {i + 1} FETCH (UID {m.Uid} FLAGS (\\Seen))"));
                             break;
                         case "RENAME":
                             Rename(command);
@@ -260,6 +309,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
 
     [GeneratedRegex(@"HEADER\s+""?Message-ID""?\s+""?<?([^""\s>]+)>?""?", RegexOptions.IgnoreCase)]
     private static partial Regex HeaderSearch();
+
+    [GeneratedRegex(@"\{(\d+)\+?\}$")]
+    private static partial Regex Literal();
+
+    [GeneratedRegex(@"^Message-Id:\s*<([^>]+)>", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex MessageId();
 
     [GeneratedRegex(@"""[^""]*""|\S+")]
     private static partial Regex Words();

@@ -22,6 +22,10 @@ public enum MailMark
 /// <summary>A mail problem worded for a person, e.g. a wrong password or no internet.</summary>
 public class MailException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>A mail that isn't written as mail should be (damaged, or cut short), so it can't be taken apart to show.</summary>
+public sealed class MailUnreadableException(Exception? inner = null)
+    : MailException("This mail can't be shown, as it is damaged or cut short. Open it in another mail program, or ask for it to be sent again.", inner);
+
 /// <summary>The connection broke while the mail was being handed over: it may or may not have gone. Never sent again on its own.</summary>
 public sealed class MailMayHaveGoneException(string message, Exception? inner = null) : MailException(message, inner);
 
@@ -101,7 +105,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }
         store.KeepOnlyMailFolders(account.Id, folders.Select(f => f.FullName).ToList());
 
-        foreach (var folder in store.ListMailFolders(account.Id).Where(f => f.Role is FolderRole.Inbox or FolderRole.Sent or FolderRole.Drafts))
+        // Snoozed too, small as it is: mail another PC put there would otherwise not be seen here at all.
+        foreach (var folder in store.ListMailFolders(account.Id).Where(f => f.Role is FolderRole.Inbox or FolderRole.Sent or FolderRole.Drafts || Snooze.IsSnoozeFolder(f)))
             await SyncFolderAsync(account, folder.Path, cancel: cancel);
     }
 
@@ -152,12 +157,14 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                     var flags = await folder.FetchAsync(recent, MessageSummaryItems.UniqueId | MessageSummaryItems.Flags, cancel);
                     var cachedNow = store.GetMailSummaries(account.Id, path, recent.Select(u => u.Id).ToHashSet());
                     var changed = new List<MailSummary>();
+                    // A server that doesn't keep categories has none to give: the ones set here stay.
+                    var keptHere = KeepsCategoriesHere(account);
                     foreach (var f in flags)
                     {
                         if (!cachedNow.TryGetValue(f.UniqueId.Id, out var summary) || f.Flags is not { } marks)
                             continue;
                         var keywords = f.Keywords?.ToList() ?? [];
-                        var sameKeywords = MailCategories.SameKeywords(summary.Keywords, keywords);
+                        var sameKeywords = keptHere || MailCategories.SameKeywords(summary.Keywords, keywords);
                         var updated = summary with
                         {
                             Seen = marks.HasFlag(MessageFlags.Seen),
@@ -301,6 +308,24 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         return updated;
     }
 
+    /// <summary>The setting with the ids of the mailboxes whose server doesn't keep categories.</summary>
+    private const string CategoriesHereSetting = "mail-categories-here";
+
+    private bool KeepsCategoriesHere(MailAccount account) => store.GetSetting<List<string>>(CategoriesHereSetting)?.Contains(account.Id) == true;
+
+    private void KeepCategoriesHere(MailAccount account, bool here)
+    {
+        var ids = store.GetSetting<List<string>>(CategoriesHereSetting) ?? [];
+        if (ids.Contains(account.Id) == here)
+            return;
+        store.SetSetting(CategoriesHereSetting, here ? [.. ids, account.Id] : ids.Where(i => i != account.Id).ToList());
+    }
+
+    // What the server says of a folder opened for writing: that new keywords may be added, or that it knows these. One
+    // that says nothing about it keeps them all.
+    internal static bool KeepsKeywords(IMailFolder folder, IEnumerable<string> keywords) =>
+        folder.PermanentFlags == MessageFlags.None || folder.PermanentFlags.HasFlag(MessageFlags.UserDefined) || keywords.All(folder.PermanentKeywords.Contains);
+
     private Task StoreAsync(MailAccount account, IReadOnlyList<MailSummary> mail, StoreFlagsRequest request, CancellationToken cancel) =>
         mail.Count == 0 ? Task.CompletedTask : WithImap(account, async imap =>
         {
@@ -310,6 +335,14 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                 await folder.OpenAsync(FolderAccess.ReadWrite, cancel);
                 try
                 {
+                    // Without a place for categories on the server, they are kept with the copy on this PC only.
+                    if (request.Keywords.Count > 0)
+                    {
+                        var kept = KeepsKeywords(folder, request.Keywords);
+                        KeepCategoriesHere(account, !kept);
+                        if (!kept)
+                            continue;
+                    }
                     await folder.StoreAsync(Uids(group), request, cancel);
                 }
                 finally
@@ -590,6 +623,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             // Marks for this app alone, on a draft Claude or ChatGPT saved: not for whoever gets the mail.
             message.Headers.Remove(MailComposer.DraftedByHeader);
             message.Headers.Remove(MailComposer.EditedHeader);
+            message.Headers.Remove(MailComposer.QuoteHeader);
             handedOver = true;
             await smtp.SendAsync(message, cancel);
             try
@@ -615,11 +649,21 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         {
             throw Explain(e);
         }
+        return await FileSentAsync(account, message, answering, draftUid, cancel);
+    }
 
+    /// <summary>
+    /// What follows a mail that has gone: a copy in Sent, the mail it answers marked answered (found by its Message-ID
+    /// when it isn't given, as for a reply finished from Drafts), and its draft removed. Returns a note about anything
+    /// that didn't work; the mail has gone all the same.
+    /// </summary>
+    public async Task<string?> FileSentAsync(MailAccount account, MimeMessage message, MailSummary? answering = null, uint? draftUid = null, CancellationToken cancel = default)
+    {
         var notes = new List<string>();
         try
         {
-            await AppendAsync(account, FolderRole.Sent, message, MessageFlags.Seen, cancel);
+            if (!(MailAccounts.KeepsSentItself(account) && await InSentAsync(account, message.MessageId, cancel)))
+                await AppendAsync(account, FolderRole.Sent, message, MessageFlags.Seen, cancel);
         }
         catch (MailException e)
         {
@@ -627,9 +671,13 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }
         // The mail has gone: nothing after this may say otherwise, or the person would send it again. A problem on
         // this PC's copy (not only the server's) is a note, not a failure.
-        if (answering is not null)
+        if (answering is not null || message.InReplyTo is { Length: > 0 })
         {
-            try { await MarkAsync(account, [answering], MailMark.Answered, true, cancel); }
+            try
+            {
+                if ((answering ?? await Task.Run(() => Received(account, message.InReplyTo!), cancel)) is { } answered)
+                    await MarkAsync(account, [answered], MailMark.Answered, true, cancel);
+            }
             catch (Exception e) when (e is not OperationCanceledException) { AppLog.Write("Marking a mail answered after sending", e); }
         }
         if (draftUid is { } uid)
@@ -642,6 +690,41 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             }
         }
         return notes.Count == 0 ? null : string.Join(" ", notes);
+    }
+
+    // The server's own copy of a mail just sent. It can take a moment to be there.
+    private async Task<bool> InSentAsync(MailAccount account, string? messageId, CancellationToken cancel)
+    {
+        if (string.IsNullOrEmpty(messageId) || Folder(account, FolderRole.Sent) is not { } sent)
+            return false;
+        for (var look = 0; look < 4; look++)
+        {
+            if (look > 0)
+                await Task.Delay(TimeSpan.FromSeconds(1), cancel);
+            if (await WithImap(account, async imap =>
+            {
+                var folder = await imap.GetFolderAsync(sent.Path, cancel);
+                await folder.OpenAsync(FolderAccess.ReadOnly, cancel);
+                try
+                {
+                    return (await folder.SearchAsync(SearchQuery.HeaderContains("Message-ID", messageId), cancel)).Count > 0;
+                }
+                finally
+                {
+                    await folder.CloseAsync(false, cancel);
+                }
+            }, cancel))
+                return true;
+        }
+        return false;
+    }
+
+    // The mail with this Message-ID that came in, from the copy on this PC: the inbox first, never one of the person's own.
+    private MailSummary? Received(MailAccount account, string messageId)
+    {
+        static string Bare(string? id) => id?.Trim().Trim('<', '>') ?? "";
+        return store.ListMailFolders(account.Id).Where(f => f.Role is not (FolderRole.Sent or FolderRole.Drafts)).OrderBy(f => f.Role == FolderRole.Inbox ? 0 : 1)
+            .SelectMany(f => store.ListMailSummaries(account.Id, f.Path, 2000)).FirstOrDefault(m => Bare(m.MessageId) == Bare(messageId));
     }
 
     /// <summary>Saves a draft in the mailbox's Drafts folder on the server, replacing the earlier copy.</summary>
@@ -764,6 +847,10 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         {
             var password = secrets.Read(SecretName(account))
                 ?? throw new MailException($"The password for {account.Address} isn't saved on this PC yet. Add it under Mail settings.");
+            // Signed in as it was before its address, server or password changed: that connection reads the wrong mailbox.
+            if (connection.SignedIn is { } was && (!MailAccounts.SameSignIn(was.Account, account) || was.Password != password))
+                connection.Reset();
+            connection.SignedIn = (account, password);
             for (var attempt = 0; ; attempt++)
             {
                 var started = false;
@@ -819,6 +906,9 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     {
         public ImapClient Client { get; private set; } = MailTls.Checked(new ImapClient { Timeout = 60_000 });
         public SemaphoreSlim Lock { get; } = new(1, 1);
+
+        /// <summary>The mailbox, as it was set up, and the password this connection was made with.</summary>
+        public (MailAccount Account, string Password)? SignedIn { get; set; }
 
         public void Reset()
         {

@@ -42,7 +42,7 @@ public partial class CardsView : UserControl
     {
         var picked = await Picker.Files(this, "Pick the card statement", ["*.csv", "*.ofx", "*.qfx"], kindName: "Card statements");
         if (picked.Count > 0)
-            cards.BringIn(Path.GetFileName(picked[0]), await File.ReadAllTextAsync(picked[0]));
+            cards.BringIn(Path.GetFileName(picked[0]), await Webignite.Core.TextFiles.ReadAsync(picked[0]));
     }
 
     private void SaveSheet(object? sender, RoutedEventArgs e)

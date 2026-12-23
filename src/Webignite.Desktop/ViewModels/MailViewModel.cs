@@ -421,7 +421,10 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         var foldersOpened = services.Settings.OpenedMailFolders;
         foreach (var account in MailboxOrder.Sort(accounts, services.Settings.MailboxOrder))
         {
-            var node = new MailboxNodeViewModel(account, services.Store.ListMailFolders(account.Id), this)
+            var inMailbox = services.Store.ListMailFolders(account.Id);
+            var othersSnoozed = inMailbox.FirstOrDefault(Snooze.IsSnoozeFolder) is { } snoozed
+                && Snooze.HoldsOthers(services.Store.ListMailSummaries(account.Id, snoozed.Path), services.Settings.Snooze.Snoozed);
+            var node = new MailboxNodeViewModel(account, inMailbox, this, othersSnoozed)
             {
                 IsFolded = MailboxFolding.IsFolded(opened, account.Id),
                 IsOwnFolded = MailboxFolding.IsFolded(ownOpened, account.Id),

@@ -45,7 +45,7 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         if (before?.ClientId is { } oldClient && oldClient != saved.ClientId)
             Forget(oldClient, saved.Id);
         if (saved.ClientId is { } clientId)
-            MirrorClient(clientId);
+            MirrorClient(clientId, before?.ClientId == clientId ? ContactRules.Dropped(before, saved, store.ListContacts()) : null);
         Changed?.Invoke();
         return (saved, []);
     }
@@ -188,12 +188,12 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         return client;
     }
 
-    // The client's contact person, number and invoice address from its people.
-    private Client? MirrorClient(string clientId) => store.UpdateClient(clientId, client =>
+    // The client's contact person, number and invoice address from its people, without the addresses just taken off one.
+    private Client? MirrorClient(string clientId, IReadOnlyCollection<string>? gone = null) => store.UpdateClient(clientId, client =>
     {
         var main = client.MainContactId is { } m ? store.GetContact(m) : null;
         var billing = client.BillingContactId is { } b ? store.GetContact(b) : null;
-        var mirrored = ContactRules.Mirror(client, main, billing);
+        var mirrored = ContactRules.Mirror(client, main, billing, gone);
         return mirrored == client ? null : mirrored;
     });
 

@@ -32,6 +32,24 @@ public sealed record SendLaterSettings
     public IReadOnlyList<ScheduledSend> Scheduled { get; init; } = [];
 }
 
+/// <summary>
+/// A copy of a mail kept on this PC from Send until it has gone (or is back in the editor), so one waiting out the Undo
+/// seconds isn't lost when the app or the PC stops. Found at the next start, it is put in Drafts.
+/// </summary>
+public sealed record MailOnItsWay
+{
+    /// <summary>The setting the copies are kept in on this PC.</summary>
+    public const string SettingName = "mail-on-its-way";
+
+    public required string Id { get; init; }
+    public required string AccountId { get; init; }
+    public string To { get; init; } = "";
+    public string Subject { get; init; } = "";
+
+    /// <summary>The whole mail as it would have gone.</summary>
+    public required byte[] Mime { get; init; }
+}
+
 public static class SendLater
 {
     /// <summary>How long after Send a mail can still be taken back.</summary>
