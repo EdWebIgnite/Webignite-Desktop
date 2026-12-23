@@ -129,7 +129,7 @@ public static class ScreenCapture
 /// app runs, changed from Settings, and let go when the app closes.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class GlobalHotkey
+public sealed class GlobalHotkey : IShortcutKeys
 {
     private const uint WmHotkey = 0x0312;
     private readonly int id;

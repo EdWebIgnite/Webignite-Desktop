@@ -36,10 +36,10 @@ public partial class MainViewModel
         new("Esc", "Close this list or the search box, or go back from what's open", ShortcutList.Everywhere),
         new("Enter, Esc", "In a small form (an appointment, a payment, a new card): save, or cancel", ShortcutList.Everywhere),
         new("Esc", "In a tool's window: close it", ShortcutList.Everywhere),
-        .. (Here.HasScreenTools ? GlobalShortcuts.All : [])
+        .. Here.Shortcuts
             .Select(info => (Info: info, Keys: GlobalShortcuts.Keys(info.Shortcut, shots, quickNote)))
             .Where(g => !string.IsNullOrWhiteSpace(g.Keys))
-            .Select(g => new Shortcut(g.Keys, $"{FromAnyProgram[g.Info.Shortcut]} (change it in Settings, {g.Info.Place})", ShortcutList.AnyProgram)),
+            .Select(g => new Shortcut(Here.KeyNames(g.Keys), $"{FromAnyProgram[g.Info.Shortcut]} (change it in Settings, {g.Info.Place})", ShortcutList.AnyProgram)),
         new("Ctrl+F1", "Fold the ribbon under the tabs away, or bring it back", ShortcutList.Tabs),
         new("Ctrl+Z", "Away from a box: undo the last change (a task ticked off, moved, dated or given, mail archived, deleted or moved, or something removed)", ShortcutList.Tabs),
         new("Ctrl+T", "New tab", ShortcutList.Tabs),

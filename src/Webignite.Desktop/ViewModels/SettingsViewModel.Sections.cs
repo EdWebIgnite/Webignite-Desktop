@@ -37,7 +37,7 @@ public partial class SettingsViewModel
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowSpelling), nameof(ShowFiles), nameof(ShowPictureDefault), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowPaReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
+    [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowPictureDefault), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowSnippetsHere), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowPaReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
         nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPeople), nameof(ShowPaPeople))]
     public partial Section Current { get; set; } = Sections[0];
 
@@ -59,11 +59,13 @@ public partial class SettingsViewModel
     public bool ShowMail => Current.Key == "mail";
     public bool ShowFiles => Current.Key == "files";
 
-    /// <summary>Spell check and offering Ignis for pictures are done with Windows' own, so a Mac doesn't show them.</summary>
-    public bool ShowSpelling => ShowMail && !Here.IsMac;
+    /// <summary>Offering Ignis for pictures is a Windows setting. On a Mac, Finder's Open With has it by itself.</summary>
     public bool ShowPictureDefault => ShowFiles && !Here.IsMac;
     public bool ShowScreenshots => Current.Key == "screenshots";
     public bool ShowNotes => Current.Key == "notes";
+    /// <summary>On a Mac the snippets' shortcut is picked here, as its place on Windows is with the screen tools.</summary>
+    public bool ShowSnippetsHere => ShowNotes && !Here.HasScreenTools;
+    public static bool HasScreenTools => Here.HasScreenTools;
     public bool ShowShortcuts => Current.Key == "shortcuts";
     public bool ShowReminders => Current.Key == "reminders";
 

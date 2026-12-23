@@ -1,4 +1,6 @@
 using Avalonia.Input;
+using Webignite.Core.Mac;
+using Webignite.Core.Tools;
 
 namespace Webignite.Desktop;
 
@@ -16,6 +18,16 @@ public static class Here
     /// colour, text off the screen, keys that work everywhere) are only on Windows.
     /// </summary>
     public static bool HasScreenTools => !IsMac;
+
+    /// <summary>
+    /// The shortcuts that work from any program here, and where they are picked. Those of the screen tools are only on
+    /// Windows, so on a Mac the two that are left sit together in Settings, Notes.
+    /// </summary>
+    public static IReadOnlyList<GlobalShortcutInfo> Shortcuts => HasScreenTools ? GlobalShortcuts.All
+        : [.. GlobalShortcuts.All.Where(s => s.Shortcut is GlobalShortcut.QuickNote or GlobalShortcut.Snippets).Select(s => s with { Section = "notes", Place = "Notes" })];
+
+    /// <summary>A shortcut's saved keys as this computer names them: a Mac says Option and Cmd for Alt and Win.</summary>
+    public static string KeyNames(string keys) => IsMac ? MacWords.Keys(keys) : keys;
 
     /// <summary>The key held for a shortcut: Ctrl, or Command on a Mac.</summary>
     public static KeyModifiers MainKey => IsMac ? KeyModifiers.Meta : KeyModifiers.Control;

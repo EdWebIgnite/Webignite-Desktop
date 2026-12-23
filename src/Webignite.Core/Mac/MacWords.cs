@@ -27,7 +27,11 @@ public static partial class MacWords
         ("(and a Windows notification when it is behind)", "(and a Mac notification when it is behind)"),
         ("Windows' Do not disturb holds", "The Mac's Focus holds"),
         ("The taskbar button flashes", "The Dock icon bounces"),
-        (", or Ctrl+Alt+N in any program", ""),
+        ("Ctrl, Alt, Shift or Win", "Ctrl, Option, Shift or Cmd"),
+        ("Add Ctrl, Alt or Win", "Add Ctrl, Option or Cmd"),
+        ("F1 to F24 or Print Screen", "or F1 to F20"),
+        ("Change the quick note shortcut", "Change the quick note and text snippets shortcuts"),
+        ("a word Windows doesn't know", "a word the Mac doesn't know"),
         ("Nothing else on the PC", "Nothing else on the Mac"),
         ("without using the PC", "without using the Mac"),
         ("so a broken PC doesn't", "so a broken Mac doesn't"),
@@ -54,12 +58,16 @@ public static partial class MacWords
     [GeneratedRegex(@"\bCtrl\+(?!Tab|Shift\+Tab|Space|F1\b|Alt|Shift\+D?[1-4]\b)")]
     private static partial Regex Ctrl();
 
-    [GeneratedRegex(@"(?<!Ctrl\+)\bAlt\+(?=Left|Right|Enter|Up|Down)")]
+    [GeneratedRegex(@"(?<!Ctrl\+)\bAlt\+(?=Left|Right|Enter|Up|Down)|(?<=\bCtrl\+)Alt\+(?=[A-Z]\b)")]
     private static partial Regex Alt();
 
     // A key the app listens for or shows on a menu is read by name, and the name there is Alt on every computer.
     [GeneratedRegex("""((?:Gesture|HotKey)=")Option\+""")]
     private static partial Regex Listened();
+
+    /// <summary>A shortcut's keys as they are kept, "Ctrl+Alt+N", in the Mac's names for them.</summary>
+    public static string Keys(string keys) =>
+        keys.Replace("Alt+", "Option+", StringComparison.Ordinal).Replace("Win+", "Cmd+", StringComparison.Ordinal);
 
     public static string Say(string words)
     {

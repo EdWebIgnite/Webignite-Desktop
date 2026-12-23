@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls.Selection;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Mail;
@@ -92,6 +93,12 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     /// <summary>Which messages are selected. A click selects one, Ctrl and Shift select more.</summary>
     public SelectionModel<MailRowViewModel> Selection { get; }
 
+    /// <summary>
+    /// The selected rows, read by their place in the list as it is now. Selection.SelectedItems throws when a place it
+    /// holds is no longer in the list, which would stop every later refresh, so the page never reads that.
+    /// </summary>
+    internal IReadOnlyList<MailRowViewModel> PickedRows => [.. Selection.SelectedIndexes.Where(i => i >= 0 && i < Messages.Count).Select(i => Messages[i])];
+
     public IReadOnlyList<FilterChip> Filters { get; }
     public MailSetupViewModel Setup { get; }
 
@@ -154,16 +161,31 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
 
     partial void OnClientFilterChanged(Choice<Webignite.Core.Clients.Client?>? value)
     {
+        if (loadingClients)
+            return;
         OnPropertyChanged(nameof(EmptyText));
         ShowMessages();
     }
 
+    private bool loadingClients;
+
+    // The drop-down empties its pick when its list is replaced. That isn't the person changing the filter, so the
+    // mail list isn't rebuilt for it (Reload shows it once, at the end) and the client picked before stays picked.
     private void LoadClientChoices()
     {
-        ClientChoices = ClientPicker.Choices("All clients", services.Clients.List().Where(c => !new ClientMail(c).IsEmpty));
-        OnPropertyChanged(nameof(ClientChoices));
-        OnPropertyChanged(nameof(HasClientChoices));
-        ClientFilter = ClientPicker.Keep(ClientChoices, ClientFilter);
+        var before = ClientFilter;
+        loadingClients = true;
+        try
+        {
+            ClientChoices = ClientPicker.Choices("All clients", services.Clients.List().Where(c => !new ClientMail(c).IsEmpty));
+            OnPropertyChanged(nameof(ClientChoices));
+            OnPropertyChanged(nameof(HasClientChoices));
+            ClientFilter = ClientPicker.Keep(ClientChoices, before);
+        }
+        finally
+        {
+            loadingClients = false;
+        }
     }
 
     public bool HasComposer => Composer is not null;
@@ -550,8 +572,14 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     {
         MarkCurrent();
         rebuilding = true;
-        Selection.Clear();
-        rebuilding = false;
+        try
+        {
+            Selection.Clear();
+        }
+        finally
+        {
+            rebuilding = false;
+        }
         SelectedCount = 0;
         Search = "";
         Reader = null;
@@ -561,7 +589,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
 
     private void ShowMessages(IReadOnlyList<MailSummary>? searched = null)
     {
-        var picked = Selection.SelectedItems.OfType<MailRowViewModel>().Select(r => Key(r.Summary)).ToHashSet();
+        var picked = PickedRows.Select(r => Key(r.Summary)).ToHashSet();
         if (picked.Count == 0 && Reader is { } reader)
             picked.Add(Key(reader.Summary));
 
@@ -624,7 +652,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         {
             rebuilding = false;
         }
-        SelectedCount = Selection.SelectedItems.Count;
+        SelectedCount = PickedRows.Count;
         OnPropertyChanged(nameof(NoMessages));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(Conversations));
@@ -648,17 +676,27 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     {
         if (rebuilding)
             return;
-        var rows = Selection.SelectedItems.OfType<MailRowViewModel>().ToList();
+        var rows = PickedRows;
         SelectedCount = rows.Count;
         if (rows.Count == 1)
         {
+            // Opened once the list has finished with the click, never during it: a draft from Claude opens the editor,
+            // which reads the page again, and a list emptied halfway through its own selection change is left holding
+            // a row that is gone.
             if (Reader is null || Key(Reader.Summary) != Key(rows[0].Summary))
-                Show(rows[0]).Forget("Opening a mail");
+                Dispatcher.UIThread.Post(OpenPicked);
         }
         else if (rows.Count > 1)
         {
             Reader = null;
         }
+    }
+
+    // Opens the row picked by now, if it is still only one and isn't open already.
+    private void OpenPicked()
+    {
+        if (!letGo && PickedRows is [var row] && (Reader is null || Key(Reader.Summary) != Key(row.Summary)))
+            Show(row).Forget("Opening a mail");
     }
 
     /// <summary>Picks one message in the list and opens it.</summary>
@@ -676,7 +714,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         {
             rebuilding = false;
         }
-        SelectedCount = Selection.SelectedItems.Count;
+        SelectedCount = PickedRows.Count;
         await Show(row);
     }
 
@@ -879,10 +917,10 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         OnPropertyChanged(nameof(NoMessages));
         // Unread mail that went away comes off its folder's count.
         AdjustCounts(gone.Where(m => !m.Seen).Select(m => (m.AccountId, m.Folder, -1)), []);
-        if (next >= 0 && Messages.Count > 0 && Selection.SelectedItems.Count == 0)
+        if (next >= 0 && Messages.Count > 0 && PickedRows.Count == 0)
             Select(Messages[Math.Min(next, Messages.Count - 1)]).Forget("Opening the next mail");
         else
-            SelectedCount = Selection.SelectedItems.Count;
+            SelectedCount = PickedRows.Count;
     }
 
     /// <summary>Shows new marks and categories on mail that changed, without rebuilding the list.</summary>

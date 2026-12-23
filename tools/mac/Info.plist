@@ -12,6 +12,15 @@
   <key>CFBundleVersion</key><string>@VERSION@</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <!-- Offered under Open With for pictures; Preview stays the one that opens them. -->
+  <key>CFBundleDocumentTypes</key>
+  <array><dict>
+    <key>CFBundleTypeName</key><string>Picture</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array><string>public.jpeg</string><string>public.png</string><string>com.compuserve.gif</string><string>org.webmproject.webp</string><string>com.microsoft.bmp</string></array>
+  </dict></array>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <!-- The browser opens any site a person types, and some clients' old ones are still http only. -->
   <key>NSAppTransportSecurity</key>

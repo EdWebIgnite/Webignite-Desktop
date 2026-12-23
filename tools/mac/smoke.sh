@@ -11,7 +11,19 @@ for start in first second; do
   pid=$!
   sleep 30
   if kill -0 $pid 2> /dev/null; then say ok "the $start start is still open after 30 s, $(( $(ps -o rss= -p $pid) / 1024 )) MB"; else say FAIL "the $start start stopped: $(tail -c 1500 "$out/$start.log")"; fi
+  if [ $start = first ]; then
+    screencapture -x "$out/$start.png"
+    kill $pid 2> /dev/null; wait $pid 2> /dev/null
+    continue
+  fi
+  # As Finder's Open With does, then Quit as the menu does.
+  cp "$out/first.png" "$out/picture.png"; open -a "$app" "$out/picture.png"
+  sleep 5
   screencapture -x "$out/$start.png"
+  if [ "$(pgrep -f "$app/Contents/MacOS/Webignite\$" | wc -l)" -gt 1 ]; then say FAIL "a picture opened a second copy"; else say ok "a picture opens in the copy already running"; fi
+  osascript -e 'with timeout of 20 seconds' -e 'tell application id "co.za.webignite.ignis" to quit' -e 'end timeout' 2> "$out/quit.txt"
+  for i in $(seq 20); do kill -0 $pid 2> /dev/null || break; sleep 1; done
+  if ! kill -0 $pid 2> /dev/null; then say ok "Quit ends it"; else say FAIL "Quit left it running: $(cat "$out/quit.txt")"; fi
   kill $pid 2> /dev/null; wait $pid 2> /dev/null
 done
 if [ -s "$WEBIGNITE_DATA_DIR/vault.key" ] && [ -s "$WEBIGNITE_DATA_DIR/webignite.db" ]; then say ok "its data and key are there"; else say FAIL "no data or key was made"; fi

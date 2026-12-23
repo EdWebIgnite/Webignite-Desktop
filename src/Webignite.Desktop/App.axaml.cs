@@ -65,6 +65,8 @@ public partial class App : Application
             main.WatchMail();
             desktop.MainWindow = window;
             var services = Services;
+            if (OperatingSystem.IsMacOS())
+                OpenFromFinder(window, services);
             window.Opened += (_, _) =>
             {
                 // Started from a picture in Explorer: show it. Later starts hand theirs over here.
@@ -151,6 +153,23 @@ public partial class App : Application
         {
             // It's in the temp folder, which Windows tidies anyway.
         }
+    }
+
+    // On a Mac a picture opened with Ignis, and a click on its Dock icon, come to the copy already running.
+    private void OpenFromFinder(MainWindow window, AppServices services)
+    {
+        if (this.TryGetFeature<IActivatableLifetime>() is not { } activated)
+            return;
+        activated.Activated += (_, e) =>
+        {
+            var file = (e as FileActivatedEventArgs)?.Files.Select(f => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(f)).FirstOrDefault(p => p is not null);
+            if (file is null && e.Kind != ActivationKind.Reopen)
+                return;
+            if (window.IsVisible)
+                OpenedAgain(window, services, file ?? "");
+            else
+                StartPicture = file;
+        };
     }
 
     // Webignite started again while running: come to the front, and show the picture it was opened with.

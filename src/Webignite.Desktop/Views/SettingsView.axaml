@@ -735,7 +735,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="card" IsVisible="{Binding ShowSpelling}">
+    <Border Classes="card" IsVisible="{Binding ShowMail}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Spelling" />
         <CheckBox IsChecked="{Binding Spelling.SpellCheckOn}" Content="Check spelling as I write mail and notes" />
@@ -750,7 +750,7 @@
           </ItemsControl>
         </StackPanel>
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Spelling.SpellNote}" />
-        <Button Classes="quiet" Content="Add a language in Windows" Command="{Binding Spelling.OpenWindowsLanguagesCommand}" IsVisible="{Binding Spelling.SpellLanguageMissing}"
+        <Button Classes="quiet" Content="{Binding Spelling.AddLanguageText}" Command="{Binding Spelling.AddLanguageCommand}" IsVisible="{Binding Spelling.SpellLanguageMissing}"
                 HorizontalAlignment="Left" />
         <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
                    Text="A wavy line marks a word Windows doesn't know. Right-click it for suggestions, to add it to the dictionary, or to ignore it." />
@@ -1642,10 +1642,29 @@
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="Every shortcut in the app. Press F1 on any page to see this list there, with that page's shortcuts first. The ones that work from any program can be changed or turned off." />
         <StackPanel Orientation="Horizontal" Spacing="14">
-          <Button Classes="link" Content="Change the screenshot, recording and tool shortcuts" Command="{Binding OpenSectionCommand}" CommandParameter="screenshots" />
+          <Button Classes="link" Content="Change the screenshot, recording and tool shortcuts" Command="{Binding OpenSectionCommand}" CommandParameter="screenshots" IsVisible="{x:Static vm:SettingsViewModel.HasScreenTools}" />
           <Button Classes="link" Content="Change the quick note shortcut" Command="{Binding OpenSectionCommand}" CommandParameter="notes" />
         </StackPanel>
         <v:ShortcutListView DataContext="{Binding Shortcuts}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowSnippetsHere}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="Text snippets" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Press the shortcut in any program to open your saved blocks of text. Pick one and it is pasted where you were typing, once you allow Ignis under System Settings, Privacy &amp; Security, Accessibility. Until then it is copied, and you press Ctrl+V." />
+        <StackPanel>
+          <TextBlock Classes="label" Text="Shortcut" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox Width="220" Text="{Binding SnippetShortcut, Mode=OneWay}" IsReadOnly="True"
+                     PlaceholderText="Click, then press the keys" KeyDown="ShortcutKeys" Tag="{x:Static tools:GlobalShortcut.Snippets}" ToolTip.Tip="Click here, then press the keys you want, e.g. Ctrl+Alt+T" />
+            <Button Classes="link" Content="Ctrl+Alt+T" Command="{Binding ShortcutBackCommand}" CommandParameter="{x:Static tools:GlobalShortcut.Snippets}" ToolTip.Tip="Go back to the usual shortcut" />
+            <Button Classes="link" Content="Turn off" Command="{Binding ShortcutOffCommand}" CommandParameter="{x:Static tools:GlobalShortcut.Snippets}" />
+          </StackPanel>
+          <TextBlock FontSize="{DynamicResource Text12}" Classes="muted" Classes.problem="{Binding ShortcutProblem}" Text="{Binding ShortcutMessage}" TextWrapping="Wrap" Margin="0,6,0,0"
+                     IsVisible="{Binding ShortcutMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
       </StackPanel>
     </Border>
 

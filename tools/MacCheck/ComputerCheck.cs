@@ -87,6 +87,24 @@ internal static class ComputerCheck
             return AssistantFiles.IsInside(Path.Combine(home.ToUpperInvariant(), "vault.key"), [home]);
         });
         Try("the PDF library makes a page and reads it", () => PdfText.Pages(PdfMaker.PictureAsPdf(Picture(folder))) == 1);
+        var languages = MacSpelling.Languages();
+        say(languages.Contains("en-GB"), "the Mac checks spelling in " + string.Join(", ", languages));
+        Try("British English is checked, with suggestions, and a word can be added and ignored", () =>
+        {
+            using var english = (MacSpelling)MacSpelling.Open(["en-GB"])!;
+            var right = !english.IsWrong("colour") && english.IsWrong("colouur") && english.Suggest("colouur").Contains("colour");
+            english.Add("ignisword");
+            var added = !english.IsWrong("ignisword");
+            english.Unlearn("ignisword");
+            english.Ignore("ignisother");
+            return right && added && english.IsWrong("ignisword") && !english.IsWrong("ignisother");
+        });
+        Try("Afrikaans put in the Spelling folder is checked beside English", () =>
+        {
+            var both = MacSpelling.Open(["en-GB", "af-ZA"])!;
+            return both is Webignite.Core.Writing.MultiSpelling { Checkers.Count: 2 } && !both.IsWrong("winkel") && !both.IsWrong("shop") && both.IsWrong("winkkel");
+        });
+        await KeysAsync(say, folder);
         Try("disks are listed", () => FileOps.Drives().Any(d => d.Path == "/"));
         Try("how long the Mac has been idle is known", () => IdleClock.LastActive() <= DateTimeOffset.UtcNow);
         Try("less movement is read from the Mac", () => WindowsMotion.Effective(Motion.Full) is Motion.Full or Motion.Reduced);
@@ -108,6 +126,70 @@ internal static class ComputerCheck
         }
         Directory.Delete(folder, recursive: true);
     }
+
+    // The shortcut from any program, and pasting into another one. Pressing keys needs the person's yes on a Mac, which
+    // GitHub's may or may not have given; the report says which.
+    private static async Task KeysAsync(Action<bool, string> say, string folder)
+    {
+        var pressed = 0;
+        var key = new MacHotkey(1, () => pressed++);
+        say(key.Set(Webignite.Core.Tools.Hotkey.Parse("Ctrl+Alt+N").Hotkey), "the Mac gives a shortcut for any program");
+        var mayPress = MacPaste.MayPressKeys();
+        var letter = Path.Combine(folder, "letter.txt");
+        await File.WriteAllTextAsync(letter, "");
+        using (Process.Start("/usr/bin/open", ["-a", "TextEdit", letter]))
+            await Task.Delay(6000);
+        var other = MacPaste.ProgramInFront();
+        say(other != 0, "the program in front is known");
+        if (mayPress)
+        {
+            Press(MacKeys.Code("N")!.Value, 0x40000 | 0x80000);
+            await Task.Delay(1000);
+            say(pressed == 1, $"Ctrl+Option+N pressed in TextEdit reaches Ignis ({pressed} times)");
+        }
+        else
+        {
+            say(true, "pressing keys isn't allowed on this Mac, so the shortcut and the paste weren't pressed for real");
+        }
+        ObjC.Send(ObjC.Send(ObjC.Class("NSApplication"), "sharedApplication"), "activateIgnoringOtherApps:", true);
+        await Task.Delay(1000);
+        say(MacPaste.ProgramInFront() == 0, "Ignis comes in front of the other program");
+        say(await MacPaste.BringForwardAsync(other), "the other program comes back in front");
+        if (mayPress)
+        {
+            using (var copy = Process.Start(new ProcessStartInfo("/usr/bin/pbcopy") { RedirectStandardInput = true })!)
+            {
+                await copy.StandardInput.WriteAsync("pasted by Ignis");
+                copy.StandardInput.Close();
+                await copy.WaitForExitAsync();
+            }
+            MacPaste.PressPaste();
+            await Task.Delay(1000);
+            Press(MacKeys.Code("S")!.Value, 0x100000);
+            await Task.Delay(2000);
+            var kept = await File.ReadAllTextAsync(letter);
+            say(kept.Contains("pasted by Ignis", StringComparison.Ordinal), $"a snippet is pasted into TextEdit (\"{kept}\")");
+        }
+        key.Release();
+        using (Process.Start("/usr/bin/killall", ["TextEdit"]))
+            await Task.Delay(500);
+        ObjC.Send(ObjC.Send(ObjC.Class("NSApplication"), "sharedApplication"), "activateIgnoringOtherApps:", true);
+    }
+
+    private static void Press(uint key, ulong held)
+    {
+        foreach (var down in new byte[] { 1, 0 })
+        {
+            var pressing = CGEventCreateKeyboardEvent(IntPtr.Zero, (ushort)key, down);
+            CGEventSetFlags(pressing, held);
+            CGEventPost(0, pressing);
+        }
+    }
+
+    private const string Services = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+    [DllImport(Services)] private static extern IntPtr CGEventCreateKeyboardEvent(IntPtr source, ushort key, byte down);
+    [DllImport(Services)] private static extern void CGEventSetFlags(IntPtr pressed, ulong flags);
+    [DllImport(Services)] private static extern void CGEventPost(uint where, IntPtr pressed);
 
     private static string Picture(string folder)
     {

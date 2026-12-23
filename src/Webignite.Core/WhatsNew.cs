@@ -34,9 +34,14 @@ public static class WhatsNew
     [
         new("2026-12-23-mac",
         [
-            "Ignis runs on a Mac too (Intel, macOS 14 or newer), with your mail, clients, quotes, invoices, planner, files and the browser with its phone preview. Screenshots, recording and the other tools that work on the whole screen stay on Windows.",
+            "Ignis runs on a Mac too (macOS 14 or newer, Intel or Apple chip), with your mail, clients, quotes, invoices, planner, files and the browser with its phone preview. Screenshots, recording and the other tools that work on the whole screen stay on Windows.",
         ],
         []),
+        new("2026-12-23-fixes",
+        [
+            "Writing a mail with three or more files attached, they fold to one line, so the mail gets the room. Click the line to see them all or take one off, and again to fold them away.",
+        ],
+        [Mail]),
         new("2026-12-18-companies",
         [
             "Settings, People and companies is now Companies. The people you work for show there only with the personal assistant tools on, and the words suit any business.",

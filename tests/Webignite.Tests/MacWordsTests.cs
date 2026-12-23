@@ -19,7 +19,7 @@ public sealed class MacWordsTests
     [InlineData("Ctrl+F1", "Ctrl+F1")]
     [InlineData("Ctrl+F", "Cmd+F")]
     [InlineData("Ctrl+Space", "Ctrl+Space")]
-    [InlineData("Ctrl+Alt+N", "Ctrl+Alt+N")]
+    [InlineData("Press Ctrl+Alt+N in any program.", "Press Ctrl+Option+N in any program.")]
     [InlineData("Back (Alt+Left)", "Back (Option+Left)")]
     [InlineData("HotKey=\"Alt+Left\" ToolTip.Tip=\"Back (Alt+Left)\"", "HotKey=\"Alt+Left\" ToolTip.Tip=\"Back (Option+Left)\"")]
     [InlineData("InputGesture=\"Alt+Enter\"", "InputGesture=\"Alt+Enter\"")]

@@ -12,7 +12,7 @@ public partial class MainWindow
     // From another program: the window that was in front is remembered, so the snippet picked is pasted there.
     private void ShowSnippetsFromAnywhere(AppServices services)
     {
-        var typingIn = OperatingSystem.IsWindows() ? Files.PasteElsewhere.WindowInFront() : IntPtr.Zero;
+        var typingIn = OperatingSystem.IsWindows() ? Files.PasteElsewhere.WindowInFront() : OperatingSystem.IsMacOS() ? Files.MacPaste.ProgramInFront() : IntPtr.Zero;
         if (toolWindows.TryGetValue(ToolKind.Snippets, out var already))
             already.Close();
         var window = ShowTool(ToolKind.Snippets, services, owned: false);

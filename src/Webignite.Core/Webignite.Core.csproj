@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Webignite.Core</RootNamespace>
+    <!-- Only for handing a function of ours to the Mac to call (Mac/MacHotkey.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- The standard emoji with their names and search words, for the chat's picker (EmojiList). -->

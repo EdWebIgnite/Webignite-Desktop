@@ -218,8 +218,9 @@ public partial class MainWindow : Window
         if (e.Cancel || App.Services is not { } services || DataContext is not MainViewModel main)
             return;
         // Closing waits until open work is saved and a mail in its undo wait has gone. Shutting Windows down
-        // can't wait, so it skips this.
-        if (!readyToClose && e.CloseReason == WindowCloseReason.WindowClosing)
+        // can't wait, so it skips this. On a Mac, Quit and Cmd+Q arrive as the whole app shutting down, and the Mac
+        // does wait, so there it is always done.
+        if (!readyToClose && (e.CloseReason == WindowCloseReason.WindowClosing || OperatingSystem.IsMacOS()))
         {
             e.Cancel = true;
             if (!preparing)

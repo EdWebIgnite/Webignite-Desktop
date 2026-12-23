@@ -994,16 +994,18 @@ public sealed class AppServices : IDisposable
         {
             if (!Settings.SpellCheck.On)
                 return null;
-            if (spelling is null && !spellingTried && OperatingSystem.IsWindows())
+            if (spelling is null && !spellingTried)
             {
                 spellingTried = true;
                 try
                 {
-                    spelling = WindowsSpelling.Open(Webignite.Core.Writing.Spelling.Wanted(Settings.SpellCheck));
+                    var wanted = Webignite.Core.Writing.Spelling.Wanted(Settings.SpellCheck);
+                    spelling = OperatingSystem.IsWindows() ? WindowsSpelling.Open(wanted)
+                        : OperatingSystem.IsMacOS() ? Webignite.Core.Mac.MacSpelling.Open(wanted) : null;
                 }
                 catch (Exception e) when (e is COMException or InvalidCastException or TypeLoadException)
                 {
-                    AppLog.Write("Windows' spell checker couldn't be opened", e);
+                    AppLog.Write("The spell checker couldn't be opened", e);
                 }
             }
             return spelling;

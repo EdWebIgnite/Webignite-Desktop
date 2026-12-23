@@ -121,11 +121,11 @@ public static class GlobalShortcuts
         _ => throw new ArgumentOutOfRangeException(nameof(shortcut), shortcut, null),
     };
 
-    /// <summary>The other shortcut that has these keys already, or null when they're free.</summary>
-    public static GlobalShortcut? TakenBy(Hotkey keys, ScreenshotSettings shots, string quickNote, GlobalShortcut self)
+    /// <summary>The other shortcut that has these keys already, or null when they're free. A Mac has only some of them.</summary>
+    public static GlobalShortcut? TakenBy(Hotkey keys, ScreenshotSettings shots, string quickNote, GlobalShortcut self, IReadOnlyList<GlobalShortcutInfo>? here = null)
     {
         var wanted = keys.ToString();
-        foreach (var info in All)
+        foreach (var info in here ?? All)
         {
             if (info.Shortcut != self && string.Equals(Keys(info.Shortcut, shots, quickNote), wanted, StringComparison.OrdinalIgnoreCase))
                 return info.Shortcut;

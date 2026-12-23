@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using Webignite.Core.Mac;
@@ -39,8 +40,16 @@ static string Code(string source)
     var changes = CSharpSyntaxTree.ParseText(source).GetRoot().DescendantTokens()
         .Where(t => t.Kind() is SyntaxKind.StringLiteralToken or SyntaxKind.InterpolatedStringTextToken
             or SyntaxKind.SingleLineRawStringLiteralToken or SyntaxKind.MultiLineRawStringLiteralToken)
+        // A shortcut on its own is one the app keeps and compares, not words; it is named as it is shown (Here.KeyNames).
+        .Where(t => !Kept().IsMatch(t.Text))
         .Select(t => (t.Span, Now: MacWords.Say(t.Text), Was: t.Text))
         .Where(t => t.Now != t.Was)
         .Select(t => new TextChange(t.Span, t.Now));
     return SourceText.From(source).WithChanges(changes).ToString();
+}
+
+partial class Program
+{
+    [GeneratedRegex("^\"Ctrl\\+Alt\\+[A-Z]\"$")]
+    private static partial Regex Kept();
 }
