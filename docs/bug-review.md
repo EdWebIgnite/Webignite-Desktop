@@ -5,7 +5,8 @@ Each finding was found by reading the code and was not reproduced in the running
 "Plausible" means the code allows it but one link in the chain was not traced.
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
-still to come.
+being read: its first part is at the end, the rest (Overview, search, chat, sync and its server, Claude and ChatGPT,
+the phone app) is still to come.
 
 ## Business
 
@@ -558,4 +559,82 @@ rate and the SARS number. Personal assistant tools stay per PC and features are 
 - "Run now" for the month-end in Settings: whether it can mail the accountant without a question.
 - A number-pad digit pressed in a shortcut box is saved as the top-row digit: whether the shortcut then fires.
 - Both PCs taking over the same Xero documents when Xero is switched off on one of them.
+
+## The shell and what runs across pages
+
+Read line by line so far: start-up and the one-copy rule, crash and error handling, the background jobs, the app's
+services, the main window (pages, tabs, split view, pop-out windows, menus, dock, ribbon, reminders, notifications,
+closing), global shortcuts and the windows they open (screenshot, recording, colour picker, ruler, text from
+screen, quick note, snippets), updates, the sweep, the morning sweep, the Friday reconcile and the month-end, inbox
+sorting, finding and keeping receipts, waiting for a reply, keep in touch, reminders and statements for invoices,
+the background mail check, the queue for work done without signal, Google diaries, the ChatGPT tunnel, Windows
+notifications and the taskbar pin.
+
+Not read: the demo data and the walkthrough, and the code for looks, motion and palettes.
+
+### Medium
+
+- **X1. When the data can't be unlocked, Ignis says to restore a backup and then closes, and restore is only
+  inside Ignis.** A missing or unreadable key stops start-up with a message box and the app ends
+  (`LocalStore.OpenDefault` from `App.OnFrameworkInitializationCompleted`, `Program.ReportCrash`). The message says
+  "Restore your latest backup", but Restore a backup is in Settings, which can't be reached. The way out, moving
+  the data folder aside by hand so Ignis starts empty, is not said anywhere. A key Windows can no longer open
+  (after a reset Windows password, or data copied from another PC) shows Windows' own wording instead.
+- **X2. Restart to update, and Windows shutting down or restarting, skip the saving a normal close does.** The
+  update button hands straight over to the updater, which ends the app (`UpdateViewModel.Restart`); only the
+  ChatGPT tunnel and the connector are stopped first. A Windows shutdown, restart or sign-out is let through at
+  once (`MainWindow.OnClosing` saves open work only for a normal close). In both cases a quote, client or note
+  being edited loses what wasn't saved yet, and a mail still in its Undo wait or on its way is dropped. Windows
+  Update restarting the PC overnight with Ignis open is the likely case. The mail part is plausible.
+- **X3. Some open work is not saved or asked about when Ignis closes, even normally.** Closing saves Money,
+  quotes and invoices, notes, projects, My pages, Overview, the calendar, contacts and clients
+  (`MainViewModel.KeepOpenWork`). It does not look at PDF tools with unsaved changes, a marked-up screenshot, a
+  recurring invoice or renewal being typed, or Settings (S2), and a copy or move still running in Files is cut off
+  part way (the open point in C6). A new screenshot also replaces the one open in Mark-up, marks, numbered notes
+  and all, without a question (`MarkupViewModel.Show`).
+- **X4. Moving a Google meeting from Ignis mails every guest, and nothing says so.** Fix on the morning card, and
+  saying yes to a meeting move Claude or ChatGPT proposed, change the meeting in Google with "tell all guests"
+  switched on (`GoogleCalendarSession.PatchEventAsync`, `sendUpdates=all`). The button's tip only says where the
+  meeting goes. Undo moves it back and mails them a second time.
+
+### Low
+
+- **X5.** Reminders are worked out from a list read every five minutes, or when a project task changes. Nothing
+  tells it that a to-do or a diary entry changed (`MainViewModel.RemindersChanged` is never called), so a to-do
+  ticked off, or a meeting deleted or moved, in the last five minutes can still remind, and one just added can be
+  up to five minutes late.
+- **X6.** Putting a new receipt on a spend that already has one deletes the old file (`ReceiptFiles.Keep`). Undo
+  then points the spend back at a file that is gone (`ReceiptKeeping.Keep`).
+- **X7.** A backup that has never once worked is not flagged outside Settings: Overview only says "overdue"
+  counting from the last good one (`BackupRules.Overdue`). A database error while copying, such as a full disk, is
+  also not kept as "the last backup failed" (`AppServices.TryBackUpAsync`), so it shows two days later as overdue.
+- **X8.** PDFs opened from mail or from a quote are written to Windows' temp folder and never taken away
+  (`Navigator.Pdf`): plain copies of client documents outside the locked database.
+- **X9.** A global shortcut set with a number-pad digit is saved as the top-row digit, so pressing the same keys
+  again does nothing (`SettingsView.Pressed`, `GlobalHotkey.VirtualKey`).
+- **X10.** Ticking a project task off from the Today list or from a reminder card offers Undo twice: once from
+  the change itself and once from the list (`TodayList.Clear`, `MainViewModel.TickOff`). Plausible.
+- **X11.** A mail Claude or ChatGPT proposed "to" a name goes to the first contact whose name starts with it
+  (`AssistantProposals.OpenAsync`), as in P27. It opens as a draft, so it can be caught.
+- **X12.** The once-a-minute round runs its jobs one after another on the screen's thread, and only the sweeps
+  are guarded: an error from one of the others (reading the Xero sign-in, the Google diaries) skips the rest of
+  that minute's round, the hourly backup look included (`BackgroundJobs.Tick`). The sweep's look every five
+  minutes also reads every document and task there (`SweepWatch.Run`), which can stutter with a lot of data.
+  Plausible.
+- **X13.** Settings, Claude and ChatGPT doesn't show a change an assistant makes while that page is open: the
+  page counts as holding work, so the refresh skips it until you go away and come back
+  (`MainViewModel.ShowAssistantChanges`).
+
+### Checked and fine (so far)
+
+One copy runs per Windows user, and a second start hands over to it. An error on the screen's thread is logged and
+shown and the app carries on; a dropped task's failure is logged, and shown when the person started it. Pages are
+let go after ten minutes unused unless they hold work; tabs, split view and pop-out windows never close a page
+with work in it. A normal close waits for open work to be saved and for a mail to go, and says so once if it can't.
+The frozen screen pictures behind the screenshot, colour picker, ruler and text tools are freed. The month-end and
+the Friday reconcile only make drafts and files, never send, and both stay off unless the personal assistant tools
+are on; the morning sweep is a general feature and its automatic steps (sorting, receipts) each have an Undo. A
+quote or invoice that waited for signal is never mailed twice if its mail may have gone. Reading Google follows
+every page of results. The ChatGPT tunnel download is checked against its published checksum, its key is kept in
+Credential Manager, and its output is kept with the key taken out.
 
