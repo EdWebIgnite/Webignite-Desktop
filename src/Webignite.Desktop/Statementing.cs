@@ -40,7 +40,7 @@ public static class Statementing
             }
             var ready = new
             {
-                Lines = (IReadOnlyList<StatementLine>)[.. own, .. fromXero?.Lines ?? []],
+                Lines = Statements.Together(own, fromXero?.Lines ?? [], services.Documents.List().Where(d => Statements.Key(d.Document.Customer.Name) == Statements.Key(customer))),
                 ContactName = fromXero?.ContactName ?? client?.Called ?? customer,
                 FirstName = fromXero?.FirstName ?? (client?.ContactPerson is { Length: > 0 } person ? PlannerPicks.FirstName(person) : null),
                 Email = fromXero?.Email ?? ClientMail.First(client?.Email),

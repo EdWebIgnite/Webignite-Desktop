@@ -29,8 +29,9 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
     /// received naming it), a bill paid, or new money in or out. Returns what was done, in a few words. The statement's
     /// own text is kept on the entry (<see cref="MoneyEntry.Original"/>) whenever it is given another name, by a bank
     /// rule, the person or the invoice's client; with no name given, the statement's text is the name.
+    /// New money in or out belongs to <paramref name="companyId"/>, the company whose statement it is.
     /// </summary>
-    public string Apply(BankLine line, BankMatch match, string? category, string? party, DateTimeOffset now)
+    public string Apply(BankLine line, BankMatch match, string? category, string? party, DateTimeOffset now, string? companyId = null)
     {
         var amount = Math.Abs(line.Amount);
         switch (match.Kind)
@@ -80,7 +81,7 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
                 store.SaveEntry(new MoneyEntry
                 {
                     Id = MoneyEntry.NewId(), Kind = line.IsIn ? EntryKind.Received : EntryKind.Expense, Date = line.Date, Amount = amount,
-                    Party = name, Original = MoneyEntry.OriginalFor(line.Description, name), Category = line.IsIn ? null : category ?? "Other", Created = now,
+                    Party = name, Original = MoneyEntry.OriginalFor(line.Description, name), Category = line.IsIn ? null : category ?? "Other", CompanyId = companyId, Created = now,
                 });
                 return line.IsIn ? "Money in added" : "Expense added";
         }

@@ -85,7 +85,7 @@ public partial class ReportsViewModel : ViewModelBase, IRefreshable
         foreach (var m in months.Reverse())
             Months.Add(new MonthRowViewModel(m, (double)(m.Received / max) * BarWidth, (double)(m.Expenses / max) * BarWidth));
 
-        var taxYear = entries.Where(e => e.Date >= taxStart).ToList();
+        var taxYear = entries.Where(e => e.Date >= taxStart && e.Date <= Today).ToList();
         var received = Ledger.Sum(taxYear, EntryKind.Received);
         var expenses = Ledger.Sum(taxYear, EntryKind.Expense);
         TaxYearTitle = $"Tax year so far, 1 March {taxStart.Year} to today";

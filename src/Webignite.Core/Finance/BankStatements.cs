@@ -17,7 +17,15 @@ public sealed record BankLine(DateOnly Date, decimal Amount, string Description,
 }
 
 /// <summary>What was read from a statement file, and what couldn't be.</summary>
-public sealed record BankStatement(IReadOnlyList<BankLine> Lines, string? Problem);
+public sealed record BankStatement(IReadOnlyList<BankLine> Lines, string? Problem)
+{
+    /// <summary>Rows that look like money moving but whose date or amount couldn't be read, so they aren't in <see cref="Lines"/>.</summary>
+    public int Unread { get; init; }
+
+    /// <summary>"2 rows couldn't be read (their date or amount), so they aren't here." Empty when all were.</summary>
+    public string UnreadLine => Unread == 0 ? ""
+        : $"{Wording.Count(Unread, "row")} couldn't be read (the date or the amount), so {(Unread == 1 ? "it isn't" : "they aren't")} here. Add {(Unread == 1 ? "it" : "them")} by hand.";
+}
 
 /// <summary>
 /// Reads a bank statement downloaded from internet banking: OFX (Money and Quicken format, which FNB and the other
@@ -36,19 +44,23 @@ public static partial class BankStatements
     public static BankStatement ReadOfx(string text)
     {
         var lines = new List<BankLine>();
+        var unread = 0;
         foreach (Match block in OfxTransaction().Matches(text))
         {
             var body = block.Groups["body"].Value;
             var posted = OfxField(body, "DTPOSTED");
             var amount = OfxField(body, "TRNAMT");
             if (posted is not { Length: >= 8 } || !DateOnly.TryParseExact(posted[..8], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-                || Money.Parse(amount) is not { } value)
+                || Amount(amount) is not { } value)
+            {
+                unread++;
                 continue;
+            }
             var description = string.Join(" ", new[] { OfxField(body, "NAME"), OfxField(body, "MEMO") }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
             var id = OfxField(body, "FITID");
             lines.Add(new BankLine(date, value, Tidy(description), id is { Length: > 0 } ? "ofx:" + id : KeyOf(date, value, description, null)));
         }
-        return lines.Count == 0 ? new BankStatement([], "No transactions in this file. Download it again as OFX or CSV.") : new BankStatement(Numbered(lines), null);
+        return lines.Count == 0 ? new BankStatement([], "No transactions in this file. Download it again as OFX or CSV.") : new BankStatement(Numbered(lines), null) { Unread = unread };
     }
 
     public static BankStatement ReadCsv(string text)
@@ -69,16 +81,26 @@ public static partial class BankStatements
         // Card exports (Capital on Tap among them) write spends as positive amounts with a type beside them.
         var typeAt = head.FindIndex(h => h is "type" or "transaction type" or "debit/credit");
         var lines = new List<BankLine>();
+        var unread = 0;
         // Rows before the heading's own record number (FNB starts each row with one) are other details.
         var recordType = rows[headAt].Count > 0 && rows[headAt][0].Length > 0 && rows[headAt][0].All(char.IsDigit) ? rows[headAt][0] : null;
         foreach (var row in rows.Skip(headAt + 1))
         {
             if (recordType is not null && (row.Count == 0 || row[0] != recordType))
                 continue;
-            if (Cell(row, dateAt) is not { } dateText || ParseDate(dateText) is not { } date)
+            if (Cell(row, dateAt) is not { } dateText)
                 continue;
-            decimal? amount = amountAt >= 0 ? Money.Parse(Cell(row, amountAt))
-                : (Money.Parse(Cell(row, creditAt)) ?? 0) - Math.Abs(Money.Parse(Cell(row, debitAt)) ?? 0);
+            var amounts = (amountAt >= 0 ? [Cell(row, amountAt)] : new[] { Cell(row, creditAt), Cell(row, debitAt) }).Where(c => c is not null && c.Any(char.IsDigit)).ToList();
+            if (ParseDate(dateText) is not { } date || amounts.Any(a => Amount(a) is null))
+            {
+                // A day and an amount are there but one can't be read: said, never dropped quietly. Totals and notes under
+                // the list have no day, so they don't count.
+                if (dateText.Any(char.IsDigit) && amounts.Count > 0)
+                    unread++;
+                continue;
+            }
+            decimal? amount = amountAt >= 0 ? Amount(Cell(row, amountAt))
+                : (Amount(Cell(row, creditAt)) ?? 0) - Math.Abs(Amount(Cell(row, debitAt)) ?? 0);
             if (amount is not { } value || value == 0)
                 continue;
             if (amountAt >= 0 && typeAt >= 0 && value > 0 && Cell(row, typeAt) is { } type
@@ -88,7 +110,10 @@ public static partial class BankStatements
             var description = Tidy(string.Join(" ", descriptionAt.Select(i => Cell(row, i)).Where(s => !string.IsNullOrWhiteSpace(s))));
             lines.Add(new BankLine(date, value, description, KeyOf(date, value, description, Cell(row, balanceAt))));
         }
-        return lines.Count == 0 ? new BankStatement([], "No transactions under the heading row.") : new BankStatement(Numbered(lines), null);
+        if (lines.Count == 0)
+            return new BankStatement([], unread > 0 ? "None of the rows could be read: the dates or amounts are written in a way Ignis doesn't know. Try the OFX download."
+                : "No transactions under the heading row.") { Unread = unread };
+        return new BankStatement(Numbered(lines), null) { Unread = unread };
     }
 
     // Two lines alike in everything (two coffees of the same price on one day, on a card export with no balance column)
@@ -112,10 +137,33 @@ public static partial class BankStatements
         [.. lines.Where(l => !known.Contains(l.Key)).DistinctBy(l => l.Key)];
 
     private static readonly string[] DateFormats =
-        ["dd MMM yyyy", "d MMM yyyy", "yyyy/MM/dd", "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "yyyyMMdd", "dd MMMM yyyy", "dd-MM-yyyy"];
+        ["dd MMM yyyy", "d MMM yyyy", "yyyy/MM/dd", "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "yyyyMMdd", "dd MMMM yyyy", "dd-MM-yyyy",
+            "d MMMM yyyy", "d-M-yyyy", "dd.MM.yyyy", "d.M.yyyy", "yyyy.MM.dd", "d-MMM-yyyy", "d/MMM/yyyy", "d MMM yy", "d-MMM-yy", "d/M/yy", "d-M-yy", "d.M.yy", "ddMMMyyyy"];
 
-    private static DateOnly? ParseDate(string text) =>
-        DateOnly.TryParseExact(text.Trim(), DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+    private static DateOnly? ParseDate(string text)
+    {
+        // A time after the day ("2026-12-01T00:00:00", "01/12/2026 14:05") is left off.
+        var day = TimeAfter().Replace(text.Trim(), "");
+        return DateOnly.TryParseExact(day, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+    }
+
+    // An amount as banks write money out: "-120.50", "120.50-", "(120.50)" or "120.50 DR".
+    private static decimal? Amount(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+        var t = text.Trim();
+        var isOut = false;
+        if (t.EndsWith("dr", StringComparison.OrdinalIgnoreCase))
+            (t, isOut) = (t[..^2].Trim(), true);
+        else if (t.EndsWith("cr", StringComparison.OrdinalIgnoreCase))
+            t = t[..^2].Trim();
+        if (t.StartsWith('(') && t.EndsWith(')'))
+            (t, isOut) = (t[1..^1].Trim(), true);
+        else if (t.EndsWith('-'))
+            (t, isOut) = (t[..^1].Trim(), true);
+        return Money.Parse(t) is { } value ? isOut ? -Math.Abs(value) : value : null;
+    }
 
     private static string Name(string cell)
     {
@@ -177,6 +225,9 @@ public static partial class BankStatements
             Tidy(description).ToLowerInvariant(), balance ?? "");
         return "line:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..24].ToLowerInvariant();
     }
+
+    [GeneratedRegex(@"(T|\s+)\d{1,2}:\d{2}.*$")]
+    private static partial Regex TimeAfter();
 
     [GeneratedRegex(@"<STMTTRN>(?<body>.*?)(</STMTTRN>|(?=<STMTTRN>)|(?=</BANKTRANLIST>))", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex OfxTransaction();

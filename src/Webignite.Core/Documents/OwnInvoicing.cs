@@ -318,10 +318,11 @@ public static partial class OwnInvoicing
 
     /// <summary>
     /// Numbers given to more than one quote or invoice made here, as when both PCs made one final before either heard
-    /// of the other's. Each needs one of them voided and made again, so no two clients have the same number.
+    /// of the other's. Each needs one of them voided and made again, so no two clients have the same number. Two
+    /// companies each have their own run, so the same number from both is no clash; one with no company counts in every run.
     /// </summary>
     public static IReadOnlyList<string> Clashes(IEnumerable<StoredDocument> all) =>
         [.. all.Where(d => d.Own is { Voided: null } && d.Status == DocumentStatus.Issued)
             .GroupBy(d => (d.Document.Kind, Number: d.Own!.Number.Trim().ToUpperInvariant()))
-            .Where(g => g.Count() > 1).Select(g => g.First().Own!.Number).Order(StringComparer.OrdinalIgnoreCase)];
+            .Where(g => g.Count() > 1 && (g.Any(d => d.Document.CompanyId is null) || g.GroupBy(d => d.Document.CompanyId).Any(c => c.Count() > 1))).Select(g => g.First().Own!.Number).Order(StringComparer.OrdinalIgnoreCase)];
 }

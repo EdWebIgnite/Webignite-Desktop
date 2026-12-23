@@ -238,7 +238,12 @@ public sealed partial class CardsViewModel : ObservableObject
             Webignite.Data.AppLog.Write("Keeping a card statement for the month-end", e);
         }
         Refresh();
-        return Message = made.Count == 0 ? "Nothing new on that statement." : $"Brought in {Wording.Count(made.Count, "spend")} on {card.Name}. Each has 24 hours to get its receipt.";
+        var refunds = made.Count(e => e.Amount < 0);
+        var spends = made.Count - refunds;
+        var said = made.Count == 0 ? "Nothing new on that statement."
+            : spends == 0 ? $"Brought in {Wording.Count(refunds, "refund")} on {card.Name}."
+            : $"Brought in {Wording.Count(spends, "spend")}{(refunds > 0 ? " and " + Wording.Count(refunds, "refund") : "")} on {card.Name}. Each spend has 24 hours to get its receipt.";
+        return Message = statement.UnreadLine.Length > 0 ? said + " " + statement.UnreadLine : said;
     }
 
     /// <summary>The personal spending sheet for this month, as CSV.</summary>

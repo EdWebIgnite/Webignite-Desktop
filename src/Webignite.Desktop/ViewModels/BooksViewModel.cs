@@ -57,6 +57,34 @@ public partial class BooksViewModel : ViewModelBase, IRefreshable
 
     private IReadOnlyList<JournalEntry> entries = [];
 
+    // Whose opening balance is in the box, so a refresh doesn't undo what is being typed.
+    private string? openingFor;
+
+    /// <summary>What was in the bank before the first entry here, as typed.</summary>
+    [ObservableProperty] public partial string Opening { get; set; } = "";
+    [ObservableProperty] public partial string OpeningMessage { get; set; } = "";
+
+    [RelayCommand]
+    private void SaveOpening()
+    {
+        decimal amount = 0;
+        if (Opening.Trim().Length > 0)
+        {
+            if (Money.Parse(Opening) is not { } typed)
+            {
+                OpeningMessage = "Type an amount, or leave it empty.";
+                return;
+            }
+            amount = Money.Cents(typed);
+        }
+        var openings = new Dictionary<string, decimal>(services.Settings.BookOpenings) { [Company() ?? BookExport.NoCompany] = amount };
+        if (amount == 0)
+            openings.Remove(Company() ?? BookExport.NoCompany);
+        services.Settings.BookOpenings = openings;
+        Refresh();
+        OpeningMessage = "Saved.";
+    }
+
     // The company picked, or the only one when just one is set up.
     private string? Company()
     {
@@ -79,7 +107,14 @@ public partial class BooksViewModel : ViewModelBase, IRefreshable
         var currency = companies.FirstOrDefault(c => c.Id == id)?.Currency is { Length: 3 } own ? own : null;
         string Show(decimal amount) => Money.Show(amount, currency);
 
-        entries = BookExport.For(id, services.Documents.List(), services.Store.ListEntries(new DateOnly(2000, 1, 1), asOf), services.Store.ListSupplierBills(), chart);
+        entries = BookExport.For(id, services.Documents.List(), services.Store.ListEntries(new DateOnly(2000, 1, 1), asOf), services.Store.ListSupplierBills(), chart,
+            services.Settings.BookOpenings.GetValueOrDefault(id ?? BookExport.NoCompany));
+        if (openingFor != (id ?? BookExport.NoCompany))
+        {
+            openingFor = id ?? BookExport.NoCompany;
+            Opening = services.Settings.BookOpenings.TryGetValue(openingFor, out var kept) ? kept.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "";
+            OpeningMessage = "";
+        }
         var from = TaxYears.Start(asOf);
         var profit = BookReports.Profit([.. chart], entries, from, asOf);
         ProfitTitle = $"Profit and loss, {from:d MMM yyyy} to {asOf:d MMM yyyy}";

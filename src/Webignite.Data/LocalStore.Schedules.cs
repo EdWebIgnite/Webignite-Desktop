@@ -93,13 +93,24 @@ public sealed partial class LocalStore
 
     /// <summary>
     /// Marks a renewal done: moves it to the next date and adds what it cost under Money, in one go, so a crash
-    /// in between can't add the cost without moving the date (and add it again next time).
+    /// in between can't add the cost without moving the date (and add it again next time). Returns both, for
+    /// <see cref="UndoRenewed"/>. The cost is for the renewal's company, or else <paramref name="companyId"/>.
     /// </summary>
-    public Renewal MarkRenewed(Renewal renewal, DateOnly paidOn) => InOneGo(() =>
+    public (Renewal Next, MoneyEntry? Expense) MarkRenewed(Renewal renewal, DateOnly paidOn, string? companyId = null) => InOneGo(() =>
     {
-        var (next, expense) = RenewalRules.Renewed(renewal, paidOn, clock.GetUtcNow());
+        var (next, expense) = RenewalRules.Renewed(renewal, paidOn, clock.GetUtcNow(), companyId);
         if (expense is not null)
             SaveEntry(expense);
-        return SaveRenewal(next);
+        return (SaveRenewal(next), expense);
+    });
+
+    /// <summary>Takes a Renewed back: its date as it was, and what it cost off Money again. Anything else changed on it since stays.</summary>
+    public void UndoRenewed(Renewal before, MoneyEntry? expense) => InOneGo(() =>
+    {
+        if (ListRenewals().FirstOrDefault(r => r.Id == before.Id) is { } now)
+            SaveRenewal(now with { RenewsOn = before.RenewsOn, OnDay = before.OnDay });
+        if (expense is not null)
+            DeleteEntry(expense.Id);
+        return true;
     });
 }

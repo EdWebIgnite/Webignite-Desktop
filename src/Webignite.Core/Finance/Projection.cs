@@ -136,11 +136,12 @@ public static class Projection
             if (r.Price is not > 0 || string.IsNullOrWhiteSpace(r.ClientName) || r.PeriodMonths < 1)
                 continue;
             // Only the next renewal can have been invoiced already; later ones repeat every period.
-            for (var on = r.RenewsOn; Dates.MonthStart(on) <= first; on = on.AddMonths(r.PeriodMonths))
+            for (var next = r; Dates.MonthStart(next.RenewsOn) <= first; next = RenewalRules.Next(next))
             {
+                var on = next.RenewsOn;
                 if (!Ledger.InMonth(on, first))
                     continue;
-                if (on == r.RenewsOn && drafted.Contains(RenewalRules.InvoiceKey(r)))
+                if (on == r.RenewsOn && RenewalRules.IsInvoiced(r, drafted))
                     continue;
                 items.Add(new ExpectedItem(on, Name(r.ClientName, $"{RenewalRules.KindLabel(r.Kind)} renewal {r.Name.Trim()}"), r.Price.Value));
             }

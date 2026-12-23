@@ -151,6 +151,25 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
     /// <summary>This person no longer gets this kind of mail for the client.</summary>
     public Client? TakeOff(string clientId, string contactId, MailFor kind) => Point(clientId, c => ClientMailTo.Remove(c, kind, contactId), contactId);
 
+    /// <summary>Takes a person off their client. Returns the client as it was, for <see cref="PutBackWith"/>, or null when there was none.</summary>
+    public Client? Unlink(string contactId)
+    {
+        var before = store.GetContact(contactId)?.ClientId is { } id ? store.GetClient(id) : null;
+        Link(contactId, null);
+        return before;
+    }
+
+    /// <summary>Puts a person back with their client, as its contact person and to the mail they got, for Undo of <see cref="Unlink"/>.</summary>
+    public void PutBackWith(string contactId, Client before)
+    {
+        // Put with someone else meanwhile, that stands.
+        if (store.GetContact(contactId) is not { ClientId: null } || Link(contactId, before.Id) is null)
+            return;
+        store.UpdateClient(before.Id, client => ClientMailTo.PutBack(client, before, contactId) is var back && back != client ? back : null);
+        MirrorClient(before.Id);
+        Changed?.Invoke();
+    }
+
     /// <summary>Puts a person with a client, or with none.</summary>
     public Person? Link(string contactId, string? clientId)
     {

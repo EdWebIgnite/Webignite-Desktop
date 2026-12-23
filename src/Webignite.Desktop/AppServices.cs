@@ -900,7 +900,7 @@ public sealed class AppServices : IDisposable
     /// <summary>Creates Xero drafts in a company's own organisation.</summary>
     public Webignite.Xero.XeroDrafts? XeroDraftsFor(string? companyId) =>
         XeroApiFor(companyId) is { } api
-            ? new Webignite.Xero.XeroDrafts(api, Documents.Put,
+            ? new Webignite.Xero.XeroDrafts(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored)),
                 // Only Webignite's own count as already linked; one brought in from Xero is still a duplicate to warn about.
                 () => Documents.List().Where(d => d.Document.Origin != DocumentOrigin.Xero).Select(d => d.Xero.Id).OfType<string>().ToHashSet())
             : null;
@@ -912,6 +912,9 @@ public sealed class AppServices : IDisposable
     public Webignite.Xero.XeroSending? XeroSending => XeroSendingFor(null);
     public Webignite.Xero.XeroSending? XeroSendingFor(string? companyId) =>
         XeroApiFor(companyId) is { } api ? new Webignite.Xero.XeroSending(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
+
+    /// <summary>The company's id when just one is set up, so what isn't asked about still belongs to it; null with none or several.</summary>
+    public string? OnlyCompany => Settings.Companies.Companies is [{ } only] ? only.Id : null;
 
     /// <summary>
     /// The name a company's mails and PDFs go out under: its Xero organisation's, else the connected one's. Without

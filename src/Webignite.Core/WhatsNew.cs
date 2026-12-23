@@ -32,6 +32,13 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-business-fixes",
+        [
+            "The books can start from what was in the bank before Ignis: type it under the balance sheet on Money, Books.",
+            "Refunds on a card statement come off the card's spending and its budget.",
+            "Marking a domain or hosting as renewed can be undone.",
+        ],
+        [Billing, Clients, Overview]),
         new("2026-12-23-bug-review",
         [
             "Searching your mail can look on the mail server too, for mail older than what is kept on this PC. The link is under the results.",

@@ -5,6 +5,9 @@
              x:Class="Webignite.Desktop.Views.CardsView"
              x:DataType="vm:CardsViewModel"
              ClipToBounds="False">
+  <UserControl.Styles>
+    <Style Selector="ProgressBar.over"><Setter Property="Foreground" Value="{DynamicResource Attention}" /></Style>
+  </UserControl.Styles>
   <!-- Shown inside Money, under its Cards tab, which has the heading. -->
   <StackPanel Spacing="18">
     <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -118,7 +121,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Grid ColumnDefinitions="*,8,*,8,*,8,Auto,8,Auto" c:FormKeys.Enter="{Binding AddCardCommand}">
-          <TextBox Text="{Binding NewName}" PlaceholderText="Card, e.g. Capital on Tap" />
+          <TextBox Text="{Binding NewName}" PlaceholderText="Card, e.g. FNB Business card" />
           <ComboBox Grid.Column="2" ItemsSource="{Binding CompanyChoices}" SelectedItem="{Binding NewCompany}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
           <TextBox Grid.Column="4" Text="{Binding NewHolder}" PlaceholderText="Holder" />
           <TextBox Grid.Column="6" Text="{Binding NewHolderEmail}" PlaceholderText="Their address" Width="200" />
@@ -127,7 +130,7 @@
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
           <ComboBox ItemsSource="{Binding CardChoices}" SelectedItem="{Binding StatementCard}" DisplayMemberBinding="{Binding Label}" MinWidth="200"
                     ToolTip.Tip="The card the statement is for" />
-          <Button Classes="quiet" Content="Bring in a card statement" Click="PickStatement" ToolTip.Tip="A CSV or OFX from Capital on Tap or the bank. Each spend lands on that card and its company." />
+          <Button Classes="quiet" Content="Bring in a card statement" Click="PickStatement" ToolTip.Tip="A CSV or OFX from the bank or the card company. Each spend lands on that card and its company." />
           <Button Classes="quiet" Content="Personal spending sheet" Click="SaveSheet" ToolTip.Tip="This month's spends marked Personal, as a spreadsheet with the total to pay back" />
         </StackPanel>
       </StackPanel>

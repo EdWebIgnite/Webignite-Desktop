@@ -59,7 +59,9 @@ public partial class MoneyViewModel
             return;
         if (WithReceipt(entry, path, text => services.ShowNote?.Invoke("Couldn't add the receipt", text, null)) is { } kept)
         {
-            services.Store.SaveEntry(kept);
+            // Onto the entry as it is stored now: it may have been changed while the file was picked. Gone, there's nothing to add it to.
+            if (services.Store.GetEntry(entry.Id) is { } now)
+                services.Store.SaveEntry(now with { Receipt = kept.Receipt });
             Refresh();
         }
     }

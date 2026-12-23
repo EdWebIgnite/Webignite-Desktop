@@ -165,6 +165,17 @@ public static class DocumentImport
             lines.Add(new Line { Description = $"As per {(kind == DocumentKind.Quote ? "quote" : "invoice")} {number}", Quantity = 1, UnitPrice = total });
         var linesTotal = Money.Cents(lines.Sum(l => l.SourceLineTotal ?? l.Amount()));
         var finalTotal = total ?? linesTotal;
+        // A total that isn't what the lines come to says why: VAT when it is exactly that, else a line for the rest, so
+        // the lines always add up to what was billed.
+        decimal vat = 0;
+        var rest = Money.Cents(finalTotal - linesTotal);
+        if (rest > 0 && rest == Money.Cents(linesTotal * VatRules.SouthAfrica / 100m))
+            vat = rest;
+        else if (rest != 0)
+        {
+            lines.Add(new Line { Description = rest < 0 ? "Discount, as on the original" : "VAT and other charges, as on the original", Quantity = 1, UnitPrice = rest });
+            linesTotal = finalTotal;
+        }
 
         var status = Get("status").Trim().ToLowerInvariant();
         var paid = Money.Parse(Get("paid"));
@@ -188,7 +199,8 @@ public static class DocumentImport
                 Currency = currency,
                 Lines = lines,
                 Subtotal = linesTotal,
-                TaxTotal = 0,
+                TaxTotal = vat,
+                VatRate = vat > 0 ? VatRules.SouthAfrica : null,
                 Total = finalTotal,
                 OriginalStatus = Blank(Get("status")),
             },
