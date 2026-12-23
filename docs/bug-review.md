@@ -82,6 +82,14 @@ the spreadsheet import, statements and reminders, and the whole client page.
   (`DocumentImport.Build`).
 - **B24.** The retainer editor saves the copy it opened, so a pause made meanwhile is undone.
 - **B25.** Renewal expenses and new bank lines carry no company, so they show under every company.
+- **B33 (Medium, found while reading the layouts). On Recurring, the "Domains and hosting" tab shows a line of
+  code text instead of a page.** Clicking it puts the words "Webignite.Desktop.ViewModels.DomainsViewModel" on
+  screen: the part behind the tab has no layout mapped to it any more (`RetainersView` shows `Renewals`, and
+  `App.axaml` maps no layout to `DomainsViewModel`). Its old layout, `DomainsView.axaml`, is still in the project
+  but nothing shows it, and it asks for an icon (`Icon.Domains`) that no longer exists. Renewals themselves live on
+  Planner, Renewals. Confirmed with a scratch test that opens the tab and reads what is drawn.
+- **B34.** On Cards, a budget that is over its limit keeps a normal bar: the bar is marked `over`, but no style
+  gives that mark a colour. The line of figures under it does turn to the problem colour.
 
 ### Needs a test against Xero
 
@@ -580,8 +588,13 @@ On the phone the screens were read too: the shell and its lock, the mail list, t
 settings, signing in by QR code, adding a mailbox, and the calendar, My day, client, task and billing screens, with
 the Android wrapper's key, secret store, background worker, viewer and links.
 
-Not read line by line yet: the page layouts (XAML), which the Computer, Tools and Settings sections also left
-for here.
+The page layouts (XAML): every layout in the desktop app (139 files) was checked by rule: every palette has the
+same colour names, every style, colour and icon name a layout asks for exists, every part a layout shows has a
+layout of its own mapped to it, no button is without something behind it, no em dashes, no typed money or date
+formats. Read by eye so far: the main window, Overview, the chat window, the dock, the top bar, the menu overlay,
+the tasks drawer, the areas' tile pages, the walkthrough overlay, notifications, what's new, the shortcut list,
+approvals and the small windows. Still to read by eye: the layouts of the Mail, Business, Planner, Computer,
+Tools and Settings pages, the phone's layouts, and the style sheets.
 
 ### Medium
 
@@ -744,6 +757,22 @@ for here.
   "Sales playbook call" with Megan Doyle at Harbour Lane Coffee, who is not in the studio's data (`DemoLoader.Load`
   sets `FindTimeOffers`; `LoadStudio` clears the other leftovers but not this one). The demo's receipt and bill
   files also say GBP.
+
+- **X39.** The demo banner's "Back to my own data" leads nowhere. Only the walkthrough runs on demo data now, and
+  the link asks Settings for a "demo" section that was taken out, so Settings opens on its first section
+  (`MainViewModel.OpenDemoSettings`, `SettingsViewModel.Open`).
+- **X40.** Overview's MONEY OWED card shows only what is past its due date. With R 50 000 owed and nothing late it
+  reads R 0.00, "Nothing past its due date." (`BusinessCards.MoneyOwed`). The figure is right for "overdue"; the
+  heading says something else.
+- **X41.** Chat shows the newest 500 messages and has no way to go further back; older ones stay in the data but
+  can't be reached (`LocalStore.ListChatMessages`, `ChatService.Messages`).
+- **X42.** The line under the version always says "Data stays on this PC", also when the PC is signed in to sync
+  and sends its shared records, locked, to the server, or a phone holds a copy (`MainWindow.axaml`,
+  `MenuBarView.axaml`).
+- **X43.** Six texts are sized by a typed number, so the Airy style does not size them up with the rest: "Ignis"
+  and the Planner back title in the side menu (`MainWindow.axaml`), the address boxes and the speed score on Site
+  check and Site crawler, and the sum on Web helpers. And the Quick note window's hint says "to-do" where its
+  button says "Task".
 
 ### Checked and fine
 
