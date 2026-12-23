@@ -28,8 +28,18 @@ public static class InboxRules
     /// <summary>How far back Inbox starts the first time: two weeks.</summary>
     public static readonly TimeSpan FirstLook = TimeSpan.FromDays(14);
 
-    /// <summary>The most read and archived marks kept; the oldest go first.</summary>
+    /// <summary>
+    /// The most read and archived marks kept. Past that the oldest go first, but never the mark of something still
+    /// showing, which would turn unread again.
+    /// </summary>
     public const int Remembered = 3000;
+
+    /// <summary>The furthest back Inbox ever looks, so an old install doesn't list years of news.</summary>
+    public static readonly TimeSpan LongestLook = TimeSpan.FromDays(90);
+
+    /// <summary>From when Inbox shows things now: where it started, or 90 days ago once that is later.</summary>
+    public static DateTimeOffset From(InboxState state, DateTimeOffset now) =>
+        state.Since is { } since && since > now - LongestLook ? since : now - (state.Since is null ? FirstLook : LongestLook);
 
     private const int SnippetLength = 160;
 
@@ -128,16 +138,21 @@ public static class InboxRules
         return items.Count(i => !done.Contains(i.Key));
     }
 
-    public static InboxState MarkRead(InboxState state, IEnumerable<string> keys) => state with { Read = Keep(state.Read, keys) };
+    /// <param name="showing">The keys of everything in Inbox now, whose marks are kept however many there are.</param>
+    public static InboxState MarkRead(InboxState state, IEnumerable<string> keys, IReadOnlySet<string>? showing = null) =>
+        state with { Read = Keep(state.Read, keys, showing) };
 
-    public static InboxState Archive(InboxState state, string key) => state with { Archived = Keep(state.Archived, [key]), Read = Keep(state.Read, [key]) };
+    /// <inheritdoc cref="MarkRead"/>
+    public static InboxState Archive(InboxState state, string key, IReadOnlySet<string>? showing = null) =>
+        state with { Archived = Keep(state.Archived, [key], showing), Read = Keep(state.Read, [key], showing) };
 
     public static InboxState Unarchive(InboxState state, string key) => state with { Archived = [.. state.Archived.Where(k => k != key)] };
 
-    private static List<string> Keep(IReadOnlyList<string> kept, IEnumerable<string> more)
+    private static List<string> Keep(IReadOnlyList<string> kept, IEnumerable<string> more, IReadOnlySet<string>? showing)
     {
-        var all = kept.Concat(more.Where(k => !kept.Contains(k))).Distinct(StringComparer.Ordinal).ToList();
-        return all.Count <= Remembered ? all : all[^Remembered..];
+        var all = kept.Concat(more).Distinct(StringComparer.Ordinal).ToList();
+        var over = all.Count - Remembered;
+        return over <= 0 ? all : [.. all.Where((key, i) => i >= over || showing?.Contains(key) == true)];
     }
 
     /// <summary>Which group an item sits in, as Asana's Inbox: Today, Yesterday, This week, Earlier.</summary>

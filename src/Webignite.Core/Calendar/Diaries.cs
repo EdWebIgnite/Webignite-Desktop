@@ -121,14 +121,8 @@ public static class Diaries
     }
 
     /// <summary>A time in the diaries' zone, as the clock reads in the assistant's own zone that day.</summary>
-    public static TimeOnly InMyTime(DateOnly date, TimeOnly time, DiarySettings settings)
-    {
-        var theirZone = Zone(settings.TheirZone);
-        var myZone = Zone(settings.MyZone);
-        var local = date.ToDateTime(time, DateTimeKind.Unspecified);
-        var utc = TimeZoneInfo.ConvertTimeToUtc(local, theirZone);
-        return TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, myZone));
-    }
+    public static TimeOnly InMyTime(DateOnly date, TimeOnly time, DiarySettings settings) =>
+        TimeOnly.FromDateTime(TimeZones.Shift(date.ToDateTime(time), Zone(settings.TheirZone), Zone(settings.MyZone)));
 
     /// <summary>"Your hours today: 11:00 to 15:00 UK (13:00 to 17:00 SAST)".</summary>
     public static string WorkingHours(DateOnly date, DiarySettings settings)

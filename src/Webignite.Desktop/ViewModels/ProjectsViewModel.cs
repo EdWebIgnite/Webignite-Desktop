@@ -281,10 +281,19 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             return;
         SaveTyped();
         var template = services.Projects.TemplateOf(open.Id, open.Name);
-        var replacing = Templates.Any(t => string.Equals(t.Name, template.Name, StringComparison.OrdinalIgnoreCase));
+        var replaced = Templates.FirstOrDefault(t => string.Equals(t.Name, template.Name, StringComparison.OrdinalIgnoreCase));
         services.Settings.ProjectTemplates = [.. Templates.Where(t => !string.Equals(t.Name, template.Name, StringComparison.OrdinalIgnoreCase)), template];
         TemplatesChanged();
-        services.ShowNote?.Invoke(replacing ? "Template updated" : "Saved as a template",
+        if (replaced is not null)
+        {
+            services.OfferUndo($"Replaced the template {replaced.Name}, now {template.Headings.Count} headings and {template.Tasks.Count} tasks", () =>
+            {
+                services.Settings.ProjectTemplates = [.. Templates.Where(t => t.Id != template.Id && t.Id != replaced.Id), replaced];
+                TemplatesChanged();
+            });
+            return;
+        }
+        services.ShowNote?.Invoke("Saved as a template",
             $"{template.Name}: {template.Headings.Count} headings, {template.Tasks.Count} tasks. It's under My templates in the template gallery.", null);
     }
 
@@ -666,7 +675,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsList), nameof(IsBoard), nameof(IsFiles), nameof(IsOverview), nameof(IsTimeline), nameof(IsCalendar),
-        nameof(IsMessages), nameof(NoProjectFiles), nameof(ShowsTaskTools), nameof(ShowsSortGroup), nameof(IsMatrix))]
+        nameof(IsMessages), nameof(NoProjectFiles), nameof(ShowsTaskTools), nameof(ShowsSortGroup), nameof(IsMatrix), nameof(OrderNote))]
     public partial ProjectTab Tab { get; private set; }
 
     public bool IsList => Tab == ProjectTab.List;
@@ -924,6 +933,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
                 Rows.Add(Columns.FirstOrDefault(c => c.Section == section)?.Add ?? new AddTaskRow(section, this));
         }
         OnPropertyChanged(nameof(CanReorder));
+        OnPropertyChanged(nameof(OrderNote));
         OverviewPart.LoadOverview();
         TaskRow Plain(ProjectTask task) => new(task, null, ProjectRules.SubtaskCount(tasks.Where(t => t.ParentId == task.Id)), People, this)
         {
@@ -962,7 +972,16 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     partial void OnEditSharedChanged(bool value)
     {
         OnPropertyChanged(nameof(Members));
+        var mine = open is null || open.Created.By == services.Me().Id;
+        var was = loading ? null : open;
         ChangeProject(p => p with { Shared = value });
+        // Stopped by someone else, it stays with its maker too, as a copy of their own, which the tick alone doesn't say.
+        if (!value && !mine && services.MaySync && was is { Shared: true } && open is { Shared: false })
+            services.OfferUndo($"{was.Name} isn't shared now. {services.Team().NameOf(was.Created.By)}, who made it, keeps a copy, and changes no longer go between you", () =>
+            {
+                services.Projects.Change(was.Id, p => p with { Shared = true });
+                Refresh();
+            });
     }
     partial void OnEditDueChanged(DateTime? value) => ChangeProject(p => p with { Due = value is { } d ? DateOnly.FromDateTime(d) : null });
 
@@ -1064,7 +1083,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             Id = ProjectRules.NewId(), ProjectId = open.Id, HeadingId = section.Heading?.Id, Title = typed.Title.Length > 0 ? typed.Title : title,
             Due = typed.Due, DueTime = typed.DueTime, AssignedTo = typed.AssignedTo, For = typed.For, CompanyId = typed.CompanyId,
             Priority = typed.Priority, Tags = typed.Tags,
-        }, FilterPriority?.Value, FilterTag?.Value), first));
+        }, FilterPriority?.Value, FilterTag?.Value, FilterFor?.Value, FilterCompany?.Value), first));
         Message = saved is null ? string.Join(" ", problems) : "";
         if (saved is null)
             return;

@@ -12,6 +12,7 @@
       <StackPanel Spacing="4">
         <TextBlock Classes="h1" Text="Time" />
         <TextBlock Classes="muted" Text="Time for a client, one of their projects, or nobody at all, like admin or learning." />
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Time stays on this PC; it doesn't sync to the others." IsVisible="{Binding StaysHere}" />
       </StackPanel>
     </DockPanel>
 

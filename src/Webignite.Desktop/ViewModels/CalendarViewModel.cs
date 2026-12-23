@@ -120,8 +120,8 @@ public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
         Diary?.Show(day);
     }
 
-    /// <summary>Something is half typed in the diary, so the page is kept until it is written in or dropped.</summary>
-    public bool HoldsWork => diary?.HoldsWork == true;
+    /// <summary>Something is half typed in the diary or on a day in the week, so the page is kept until it is written in or dropped.</summary>
+    public bool HoldsWork => diary?.HoldsWork == true || week?.HoldsWork == true;
 
     /// <summary>Saves what is typed in the diary, before the app closes.</summary>
     public void Keep() => diary?.Keep();
@@ -163,6 +163,9 @@ public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     public string Title => IsWeek ? Week?.WeekTitle ?? "" : IsFortnight ? "The next two weeks" : MonthTitle;
     public string TodayLabel => "Today";
+
+    /// <summary>With sync on, says that this calendar's own entries don't go to the other PCs.</summary>
+    public bool StaysHere => services.MaySync;
 
     partial void OnIsWeekChanged(bool value)
     {
@@ -318,7 +321,7 @@ public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
             JoinLink = link,
             Date = SelectedDate,
             Start = start,
-            End = start?.AddHours(1),
+            End = start is { } from ? CalendarEvents.EndOf(from) : null,
             Location = string.IsNullOrWhiteSpace(NewLocation) ? null : NewLocation.Trim(),
         });
         NewTitle = NewTime = NewLocation = NewLink = FormMessage = "";

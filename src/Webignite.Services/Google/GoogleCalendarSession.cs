@@ -154,6 +154,9 @@ public sealed class GoogleCalendarSession(string clientId, string clientSecret, 
         if (body is not null)
             request.Content = JsonContent.Create(body);
         using var response = await http.SendAsync(request, cancel);
+        // Taking out one that somebody already took out there: it's gone, as was asked.
+        if (method == HttpMethod.Delete && response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone)
+            return [];
         if (!response.IsSuccessStatusCode)
             throw new GoogleCalendarException((int)response.StatusCode switch
             {

@@ -52,6 +52,9 @@
     <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding SkippedLine}" TextWrapping="Wrap"
+               IsVisible="{Binding SkippedLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
     <Border Classes="card" IsVisible="{Binding HasOptions}">
       <StackPanel Spacing="8">
         <TextBlock Classes="h2" Text="Times to offer" />

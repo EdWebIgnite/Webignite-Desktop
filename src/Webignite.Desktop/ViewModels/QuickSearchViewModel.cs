@@ -24,7 +24,7 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
         new("page:" + Page.Projects, "Projects", "Projects and their tasks, as a list or a board."),
         new("page:" + Page.Calendar, "Calendar", "The month, the week and the diary."),
         new("page:" + Page.Time, "Time", "Time kept on tasks and clients."),
-        new("page:" + Page.Renewals, "Renewals", "MOT, insurance, passports, licences, contracts and subscriptions: what expires or renews."),
+        new("page:" + Page.Renewals, "Renewals", "Contracts, subscriptions, insurance and licences: what expires or renews."),
         .. SettingsViewModel.Sections.Select(s => new SearchPlace("setting:" + s.Key, s.Title, "", IsSetting: true)),
     ];
 

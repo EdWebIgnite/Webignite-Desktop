@@ -30,7 +30,7 @@ public static class FreeTime
         var spans = new List<DaySpan>();
         foreach (var e in events)
         {
-            if (e.Date != day || e.Start is not { } start)
+            if (e.Date != day || e.Free || e.Start is not { } start)
                 continue;
             var span = e.End is { } end && end > start ? DaySpan.Of(start, end) : new DaySpan(DaySpan.Of(start, start).From, DaySpan.Of(start, start).From + NoEndMinutes);
             var widen = Diaries.IsInPerson(e) ? Math.Max(gapMinutes, travelMinutes) : gapMinutes;

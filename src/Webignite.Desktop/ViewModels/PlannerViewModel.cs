@@ -12,10 +12,13 @@ namespace Webignite.Desktop.ViewModels;
 /// side and are marked, what has no time above them, a line to add a task on that day, and the undated tasks
 /// waiting for a slot.
 /// </summary>
-public partial class PlannerViewModel : ViewModelBase, IRefreshable
+public partial class PlannerViewModel : ViewModelBase, IRefreshable, IHoldsWork
 {
     private readonly AppServices services;
     private DateOnly weekStart;
+
+    // What is typed on a day's add line and not added yet, by day, so reading the week again or turning to another doesn't lose it.
+    private readonly Dictionary<DateOnly, string> halfTyped = [];
 
     public PlannerViewModel(AppServices services)
     {
@@ -52,9 +55,15 @@ public partial class PlannerViewModel : ViewModelBase, IRefreshable
     {
         var (added, problem) = TypedTasks.Add(services, day.NewTask, day.Date, Refresh);
         Message = problem ?? "";
-        if (added)
-            Refresh();
+        if (!added)
+            return;
+        day.NewTask = "";
+        day.IsAdding = false;
+        Refresh();
     }
+
+    /// <summary>A task is half typed on a day, on the week shown or another.</summary>
+    public bool HoldsWork => Days.Any(d => d.NewTask.Trim().Length > 0) || halfTyped.Any(t => t.Value.Trim().Length > 0 && Days.All(d => d.Date != t.Key));
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
@@ -119,10 +128,22 @@ public partial class PlannerViewModel : ViewModelBase, IRefreshable
         HourLabels.Clear();
         for (var hour = FirstHour; hour < LastHour; hour++)
             HourLabels.Add($"{hour:00}:00");
+        foreach (var day in Days)
+        {
+            if (day.IsAdding)
+                halfTyped[day.Date] = day.NewTask;
+            else
+                halfTyped.Remove(day.Date);
+        }
         Days.Clear();
         Painter = new ChipPainter(services);
         for (var day = weekStart; day <= end; day = day.AddDays(1))
-            Days.Add(new PlannerDayViewModel(day, day == Today, [.. items[day]], this));
+        {
+            var shown = new PlannerDayViewModel(day, day == Today, [.. items[day]], this);
+            if (halfTyped.TryGetValue(day, out var typed))
+                (shown.NewTask, shown.IsAdding) = (typed, true);
+            Days.Add(shown);
+        }
 
         var dayChoices = Days.Where(d => d.Date >= Today).Select(d => new DueChoice(d.Name, _ => d.Date)).ToList();
         Unplanned.Clear();

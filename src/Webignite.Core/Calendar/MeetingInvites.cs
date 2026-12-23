@@ -246,7 +246,7 @@ public static partial class MeetingInvites
             try
             {
                 var from = TimeZones.Find(named) ?? throw new TimeZoneNotFoundException(named);
-                return (TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(at, DateTimeKind.Unspecified), from, zone), false);
+                return (TimeZones.Shift(at, from, zone), false);
             }
             catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
             {

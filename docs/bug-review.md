@@ -251,70 +251,72 @@ Not read here: the Morning, Friday and month-end cards, which are left for the s
 
 ### Low
 
-- **P6.** Undo after moving a task to another project brings it back loose at the bottom: its heading, its parent
+- **P6 (fixed).** Undo after moving a task to another project brings it back loose at the bottom: its heading, its parent
   task and what it waited on are not put back (`TaskMoving.ToProject`, `ProjectService.MoveTask`).
-- **P7.** Find a time skips a whole day for any all-day entry, a birthday or "Renews: domain" included, ignores
+- **P7 (fixed).** Find a time skips a whole day for any all-day entry, a birthday or "Renews: domain" included, ignores
   entries added on the Calendar page (they have no diary), and knows no public holidays (`FindTime.Find`).
-- **P8.** Find a time lists the times in the mail in the PC's time zone but matches the reply against the diaries'
+- **P8 (fixed).** Find a time lists the times in the mail in the PC's time zone but matches the reply against the diaries'
   zone, so "Thursday at 10" picks nothing, or the wrong one, when the two differ (`FindTime.Picked`).
-- **P9.** Book this without Google connected puts the meeting in the diary and says so, but no invitation goes,
+- **P9 (fixed).** Book this without Google connected puts the meeting in the diary and says so, but no invitation goes,
   though the mail said one would (`GoogleDiaries.AddAsync`).
-- **P10.** The Planner inbox looks back to the day it was first used and keeps 3 000 read marks. Past that, old
+- **P10 (fixed).** The Planner inbox looks back to the day it was first used and keeps 3 000 read marks. Past that, old
   items turn unread again and Mark all read can't clear them (`InboxRules.Keep`, `InboxService.Items`).
-- **P11.** Entries added on the Calendar page, to-dos and time stay on the PC they were made on. This is the
+- **P11 (fixed).** Entries added on the Calendar page, to-dos and time stay on the PC they were made on. This is the
   documented design, but nothing on those pages says so.
-- **P12.** A meeting at a time the clocks skip (the hour lost when they go forward) throws when shown in the other
+- **P12 (fixed).** A meeting at a time the clocks skip (the hour lost when they go forward) throws when shown in the other
   time zone (`Diaries.InMyTime`). Plausible.
-- **P13.** Taking back a booking whose Google entry was already deleted there fails and leaves it in Ignis until
+- **P13 (fixed).** Taking back a booking whose Google entry was already deleted there fails and leaves it in Ignis until
   the next read (`GoogleDiaries.RemoveAsync`).
-- **P14.** A person who didn't make a shared project and unticks Shared loses it from their own PC at the next
+- **P14 (fixed).** A person who didn't make a shared project and unticks Shared loses it from their own PC at the next
   sync, while its maker keeps it (`SyncService`, "taken back"). Plausible; nothing was traced on what the page says.
+  Traced since: it stays on both PCs, each a copy of their own that no longer syncs, and the page said nothing of it.
+  Now it says so, with Undo.
 
-- **P16.** Time started from a task goes under the client only. The projects on the Time page are the client's own
+- **P16 (fixed).** Time started from a task goes under the client only. The projects on the Time page are the client's own
   list, with their rates (`TimeRates`), and Planner projects aren't linked to them, so the project is named in the
   timer's note but a per-project rate is never used for it (`ProjectsViewModel.StartTimer`).
-- **P18.** A due date changed anywhere but the task pane (the list's Due cell, the timeline, the project's calendar,
+- **P18 (fixed).** A due date changed anywhere but the task pane (the list's Due cell, the timeline, the project's calendar,
   the right-click Due menu, the Tasks drawer, a My tasks widget) leaves a monthly "by weekday" repeat on its old
   weekday, so the label and the next date follow the old pattern (`TaskRow.OnDueChanged`, `ProjectTimeline.Shift`,
   `TaskMenus.Due`). Clearing the date from the list's cell also leaves the task's time on it.
-- **P19.** In the task pane, emptying the title while the description is also being edited drops the description
+- **P19 (fixed).** In the task pane, emptying the title while the description is also being edited drops the description
   edit when the pane closes (`TaskDetail.SaveTyped` stops at the empty title).
-- **P20.** Editing a comment that can't be saved (too long, or deleted meanwhile on the other PC) clears what was
+- **P20 (fixed).** Editing a comment that can't be saved (too long, or deleted meanwhile on the other PC) clears what was
   typed and says nothing (`TaskDetail.PostComment`).
-- **P21.** A comment or project message written by the partner's Claude or ChatGPT counts as mine, so I can edit or
+- **P21 (fixed).** A comment or project message written by the partner's Claude or ChatGPT counts as mine, so I can edit or
   delete it (`LoadFeed`, `ProjectMessagesPart.ListMessages`: any assistant author).
-- **P22.** A task added while the list is filtered by who it's for or by company disappears at once: only the
+- **P22 (fixed).** A task added while the list is filtered by who it's for or by company disappears at once: only the
   priority and tag filters are put on the new task (`AddTask`, `AddOnDay`).
-- **P23.** Save as template replaces a template of the same name without asking and with no Undo
+- **P23 (fixed).** Save as template replaces a template of the same name without asking and with no Undo
   (`ProjectsViewModel.SaveAsTemplate`).
-- **P24.** Deleting a task or project leaves its attached files in the data folder for good; nothing clears them
+- **P24 (fixed).** Deleting a task or project leaves its attached files in the data folder for good; nothing clears them
   once Undo has passed.
-- **P25.** Quick add drops what a to-do can't hold without saying so. With no project named, "Call Sam at 3pm
+- **P25 (fixed).** Quick add drops what a to-do can't hold without saying so. With no project named, "Call Sam at 3pm
   @Jaco !high" becomes my own to-do titled "Call Sam at 15:00": the time is words in the title, not the to-do's
   time, so there is no reminder, and the person and priority are dropped (`TypedTasks.Add`,
   `TaskTyping.TitleWithoutProject`).
-- **P26.** Write on a Client or client Mail widget puts a client with two addresses in To as one address, which
+- **P26 (fixed).** Write on a Client or client Mail widget puts a client with two addresses in To as one address, which
   isn't valid. The client page splits them (`ClientBody.Write`, `MailBody.Write` against `Recipients.Parse`).
-- **P27.** Monday's agenda draft (Lists) is addressed to the first contact whose name starts with the person's name,
+- **P27 (fixed).** Monday's agenda draft (Lists) is addressed to the first contact whose name starts with the person's name,
   so "Sam" also matches "Samantha Jones" (`BriefDrafts.Open`). The update to one person matches the name properly.
-- **P28.** Half-typed lines are dropped without warning: a line being written in the diary when the page turns, a
+- **P28 (fixed).** Half-typed lines are dropped without warning: a line being written in the diary when the page turns, a
   day's add line in the week view when it refreshes, and a new task or an edit in the Tasks drawer when a click
   lands outside it.
-- **P29.** Board cards can't be dragged to another column while the List is grouped by due date, assignee or
+- **P29 (fixed).** Board cards can't be dragged to another column while the List is grouped by due date, assignee or
   priority, though the Board itself is never grouped. A note says dragging is off, but not why it applies there.
-- **P30.** Undo of "No date" on a to-do in the Tasks drawer puts the day back but not its time
+- **P30 (fixed).** Undo of "No date" on a to-do in the Tasks drawer puts the day back but not its time
   (`TasksDrawerPart.SetDue`).
-- **P31.** A to-do added or ticked on a diary page doesn't tell My day or the Tasks drawer, and the tick has no
+- **P31 (fixed).** A to-do added or ticked on a diary page doesn't tell My day or the Tasks drawer, and the tick has no
   Undo, unlike everywhere else (`DiaryPageViewModel.AddTodo`, `Tick`). Plausible.
-- **P32.** A renewal on a diary page can't be opened: the code to open it is there, but renewals aren't on the list
+- **P32 (fixed).** A renewal on a diary page can't be opened: the code to open it is there, but renewals aren't on the list
   of things that open (`AgendaLinks.HasLink`).
-- **P33.** An entry added at 23:00 or later on the Calendar page or in the diary ends an hour on, past midnight,
+- **P33 (fixed).** An entry added at 23:00 or later on the Calendar page or in the diary ends an hour on, past midnight,
   which is stored as an end before its start (`CalendarViewModel.AddEvent`, `DiaryPageViewModel.AddAt`). Plausible
   effect on Find a time.
-- **P34.** A project's links are checked when typed, not when opened: the stored address is handed to Windows as it
+- **P34 (fixed).** A project's links are checked when typed, not when opened: the stored address is handed to Windows as it
   is (`LinkRow.Open`, `AppServices.OpenInBrowser`). It only matters if a bad one arrives by sync from the other
   PC. Hardening.
-- **P35.** The Planner's Renewals page is written for a household, and everyone gets it. Its heading reads "What
+- **P35 (fixed).** The Planner's Renewals page is written for a household, and everyone gets it. Its heading reads "What
   expires or renews for Sam, Alex, the family and the companies: MOT, insurance, passports...", with the two demo
   names typed into the page; the empty state says "Add the car's MOT"; the examples are "the Volvo" and "Direct
   Line"; the kinds to pick are MOT, TV licence, passport and the like (`RenewalsView.axaml`,

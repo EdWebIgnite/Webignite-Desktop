@@ -18,6 +18,10 @@ public sealed record ProjectMessage : ITracked
     public IReadOnlyList<string> Mentions { get; init; } = [];
     public IReadOnlyList<string> LikedBy { get; init; } = [];
 
+    /// <summary>As <see cref="TaskComment.AskedBy"/>: whose assistant wrote it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? AskedBy { get; init; }
+
     public Stamp Created { get; init; }
     public Stamp Changed { get; init; }
     public Stamp? Deleted { get; init; }

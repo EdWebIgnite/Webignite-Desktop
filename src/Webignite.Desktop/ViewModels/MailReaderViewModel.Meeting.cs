@@ -141,7 +141,7 @@ public partial class MailReaderViewModel
             return;
         }
         // The invite's own end when its start was kept; otherwise an hour.
-        var end = start is null ? (TimeOnly?)null : start == meeting.Start && meeting.End is { } said ? said : start.Value.AddHours(1);
+        var end = start is null ? (TimeOnly?)null : start == meeting.Start && meeting.End is { } said ? said : CalendarEvents.EndOf(start.Value);
         var first = new CalendarEvent
         {
             Id = CalendarEvent.NewId(),
@@ -214,7 +214,7 @@ public partial class MailReaderViewModel
             return;
         services.Store.SaveEvent(was with
         {
-            Date = day, Start = now.Start, End = now.Start is { } start ? now.End ?? start.AddHours(1) : null,
+            Date = day, Start = now.Start, End = now.Start is { } start ? now.End ?? CalendarEvents.EndOf(start) : null,
             Location = now.Location ?? was.Location, JoinLink = now.JoinLink ?? was.JoinLink,
         });
         ShowMeetingAgain();

@@ -70,6 +70,16 @@ public static class TimeZones
     public static string Label(string zone) => Diaries.Label(Iana(zone));
 
     /// <summary>
+    /// A wall time in one zone as the clock reads in another. A time skipped when the clocks go forward is read as the
+    /// hour after, as clocks do; Windows would refuse it.
+    /// </summary>
+    public static DateTime Shift(DateTime wall, TimeZoneInfo from, TimeZoneInfo to)
+    {
+        wall = DateTime.SpecifyKind(wall, DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTime(from.IsInvalidTime(wall) ? wall.AddHours(1) : wall, from, to);
+    }
+
+    /// <summary>
     /// A wall time on a day in one zone, as the clock reads in another, with the days it moves (+1 when it is already
     /// tomorrow there). Null when either zone isn't known.
     /// </summary>
@@ -77,11 +87,7 @@ public static class TimeZones
     {
         if (Find(fromZone) is not { } from || Find(toZone) is not { } to)
             return null;
-        var local = date.ToDateTime(time, DateTimeKind.Unspecified);
-        // A time skipped when the clocks go forward is read as the hour after, as clocks do.
-        if (from.IsInvalidTime(local))
-            local = local.AddHours(1);
-        var there = TimeZoneInfo.ConvertTime(local, from, to);
+        var there = Shift(date.ToDateTime(time, DateTimeKind.Unspecified), from, to);
         return (TimeOnly.FromDateTime(there), DateOnly.FromDateTime(there).DayNumber - date.DayNumber);
     }
 

@@ -48,6 +48,9 @@ public sealed record CalendarEvent
     /// <summary>Private: only the diary's owner sees what it is (Google shows others "busy").</summary>
     public bool Private { get; init; }
 
+    /// <summary>It takes none of the day's time (Google's "Free"): a birthday, a reminder, a renewal's date.</summary>
+    public bool Free { get; init; }
+
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 
