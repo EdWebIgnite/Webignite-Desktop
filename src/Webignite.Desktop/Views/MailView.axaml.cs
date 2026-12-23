@@ -225,7 +225,7 @@ public partial class MailView : FullBleedView
             return;
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not MailRowViewModel row)
             return;
-        var picked = mail.Selection.SelectedItems.OfType<MailRowViewModel>().ToList();
+        var picked = mail.PickedRows;
         pressedMail = picked.Contains(row) ? picked.Select(r => r.Summary).ToList() : [row.Summary];
         pressed = e;
         pressedAt = e.GetPosition(MessageList);

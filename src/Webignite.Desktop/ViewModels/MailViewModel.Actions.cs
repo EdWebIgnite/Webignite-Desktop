@@ -57,7 +57,7 @@ public partial class MailViewModel
     internal IReadOnlyList<MailSummary> Targets()
     {
         // A picked conversation means all of its mail.
-        var picked = Selection.SelectedItems.OfType<MailRowViewModel>().SelectMany(r => r.Thread).ToList();
+        var picked = PickedRows.SelectMany(r => r.Thread).ToList();
         return picked.Count > 0 ? picked : Reader is { } reader ? [reader.Summary] : [];
     }
 
@@ -295,7 +295,7 @@ public partial class MailViewModel
         items.Add(new("Snooze") { Icon = "Snooze", Items = SnoozePart.SnoozeMenu() });
         items.Add(new("Archive", () => Do(ArchiveCommand)) { Icon = "Archive", Gesture = "E", Main = true });
         // One row picked (a conversation counts as one): these act on the mail open from it.
-        var one = Selection.SelectedItems.Count <= 1 && Reader is { } open ? open.Summary : mail.Count == 1 ? mail[0] : null;
+        var one = PickedRows.Count <= 1 && Reader is { } open ? open.Summary : mail.Count == 1 ? mail[0] : null;
         if (one is not null)
         {
             items.Add(MailMenuItem.Separator);

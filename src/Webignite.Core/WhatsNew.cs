@@ -32,6 +32,7 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-fixes", [], [Mail]),
         new("2026-12-18-companies",
         [
             "Settings, People and companies is now Companies. The people you work for show there only with the personal assistant tools on, and the words suit any business.",
