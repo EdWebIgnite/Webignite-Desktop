@@ -12,6 +12,7 @@ config=${1:-Release}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 export DOTNET_ROOT=${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}
 export FAKETIME_DONT_FAKE_MONOTONIC=1 # timers and timeouts keep real time; only the date and clock move
+export FAKE_UTIME=1 # a date put on a file reads back the same; it works only with the day given as seconds from now, as below
 
 days=()
 for ahead in 0 1 2 3 4 5 6 7; do days+=("$(date -d "+$ahead day" '+%Y-%m-%d') 10:00:00"); done
@@ -36,7 +37,7 @@ failed=()
 for day in "${days[@]}"; do
   for suite in Webignite.Tests Webignite.Desktop.Tests; do
     folder="$root/tests/$suite/bin/$config/net10.0"
-    output=$(cd "$folder" && faketime -f "@$day" "./$suite" "${skip[@]}" 2>&1)
+    output=$(cd "$folder" && faketime -f "$(printf '%+d' $(($(date -d "$day" +%s) - $(date +%s))))" "./$suite" "${skip[@]}" 2>&1)
     summary=$(sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -E 'Total: [0-9]+' | tail -1)
     if [[ -z "$summary" || ! "$summary" =~ Failed:\ 0, ]]; then
       failed+=("$day $suite")
