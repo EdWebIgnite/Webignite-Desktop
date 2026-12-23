@@ -40,12 +40,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           app="publish/Ignis Mac check.app"
-          for v in 1.0.0 1.0.1; do tools/mac/pack.sh "$app" IgnisMacCheck IgnisMacCheck $v feed; [ $v = 1.0.0 ] && cp feed/*Portable.zip first.zip; done
+          for v in 1.0.0 1.0.1; do tools/mac/pack.sh "$app" IgnisMacCheck IgnisMacCheck $v feed "Ignis Mac check"; [ $v = 1.0.0 ] && cp feed/*Portable.zip first.zip; done
           mkdir -p "$HOME/Applications" && ditto -x -k first.zip "$HOME/Applications"
           installed=$(ls -d "$HOME"/Applications/*.app | head -1)
+          codesign --verify --deep "$installed" && echo "signed before the update" > update.txt
           "$installed/Contents/MacOS/IgnisMacCheck" update "$PWD/feed" "$PWD/update.txt"
           for i in $(seq 30); do grep -q "running 1.0.1" update.txt && break; sleep 2; done
-          codesign --verify --deep "$installed" && echo "still signed after the update" >> update.txt
+          sleep 5
+          if codesign --verify --deep -vv "$installed" 2> signed.txt; then echo "still signed after the update" >> update.txt; else cat signed.txt >> update.txt; fi
+          echo "still at $(ls "$HOME/Applications")" >> update.txt
           grep -q "running 1.0.1, installed: True" update.txt
       - name: Show how the update went
         if: always()
@@ -79,7 +82,7 @@ jobs:
         run: |
           tools/mac/icon.sh src/Webignite.Desktop/Assets/ignis.ico app.icns
           tools/mac/bundle.sh publish/ignis Webignite Ignis co.za.webignite.ignis "$v" publish app.icns
-          tools/mac/pack.sh publish/Ignis.app Webignite WebigniteDesktop "$v" releases
+          tools/mac/pack.sh publish/Ignis.app Webignite WebigniteDesktop "$v" releases Ignis
           mkdir packed && ditto -x -k releases/*Portable.zip packed
           ls -la releases packed
       - name: Start it

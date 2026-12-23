@@ -83,9 +83,10 @@ internal static class SelfCheck
 
             var before = Processes();
             window.Page.Core.Dispose();
-            await Task.Delay(TimeSpan.FromSeconds(20));
-            // WebKit keeps a finished page's process a while, asleep, in case it is wanted again. It goes with the app.
-            report.AppendLine($"      WebKit's processes before closing the page:\n{before}\n      and 20 s after:\n{Processes()}");
+            await Task.Delay(TimeSpan.FromSeconds(10));
+            var after = Processes();
+            Say(Pages(after) < Pages(before), $"closing the page ends its process ({Pages(before)} page processes before, {Pages(after)} after)");
+            report.AppendLine($"      WebKit's processes before closing the page:\n{before}\n      and 10 s after:\n{after}");
         }
 #pragma warning disable CA1031 // Whatever went wrong belongs in the report.
         catch (Exception e)
@@ -115,6 +116,8 @@ internal static class SelfCheck
         window.Page.Core.Open(address);
         return next;
     }
+
+    private static int Pages(string processes) => processes.Split("WebKit.WebContent").Length - 1;
 
     private static string Processes()
     {

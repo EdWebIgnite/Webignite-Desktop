@@ -283,7 +283,10 @@ public sealed class MacWebCore : IDisposable
             Titled?.Invoke(title);
     }
 
-    /// <summary>Closes the page. WebKit's processes for it exit by themselves a moment later.</summary>
+    /// <summary>
+    /// Closes the page and ends its process. Left alone, WebKit keeps the process for up to half an hour in case the
+    /// site is opened again. Its two shared ones (network and drawing) are small and end with the app.
+    /// </summary>
     public void Dispose()
     {
         if (view == IntPtr.Zero)
@@ -295,6 +298,12 @@ public sealed class MacWebCore : IDisposable
         ObjC.Send(going, "setNavigationDelegate:", IntPtr.Zero);
         ObjC.Send(going, "setUIDelegate:", IntPtr.Zero);
         ObjC.Send(going, "removeFromSuperview");
+        // Not in Apple's published list, so asked for first: without them the page still closes, only its process stays a while.
+        foreach (var end in new[] { "_killWebContentProcess", "_close" })
+        {
+            if (ObjC.Ask(going, "respondsToSelector:", ObjC.Selector(end)))
+                ObjC.Send(going, end);
+        }
         ObjC.Release(going);
         ObjC.Release(listener);
     }
