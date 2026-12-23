@@ -119,6 +119,28 @@ public sealed class PdfEditTests
     }
 
     [Fact]
+    public void Every_letter_helvetica_is_trusted_with_reads_back()
+    {
+        var wrong = new List<string>();
+        var letters = string.Concat(Enumerable.Range(0x21, 0x5E).Concat(Enumerable.Range(0xA1, 0x5F)).Where(c => c != 0xAD).Select(c => (char)c))
+            + "\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178";
+        foreach (var letter in letters)
+        {
+            var read = PdfText.Read(PdfEdit.Build([Sample("Form")], [new(0, 0)], [new PdfStamp(0, 0.2, 0.5, 0, 0.03) { Text = "a" + letter + "b" }]));
+            if (!read.Contains("a" + letter + "b", StringComparison.Ordinal))
+                wrong.Add($"{(int)letter:X4} {letter} read {string.Join(' ', read.Replace("Form", "", StringComparison.Ordinal).Trim().Select(c => ((int)c).ToString("X4", System.Globalization.CultureInfo.InvariantCulture)))}");
+        }
+        Assert.True(wrong.Count == 0, string.Join("; ", wrong));
+    }
+
+    [Fact]
+    public void Pasted_letters_nobody_sees_dont_show_and_a_search_finds_the_words()
+    {
+        var built = PdfEdit.Build([Sample("Form")], [new(0, 0)], [new PdfStamp(0, 0.2, 0.5, 0, 0.03) { Text = "Pieter\u00A0van\u00A0Wy\u00ADk" }]);
+        Assert.Contains("Pieter van Wyk", PdfText.Read(built), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_smaller_copy_keeps_its_pages_and_their_size()
     {
         var two = PdfEdit.Build([Sample("One"), Sample("Two")], [new(0, 0), new(1, 0)], []);

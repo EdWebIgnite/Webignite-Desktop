@@ -191,8 +191,10 @@ public static class PdfEdit
                 Place(image, x, y, w, h, turns);
                 Pdfium.FPDFPage_InsertObject(page, image);
             }
-            else if (stamp.Text is { Length: > 0 } text)
+            else if (stamp.Text is { Length: > 0 } typed)
             {
+                // Two letters nobody sees, often in pasted words, which Helvetica has no shape for: they would show as \u00FF.
+                var text = typed.Replace('\u00A0', ' ').Replace("\u00AD", "", StringComparison.Ordinal);
                 var size = stamp.Height * shownHeight;
                 var font = Font(document, text);
                 // The baseline sits about four fifths of the way down the line.
