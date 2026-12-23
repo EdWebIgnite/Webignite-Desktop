@@ -4,7 +4,8 @@ namespace Webignite.Services;
 
 /// <summary>
 /// What Ignis keeps in Windows' temporary folder for a while, so an Undo can bring it back: pictures as they were
-/// before a change, and recordings closed without saving. Once a day whatever is older than <see cref="Keeps"/> goes.
+/// before a change, and recordings closed without saving. Once a day whatever is older than <see cref="Keeps"/> goes,
+/// and with it the copy of the database behind a backup that never finished.
 /// </summary>
 public static class TemporaryFiles
 {
@@ -20,7 +21,7 @@ public static class TemporaryFiles
     {
         var before = utcNow - Keeps;
         var gone = 0;
-        foreach (var folder in List(() => Directory.EnumerateDirectories(temporary, Pictures + "*")))
+        foreach (var folder in List(() => Directory.EnumerateDirectories(temporary, Pictures + "*").Concat(Directory.EnumerateDirectories(temporary, Backups.WorkFolder + "*"))))
             if (Directory.GetLastWriteTimeUtc(folder) < before)
                 gone += Try(() => Directory.Delete(folder, recursive: true));
         var recordings = Path.Combine(temporary, Recordings);

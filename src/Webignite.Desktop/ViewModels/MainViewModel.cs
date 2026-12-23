@@ -87,6 +87,10 @@ public partial class MainViewModel : ViewModelBase
                 _ => [],
             });
         }
+        // Settings holds its boxes, so it is only told of settings that came in: what is typed and not saved stays.
+        if (areas.Contains("settings"))
+            foreach (var settings in Built<SettingsViewModel>(Page.Settings))
+                settings.LoadShared();
         // A page with work open (a note being written, a client being edited) is left alone so nothing typed is lost.
         foreach (var page in Built<IRefreshable>([.. pages]).Where(p => p is not IHoldsWork { HoldsWork: true }))
             page.Refresh();

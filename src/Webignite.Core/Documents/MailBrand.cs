@@ -30,6 +30,9 @@ public sealed record MailBrand
     /// <summary>The PayFast merchant ID, for the Pay now link on invoices Webignite prints itself. Empty for none.</summary>
     public string PayFastMerchantId { get; init; } = "";
 
+    /// <summary>Whether a link is a full web address, as the terms link has to be to go in a mail.</summary>
+    public static bool IsWebAddress(string link) => Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http" && uri.Host.Length > 0;
+
     /// <summary>The biggest logo kept, so it travels and mails stay light.</summary>
     public const int LargestLogo = 400 * 1024;
 }

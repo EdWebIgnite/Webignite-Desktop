@@ -31,13 +31,36 @@ public static class Backups
     private sealed record Info(DateTimeOffset Made, string? AppVersion);
 
     /// <summary>A copy of the database taken while it's in use. Safe on a background thread: the store keeps a connection per thread.</summary>
-    public static string Snapshot(LocalStore store)
+    /// <exception cref="IOException">The copy couldn't be made, such as with no room for it.</exception>
+    public static string Snapshot(LocalStore store) => Snapshot(store, Path.GetTempPath());
+
+    internal static string Snapshot(LocalStore store, string temporary)
     {
-        var work = Path.Combine(Path.GetTempPath(), "webignite-backup-" + Guid.NewGuid().ToString("N"));
+        var work = Path.Combine(temporary, WorkFolder + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
-        store.CopyTo(Path.Combine(work, DatabaseEntry));
-        return work;
+        try
+        {
+            store.CopyTo(Path.Combine(work, DatabaseEntry));
+            return work;
+        }
+        catch (Exception e)
+        {
+            Directory.Delete(work, recursive: true);
+            if (e is Microsoft.Data.Sqlite.SqliteException problem)
+                throw new IOException(CopyProblem(problem.SqliteErrorCode), e);
+            throw;
+        }
     }
+
+    /// <summary>What the folder holding the copy starts with. One left behind, as Ignis stopped part way, is cleared later.</summary>
+    public const string WorkFolder = "webignite-backup-";
+
+    private const int DiskFull = 13;
+
+    /// <summary>Why the copy a backup starts from couldn't be made, in words for Settings.</summary>
+    internal static string CopyProblem(int sqliteCode) => sqliteCode == DiskFull
+        ? $"There isn't enough free space on {Path.GetPathRoot(Path.GetTempPath())} for the copy a backup is made from. Free some space, then try again."
+        : "The copy a backup is made from couldn't be written. Try again; if it keeps failing, restart Ignis.";
 
     /// <summary>
     /// Seals a snapshot into the backup folder and removes the oldest backups beyond <see cref="BackupRules.Keep"/>.

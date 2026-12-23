@@ -33,8 +33,20 @@ public sealed partial class SettingsPeopleViewModel : ObservableObject
     [ObservableProperty] public partial string NewPerson { get; set; } = "";
     [ObservableProperty] public partial string NewCompany { get; set; } = "";
 
+    private readonly ReadBefore read = new();
+
+    private object Saved => new { services.Team().People, services.Settings.Companies.Companies };
+
+    /// <summary>Reads the people and companies again if they changed elsewhere since: on another page or the other PC.</summary>
+    public void Refresh()
+    {
+        if (!read.IsSame(Saved))
+            Load();
+    }
+
     public void Load()
     {
+        read.Take(Saved);
         People.Clear();
         foreach (var person in services.Team().People)
             People.Add(new PersonEditRow(person, this));
@@ -73,12 +85,7 @@ public sealed partial class SettingsPeopleViewModel : ObservableObject
     {
         var team = services.Team();
         services.Settings.Team = team with { People = [.. team.People.Select(p => p.Id == person.Id ? person : p)] };
-    }
-
-    internal void Save(Company company)
-    {
-        var all = services.Settings.Companies.Companies;
-        services.Settings.Companies = new CompanySettings { Companies = [.. all.Select(c => c.Id == company.Id ? company : c)] };
+        read.Take(Saved);
     }
 
     /// <summary>Changes one company as it is stored now, so a change made in its billing keeps its name and colour.</summary>
@@ -89,7 +96,10 @@ public sealed partial class SettingsPeopleViewModel : ObservableObject
             return null;
         var changed = change(now);
         if (changed != now)
+        {
             services.Settings.Companies = new CompanySettings { Companies = [.. all.Select(c => c.Id == id ? changed : c)] };
+            read.Take(Saved);
+        }
         return changed;
     }
 

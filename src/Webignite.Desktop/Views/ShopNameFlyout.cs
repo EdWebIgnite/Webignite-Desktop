@@ -28,7 +28,7 @@ public static class ShopNameFlyout
     /// <summary>What the pop-up shows. Also for the screenshot tool, which can't draw pop-ups.</summary>
     public static Control Build(string start, Action<string?> finish)
     {
-        var box = new TextBox { Text = start, Width = 240, PlaceholderText = "The shop's name, e.g. Pret A Manger" };
+        var box = new TextBox { Text = start, Width = 240, PlaceholderText = "The shop's name, e.g. Woolworths" };
         var add = new Button { Content = "Add", Classes = { "primary" } };
         add.Click += (_, _) => finish(box.Text?.Trim() is { Length: > 0 } name ? name : null);
         box.KeyDown += (_, e) =>

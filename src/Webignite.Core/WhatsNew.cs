@@ -32,6 +32,16 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-settings-fixes",
+        [
+            "Removing a file tag or a mail sorting group has Undo, and a tag goes back on the files that had it.",
+            "Send test under your mail layout no longer saves it first.",
+            "A company starts charging VAT once its number and registration date are filled in.",
+            "Backing up by hand many times in a day no longer pushes older days' backups out.",
+            "The recording shortcut can be turned off, and a sign-in to Google can be stopped while it waits.",
+            "A currency picked on one PC shows on the other as soon as it syncs.",
+        ],
+        [Settings]),
         new("2026-12-23-computer-fixes",
         [
             "Undo for notes deleted for good, a removed snippet, a cleared palette and a recording closed without saving.",

@@ -255,6 +255,9 @@ public sealed class AppServices : IDisposable
         // The owner cleared old files: this PC takes its own copies off too, before the pages read again.
         if (result.Kinds.Contains(Webignite.Core.Sync.SyncKinds.Setting) && await Task.Run(Clearing.ApplyHere))
             TakeIn(["chat", "projects"]);
+        // Another currency picked on the other PC: every page that shows money reads again in it.
+        if (TakeCurrency())
+            TakeIn(["documents", "clients", "renewals", "time"]);
         if (result.Changed > 0)
         {
             // Only the pages that show what came in read again; one chat message doesn't refresh Invoices.
@@ -274,6 +277,14 @@ public sealed class AppServices : IDisposable
             NoteSyncTrouble(Webignite.Core.Sync.SyncTroubles.After(syncTrouble, result.Problem, DateTimeOffset.UtcNow));
         }
         return result;
+    }
+
+    /// <summary>Shows amounts in the currency as saved now. True when that is another one than before.</summary>
+    internal bool TakeCurrency()
+    {
+        var before = Webignite.Core.Documents.Money.Currency;
+        Webignite.Core.Documents.Money.Currency = Settings.Documents.Currency;
+        return Webignite.Core.Documents.Money.Currency != before;
     }
 
     private string? lastSyncProblem;

@@ -55,7 +55,7 @@ public sealed partial class SettingsShopsViewModel : ObservableObject
         var name = NewName.Trim();
         if (name.Length == 0)
         {
-            Message = "Type the shop's name as you'd like to see it, e.g. Pret A Manger.";
+            Message = "Type the shop's name as you'd like to see it, e.g. Woolworths.";
             return;
         }
         var shops = services.Settings.Shops;

@@ -539,46 +539,50 @@ back what an assistant changed, the setup guide and the sync server's side of th
 
 ### Low
 
-- **S5.** A company's own VAT can be switched on with no VAT number and no start date, and the number isn't checked
+- **S5 (fixed).** A company's own VAT can be switched on with no VAT number and no start date, and the number isn't checked
   (`CompanyBillingEdit`), where the main VAT setting refuses all three. Its invoices then charge VAT with no VAT
   number on them.
-- **S6.** Removing a file tag takes it off every file that had it at once, with no question and no Undo
+- **S6 (fixed).** Removing a file tag takes it off every file that had it at once, with no question and no Undo
   (`SettingsFileTagsViewModel.RemoveFileTag`). Removing a mail sorting group has no Undo either. The price list,
   people, companies, colours and shops beside them all offer Undo.
-- **S7.** Look and feel, Beside the dock lists the Timer with Left, Right and Off, but Left and Right do nothing:
+- **S7 (fixed).** Look and feel, Beside the dock lists the Timer with Left, Right and Off, but Left and Right do nothing:
   the timer is kept off the bar by rule (`DockBar.IsTucked`), so the row jumps back to Off.
-- **S8.** A change of currency reaches the other PC's settings with the next sync, but amounts there keep showing
+- **S8 (fixed).** A change of currency reaches the other PC's settings with the next sync, but amounts there keep showing
   in the old currency until Ignis is restarted (`Money.Currency` is set at start-up and when saved on this PC only).
-- **S9.** Settings is built once and kept until Ignis closes, and some parts are read only then: the notebooks
+- **S9 (fixed).** Settings is built once and kept until Ignis closes, and some parts are read only then: the notebooks
   offered for quick notes, the companies under Email wording's branding, the people and companies rows, the senders
   money sorting has learned. Something added elsewhere later shows in Settings only after a restart. It is also
   never read again after a sync, so saving the email wording on one PC writes all five templates as that PC last
   saw them, over wording changed on the other PC meanwhile. Plausible.
-- **S10.** Changing the backup password leaves the older backups locked with the old one, and nothing says so; the
+- **S10 (fixed).** Changing the backup password leaves the older backups locked with the old one, and nothing says so; the
   note reads as if one password opens them all. "Back up now" also counts towards the 14 kept, so backing up by
   hand many times in a day pushes the older days out (`BackupRules.ToRemove`).
-- **S11.** Each backup first makes a full copy of the database in Windows' temp folder (`Backups.Snapshot`), so it
+- **S11 (fixed).** Each backup first makes a full copy of the database in Windows' temp folder (`Backups.Snapshot`), so it
   needs that much free space on the system drive every day, and a copy is left behind if Ignis is closed or
   crashes part way. The records in it stay locked.
-- **S12.** "Send test" under mail branding saves the branding first, for both PCs, without saying
+  Now: a copy left behind is cleared within a day, and a full drive is said in plain words. The copy itself is still
+  needed, so a backup still wants that much free space.
+- **S12 (fixed).** "Send test" under mail branding saves the branding first, for both PCs, without saying
   (`SendBrandTest` calls `SaveBrand`). A terms link that isn't a web address (a mailto, say) passes the check in
   Settings and is then left out of the mails.
-- **S13.** Google: clicking Connect a second time while the first sign-in is waiting fails on the callback address
+- **S13 (fixed).** Google: clicking Connect a second time while the first sign-in is waiting fails on the callback address
   being in use, which isn't one of the errors caught there, and it frees the button while the first is still
   waiting (`SettingsGoogleViewModel.Connect`). Plausible.
-- **S14.** Claude and ChatGPT shows the last 40 changes, grouped into runs. A run cut off at 40 offers "Put back
+- **S14 (fixed).** Claude and ChatGPT shows the last 40 changes, grouped into runs. A run cut off at 40 offers "Put back
   all" for only the part shown (`SettingsAssistantChangesViewModel.LoadAssistantChanges`). Plausible.
-- **S15.** Your organisation shows every member other than you under your partner's name, so a third person would
+- **S15 (fixed).** Your organisation shows every member other than you under your partner's name, so a third person would
   appear as the partner a second time (`ShowMembers`). Plausible: whether a workspace can hold more than two is
   checked with the sync server.
-- **S16.** The recording shortcut can't be turned off. The screenshot, colour picker, snippets, screen text,
+- **S16 (fixed).** The recording shortcut can't be turned off. The screenshot, colour picker, snippets, screen text,
   ruler and quick note shortcuts each have Turn off; the recording row has none, and no key clears it
   (`SettingsView.axaml`, `SettingsView.ShortcutKeys`). The Shortcuts section says the ones that work from any
   program "can be changed or turned off".
-- **S17.** British words in what should be South African: the banking details hint asks for a "sort code" (branch
+- **S17 (fixed).** British words in what should be South African: the banking details hint asks for a "sort code" (branch
   code here), the receipt matching tips say "to the penny", and Shops gives Pret A Manger in London and pret.co.uk
   as its examples. The mail sorting groups still list Family, and the colours page a "family diary", though the
   family tools went to Clerkwell.
+  Now: South African words and shops, and no family diary on the colours page. The Family sorting group stays for
+  who has the personal assistant tools on, as mail is already sorted into it.
 
 ### Checked and fine
 
