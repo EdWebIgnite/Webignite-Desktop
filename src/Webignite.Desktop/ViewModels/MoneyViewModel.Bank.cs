@@ -25,7 +25,7 @@ public partial class MoneyViewModel
         ShowingBank = true;
         try
         {
-            var text = await File.ReadAllTextAsync(path);
+            var text = await TextFiles.ReadAsync(path);
             var statement = BankStatements.Read(Path.GetFileName(path), text);
             if (statement.Problem is { } problem)
             {

@@ -45,7 +45,14 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         if (!await Busy(async () => mime = await Services.Mail.GetMessageAsync(Account, Summary.Folder, Summary.Uid)))
             return;
         Say("");
-        Show(allowPictures: false);
+        try
+        {
+            Show(allowPictures: false);
+        }
+        catch (MailException e)
+        {
+            Say(e.Message);
+        }
         if (!Summary.Seen)
             await MarkRead();
     }

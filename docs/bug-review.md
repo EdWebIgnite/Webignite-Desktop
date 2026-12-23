@@ -156,44 +156,44 @@ Not read here: putting a mailbox on a phone (`MailboxTransfer`, `MyMailboxes`), 
 
 ### Low
 
-- **M21.** A nudge for "no reply" shows when the reply was deleted (Trash is skipped) or sits in a folder this PC
+- **M21 (fixed).** A nudge for "no reply" shows when the reply was deleted (Trash is skipped) or sits in a folder this PC
   hasn't read (`MailWaiting.Find`).
-- **M22.** Taking an email address off the person who gets invoices, or changing it, leaves the old address on the
+- **M22 (fixed).** Taking an email address off the person who gets invoices, or changing it, leaves the old address on the
   client (`ContactRules.Mirror`, `WithFirst`), where it is still the fallback for invoices and is still mailed from
   the client page.
-- **M23.** Run now on the rules page moves up to 5 000 mails in the open folder with no preview and no Undo
+- **M23 (fixed).** Run now on the rules page moves up to 5 000 mails in the open folder with no preview and no Undo
   (`MailRulesPart.RunRulesNow`).
-- **M24.** Removing a folder from the page doesn't check for rules that move mail into it (the assistant tool
+- **M24 (fixed).** Removing a folder from the page doesn't check for rules that move mail into it (the assistant tool
   does). Renaming one updates this PC's rules, but not the other PC's rules, snoozed mail's way back or the money
   folders' names.
-- **M25.** Groups and categories are kept as keywords on the mail server. A server that doesn't keep keywords
+- **M25 (fixed).** Groups and categories are kept as keywords on the mail server. A server that doesn't keep keywords
   drops them at the next check, and Sort into groups then sorts the same mail again. Plausible.
-- **M26.** A brief from a conversation summary is addressed to the first contact whose name starts with the
+- **M26 (fixed).** A brief from a conversation summary is addressed to the first contact whose name starts with the
   person's name (`ThreadSummaryCard.DraftBrief`).
-- **M27.** The new-mail watch keeps a mailbox's old server settings until Ignis restarts (`MailWatch.Keep`).
-- **M16.** Contact and bank files are read as UTF-8 only, so a CSV saved by Excel or Outlook in the Windows code page
+- **M27 (fixed).** The new-mail watch keeps a mailbox's old server settings until Ignis restarts (`MailWatch.Keep`).
+- **M16 (fixed).** Contact and bank files are read as UTF-8 only, so a CSV saved by Excel or Outlook in the Windows code page
   comes in with accented names garbled (`ContactsViewModel.ImportAsync`, `MoneyViewModel.StartBankAsync`).
-- **M17.** Changing a mailbox's address keeps its id, so rules, snoozed mail and cached folders of the old mailbox
+- **M17 (fixed).** Changing a mailbox's address keeps its id, so rules, snoozed mail and cached folders of the old mailbox
   stay attached to the new one until each folder is read again (`MailSetupViewModel.Build`).
-- **M5.** Snooze and send later are kept per PC (`mail-snooze`, `mail-send-later` are not shared settings). Mail
+- **M5 (fixed).** Snooze and send later are kept per PC (`mail-snooze`, `mail-send-later` are not shared settings). Mail
   snoozed on one PC stays in the Snoozed folder until that PC is open again, and Ignis hides that folder, so on the
   other PC the mail can't be seen at all. Send later says so; snooze does not.
-- **M6.** A snoozed mail whose folder was renamed or removed can never come back: the move fails at every check and
+- **M6 (fixed).** A snoozed mail whose folder was renamed or removed can never come back: the move fails at every check and
   is only written to the log (`MailCheck.WakeSnoozed`).
-- **M7.** A mail moved back into the inbox long after it arrived (more than 500 arrivals ago) has the rules run on
+- **M7 (fixed).** A mail moved back into the inbox long after it arrived (more than 500 arrivals ago) has the rules run on
   it again, so it can jump straight back out (`MailRules.Arrived`, `NotRunOn`).
-- **M8.** A sender rule matches part of an address: a rule for `ann@x.co.za` also takes `joann@x.co.za`.
-- **M9.** "Not sent: the connection dropped while sending, so it may or may not have gone" starts by saying it
+- **M8 (fixed).** A sender rule matches part of an address: a rule for `ann@x.co.za` also takes `joann@x.co.za`.
+- **M9 (fixed).** "Not sent: the connection dropped while sending, so it may or may not have gone" starts by saying it
   wasn't sent (`ComposeViewModel.Deliver` catches `MailMayHaveGoneException` with the others). A quote or invoice
   mail that did go is then not marked emailed.
-- **M10.** A mail waiting out the Undo seconds is held in memory only; a crash in that time loses it.
-- **M11.** A reply saved to Drafts and opened again has its quoted mail as plain text, and sending it no longer
+- **M10 (fixed).** A mail waiting out the Undo seconds is held in memory only; a crash in that time loses it.
+- **M11 (fixed).** A reply saved to Drafts and opened again has its quoted mail as plain text, and sending it no longer
   marks the original answered.
-- **M12.** Every reply and forward carries an `X-Webignite-Quote` header to the recipient. Harmless, but it is the
+- **M12 (fixed).** Every reply and forward carries an `X-Webignite-Quote` header to the recipient. Harmless, but it is the
   app's own bookkeeping.
-- **M13.** Servers that keep sent mail themselves (Outlook.com, Microsoft 365) get a second copy in Sent, as Ignis
+- **M13 (fixed).** Servers that keep sent mail themselves (Outlook.com, Microsoft 365) get a second copy in Sent, as Ignis
   always adds one. Plausible; depends on the provider.
-- **M14.** A mail that can't be parsed throws something other than `MailException` in the reader, so it shows as an
+- **M14 (fixed).** A mail that can't be parsed throws something other than `MailException` in the reader, so it shows as an
   unexpected error rather than a line on the mail. Plausible.
 
 ### Checked and fine

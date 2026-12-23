@@ -84,6 +84,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
 
     private void ShowRules()
     {
+        DontRun(); // what was worked out may no longer be what the rules do
         Rules.Clear();
         foreach (var rule in Services.Settings.MailRules.Rules)
             Rules.Add(new MailRuleRowViewModel(rule, Describe(rule), this));
@@ -144,19 +145,42 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task RunNow()
+    private void RunNow()
     {
         if (owner.RulesPart.RulesTarget is not { } target)
             return;
-        Message = $"Running the rules on {target}…";
-        var changed = await owner.RulesPart.RunRulesNow();
+        planned = owner.RulesPart.PlanRules();
+        AskingToRun = planned.Count > 0;
+        Message = planned.Count == 0 ? $"Nothing in {target} needs changing." : "";
+        PlanText = planned.Count == 0 ? "" : $"In {target}, {owner.RulesPart.Preview(planned)}";
+    }
+
+    private IReadOnlyList<RuleOutcome> planned = [];
+
+    /// <summary>What running the rules would change is showing, and waits for a yes.</summary>
+    [ObservableProperty] public partial bool AskingToRun { get; private set; }
+
+    [ObservableProperty] public partial string PlanText { get; private set; } = "";
+
+    [RelayCommand]
+    private async Task RunPlanned()
+    {
+        var doing = planned;
+        DontRun();
+        if (doing.Count == 0)
+            return;
+        Message = "Running the rules…";
+        await owner.RulesPart.RunRulesNow(doing);
         owner.Reload();
-        Message = changed switch
-        {
-            0 => $"Nothing in {target} needed changing.",
-            1 => "The rules changed 1 mail.",
-            _ => $"The rules changed {changed} mails.",
-        };
+        Message = $"The rules changed {MailViewModel.Count(doing.Count)}. Undo puts it back.";
+    }
+
+    [RelayCommand]
+    private void DontRun()
+    {
+        planned = [];
+        AskingToRun = false;
+        PlanText = "";
     }
 
     [RelayCommand]

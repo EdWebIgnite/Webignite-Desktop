@@ -32,6 +32,14 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-mail-fixes",
+        [
+            "Run now under Mail rules says what would change before it does anything, and can be undone.",
+            "When the connection drops as a mail goes, It did go marks it as sent without sending it twice.",
+            "A mail still waiting out its Undo seconds when Ignis or the PC stops is in Drafts the next time.",
+            "Mail snoozed on another PC shows in a Snoozed folder.",
+        ],
+        [Mail, Clients]),
         new("2026-12-23-business-fixes",
         [
             "The books can start from what was in the bank before Ignis: type it under the balance sheet on Money, Books.",

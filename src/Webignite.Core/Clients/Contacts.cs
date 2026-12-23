@@ -124,12 +124,38 @@ public static class ContactRules
     /// The client as its people say: the contact person's name and number from the main contact, and the address
     /// quotes and invoices go to from whoever gets them. Anything they don't have stays as it was.
     /// </summary>
-    public static Client Mirror(Client client, Person? main, Person? billing) => client with
+    /// <param name="gone">Addresses just taken off one of its people (<see cref="Dropped"/>), which go from the client too.</param>
+    public static Client Mirror(Client client, Person? main, Person? billing, IReadOnlyCollection<string>? gone = null)
     {
-        ContactPerson = main?.Name ?? client.ContactPerson,
-        Phone = main?.Phone ?? client.Phone,
-        Email = billing?.Email is { } email ? WithFirst(client.Email, email) : client.Email,
-    };
+        var kept = gone is { Count: > 0 } ? Without(client.Email, gone) : client.Email;
+        return client with
+        {
+            ContactPerson = main?.Name ?? client.ContactPerson,
+            Phone = main?.Phone ?? client.Phone,
+            Email = billing?.Email is { } email ? WithFirst(kept, email) : kept,
+        };
+    }
+
+    /// <summary>
+    /// The addresses a person had and no longer has, less any that someone else at the same client still has: changed or
+    /// taken off in Contacts, they must stop getting the client's mail too.
+    /// </summary>
+    public static IReadOnlyList<string> Dropped(Person? before, Person now, IEnumerable<Person> others)
+    {
+        if (before is null)
+            return [];
+        var still = now.Emails.Concat(others.Where(o => o.Id != now.Id && o.ClientId == now.ClientId).SelectMany(o => o.Emails))
+            .Select(e => e.Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. before.Emails.Select(e => e.Value.Trim()).Where(a => !still.Contains(a)).Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    // The client's addresses less these; as it was when none of them is there.
+    private static string? Without(string? addresses, IReadOnlyCollection<string> gone)
+    {
+        var all = Recipients.Parse(addresses ?? "").People.Select(p => p.Address).ToList();
+        var kept = all.Where(a => !gone.Contains(a, StringComparer.OrdinalIgnoreCase)).ToList();
+        return kept.Count == all.Count ? addresses : Blank(string.Join("; ", kept));
+    }
 
     /// <summary>The main contact as the client page says, when its contact person or number were changed there.</summary>
     public static Person FromClient(Person main, Client client) => main with
@@ -202,6 +228,23 @@ public static class ContactRules
             return WithEmail(people, typed);
         var named = people.Where(p => string.Equals(p.Name.Trim(), typed, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
         return named.Count == 1 ? named[0] : null;
+    }
+
+    /// <summary>
+    /// The person a first name or a whole name means: the one with just that name, or the only one it starts ("Sam" for
+    /// Sam Naidoo, never for Samantha). Null when nobody, or more than one person, fits, so a mail isn't addressed to a guess.
+    /// </summary>
+    public static Person? Called(IEnumerable<Person> people, string? name)
+    {
+        var typed = name?.Trim();
+        if (string.IsNullOrEmpty(typed))
+            return null;
+        var all = people.ToList();
+        if (Named(all, typed) is { } whole)
+            return whole;
+        var fits = all.Where(p => p.Name.Trim().StartsWith(typed + " ", StringComparison.OrdinalIgnoreCase)
+            || p.Name.Trim().Equals(typed, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+        return fits.Count == 1 ? fits[0] : null;
     }
 
     /// <summary>

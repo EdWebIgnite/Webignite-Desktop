@@ -1993,6 +1993,11 @@ vm.Mail.SnoozePart.CancelSnoozePickCommand.Execute(null);
     vm.Mail.RulesPart.ManageRulesCommand.Execute(null);
     vm.Mail.RulesPart.RulesPage.Text = "fnb.co.za";
     Save("mail-rules");
+    vm.Mail.RulesPart.RulesPage.RunNowCommand.Execute(null);
+    Save("mail-rules-run");
+    Check("Run now says what the rules would change and waits for a yes",
+        vm.Mail.RulesPart.RulesPage.AskingToRun && vm.Mail.RulesPart.RulesPage.PlanText.Contains("would change", StringComparison.Ordinal));
+    vm.Mail.RulesPart.RulesPage.DontRunCommand.Execute(null);
     vm.Mail.RulesPart.RulesPage.CloseCommand.Execute(null);
     services.Settings.MailRules = new Webignite.Core.Mail.MailRuleSettings();
 }
@@ -2782,6 +2787,12 @@ Check("The signature is in the mail once, picture and all",
     Save("compose-chips");
     Check("Enter makes a chip, and one that isn't a full address is marked", toAddress.Chips.Count == 3
         && Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(toAddress).OfType<Avalonia.Controls.Border>().Count(b => b.Classes.Contains("addresschip") && b.Classes.Contains("bad")) == 1);
+
+    // A mail the line dropped on: It did go stands beside Send.
+    var mayHaveGone = typeof(ComposeViewModel).GetProperty(nameof(ComposeViewModel.MayHaveGone))!;
+    mayHaveGone.SetValue(vm.Mail.Composer, true);
+    Save("compose-may-have-gone");
+    mayHaveGone.SetValue(vm.Mail.Composer, false);
 
     // Send later, and every menu made as it opens, fills itself first, so it opens whole and not as a thin line.
     var later = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>()

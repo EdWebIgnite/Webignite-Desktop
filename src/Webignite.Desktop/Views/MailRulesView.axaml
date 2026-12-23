@@ -41,7 +41,14 @@
             </ItemsControl>
           </StackPanel>
           <Button Classes="quiet" Content="{Binding RunLabel}" Command="{Binding RunNowCommand}" IsVisible="{Binding CanRun}" HorizontalAlignment="Left"
-                  ToolTip.Tip="Runs every rule once on the mail already in the folder you had open." />
+                  ToolTip.Tip="Says what every rule would change in the mail already in the folder you had open, before anything is done." />
+          <StackPanel Spacing="8" IsVisible="{Binding AskingToRun}">
+            <TextBlock Text="{Binding PlanText}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="primary" Content="Run them" Command="{Binding RunPlannedCommand}" />
+              <Button Classes="quiet" Content="Not now" Command="{Binding DontRunCommand}" />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
         <TextBlock Classes="muted" Text="No rules yet. Add the first one below." IsVisible="{Binding !HasRules}" />
 

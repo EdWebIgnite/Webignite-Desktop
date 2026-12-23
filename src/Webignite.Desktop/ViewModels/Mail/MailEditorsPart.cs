@@ -136,12 +136,18 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
                 }
                 if (!await page.Run(() => services.Mail.RenameFolderAsync(account, folder.Path, editor.Name), quiet: true, onError: e => editor.Problem = e))
                     return;
-                // Rules moving mail into it follow it.
+                // Rules moving mail into it follow it, as does snoozed mail that goes back to it, and the money folders.
+                var path = FolderNames.Renamed(folder.Path, editor.Name);
                 var rules = services.Settings.MailRules;
-                services.Settings.MailRules = rules with
-                {
-                    Rules = MailRules.FolderRenamed(rules.Rules, account.Id, folder.Path, FolderNames.Renamed(folder.Path, editor.Name)),
-                };
+                services.Settings.MailRules = rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, folder.Path, path) };
+                var snooze = services.Settings.Snooze;
+                if (snooze.Snoozed.Count > 0)
+                    services.Settings.Snooze = snooze with { Snoozed = Snooze.FolderRenamed(snooze.Snoozed, account.Id, folder.Path, path) };
+                // The money folders go by name, for every mailbox: another mailbox still using the old name keeps it.
+                var elsewhere = services.Store.ListMailAccounts().Where(a => a.Id != account.Id).SelectMany(a => services.Store.ListMailFolders(a.Id));
+                var money = services.Settings.MoneySort;
+                if (!elsewhere.Any(f => f.Name.Equals(folder.Name, StringComparison.OrdinalIgnoreCase)) && MoneyMail.FolderRenamed(money, folder.Name, editor.Name) is var follows && follows != money)
+                    services.Settings.MoneySort = follows;
                 FolderEditor = null;
                 page.Reload();
                 page.SetStatus($"Renamed {folder.Name} to {editor.Name.Trim()}.", false);
@@ -149,6 +155,11 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
             }
             case FolderEditorMode.Remove when editor.Folder is { } folder:
             {
+                if (MailRules.MovingInto(services.Settings.MailRules.Rules, account.Id, folder.Path).Count is > 0 and var moving)
+                {
+                    editor.Problem = $"{moving} mail rule{(moving == 1 ? " moves" : "s move")} mail into {folder.Name}. Change or remove {(moving == 1 ? "it" : "them")} under Mail rules first.";
+                    return;
+                }
                 if (!await page.Run(() => services.Mail.DeleteFolderAsync(account, folder.Path), quiet: true, onError: e => editor.Problem = e))
                     return;
                 FolderEditor = null;

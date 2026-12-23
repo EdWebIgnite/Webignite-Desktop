@@ -40,7 +40,7 @@ public partial class DocumentsViewModel
                 XeroMessage = "That file is too big to bring in at once. Split it into parts of a few thousand rows.";
                 return;
             }
-            Look(new PendingImport(File.ReadAllText(path), Kind, info.Name, DateTimeOffset.UtcNow), assistant: false);
+            Look(new PendingImport(Webignite.Core.TextFiles.Read(path), Kind, info.Name, DateTimeOffset.UtcNow), assistant: false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

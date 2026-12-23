@@ -123,6 +123,7 @@ public sealed partial class MailSendingPart(AppServices services, MailViewModel 
     /// </summary>
     internal bool Reopen(ComposeViewModel composer, string? why)
     {
+        composer.BackFromSending();
         if (why is not null)
             composer.SayProblem(why);
         if (page.Composer is { } open && open != composer && open.HoldsWork)

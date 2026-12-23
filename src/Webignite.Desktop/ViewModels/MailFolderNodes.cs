@@ -20,13 +20,14 @@ public partial class MailboxNodeViewModel : ViewModelBase
         this.owner = owner;
     }
 
-    public MailboxNodeViewModel(MailAccount account, IReadOnlyList<MailFolder> folders, MailViewModel owner)
+    public MailboxNodeViewModel(MailAccount account, IReadOnlyList<MailFolder> folders, MailViewModel owner, bool showSnoozed = false)
         : this(account.DisplayName, account.Address, account, owner)
     {
         Folders = (folders.Count == 0
                 ? [new MailFolder { AccountId = account.Id, Path = "INBOX", Name = "Inbox", Role = FolderRole.Inbox }]
                 : folders)
-            .Where(f => !Snooze.IsSnoozeFolder(f)) // the Snoozed folder stays out of sight
+            // The Snoozed folder stays out of sight, unless another PC put mail in it.
+            .Where(f => showSnoozed || !Snooze.IsSnoozeFolder(f))
             .Select(f => new FolderNodeViewModel(f, account, owner))
             .ToList();
         // The name stands for the Inbox: it opens it, carries its unread count and lights up while it's open.

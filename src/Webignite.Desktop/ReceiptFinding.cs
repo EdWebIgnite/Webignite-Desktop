@@ -78,7 +78,7 @@ public static class ReceiptFinding
                 candidates.Add((new ReceiptCandidate(key, mail.From!.Name, mail.From.Address, mail.Subject, text, DateOnly.FromDateTime(mail.Date.LocalDateTime), file.FileName),
                     mail, file.Index, mime));
             }
-            catch (FormatException e)
+            catch (Webignite.Mail.MailException e)
             {
                 AppLog.Write("Reading a mail for a receipt", e);
             }

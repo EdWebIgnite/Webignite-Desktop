@@ -60,7 +60,13 @@ public sealed record MailRuleSettings
     /// rules would run on it again and move it straight back out.
     /// </summary>
     public IReadOnlyList<string> RanOn { get; init; } = [];
+
+    /// <summary>Per mailbox id, when its inbox was last read, so mail moved back in much later isn't taken for new.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> LookedAt { get; init; } = new Dictionary<string, DateTimeOffset>();
 }
+
+/// <summary>What the rules did to one mail, and the mail where it is now (null when the server didn't say), for Undo.</summary>
+public sealed record RuleDone(RuleOutcome Did, MailSummary? Now);
 
 /// <summary>What the rules want done to one mail. Marks first, the move last, since moving gives the mail a new number.</summary>
 public sealed record RuleOutcome(MailSummary Mail, string? MoveTo, IReadOnlyList<string> Categories, bool MarkImportant, bool MarkRead)
@@ -116,15 +122,22 @@ public static class MailRules
         var from = mail.From?.Address ?? "";
         return rule.Match switch
         {
-            RuleMatch.Sender => from.Contains(text, StringComparison.OrdinalIgnoreCase),
+            RuleMatch.Sender => HasAddress(from, text),
             RuleMatch.Domain => DomainOf(from) is { Length: > 0 } domain
                 && (domain.Equals(text.TrimStart('@'), StringComparison.OrdinalIgnoreCase)
                     || domain.EndsWith("." + text.TrimStart('@'), StringComparison.OrdinalIgnoreCase)),
             RuleMatch.Subject => mail.Subject.Contains(text, StringComparison.OrdinalIgnoreCase),
-            RuleMatch.To => mail.To.Concat(mail.Cc).Any(p => p.Address.Contains(text, StringComparison.OrdinalIgnoreCase)),
+            RuleMatch.To => mail.To.Concat(mail.Cc).Any(p => HasAddress(p.Address, text)),
             _ => false,
         };
     }
+
+    // A whole address typed (ann@x.co.za) is that person's, not anyone whose address ends the same way (joann@x.co.za).
+    // Part of one ("accounts@", "karoo") is looked for anywhere in it.
+    private static bool HasAddress(string address, string typed) =>
+        typed.IndexOf('@', StringComparison.Ordinal) is var at && at > 0 && at < typed.Length - 1
+            ? address.Trim().StartsWith(typed, StringComparison.OrdinalIgnoreCase)
+            : address.Contains(typed, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What every rule that matches wants done to each mail, taken together: categories add up, Important and read
@@ -154,7 +167,11 @@ public static class MailRules
     /// Inbox mail that arrived since the rules last looked. The first time a mailbox is seen nothing is picked,
     /// so turning rules on doesn't rework the whole inbox; "Run on this folder" does that on purpose.
     /// </summary>
-    public static (IReadOnlyList<MailSummary> Fresh, uint RanUpTo) Arrived(IReadOnlyList<MailSummary> inbox, uint? ranUpTo)
+    /// <param name="lookedAt">
+    /// When the inbox was last read before this. Mail from well before that isn't arriving now: it was moved back in, by
+    /// hand or by Undo, and gets a new number for it, so the rules leave it where the person put it.
+    /// </param>
+    public static (IReadOnlyList<MailSummary> Fresh, uint RanUpTo) Arrived(IReadOnlyList<MailSummary> inbox, uint? ranUpTo, DateTimeOffset? lookedAt = null)
     {
         var highest = inbox.Count == 0 ? 0 : inbox.Max(m => m.Uid);
         if (ranUpTo is not { } mark)
@@ -166,7 +183,40 @@ public static class MailRules
         // afresh (from 1 again). The mark comes down to the newest here, so mail arriving after either is seen.
         if (highest < mark)
             return ([], highest);
-        return (inbox.Where(m => m.Uid > mark).ToList(), highest);
+        return (inbox.Where(m => m.Uid > mark && !(lookedAt is { } then && m.Date < then - LateBy)).ToList(), highest);
+    }
+
+    /// <summary>How long a mail can take to get here and still count as arriving now.</summary>
+    public static readonly TimeSpan LateBy = TimeSpan.FromDays(3);
+
+    /// <summary>
+    /// The outcomes with a move into a folder that is no longer there (removed or renamed on another PC, say) taken out:
+    /// that mail stays where it is and still gets its marks. Also the folders that were missing, to tell the person.
+    /// </summary>
+    public static (IReadOnlyList<RuleOutcome> Outcomes, IReadOnlyList<string> Missing) WithoutMissing(IReadOnlyList<RuleOutcome> outcomes, IReadOnlyCollection<string> folders)
+    {
+        bool Gone(RuleOutcome o) => o.MoveTo is { } to && !folders.Contains(to);
+        return ([.. outcomes.Select(o => Gone(o) ? o with { MoveTo = null } : o).Where(o => o.DoesAnything)],
+            [.. outcomes.Where(Gone).Select(o => o.MoveTo!).Distinct(StringComparer.Ordinal)]);
+    }
+
+    /// <summary>
+    /// What running the rules would do, before it is done: "12 mails would change: 9 go to Banking, 3 get Accounts and 5
+    /// are marked read." <paramref name="folderName"/> and <paramref name="categoryName"/> give the names shown.
+    /// </summary>
+    public static string Preview(IReadOnlyList<RuleOutcome> outcomes, Func<string, string, string> folderName, Func<string, string> categoryName)
+    {
+        string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+        var parts = outcomes.Where(o => o.MoveTo is not null).GroupBy(o => folderName(o.Mail.AccountId, o.MoveTo!)).OrderByDescending(g => g.Count())
+                .Select(g => N(g.Count(), "goes", "go") + " to " + g.Key)
+            .Concat(outcomes.SelectMany(o => o.Categories).GroupBy(categoryName).OrderByDescending(g => g.Count()).Select(g => N(g.Count(), "gets", "get") + " " + g.Key))
+            .ToList();
+        if (outcomes.Count(o => o.MarkImportant) is > 0 and var important)
+            parts.Add(N(important, "is", "are") + " marked Important");
+        if (outcomes.Count(o => o.MarkRead) is > 0 and var read)
+            parts.Add(N(read, "is", "are") + " marked read");
+        var said = parts.Count > 1 ? string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1] : string.Concat(parts);
+        return $"{N(outcomes.Count, "mail", "mails")} would change: {said}.";
     }
 
     /// <summary>How many Message-IDs the rules remember having run on (<see cref="MailRuleSettings.RanOn"/>).</summary>

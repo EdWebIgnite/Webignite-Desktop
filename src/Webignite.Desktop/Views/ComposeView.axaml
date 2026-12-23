@@ -254,6 +254,8 @@
                 <c:FreshMenu Placement="TopEdgeAlignedRight" Filling="SendLaterOpening" />
               </Button.Flyout>
             </Button>
+            <Button Classes="quiet" Content="It did go" Command="{Binding ItWentCommand}" IsVisible="{Binding MayHaveGone}" IsEnabled="{Binding !IsWorking}"
+                    ToolTip.Tip="Notes it as sent, without sending it again." />
             <Button Classes="primary" Content="Send" Command="{Binding SendCommand}" IsEnabled="{Binding !IsWorking}" />
           </StackPanel>
           <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"

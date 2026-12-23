@@ -53,8 +53,15 @@ public sealed partial class MailTaskPart(AppServices services, MailViewModel pag
     {
         if (page.Reader is { } reader && MailViewModel.Key(reader.Summary) == MailViewModel.Key(mail) && reader.BodyText.Length > 0)
             return reader.BodyText;
-        return services.Store.GetMailBody(mail.AccountId, mail.Folder, mail.Uid) is { } mime
-            ? Webignite.Mail.MailReader.Text(Webignite.Mail.MailReader.Parse(mime)) : mail.Preview;
+        try
+        {
+            return services.Store.GetMailBody(mail.AccountId, mail.Folder, mail.Uid) is { } mime
+                ? Webignite.Mail.MailReader.Text(Webignite.Mail.MailReader.Parse(mime)) : mail.Preview;
+        }
+        catch (Webignite.Mail.MailException)
+        {
+            return mail.Preview;
+        }
     }
 
     /// <summary>"due Friday 5 Dec", in the PC's own words for the day.</summary>

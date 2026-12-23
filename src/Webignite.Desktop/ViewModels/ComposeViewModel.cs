@@ -353,6 +353,8 @@ public partial class ComposeViewModel : ViewModelBase
     {
         if (IsWorking || Ready(checkAttachment) is not { } mail)
             return Task.CompletedTask;
+        MayHaveGone = false;
+        onItsWay = services.OnTheirWay.Keep(From, mail, source);
         owner.SendingPart.QueueSend(this, Recipients.Short(mail.To.Concat(mail.Cc).Concat(mail.Bcc).ToList()), () => Deliver(mail));
         return Task.CompletedTask;
     }
@@ -378,6 +380,74 @@ public partial class ComposeViewModel : ViewModelBase
         return string.IsNullOrWhiteSpace(mail.Subject) ? mail with { Subject = "" } : mail;
     }
 
+    // The copy kept on this PC while the mail is on its way (MailsOnTheirWay).
+    private string? onItsWay;
+
+    /// <summary>The mail is in the editor again, not on its way: the copy kept meanwhile goes.</summary>
+    internal void BackFromSending()
+    {
+        services.OnTheirWay.Ended(onItsWay);
+        onItsWay = null;
+    }
+
+    /// <summary>The connection broke as the mail was handed over, so only the person can find out whether it went.</summary>
+    [ObservableProperty] public partial bool MayHaveGone { get; private set; }
+
+    private (OutgoingMail Mail, MimeKit.MimeMessage Message, MailAccount From)? maybeGone;
+
+    /// <summary>"It did go": noted as any sent mail is, and a quote or invoice is marked as emailed. Nothing is sent.</summary>
+    [RelayCommand]
+    private async Task ItWent()
+    {
+        if (!MayHaveGone || IsWorking || maybeGone is not { } gone)
+            return;
+        IsWorking = true;
+        try
+        {
+            From = gone.From; // the mailbox it went from, whatever was picked since
+            await AfterGone(gone.Mail, gone.Message, await services.Mail.FileSentAsync(From, gone.Message, answering?.AccountId == From.Id ? answering : null, DraftHere));
+            MayHaveGone = false;
+        }
+        finally
+        {
+            IsWorking = false;
+        }
+    }
+
+    // A draft kept in another mailbox than the one the mail goes from is removed there once sent.
+    private uint? DraftHere => draftAccountId == From.Id ? draftUid : null;
+
+    // What follows once a mail has gone: its draft elsewhere, the address book, the nudge, and what is done with a quote or invoice.
+    private async Task AfterGone(OutgoingMail mail, MimeKit.MimeMessage message, string? note)
+    {
+        BackFromSending();
+        if (draftUid is { } elsewhere && DraftHere is null && Accounts.FirstOrDefault(a => a.Id == draftAccountId) is { } other)
+        {
+            try { await services.Mail.DeleteDraftAsync(other, elsewhere); }
+            catch (MailException) { note = (note is null ? "" : note + " ") + $"Sent, but the draft is still in Drafts in {other.Address}."; }
+        }
+        services.RememberMailed([.. mail.To, .. mail.Cc, .. mail.Bcc]);
+        RememberNudge(message.MessageId);
+        if (afterSent is not null)
+        {
+            try
+            {
+                await afterSent([.. mail.To, .. mail.Cc]);
+            }
+            catch (Exception e) when (e is Webignite.Xero.XeroException or HttpRequestException or InvalidOperationException)
+            {
+                note = "Sent, but Xero wasn't told: " + e.Message + " Mark it as sent in Xero.";
+            }
+            catch (Exception e)
+            {
+                // The mail went: it must not come back as not sent, or it would be sent twice.
+                Webignite.Data.AppLog.Write("Recording a mail that was sent", e);
+                note = "Sent, but it couldn't be noted here: " + e.Message;
+            }
+        }
+        owner.Sent(this, note ?? $"Sent to {Recipients.Format(mail.To.Concat(mail.Cc).Concat(mail.Bcc).Select(p => p with { Name = null }))}.");
+    }
+
     /// <summary>Sends the mail now. When the server says no, the editor comes back with the reason.</summary>
     internal async Task Deliver(OutgoingMail mail)
     {
@@ -389,6 +459,7 @@ public partial class ComposeViewModel : ViewModelBase
         IsWorking = true;
         Say("Sending…", false);
         var told = false;
+        MimeKit.MimeMessage? message = null;
         try
         {
             if (beforeSend is not null)
@@ -404,35 +475,15 @@ public partial class ComposeViewModel : ViewModelBase
                     return;
                 }
             }
-            var message = MailComposer.Build(mail, From, source);
-            // A draft kept in another mailbox than the one it goes from is removed there once sent.
-            var draftHere = draftAccountId == From.Id ? draftUid : null;
-            var note = await services.Mail.SendAsync(From, message, answering?.AccountId == From.Id ? answering : null, draftHere);
-            if (draftUid is { } elsewhere && draftHere is null && Accounts.FirstOrDefault(a => a.Id == draftAccountId) is { } other)
-            {
-                try { await services.Mail.DeleteDraftAsync(other, elsewhere); }
-                catch (MailException) { note = (note is null ? "" : note + " ") + $"Sent, but the draft is still in Drafts in {other.Address}."; }
-            }
-            services.RememberMailed([.. mail.To, .. mail.Cc, .. mail.Bcc]);
-            RememberNudge(message.MessageId);
-            if (afterSent is not null)
-            {
-                try
-                {
-                    await afterSent([.. mail.To, .. mail.Cc]);
-                }
-                catch (Exception e) when (e is Webignite.Xero.XeroException or HttpRequestException or InvalidOperationException)
-                {
-                    note = "Sent, but Xero wasn't told: " + e.Message + " Mark it as sent in Xero.";
-                }
-                catch (Exception e)
-                {
-                    // The mail went: it must not come back as not sent, or it would be sent twice.
-                    Webignite.Data.AppLog.Write("Recording a mail that was sent", e);
-                    note = "Sent, but it couldn't be noted here: " + e.Message;
-                }
-            }
-            owner.Sent(this, note ?? $"Sent to {Recipients.Format(mail.To.Concat(mail.Cc).Concat(mail.Bcc).Select(p => p with { Name = null }))}.");
+            message = MailComposer.Build(mail, From, source);
+            var note = await services.Mail.SendAsync(From, message, answering?.AccountId == From.Id ? answering : null, DraftHere);
+            await AfterGone(mail, message, note);
+        }
+        catch (MailMayHaveGoneException e) when (message is not null)
+        {
+            maybeGone = (mail, message, From);
+            MayHaveGone = true;
+            owner.SendingPart.Reopen(this, e.Message + " If it did go, click It did go.");
         }
         catch (MailException e)
         {

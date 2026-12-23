@@ -86,6 +86,15 @@ public static partial class MoneyMail
         _ => "Receipts and proof of payment",
     };
 
+    /// <summary>The money folders once one is renamed: the kinds going to the old name go to the new one. The same settings when none did.</summary>
+    public static MoneySortSettings FolderRenamed(MoneySortSettings settings, string oldName, string newName) =>
+        settings.Kinds.Any(k => k.Folder.Trim().Equals(oldName.Trim(), StringComparison.OrdinalIgnoreCase))
+            ? settings with
+            {
+                Kinds = [.. settings.Kinds.Select(k => k.Folder.Trim().Equals(oldName.Trim(), StringComparison.OrdinalIgnoreCase) ? k with { Folder = newName.Trim() } : k)],
+            }
+            : settings;
+
     /// <summary>The word kept for a kind when learning a sender: "invoice", "statement", "receipt".</summary>
     public static string Word(MoneyKind kind) => kind.ToString().ToLowerInvariant();
 
