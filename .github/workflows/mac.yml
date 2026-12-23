@@ -27,12 +27,18 @@ jobs:
       - name: Try the browser by itself
         run: |
           "publish/Ignis browser trial.app/Contents/MacOS/IgnisBrowserTrial" check "$PWD/trial-report"
+      # The report as one note on the run, so it can be read without downloading anything.
+      - name: Show the report
+        if: always()
+        run: |
+          printf '::notice title=Browser trial::%s\n' "$(sed 's/%/%25/g' trial-report/report.txt | awk '{printf "%s%%0A", $0}')"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: trial-report
           path: trial-report
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: ignis-browser-trial
           path: publish/*.zip
