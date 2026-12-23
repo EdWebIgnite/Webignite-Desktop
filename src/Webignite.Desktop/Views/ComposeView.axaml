@@ -171,22 +171,41 @@
         <Button DockPanel.Dock="Left" Classes="quiet" Content="Attach files" Click="OnAttach" VerticalAlignment="Top" Margin="0,0,10,0" />
         <TextBlock DockPanel.Dock="Left" Classes="muted" FontSize="{DynamicResource Text11}" Text="or drop files here" VerticalAlignment="Top" Margin="0,9,10,0"
                    IsVisible="{Binding !HasAttachments}" />
-        <ItemsControl ItemsSource="{Binding Attachments}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ComposeAttachmentViewModel">
-              <Border Classes="card" Padding="10,4" Margin="0,0,8,6">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{Binding Name}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Size}" VerticalAlignment="Center" />
-                  <Button Classes="link" Content="Remove" Command="{Binding RemoveCommand}" />
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <StackPanel Spacing="4">
+          <!-- More than fit on one line fold to one, so the mail being written gets the room. -->
+          <DockPanel IsVisible="{Binding CanFoldFiles}" MinHeight="30">
+            <Button x:Name="FilesButton" DockPanel.Dock="Left" Classes="link" Padding="4,2" VerticalAlignment="Center" Command="{Binding ToggleFilesCommand}"
+                    ToolTip.Tip="Show or hide the attached files">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding FilesLine}" />
+                <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" IsVisible="{Binding !FilesOpen}" />
+                <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="12" VerticalAlignment="Center" IsVisible="{Binding FilesOpen}" />
+              </StackPanel>
+            </Button>
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding FileNames}" IsVisible="{Binding ShowFileNames}"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="{Binding FileNamesTip}" />
+          </DockPanel>
+          <ScrollViewer x:Name="FilesList" MaxHeight="116" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowFiles}">
+            <ItemsControl ItemsSource="{Binding Attachments}" Margin="0,0,0,4">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ComposeAttachmentViewModel">
+                  <Border Classes="card" Padding="10,3,5,3" ToolTip.Tip="{Binding Name}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding Name}" MaxWidth="225" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Size}" VerticalAlignment="Center" />
+                      <Button Classes="chipremove" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove" AutomationProperties.Name="Remove">
+                        <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
       </DockPanel>
     </StackPanel>
 

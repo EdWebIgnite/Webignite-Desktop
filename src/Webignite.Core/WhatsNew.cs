@@ -32,6 +32,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-fixes",
+        [
+            "Writing a mail with three or more files attached, they fold to one line, so the mail gets the room. Click the line to see them all or take one off, and again to fold them away.",
+        ],
+        [Mail]),
         new("2026-12-18-companies",
         [
             "Settings, People and companies is now Companies. The people you work for show there only with the personal assistant tools on, and the words suit any business.",
