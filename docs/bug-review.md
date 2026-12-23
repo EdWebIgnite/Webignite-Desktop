@@ -570,18 +570,18 @@ the background mail check, the queue for work done without signal, Google diarie
 notifications and the taskbar pin; sync on the PC (what goes, how records are merged, files, chat, the phone's
 copies), the account client and its keys, and the whole sync server; what Claude and ChatGPT can do through the
 connector for mail, attachments, folders, rules, quotes and invoices, clients, contacts, notes, the calendar, time,
-renewals, projects, tasks and to-dos, and how their changes are put back; Overview and its approvals, quick
-search, the chat window's files; on the phone, signing in from a PC, the mailbox QR code, its services, the
+renewals, projects, tasks and to-dos, the day, triage and proposal tools, and how their changes are put back;
+Overview, its approvals and its Needs you list, quick search, the chat window and its service; on the phone, signing in from a PC, the mailbox QR code, its services, the
 background mail check and the mail viewer.
 
 On the phone the screens were read too: the shell and its lock, the mail list, the reader, writing and sending,
 settings, signing in by QR code, adding a mailbox, and the calendar, My day, client, task and billing screens, with
 the Android wrapper's key, secret store, background worker, viewer and links.
 
-Not read line by line yet: the wording of each connector tool and the personal assistant tools behind it; the
-rules behind Overview's cards and the search ranking; the chat's own service and stickers; the areas' tile pages;
-the phone's quote and invoice screen and its small controls; the page layouts; the demo data and the walkthrough;
-the code for looks, motion and palettes.
+Not read line by line yet: the wording of each connector tool; the chat's rules for splitting files, status and
+stickers; the search ranking; the rules behind Overview's figures, briefs and cards other than Needs you; the
+areas' tile pages; the phone's quote and invoice screen and its small controls; the page layouts; the demo data
+and the walkthrough; the code for looks, motion and palettes.
 
 ### Medium
 
@@ -632,6 +632,13 @@ the code for looks, motion and palettes.
   on the client and listed under what the assistant changed, with no Put back. "We have a new accounts address"
   in a mail is the classic invoice fraud, and this is the one place an assistant could act on it.
 
+- **X31. Three assistant tools read mailboxes that are not shared with assistants.** `search_mail` and `read_mail`
+  keep to the mailboxes ticked "assistants may read" (`AssistantMail.Visible`). But `triage` lists the sender,
+  subject and date of unanswered mail from the inbox of every mailbox (`AssistantPa.Inbox` goes through all of
+  them), `morning_sweep` hands over who and what the sent mail gone quiet was about from every mailbox, and
+  `draft_reply` takes any mailbox's id and answers with that mail's sender and subject. The words of the mails stay
+  out of reach, but the headings of a private mailbox do not. These tools are offered whether or not the personal
+  assistant tools are on. Confirmed by reading.
 - **X28. On the phone, a mail being sent exists only in memory until it has gone.** Send closes the screen, waits
   five seconds for Undo and then sends, all inside the open app (`PhoneShell.SendAfterUndo`,
   `ComposeViewModel.TrySend`). Nothing is put in Drafts first and no background job carries it. Swiping Ignis
@@ -703,6 +710,13 @@ the code for looks, motion and palettes.
   opens with another. Each has its own secret store over the same file, read and written back whole, so two
   saves at once can lose one, a renewed sign-in included, which then ends as X15 (`MailCheckWorker.LookAsync`,
   `AndroidSecretStore`). Plausible.
+
+- **X32.** Chat goes by both PCs' clocks. Reading or sending marks everything "read up to" the newest message's
+  time, so on a PC whose clock runs a few minutes ahead, the partner's replies stamped inside that gap never count
+  as unread and are never announced (`ChatService.MarkRead`, `NewlyArrived`). Plausible.
+- **X33.** Dismissing "Nothing in from a client for 9 days" on Overview hides every later line of that kind for
+  the same client for over a year: lines that aren't problems stay dismissed, and this one is keyed by the client
+  alone (`SummaryLine.Key`, `MorningSummary.IsDismissed`).
 
 ### Checked and fine
 
