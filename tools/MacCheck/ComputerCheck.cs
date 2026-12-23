@@ -137,14 +137,19 @@ internal static class ComputerCheck
         var mayPress = MacPaste.MayPressKeys();
         var letter = Path.Combine(folder, "letter.txt");
         await File.WriteAllTextAsync(letter, "");
+        // A Mac just started can take long over its first TextEdit, so wait for it rather than for a set time.
+        var opening = Stopwatch.StartNew();
         using (Process.Start("/usr/bin/open", ["-a", "TextEdit", letter]))
-            await Task.Delay(6000);
+            await UntilAsync(() => NameInFront() == "TextEdit", 60);
+        var took = opening.Elapsed.TotalSeconds;
+        await Task.Delay(2000);
         var other = MacPaste.ProgramInFront();
-        say(other != 0, "the program in front is known");
+        say(other != 0 && NameInFront() == "TextEdit", $"the program in front is known ({NameInFront()}, after {took:0} s)");
         if (mayPress)
         {
             Press(MacKeys.Code("N")!.Value, 0x40000 | 0x80000);
-            await Task.Delay(1000);
+            await UntilAsync(() => pressed > 0, 10);
+            await Task.Delay(500);
             say(pressed == 1, $"Ctrl+Option+N pressed in TextEdit reaches Ignis ({pressed} times)");
         }
         else
@@ -152,9 +157,9 @@ internal static class ComputerCheck
             say(true, "pressing keys isn't allowed on this Mac, so the shortcut and the paste weren't pressed for real");
         }
         ObjC.Send(ObjC.Send(ObjC.Class("NSApplication"), "sharedApplication"), "activateIgnoringOtherApps:", true);
-        await Task.Delay(1000);
+        await UntilAsync(() => NameInFront() != "TextEdit", 10);
         say(MacPaste.ProgramInFront() == 0, "Ignis comes in front of the other program");
-        say(await MacPaste.BringForwardAsync(other), "the other program comes back in front");
+        say(await MacPaste.BringForwardAsync(other), $"the other program comes back in front ({NameInFront()})");
         if (mayPress)
         {
             using (var copy = Process.Start(new ProcessStartInfo("/usr/bin/pbcopy") { RedirectStandardInput = true })!)
@@ -166,7 +171,7 @@ internal static class ComputerCheck
             MacPaste.PressPaste();
             await Task.Delay(1000);
             Press(MacKeys.Code("S")!.Value, 0x100000);
-            await Task.Delay(2000);
+            await UntilAsync(() => new FileInfo(letter).Length > 0, 15);
             var kept = await File.ReadAllTextAsync(letter);
             say(kept.Contains("pasted by Ignis", StringComparison.Ordinal), $"a snippet is pasted into TextEdit (\"{kept}\")");
         }
@@ -174,6 +179,15 @@ internal static class ComputerCheck
         using (Process.Start("/usr/bin/killall", ["TextEdit"]))
             await Task.Delay(500);
         ObjC.Send(ObjC.Send(ObjC.Class("NSApplication"), "sharedApplication"), "activateIgnoringOtherApps:", true);
+    }
+
+    private static string NameInFront() =>
+        ObjC.Words(ObjC.Send(ObjC.Send(ObjC.Send(ObjC.Class("NSWorkspace"), "sharedWorkspace"), "frontmostApplication"), "localizedName")) ?? "nothing";
+
+    private static async Task UntilAsync(Func<bool> done, int seconds)
+    {
+        for (var waited = Stopwatch.StartNew(); !done() && waited.Elapsed < TimeSpan.FromSeconds(seconds);)
+            await Task.Delay(200);
     }
 
     private static void Press(uint key, ulong held)
