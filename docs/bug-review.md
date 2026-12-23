@@ -5,8 +5,7 @@ Each finding was found by reading the code and was not reproduced in the running
 "Plausible" means the code allows it but one link in the chain was not traced.
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
-being read: its first part is at the end, the rest (Overview, search, chat, sync and its server, Claude and ChatGPT,
-the phone app) is still to come.
+at the end: its "Not read" line lists the parts still to be read line by line (mainly the phone app's screens).
 
 ## Business
 
@@ -562,15 +561,24 @@ rate and the SARS number. Personal assistant tools stay per PC and features are 
 
 ## The shell and what runs across pages
 
-Read line by line so far: start-up and the one-copy rule, crash and error handling, the background jobs, the app's
+Read line by line: start-up and the one-copy rule, crash and error handling, the background jobs, the app's
 services, the main window (pages, tabs, split view, pop-out windows, menus, dock, ribbon, reminders, notifications,
 closing), global shortcuts and the windows they open (screenshot, recording, colour picker, ruler, text from
 screen, quick note, snippets), updates, the sweep, the morning sweep, the Friday reconcile and the month-end, inbox
 sorting, finding and keeping receipts, waiting for a reply, keep in touch, reminders and statements for invoices,
 the background mail check, the queue for work done without signal, Google diaries, the ChatGPT tunnel, Windows
-notifications and the taskbar pin.
+notifications and the taskbar pin; sync on the PC (what goes, how records are merged, files, chat, the phone's
+copies), the account client and its keys, and the whole sync server; what Claude and ChatGPT can do through the
+connector for mail, attachments, folders, rules, quotes and invoices, clients, contacts, notes, the calendar, time,
+renewals, projects, tasks and to-dos, and how their changes are put back; Overview and its approvals, quick
+search, the chat window's files; on the phone, signing in from a PC, the mailbox QR code, its services, the
+background mail check and the mail viewer.
 
-Not read: the demo data and the walkthrough, and the code for looks, motion and palettes.
+Not read line by line yet: the phone app's screens (mail list, reader, writing a mail, calendar, My day, clients,
+quotes and invoices, settings) and its Android wrapper beyond the mail viewer and links; the wording of each
+connector tool and the personal assistant tools behind it; the rules behind Overview's cards and the search
+ranking; the chat's own service and stickers; the areas' tile pages; the demo data and the walkthrough; the code
+for looks, motion and palettes.
 
 ### Medium
 
@@ -596,6 +604,30 @@ Not read: the demo data and the walkthrough, and the code for looks, motion and 
   saying yes to a meeting move Claude or ChatGPT proposed, change the meeting in Google with "tell all guests"
   switched on (`GoogleCalendarSession.PatchEventAsync`, `sendUpdates=all`). The button's tip only says where the
   meeting goes. Undo moves it back and mails them a second time.
+
+- **X14. Two PCs changing the same client, contact, spend, bill, recurring invoice or draft quote: the later save
+  replaces the earlier one whole.** Project work is merged field by field, but these are taken as "the newer copy
+  wins" (`SyncService.TakeInShared`, `SharedMerge`); on a quote or invoice only payments, credit notes, the sent
+  and chased marks and attachments are kept from both. They also travel only with the full sync every 15 minutes
+  (`SyncTiming.FullEvery`): the "send within seconds" is wired to project changes alone (`AppServices.SendSoon`).
+  So one person adding a phone number to a client while the other fixes the address in the same quarter hour
+  loses one of the two, and nothing says so. A PC whose clock runs ahead always wins.
+- **X15. A reply from the sync server that gets lost signs the PC or phone out.** Every 15 minutes each device
+  swaps its kept sign-in for a new one. The server treats an old one coming back as stolen and ends the session
+  (`AccountService.Refresh`, `ServerStore.RotateSession`), and the app then forgets its sign-in and the workspace
+  key (`AccountClient.EnsureAccess`). If the server makes the swap but its answer never arrives (the connection
+  drops, the PC sleeps, a time-out), the next try is exactly that case. Sync stops until someone signs in again
+  with the password. Plausible; there is no allowance for a repeat of the last swap.
+- **X16. Nothing stops a third person joining, and the app only knows two.** The server lets the owner invite
+  again and again (`ServerStore.AddAccount` has no limit), while the PCs share one record of "owner and member"
+  (`TeamRecord`, `SyncService.TakeOnTeam`). A third person would take on the same identity as the second: their
+  tasks, comments, chat and status would be one person's. It also explains S15. Plausible.
+- **X17. Claude or ChatGPT can change where a client's invoices go, without the yes that client details need.**
+  A client's own details only wait as suggestions (`AssistantBusiness.UpdateClient`), and a prepared invoice keeps
+  the address saved on the client. But `update_contact` changes a person's email at once, and when that person is
+  the one the client's invoices go to, the client's mail follows (`AssistantBusiness.UpdateContact`). It is noted
+  on the client and listed under what the assistant changed, with no Put back. "We have a new accounts address"
+  in a mail is the classic invoice fraud, and this is the one place an assistant could act on it.
 
 ### Low
 
@@ -625,7 +657,37 @@ Not read: the demo data and the walkthrough, and the code for looks, motion and 
   page counts as holding work, so the refresh skips it until you go away and come back
   (`MainViewModel.ShowAssistantChanges`).
 
-### Checked and fine (so far)
+- **X18.** `update_event` from an assistant changes a Google meeting on this PC only; the next read from Google
+  puts it back and the guests never hear (`AssistantBusiness.UpdateEvent`). The app itself refuses the same move.
+  Plausible.
+- **X19.** An assistant asking for a task to go to "no one" changes nothing and gets no error
+  (`AssistantPlanner.UpdateTask`).
+- **X20.** A to-do's notes replaced by an assistant are kept in the log but can't be put back or even seen: the
+  entry has no Put back and the list shows only "Changed the notes on..." (`AssistantTasks.Update`).
+- **X21.** An assistant can make a mail rule that moves a sender's mail out of the inbox and marks it read, and
+  can change or remove rules the person made, without a yes first; each is listed with Put back
+  (`AssistantTools.CreateRule`, `UpdateRule`). It can also tick a project as shared, which sends it to the other PC
+  (`AssistantPlanner.UpdateProject`). By design, noted for the risk.
+- **X22.** What the connector tells an assistant names Eddie and Webignite for whoever uses it, so on the
+  partner's PC "me" is said to be Eddie (`Instructions.Text`, and "eddie" in `AssistantPlanner.Assignee`).
+- **X23.** The list of what assistants changed, and a few settings (mail rules), are read and written back whole
+  by two programs, Ignis and the connector. A change by each at the same moment loses one, such as a Put back
+  mark (`AssistantLog.Add`, `MarkPutBack`). Plausible.
+- **X24.** A file the partner sends in chat opens with one click whatever it is, programs and scripts included,
+  and its id is used as a folder name without being checked (`ChatViewModel.Open`, `LocalCopy`).
+- **X25.** The QR code that puts a mailbox on a phone holds the mailbox password, locked only by the 8-letter code
+  shown beside it. Its ten minutes are checked by the app alone, so a photo or screenshot of that screen opens
+  the password for good (`MailboxTransfer`, `QrLock`). On the phone, "pictures blocked" rests on the mail cleaner
+  alone: the viewer itself is not told to keep off the network (`AndroidMailViewer`).
+- **X26.** Once a phone is paired, the person's own to-dos and the tasks of projects they haven't shared go to
+  the sync server under the shared key (`SyncService.OutgoingMyWork`). The other PC doesn't show them but could
+  read them. The calendar and mailboxes are locked a second time; the tasks are not.
+- **X27.** When the workspace's 500 MB on the server is full, every push is refused, so all sync stops for both
+  PCs, not only files (`Server SyncService.Push`). Search describes Renewals as "MOT, insurance, passports,
+  licences", which is British wording (`QuickSearchViewModel.Places`). Overview reads thousands of mail lines on
+  the screen's thread each time it refreshes, to work out who to keep in touch with (`KeepInTouch.Find`).
+
+### Checked and fine
 
 One copy runs per Windows user, and a second start hands over to it. An error on the screen's thread is logged and
 shown and the app carries on; a dropped task's failure is logged, and shown when the person started it. Pages are
@@ -638,3 +700,18 @@ quote or invoice that waited for signal is never mailed twice if its mail may ha
 every page of results. The ChatGPT tunnel download is checked against its published checksum, its key is kept in
 Credential Manager, and its output is kept with the key taken out.
 
+Sync is locked end to end: every record is sealed on the PC with the workspace key and tied to its kind and id, the
+server only stores and numbers them, and the key itself reaches the server only wrapped by a key made from the
+password, the recovery key or an invite's secret half. Passwords are stretched 600 000 times before anything
+leaves the PC, an unknown email gets a made-up salt so the server doesn't show who has an account, wrong tries
+lock for a quarter of an hour, a two-factor code can't be used twice, and an invite needs both its halves. A
+record deleted on one PC stays deleted on the other. A phone is signed in with a one-time token that lasts ten
+minutes, never the password, and only pulls. File names arriving in sync, mail and chat are cleaned before they
+become paths.
+
+Assistants reach only the mailboxes ticked for them, save drafts and never send, can't move mail to Trash or
+Junk, can't delete a folder with mail in it, can't read site logins, can't save or attach programs, scripts or
+macro files, can't follow a link out of an allowed folder, can't reach Ignis's own data or a backup, can't change
+a quote or invoice once it is final, and can't point a prepared invoice at another address than the one saved on
+the client. Text they replace is kept for Put back (except to-do notes, X20). On the phone the mail viewer has
+scripts and file access off, and a tapped link opens only if it is a web, mail or phone link.
