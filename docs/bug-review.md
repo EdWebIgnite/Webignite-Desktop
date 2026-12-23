@@ -80,3 +80,55 @@ Client logins are encrypted, not synced and not shown to assistants. Voiding fro
 monthly cost does not come back. Retainer drafts are keyed so two PCs make one. The books balance for deposits,
 credits, voids and lapsed discounts. The accountant's CSV escapes commas and quotes. Xero token refresh is serialised
 and a failed refresh is caught. A Xero contact is only used when the name matches.
+
+## Mail
+
+Read so far: the mail service (IMAP and SMTP), connection security, sending with Undo, send later, drafts, the
+composer, replies and forwards, outgoing rules, HTML cleaning, the background mail check, mail rules, snooze,
+conversations, delete, move and archive with Undo, opening a mail, the assistant mail tools (what they may do),
+who quotes, invoices and statements are addressed to.
+
+### Medium
+
+- **M1. The mailbox password can go out unencrypted.** Connections use `SecureSocketOptions.Auto`
+  (`MailService.cs`), which on ports 143 and 587 uses STARTTLS only when the server offers it. A server that doesn't
+  offer it, or a network that strips the offer, gets the sign-in in clear text. Nothing insists on encryption.
+- **M2. Conversations join on subject alone.** `MailThreads.Group` puts any mail whose subject starts with Re: or
+  Fwd: with other mail of the same subject in that mailbox, whoever it is from and however far apart. "Re: Invoice"
+  from two clients becomes one conversation. Deleting or archiving the row takes both, and opening it marks every
+  unread mail in it as read (`MailViewModel.ShowInThread`).
+- **M3. Delete in Trash removes mail for good with no question and no Undo** (`MailService.DeleteAsync`,
+  `MailViewModel.DeleteMail`). The Delete and Backspace keys do it straight away.
+- **M4. A mail set to send later tells the recipient an assistant drafted it.** The draft is sent as stored
+  (`MailCheck.SendScheduled`), and a draft from Claude or ChatGPT saved in the editor carries
+  `X-Webignite-Drafted-By` and `X-Webignite-Edited` headers. A mail sent straight away does not carry them.
+
+### Low
+
+- **M5.** Snooze and send later are kept per PC (`mail-snooze`, `mail-send-later` are not shared settings). Mail
+  snoozed on one PC stays in the Snoozed folder until that PC is open again. Send later says so; snooze does not.
+- **M6.** A snoozed mail whose folder was renamed or removed can never come back: the move fails at every check and
+  is only written to the log (`MailCheck.WakeSnoozed`).
+- **M7.** A mail moved back into the inbox long after it arrived (more than 500 arrivals ago) has the rules run on
+  it again, so it can jump straight back out (`MailRules.Arrived`, `NotRunOn`).
+- **M8.** A sender rule matches part of an address: a rule for `ann@x.co.za` also takes `joann@x.co.za`.
+- **M9.** "Not sent: the connection dropped while sending, so it may or may not have gone" starts by saying it
+  wasn't sent (`ComposeViewModel.Deliver` catches `MailMayHaveGoneException` with the others). A quote or invoice
+  mail that did go is then not marked emailed.
+- **M10.** A mail waiting out the Undo seconds is held in memory only; a crash in that time loses it.
+- **M11.** A reply saved to Drafts and opened again has its quoted mail as plain text, and sending it no longer
+  marks the original answered.
+- **M12.** Every reply and forward carries an `X-Webignite-Quote` header to the recipient. Harmless, but it is the
+  app's own bookkeeping.
+- **M13.** Servers that keep sent mail themselves (Outlook.com, Microsoft 365) get a second copy in Sent, as Ignis
+  always adds one. Plausible; depends on the provider.
+- **M14.** A mail that can't be parsed throws something other than `MailException` in the reader, so it shows as an
+  unexpected error rather than a line on the mail. Plausible.
+
+### Checked and fine
+
+Assistants have no way to send mail: they search, read, draft, file and save attachments. Attachments an assistant
+saves go only under allowed folders, with links refused and programs and scripts turned away. Certificates are
+checked on every connection. A send that may have gone is never sent again by itself. Remote pictures are blocked
+twice, in the HTML and when a picture is loaded. The reader warns when replies go to another address. The phone's
+mail viewer has JavaScript off.
