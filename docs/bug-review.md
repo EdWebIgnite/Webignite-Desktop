@@ -83,10 +83,14 @@ and a failed refresh is caught. A Xero contact is only used when the name matche
 
 ## Mail
 
-Read so far: the mail service (IMAP and SMTP), connection security, sending with Undo, send later, drafts, the
-composer, replies and forwards, outgoing rules, HTML cleaning, the background mail check, mail rules, snooze,
-conversations, delete, move and archive with Undo, opening a mail, the assistant mail tools (what they may do),
-who quotes, invoices and statements are addressed to.
+Read: the mail service (IMAP and SMTP), connection security, sending with Undo, send later, drafts, the composer,
+replies and forwards, outgoing rules, HTML cleaning, the background mail check, mail rules, snooze, conversations,
+delete, move and archive with Undo, opening a mail, the assistant mail tools (what they may do), who quotes,
+invoices and statements are addressed to, mailbox setup, the contact service, contacts import and export.
+
+Not read: the Focus view and triage groups, the unanswered-mail nudges, money mail spotting, thread summaries,
+meeting requests, the folder tree, the rules page, the Contacts page itself and its notes, the address book, and
+the detail of the assistant attachment tools.
 
 ### Medium
 
@@ -103,8 +107,16 @@ who quotes, invoices and statements are addressed to.
   (`MailCheck.SendScheduled`), and a draft from Claude or ChatGPT saved in the editor carries
   `X-Webignite-Drafted-By` and `X-Webignite-Edited` headers. A mail sent straight away does not carry them.
 
+- **M15. Undo after deleting a contact doesn't put their roles back.** Deleting a person takes them off their client
+  as contact person and as who gets quotes, invoices and statements (`ContactService.Forget`). Undo saves the person
+  again (`Restore`) but the client no longer points at them, so invoices go to whatever address is left.
+
 ### Low
 
+- **M16.** Contact and bank files are read as UTF-8 only, so a CSV saved by Excel or Outlook in the Windows code page
+  comes in with accented names garbled (`ContactsViewModel.ImportAsync`, `MoneyViewModel.StartBankAsync`).
+- **M17.** Changing a mailbox's address keeps its id, so rules, snoozed mail and cached folders of the old mailbox
+  stay attached to the new one until each folder is read again (`MailSetupViewModel.Build`).
 - **M5.** Snooze and send later are kept per PC (`mail-snooze`, `mail-send-later` are not shared settings). Mail
   snoozed on one PC stays in the Snoozed folder until that PC is open again. Send later says so; snooze does not.
 - **M6.** A snoozed mail whose folder was renamed or removed can never come back: the move fails at every check and
