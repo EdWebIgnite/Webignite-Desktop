@@ -432,6 +432,9 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
     /// <summary>Whether a folder is read off the screen's thread. Tests say so for a folder of their own.</summary>
     internal Func<string, bool> SlowToRead { get; init; } = FileOps.OnNetwork;
 
+    /// <summary>Reads a slow folder, off the screen's thread. Tests hold it back here.</summary>
+    internal Func<string, IReadOnlyList<FileEntry>> ReadSlowly { get; init; } = folder => FileOps.List(folder);
+
     private int reading;
 
     // Something changed in the folder on screen. While a name is being typed it waits, as the list is made again.
@@ -459,7 +462,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         var problem = "";
         try
         {
-            read = await Task.Run(() => FileOps.List(folder));
+            read = await Task.Run(() => ReadSlowly(folder));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
