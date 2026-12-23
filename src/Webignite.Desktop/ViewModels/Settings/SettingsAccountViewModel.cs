@@ -457,7 +457,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
             return;
         }
         var mail = new Webignite.Core.Mail.OutgoingMail { AccountId = from.Id, Subject = InvitePackage.Subject, Body = InviteMessage };
-        if (!services.Go.ComposeMail(mail, "Add your partner's address, then send. Only they should get this.", null))
+        if (!services.Go.ComposeMail(mail, new DraftNote("Add your partner's address, then send. Only they should get this.", true), null))
             SaySync("Close the mail you're writing first, then try again.", problem: true);
     }
 }

@@ -32,6 +32,14 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-mail-and-invites",
+        [
+            "Answer an invite from its mail with Accept, Maybe or Decline. The answer opens for you to send, and the meeting goes in or out of your calendar once it has gone.",
+            "A meeting added from a mail goes into Google too, when the diary is one read from Google. Pick which diary it goes in.",
+            "A client's page and a contact's page show mail from the mail server too, not only what is kept on this PC.",
+            "Keep in touch and mail waiting for a reply also look on the mail server, so you aren't reminded about someone who has answered.",
+        ],
+        [Mail, Planner]),
         new("2026-12-23-app-fixes",
         [
             "Older chat messages can be read again: Show earlier messages is at the top of the chat.",

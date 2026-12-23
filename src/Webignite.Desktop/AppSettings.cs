@@ -203,6 +203,20 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("reply-waiting", value);
     }
 
+    /// <summary>When people were last mailed, as the mail servers said (<see cref="Webignite.Core.Mail.MailAsks"/>). On this PC.</summary>
+    public IReadOnlyList<Webignite.Core.Mail.TouchSeen> TouchSeen
+    {
+        get => store.GetSetting<List<Webignite.Core.Mail.TouchSeen>>("touch-seen") ?? [];
+        set => store.SetSetting("touch-seen", value.ToList());
+    }
+
+    /// <summary>Invites answered from here (<see cref="Webignite.Core.Calendar.InviteAnswers"/>). On this PC.</summary>
+    public IReadOnlyList<Webignite.Core.Calendar.InviteAnswered> InvitesAnswered
+    {
+        get => store.GetSetting<List<Webignite.Core.Calendar.InviteAnswered>>("invites-answered") ?? [];
+        set => store.SetSetting("invites-answered", value.ToList());
+    }
+
     /// <summary>Receipt matches turned down with Not this (<see cref="Webignite.Core.Finance.ReceiptMatchSettings"/>). On this PC.</summary>
     public Webignite.Core.Finance.ReceiptMatchSettings ReceiptMatches
     {

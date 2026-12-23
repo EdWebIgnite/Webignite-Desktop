@@ -66,6 +66,9 @@ public sealed class MorningSweeper(AppServices services)
         }
         if (settings.Receipts)
             await ReceiptFinding.FetchAsync(services, now.AddDays(-ReceiptMatching.LookBackDays));
+        // Who has answered, or was mailed, in mail that isn't on this PC, so nobody is nagged about for nothing.
+        if (settings.GoneQuiet || settings.KeepInTouch)
+            await services.MailBeyond.LookAsync(now);
         var looked = await Task.Run(() => Look(settings, now, readPdf: true));
         result = Keep(result, looked);
         services.Settings.Morning = result;

@@ -320,6 +320,7 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
             Cc = cc,
             Attachments = [picture],
             Note = unwritten > 0 ? $"{unwritten} numbered note(s) have nothing written, so they're not in the list." : null,
+            NoteWarns = true,
         });
         if (!opened)
             Say(MailDrafts.AnotherOpen, problem: true);

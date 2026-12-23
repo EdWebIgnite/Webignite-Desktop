@@ -17,7 +17,8 @@ public static class GoogleEvents
     /// <summary>One event from Google's list, in the diary's keeping; null for one cancelled or with no start.</summary>
     public static CalendarEvent? Read(JsonNode? item, string diaryKey, string googleCalendarId, TimeZoneInfo zone)
     {
-        if (item is not JsonObject e || Str(e["id"]) is not { Length: > 0 } id || Str(e["status"]) == "cancelled")
+        // One the person declined takes none of their day, though Google still lists it.
+        if (item is not JsonObject e || Str(e["id"]) is not { Length: > 0 } id || Str(e["status"]) == "cancelled" || Str(Me(e)?["responseStatus"]) == "declined")
             return null;
         var (date, start) = When(e["start"], zone);
         if (date is null)
@@ -43,6 +44,7 @@ public static class GoogleEvents
                 .Select(a => Str(a["displayName"]) ?? Str(a["email"])).OfType<string>()],
             GoogleId = id,
             GoogleCalendarId = googleCalendarId,
+            InviteId = Str(e["iCalUID"]),
             TaskId = Str(e["extendedProperties"]?["private"]?[TaskProperty]),
             Private = Str(e["visibility"]) is "private" or "confidential",
             // Shown as free there, or one of the entries Google makes that take no time: a birthday, where someone works.
@@ -105,6 +107,74 @@ public static class GoogleEvents
         return body;
     }
 
+    /// <summary>
+    /// A meeting from an invite to put in Google as a copy of the person's own (its import): known by the invite's id, so
+    /// the same invite is never there twice, and with nobody on it, so Google tells nobody. One that repeats goes in once
+    /// with its rule, in the zone the invite was written in, so it keeps its hour when that country's clocks change.
+    /// </summary>
+    public static JsonObject Import(CalendarEvent made, string zoneId, string inviteId, string? repeats, IReadOnlyList<DateOnly> leftOut)
+    {
+        var (entry, zone) = (made, zoneId);
+        if (repeats is not null && made is { Start: { } start, TimeZone: { } theirs } && TimeZones.Find(theirs) is { } to && TimeZones.Find(zoneId) is { } from)
+        {
+            var begins = TimeZones.Shift(made.Date.ToDateTime(start), from, to);
+            var ends = TimeZones.Shift(made.Date.ToDateTime(made.End ?? CalendarEvents.EndOf(start)), from, to);
+            if (ends.Date == begins.Date)
+                (entry, zone) = (made with { Date = DateOnly.FromDateTime(begins), Start = TimeOnly.FromDateTime(begins), End = TimeOnly.FromDateTime(ends) }, TimeZones.Iana(theirs));
+        }
+        var body = New(entry, zone, []);
+        body["iCalUID"] = inviteId;
+        if (repeats is null)
+            return body;
+        var by = entry.Date.DayNumber - made.Date.DayNumber;
+        var rules = new JsonArray("RRULE:" + repeats.Trim());
+        if (leftOut.Count > 0)
+            rules.Add(entry.Start is { } at
+                ? $"EXDATE;TZID={zone}:" + string.Join(",", leftOut.Select(d => d.AddDays(by).ToDateTime(at).ToString("yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture)))
+                : "EXDATE;VALUE=DATE:" + string.Join(",", leftOut.Select(d => d.ToString("yyyyMMdd", CultureInfo.InvariantCulture))));
+        body["recurrence"] = rules;
+        return body;
+    }
+
+    /// <summary>
+    /// The change that gives the person's answer on a meeting Google already has: everyone on it as they are, with theirs
+    /// changed. Null when they aren't on it, or have said so already.
+    /// </summary>
+    public static JsonObject? Answered(JsonNode? item, InviteAnswer answer)
+    {
+        var said = answer switch { InviteAnswer.Accepted => "accepted", InviteAnswer.Maybe => "tentative", _ => "declined" };
+        if (item is not JsonObject e || Me(e) is not { } me || Str(me["responseStatus"]) == said)
+            return null;
+        var everyone = (JsonArray)e["attendees"]!.DeepClone();
+        foreach (var self in everyone.OfType<JsonObject>().Where(IsMe))
+            self["responseStatus"] = said;
+        return new JsonObject { ["attendees"] = everyone };
+    }
+
+    /// <summary>Whether the person is on this meeting as one invited, so an answer goes on it; not on a copy of their own.</summary>
+    public static bool IsGuest(JsonNode? item) => item is JsonObject e && Me(e) is not null;
+
+    /// <summary>
+    /// The change that ends a repeating event before this day, so the dates that were stay in the diary. Null for one that
+    /// doesn't repeat or hasn't started, which is taken out whole.
+    /// </summary>
+    public static JsonObject? StopRepeating(JsonNode? item, DateOnly before, TimeZoneInfo zone)
+    {
+        if (item is not JsonObject e || e["recurrence"] is not JsonArray rules || When(e["start"], zone) is not ({ } first, var time) || first >= before)
+            return null;
+        var until = time is null ? before.AddDays(-1).ToString("yyyyMMdd", CultureInfo.InvariantCulture)
+            : TimeZoneInfo.ConvertTimeToUtc(before.ToDateTime(TimeOnly.MinValue), zone).AddSeconds(-1).ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+        return new JsonObject
+        {
+            ["recurrence"] = new JsonArray([.. rules.Select(Str).OfType<string>().Select(r => (JsonNode?)JsonValue.Create(!r.StartsWith("RRULE", StringComparison.OrdinalIgnoreCase) ? r
+                : string.Join(";", r.Split(';').Where(p => !p.StartsWith("UNTIL=", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("COUNT=", StringComparison.OrdinalIgnoreCase))) + ";UNTIL=" + until))]),
+        };
+    }
+
+    private static JsonObject? Me(JsonObject e) => (e["attendees"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(IsMe);
+
+    private static bool IsMe(JsonObject attendee) => attendee["self"] is JsonValue v && v.TryGetValue<bool>(out var self) && self;
+
     // A timed start in the diaries' zone, or an all-day date.
     private static (DateOnly? Date, TimeOnly? Time) When(JsonNode? node, TimeZoneInfo zone)
     {
@@ -129,8 +199,8 @@ public static class GoogleEvents
         var readIds = read.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         var gone = stored.Where(e => e.GoogleCalendarId == googleCalendarId && e.Date >= from && e.Date <= to && !readIds.Contains(e.Id)).Select(e => e.Id).ToList();
         var byId = stored.ToDictionary(e => e.Id, StringComparer.Ordinal);
-        // An event read again keeps what only Webignite knows about it: the mail it came from and the customer.
-        var save = read.Select(e => byId.TryGetValue(e.Id, out var was) ? e with { MailId = was.MailId, Customer = was.Customer, TaskId = e.TaskId ?? was.TaskId } : e)
+        // An event read again keeps what only Webignite knows about it: the mail it came from, its zone and the customer.
+        var save = read.Select(e => byId.TryGetValue(e.Id, out var was) ? e with { MailId = was.MailId, Customer = was.Customer, TaskId = e.TaskId ?? was.TaskId, InviteId = e.InviteId ?? was.InviteId, TimeZone = was.TimeZone } : e)
             .Where(e => !byId.TryGetValue(e.Id, out var was) || was != e).ToList();
         return (save, gone);
     }

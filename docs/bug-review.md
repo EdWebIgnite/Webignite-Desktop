@@ -148,11 +148,12 @@ Not read here: putting a mailbox on a phone (`MailboxTransfer`, `MyMailboxes`), 
 - **M19 (fixed). Money sorting can move a client's mail out of the inbox.** `MoneyMail.Spot` goes by words in the subject
   ("invoice", "statement", "payment received") and does not look at whether the sender is a client. A client's
   "Question about my invoice" with no number of ours in it goes to Supplier invoices, unread.
-- **M20 (partly fixed). Search only finds mail already on this PC**, and only by subject, people and the first line
+- **M20 (fixed). Search only finds mail already on this PC**, and only by subject, people and the first line
   (`LocalStore.SearchMail`). That is the newest 300 of Inbox, Sent and Drafts, plus folders that were opened and
   older mail that was loaded. Nothing is asked of the server. The client page's mail, keep in touch and the nudges
   have the same limit.
-  Now: Search now has a link that asks the mail servers. Still open: the client page's mail, keep in touch and the nudges only know the mail on this PC.
+  Now: Search has a link that asks the mail servers. The client page and Contacts ask them for the rest of the mail with
+  someone, and keep in touch and the nudges ask before they say anybody is due or hasn't answered.
 
 ### Low
 
@@ -237,10 +238,11 @@ Not read here: the Morning, Friday and month-end cards, which are left for the s
   proposal that moves such a meeting sends it back to Google as a one-day entry (`GoogleEvents.Patch`).
 - **P4 (fixed). A forgotten timer keeps up to 16 hours without asking.** Stopping a timer left running overnight or over a
   weekend saves 16 hours on the day it started (`TimeRules.Stop`), ready to be invoiced.
-- **P5 (partly fixed). Invites in mail are only half handled.** A cancellation is offered as an invite to add, a repeating invite
+- **P5 (fixed). Invites in mail are only half handled.** A cancellation is offered as an invite to add, a repeating invite
   adds its first date only, the organiser gets no accept or decline, and the entry is kept in Ignis on this PC only,
   not in Google (`MeetingInvites.FromCalendar`, `MailReaderViewModel.AddMeeting`).
-  Now: Cancelled, moved and repeating invites are handled. Still open: accept or decline to the organiser, and putting the entry in Google.
+  Now: Cancelled, moved and repeating invites are handled, Accept, Maybe and Decline open the answer to the organiser,
+  and the entry goes into Google when its diary is read from there.
 
 - **P15 (fixed). Small, Medium and Large on a widget's size menu do nothing.** The menu calls `MyPagesViewModel.ResizeTo`,
   which only acts while a drag is under way (`BeginArranging` sets the page it works from, and the menu never calls

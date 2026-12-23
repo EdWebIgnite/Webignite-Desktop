@@ -9,7 +9,8 @@ namespace Webignite.Tests;
 /// A small mail server on this PC for tests, laid out as xneelo's is: folders under "INBOX." with "." between levels.
 /// It keeps each folder's mail as numbers and Message-IDs, and answers what Ignis asks when it moves mail and checks
 /// a move: LIST, SELECT, UID SEARCH, UID MOVE (with the new numbers, as UIDPLUS servers give them) and CLOSE. Mail can
-/// also be added to a folder (APPEND) and marked (UID STORE); the marks asked for are listed, and FETCH gives none.
+/// also be added to a folder (APPEND) and marked (UID STORE); the marks asked for are listed, and FETCH gives none. Mail
+/// added with who wrote it to whom (<see cref="Write"/>) can be searched for by that, and FETCH gives its envelope.
 /// </summary>
 internal sealed partial class FakeImapServer : IAsyncDisposable
 {
@@ -77,6 +78,49 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
             next[path] = Math.Max(next[path], number + 1);
             return number;
         }
+    }
+
+    private sealed record Letter(string From, string To, string Subject, DateTimeOffset Date, string? InReplyTo);
+
+    private readonly Dictionary<string, Letter> letters = new(StringComparer.Ordinal);
+
+    /// <summary>The searches asked for, with the folder each was made in.</summary>
+    public IReadOnlyList<string> Searched
+    {
+        get
+        {
+            lock (gate)
+                return [.. searched];
+        }
+    }
+
+    private readonly List<string> searched = [];
+
+    public uint Write(string path, string messageId, string from, string to, string subject, DateTimeOffset date, string? inReplyTo = null)
+    {
+        lock (gate)
+            letters[messageId] = new Letter(from, to, subject, date, inReplyTo);
+        return Add(path, messageId);
+    }
+
+    // A mail goes with a search by people when it is from, to or copied to one of them, and not older than asked.
+    private bool Fits(string messageId, string command)
+    {
+        if (!letters.TryGetValue(messageId, out var mail))
+            return false;
+        var since = Since().Match(command);
+        if (since.Success && mail.Date.Date < DateTime.ParseExact(since.Groups[1].Value, "d-MMM-yyyy", System.Globalization.CultureInfo.InvariantCulture))
+            return false;
+        return People().Matches(command).Any(m => (string.Equals(m.Groups[1].Value, "FROM", StringComparison.OrdinalIgnoreCase) ? mail.From : mail.To).Contains(m.Groups[2].Value, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string Envelope(string messageId)
+    {
+        if (!letters.TryGetValue(messageId, out var mail))
+            return "";
+        static string Box(string address) => $"((NIL NIL \"{address.Split('@')[0]}\" \"{address.Split('@')[1]}\"))";
+        var date = mail.Date.ToString("ddd, dd MMM yyyy HH:mm:ss +0000", System.Globalization.CultureInfo.InvariantCulture);
+        return $" ENVELOPE (\"{date}\" \"{mail.Subject}\" {Box(mail.From)} NIL NIL {Box(mail.To)} NIL NIL {(mail.InReplyTo is { } to ? $"\"<{to}>\"" : "NIL")} \"<{messageId}>\")";
     }
 
     public IReadOnlyList<string> MessageIds(string path)
@@ -168,6 +212,7 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             reply.Add($"{tag} OK [{(verb == "SELECT" ? "READ-WRITE" : "READ-ONLY")}] done");
                             break;
                         case "UID" when uidVerb == "SEARCH" && selected is not null:
+                            searched.Add($"{selected}: {command}");
                             reply.Add("* SEARCH" + string.Concat(Search(folders[selected], command).Select(u => $" {u}")));
                             break;
                         case "UID" when uidVerb == "MOVE" && selected is not null:
@@ -177,7 +222,10 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             marked.Add($"{selected} {command["UID STORE ".Length..]}");
                             break;
                         case "UID" when uidVerb == "FETCH" && selected is not null:
-                            reply.AddRange(folders[selected].Select((m, i) => $"* {i + 1} FETCH (UID {m.Uid} FLAGS (\\Seen))"));
+                            reply.AddRange(command.Contains("ENVELOPE", StringComparison.OrdinalIgnoreCase)
+                                ? folders[selected].Select((m, i) => (m, i)).Where(x => Uids(command.Split(' ')[2], uint.MaxValue).Contains(x.m.Uid))
+                                    .Select(x => $"* {x.i + 1} FETCH (UID {x.m.Uid} FLAGS (\\Seen){Envelope(x.m.MessageId)})")
+                                : folders[selected].Select((m, i) => $"* {i + 1} FETCH (UID {m.Uid} FLAGS (\\Seen))"));
                             break;
                         case "RENAME":
                             Rename(command);
@@ -234,10 +282,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         }
     }
 
-    private static IEnumerable<uint> Search(List<(uint Uid, string MessageId)> mail, string command)
+    private IEnumerable<uint> Search(List<(uint Uid, string MessageId)> mail, string command)
     {
         if (HeaderSearch().Match(command) is { Success: true } header)
             return mail.Where(m => m.MessageId == header.Groups[1].Value).Select(m => m.Uid);
+        if (People().IsMatch(command))
+            return mail.Where(m => Fits(m.MessageId, command)).Select(m => m.Uid);
         if (UidSearch().Match(command) is { Success: true } uids)
         {
             var wanted = Uids(uids.Groups[1].Value, mail.Count == 0 ? 0 : mail.Max(m => m.Uid));
@@ -309,6 +359,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
 
     [GeneratedRegex(@"HEADER\s+""?Message-ID""?\s+""?<?([^""\s>]+)>?""?", RegexOptions.IgnoreCase)]
     private static partial Regex HeaderSearch();
+
+    [GeneratedRegex(@"\b(FROM|TO|CC)\s+""?([^""\s()]+)""?", RegexOptions.IgnoreCase)]
+    private static partial Regex People();
+
+    [GeneratedRegex(@"\bSINCE\s+""?(\d+-\w+-\d+)", RegexOptions.IgnoreCase)]
+    private static partial Regex Since();
 
     [GeneratedRegex(@"\{(\d+)\+?\}$")]
     private static partial Regex Literal();

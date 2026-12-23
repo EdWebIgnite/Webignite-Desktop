@@ -137,7 +137,23 @@ public partial class ClientDetailViewModel : ViewModelBase
     public bool CanWriteMail => HasMailboxes && Recipients.Parse(Email).People.Count > 0;
     public string MailEmptyText => !HasMailboxes ? "Add a mailbox under Mail to see mail with this client here."
         : new ClientMail(client).IsEmpty ? "Add an email address or website above to find their mail."
+        : AskingForMail ? "Asking the mail server…"
+        : askedForMail ? "No mail with them yet."
         : "No mail with them on this PC yet.";
+
+    /// <summary>The mail servers are being asked for mail with this client that isn't on this PC.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MailEmptyText))]
+    public partial bool AskingForMail { get; private set; }
+
+    private bool askedForMail; // every mailbox's server has answered
+    private Action? stopAsking;
+
+    /// <summary>Done once the client's mail is read here and asked for, for tests.</summary>
+    public Task MailLoaded { get; private set; } = Task.CompletedTask;
+
+    /// <summary>This client's page was left: the mail servers aren't asked any further.</summary>
+    internal void Left() => stopAsking?.Invoke();
 
     [RelayCommand]
     private void WriteMail() => services.Go.WriteMail(Recipients.Parse(Email).People);
@@ -377,7 +393,8 @@ public partial class ClientDetailViewModel : ViewModelBase
 
     /// <summary>
     /// The latest mail with this client, read off the screen's thread: finding it means unlocking cached mail
-    /// one message at a time, which mustn't hold up typing or saving.
+    /// one message at a time, which mustn't hold up typing or saving. What is on this PC shows first; the mail servers
+    /// are asked for the rest (<see cref="MailBeyond"/>).
     /// </summary>
     private async Task LoadMail()
     {
@@ -389,9 +406,38 @@ public partial class ClientDetailViewModel : ViewModelBase
         var found = await Task.Run(() => services.Store.FindMail(accounts.Select(a => a.Id), matcher.Matches, limit: 12));
         if (read != mailRead)
             return;
+        ShowMail(found, accounts);
+        if (!services.MailBeyond.CanAsk)
+            return;
+        stopAsking?.Invoke();
+        using var asking = new CancellationTokenSource();
+        Action stop = asking.Cancel;
+        stopAsking = stop;
+        AskingForMail = true;
+        IReadOnlyList<MailSummary>? more = null;
+        try
+        {
+            more = await services.MailBeyond.WithAsync(MailAsks.Of(matcher), matcher.Matches, 12, asking.Token);
+        }
+        finally
+        {
+            if (stopAsking == stop)
+                stopAsking = null;
+        }
+        if (read != mailRead)
+            return;
+        askedForMail = more is not null;
+        AskingForMail = false;
+        if (more is { Count: > 0 })
+            ShowMail([.. MailSearch.Newest([.. found, .. more]).Take(12)], accounts);
+    }
+
+    private void ShowMail(IReadOnlyList<MailSummary> found, IReadOnlyList<MailAccount> accounts)
+    {
         Mail.Clear();
         foreach (var mail in found)
-            Mail.Add(new ClientMailRow(mail, accounts.First(a => a.Id == mail.AccountId), services.Store));
+            if (accounts.FirstOrDefault(a => a.Id == mail.AccountId) is { } account)
+                Mail.Add(new ClientMailRow(mail, account, services.Store));
         OnPropertyChanged(nameof(HasMail));
     }
 
@@ -436,7 +482,8 @@ public partial class ClientDetailViewModel : ViewModelBase
         Mail.Clear();
         if (!isNew)
         {
-            LoadMail().Forget("Reading the client's mail");
+            MailLoaded = LoadMail();
+            MailLoaded.Forget("Reading the client's mail");
             var summary = ClientDirectory.Summarise(client, services.Documents.List(), services.Store.ListTasks(),
                 services.Store.ListEvents(Today, Today.AddDays(90)), Today);
             foreach (var doc in summary.Documents)

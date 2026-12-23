@@ -55,6 +55,9 @@ public sealed record OutgoingMail
     /// <summary>A designed frame put around the words as the mail goes (quotes and invoices); null for plain mail.</summary>
     public MailLayout? Layout { get; init; }
 
+    /// <summary>The calendar part of an answer to an invite (<see cref="Calendar.InviteReply"/>), which the organiser's calendar reads; null for other mail.</summary>
+    public string? CalendarAnswer { get; init; }
+
     /// <summary>Claude or ChatGPT, when one of them drafted it. Kept on the draft as it is saved; never on the mail that goes.</summary>
     public string? DraftedBy { get; init; }
 }

@@ -730,6 +730,10 @@ public sealed class AppServices : IDisposable
     private MailService? mail;
     public MailService Mail => mail ??= new MailService(Store, Secrets);
 
+    /// <summary>What the mail servers have that this PC doesn't: older mail with a client, answers and who was mailed (<see cref="Desktop.MailBeyond"/>).</summary>
+    public MailBeyond MailBeyond => mailBeyond ??= new MailBeyond(this);
+    private MailBeyond? mailBeyond;
+
     /// <summary>Waits on each inbox so new mail shows within seconds; the main window runs the check it asks for.</summary>
     public Webignite.Mail.MailWatch MailWatch => mailWatch ??= new Webignite.Mail.MailWatch(Secrets);
     private Webignite.Mail.MailWatch? mailWatch;

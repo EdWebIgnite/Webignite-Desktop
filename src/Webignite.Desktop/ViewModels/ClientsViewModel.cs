@@ -54,6 +54,8 @@ public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork,
             Detail?.BackCommand.Execute(null);
     }
 
+    partial void OnDetailChanging(ClientDetailViewModel? oldValue, ClientDetailViewModel? newValue) => oldValue?.Left();
+
     partial void OnDetailChanged(ClientDetailViewModel? value)
     {
         foreach (var row in all)

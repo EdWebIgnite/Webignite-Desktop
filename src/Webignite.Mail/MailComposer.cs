@@ -85,8 +85,26 @@ public static partial class MailComposer
         foreach (var (name, data) in files ?? [])
             builder.Attachments.Add(name, data);
         message.Body = builder.ToMessageBody();
+        if (mail.CalendarAnswer is { Length: > 0 } answer)
+            AddAnswer(message, answer);
         return message;
     }
+
+    // The answer to an invite is one more form of the mail's words, where Outlook and Google look for it.
+    private static void AddAnswer(MimeMessage message, string answer)
+    {
+        var part = new TextPart("calendar") { Text = answer };
+        part.ContentType.Parameters.Add("method", "REPLY");
+        if ((message.Body as MultipartAlternative ?? (message.Body as Multipart)?.FirstOrDefault() as MultipartAlternative) is { } forms)
+            forms.Add(part);
+        else
+            message.Body = new MultipartAlternative { message.Body!, part };
+    }
+
+    // The answer to an invite in a draft, so finishing it later still answers.
+    private static string? AnswerIn(MimeMessage draft) =>
+        draft.BodyParts.OfType<TextPart>().FirstOrDefault(p => p.ContentType.IsMimeType("text", "calendar") && !p.IsAttachment
+            && string.Equals(p.ContentType.Parameters["method"], "REPLY", StringComparison.OrdinalIgnoreCase))?.Text;
 
     /// <summary>
     /// Pictures written into the HTML as data: addresses (those in a quoted or forwarded mail, as the reader shows
@@ -213,6 +231,7 @@ public static partial class MailComposer
             References = draft.References.ToList(),
             Attachments = MailReader.Attachments(draft).Select(a => new OutgoingAttachment(a.FileName, a.Size, SourceIndex: a.Index)).ToList(),
             DraftUid = uid,
+            CalendarAnswer = AnswerIn(draft),
             DraftedBy = draft.Headers[DraftedByHeader] is { Length: > 0 } who ? who : null,
         };
     }
