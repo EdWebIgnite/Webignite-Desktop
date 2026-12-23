@@ -106,31 +106,55 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
     private void Tick(object? sender, EventArgs e)
     {
         var now = DateTimeOffset.Now;
-        services.CatchUp(); // a moment's work only after midnight; otherwise it returns at once
+        Each("Catching up after midnight", services.CatchUp); // a moment's work only after midnight; otherwise it returns at once
         // Mail is checked every few minutes (Settings), even when another page is open.
-        if (CheckMail is not null && now - LastMailCheck >= Webignite.Core.Mail.NewMail.Interval(services.Settings.MailCheck))
-            CheckMail().Forget("Checking mail");
+        Each("Checking mail", () =>
+        {
+            if (CheckMail is not null && now - LastMailCheck >= Webignite.Core.Mail.NewMail.Interval(services.Settings.MailCheck))
+                CheckMail().Forget("Checking mail");
+        });
         // Payments are read from Xero every half hour.
-        if (CheckPayments is not null && services.XeroApi is not null && services.Payments.Due(now))
-            CheckPayments().Forget("Checking Xero for payments");
+        Each("Checking Xero for payments", () =>
+        {
+            if (CheckPayments is not null && services.XeroApi is not null && services.Payments.Due(now))
+                CheckPayments().Forget("Checking Xero for payments");
+        });
         // Xero's customers come in as clients every few hours, and on the first minute after start.
-        if (CheckXeroClients is not null && services.XeroApi is not null && services.XeroClients.Due(now))
-            CheckXeroClients().Forget("Bringing clients in from Xero");
+        Each("Bringing clients in from Xero", () =>
+        {
+            if (CheckXeroClients is not null && services.XeroApi is not null && services.XeroClients.Due(now))
+                CheckXeroClients().Forget("Bringing clients in from Xero");
+        });
         // Quotes and invoices made in Xero itself come in every few hours, and on the first minute after start.
-        if (CheckXeroDocuments is not null && services.XeroApi is not null && services.XeroDocuments.Due(now))
-            CheckXeroDocuments().Forget("Bringing in quotes and invoices from Xero");
+        Each("Bringing in quotes and invoices from Xero", () =>
+        {
+            if (CheckXeroDocuments is not null && services.XeroApi is not null && services.XeroDocuments.Due(now))
+                CheckXeroDocuments().Forget("Bringing in quotes and invoices from Xero");
+        });
         // Bills still to pay are read from Xero every few hours too.
-        if (CheckXeroBills is not null && services.XeroApi is not null && services.XeroBills.Due(now))
-            CheckXeroBills().Forget("Reading bills from Xero");
+        Each("Reading bills from Xero", () =>
+        {
+            if (CheckXeroBills is not null && services.XeroApi is not null && services.XeroBills.Due(now))
+                CheckXeroBills().Forget("Reading bills from Xero");
+        });
         // Quotes and invoices made final with no signal get their number, and go, once the sync server answers.
-        if (services.Signal.Any())
-            services.Signal.RunAsync().Forget("Sending what waited for signal");
+        Each("Sending what waited for signal", () =>
+        {
+            if (services.Signal.Any())
+                services.Signal.RunAsync().Forget("Sending what waited for signal");
+        });
         // Client websites are visited every 15 minutes.
-        if (CheckSites is not null && services.SiteWatch.Due(now))
-            CheckSites().Forget("Checking client websites");
+        Each("Checking client websites", () =>
+        {
+            if (CheckSites is not null && services.SiteWatch.Due(now))
+                CheckSites().Forget("Checking client websites");
+        });
         // Chat and your status sync every minute while signed in, the rest every 15 minutes; a sync still running is left to finish.
-        if (SyncProjects is not null && services.MaySync)
-            SyncProjects().Forget("Syncing shared projects");
+        Each("Syncing shared projects", () =>
+        {
+            if (SyncProjects is not null && services.MaySync)
+                SyncProjects().Forget("Syncing shared projects");
+        });
         // Once a day, and not in the first minutes: files of tasks deleted over 30 days ago go off this PC, and what
         // was kept in the temporary folder for an Undo.
         if (now >= nextFileLook)
@@ -143,52 +167,36 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
         if (now - lastBackupLook >= TimeSpan.FromHours(1))
         {
             lastBackupLook = now;
-            services.BackUpAsync().Forget("Backing up");
+            Each("Backing up", () => services.BackUpAsync().Forget("Backing up"));
             // And repeating tasks ticked off earlier come back onto the lists when their day arrives.
-            services.Projects.BringBackRepeating();
+            Each("Bringing back repeating tasks", () => services.Projects.BringBackRepeating());
         }
-        // The sweep: at the times chosen, and a look for anything urgent every few minutes.
-        // A sweep that fails is logged and tried again next minute.
         // The diaries given a Google calendar are read every 15 minutes.
-        services.GoogleDiaries.Tick(now);
-        try
-        {
-            services.Sweep.Tick(now);
-        }
-        catch (Exception problem) when (problem is not OutOfMemoryException)
-        {
-            Webignite.Data.AppLog.Write("Sweeping for what needs doing", problem);
-        }
+        Each("Reading the Google diaries", () => services.GoogleDiaries.Tick(now));
+        // The sweep: at the times chosen, and a look for anything urgent every few minutes.
+        Each("Sweeping for what needs doing", () => services.Sweep.Tick(now));
         // The morning sweep, once a day at its time (or the first minute after it that the app is open).
-        try
-        {
-            services.MorningSweep.Tick(now);
-        }
-        catch (Exception problem) when (problem is not OutOfMemoryException)
-        {
-            Webignite.Data.AppLog.Write("Starting the morning sweep", problem);
-        }
+        Each("Starting the morning sweep", () => services.MorningSweep.Tick(now));
         // The Friday reconcile, once a week at its day and time (or the first start after it that day or the next working day).
-        try
-        {
-            services.FridayReconcile.Tick(now);
-        }
-        catch (Exception problem) when (problem is not OutOfMemoryException)
-        {
-            Webignite.Data.AppLog.Write("Starting the Friday reconcile", problem);
-        }
+        Each("Starting the Friday reconcile", () => services.FridayReconcile.Tick(now));
         // The month-end, once a month on its day (or the first start after it that month), for the month just ended.
+        Each("Starting the month-end", () => services.MonthEnd.Tick(now));
+        // Lists kept unlocked for quick reading are let go once nothing has asked for them for a few minutes.
+        Each("Letting go of lists nobody uses", () => services.Store.LetGoOfUnused(TimeSpan.FromMinutes(3)));
+        Each("The minute's housekeeping", () => EveryMinute?.Invoke());
+    }
+
+    /// <summary>One job of the round: what goes wrong in it is logged, and the rest of the round still runs.</summary>
+    internal static void Each(string what, Action job)
+    {
         try
         {
-            services.MonthEnd.Tick(now);
+            job();
         }
         catch (Exception problem) when (problem is not OutOfMemoryException)
         {
-            Webignite.Data.AppLog.Write("Starting the month-end", problem);
+            Webignite.Data.AppLog.Write(what, problem);
         }
-        // Lists kept unlocked for quick reading are let go once nothing has asked for them for a few minutes.
-        services.Store.LetGoOfUnused(TimeSpan.FromMinutes(3));
-        EveryMinute?.Invoke();
     }
 
     public void Dispose()

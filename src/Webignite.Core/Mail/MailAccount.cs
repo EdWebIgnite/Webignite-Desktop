@@ -95,7 +95,7 @@ public static class MailAccounts
         else if (others.Any(o => o.Id != account.Id && string.Equals(o.Address, account.Address, StringComparison.OrdinalIgnoreCase)))
             problems.Add("That mailbox is already added.");
         if (string.IsNullOrWhiteSpace(account.DisplayName))
-            problems.Add("Type the name people should see, like Eddie Teichert.");
+            problems.Add("Type the name people should see, like Thandi Nkosi.");
         if (string.IsNullOrWhiteSpace(account.ImapHost) || account.ImapHost.Contains(' '))
             problems.Add("Type the incoming (IMAP) server.");
         if (string.IsNullOrWhiteSpace(account.SmtpHost) || account.SmtpHost.Contains(' '))

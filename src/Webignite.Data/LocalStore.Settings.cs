@@ -28,6 +28,17 @@ public sealed partial class LocalStore
         });
     }
 
+    /// <summary>
+    /// Changes a setting from what is stored at that moment, in one go, so nothing the app and the connector write at
+    /// the same time is lost. For the ones both of them change: the list of what assistants did, and the mail rules.
+    /// </summary>
+    public T ChangeSetting<T>(string name, Func<T?, T> change) => InOneGo(() =>
+    {
+        var changed = change(GetSetting<T>(name));
+        SetSetting(name, changed);
+        return changed;
+    });
+
     /// <summary>The shared settings this PC has, as kept, with when each was last changed (the earliest time when never noted).</summary>
     public IReadOnlyList<SharedSetting> ListSharedSettings()
     {

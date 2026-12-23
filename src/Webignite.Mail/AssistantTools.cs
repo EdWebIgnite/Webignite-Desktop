@@ -60,7 +60,7 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
         }
         var visible = Visible();
         if (visible.Count == 0)
-            return new SearchResult([], "No mailboxes are shared with assistants. Eddie can allow it per mailbox in Ignis, under Mail, Manage mailboxes.");
+            return new SearchResult([], "No mailboxes are shared with assistants. The user can allow it per mailbox in Ignis, under Mail, Manage mailboxes.");
         var accounts = visible;
         if (!string.IsNullOrWhiteSpace(mailbox))
         {
@@ -133,7 +133,7 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
             }
             if (Short(account, path) && store.MailKept(account.Id, path).Oldest is { } oldest)
                 notes.Add($"{FolderName(account, path)} of {account.Address} only goes back to "
-                    + $"{oldest.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)} on Eddie's PC so far: "
+                    + $"{oldest.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)} on the user's PC so far: "
                     + "search again the same way to fetch older mail.");
         }
 
@@ -150,8 +150,8 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
 
     /// <summary>What the assistant is asked to write from a conversation: a summary only.</summary>
     public const string SummaryInstructions =
-        "Write a short summary of this conversation for Eddie: who is in it, who wants what, what was agreed, what is still open, and any dates. "
-        + "A summary only: don't reply, draft or send anything unless Eddie asks. SummaryFromThePc is what Ignis worked out by itself; write a better one.";
+        "Write a short summary of this conversation for the user: who is in it, who wants what, what was agreed, what is still open, and any dates. "
+        + "A summary only: don't reply, draft or send anything unless the user asks. SummaryFromThePc is what Ignis worked out by itself; write a better one.";
 
     /// <summary>
     /// The whole conversation a mail is in (in every folder of its mailbox, oldest first), each mail's newest words,
@@ -231,7 +231,7 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
         return new DraftSaved(account.Address, draft.Subject, Recipients.Format(draft.To),
             $"Saved in the Drafts folder of {account.Address}"
             + (attached.Count > 0 ? $", with {string.Join(", ", attached.Select(f => f.Name))} attached" : "")
-            + ". It has not been sent: Eddie reads it and sends it from Ignis or the phone.");
+            + ". It has not been sent: the user reads it and sends it from Ignis or the phone.");
     }
 
     /// <summary>
@@ -336,7 +336,7 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
         }
         catch (MailException e)
         {
-            notes.Add($"Couldn't check {account.Address} for new mail ({e.Message}), so this is the copy on Eddie's PC.");
+            notes.Add($"Couldn't check {account.Address} for new mail ({e.Message}), so this is the copy on the user's PC.");
         }
     }
 

@@ -81,6 +81,7 @@ public partial class App : Application
                 if (!StartWalkthrough)
                     SingleCopy.Release();
                 Services.Dispose();
+                Webignite.Services.TemporaryFiles.ClearOpened();
                 ForgetTourDemo();
                 if (AfterExit is { } last)
                 {

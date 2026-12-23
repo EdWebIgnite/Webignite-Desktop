@@ -126,7 +126,10 @@ public sealed class PhoneServices : IAsyncDisposable
         Money.Currency = Store.GetSetting<DocumentSettings>("documents")?.Currency ?? Currencies.Default;
 
     /// <summary>My tasks as my PC last sent them; null before any came, or when no PC sends them yet.</summary>
-    public MyWorkCopy? MyWork() => Sync.State.Me is { } me ? Sync.MyWorkOf(me) : null;
+    public MyWorkCopy? MyWork() => Sync.State.Me is { } me && Sync.MyWorkOf(me) is { } copy ? MyWorkCopies.Open(copy, Account.PersonalKey) : null;
+
+    /// <summary>Tasks came, but this phone hasn't the key for them, as with <see cref="CalendarLocked"/>.</summary>
+    public bool WorkLocked => Sync.State.Me is { } me && Sync.MyWorkOf(me) is not null && MyWork() is null;
 
     /// <summary>
     /// My calendar as my PC last sent it, opened with the personal key the PC's code gave this phone. Null before any

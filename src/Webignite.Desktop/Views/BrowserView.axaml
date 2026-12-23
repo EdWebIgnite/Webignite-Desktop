@@ -71,7 +71,7 @@
     </Style>
     <!-- The star lit in the app's main colour when the page is in the bookmarks -->
     <Style Selector="Button.ext.star.on">
-      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     </Style>
     <Style Selector="Border.pagepane">
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
@@ -96,7 +96,7 @@
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
     </Style>
     <Style Selector="Button.devicetile.on /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="BorderThickness" Value="2" />
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
     </Style>

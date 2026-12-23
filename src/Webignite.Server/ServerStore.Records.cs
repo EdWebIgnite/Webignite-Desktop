@@ -38,6 +38,23 @@ public sealed partial class ServerStore
     public (long Records, long Bytes) Usage(string workspaceId) =>
         Read("SELECT COUNT(*), COALESCE(SUM(LENGTH(payload)), 0) FROM records WHERE workspace_id = $w", r => (r.GetInt64(0), r.GetInt64(1)), ("$w", workspaceId)).First();
 
+    /// <summary>How many of these records the workspace holds already, and what those older copies take.</summary>
+    public (long Records, long Bytes) Held(string workspaceId, IReadOnlyList<SyncRecord> records)
+    {
+        using var db = Open();
+        long count = 0, bytes = 0;
+        foreach (var record in records)
+        {
+            using var command = Command(db, "SELECT LENGTH(payload) FROM records WHERE workspace_id = $w AND kind = $kind AND id = $id",
+                [("$w", workspaceId), ("$kind", record.Kind), ("$id", record.Id)]);
+            if (command.ExecuteScalar() is not long length)
+                continue;
+            count++;
+            bytes += length;
+        }
+        return (count, bytes);
+    }
+
     public long LastRecord(string workspaceId) =>
         Read("SELECT COALESCE(MAX(seq), 0) FROM records WHERE workspace_id = $w", r => r.GetInt64(0), ("$w", workspaceId)).First();
 }

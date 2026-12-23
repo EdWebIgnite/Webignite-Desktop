@@ -127,7 +127,7 @@
                 <Button Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding MenuPart.ToggleMenuCommand}" Content="Every page, tool and project (Ctrl+M)" />
                 <Button Classes="quiet" HorizontalAlignment="Stretch" Command="{Binding OpenSettingsCommand}" Content="Settings" />
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" TextWrapping="Wrap"
-                           Text="{Binding Updates.VersionText, StringFormat='{}{0} · Data stays on this PC'}" />
+                           ><Run Text="{Binding Updates.VersionText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding DataPlace, Mode=OneWay}" /></TextBlock>
                 <Button Classes="link" FontSize="{DynamicResource Text11}" Padding="0" HorizontalAlignment="Left"
                         Content="Check for updates" Command="{Binding Updates.CheckNowCommand}">
                   <Button.IsVisible>

@@ -26,7 +26,7 @@ public static class AssistantLog
         string? field = null, string? before = null, string? beforeHtml = null)
     {
         var entry = new Entry(Guid.CreateVersion7().ToString("N"), at, who, area, recordId, what, field, before, beforeHtml);
-        store.SetSetting(Name, Kept([entry, .. List(store)], at));
+        store.ChangeSetting<List<Entry>>(Name, now => Kept([entry, .. now ?? []], at));
         return entry;
     }
 
@@ -45,5 +45,5 @@ public static class AssistantLog
 
     /// <summary>Marks a change as put back, so it isn't offered again.</summary>
     public static void MarkPutBack(LocalStore store, string id) =>
-        store.SetSetting(Name, List(store).Select(e => e.Id == id ? e with { PutBack = true } : e).ToList());
+        store.ChangeSetting<List<Entry>>(Name, now => [.. (now ?? []).Select(e => e.Id == id ? e with { PutBack = true } : e)]);
 }

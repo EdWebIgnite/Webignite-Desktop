@@ -228,7 +228,7 @@ public sealed class MailCheck(AppServices services)
                     spotted.Add((account, mail, sort));
         }
         outcomes.AddRange(await MoneyOutcomes(spotted, failed));
-        services.Settings.MailRules = services.Settings.MailRules with { RanUpTo = marks, RanOn = ranOn, LookedAt = lookedAt };
+        services.Settings.ChangeMailRules(now => now with { RanUpTo = marks, RanOn = ranOn, LookedAt = lookedAt });
         if (outcomes.Count > 0)
             await CarryAsync(Possible(outcomes, failed.Add), e => failed.Add("A mail rule couldn't finish: " + e));
     }
@@ -316,8 +316,7 @@ public sealed class MailCheck(AppServices services)
     {
         var accounts = services.Store.ListMailAccounts();
         // Back in the inbox it must not be taken for new mail and moved straight out again.
-        var rules = services.Settings.MailRules;
-        services.Settings.MailRules = rules with { RanOn = MailRules.NotRunOn([.. done.Select(d => d.Did.Mail)], rules.RanOn).RanOn };
+        services.Settings.ChangeMailRules(rules => rules with { RanOn = MailRules.NotRunOn([.. done.Select(d => d.Did.Mail)], rules.RanOn).RanOn });
         if (done.Count(d => d.Now is null) is > 0 and var lost)
             onError($"the mail server didn't say where it put {lost} of them, so {(lost == 1 ? "it stays" : "they stay")} where the rules moved {(lost == 1 ? "it" : "them")}.");
         foreach (var group in done.Where(d => d.Now is not null).GroupBy(d => d.Did.Mail.AccountId))

@@ -34,7 +34,7 @@ public abstract class ColourPickerPart : Control
         Cursor = new Cursor(StandardCursorType.Hand);
         Bind(ThumbBrushProperty, this.GetResourceObservable("PickerThumb"));
         Bind(ThumbEdgeBrushProperty, this.GetResourceObservable("PickerThumbEdge"));
-        Bind(FocusBrushProperty, this.GetResourceObservable("Primary"));
+        Bind(FocusBrushProperty, this.GetResourceObservable("PrimaryLine"));
         Bind(CheckerLightProperty, this.GetResourceObservable("PickerCheckerLight"));
         Bind(CheckerDarkProperty, this.GetResourceObservable("PickerCheckerDark"));
         this.GetResourceObservable("PickerShadow").Subscribe(new Watcher(value => ThumbShadow = value is BoxShadows shadows ? shadows : default));

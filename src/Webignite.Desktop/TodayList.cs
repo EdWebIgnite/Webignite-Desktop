@@ -45,13 +45,9 @@ public static class TodayList
                 });
                 break;
             case AgendaKind.ProjectTask:
+                // Undo is offered by the change itself, and everything showing the task hears of both.
                 services.Projects.ChangeTask(item.SourceId, t => t with { Done = true });
                 Told();
-                services.OfferUndo($"Done: {item.Title}", () =>
-                {
-                    services.Projects.ChangeTask(item.SourceId, t => t with { Done = false });
-                    Told();
-                });
                 break;
             default:
                 var key = Key(item);

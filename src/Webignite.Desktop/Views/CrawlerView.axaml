@@ -44,7 +44,7 @@
             <Button Classes="primary" Content="Crawl the site" Command="{Binding StartCommand}" IsVisible="{Binding IsIdle}" />
             <Button Classes="quiet" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsCrawling}" />
           </StackPanel>
-          <TextBox Text="{Binding Address}" PlaceholderText="A website, e.g. karoocoffee.co.za" FontSize="15" IsEnabled="{Binding IsIdle}">
+          <TextBox Text="{Binding Address}" PlaceholderText="A website, e.g. karoocoffee.co.za" FontSize="{DynamicResource Text15}" IsEnabled="{Binding IsIdle}">
             <TextBox.KeyBindings>
               <KeyBinding Gesture="Enter" Command="{Binding StartCommand}" />
             </TextBox.KeyBindings>

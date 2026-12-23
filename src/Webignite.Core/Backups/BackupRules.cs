@@ -94,6 +94,10 @@ public static class BackupRules
     public static bool IsProblem(BackupSettings settings, bool hasPassword, DateTimeOffset now) =>
         !hasPassword || LastFailed(settings) || Overdue(settings, hasPassword, now);
 
+    /// <summary>True when a backup password is set and backing up was tried, but it has never once worked.</summary>
+    public static bool NeverWorked(BackupSettings settings, bool hasPassword) =>
+        hasPassword && settings.LastBackup is null && LastFailed(settings);
+
     /// <summary>True when backups have been failing or missing for more than two days, worth a red note.</summary>
     public static bool Overdue(BackupSettings settings, bool hasPassword, DateTimeOffset now) =>
         hasPassword && settings.LastBackup is { } last && now - last > TimeSpan.FromDays(2);

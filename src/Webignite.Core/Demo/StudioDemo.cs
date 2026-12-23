@@ -19,6 +19,7 @@ public static class StudioDemo
 {
     public static DemoSet Build(DateOnly today, DateTimeOffset now) => new()
     {
+        Currency = "ZAR",
         Clients = Clients(),
         Contacts = Contacts(),
         Documents = Documents(today, now),

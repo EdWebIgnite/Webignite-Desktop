@@ -159,7 +159,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         store.SetSetting("assistant-proposals", Proposals.With(List<AssistantProposal>("assistant-proposals"), proposal));
         AssistantSignal.Touch(store, "proposals", clock);
         return new Prepared(proposal.Id, proposal.Kind.ToString(), proposal.Title,
-            "It waits in Ignis, on Overview under Waiting for you to confirm, for Eddie to Confirm or Decline. Nothing has happened yet.");
+            "It waits in Ignis, on Overview under Waiting for you to confirm, for the user to Confirm or Decline. Nothing has happened yet.");
     }
 
     private AssistantProposal New(ProposalKind kind, string title, string? why) =>
@@ -220,7 +220,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     {
         var result = Setting<MorningResult>("morning-sweep");
         if (result.Day != Today)
-            return new Morning(null, null, ["The morning sweep hasn't run today. Eddie can run it from Settings, Reminders and sweeps."], [], [], [], [], []);
+            return new Morning(null, null, ["The morning sweep hasn't run today. The user can run it from Settings, Reminders and sweeps."], [], [], [], [], []);
         var shared = Shared().Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
         result = result with
         {
@@ -250,7 +250,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     {
         var result = Setting<FridayResult>("friday-reconcile");
         if (result.At == default || result.Day <= Today.AddDays(-7))
-            return new Friday(null, null, null, ["The Friday reconcile hasn't run this week. Eddie can run it from Settings, Reminders and sweeps."], [], [], [], [], [], [], [], [], [], []);
+            return new Friday(null, null, null, ["The Friday reconcile hasn't run this week. The user can run it from Settings, Reminders and sweeps."], [], [], [], [], [], [], [], [], [], []);
         var cards = Setting<CardSettings>("cards");
         string? Card(string? id) => Cards.Of(cards, id)?.Name;
         static object Receipt(ReceiptFound r) => new { Spend = r.Party, r.Amount, Date = D(r.EntryDate), r.FileName, r.From, r.Why };
@@ -278,7 +278,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     {
         var result = Setting<MonthEndResult>("month-end");
         if (result.At == default)
-            return new MonthEndRead(null, null, ["The month-end hasn't run yet. Eddie can run it from Settings, Reminders and sweeps."], [], [], [], [], [], []);
+            return new MonthEndRead(null, null, ["The month-end hasn't run yet. The user can run it from Settings, Reminders and sweeps."], [], [], [], [], [], []);
         var cards = Setting<CardSettings>("cards");
         var companies = Setting<Webignite.Core.People.CompanySettings>("companies");
         string? Card(string? id) => Cards.Of(cards, id)?.Name;

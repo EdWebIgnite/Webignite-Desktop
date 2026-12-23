@@ -91,7 +91,7 @@ public partial class SettingsView : UserControl
         parts.Add(e.Key switch
         {
             >= Key.D0 and <= Key.D9 => ((int)(e.Key - Key.D0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            >= Key.NumPad0 and <= Key.NumPad9 => ((int)(e.Key - Key.NumPad0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            >= Key.NumPad0 and <= Key.NumPad9 => "Num" + ((int)(e.Key - Key.NumPad0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
             Key.Snapshot => "PrintScreen",
             Key.Scroll => "ScrollLock",
             _ => e.Key.ToString(),

@@ -110,7 +110,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
   </Style>
   <Style Selector="c|TabRow.tabs-line Button.tab.on">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>

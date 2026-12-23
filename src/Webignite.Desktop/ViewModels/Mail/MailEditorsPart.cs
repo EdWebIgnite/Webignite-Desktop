@@ -138,8 +138,7 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
                     return;
                 // Rules moving mail into it follow it, as does snoozed mail that goes back to it, and the money folders.
                 var path = FolderNames.Renamed(folder.Path, editor.Name);
-                var rules = services.Settings.MailRules;
-                services.Settings.MailRules = rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, folder.Path, path) };
+                services.Settings.ChangeMailRules(rules => rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, folder.Path, path) });
                 var snooze = services.Settings.Snooze;
                 if (snooze.Snoozed.Count > 0)
                     services.Settings.Snooze = snooze with { Snoozed = Snooze.FolderRenamed(snooze.Snoozed, account.Id, folder.Path, path) };

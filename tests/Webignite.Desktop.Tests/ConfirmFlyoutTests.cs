@@ -122,7 +122,7 @@ public sealed class ConfirmFlyoutTests
     {
         var button = new Button { Content = "More", Flyout = new MenuFlyout { Placement = PlacementMode.Top, Items = { new MenuItem { Header = "Open" } } } };
         var window = new Window { Width = 600, Height = 400, Content = new StackPanel { Margin = new Avalonia.Thickness(0, 200, 0, 0), Children = { button } } };
-        window.Classes.Add("motion-full");
+        Looks.Apply(new AppearanceSettings { Motion = Motion.Full });
         window.Show();
         button.Flyout!.ShowAt(button);
         Dispatcher.UIThread.RunJobs();
@@ -134,6 +134,7 @@ public sealed class ConfirmFlyoutTests
 
         var still = new Button { Content = "Still", Flyout = new Flyout { Content = new TextBlock { Text = "Hello" } } };
         var quiet = new Window { Content = still };
+        Looks.Apply(new AppearanceSettings { Motion = Motion.Off });
         quiet.Show();
         still.Flyout!.ShowAt(still);
         Dispatcher.UIThread.RunJobs();

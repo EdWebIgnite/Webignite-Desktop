@@ -84,7 +84,7 @@ public sealed class AssistantTasksTests : IDisposable
         var open = tasks.List();
         Assert.Equal(["Overdue", "Later", "For Karoo"], open.Select(t => t.Title));
         Assert.True(open[0].Overdue);
-        Assert.Equal("Eddie", open[0].From);
+        Assert.Equal("the user", open[0].From);
         Assert.Equal(4, tasks.List(includeDone: true).Count);
         Assert.Equal("For Karoo", Assert.Single(tasks.List(customer: "karoo")).Title);
     }

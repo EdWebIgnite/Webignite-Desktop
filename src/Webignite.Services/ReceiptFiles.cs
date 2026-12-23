@@ -20,6 +20,18 @@ public sealed class ReceiptFiles(string? folder = null)
     private string? PathOf(string id, EntryReceipt? receipt) =>
         receipt is not null && Path.Combine(Folder, Receipts.RelativePath(id, receipt.FileName)) is var path && File.Exists(path) ? path : null;
 
+    /// <summary>
+    /// What puts an expense's receipt back as it is now, file and all, for the Undo of giving it another one. Keeping
+    /// a new one takes the old file away, so this is asked for first. Returns the receipt to save, or null for none.
+    /// </summary>
+    public Func<EntryReceipt?> PutBack(MoneyEntry entry)
+    {
+        if (entry.Receipt is not { } old || PathOf(entry.Id, old) is not { } path)
+            return () => entry.Receipt;
+        var data = File.ReadAllBytes(path);
+        return () => Keep(entry.Id, old.FileName, data);
+    }
+
     /// <summary>Copies the file in as the expense's receipt, in place of any it had, and returns the expense to save.</summary>
     public MoneyEntry Attach(MoneyEntry entry, string source) => entry with { Receipt = Keep(entry.Id, Path.GetFileName(source), File.ReadAllBytes(source)) };
 

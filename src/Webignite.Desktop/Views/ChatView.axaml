@@ -229,6 +229,8 @@
     <Panel Background="{DynamicResource Canvas}">
       <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Send}" Title="No messages yet" Text="{Binding EmptyText}" />
       <ScrollViewer x:Name="Scroller" IsVisible="{Binding !IsEmpty}">
+        <StackPanel>
+        <Button Classes="link" HorizontalAlignment="Center" Margin="0,10,0,0" Content="Show earlier messages" Click="ShowEarlier" IsVisible="{Binding HasEarlier}" />
         <ItemsControl ItemsSource="{Binding Messages}" Margin="12,0,12,10">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ChatBubble">
@@ -276,6 +278,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </StackPanel>
       </ScrollViewer>
     </Panel>
   </DockPanel>

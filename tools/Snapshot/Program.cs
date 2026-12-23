@@ -6834,7 +6834,6 @@ SaveLooks("planner-home");
         Id = "snapshot-reminder", Title = "Phone Thabo about the sitemap", Due = DateOnly.FromDateTime(DateTime.Today), DueTime = new TimeOnly(14, 0),
         Created = DateTimeOffset.UtcNow,
     });
-    vm.RemindersChanged();
     vm.Remind(remindAt.AddMinutes(5));
     Dispatcher.UIThread.RunJobs();
     Save("reminder-card");
@@ -7919,6 +7918,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         Dispatcher.UIThread.RunJobs();
         var touchOverview = (OverviewViewModel)demoVm[Page.Overview].Main.Page;
         touchOverview.Refresh();
+        Wait(touchOverview.TouchLook, "Who to keep in touch with was worked out");
         Dispatcher.UIThread.RunJobs();
         Check("Overview lists Grace under Haven't been in touch", touchOverview.TouchCard?.Rows.Any(r => r.Name == "Grace Whitfield") == true);
         demoWindow.Height = 1100;

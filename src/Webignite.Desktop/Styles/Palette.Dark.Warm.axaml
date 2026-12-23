@@ -48,6 +48,8 @@
   <SolidColorBrush x:Key="OnPrimary" Color="#1A1714" />
   <!-- The accent as words and small icons (a like, a pinned tool, a link-like line): the same as Primary, except in
        Webignite dark, where Smart Blue words would vanish on graphite, so a light tint of it is used. -->
+  <!-- The accent as an outline or a small mark: focus rings, the picked day, what is new. Primary itself, except where that is too near the page. -->
+  <SolidColorBrush x:Key="PrimaryLine" Color="#E2C59D" />
   <SolidColorBrush x:Key="PrimaryText" Color="#E2C59D" />
 
   <SolidColorBrush x:Key="Attention" Color="#F0907A" />

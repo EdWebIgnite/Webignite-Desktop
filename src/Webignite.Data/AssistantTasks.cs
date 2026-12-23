@@ -32,7 +32,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             .ThenByDescending(t => t.Created)
             .Take(Math.Clamp(limit, 1, 200))
             .Select(t => new Listed(t.Id, t.Title, t.Notes, t.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.Customer, t.Done,
-                t.Source switch { TaskSource.Claude => "Claude", TaskSource.ChatGpt => "ChatGPT", TaskSource.Auto => "Webignite", _ => "Eddie" },
+                t.Source switch { TaskSource.Claude => "Claude", TaskSource.ChatGpt => "ChatGPT", TaskSource.Auto => "Webignite", _ => "the user" },
                 !t.Done && t.Due is { } due && due < today, Time(t.DueTime)))
             .ToList();
     }
@@ -67,7 +67,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
         var existing = store.ListTasks().FirstOrDefault(t => !t.Done && string.Equals(t.Title.Trim(), title, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
             return new Added(existing.Id, existing.Title, existing.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), existing.Customer,
-                true, "That to-do is already on Eddie's list, so it wasn't added again.");
+                true, "That to-do is already on the user's list, so it wasn't added again.");
 
         var client = string.IsNullOrWhiteSpace(customer) ? null
             : Webignite.Core.Clients.ClientDirectory.Find(store.ListClients(), customer);
@@ -83,7 +83,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             Created = clock.GetUtcNow(),
         });
         return new Added(task.Id, task.Title, task.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), task.Customer, false,
-            "Added to Eddie's to-do list in Ignis, marked as from you.");
+            "Added to the user's to-do list in Ignis, marked as from you.");
     }
 
     /// <summary>Changes a to-do, found by id or title, and ticks it off or opens it again. What's left out stays as it is.</summary>
@@ -115,7 +115,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
                 Webignite.Core.Assistants.AssistantLimits.TooLong(notes, "the notes", Webignite.Core.Assistants.AssistantLimits.Text)) is { Length: > 0 } notesProblem)
             throw new ArgumentException(notesProblem);
         if (notes is not null && !string.IsNullOrWhiteSpace(task.Notes) && notes.Trim() != task.Notes)
-            AssistantLog.Add(store, clock.GetUtcNow(), "Claude or ChatGPT", "todos", task.Id, $"Changed the notes on {task.Title}", before: task.Notes);
+            AssistantLog.Add(store, clock.GetUtcNow(), "Claude or ChatGPT", "todos", task.Id, $"Changed the notes on {task.Title}", field: "todo-notes", before: task.Notes);
         var nowDone = done ?? task.Done;
         var saved = Saved(task with
         {
@@ -128,7 +128,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
         });
         return List(includeDone: true, limit: 200).FirstOrDefault(t => t.Id == saved.Id)
             ?? new Listed(saved.Id, saved.Title, saved.Notes, saved.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), saved.Customer,
-                saved.Done, "Eddie", false);
+                saved.Done, "the user", false);
     }
 
     // A time as given: "14:30", "none" to clear it, or left out (not given).

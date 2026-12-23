@@ -40,6 +40,8 @@ public sealed record DemoFile(string Folder, string Name, string Text, int DaysA
 /// <summary>Everything the demo puts in an empty data folder.</summary>
 public sealed record DemoSet
 {
+    /// <summary>What the made-up receipts and bills are in.</summary>
+    public string Currency { get; init; } = DemoData.Currency;
     public IReadOnlyList<Client> Clients { get; init; } = [];
     public IReadOnlyList<Person> Contacts { get; init; } = [];
     public IReadOnlyList<StoredDocument> Documents { get; init; } = [];

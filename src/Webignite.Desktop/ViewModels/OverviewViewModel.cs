@@ -343,10 +343,23 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     public partial OverviewTouchCard? TouchCard { get; private set; }
 
+    /// <summary>The look for who is due, which reads a year of mail, so it isn't done on the screen's thread. The newest look counts.</summary>
+    public Task TouchLook { get; private set; } = Task.CompletedTask;
+
+    private int touchLook;
+
     private void ShowTouch()
     {
-        var due = KeepInTouch.Find(services, DateOnly.FromDateTime(DateTime.Today));
-        TouchCard = due.Count == 0 ? null : new OverviewTouchCard(services, due, ShowTouch);
+        TouchLook = LookAsync(++touchLook);
+        TouchLook.Forget("Working out who to keep in touch with");
+
+        async Task LookAsync(int look)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var due = await Task.Run(() => KeepInTouch.Find(services, today));
+            if (look == touchLook)
+                TouchCard = due.Count == 0 ? null : new OverviewTouchCard(services, due, ShowTouch);
+        }
     }
 
     public void Refresh()

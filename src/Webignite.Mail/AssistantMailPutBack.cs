@@ -51,10 +51,10 @@ public sealed class AssistantMailPutBack(LocalStore store, MailService mail)
 
     private string? PutRuleBack(AssistantLog.Entry entry)
     {
-        var rules = Rules();
-        if (MailRuleUndo.PutBack(rules.Rules, entry.Before) is not { } back)
+        if (MailRuleUndo.PutBack(Rules().Rules, entry.Before) is null)
             return "That can't be put back.";
-        store.SetSetting(MailRuleSettings.SettingName, rules with { Rules = back });
+        store.ChangeSetting<MailRuleSettings>(MailRuleSettings.SettingName, now =>
+            (now ?? new()) with { Rules = MailRuleUndo.PutBack((now ?? new()).Rules, entry.Before) ?? (now ?? new()).Rules });
         return null;
     }
 
@@ -111,8 +111,8 @@ public sealed class AssistantMailPutBack(LocalStore store, MailService mail)
 
     private void RulesFollow(MailAccount account, string from, string to)
     {
-        var rules = Rules();
-        if (from != to && MailRules.MovingInto(rules.Rules, account.Id, from).Count > 0)
-            store.SetSetting(MailRuleSettings.SettingName, rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, from, to) });
+        if (from != to && MailRules.MovingInto(Rules().Rules, account.Id, from).Count > 0)
+            store.ChangeSetting<MailRuleSettings>(MailRuleSettings.SettingName, now =>
+                (now ?? new()) with { Rules = MailRules.FolderRenamed((now ?? new()).Rules, account.Id, from, to) });
     }
 }

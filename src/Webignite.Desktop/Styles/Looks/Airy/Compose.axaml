@@ -11,7 +11,7 @@
   </Style>
   <Style Selector="Window.look-airy Border.addressbox:focus-within">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
   </Style>
   <Style Selector="Window.look-airy TextBox.addressinput">
     <Setter Property="Background" Value="Transparent" />

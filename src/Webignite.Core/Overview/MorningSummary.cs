@@ -49,6 +49,9 @@ public sealed record SummaryInput
     public bool BackupsOn { get; init; } = true;
     public bool BackupOverdue { get; init; }
 
+    /// <summary>A backup was tried and none has ever been made (<see cref="Webignite.Core.Backups.BackupRules.NeverWorked"/>).</summary>
+    public bool BackupNeverWorked { get; init; }
+
     /// <summary>Said when sync with the other PC has stopped on this one for a while (<see cref="Webignite.Core.Sync.SyncTroubles.Line"/>); null while it works.</summary>
     public string? SyncStopped { get; init; }
 
@@ -86,6 +89,8 @@ public static class MorningSummary
             lines.Add(new(stopped + " Open Settings, Account and sync.", SummaryTarget.Settings, Problem: true) { Key = "sync:stopped" });
         if (!input.BackupsOn)
             lines.Add(new("Backups are off. Choose a backup password in Settings.", SummaryTarget.Settings, Problem: true) { Key = "backups:off" });
+        else if (input.BackupNeverWorked)
+            lines.Add(new("No backup has worked yet. Settings, Backups says why.", SummaryTarget.Settings, Problem: true) { Key = "backups:never" });
         else if (input.BackupOverdue)
             lines.Add(new("The daily backup hasn't run for more than two days. Check Settings.", SummaryTarget.Settings, Problem: true) { Key = "backups:late" });
 
@@ -150,7 +155,9 @@ public static class MorningSummary
         {
             var outstanding = Onboarding.Outstanding(client);
             var list = string.Join(", ", outstanding.Take(3).Select(w => Onboarding.Plain(w).ToLowerInvariant())) + (outstanding.Count > 3 ? $", and {outstanding.Count - 3} more" : "");
-            lines.Add(new($"Nothing in from {client.Name} for {Days(days)}. Still waiting on {list}.", SummaryTarget.Clients, Client: client));
+            lines.Add(new($"Nothing in from {client.Name} for {Days(days)}. Still waiting on {list}.", SummaryTarget.Clients, Client: client)
+                // By the day something last came in: dismissed, it stays away until something has come and it goes quiet again.
+                { Key = string.Create(CultureInfo.InvariantCulture, $"client:{client.Id}:quiet:{today.AddDays(-days):yyyy-MM-dd}") });
         }
 
         foreach (var renewal in input.Renewals.Where(r => r.RenewsOn >= today && r.RenewsOn <= today.AddDays(RenewalDays)).OrderBy(r => r.RenewsOn))

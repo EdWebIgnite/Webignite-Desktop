@@ -32,8 +32,17 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
-        new("2026-12-23-settings-fixes",
+        new("2026-12-23-app-fixes",
         [
+            "Older chat messages can be read again: Show earlier messages is at the top of the chat.",
+            "A reminder follows the task, meeting or renewal it is for as soon as that changes.",
+            "Overview says when no backup has ever worked, and what is owed even when nothing is late yet.",
+            "Undo after replacing a receipt brings the old file back.",
+            "PDFs and attachments you opened are cleared off this PC as Ignis closes, unless you changed them.",
+            "Claude and ChatGPT go by your own name, and a to-do's notes they replaced can be put back.",
+            "When the shared space on the server is full, only files wait. Everything else keeps syncing.",
+            "On the phone, pictures in a mail load only when you say so, and an event's place opens the map.",
+            "Buttons and links that were hard to read in some colour sets are clear now.",
             "Removing a file tag or a mail sorting group has Undo, and a tag goes back on the files that had it.",
             "Send test under your mail layout no longer saves it first.",
             "A company starts charging VAT once its number and registration date are filled in.",
@@ -41,7 +50,7 @@ public static class WhatsNew
             "The recording shortcut can be turned off, and a sign-in to Google can be stopped while it waits.",
             "A currency picked on one PC shows on the other as soon as it syncs.",
         ],
-        [Settings]),
+        [Settings, Assistants, Phone, Overview]),
         new("2026-12-23-computer-fixes",
         [
             "Undo for notes deleted for good, a removed snippet, a cleared palette and a recording closed without saving.",

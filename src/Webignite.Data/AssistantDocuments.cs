@@ -47,7 +47,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         if (lines.Count == 0 || lines.All(l => string.IsNullOrWhiteSpace(l.Description)))
             throw new ArgumentException("Add at least one line with a description.");
         if (lines.Any(l => l.UnitPrice is < 0 || l.Quantity is < 0))
-            throw new ArgumentException("Quantities and prices can't be negative. A refund is a credit note, which Eddie makes on the invoice.");
+            throw new ArgumentException("Quantities and prices can't be negative. A refund is a credit note, which the user makes on the invoice.");
 
         var name = customer.Trim();
         // The client as the other tools find one: the exact name, else the one whose name holds what was typed. Two
@@ -73,7 +73,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         else if (!string.Equals(client.Name, name, StringComparison.OrdinalIgnoreCase))
             notes2.Add($"It's for the client {client.Name}.");
         if (saved is not null && given is not null && !string.Equals(saved, given, StringComparison.OrdinalIgnoreCase))
-            notes2.Add($"The address saved on {client!.Name}, {saved}, is used, not {given}; Eddie can change it on the client.");
+            notes2.Add($"The address saved on {client!.Name}, {saved}, is used, not {given}; the user can change it on the client.");
 
         var settings = store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
         var companies = store.GetSetting<Webignite.Core.People.CompanySettings>("companies") ?? new Webignite.Core.People.CompanySettings();
@@ -111,7 +111,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         AssistantSignal.Touch(store, "documents", clock);
         return new Prepared(stored.Id, kind.Trim().ToLowerInvariant(), document.Customer.Name, document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(document.Total ?? 0), problems,
-            "Saved in Ignis under To approve for Eddie to check. Nothing has gone to Xero, and it is not sent to the customer."
+            "Saved in Ignis under To approve for the user to check. Nothing has gone to Xero, and it is not sent to the customer."
             + (notes2.Count > 0 ? " " + string.Join(" ", notes2) : "")
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
     }
@@ -133,19 +133,19 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         if (lines is not null && (lines.Count == 0 || lines.All(l => string.IsNullOrWhiteSpace(l.Description))))
             throw new ArgumentException("Give every line the document should have, at least one with a description. Leave lines out to keep them as they are.");
         if (lines?.Any(l => l.UnitPrice is < 0 || l.Quantity is < 0) == true)
-            throw new ArgumentException("Quantities and prices can't be negative. A refund is a credit note, which Eddie makes on the invoice.");
+            throw new ArgumentException("Quantities and prices can't be negative. A refund is a credit note, which the user makes on the invoice.");
         if (lines is null && reference is null && notes is null && discountPercent is null && discountAmount is null && project is null && due is null)
             throw new ArgumentException("Say what to change: lines, reference, project, notes, a discount or the due or expiry date.");
         if (store.Get((id ?? "").Trim()) is not { } found)
             throw new ArgumentException("No quote or invoice has that id. Use list_documents to find it.");
         if (found.Own is not null)
-            throw new ArgumentException($"That {Word(found)} has been made final in Ignis ({found.Own.Number}), so it can't be changed: it is voided or credited instead. Tell Eddie what should change; a copy can be prepared with prepare_document.");
+            throw new ArgumentException($"That {Word(found)} has been made final in Ignis ({found.Own.Number}), so it can't be changed: it is voided or credited instead. Tell the user what should change; a copy can be prepared with prepare_document.");
         if (found.Waiting is not null)
-            throw new ArgumentException($"Eddie has made that {Word(found)} final and it's waiting for signal to get its number, so it can't be changed. Tell Eddie what should change.");
+            throw new ArgumentException($"The user has made that {Word(found)} final and it's waiting for signal to get its number, so it can't be changed. Tell the user what should change.");
         if (!Approvals.AssistantMayChange(found))
             throw new ArgumentException(found.Xero.State == XeroWriteState.Editing
-                ? $"Eddie is changing that {Word(found)} in Ignis right now, so it wasn't changed. Tell Eddie what should change."
-                : $"That {Word(found)} is already in Xero ({StatusText(found)}), so it can't be changed: once approved or emailed, Xero keeps it as it is. Tell Eddie what should change; a copy can be prepared with prepare_document.");
+                ? $"The user is changing that {Word(found)} in Ignis right now, so it wasn't changed. Tell the user what should change."
+                : $"That {Word(found)} is already in Xero ({StatusText(found)}), so it can't be changed: once approved or emailed, Xero keeps it as it is. Tell the user what should change; a copy can be prepared with prepare_document.");
         var xeroDraft = !Approvals.AssistantMayChangeHere(found);
 
         string? problem = null;
@@ -199,8 +199,8 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         return new Prepared(saved.Id, Word(saved), saved.Document.Customer.Name, saved.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             saved.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(saved.Document.Total ?? 0), problems,
             (xeroDraft
-                ? $"Changed in Ignis. Xero still has the old copy of draft {saved.Xero.Number}: it waits under To approve for Eddie to check, then he clicks Update draft in Xero (or Discard changes to keep Xero's). It is not sent to the customer."
-                : "Changed in Ignis. It waits under To approve for Eddie to check, marked as changed. Nothing has gone to Xero, and it is not sent to the customer.")
+                ? $"Changed in Ignis. Xero still has the old copy of draft {saved.Xero.Number}: it waits under To approve for the user to check, then they click Update draft in Xero (or Discard changes to keep Xero's). It is not sent to the customer."
+                : "Changed in Ignis. It waits under To approve for the user to check, marked as changed. Nothing has gone to Xero, and it is not sent to the customer.")
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
     }
 
@@ -242,7 +242,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         AssistantSignal.Touch(store, "documents", clock);
         return new Prepared(stored.Id, what, stored.Document.Customer.Name, stored.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             stored.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(stored.Document.Total ?? 0, stored.Document.Currency), problems,
-            "Copied in Ignis under To approve for Eddie to check, with today's date. Change it with change_document if anything differs. "
+            "Copied in Ignis under To approve for the user to check, with today's date. Change it with change_document if anything differs. "
             + "Nothing has gone to Xero, and it is not sent to the customer."
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
     }
@@ -300,7 +300,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             skipped = plan.Skipped.Take(20),
             problems = plan.Problems.Take(20),
             waiting = true,
-            message = $"Nothing is added yet. Eddie sees this on the Quotes and Invoices pages and brings them in or throws them away. "
+            message = $"Nothing is added yet. The user sees this on the Quotes and Invoices pages and brings them in or throws them away. "
                 + "A new import replaces one still waiting.",
         };
     }
@@ -344,11 +344,11 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         { Delivery.Emailed: not null } => "emailed to the customer",
         { Delivery.Approved: not null } => "approved in Xero, not emailed",
         { Xero.State: XeroWriteState.Verified } => "draft in Xero",
-        { Xero.State: XeroWriteState.Editing, ChangedByAssistant: not null } => "draft in Xero, changed here and waiting for Eddie to update Xero",
-        { Xero.State: XeroWriteState.Editing } => "draft in Xero, being changed by Eddie",
-        { Waiting: not null } => "made final by Eddie, waiting for signal to get its number" + (s.Waiting.Email ? " and be emailed" : ""),
-        { Status: DocumentStatus.AwaitingApproval } => "waiting for Eddie under To approve, not in Xero yet",
+        { Xero.State: XeroWriteState.Editing, ChangedByAssistant: not null } => "draft in Xero, changed here and waiting for the user to update Xero",
+        { Xero.State: XeroWriteState.Editing } => "draft in Xero, being changed by the user",
+        { Waiting: not null } => "made final by the user, waiting for signal to get its number" + (s.Waiting.Email ? " and be emailed" : ""),
+        { Status: DocumentStatus.AwaitingApproval } => "waiting for the user under To approve, not in Xero yet",
         { Xero.Id: not null } => "in Xero",
-        _ => "draft on Eddie's PC, not in Xero yet",
+        _ => "draft on the user's PC, not in Xero yet",
     };
 }

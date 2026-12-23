@@ -21,7 +21,7 @@ public sealed class BusinessTools(AssistantBusiness business)
     // Clients
 
     [McpServerTool(Name = "list_clients", Title = "List clients", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's clients: name, contact person, email, phone, website and hourly rate (in the app's currency).")]
+    [Description("The user's clients: name, contact person, email, phone, website and hourly rate (in the app's currency).")]
     public string ListClients(
         [Description("Part of a name, contact, email or website.")] string? search = null,
         [Description("How many to return, 1 to 500. Default 100.")] int limit = 100) =>
@@ -33,8 +33,8 @@ public sealed class BusinessTools(AssistantBusiness business)
     public string GetClient([Description(ClientHint)] string client) => Run(() => business.GetClient(client));
 
     [McpServerTool(Name = "add_client", Title = "Add a client", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Adds a client by name. The other details you give wait on the client's page as suggestions until Eddie accepts them, "
-        + "so tell him to check them. If one with the same name is already there, that one comes back instead, with the details waiting on it the same way.")]
+    [Description("Adds a client by name. The other details you give wait on the client's page as suggestions until the user accepts them, "
+        + "so tell them to check them. If one with the same name is already there, that one comes back instead, with the details waiting on it the same way.")]
     public string AddClient(
         [Description("The business's name.")] string name,
         [Description("Who to deal with there.")] string? contact_person = null,
@@ -43,12 +43,12 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("Their website, e.g. karoocoffee.co.za.")] string? website = null,
         [Description("Their address, for invoices.")] string? address = null,
         [Description("Anything worth knowing about them.")] string? notes = null,
-        [Description("Eddie's hourly rate for them, in the app's currency.")] decimal? hourly_rate = null,
+        [Description("The user's hourly rate for them, in the app's currency.")] decimal? hourly_rate = null,
         McpServer? server = null) =>
         Write(server, $"Added the client {name}, details to check", () => business.AddClient(name, contact_person, email, phone, website, address, notes, hourly_rate));
 
     [McpServerTool(Name = "update_client", Title = "Suggest changes to a client", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Suggests changes to a client's details. Nothing changes until Eddie accepts them on the client's page; "
+    [Description("Suggests changes to a client's details. Nothing changes until the user accepts them on the client's page; "
         + "what's still waiting comes back as waiting_to_confirm. Only what you give is suggested. An empty value suggests clearing that detail.")]
     public string UpdateClient(
         [Description(ClientHint)] string client,
@@ -59,7 +59,7 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("Their website.")] string? website = null,
         [Description("Their address.")] string? address = null,
         [Description("Notes about them, in place of the old ones.")] string? notes = null,
-        [Description("Eddie's hourly rate for them, in the app's currency.")] decimal? hourly_rate = null,
+        [Description("The user's hourly rate for them, in the app's currency.")] decimal? hourly_rate = null,
         McpServer? server = null) =>
         Write(server, $"Suggested changes to the client {client}", () => business.UpdateClient(client, name, contact_person, email, phone, website, address, notes, hourly_rate));
 
@@ -97,7 +97,7 @@ public sealed class BusinessTools(AssistantBusiness business)
         Write(server, $"Added {name} to Contacts", () => business.AddContact(name, email, phone, company, role, client, notes, groups));
 
     [McpServerTool(Name = "update_contact", Title = "Change a person in Contacts", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Changes a person. " + Changes + " A new email or number becomes their main one, keeping the others. The email of someone who gets a client's quotes or invoices can only be changed by Eddie.")]
+    [Description("Changes a person. " + Changes + " A new email or number becomes their main one, keeping the others. The email of someone who gets a client's quotes or invoices can only be changed by the user.")]
     public string UpdateContact(
         [Description("Their name, email or id.")] string contact,
         [Description("A new name.")] string? name = null,
@@ -114,7 +114,7 @@ public sealed class BusinessTools(AssistantBusiness business)
     // Notes
 
     [McpServerTool(Name = "list_notes", Title = "List notes", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's notes, pinned first then latest changed: title, notebook, folder, client and the start of the writing.")]
+    [Description("The user's notes, pinned first then latest changed: title, notebook, folder, client and the start of the writing.")]
     public string ListNotes(
         [Description("Words in the title or writing.")] string? search = null,
         [Description("Only notes linked to this client.")] string? client = null,
@@ -154,7 +154,7 @@ public sealed class BusinessTools(AssistantBusiness business)
     // Calendar
 
     [McpServerTool(Name = "list_events", Title = "List calendar events", ReadOnly = true, OpenWorld = false)]
-    [Description("Events on Eddie's calendar between two days (both included). Default the next two weeks. Project tasks and "
+    [Description("Events on the user's calendar between two days (both included). Default the next two weeks. Project tasks and "
         + "to-dos with due dates are under list_tasks and list_todos.")]
     public string ListEvents(
         [Description("The first day. " + DateHint + " Default today.")] string? from = null,
@@ -162,7 +162,7 @@ public sealed class BusinessTools(AssistantBusiness business)
         Run(() => business.ListEvents(from, to));
 
     [McpServerTool(Name = "add_event", Title = "Add a calendar event", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Puts an event on Eddie's calendar. Leave start out for an all-day event. Check list_events first so you don't add it twice.")]
+    [Description("Puts an event on the user's calendar. Leave start out for an all-day event. Check list_events first so you don't add it twice.")]
     public string AddEvent(
         [Description("What it is, e.g. Call with Karoo Coffee.")] string title,
         [Description("The day. " + DateHint)] string date,
@@ -191,7 +191,7 @@ public sealed class BusinessTools(AssistantBusiness business)
     // Time
 
     [McpServerTool(Name = "list_time", Title = "List time logged", ReadOnly = true, OpenWorld = false)]
-    [Description("Time Eddie logged between two days (both included), latest first. Default the last 30 days. billed is true when the time is already on an invoice that still stands, so it should not be billed again.")]
+    [Description("Time the user logged between two days (both included), latest first. Default the last 30 days. billed is true when the time is already on an invoice that still stands, so it should not be billed again.")]
     public string ListTime(
         [Description("The first day. " + DateHint)] string? from = null,
         [Description("The last day. " + DateHint + " Default today.")] string? to = null,
@@ -199,7 +199,7 @@ public sealed class BusinessTools(AssistantBusiness business)
         Run(() => business.ListTime(from, to, client));
 
     [McpServerTool(Name = "log_time", Title = "Log time", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Logs time Eddie spent, for a client (and one of their projects) or not. It counts towards their next time invoice.")]
+    [Description("Logs time the user spent, for a client (and one of their projects) or not. It counts towards their next time invoice.")]
     public string LogTime(
         [Description("How long, like 1:30, 45m, 2h or 1.5 (hours).")] string duration,
         [Description("What it was for, e.g. Homepage layout.")] string note,
@@ -213,11 +213,11 @@ public sealed class BusinessTools(AssistantBusiness business)
 
     [McpServerTool(Name = "list_renewals", Title = "List renewals", ReadOnly = true, OpenWorld = false)]
     [Description("Domains, hosting, certificates and anything else renewed on a date, soonest first: client, provider, when, "
-        + "how often, what it costs Eddie and what the client pays (in the app's currency).")]
+        + "how often, what it costs the user and what the client pays (in the app's currency).")]
     public string ListRenewals([Description("Only this client's.")] string? client = null) => Run(() => business.ListRenewals(client));
 
     [McpServerTool(Name = "add_renewal", Title = "Add a renewal", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Adds something that renews on a date, so Eddie is reminded and the client is invoiced. Check list_renewals first.")]
+    [Description("Adds something that renews on a date, so the user is reminded and the client is invoiced. Check list_renewals first.")]
     public string AddRenewal(
         [Description("What it is, e.g. karoocoffee.co.za.")] string name,
         [Description("When it next renews. " + DateHint)] string renews_on,
@@ -225,9 +225,9 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("The client it's for.")] string? client = null,
         [Description("Who it's with, e.g. xneelo.")] string? provider = null,
         [Description("How many months each renewal covers. Default 12.")] int? period_months = null,
-        [Description("What it costs Eddie, in the app's currency.")] decimal? cost = null,
+        [Description("What it costs the user, in the app's currency.")] decimal? cost = null,
         [Description("What the client pays, in the app's currency.")] decimal? price = null,
-        [Description("How many days before to remind Eddie. Default 30.")] int? remind_days_before = null,
+        [Description("How many days before to remind the user. Default 30.")] int? remind_days_before = null,
         [Description("Any detail.")] string? notes = null,
         McpServer? server = null) =>
         Write(server, $"Added the renewal {name}", () => business.AddRenewal(name, renews_on, kind, client, provider, period_months, cost, price, remind_days_before, notes));
@@ -242,9 +242,9 @@ public sealed class BusinessTools(AssistantBusiness business)
         [Description("The client it's for, or none.")] string? client = null,
         [Description("Who it's with.")] string? provider = null,
         [Description("How many months each renewal covers.")] int? period_months = null,
-        [Description("What it costs Eddie, in the app's currency.")] decimal? cost = null,
+        [Description("What it costs the user, in the app's currency.")] decimal? cost = null,
         [Description("What the client pays, in the app's currency.")] decimal? price = null,
-        [Description("How many days before to remind Eddie.")] int? remind_days_before = null,
+        [Description("How many days before to remind the user.")] int? remind_days_before = null,
         [Description("Notes, in place of the old ones.")] string? notes = null,
         McpServer? server = null) =>
         Write(server, $"Changed the renewal {renewal}", () => business.UpdateRenewal(renewal, name, renews_on, kind, client, provider, period_months, cost, price, remind_days_before, notes));

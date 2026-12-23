@@ -118,7 +118,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
         OnPropertyChanged(nameof(HasProblems));
         if (Problems.Count > 0)
             return;
-        Save([.. Services.Settings.MailRules.Rules, rule]);
+        Save(rules => [.. rules, rule]);
         Text = "";
         MarkImportant = MarkRead = false;
         Category = CategoryChoices[0];
@@ -127,20 +127,20 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
     }
 
     internal void Switch(MailRule rule, bool on) =>
-        Save(Services.Settings.MailRules.Rules.Select(r => r.Id == rule.Id ? r with { On = on } : r).ToList());
+        Save(rules => [.. rules.Select(r => r.Id == rule.Id ? r with { On = on } : r)]);
 
     internal void Remove(MailRule rule)
     {
         var before = Services.Settings.MailRules.Rules;
         var at = before.ToList().FindIndex(r => r.Id == rule.Id);
-        Save(before.Where(r => r.Id != rule.Id).ToList());
+        Save(rules => [.. rules.Where(r => r.Id != rule.Id)]);
         Services.OfferUndo("Removed a mail rule", () =>
-            Save(Webignite.Core.Layout.ListUndo.PutBack(Services.Settings.MailRules.Rules, rule, at, r => r.Id)));
+            Save(rules => Webignite.Core.Layout.ListUndo.PutBack(rules, rule, at, r => r.Id)));
     }
 
-    private void Save(IReadOnlyList<MailRule> rules)
+    private void Save(Func<IReadOnlyList<MailRule>, IReadOnlyList<MailRule>> change)
     {
-        Services.Settings.MailRules = Services.Settings.MailRules with { Rules = rules };
+        Services.Settings.ChangeMailRules(now => now with { Rules = change(now.Rules) });
         ShowRules();
     }
 

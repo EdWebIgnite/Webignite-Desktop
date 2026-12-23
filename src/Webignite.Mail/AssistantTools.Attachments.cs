@@ -41,7 +41,7 @@ public sealed partial class AssistantTools
         [JsonPropertyName("document"), Description("Attach a quote or invoice as a PDF, by its number, e.g. INV-0107 or QU-0042. Only one already sent to the client can be attached.")]
         public string? Document { get; init; }
 
-        [JsonPropertyName("path"), Description("Attach a file on Eddie's PC by its full path. Only files in the folders Eddie lets assistants use (list_file_folders).")]
+        [JsonPropertyName("path"), Description("Attach a file on the user's PC by its full path. Only files in the folders the user lets assistants use (list_file_folders).")]
         public string? Path { get; init; }
 
         [JsonPropertyName("client"), Description("Attach a file from this client's folder, named by `file` (a name or a path inside that folder).")]
@@ -74,7 +74,7 @@ public sealed partial class AssistantTools
     {
         var roots = Roots();
         return new FolderList(roots, roots.Count == 0
-            ? "None yet: Eddie adds them in Ignis, Settings, Claude and ChatGPT. Attachments can still be read, saved to a client's folder once client folders are set up, and files you make can be attached."
+            ? "None yet: the user adds them in Ignis, Settings, Claude and ChatGPT. Attachments can still be read, saved to a client's folder once client folders are set up, and files you make can be attached."
             : "Files inside these folders, and their subfolders, can be attached to drafts, and attachments saved into them. Nothing else on the PC can be reached.");
     }
 
@@ -93,7 +93,7 @@ public sealed partial class AssistantTools
             picture, type);
 
         if (bytes.LongLength > FileSearch.LargestToLookInside)
-            return Done(null, "Too big to read here. save_attachment can save it into a folder for Eddie instead.");
+            return Done(null, "Too big to read here. save_attachment can save it into a folder for the user instead.");
         try
         {
             switch (AssistantFiles.KindOf(picked.FileName, picked.ContentType))
@@ -101,13 +101,13 @@ public sealed partial class AssistantTools
                 case AssistantFiles.Kind.Picture:
                     if ((files?.FitPicture(bytes) ?? (bytes.Length <= 4 * 1024 * 1024 ? (bytes, picked.ContentType) : null)) is { } fit)
                         return Done(null, "The picture is attached for you to look at.", fit.Data, fit.ContentType);
-                    return Done(null, "This picture couldn't be read. save_attachment can save it for Eddie.");
+                    return Done(null, "This picture couldn't be read. save_attachment can save it for the user.");
                 case AssistantFiles.Kind.Pdf:
                     if (files is null)
                         return Done(null, "PDFs can't be read here.");
                     var pdf = files.PdfText(bytes);
                     return string.IsNullOrWhiteSpace(pdf)
-                        ? Done(null, "This PDF has no text in it (most likely a scan). Ask Eddie to look at it, or save it for him with save_attachment.")
+                        ? Done(null, "This PDF has no text in it (most likely a scan). Ask the user to look at it, or save it for them with save_attachment.")
                         : Done(pdf, null);
                 case AssistantFiles.Kind.Word:
                     return Done(WordText.Read(new MemoryStream(bytes)), null);
@@ -118,7 +118,7 @@ public sealed partial class AssistantTools
                     return Done(TextOf(bytes, picked).ReplaceLineEndings("\n"), null);
                 default:
                     return Done(null, $"Ignis can't read {(Path.GetExtension(picked.FileName) is { Length: > 0 } e ? e + " files" : "this kind of file")}. "
-                        + "save_attachment can save it into a folder for Eddie, and create_draft can pass it on.");
+                        + "save_attachment can save it into a folder for the user, and create_draft can pass it on.");
             }
         }
         catch (Exception e) when (e is InvalidDataException or System.Xml.XmlException or IOException or InvalidOperationException or ArgumentException or DllNotFoundException)
@@ -136,7 +136,7 @@ public sealed partial class AssistantTools
     {
         var (_, _, mime, picked) = await PickAttachmentAsync(id, which, cancel);
         if (AssistantFiles.IsRisky(picked.FileName))
-            throw new AssistantException($"{picked.FileName} is a program, script or shortcut, which assistants don't save. Tell Eddie about it instead.");
+            throw new AssistantException($"{picked.FileName} is a program, script or shortcut, which assistants don't save. Tell the user about it instead.");
         var (target, roots) = SaveFolder(client, folder);
         var bytes = AttachmentBytes(mime, picked.Index);
         RefuseLinks(target, roots);
@@ -244,7 +244,7 @@ public sealed partial class AssistantTools
         var full = Path.GetFullPath(typed);
         var roots = clientFolder is null ? Roots() : [.. Roots(), clientFolder];
         if (!AssistantFiles.IsInside(full, roots) || IsIgnisData(full))
-            throw new AssistantException($"{full} isn't in a folder Eddie lets assistants use (list_file_folders shows them). He can add folders in Ignis, Settings, Claude and ChatGPT.");
+            throw new AssistantException($"{full} isn't in a folder the user lets assistants use (list_file_folders shows them). They can add folders in Ignis, Settings, Claude and ChatGPT.");
         if (!System.IO.File.Exists(full))
             throw new AssistantException($"There is no file {full}.");
         RefuseLinks(full, roots);
@@ -286,7 +286,7 @@ public sealed partial class AssistantTools
         }
         var full = Path.GetFullPath(target);
         if (!AssistantFiles.IsInside(full, roots) || IsIgnisData(full))
-            throw new AssistantException($"{full} isn't in a folder Eddie lets assistants use (list_file_folders shows them).");
+            throw new AssistantException($"{full} isn't in a folder the user lets assistants use (list_file_folders shows them).");
         return (full, roots);
     }
 
@@ -311,8 +311,8 @@ public sealed partial class AssistantTools
         {
             { Fit: ClientFolders.Fit.Sure, Folder: { } sure } => sure,
             { Fit: ClientFolders.Fit.Likely, Folder: { } likely } => throw new AssistantException(
-                $"{client.Called} has no folder of their own yet; {likely} looks like theirs. Ask Eddie, or pass that folder's full path."),
-            _ => throw new AssistantException($"{client.Called} has no folder under {root} yet. Ask Eddie where their files go."),
+                $"{client.Called} has no folder of their own yet; {likely} looks like theirs. Ask the user, or pass that folder's full path."),
+            _ => throw new AssistantException($"{client.Called} has no folder under {root} yet. Ask the user where their files go."),
         };
     }
 

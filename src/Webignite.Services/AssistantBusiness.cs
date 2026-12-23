@@ -254,8 +254,8 @@ public sealed class AssistantBusiness
         // in a mail is how invoices get stolen.
         if (email is { Length: > 0 } && !string.Equals(found.Email, email.Trim(), StringComparison.OrdinalIgnoreCase) && found.ClientId is { } owner
             && clients.Get(owner) is { } theirs && ClientMailTo.PointsAt(theirs, found.Id))
-            throw new ArgumentException($"{found.Name} gets mail for {theirs.Name}, such as their quotes or invoices, so only Eddie can change that email, on the Contacts page. "
-                + "Nothing was changed. Tell Eddie the new address, and that it is safest to phone them on a number he already has before using it.");
+            throw new ArgumentException($"{found.Name} gets mail for {theirs.Name}, such as their quotes or invoices, so only the user can change that email, on the Contacts page. "
+                + "Nothing was changed. Tell the user the new address, and that it is safest to phone them on a number they already have before using it.");
         var clientId = found.ClientId;
         if (client is { Length: > 0 })
             clientId = client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Id;
@@ -412,6 +412,10 @@ public sealed class AssistantBusiness
         var found = FindEvent(calendarEvent);
         Check(AssistantLimits.TooLong(title, "the title", Short), AssistantLimits.TooLong(location, "the place", 2000), AssistantLimits.TooLong(notes, "the notes", Long),
             AssistantLimits.Emptying(found.Notes, notes, "an event's notes"));
+        // Changed only here, it would go back at the next read from Google and the guests would never hear of it, so it is
+        // refused, as the app refuses the same move. Whose client it is for is kept here only.
+        if (found.GoogleId is not null && (title ?? date ?? start ?? end ?? location ?? notes) is not null)
+            throw new ArgumentException($"{found.Title} is in Google Calendar, so it is changed there. Here only its client can be set; propose_meeting_move can prepare a new time to be confirmed in Ignis.");
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != notes.Trim())
             KeepOld("calendar", found.Id, $"Replaced the notes on {found.Title}", "event-notes", found.Notes);
         var day = date is { Length: > 0 } ? RequiredDate(date, "date") : found.Date;

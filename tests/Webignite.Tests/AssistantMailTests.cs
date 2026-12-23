@@ -75,7 +75,7 @@ public sealed class AssistantMailTests : IDisposable
         var found = Assert.Single(result.Mail);
         Assert.Equal("Proof of payment INV-0107", found.Subject);
         Assert.Equal("accounts@webignite.co.za", found.Mailbox);
-        Assert.Contains("copy on Eddie's PC", result.Note);
+        Assert.Contains("copy on the user's PC", result.Note);
 
         var unread = await tools.SearchAsync(null, "eddie", null, unreadOnly: true, limit: 10, cancel: TestContext.Current.CancellationToken);
         Assert.Equal(["Booking page"], unread.Mail.Select(m => m.Subject));
