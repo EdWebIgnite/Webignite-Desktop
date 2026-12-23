@@ -403,6 +403,6 @@ of something, skips links and junctions, and compares the whole file before call
 works out the shortest set of changes and gives up cleanly on files too different or too big. The picture viewer
 asks before deleting and keeps the old file for Undo. Passwords and passphrases come from the secure random
 generator, and a copied password is kept out of Windows' clipboard history and cleared after a while. The file
-picker asks before saving over a file. Saving a PDF or picture goes through a temporary file where it is edited in
-place. Folder watchers, searches, size counts, thumbnails and icons are stopped or freed when a tab or the page
+picker asks before saving over a file. A picture edited in place is written to a temporary file first, so a failed
+save never leaves half a picture. Folder watchers, searches, size counts, thumbnails and icons are stopped or freed when a tab or the page
 closes. The calls into Windows' text reader match its interfaces, by reading; not run here.
