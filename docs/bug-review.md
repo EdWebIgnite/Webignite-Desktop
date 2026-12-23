@@ -4,7 +4,8 @@ A read through the code for bugs, one section of the app at a time. Investigatio
 Each finding was found by reading the code and was not reproduced in the running app, unless it says so.
 "Plausible" means the code allows it but one link in the chain was not traced.
 
-Sections: Business (done), Mail, Planner, Computer, Tools, Settings, the shell and what runs across pages.
+Sections: Business, Mail, Planner and Computer are done. Tools, Settings, and the shell and what runs across pages
+are still to come.
 
 ## Business
 
@@ -308,3 +309,100 @@ never started. Pictures, folder watchers, timers and event hooks on the Projects
 are let go when the page closes. Removing a widget, a page, a field, a person or a template laid on a project can
 each be undone. A page with something half typed in the diary or a task pane isn't refreshed under the person.
 Numbers typed into a custom field are read the PC's way first, so 1.5 stays 1.5.
+
+## Computer
+
+Read line by line: the Files page (lists, tabs, the second pane, search, tags, favourites, quick look, bulk rename,
+folder sizes, cut, copy, paste, drag and drop, delete, rename, Undo), the file operations and the copy queue behind
+it, the file picker, Windows' icons, menus and the Recycle Bin calls, the picture viewer and its edits, Notes (rules,
+service, page, quick note), the PDF tools (arranging, fill in and sign, split, smaller, pictures) and the PDF
+library wrapper, Mark-up with screenshots, blur and screen recording, Compare, Duplicate files, the calculator, the
+password and passphrase makers, text snippets, the screen ruler and text from the screen.
+
+Not read: the page layouts (XAML), and the windows that the global shortcuts open, which belong with the shell.
+
+### Serious
+
+- **C1. Delete in Files can delete for good while saying "in the Recycle Bin".** Delete (the key or the menu) asks
+  nothing and sends the files to Windows' Recycle Bin with every Windows question switched off
+  (`FileOps.Recycle`, `UIOption.OnlyErrorDialogs`). On a place with no Recycle Bin (a network share or NAS, most USB
+  sticks, a file too big for the bin) Windows then deletes for good without asking, and Ignis still says "is in the
+  Recycle Bin". Files' Undo doesn't cover deletes. The same call is behind Duplicate files, the picture viewer's
+  delete, Undo of a copy and the PDF tools' Save. Needs a test on a USB stick or a network folder.
+- **C2. Searching Notes stops working once any note has an emoji in it.** The search folds each note's text one
+  character at a time, and half an emoji can't be folded, so it throws (`NoteRules.Fold`). Confirmed by running the
+  search rule on a note with a cake emoji: it throws on any search word. On the page the list is emptied first and
+  the page's "busy listing" mark is then left on, so picking a notebook or a note does nothing until the page is
+  opened again (`NotesViewModel.ShowRows`; that part by reading).
+
+### Medium
+
+- **C3. Filled-in words and signatures on a PDF can land on the wrong page.** They are kept by page number
+  (`PdfViewModel.stamps`). Taking out a page before them doesn't move the numbers, so a signature on page 3 is
+  saved onto what was page 4 (`Remove`). Dragging pages into a new order drops them all without saying so
+  (`MovePicked`), and Take out and Split leave them out of the new PDFs.
+- **C4. Turn, flip, crop and resize rewrite the photo.** The file is saved again at 92% and loses its camera details
+  (date taken, place, colour profile) (`PictureTools.SaveInPlace`). In the viewer one key does it (R, F), with Undo
+  putting the old file back while the note shows. In Files, Undo of Turn only turns it back, saving it a second
+  time; the original is gone. On a GIF the viewer writes a PNG under the .gif name and the animation is lost.
+- **C5. A queued move deletes what it never copied.** Folders, and files over 50 MB, are copied by the queue and the
+  originals deleted afterwards (`CopyJob.Work`). The list of what to copy is made at the start; anything saved into
+  the folder while the copy runs is deleted with it, uncopied. Plausible.
+
+### Low
+
+- **C6.** Copies made by the queue lose Windows' "from the internet" mark, the read-only and hidden flags and the
+  created date, where Explorer keeps them. A queued job that fails leaves half a copy behind, and nothing warns
+  that a copy is still running when the app closes (the file it was busy with is left cut short). Last part
+  plausible.
+- **C7.** Empty Deleted and Delete for good in Notes act on one click, with no question and no Undo. Removing a
+  text snippet is the same.
+- **C8.** The passphrase maker is generous: its default (three words, a number, a symbol) is about 32 bits and is
+  called "Fair: fine for most website logins", and 45 bits is "Strong". The password maker beside it calls anything
+  under 60 bits "Weak" (`Passphrases.Strength` against `Passwords.Strength`).
+- **C9.** Bulk rename with numbering treats whatever follows the last full stop as the file's ending, so a folder
+  called "2024.03 Shoot" becomes "New 01.03 Shoot" (`BulkRename.Plan`).
+- **C10.** A name being typed in Files is dropped when the folder changes under it (a download landing), because
+  the list is made again (`reloadSoon`, `Lay`). Plausible.
+- **C11.** An Undo in Files that fails is thrown away, so it can't be tried again (`FilesViewModel.Undo`). A bulk
+  rename that fails and can't be rolled back leaves files named "x.ab12cd34.renaming" and still says nothing was
+  renamed (`FileOps.RenameMany`). Plausible.
+- **C12.** Zip leaves out empty folders, and a zip that fails part way stays in the folder, broken
+  (`QuickActionRunner.Zip`).
+- **C13.** The viewer keeps a full copy of every picture it edits in Windows' temporary folder, for Undo, and never
+  clears them (`PictureViewModel.EditInPlace`).
+- **C14.** Closing a recording that hasn't been saved, or starting another, deletes it without asking
+  (`RecordingViewModel.Dispose`). The Mark-up page doesn't free its picture when it is let go
+  (`MarkupViewModel.Dispose`).
+- **C15.** Blur, "for passwords and details", is a mosaic of 8 to 28 pixel squares (`Markup.Pixelate`). On a small
+  picture the squares are small against the letters, and a mosaic over a password can sometimes be worked back.
+  A solid block would be safe. Hardening.
+- **C16.** Save in the PDF tools sends the old file to the Recycle Bin and then writes the new one. If the write
+  fails, the only copy is in the bin, or nowhere on a drive without one (`PdfViewModel.Save`).
+- **C17.** Words typed onto a PDF are placed as if the page starts at its bottom left corner with nothing cropped,
+  so on a PDF with a crop box they land off the spot clicked. They are set in a standard font that has only
+  Western European letters (`PdfEdit.Stamp`). Plausible.
+- **C18.** The global shortcuts are Ctrl+Alt+S, R, N, C, M, T and X by default. Ctrl+Alt is AltGr, so on a keyboard
+  set to US-International those keys no longer type ß, ®, ñ, ©, µ and þ in any program while Ignis runs
+  (`GlobalShortcuts`, `RegisterHotKey`). Plausible.
+- **C19.** Open in Terminal fails on a drive's own folder (C:\) and on a folder with a semicolon in its name, which
+  Windows Terminal reads as the start of another command (`FilesViewModel.OpenTerminal`). Hardening.
+- **C20.** Folders are listed, and files deleted, on the screen's thread, so a slow network folder or a big delete
+  freezes the window until it is done (`FilesViewModel.Load`, `Delete`).
+- **C21.** Renaming a client's or project's folder from the offer in Ignis leaves its files' tags on the old
+  paths; they only come back when that tag's list is opened (`FolderOffers.Move`). Plausible.
+- **C22.** An error on the recording thread that isn't one of the kinds it expects would close the app, as nothing
+  catches it there (`ScreenRecorder.Run`). Plausible.
+
+### Checked and fine
+
+Copy and move never write over a file: a second one gets "(2)". A folder can't be copied or moved into itself. A
+stopped move takes its copies away and leaves the originals. Small copies, moves, renames and new folders can be
+undone. Files copied in another program win over what was copied in Ignis. Duplicate files never removes every copy
+of something, skips links and junctions, and compares the whole file before calling two the same. The compare
+works out the shortest set of changes and gives up cleanly on files too different or too big. The picture viewer
+asks before deleting and keeps the old file for Undo. Passwords and passphrases come from the secure random
+generator, and a copied password is kept out of Windows' clipboard history and cleared after a while. The file
+picker asks before saving over a file. Saving a PDF or picture goes through a temporary file where it is edited in
+place. Folder watchers, searches, size counts, thumbnails and icons are stopped or freed when a tab or the page
+closes. The calls into Windows' text reader match its interfaces, by reading; not run here.
