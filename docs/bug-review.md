@@ -195,10 +195,14 @@ and invoicing from time, reminders, calendar events, the Google Calendar link, i
 time, time zones, diary checks and the proposals that move meetings, the Planner's Renewals, Briefs, and every place
 the Projects page changes, deletes or undoes something.
 
-Not read line by line: the drawing side of the Projects page (board, list, timeline, gallery, files, fields and
-people panels), My pages layouts, My day's layout, Lists, the day plan and fortnight views. They were scanned for
-saves that don't go through the services, timers and hooks left behind; none were found. The Morning, Friday and
-month-end cards are left for the section on what runs across pages.
+Read line by line after that: the whole Projects page (list, board, matrix, timeline, calendar, overview, people,
+fields, messages, files, template gallery, the task pane and its feed) with its code-behind, My pages and its
+widgets (also Overview's widgets), the week view, the Calendar page, the diary, the two-week view, Plan my day, Lists,
+the tasks drawer, the New task panel, the Planner inbox, and the rules behind them (timeline, matrix, custom fields,
+typed tasks, day plan, person lists, meeting briefs, the built-in templates, the copies of tasks and calendar a phone
+gets).
+
+Not read here: the Morning, Friday and month-end cards, which are left for the section on what runs across pages.
 
 ### Medium
 
@@ -218,6 +222,13 @@ month-end cards are left for the section on what runs across pages.
 - **P5. Invites in mail are only half handled.** A cancellation is offered as an invite to add, a repeating invite
   adds its first date only, the organiser gets no accept or decline, and the entry is kept in Ignis on this PC only,
   not in Google (`MeetingInvites.FromCalendar`, `MailReaderViewModel.AddMeeting`).
+
+- **P15. Small, Medium and Large on a widget's size menu do nothing.** The menu calls `MyPagesViewModel.ResizeTo`,
+  which only acts while a drag is under way (`BeginArranging` sets the page it works from, and the menu never calls
+  it). Dragging a corner still sizes a widget. My pages and Overview's widgets both.
+- **P17. Notes changed in the Tasks drawer are lost on a task whose description has formatting.** The drawer saves
+  the plain notes only (`DrawerTaskEditor.Save`); the task pane shows the formatted copy, which is left as it was
+  (`RichNotes.Read` prefers it). The drawer then shows one text and the task another.
 
 ### Low
 
@@ -240,10 +251,60 @@ month-end cards are left for the section on what runs across pages.
 - **P14.** A person who didn't make a shared project and unticks Shared loses it from their own PC at the next
   sync, while its maker keeps it (`SyncService`, "taken back"). Plausible; nothing was traced on what the page says.
 
+- **P16.** Time started from a task goes under the client only. The projects on the Time page are the client's own
+  list, with their rates (`TimeRates`), and Planner projects aren't linked to them, so the project is named in the
+  timer's note but a per-project rate is never used for it (`ProjectsViewModel.StartTimer`).
+- **P18.** A due date changed anywhere but the task pane (the list's Due cell, the timeline, the project's calendar,
+  the right-click Due menu, the Tasks drawer, a My tasks widget) leaves a monthly "by weekday" repeat on its old
+  weekday, so the label and the next date follow the old pattern (`TaskRow.OnDueChanged`, `ProjectTimeline.Shift`,
+  `TaskMenus.Due`). Clearing the date from the list's cell also leaves the task's time on it.
+- **P19.** In the task pane, emptying the title while the description is also being edited drops the description
+  edit when the pane closes (`TaskDetail.SaveTyped` stops at the empty title).
+- **P20.** Editing a comment that can't be saved (too long, or deleted meanwhile on the other PC) clears what was
+  typed and says nothing (`TaskDetail.PostComment`).
+- **P21.** A comment or project message written by the partner's Claude or ChatGPT counts as mine, so I can edit or
+  delete it (`LoadFeed`, `ProjectMessagesPart.ListMessages`: any assistant author).
+- **P22.** A task added while the list is filtered by who it's for or by company disappears at once: only the
+  priority and tag filters are put on the new task (`AddTask`, `AddOnDay`).
+- **P23.** Save as template replaces a template of the same name without asking and with no Undo
+  (`ProjectsViewModel.SaveAsTemplate`).
+- **P24.** Deleting a task or project leaves its attached files in the data folder for good; nothing clears them
+  once Undo has passed.
+- **P25.** Quick add drops what a to-do can't hold without saying so. With no project named, "Call Sam at 3pm
+  @Jaco !high" becomes my own to-do titled "Call Sam at 15:00": the time is words in the title, not the to-do's
+  time, so there is no reminder, and the person and priority are dropped (`TypedTasks.Add`,
+  `TaskTyping.TitleWithoutProject`).
+- **P26.** Write on a Client or client Mail widget puts a client with two addresses in To as one address, which
+  isn't valid. The client page splits them (`ClientBody.Write`, `MailBody.Write` against `Recipients.Parse`).
+- **P27.** Monday's agenda draft (Lists) is addressed to the first contact whose name starts with the person's name,
+  so "Sam" also matches "Samantha Jones" (`BriefDrafts.Open`). The update to one person matches the name properly.
+- **P28.** Half-typed lines are dropped without warning: a line being written in the diary when the page turns, a
+  day's add line in the week view when it refreshes, and a new task or an edit in the Tasks drawer when a click
+  lands outside it.
+- **P29.** Board cards can't be dragged to another column while the List is grouped by due date, assignee or
+  priority, though the Board itself is never grouped. A note says dragging is off, but not why it applies there.
+- **P30.** Undo of "No date" on a to-do in the Tasks drawer puts the day back but not its time
+  (`TasksDrawerPart.SetDue`).
+- **P31.** A to-do added or ticked on a diary page doesn't tell My day or the Tasks drawer, and the tick has no
+  Undo, unlike everywhere else (`DiaryPageViewModel.AddTodo`, `Tick`). Plausible.
+- **P32.** A renewal on a diary page can't be opened: the code to open it is there, but renewals aren't on the list
+  of things that open (`AgendaLinks.HasLink`).
+- **P33.** An entry added at 23:00 or later on the Calendar page or in the diary ends an hour on, past midnight,
+  which is stored as an end before its start (`CalendarViewModel.AddEvent`, `DiaryPageViewModel.AddAt`). Plausible
+  effect on Find a time.
+- **P34.** A project's links are checked when typed, not when opened: the stored address is handed to Windows as it
+  is (`LinkRow.Open`, `AppServices.OpenInBrowser`). It only matters if a bad one arrives by sync from the other
+  PC. Hardening.
+
 ### Checked and fine
 
 Repeating tasks keep their day of the month and skip ahead when ticked late. Circles in what waits on what are
 refused, and one made by two PCs at once is broken the same way on both. Every task and project field is merged on
 its own, so two PCs changing different things both keep theirs. A meeting read from Google can't be moved or
 deleted on the Calendar page. Time billed on a draft invoice is free again when the draft is deleted. Meeting
-links only open known https meeting hosts, and links in mail and notes only http, https and mailto.
+links only open known https meeting hosts, and links in mail and notes only http, https and mailto. Rows and cards drag into
+place only while the list is in its own order. A file attached to a task that is a program is shown in its folder,
+never started. Pictures, folder watchers, timers and event hooks on the Projects page, My pages and their widgets
+are let go when the page closes. Removing a widget, a page, a field, a person or a template laid on a project can
+each be undone. A page with something half typed in the diary or a task pane isn't refreshed under the person.
+Numbers typed into a custom field are read the PC's way first, so 1.5 stays 1.5.
