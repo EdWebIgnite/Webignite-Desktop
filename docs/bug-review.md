@@ -4,8 +4,8 @@ A read through the code for bugs, one section of the app at a time. Investigatio
 Each finding was found by reading the code and was not reproduced in the running app, unless it says so.
 "Plausible" means the code allows it but one link in the chain was not traced.
 
-Sections: Business, Mail, Planner, Computer and Tools are done. Settings, and the shell and what runs across pages,
-are still to come.
+Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
+still to come.
 
 ## Business
 
@@ -457,3 +457,105 @@ rather than trusted. The SPF builder counts lookups and warns past ten; the DMAR
 standards say. The built-in browser starts only when a tool that needs it opens and is closed with it, and a page
 in it has no way to call into the app. Wi-Fi QR codes escape the characters the format reserves. Colour, contrast
 and CMYK sums are right for the cases worked by hand.
+
+## Settings
+
+Read line by line: the Settings page and all its parts (your organisation and members, companies and their billing,
+mail checking and spelling, email wording and mail branding, quotes and invoices with VAT, numbers and fields,
+shops, diaries and Google, files and file tags, notes, screenshots and shortcuts, reminders and sweeps, features,
+look and feel with the dock, colours, Xero, Claude and ChatGPT, account and sync, backups, help), where settings are
+kept and which are shared between PCs, the key that locks the data, Windows Credential Manager, making, locking and
+restoring a backup, the log, and the rules behind the page (colours, shortcuts, VAT, the Xero switch, the folders
+assistants may use, Claude Desktop's settings file, the pictures "Open with" entry, the Windows spell checker).
+
+Not read: the page layout (XAML) beyond the Backups wording and the dock rows. The programs some buttons start are
+read with the shell: the sweeps, Friday reconcile and month-end runs behind "Run now", the ChatGPT tunnel, putting
+back what an assistant changed, the setup guide and the sync server's side of the account.
+
+### Serious
+
+- **S1. A backup leaves out the receipts, card statements and files on tasks, though the page says "everything".**
+  The backup file holds the database, its key and a date, and nothing else (`Backups.Seal`). Receipts for expenses
+  and supplier bills (`ReceiptFiles`, the "receipts" folder), kept card statements (`CardStatementKeeping`), files
+  attached to project tasks (`ProjectService.Attach`), chat files and the month-end packs are ordinary files beside
+  the database and are never copied. Settings says "an encrypted copy of everything" and restore says it "replaces
+  everything". After a dead disk, a restore brings back every expense with the name of a slip that no longer
+  exists. Confirmed by reading what goes into the file; a restore onto an empty PC was not run.
+
+### Medium
+
+- **S2. Typing in Settings that isn't saved yet is dropped without a word.** Going to another page and coming
+  back, or pressing F5, reads the saved settings into the boxes again (`MainViewModel.OnCurrentChanged` and
+  `RefreshPage` call `SettingsViewModel.Refresh`, which runs `LoadShared`). That wipes half-written email wording
+  (ten boxes), mail branding and a logo just picked, VAT details, due days, next numbers and the Xero client ID.
+  Closing the app does the same, as these boxes are not part of what is saved on the way out.
+- **S3. A big backup can be made but not restored.** Restore unlocks the whole backup into memory before writing
+  anything (`Backups.Stage`, a `MemoryStream`), which stops at about 2 GB and needs free memory of twice the
+  backup's size or so on the way there. Mail bodies and chat files live in the database, so it grows for years.
+  Making the backup has no such limit, as it is streamed. Running out of memory is also not one of the errors the
+  Restore button expects, so it would show a general error. Needs a test with a large database.
+- **S4. Disconnect Xero on one PC cuts the other PC off too.** The Xero settings are shared between PCs and carry
+  the organisation picked. Disconnect clears it (`SettingsViewModel.Disconnect`), the next sync takes that to the
+  other PC, and there Ignis stops reaching Xero ("Not connected") although that PC is still signed in
+  (`AppServices.XeroApiFor` needs the organisation). It comes right when either PC connects again. The likely
+  moment is retiring a laptop: disconnecting it breaks the PC that stays.
+
+### Low
+
+- **S5.** A company's own VAT can be switched on with no VAT number and no start date, and the number isn't checked
+  (`CompanyBillingEdit`), where the main VAT setting refuses all three. Its invoices then charge VAT with no VAT
+  number on them.
+- **S6.** Removing a file tag takes it off every file that had it at once, with no question and no Undo
+  (`SettingsFileTagsViewModel.RemoveFileTag`). Removing a mail sorting group has no Undo either. The price list,
+  people, companies, colours and shops beside them all offer Undo.
+- **S7.** Look and feel, Beside the dock lists the Timer with Left, Right and Off, but Left and Right do nothing:
+  the timer is kept off the bar by rule (`DockBar.IsTucked`), so the row jumps back to Off.
+- **S8.** A change of currency reaches the other PC's settings with the next sync, but amounts there keep showing
+  in the old currency until Ignis is restarted (`Money.Currency` is set at start-up and when saved on this PC only).
+- **S9.** Settings is built once and kept until Ignis closes, and some parts are read only then: the notebooks
+  offered for quick notes, the companies under Email wording's branding, the people and companies rows, the senders
+  money sorting has learned. Something added elsewhere later shows in Settings only after a restart. It is also
+  never read again after a sync, so saving the email wording on one PC writes all five templates as that PC last
+  saw them, over wording changed on the other PC meanwhile. Plausible.
+- **S10.** Changing the backup password leaves the older backups locked with the old one, and nothing says so; the
+  note reads as if one password opens them all. "Back up now" also counts towards the 14 kept, so backing up by
+  hand many times in a day pushes the older days out (`BackupRules.ToRemove`).
+- **S11.** Each backup first makes a full copy of the database in Windows' temp folder (`Backups.Snapshot`), so it
+  needs that much free space on the system drive every day, and a copy is left behind if Ignis is closed or
+  crashes part way. The records in it stay locked.
+- **S12.** "Send test" under mail branding saves the branding first, for both PCs, without saying
+  (`SendBrandTest` calls `SaveBrand`). A terms link that isn't a web address (a mailto, say) passes the check in
+  Settings and is then left out of the mails.
+- **S13.** Google: clicking Connect a second time while the first sign-in is waiting fails on the callback address
+  being in use, which isn't one of the errors caught there, and it frees the button while the first is still
+  waiting (`SettingsGoogleViewModel.Connect`). Plausible.
+- **S14.** Claude and ChatGPT shows the last 40 changes, grouped into runs. A run cut off at 40 offers "Put back
+  all" for only the part shown (`SettingsAssistantChangesViewModel.LoadAssistantChanges`). Plausible.
+- **S15.** Your organisation shows every member other than you under your partner's name, so a third person would
+  appear as the partner a second time (`ShowMembers`). Plausible: whether a workspace can hold more than two is
+  checked with the sync server.
+
+### Checked and fine
+
+Every record in the database is locked with a key that Windows keeps for this user only, and tied to its own id, so
+one record can't be swapped for another. If the key is missing while data exists, Ignis stops and says so and
+doesn't make a new key over it. A backup is locked from the password with slow key stretching, in pieces that each
+prove their place and which is the last, so a cut or altered file is refused; the unlocked copy never touches the
+disk; a restore proves the key opens the data before anything is replaced, keeps the current data aside, and is
+only swapped in at the next start; half a backup is never left behind. The backup password, the Google secret and
+the ChatGPT key are in Windows Credential Manager, not in settings. The sync server's address must be https. The
+Xero and Google sign-ins use a one-time code check and ignore a callback that isn't theirs. Assistants can't be
+given a whole drive, the whole user folder or Ignis's own data folder, and programs and scripts are refused by
+kind. Claude Desktop's settings file is copied before it is changed and left alone if it can't be read. A global
+shortcut needs Ctrl, Alt or Win unless it is a function key or Print Screen, and two tools can't have the same one.
+Switching Xero off asks first and says how many documents it takes over. The main VAT setting checks the date, the
+rate and the SARS number. Personal assistant tools stay per PC and features are shared, as designed.
+
+### To carry into the shell section
+
+- Restoring an older backup while signed in to sync: whether the next sync brings the newer records straight back,
+  and whether things deleted since the backup come back on the other PC.
+- "Run now" for the month-end in Settings: whether it can mail the accountant without a question.
+- A number-pad digit pressed in a shortcut box is saved as the top-row digit: whether the shortcut then fires.
+- Both PCs taking over the same Xero documents when Xero is switched off on one of them.
+
