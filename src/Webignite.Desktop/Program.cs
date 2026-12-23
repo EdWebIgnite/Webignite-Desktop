@@ -23,7 +23,7 @@ internal sealed class Program
         // The demo walkthrough is a copy of its own, beside the one running, on a throwaway demo.
         App.StartWalkthrough = args.Contains(App.WalkthroughSwitch, StringComparer.OrdinalIgnoreCase);
         // A second start hands over to the copy already running (and what it was asked to open) and stops here.
-        if (OperatingSystem.IsWindows() && !App.StartWalkthrough && !SingleCopy.Claim(args))
+        if (AssistantSetup.CanRunPrograms && !App.StartWalkthrough && !SingleCopy.Claim(args))
             return;
         App.CleanTour = args.Contains("--clean", StringComparer.OrdinalIgnoreCase);
         App.StartPicture = Webignite.Core.Files.PictureAssociation.PictureFrom(args, File.Exists);
@@ -81,12 +81,11 @@ internal sealed class Program
             return;
         crashReported = true;
         AppLog.Write(what, error);
-        if (OperatingSystem.IsWindows())
-        {
-            var text = $"Something went wrong and Ignis has to close.\n\nWhat happened is written in\n{AppLog.CurrentFile(DateTimeOffset.Now)}\n\n{error.GetType().Name}: {error.Message}";
-            if (MessageBoxW(IntPtr.Zero, text, "Ignis", 0x10 /* MB_ICONERROR */) == 0)
-                AppLog.Write("The crash message couldn't be shown", error);
-        }
+        var text = $"Something went wrong and Ignis has to close.\n\nWhat happened is written in\n{AppLog.CurrentFile(DateTimeOffset.Now)}\n\n{error.GetType().Name}: {error.Message}";
+        if (OperatingSystem.IsWindows() && MessageBoxW(IntPtr.Zero, text, "Ignis", 0x10 /* MB_ICONERROR */) == 0)
+            AppLog.Write("The crash message couldn't be shown", error);
+        if (OperatingSystem.IsMacOS())
+            Files.MacDesk.Alert("Ignis has to close", text);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

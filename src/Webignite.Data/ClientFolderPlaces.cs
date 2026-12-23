@@ -8,14 +8,18 @@ namespace Webignite.Data;
 /// </summary>
 public static class ClientFolderPlaces
 {
-    /// <summary>The main client folder: the one chosen in Settings if it is there, else C:\Projects\Clients or C:\Projects.</summary>
+    /// <summary>The main client folder: the one chosen in Settings if it is there, else C:\Projects\Clients or C:\Projects (in the home folder on a Mac).</summary>
     public static string? Root(FileSettings settings)
     {
         if (!string.IsNullOrWhiteSpace(settings.ClientRoot) && Directory.Exists(settings.ClientRoot))
             return settings.ClientRoot;
-        if (!OperatingSystem.IsWindows())
+        var projects = OperatingSystem.IsWindows() ? @"C:\Projects"
+            : OperatingSystem.IsMacOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Projects")
+            : null;
+        if (projects is null)
             return null;
-        return Directory.Exists(@"C:\Projects\Clients") ? @"C:\Projects\Clients" : Directory.Exists(@"C:\Projects") ? @"C:\Projects" : null;
+        var clients = Path.Combine(projects, "Clients");
+        return Directory.Exists(clients) ? clients : Directory.Exists(projects) ? projects : null;
     }
 
     /// <summary>The folders a client's could be: those in the main client folder, and those kept together for direct clients.</summary>

@@ -29,7 +29,7 @@ public partial class NewTaskView : UserControl
             part.Cancel();
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Source == TitleBox))
+        else if (e.Key == Key.Enter && (e.KeyModifiers.HasFlag(Here.MainKey) || e.Source == TitleBox))
         {
             part.Save();
             e.Handled = true;

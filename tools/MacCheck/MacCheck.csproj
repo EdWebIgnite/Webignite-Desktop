@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tries what only a real Mac can: the Keychain, the Bin, the PDF library, and the browser. Run by GitHub's Intel Mac
+    (.github/workflows/mac.yml). Started without "check" it is a small browser to try by hand.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MacCheck</RootNamespace>
+    <AssemblyName>IgnisMacCheck</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Webignite.Desktop\Webignite.Desktop.csproj" />
+  </ItemGroup>
+</Project>

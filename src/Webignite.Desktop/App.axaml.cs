@@ -15,6 +15,8 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        if (Here.IsMac)
+            MacMenu.Fill(this);
         // A button that shows only an icon has no words for a screen reader, so its tooltip is read out as its name.
         Avalonia.Controls.ToolTip.TipProperty.Changed.AddClassHandler<Avalonia.Controls.Button>((button, e) =>
         {
@@ -170,12 +172,12 @@ public partial class App : Application
     // A restore is staged by Settings and only swapped in here, before the database is opened.
     private static void ApplyRestoredBackup()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!VaultKey.CanLock)
             return;
         var root = DataPaths.Root();
         try
         {
-            RestoredAtStart = Backups.ApplyPending(root, key => { if (OperatingSystem.IsWindows()) VaultKey.Save(root, key); }, DateTimeOffset.Now, VaultKey.Unprotect);
+            RestoredAtStart = Backups.ApplyPending(root, key => { if (VaultKey.CanLock) VaultKey.Save(root, key); }, DateTimeOffset.Now, VaultKey.Unprotect);
         }
         catch (Exception e)
         {

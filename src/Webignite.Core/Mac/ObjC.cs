@@ -78,6 +78,10 @@ public static class ObjC
     [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool Asks(IntPtr to, IntPtr selector, IntPtr one);
 
+    [DllImport(Library, EntryPoint = "objc_msgSend")]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool Tries(IntPtr to, IntPtr selector, IntPtr one, IntPtr two, out IntPtr problem);
+
     /// <summary>Sends a message. Nothing happens, and zero comes back, when there is no object to send it to.</summary>
     public static IntPtr Send(IntPtr to, string selector) => Message(to, Selector(selector));
 
@@ -96,6 +100,9 @@ public static class ObjC
     public static bool Ask(IntPtr to, string selector) => Asks(to, Selector(selector));
 
     public static bool Ask(IntPtr to, string selector, IntPtr one) => Asks(to, Selector(selector), one);
+
+    /// <summary>For messages that can fail and say why: false, with the Mac's own error object.</summary>
+    public static bool Try(IntPtr to, string selector, IntPtr one, IntPtr two, out IntPtr problem) => Tries(to, Selector(selector), one, two, out problem);
 
     /// <summary>Whether an object knows a message, for ones only newer Macs have.</summary>
     public static bool Knows(IntPtr to, string selector) => to != IntPtr.Zero && Asks(to, Selector("respondsToSelector:"), Selector(selector));

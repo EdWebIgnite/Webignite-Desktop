@@ -15,7 +15,7 @@ public partial class ClientsView : FullBleedView
     private void RowPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
         var point = e.GetCurrentPoint(this).Properties;
-        if (!point.IsMiddleButtonPressed && !(point.IsLeftButtonPressed && e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)))
+        if (!point.IsMiddleButtonPressed && !(point.IsLeftButtonPressed && e.KeyModifiers.HasFlag(Here.MainKey)))
             return;
         if ((e.Source as Avalonia.StyledElement)?.DataContext is ClientRow row && App.Services is { } services)
         {

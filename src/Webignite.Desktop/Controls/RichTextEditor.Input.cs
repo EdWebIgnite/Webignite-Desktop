@@ -359,7 +359,7 @@ public sealed partial class RichTextEditor
         }
         if (!point.Properties.IsLeftButtonPressed)
             return;
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.ClickCount == 1 && LinkAt(at) is { } link && LinkOpened is { } open)
+        if (e.KeyModifiers.HasFlag(Here.MainKey) && e.ClickCount == 1 && LinkAt(at) is { } link && LinkOpened is { } open)
         {
             open(link);
             e.Handled = true;

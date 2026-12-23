@@ -72,6 +72,12 @@ public partial class MainWindow : Window
         {
             services.ShowNote = ShowNote;
             services.IsInFront = () => IsActive && WindowState != WindowState.Minimized;
+            if (OperatingSystem.IsMacOS() && Files.MacNotifier.IsAvailable)
+            {
+                var notifier = new Files.MacNotifier(BringForward);
+                services.ShowWindowsNote = notifier.Show;
+                Closed += (_, _) => services.ShowWindowsNote = null;
+            }
             if (OperatingSystem.IsWindows())
             {
                 // Made with the first notification, when the window is sure to be up; taken away again as the window closes.
@@ -324,7 +330,7 @@ public partial class MainWindow : Window
         }
         // A shortcut that writing uses as well: a link comes first. The window's key bindings take a key before the
         // page sees it, so this one is taken here instead, only once nothing on the page wanted it.
-        if (!e.Handled && e.KeyModifiers == KeyModifiers.Control && DataContext is MainViewModel keys)
+        if (!e.Handled && e.KeyModifiers == Here.MainKey && DataContext is MainViewModel keys)
         {
             if (e.Key == Key.K)
             {
@@ -390,9 +396,11 @@ public partial class MainWindow : Window
         }));
     }
 
-    // Windows: the taskbar button flashes until the window is brought to the front.
+    // Windows: the taskbar button flashes until the window is brought to the front. A Mac's Dock icon bounces once.
     private void Flash()
     {
+        if (OperatingSystem.IsMacOS())
+            Files.MacDesk.Bounce();
         if (!OperatingSystem.IsWindows() || TryGetPlatformHandle()?.Handle is not { } handle)
             return;
         var info = new FlashInfo

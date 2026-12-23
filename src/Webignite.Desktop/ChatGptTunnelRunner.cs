@@ -117,7 +117,7 @@ public sealed class ChatGptTunnelRunner(AppSettings settings, ISecretStore secre
         start.Environment["HEALTH_LISTEN_ADDR"] = ChatGptTunnel.HealthAddress;
         try
         {
-            var started = Process.Start(start) ?? throw new InvalidOperationException("Windows didn't start it.");
+            var started = Process.Start(start) ?? throw new InvalidOperationException("It didn't start.");
             started.OutputDataReceived += (_, e) => Remember(e.Data);
             started.ErrorDataReceived += (_, e) => Remember(e.Data);
             started.BeginOutputReadLine();
@@ -160,7 +160,7 @@ public sealed class ChatGptTunnelRunner(AppSettings settings, ISecretStore secre
         process = null;
     }
 
-    // Downloads the latest tunnel-client for Windows from OpenAI's release page and unpacks it, after checking the
+    // Downloads the latest tunnel-client for this computer from OpenAI's release page and unpacks it, after checking the
     // download against the release's own SHA256SUMS.txt.
     private static async Task InstallAsync(CancellationToken cancel)
     {
@@ -168,11 +168,11 @@ public sealed class ChatGptTunnelRunner(AppSettings settings, ISecretStore secre
         var assets = release.RootElement.GetProperty("assets").EnumerateArray()
             .Select(a => (Name: a.GetProperty("name").GetString() ?? "", Url: a.GetProperty("browser_download_url").GetString() ?? ""))
             .ToList();
-        var name = ChatGptTunnel.PickDownload(assets.Select(a => a.Name), RuntimeInformation.OSArchitecture == Architecture.Arm64)
-            ?? throw new InvalidOperationException("OpenAI's latest tunnel release has no download for Windows.");
+        var name = ChatGptTunnel.PickDownload(assets.Select(a => a.Name), RuntimeInformation.OSArchitecture == Architecture.Arm64, OperatingSystem.IsMacOS())
+            ?? throw new InvalidOperationException("OpenAI's latest tunnel release has no download for this computer.");
         var sumsUrl = assets.FirstOrDefault(a => a.Name == "SHA256SUMS.txt").Url;
         if (string.IsNullOrEmpty(sumsUrl) || ChatGptTunnel.Checksum(await Http.GetStringAsync(new Uri(sumsUrl), cancel), name) is not { } expected)
-            throw new InvalidOperationException("OpenAI's tunnel release has no checksum for its Windows download, so it wasn't installed.");
+            throw new InvalidOperationException("OpenAI's tunnel release has no checksum for its download, so it wasn't installed.");
         var zip = await Http.GetByteArrayAsync(new Uri(assets.First(a => a.Name == name).Url), cancel);
         if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(zip)), expected, StringComparison.Ordinal))
             throw new InvalidOperationException("The tunnel download didn't match OpenAI's checksum, so it wasn't installed. Try again.");
@@ -181,6 +181,10 @@ public sealed class ChatGptTunnelRunner(AppSettings settings, ISecretStore secre
         Directory.CreateDirectory(Folder);
         using var archive = new ZipArchive(new MemoryStream(zip));
         archive.ExtractToDirectory(Folder, overwriteFiles: true);
+        // A Mac only runs a file that is marked as a program, which not every zip keeps.
+        if (!OperatingSystem.IsWindows())
+            foreach (var program in Directory.GetFiles(Folder, "tunnel-client", SearchOption.AllDirectories))
+                File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     private static HttpClient MakeHttp()

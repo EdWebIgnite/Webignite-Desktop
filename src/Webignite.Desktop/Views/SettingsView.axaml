@@ -735,7 +735,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="card" IsVisible="{Binding ShowMail}">
+    <Border Classes="card" IsVisible="{Binding ShowSpelling}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Spelling" />
         <CheckBox IsChecked="{Binding Spelling.SpellCheckOn}" Content="Check spelling as I write mail and notes" />
@@ -1057,7 +1057,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="card" IsVisible="{Binding ShowFiles}">
+    <Border Classes="card" IsVisible="{Binding ShowPictureDefault}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Pictures" />
         <TextBlock Classes="muted" TextWrapping="Wrap"

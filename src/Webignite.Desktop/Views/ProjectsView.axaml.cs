@@ -230,7 +230,7 @@ public partial class ProjectsView : FullBleedView
         if (Projects is not { } projects || sender is not Control host || !e.GetCurrentPoint(host).Properties.IsLeftButtonPressed)
             return;
         var (_, item) = DragReorder.FindItem(host, e.Source as Visual, data => data is TaskRow);
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = e.KeyModifiers.HasFlag(Here.MainKey);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (item is TaskRow row && (ctrl || shift))
         {
@@ -420,7 +420,7 @@ public partial class ProjectsView : FullBleedView
     private void CardTapped(object? sender, TappedEventArgs e)
     {
         if (Projects is not { } projects || (sender as Control)?.DataContext is not TaskRow row
-            || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            || e.KeyModifiers.HasFlag(Here.MainKey) || e.KeyModifiers.HasFlag(KeyModifiers.Shift)
             || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
             return;
         projects.OpenTaskCommand.Execute(row);
@@ -648,7 +648,7 @@ public partial class ProjectsView : FullBleedView
     // Ctrl+Enter posts the comment, as in Asana; Enter alone is a new line.
     private void CommentKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control) && Projects?.Detail is { } task)
+        if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(Here.MainKey) && Projects?.Detail is { } task)
         {
             task.PostCommentCommand.Execute(null);
             e.Handled = true;

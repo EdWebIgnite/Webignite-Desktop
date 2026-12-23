@@ -3,10 +3,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
+using Velopack;
 
 [assembly: SupportedOSPlatform("macos")]
 
-namespace MacBrowserTrial;
+namespace MacCheck;
 
 internal static class Program
 {
@@ -16,6 +17,10 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // An update being put in place comes through here first.
+        VelopackApp.Build().Run();
+        if (args is ["update", var feed, var said])
+            return UpdateCheck.Run(feed, said);
         if (args is ["check", var folder, ..])
             CheckInto = folder;
         return AppBuilder.Configure<TrialApp>().UsePlatformDetect().WithInterFont().LogToTrace().StartWithClassicDesktopLifetime([]);
@@ -26,7 +31,7 @@ internal sealed class TrialApp : Application
 {
     public override void Initialize()
     {
-        Name = "Ignis browser trial";
+        Name = "Ignis Mac check";
         Styles.Add(new FluentTheme());
     }
 

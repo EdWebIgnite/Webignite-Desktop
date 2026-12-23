@@ -109,7 +109,7 @@ public partial class QuickNoteWindow : Window
 
     private void Keys(object? sender, KeyEventArgs e)
     {
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = e.KeyModifiers.HasFlag(Here.MainKey);
         if (e.Key == Key.Escape || (e.Key == Key.Enter && ctrl))
         {
             SaveAndClose();

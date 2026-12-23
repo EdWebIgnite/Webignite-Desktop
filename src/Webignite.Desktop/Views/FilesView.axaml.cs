@@ -145,7 +145,7 @@ public partial class FilesView : FullBleedView
             return;
         e.Handled = true;
         // Ctrl+double-click opens a folder in a tab of its own, as in Explorer.
-        if (row.IsFolder && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (row.IsFolder && e.KeyModifiers.HasFlag(Here.MainKey))
             files.OpenInNewTab(row);
         else
             files.Open(row);
@@ -157,7 +157,7 @@ public partial class FilesView : FullBleedView
     {
         if (Files is not { } files || e.Source is TextBox)
             return;
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = e.KeyModifiers.HasFlag(Here.MainKey);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (files.IsPreviewing)
@@ -457,7 +457,7 @@ public partial class FilesView : FullBleedView
                 items.Add(Extra(files.FolderIsFavourite
                     ? Item("Remove this folder from Favourites", null, () => files.RemoveFavourite(files.Folder))
                     : Item("Add this folder to Favourites", null, () => files.AddFavourite(files.Folder))));
-            if (windows)
+            if (windows || OperatingSystem.IsMacOS())
                 items.Add(Extra(Item("Open in Terminal", null, files.OpenTerminal)));
         }
         if (windows)
@@ -466,6 +466,11 @@ public partial class FilesView : FullBleedView
             items.Add(Extra(Item("Show in Explorer", null, () => files.ShowInExplorerCommand.Execute(null))));
             items.Add(Extra(Item("Properties", "Alt+Enter", () => files.PropertiesCommand.Execute(null))));
             items.Add(Extra(Item("Windows' own menu", null, () => WindowsMenu(files))));
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            items.Add(new Separator());
+            items.Add(Extra(Item("Show in Finder", null, () => files.ShowInExplorerCommand.Execute(null))));
         }
         return items;
     }
@@ -724,7 +729,7 @@ public partial class FilesView : FullBleedView
             e.Handled = true;
             return;
         }
-        if (!point.IsLeftButtonPressed || row is null || row.IsRenaming || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        if (!point.IsLeftButtonPressed || row is null || row.IsRenaming || e.KeyModifiers.HasFlag(Here.MainKey) || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             return;
         var picked = Files?.Selected ?? [];
         pressedPaths = picked.Contains(row) ? [.. picked.Select(r => r.Entry.Path)] : [row.Entry.Path];
@@ -786,7 +791,7 @@ public partial class FilesView : FullBleedView
             && paths.All(p => string.Equals(Path.GetDirectoryName(p.TrimEnd('\\', '/')), into.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)))
             return null;
         var sameDrive = paths.All(p => string.Equals(Path.GetPathRoot(p), Path.GetPathRoot(into), StringComparison.OrdinalIgnoreCase));
-        var move = e.KeyModifiers.HasFlag(KeyModifiers.Shift) || (ours && sameDrive && !e.KeyModifiers.HasFlag(KeyModifiers.Control));
+        var move = e.KeyModifiers.HasFlag(KeyModifiers.Shift) || (ours && sameDrive && !e.KeyModifiers.HasFlag(Here.MainKey));
         return (into, paths, move);
     }
 
@@ -1026,7 +1031,7 @@ public partial class FilesView : FullBleedView
     private void ColumnClicked(object? sender, PointerReleasedEventArgs e)
     {
         if (Files is not { IsColumns: true } files || e.InitialPressMouseButton != MouseButton.Left
-            || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            || e.KeyModifiers.HasFlag(Here.MainKey) || e.KeyModifiers.HasFlag(KeyModifiers.Shift)
             || RowAt(e.Source) is not { IsFolder: true, IsRenaming: false } row)
             return;
         Dispatcher.UIThread.Post(() => files.GoTo(row.Entry.Path));

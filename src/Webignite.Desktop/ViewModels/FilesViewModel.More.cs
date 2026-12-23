@@ -1,3 +1,4 @@
+using Webignite.Desktop.Files;
 using Webignite.Core.Clients;
 using Webignite.Core.Files;
 
@@ -47,10 +48,14 @@ public partial class FilesViewModel
         Say(paths.Count == 1 ? $"Linked to {client.Name}'s page." : $"{paths.Count} files linked to {client.Name}'s page.", problem: false);
     }
 
-    /// <summary>Windows Terminal (or PowerShell) opened in this folder.</summary>
+    /// <summary>Windows Terminal (or PowerShell), or a Mac's Terminal, opened in this folder.</summary>
     public void OpenTerminal()
     {
-        if (!OperatingSystem.IsWindows() || !Directory.Exists(Folder))
+        if (!Directory.Exists(Folder))
+            return;
+        if (OperatingSystem.IsMacOS())
+            MacFiles.OpenTerminal(Folder);
+        if (!OperatingSystem.IsWindows())
             return;
         try
         {

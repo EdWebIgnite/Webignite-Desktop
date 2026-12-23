@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using System.Security.Cryptography;
 using System.Globalization;
 using System.IO.Compression;
@@ -197,11 +198,16 @@ public static class Backups
         return true;
     }
 
-    /// <summary>Whether another program has the file open. Windows refuses a second open that shares nothing.</summary>
+    /// <summary>
+    /// Whether another program has the database open. Windows refuses a second open that shares nothing. Elsewhere
+    /// that is only ever asked for, not enforced, so SQLite is asked to have the database to itself instead.
+    /// </summary>
     internal static bool IsInUse(string path)
     {
         if (!File.Exists(path))
             return false;
+        if (!OperatingSystem.IsWindows())
+            return !CanHaveToItself(path);
         try
         {
             using var probe = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
@@ -212,9 +218,35 @@ public static class Backups
             return true;
         }
     }
+
+    private const int SqliteBusy = 5;
+
+    private static bool CanHaveToItself(string path)
+    {
+        using var database = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false, DefaultTimeout = 1,
+        }.ToString());
+        try
+        {
+            database.Open();
+            using var command = database.CreateCommand();
+            // Two commands: run as one, SQLite passes over the refusal.
+            command.CommandText = "PRAGMA locking_mode = EXCLUSIVE";
+            command.ExecuteNonQuery();
+            command.CommandText = "BEGIN EXCLUSIVE";
+            command.ExecuteNonQuery();
+            return true;
+        }
+        catch (SqliteException e)
+        {
+            // A database too damaged to open isn't in use, and may be the very reason for the restore.
+            return e.SqliteErrorCode != SqliteBusy;
+        }
+    }
 }
 
 /// <summary>A restore can't be swapped in while another program (usually Claude Desktop's connector) has the data open.</summary>
 public sealed class BackupInUseException() : IOException(
     "The restored backup is waiting, but Claude Desktop still has Ignis's data open. " +
-    "Quit Claude Desktop fully from the tray, then start Ignis again to finish the restore. Nothing was changed.");
+    "Quit Claude Desktop fully, from the tray or the menu bar, then start Ignis again to finish the restore. Nothing was changed.");

@@ -69,11 +69,12 @@ public sealed class AppServices : IDisposable
     public SiteCrawler Crawler { get; init; } = SiteCrawler.Default;
 
     /// <summary>
-    /// A browser for a web tool's window, or null where there is none (anything but Windows). Each call makes a new
+    /// A browser for a web tool's window, or null where there is none (Linux). Each call makes a new
     /// one; the tool that asked disposes it when its window closes. Nothing of it exists until a tool asks.
     /// </summary>
     public Func<Web.IWebEngine?> NewBrowser { get; init; } = () =>
-        OperatingSystem.IsWindows() ? new Web.WebView2Engine(Path.Combine(Webignite.Data.DataPaths.Root(), "browser")) : null;
+        OperatingSystem.IsWindows() ? new Web.WebView2Engine(Path.Combine(Webignite.Data.DataPaths.Root(), "browser"))
+        : OperatingSystem.IsMacOS() ? new Web.MacWebEngine() : null;
 
     /// <summary>
     /// A browser nobody sees, for reading pages that scripts build, or null where there is none. Each call makes
@@ -710,8 +711,8 @@ public sealed class AppServices : IDisposable
 
     // Mail
 
-    /// <summary>Mailbox passwords. Windows Credential Manager on Windows; memory only elsewhere (tests and screenshots).</summary>
-    public ISecretStore Secrets { get; init; } = OperatingSystem.IsWindows() ? new WindowsSecretStore() : new MemorySecretStore();
+    /// <summary>Mailbox passwords. Credential Manager on Windows, the Keychain on a Mac; memory only elsewhere (tests and screenshots).</summary>
+    public ISecretStore Secrets { get; init; } = SecretStores.ForThisComputer();
 
     private MailService? mail;
     public MailService Mail => mail ??= new MailService(Store, Secrets);
@@ -810,7 +811,9 @@ public sealed class AppServices : IDisposable
 
     // Xero
 
-    public ITokenStore TokenStore { get; init; } = OperatingSystem.IsWindows() ? new WindowsCredentialStore() : new MemoryTokenStore();
+    public ITokenStore TokenStore { get; init; } = OperatingSystem.IsWindows() ? new WindowsCredentialStore()
+        : OperatingSystem.IsMacOS() ? new SecretTokenStore(SecretStores.ForThisComputer(), "Xero")
+        : new MemoryTokenStore();
 
     /// <summary>What Xero is reached through. The app's own connection unless a test stands in for Xero.</summary>
     public HttpClient XeroHttp { get; init; } = Http;

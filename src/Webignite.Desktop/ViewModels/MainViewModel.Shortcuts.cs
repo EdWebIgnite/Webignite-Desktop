@@ -36,7 +36,7 @@ public partial class MainViewModel
         new("Esc", "Close this list or the search box, or go back from what's open", ShortcutList.Everywhere),
         new("Enter, Esc", "In a small form (an appointment, a payment, a new card): save, or cancel", ShortcutList.Everywhere),
         new("Esc", "In a tool's window: close it", ShortcutList.Everywhere),
-        .. GlobalShortcuts.All
+        .. (Here.HasScreenTools ? GlobalShortcuts.All : [])
             .Select(info => (Info: info, Keys: GlobalShortcuts.Keys(info.Shortcut, shots, quickNote)))
             .Where(g => !string.IsNullOrWhiteSpace(g.Keys))
             .Select(g => new Shortcut(g.Keys, $"{FromAnyProgram[g.Info.Shortcut]} (change it in Settings, {g.Info.Place})", ShortcutList.AnyProgram)),
@@ -71,7 +71,7 @@ public partial class MainViewModel
         new("Ctrl+Shift+C", "Copy as path", ShortcutList.Files),
         new("Ctrl+T, Ctrl+W, Ctrl+Tab", "New tab, close the tab, and the next tab (with Shift, the one before), as in Explorer", ShortcutList.Files),
         new("Middle click", "On a folder: open it in a tab behind. On a tab: close it", ShortcutList.Files),
-        new("Alt+Enter", "Properties", ShortcutList.Files),
+        .. Here.IsMac ? Array.Empty<Shortcut>() : [new("Alt+Enter", "Properties", ShortcutList.Files)],
         new("Ctrl+Z", "Put back the last rename, move, copy or new folder", ShortcutList.Files),
         new("Ctrl+Shift+N", "New folder", ShortcutList.Files),
         new("Alt+Left, Alt+Right, Alt+Up", "Back, forward, up a folder (Backspace goes back too)", ShortcutList.Files),
@@ -84,7 +84,7 @@ public partial class MainViewModel
         new("Enter, Esc, Backspace", "Calculator: work it out, clear, rub out; the number pad works too", ShortcutList.Tools),
         new("Ctrl+V, Ctrl+Z", "Mark-up: paste a screenshot, undo the last mark", ShortcutList.Tools),
         new("Delete", "PDF tools: take out the picked pages", ShortcutList.Tools),
-        new("Enter, Esc", "Taking a screenshot: the whole screen, stop", ShortcutList.Tools),
+        .. Here.HasScreenTools ? [new("Enter, Esc", "Taking a screenshot: the whole screen, stop", ShortcutList.Tools)] : Array.Empty<Shortcut>(),
     ];
 
     /// <summary>The heading a page's own shortcuts are under, so they are listed first while it is open; null when it has none.</summary>

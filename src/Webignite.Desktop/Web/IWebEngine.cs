@@ -6,7 +6,7 @@ namespace Webignite.Desktop.Web;
 
 /// <summary>
 /// A browser a web tool draws pages with, alive only while that tool's window is open. On Windows it is the
-/// WebView2 the PC already has (<see cref="WebView2Engine"/>); the screenshot tool, which runs on Linux, hands
+/// WebView2 the PC already has (<see cref="WebView2Engine"/>), on a Mac its own WebKit (<see cref="MacWebEngine"/>); the screenshot tool, which runs on Linux, hands
 /// in a stand-in. Disposing it must shut the browser down and leave no process behind. It is declared here, not
 /// in Webignite.Tools, so AppServices can offer one without that library being read at start-up.
 /// </summary>
@@ -55,4 +55,13 @@ public interface IWebEngine : IDisposable
 
     /// <summary>Loads the page again straight away. False when this browser can't, so the caller can go another way.</summary>
     bool Reload() => false;
+
+    /// <summary>It shows pages but can't save them as a PDF or a picture, so those buttons are left out.</summary>
+    bool OnlyShows => false;
+
+    /// <summary>
+    /// Shows the page as a device (null for none), drawn at <paramref name="fit"/>. False when this browser is told
+    /// through <see cref="DevToolsAsync"/> instead.
+    /// </summary>
+    bool ShowAs(Device? device, bool sideways, double fit) => false;
 }

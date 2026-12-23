@@ -289,7 +289,7 @@ public partial class MainViewModel : ViewModelBase
         Updates.BeforeRestart = () =>
         {
             services.ChatGpt.Dispose();
-            if (OperatingSystem.IsWindows())
+            if (AssistantSetup.CanRunPrograms)
             {
                 ChatGptTunnelRunner.StopStrays();
                 AssistantSetup.StopConnectors();
@@ -367,6 +367,7 @@ public partial class MainViewModel : ViewModelBase
             new NavGroup("end", ""),
             new Module(Page.Settings, "Settings", () => new SettingsViewModel(services), "Settings", readingWidth: true),
         ];
+        nav = [.. nav.Where(item => item is not ToolLink link || ToolCatalogue.IsHere(link.Kind))];
         NavGroup? group = null;
         foreach (var item in nav)
         {
@@ -450,7 +451,7 @@ public partial class MainViewModel : ViewModelBase
                 if (Updates.CheckDue(DateTimeOffset.Now))
                     Updates.CheckAsync().Forget("Checking for an update");
                 // ChatGPT's tunnel, when it's connected, runs while Webignite is open and starts again if it stops.
-                if (OperatingSystem.IsWindows())
+                if (AssistantSetup.CanRunPrograms)
                     services.ChatGpt.KeepRunning();
             },
             AssistantChanged = ShowAssistantChanges,
@@ -462,7 +463,7 @@ public partial class MainViewModel : ViewModelBase
                 page.Refresh();
         };
         Jobs.Start();
-        if (OperatingSystem.IsWindows() && services.Settings.ChatGptTunnel.On)
+        if (AssistantSetup.CanRunPrograms && services.Settings.ChatGptTunnel.On)
             services.ChatGpt.KeepRunning();
         WelcomePart.Welcome();
         WhatsNewPart.OfferIfNew();

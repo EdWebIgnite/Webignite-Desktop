@@ -94,7 +94,14 @@ public static class FileOps
             {
                 if (!drive.IsReady || drive.DriveType is DriveType.Ram or DriveType.Unknown)
                     continue;
-                if (!OperatingSystem.IsWindows() && drive.RootDirectory.FullName != "/")
+                // A Mac's other disks (a USB stick, a shared drive) are under /Volumes; the rest there is its own housekeeping.
+                var root = drive.RootDirectory.FullName;
+                if (OperatingSystem.IsMacOS() && root.StartsWith("/Volumes/", StringComparison.Ordinal))
+                {
+                    drives.Add((Path.GetFileName(root.TrimEnd('/')), root));
+                    continue;
+                }
+                if (!OperatingSystem.IsWindows() && root != "/")
                     continue;
                 var label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? drive.DriveType == DriveType.Removable ? "USB drive" : "Local disk" : drive.VolumeLabel;
                 drives.Add(OperatingSystem.IsWindows() ? ($"{label} ({drive.Name.TrimEnd('\\')})", drive.Name) : ("Computer", "/"));
@@ -251,8 +258,8 @@ public static class FileOps
     }
 
     /// <summary>
-    /// Sends files and folders to the Recycle Bin, so they can be got back from there. Outside Windows (for the
-    /// screenshot tool) they go to the desktop's Trash folder instead.
+    /// Sends files and folders to the Recycle Bin (a Mac's Bin), so they can be got back from there. On Linux (for
+    /// the screenshot tool) they go to the desktop's Trash folder instead.
     /// </summary>
     public static void Recycle(IEnumerable<string> paths)
     {
@@ -264,6 +271,10 @@ public static class FileOps
                     Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
                 else
                     Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                MacFiles.Bin(path);
             }
             else
             {

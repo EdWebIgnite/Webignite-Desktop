@@ -510,7 +510,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         var root = DataPaths.Root();
         try
         {
-            var made = await Task.Run(() => Backups.Stage(file, password, root, OperatingSystem.IsWindows() ? VaultKey.Protect : null));
+            var made = await Task.Run(() => Backups.Stage(file, password, root, VaultKey.CanLock ? VaultKey.Protect : null));
             RestorePassword = "";
             RestoreReady = true;
             Say($"The backup from {made.ToLocalTime():d MMMM yyyy} at {made.ToLocalTime():HH:mm} is unlocked. Restart Ignis to switch to it. Your current data is kept in a \"before-restore\" folder.");

@@ -45,7 +45,7 @@ public partial class PageWindow : Window
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && e.Key == Key.W && e.KeyModifiers == KeyModifiers.Control)
+        if (!e.Handled && e.Key == Key.W && e.KeyModifiers == Here.MainKey)
         {
             Close();
             e.Handled = true;

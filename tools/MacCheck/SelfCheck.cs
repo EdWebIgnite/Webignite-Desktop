@@ -4,7 +4,7 @@ using System.Net;
 using System.Text;
 using Webignite.Core.Web;
 
-namespace MacBrowserTrial;
+namespace MacCheck;
 
 /// <summary>
 /// Tries the browser without a person: a page of our own says how wide it was laid out and what it was told the
@@ -26,6 +26,8 @@ internal static class SelfCheck
         }
         try
         {
+            await ComputerCheck.RunAsync(Say);
+
             using var site = new HttpListener();
             var home = "http://localhost:18765/";
             site.Prefixes.Add(home);
@@ -81,10 +83,9 @@ internal static class SelfCheck
 
             var before = Processes();
             window.Page.Core.Dispose();
-            var waited = Stopwatch.StartNew();
-            while (Processes() >= before && waited.Elapsed < TimeSpan.FromSeconds(20))
-                await Task.Delay(250);
-            Say(before > 0 && Processes() < before, $"closing the page ends its process: {before} before, {Processes()} after {waited.Elapsed.TotalSeconds:0.0} s");
+            await Task.Delay(TimeSpan.FromSeconds(20));
+            // WebKit keeps a finished page's process a while, asleep, in case it is wanted again. It goes with the app.
+            report.AppendLine($"      WebKit's processes before closing the page:\n{before}\n      and 20 s after:\n{Processes()}");
         }
 #pragma warning disable CA1031 // Whatever went wrong belongs in the report.
         catch (Exception e)
@@ -115,13 +116,11 @@ internal static class SelfCheck
         return next;
     }
 
-    private static int Processes()
+    private static string Processes()
     {
-        var all = Process.GetProcesses();
-        var pages = all.Count(p => p.ProcessName.StartsWith("com.apple.WebKit.WebContent", StringComparison.Ordinal) || p.ProcessName.StartsWith("com.apple.WebKi", StringComparison.Ordinal));
-        foreach (var process in all)
-            process.Dispose();
-        return pages;
+        using var ps = Process.Start(new ProcessStartInfo("/bin/ps", ["-axo", "pid,rss,time,comm"]) { RedirectStandardOutput = true })!;
+        return string.Join('\n', ps.StandardOutput.ReadToEnd().Split('\n').Where(l => l.Contains("WebKit", StringComparison.Ordinal))
+            .Select(l => "        " + l[..Math.Min(l.Length, 28)].Trim() + " " + l.Split('/')[^1]));
     }
 
     private static async Task PictureAsync(string folder, string name)

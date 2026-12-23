@@ -33,6 +33,7 @@ public sealed class MacWebCore : IDisposable
             throw new WebEngineException("The Mac's web viewer didn't start.");
         listener = ObjC.Send(ListenerClass(), "new");
         Listening[listener] = this;
+        WatchKeys();
         ObjC.Send(view, "setNavigationDelegate:", listener);
         ObjC.Send(view, "setUIDelegate:", listener);
         ObjC.Send(view, "setAllowsBackForwardNavigationGestures:", true);
@@ -49,6 +50,12 @@ public sealed class MacWebCore : IDisposable
     public event Action<PageOpened>? Opened;
 
     public event Action<string>? Titled;
+
+    /// <summary>
+    /// A shortcut for the window round the page ("Ctrl+W", "Ctrl+Tab"), pressed while the page had the keyboard, as
+    /// <see cref="WebView2Core.Shortcut"/> says it, though on a Mac the key held is Command.
+    /// </summary>
+    public event Action<string>? Shortcut;
 
     public void Open(Uri address)
     {
@@ -95,11 +102,11 @@ public sealed class MacWebCore : IDisposable
         finally
         {
             Waiting.TryRemove(block, out _);
-            Block.GiveBack(block);
+            MacBlock.GiveBack(block);
         }
     }
 
-    private static unsafe IntPtr AnswerBlock() => Block.Take(&Answered);
+    private static unsafe IntPtr AnswerBlock() => MacBlock.Take((IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, void>)&Answered);
 
     private Uri? Here() => Uri.TryCreate(ObjC.Words(ObjC.Send(ObjC.Send(view, "URL"), "absoluteString")), UriKind.Absolute, out var here) ? here : null;
 
@@ -157,9 +164,21 @@ public sealed class MacWebCore : IDisposable
         core.SayTitle();
         if (core.Here() is not { } here)
             return;
-        var ok = core.status < 400;
-        core.Opened?.Invoke(new PageOpened(here, ok, core.status, core.Title, ok ? "" : PageCapture.Problem(core.status, "")));
+        core.FinishAsync(here, core.status).ContinueWith(t => System.Diagnostics.Trace.WriteLine(t.Exception), CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     });
+
+    // The view hears of a page's title a moment after the page has finished, so the page itself is asked.
+    private async Task FinishAsync(Uri here, int answered)
+    {
+        var title = await AskPageAsync("document.title") ?? Title;
+        if (view == IntPtr.Zero)
+            return;
+        if (title.Length > 0)
+            Titled?.Invoke(title);
+        var ok = answered < 400;
+        Opened?.Invoke(new PageOpened(here, ok, answered, title, ok ? "" : PageCapture.Problem(answered, "")));
+    }
 
     private const long Cancelled = -999;       // NSURLErrorCancelled: another page was asked for first.
     private const long BecameDownload = 102;   // WebKit's "frame load interrupted".
@@ -185,7 +204,7 @@ public sealed class MacWebCore : IDisposable
                 core.status = (int)ObjC.Send(response, "statusCode");
         });
         // 1 is "show it", 0 "leave it": a file the viewer can't draw is left, as this browser saves nothing.
-        ((delegate* unmanaged[Cdecl]<IntPtr, long, void>)Block.Function(decide))(decide, ObjC.Ask(answer, "canShowMIMEType") ? 1 : 0);
+        ((delegate* unmanaged[Cdecl]<IntPtr, long, void>)MacBlock.Function(decide))(decide, ObjC.Ask(answer, "canShowMIMEType") ? 1 : 0);
     }
 
     // A link that wants a new window opens here instead: there is only this one.
@@ -201,6 +220,61 @@ public sealed class MacWebCore : IDisposable
     {
         if (Waiting.TryGetValue(block, out var answer))
             answer.TrySetResult(error != IntPtr.Zero || result == IntPtr.Zero ? null : ObjC.Words(ObjC.Send(result, "description")));
+    }
+
+    private const ulong KeyDown = 1 << 10;     // NSEventMaskKeyDown
+    private const ulong Shift = 1 << 17, Control = 1 << 18, Option = 1 << 19, Command = 1 << 20;
+    private const int TabKey = 48;
+    private static bool watchingKeys;
+
+    // A page with the keyboard gets every key itself, so the shortcuts of the window round it, and copy and paste,
+    // which a Mac expects from an Edit menu, are looked for on the way in. One watch serves every page.
+    private static unsafe void WatchKeys()
+    {
+        if (watchingKeys)
+            return;
+        watchingKeys = true;
+        ObjC.Send(ObjC.Class("NSEvent"), "addLocalMonitorForEventsMatchingMask:handler:", (IntPtr)KeyDown,
+            MacBlock.Take((IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr>)&OnKey));
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static IntPtr OnKey(IntPtr block, IntPtr key)
+    {
+        var taken = false;
+        try
+        {
+            var focus = ObjC.Send(ObjC.Send(key, "window"), "firstResponder");
+            if (ObjC.Knows(focus, "isDescendantOf:"))
+                foreach (var core in Listening.Values)
+                    if (core.view != IntPtr.Zero && ObjC.Ask(focus, "isDescendantOf:", core.view))
+                    {
+                        taken = core.Pressed(key);
+                        break;
+                    }
+        }
+#pragma warning disable CA1031 // Nothing may be thrown back into the Mac's own code.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            System.Diagnostics.Trace.WriteLine(e);
+        }
+        return taken ? IntPtr.Zero : key;
+    }
+
+    private bool Pressed(IntPtr key)
+    {
+        var held = (ulong)ObjC.Send(key, "modifierFlags") & (Shift | Control | Option | Command);
+        var letter = (int)(ObjC.Send(key, "keyCode") & 0xFFFF) == TabKey ? "Tab" : (ObjC.Words(ObjC.Send(key, "charactersIgnoringModifiers")) ?? "").ToUpperInvariant();
+        if (MacKeys.Edit(letter, held == Command, held == (Command | Shift)) is { } edit)
+        {
+            ObjC.Send(ObjC.Send(ObjC.Class("NSApplication"), "sharedApplication"), "sendAction:to:from:", ObjC.Selector(edit), IntPtr.Zero, IntPtr.Zero);
+            return true;
+        }
+        if (MacKeys.Window(letter, held == Command, held == (Command | Shift), held == Control, held == (Control | Shift)) is not { } shortcut || Shortcut is not { } told)
+            return false;
+        told(shortcut);
+        return true;
     }
 
     private void SayTitle()
@@ -223,46 +297,5 @@ public sealed class MacWebCore : IDisposable
         ObjC.Send(going, "removeFromSuperview");
         ObjC.Release(going);
         ObjC.Release(listener);
-    }
-
-    /// <summary>A "block", the Mac's way of handing over a function to call later: a small piece of memory with the function in it.</summary>
-    private static unsafe class Block
-    {
-        [StructLayout(LayoutKind.Sequential)]
-        private struct Layout
-        {
-            public IntPtr Type;
-            public int Flags;
-            public int Reserved;
-            public IntPtr Function;
-            public IntPtr About;
-            public nuint AboutReserved;
-            public nuint AboutSize;
-        }
-
-        private const int IsGlobal = 1 << 28; // Never copied or freed by the Mac: it stays ours.
-
-        // Kept for the next question rather than freed: the Mac may still look at one just after calling it.
-        private static readonly ConcurrentBag<IntPtr> Spare = [];
-
-        public static void GiveBack(IntPtr block) => Spare.Add(block);
-
-        public static IntPtr Take(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, IntPtr, void> function)
-        {
-            if (Spare.TryTake(out var spare))
-            {
-                ((Layout*)spare)->Function = (IntPtr)function;
-                return spare;
-            }
-            var made = (Layout*)NativeMemory.AllocZeroed((nuint)sizeof(Layout));
-            made->Type = NativeLibrary.GetExport(NativeLibrary.Load("/usr/lib/libSystem.B.dylib"), "_NSConcreteGlobalBlock");
-            made->Flags = IsGlobal;
-            made->Function = (IntPtr)function;
-            made->AboutSize = 32;
-            made->About = (IntPtr)(&made->AboutReserved);
-            return (IntPtr)made;
-        }
-
-        public static IntPtr Function(IntPtr block) => ((Layout*)block)->Function;
     }
 }

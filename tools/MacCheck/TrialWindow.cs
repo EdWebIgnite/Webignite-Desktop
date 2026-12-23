@@ -7,7 +7,7 @@ using Avalonia.Platform;
 using Webignite.Core.Web;
 using Webignite.Tools.Web;
 
-namespace MacBrowserTrial;
+namespace MacCheck;
 
 /// <summary>The page as WebKit draws it, in a pane of the window.</summary>
 internal sealed class PagePane : NativeControlHost
@@ -30,7 +30,7 @@ internal sealed class TrialWindow : Window
 
     public TrialWindow()
     {
-        Title = "Ignis browser trial";
+        Title = "Ignis Mac check";
         Width = 1200;
         Height = 860;
         address.Text = "https://www.webignite.co.za";
@@ -65,7 +65,7 @@ internal sealed class TrialWindow : Window
         Content = new DockPanel { Children = { bar, note, room } };
 
         Page.Core.Loading += _ => note.Text = "Opening…";
-        Page.Core.Titled += title => Title = title + " - Ignis browser trial";
+        Page.Core.Titled += title => Title = title + " - Ignis Mac check";
         Page.Core.Opened += page =>
         {
             note.Text = page.Ok ? SizeNow : $"{page.Address}: {page.Problem}";

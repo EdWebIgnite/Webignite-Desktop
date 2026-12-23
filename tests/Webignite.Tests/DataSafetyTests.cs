@@ -97,6 +97,21 @@ public sealed class DataSafetyTests : IDisposable
     }
 
     [Fact]
+    public void Data_open_somewhere_counts_as_in_use_until_it_is_closed()
+    {
+        using (new LocalStore(DbPath, new Vault(key)))
+            Assert.True(Backups.IsInUse(DbPath));
+        Assert.False(Backups.IsInUse(DbPath));
+    }
+
+    [Fact]
+    public void Damaged_data_can_still_be_restored_over()
+    {
+        File.WriteAllBytes(DbPath, [.. Enumerable.Repeat((byte)7, 5000)]);
+        Assert.False(Backups.IsInUse(DbPath));
+    }
+
+    [Fact]
     public void A_failed_backup_leaves_no_half_file()
     {
         var folder = Path.Combine(root, "backups");

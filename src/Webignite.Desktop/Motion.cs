@@ -14,7 +14,7 @@ public enum Motion
     Off,
 }
 
-/// <summary>Windows' own choice about movement, which full motion gives way to.</summary>
+/// <summary>The computer's own choice about movement (Windows or a Mac), which full motion gives way to.</summary>
 public static class WindowsMotion
 {
     private const uint GetClientAreaAnimation = 0x1042;
@@ -29,6 +29,9 @@ public static class WindowsMotion
     /// </summary>
     public static Motion Effective(Motion chosen)
     {
+        if (chosen == Motion.Full && OperatingSystem.IsMacOS())
+            return Webignite.Core.Mac.ObjC.Ask(Webignite.Core.Mac.ObjC.Send(Webignite.Core.Mac.ObjC.Class("NSWorkspace"), "sharedWorkspace"), "accessibilityDisplayShouldReduceMotion")
+                ? Motion.Reduced : chosen;
         if (chosen != Motion.Full || !OperatingSystem.IsWindows())
             return chosen;
         var on = 1;
