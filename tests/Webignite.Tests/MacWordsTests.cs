@@ -21,6 +21,8 @@ public sealed class MacWordsTests
     [InlineData("Ctrl+Space", "Ctrl+Space")]
     [InlineData("Ctrl+Alt+N", "Ctrl+Alt+N")]
     [InlineData("Back (Alt+Left)", "Back (Option+Left)")]
+    [InlineData("HotKey=\"Alt+Left\" ToolTip.Tip=\"Back (Alt+Left)\"", "HotKey=\"Alt+Left\" ToolTip.Tip=\"Back (Option+Left)\"")]
+    [InlineData("InputGesture=\"Alt+Enter\"", "InputGesture=\"Alt+Enter\"")]
     [InlineData("It is in the Recycle Bin.", "It is in the Bin.")]
     [InlineData("kept in Windows Credential Manager on this PC", "kept in the Mac's Keychain on this Mac")]
     [InlineData("restore on a new PC", "restore on a new computer")]

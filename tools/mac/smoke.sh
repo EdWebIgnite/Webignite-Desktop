@@ -15,7 +15,10 @@ for start in first second; do
   kill $pid 2> /dev/null; wait $pid 2> /dev/null
 done
 if [ -s "$WEBIGNITE_DATA_DIR/vault.key" ] && [ -s "$WEBIGNITE_DATA_DIR/webignite.db" ]; then say ok "its data and key are there"; else say FAIL "no data or key was made"; fi
-if cat "$WEBIGNITE_DATA_DIR"/logs/*.log > "$out/app.log" 2> /dev/null && [ -s "$out/app.log" ]; then say FAIL "the app logged: $(head -c 3000 "$out/app.log")"; else say ok "nothing in the app's log"; fi
+# Until the first version is out on the "mac" release there is nothing to find there, and the log says so.
+cat "$WEBIGNITE_DATA_DIR"/logs/*.log > "$out/app.log" 2> /dev/null
+if grep -E '^20[0-9]{2}-' "$out/app.log" | grep -qv "Checking for an update"; then say FAIL "the app logged: $(head -c 2500 "$out/app.log")"; else say ok "no problems in the app's log"; fi
+echo "      it is called $(basename "$app")" >> "$out/smoke.txt"
 hello='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'
 answer=$( (echo "$hello"; sleep 5) | "$app/Contents/MacOS/Webignite.Connector" 2> "$out/connector.log" | head -c 400)
 case "$answer" in *Ignis*) say ok "the connector answers" ;; *) say FAIL "the connector said: $answer $(head -c 800 "$out/connector.log")" ;; esac

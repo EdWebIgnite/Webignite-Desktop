@@ -80,7 +80,7 @@ public static class TileColours
     /// <summary>What the colour pop-up shows for a card. Also for the screenshot tool, which can't draw pop-ups.</summary>
     public static Control Picker(Border card, Action close) =>
         TilePicker.Build(LookOf(card), look => Wear(card, look), close,
-            App.Services is { } services ? picked => services.Go.PickColour(picked) : null, hasHeading: Heading(card) is not null);
+            Here.HasScreenTools && App.Services is { } services ? picked => services.Go.PickColour(picked) : null, hasHeading: Heading(card) is not null);
 
     /// <summary>The colours a card has now; null when it is plain.</summary>
     public static TileLook? LookOf(Border card) => Looks().GetValueOrDefault(Key(card));

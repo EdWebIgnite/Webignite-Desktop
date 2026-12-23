@@ -199,7 +199,7 @@ public partial class MailView : FullBleedView
             return null;
         try
         {
-            return KeyGesture.Parse(text);
+            return Here.Keys(text);
         }
         catch (ArgumentException)
         {

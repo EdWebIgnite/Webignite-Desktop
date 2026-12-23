@@ -548,7 +548,7 @@ public sealed partial class RichTextEditor
 
     private static MenuItem Item(string header, string? keys, bool enabled, Action action)
     {
-        var item = new MenuItem { Header = header, InputGesture = keys is null ? null : KeyGesture.Parse(keys), IsEnabled = enabled };
+        var item = new MenuItem { Header = header, InputGesture = keys is null ? null : Here.Keys(keys), IsEnabled = enabled };
         item.Click += (_, _) => action();
         return item;
     }

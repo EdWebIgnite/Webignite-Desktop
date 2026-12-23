@@ -19,4 +19,7 @@ public static class Here
 
     /// <summary>The key held for a shortcut: Ctrl, or Command on a Mac.</summary>
     public static KeyModifiers MainKey => IsMac ? KeyModifiers.Meta : KeyModifiers.Control;
+
+    /// <summary>A shortcut from its words, for a menu. A Mac's words say Option for the key that is called Alt here.</summary>
+    public static KeyGesture Keys(string words) => KeyGesture.Parse(words.Replace("Option+", "Alt+", StringComparison.Ordinal));
 }

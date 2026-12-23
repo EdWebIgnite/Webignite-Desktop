@@ -94,6 +94,9 @@ internal static class ComputerCheck
         {
             using var http = new HttpClient();
             http.DefaultRequestHeaders.UserAgent.ParseAdd("mac-check");
+            // Without a token GitHub counts everyone on its own Macs as one, and soon says no.
+            if (Environment.GetEnvironmentVariable("GH_TOKEN") is { Length: > 0 } token)
+                http.DefaultRequestHeaders.Authorization = new("Bearer", token);
             using var release = JsonDocument.Parse(await http.GetStringAsync(new Uri(ChatGptTunnel.LatestRelease)));
             var names = release.RootElement.GetProperty("assets").EnumerateArray().Select(a => a.GetProperty("name").GetString() ?? "").ToList();
             var picked = ChatGptTunnel.PickDownload(names, RuntimeInformation.OSArchitecture == Architecture.Arm64, mac: true);

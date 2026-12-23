@@ -654,7 +654,7 @@ public partial class FilesView : FullBleedView
 
     private static MenuItem Item(string header, string? keys, Action run)
     {
-        var item = new MenuItem { Header = header, InputGesture = keys is null ? null : KeyGesture.Parse(keys) };
+        var item = new MenuItem { Header = header, InputGesture = keys is null ? null : Here.Keys(keys) };
         item.Click += (_, _) => run();
         return item;
     }
