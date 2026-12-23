@@ -122,7 +122,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     /// <summary>The reports, built the first time they are asked for.</summary>
     public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services, OpenMonth, () => Companies.CompanyId) : null;
 
-    public string Blurb => IsBooks ? "The books, worked out from invoices made here, money in and out, and supplier bills. Nothing to type."
+    public string Blurb => IsBooks ? "The books, worked out from invoices made here, money in and out, and supplier bills."
         : IsCards ? "The cards, their budgets this month, receipts still to get in and spends on the wrong company."
         : IsExpected ? "What you think is coming, typed by hand. Only on this PC."
         : IsReports
