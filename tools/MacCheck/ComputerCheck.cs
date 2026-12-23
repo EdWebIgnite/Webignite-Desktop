@@ -137,14 +137,21 @@ internal static class ComputerCheck
         var mayPress = MacPaste.MayPressKeys();
         var letter = Path.Combine(folder, "letter.txt");
         await File.WriteAllTextAsync(letter, "");
-        // A Mac just started can take long over its first TextEdit, so wait for it rather than for a set time.
+        // A Mac just started can take long over its first TextEdit, and then gives the front back to whoever had it. So
+        // ask again, as a person would click on it, until it has stayed in front for two seconds.
         var opening = Stopwatch.StartNew();
-        using (Process.Start("/usr/bin/open", ["-a", "TextEdit", letter]))
-            await UntilAsync(() => NameInFront() == "TextEdit", 60);
+        var asks = 0;
+        for (var settled = false; !settled && opening.Elapsed < TimeSpan.FromSeconds(60);)
+        {
+            asks++;
+            using (Process.Start("/usr/bin/open", ["-a", "TextEdit", letter]))
+                await UntilAsync(() => NameInFront() == "TextEdit", 15);
+            await Task.Delay(2000);
+            settled = NameInFront() == "TextEdit";
+        }
         var took = opening.Elapsed.TotalSeconds;
-        await Task.Delay(2000);
         var other = MacPaste.ProgramInFront();
-        say(other != 0 && NameInFront() == "TextEdit", $"the program in front is known ({NameInFront()}, after {took:0} s)");
+        say(other != 0 && NameInFront() == "TextEdit", $"the program in front is known ({NameInFront()}, after {took:0} s, asked {asks} times)");
         if (mayPress)
         {
             Press(MacKeys.Code("N")!.Value, 0x40000 | 0x80000);
