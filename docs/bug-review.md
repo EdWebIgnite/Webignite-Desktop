@@ -574,11 +574,14 @@ renewals, projects, tasks and to-dos, and how their changes are put back; Overvi
 search, the chat window's files; on the phone, signing in from a PC, the mailbox QR code, its services, the
 background mail check and the mail viewer.
 
-Not read line by line yet: the phone app's screens (mail list, reader, writing a mail, calendar, My day, clients,
-quotes and invoices, settings) and its Android wrapper beyond the mail viewer and links; the wording of each
-connector tool and the personal assistant tools behind it; the rules behind Overview's cards and the search
-ranking; the chat's own service and stickers; the areas' tile pages; the demo data and the walkthrough; the code
-for looks, motion and palettes.
+On the phone the screens were read too: the shell and its lock, the mail list, the reader, writing and sending,
+settings, signing in by QR code, adding a mailbox, and the calendar, My day, client, task and billing screens, with
+the Android wrapper's key, secret store, background worker, viewer and links.
+
+Not read line by line yet: the wording of each connector tool and the personal assistant tools behind it; the
+rules behind Overview's cards and the search ranking; the chat's own service and stickers; the areas' tile pages;
+the phone's quote and invoice screen and its small controls; the page layouts; the demo data and the walkthrough;
+the code for looks, motion and palettes.
 
 ### Medium
 
@@ -628,6 +631,12 @@ for looks, motion and palettes.
   the one the client's invoices go to, the client's mail follows (`AssistantBusiness.UpdateContact`). It is noted
   on the client and listed under what the assistant changed, with no Put back. "We have a new accounts address"
   in a mail is the classic invoice fraud, and this is the one place an assistant could act on it.
+
+- **X28. On the phone, a mail being sent exists only in memory until it has gone.** Send closes the screen, waits
+  five seconds for Undo and then sends, all inside the open app (`PhoneShell.SendAfterUndo`,
+  `ComposeViewModel.TrySend`). Nothing is put in Drafts first and no background job carries it. Swiping Ignis
+  away, or Android closing it, in those seconds or while a slow send with attachments is under way loses the
+  mail with no draft and no notice, after "Sending…" was shown. Plausible; needs a test on a phone.
 
 ### Low
 
@@ -686,6 +695,14 @@ for looks, motion and palettes.
   PCs, not only files (`Server SyncService.Push`). Search describes Renewals as "MOT, insurance, passports,
   licences", which is British wording (`QuickSearchViewModel.Places`). Overview reads thousands of mail lines on
   the screen's thread each time it refreshes, to work out who to keep in touch with (`KeepInTouch.Find`).
+
+- **X29.** On the phone, tapping the place of a calendar entry does nothing: it makes a map link
+  (`EventViewModel.OpenMap`), and the phone's link opener lets only web, mail and phone links through
+  (`AndroidPhone.OpenLink`).
+- **X30.** On the phone the background look for mail can run with its own copy of the services while the app
+  opens with another. Each has its own secret store over the same file, read and written back whole, so two
+  saves at once can lose one, a renewed sign-in included, which then ends as X15 (`MailCheckWorker.LookAsync`,
+  `AndroidSecretStore`). Plausible.
 
 ### Checked and fine
 
