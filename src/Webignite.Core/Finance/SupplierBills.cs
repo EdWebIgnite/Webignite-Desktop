@@ -91,6 +91,11 @@ public static class SupplierBills
         return (bill with { Paid = day, PaidEntryId = expense.Id }, expense);
     }
 
+    /// <summary>The bill owed again, once the expense that paid it is removed. Null when that expense didn't pay it.</summary>
+    public static SupplierBill? Unpay(SupplierBill bill, MoneyEntry expense) =>
+        bill.Paid is not null && expense.BillId == bill.Id && (bill.PaidEntryId is null || bill.PaidEntryId == expense.Id)
+            ? bill with { Paid = null, PaidEntryId = null } : null;
+
     /// <summary>
     /// The books for a bill: owed to the supplier on its date (the expense, against creditors), then paid from the
     /// bank on the day it was paid.

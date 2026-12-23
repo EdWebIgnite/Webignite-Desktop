@@ -258,8 +258,11 @@ public sealed partial class FilesViewModel
             return;
         if (job.State == CopyState.Done && job.Pairs.Count > 0)
         {
-            Record(job.Move ? new FileChange.Moved(job.Pairs) : new FileChange.Made([.. job.Pairs.Select(p => p.To)]));
-            Say((job.Move ? "Moved " : "Copied ") + (job.Pairs.Count == 1 ? Path.GetFileName(job.Pairs[0].To) : $"{job.Pairs.Count} items") + ".", problem: false);
+            // Undo of a move needs the old place free, so there is none when something stayed there.
+            if (!job.LeftBehind)
+                Record(job.Move ? new FileChange.Moved(job.Pairs) : new FileChange.Made([.. job.Pairs.Select(p => p.To)]));
+            Say((job.Move ? "Moved " : "Copied ") + (job.Pairs.Count == 1 ? Path.GetFileName(job.Pairs[0].To) : $"{job.Pairs.Count} items") + "."
+                + (job.LeftBehind ? " Files saved or changed there meanwhile were left where they were." : ""), problem: job.LeftBehind);
         }
         if (!IsGathered)
             Load(keepSelection: true);

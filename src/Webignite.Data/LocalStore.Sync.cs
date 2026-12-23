@@ -2,7 +2,8 @@ namespace Webignite.Data;
 
 /// <summary>
 /// What this PC last sent to the sync server, as a fingerprint per record, so only records that changed since go
-/// again. Only fingerprints are kept here, never content.
+/// again; and for the business's own records the copy both PCs last had, locked as the records are, so changes made
+/// on both can be told apart.
 /// </summary>
 public sealed partial class LocalStore
 {
@@ -25,7 +26,30 @@ public sealed partial class LocalStore
     });
 
     /// <summary>Forgets what was sent, for a new workspace: everything shared goes again.</summary>
-    public void ForgetSent() => Run("DELETE FROM sync_sent");
+    public void ForgetSent() => Run("DELETE FROM sync_sent; DELETE FROM sync_agreed;");
+
+    private static string AgreedContext(string kind, string id) => $"agreed:{kind}:{id}";
+
+    /// <summary>Keeps the copy of a shared record that both PCs have now, as it travelled.</summary>
+    public void KeepAgreed(string kind, string id, string json) =>
+        Run("INSERT INTO sync_agreed (kind, id, payload) VALUES ($kind, $id, $payload) ON CONFLICT (kind, id) DO UPDATE SET payload = $payload",
+            ("$kind", kind), ("$id", id), ("$payload", Seal(AgreedContext(kind, id), json)));
+
+    /// <summary>The copy of a shared record that both PCs last had, or null when it was never sent or taken in here.</summary>
+    public string? Agreed(string kind, string id)
+    {
+        using var command = Command("SELECT payload FROM sync_agreed WHERE kind = $kind AND id = $id", ("$kind", kind), ("$id", id));
+        return command.ExecuteScalar() is byte[] payload ? Open<string>(AgreedContext(kind, id), payload) : null;
+    }
+
+    /// <summary>A quote, invoice, client, contact, spend, bill or retainer was changed or deleted on this PC, so it can go to your partner soon.</summary>
+    public event Action? SharedChanged;
+
+    private T Told<T>(T saved)
+    {
+        SharedChanged?.Invoke();
+        return saved;
+    }
 
     /// <summary>
     /// Lets go of every quote, invoice, client and contact, the person's tasks and calendar, and what was sent and deleted, without
@@ -40,15 +64,18 @@ public sealed partial class LocalStore
         return 0;
     });
 
-    private static readonly string[] BusinessTables = ["documents", "clients", "contacts", "sync_sent", "sync_gone"];
+    private static readonly string[] BusinessTables = ["documents", "clients", "contacts", "sync_sent", "sync_agreed", "sync_gone"];
 
     /// <summary>
     /// Notes that a quote, invoice, client or contact was deleted here, and when, so the deletion reaches the other PC.
     /// Only the kind, id and time are kept.
     /// </summary>
-    private void MarkGone(string kind, string id) =>
+    private void MarkGone(string kind, string id)
+    {
         Run("INSERT INTO sync_gone (kind, id, at) VALUES ($kind, $id, $at) ON CONFLICT (kind, id) DO UPDATE SET at = $at",
             ("$kind", kind), ("$id", id), ("$at", clock.GetUtcNow().ToString("O")));
+        SharedChanged?.Invoke();
+    }
 
     /// <summary>Deleted here, as the other PC said, at the time it was deleted there.</summary>
     public void PutGone(string kind, string id, DateTimeOffset at) => InOneGo(() =>

@@ -195,6 +195,8 @@ public sealed class MailCheck(AppServices services)
         var spotted = new List<(MailAccount Account, MailSummary Mail, MoneySortKind Kind)>();
         IReadOnlyCollection<string>? ownNumbers = null;
         var ownAddresses = accounts.Select(a => a.Address).ToList();
+        var clients = services.Clients.List();
+        bool IsClient(string address) => ClientMail.For(clients, address) is not null;
         foreach (var account in accounts)
         {
             if (services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox) is not { } inbox)
@@ -211,7 +213,7 @@ public sealed class MailCheck(AppServices services)
             var moved = ruled.Where(o => o.MoveTo is not null).Select(o => o.Mail.Uid).ToHashSet();
             ownNumbers ??= MoneyMail.OwnNumbers(services.Documents.List());
             foreach (var mail in fresh.Where(m => !moved.Contains(m.Uid)))
-                if (MoneyMail.Spot(mail, money, ownNumbers, ownAddresses) is { } kind && money.For(kind) is { On: true } sort)
+                if (MoneyMail.Spot(mail, money, ownNumbers, ownAddresses, IsClient) is { } kind && money.For(kind) is { On: true } sort)
                     spotted.Add((account, mail, sort));
         }
         outcomes.AddRange(await MoneyOutcomes(spotted, failed));

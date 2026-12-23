@@ -42,9 +42,35 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     {
         Recording?.Dispose();
         Recording = null;
+        LetGo();
     }
 
     private readonly AppServices services;
+
+    /// <summary>Notes or drawings on the picture that were never saved.</summary>
+    public bool HasUnsavedMarks => Image is not null && Marks.Count > 0 && SavedPath is null;
+
+    // The picture a new one took the place of with its marks unsaved, kept until the next so Undo can bring it back.
+    private (Bitmap Image, IReadOnlyList<Mark> Marks)? replaced;
+
+    private void LetGo()
+    {
+        replaced?.Image.Dispose();
+        replaced = null;
+    }
+
+    private void PutBack((Bitmap Image, IReadOnlyList<Mark> Marks) before)
+    {
+        if (replaced?.Image != before.Image)
+            return;
+        replaced = null;
+        var newer = Image;
+        Image = before.Image;
+        Marks = before.Marks;
+        SavedPath = null;
+        SyncPins();
+        newer?.Dispose();
+    }
 
     public MarkupViewModel(AppServices services)
     {
@@ -177,13 +203,21 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     public void Show(Bitmap image)
     {
         var old = Image;
+        var unsaved = HasUnsavedMarks && !ReferenceEquals(old, image);
+        LetGo();
+        if (unsaved)
+        {
+            var before = (old!, Marks);
+            replaced = before;
+            services.OfferUndo("A new picture took the place of the one you were marking up", () => PutBack(before));
+        }
         Image = image;
         Marks = [];
         SavedPath = null;
         Pins.Clear();
         OnPropertyChanged(nameof(HasPins));
         Say("Click to drop a numbered note, or drag to draw. Type what each number means on the right.");
-        if (!ReferenceEquals(old, image))
+        if (!unsaved && !ReferenceEquals(old, image))
             old?.Dispose();
     }
 

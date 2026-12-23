@@ -161,7 +161,7 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
     {
         var (account, summary) = Find(id);
         var all = store.ListMailFolders(account.Id).SelectMany(f => store.ListMailSummaries(account.Id, f.Path, 1000));
-        var thread = MailThreads.Group(all).FirstOrDefault(t => t.Messages.Any(m => m.Folder == summary.Folder && m.Uid == summary.Uid))?.Messages ?? [summary];
+        var thread = MailThreads.Group(all, own: [account.Address]).FirstOrDefault(t => t.Messages.Any(m => m.Folder == summary.Folder && m.Uid == summary.Uid))?.Messages ?? [summary];
         var texts = new List<ThreadMailText>();
         var messages = new List<ThreadMessage>();
         foreach (var m in thread.TakeLast(30))

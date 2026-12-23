@@ -108,7 +108,20 @@ public partial class UpdateViewModel : ViewModelBase
     {
         if (manager is null || ready is null)
             return;
-        BeforeRestart?.Invoke();
-        manager.ApplyUpdatesAndRestart(ready);
+        // The usual way out first, so open work is saved and a mail on its way goes; then the updater takes over.
+        void HandOver()
+        {
+            BeforeRestart?.Invoke();
+            manager.ApplyUpdatesAndRestart(ready);
+        }
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+        {
+            App.AfterExit = HandOver;
+            window.Close();
+        }
+        else
+        {
+            HandOver();
+        }
     }
 }

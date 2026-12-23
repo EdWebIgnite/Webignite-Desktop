@@ -43,8 +43,19 @@ public static class Ledger
             : $"On average {Webignite.Core.Documents.Money.Show(full.Average(m => m.Received))} a month came in over the last {Wording.Count(full.Count, "full month")}.";
     }
 
+    /// <summary>
+    /// What came in, or what the business spent. Someone's own spend on a business card (<see cref="Cards.Personal"/>)
+    /// isn't an expense: they pay it back.
+    /// </summary>
     public static decimal Sum(IEnumerable<MoneyEntry> entries, EntryKind kind) =>
-        entries.Where(e => e.Kind == kind).Sum(e => e.Amount);
+        entries.Where(e => e.Kind == kind && !IsPersonal(e)).Sum(e => e.Amount);
+
+    public static bool IsPersonal(MoneyEntry entry) => entry.Kind == EntryKind.Expense && entry.Category == Cards.Personal;
+
+    /// <summary>"R 120.00 of personal spending isn't counted, as it gets paid back." Empty when there is none.</summary>
+    public static string PersonalLine(IEnumerable<MoneyEntry> entries) =>
+        entries.Where(IsPersonal).Sum(e => e.Amount) is > 0 and var personal
+            ? $"{Money.Show(personal)} of personal spending isn't counted, as it gets paid back." : "";
 
     /// <summary>Who paid the most between two dates, biggest first. Names are grouped the same way clients are matched.</summary>
     public static IReadOnlyList<NamedTotal> TopPayers(IEnumerable<MoneyEntry> entries, DateOnly from, DateOnly to, int take = 10) =>
@@ -73,7 +84,7 @@ public static class Ledger
     /// <summary>Expenses between two dates by category, biggest first.</summary>
     public static IReadOnlyList<NamedTotal> ByCategory(IEnumerable<MoneyEntry> entries, DateOnly from, DateOnly to) =>
         entries
-            .Where(e => e.Kind == EntryKind.Expense && e.Date >= from && e.Date <= to)
+            .Where(e => e.Kind == EntryKind.Expense && !IsPersonal(e) && e.Date >= from && e.Date <= to)
             .GroupBy(e => string.IsNullOrWhiteSpace(e.Category) ? "Other" : e.Category.Trim())
             .Select(g => new NamedTotal(g.Key, g.Sum(e => e.Amount)))
             .OrderByDescending(t => t.Amount)

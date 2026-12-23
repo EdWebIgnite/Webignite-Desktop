@@ -614,7 +614,8 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
 
     public void RestoreMessage(ProjectMessage message)
     {
-        store.SaveMessage(message with { Deleted = null });
+        // Changed now, after the delete: the merge with the other PC goes by which came last (RecordMerge).
+        store.SaveMessage(message with { Deleted = null, Changed = Now() });
         Changed?.Invoke(message.ProjectId);
     }
 
@@ -656,7 +657,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
 
     public void RestoreComment(TaskComment comment)
     {
-        store.SaveComment(comment with { Deleted = null });
+        store.SaveComment(comment with { Deleted = null, Changed = Now() });
         Changed?.Invoke(comment.ProjectId);
     }
 

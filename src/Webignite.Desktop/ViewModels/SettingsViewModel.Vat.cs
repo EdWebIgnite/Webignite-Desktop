@@ -46,6 +46,7 @@ public partial class SettingsViewModel
             return;
         }
         services.Settings.Documents = services.Settings.Documents with { Vat = registration };
+        vatBoxes.Kept();
         VatMessage = registration.From is { } from
             ? $"Saved. Quotes and invoices dated from {from.ToString("d MMM yyyy", CultureInfo.CurrentCulture)} carry VAT at {registration.Rate.ToString("0.##", CultureInfo.CurrentCulture)}%."
             : "Saved. Quotes and invoices carry no VAT.";

@@ -86,7 +86,7 @@ public static class MyWorkCopies
     private static string Cut(string? notes)
     {
         var text = (notes ?? "").Trim();
-        return text.Length <= NotesKept ? text : text[..NotesKept].TrimEnd() + "…";
+        return text.Length <= NotesKept ? text : Writing.PlainText.Cut(text, NotesKept).TrimEnd() + "…";
     }
 
     /// <summary>

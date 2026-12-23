@@ -12,8 +12,10 @@ public sealed class UptimeWatch(
     Func<UptimeSettings> settings,
     Action<UptimeSettings> save,
     Func<string, CancellationToken, Task<UptimePing>>? ping = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    Func<CancellationToken, Task<bool>>? online = null)
 {
+    private readonly Func<CancellationToken, Task<bool>> online = online ?? SiteChecker.OnlineAsync;
     private readonly Func<string, CancellationToken, Task<UptimePing>> ping = ping ?? SiteChecker.PingAsync;
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private bool running;
@@ -46,6 +48,11 @@ public sealed class UptimeWatch(
                     gate.Release();
                 }
             }));
+
+            // A site that didn't answer at all may be this PC's own internet: with none, what was found says nothing
+            // about the sites, so it isn't counted against them or announced.
+            if (pings.Any(p => p.Ping is { Up: false, Status: null }) && !await online(cancel))
+                pings = [.. pings.Where(p => p.Ping.Up || p.Ping.Status is not null)];
 
             // Read the settings again: a site may have been added or removed while the visits ran.
             var current = settings();

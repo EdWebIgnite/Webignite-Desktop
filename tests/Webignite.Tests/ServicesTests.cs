@@ -180,7 +180,7 @@ public sealed class ServicesTests : IDisposable
         var visits = 0;
         var watch = new UptimeWatch(store.ListClients, () => settings, s => settings = s,
             (domain, _) => { visits++; return Task.FromResult(new UptimePing(Now, false, null, 20_000, null, "The site didn't answer.")); },
-            new FixedClock(Now));
+            new FixedClock(Now), _ => Task.FromResult(true));
 
         var first = await watch.RunAsync(TestContext.Current.CancellationToken);
         var second = await watch.RunAsync(TestContext.Current.CancellationToken);
@@ -191,6 +191,19 @@ public sealed class ServicesTests : IDisposable
         Assert.Equal(2, visits);
         Assert.True(Uptime.IsDown(settings.Sites["karoocoffee.co.za"]));
         Assert.Equal(Now, watch.LastRun);
+    }
+
+    [Fact]
+    public async Task With_no_internet_here_no_site_is_said_to_be_down()
+    {
+        store.SaveClient(new Client { Id = "k", Name = "Karoo Coffee", Website = "https://karoocoffee.co.za" });
+        var settings = new UptimeSettings();
+        var watch = new UptimeWatch(store.ListClients, () => settings, s => settings = s,
+            (_, _) => Task.FromResult(new UptimePing(Now, false, null, 20_000, null, "The site didn't answer.")), new FixedClock(Now), _ => Task.FromResult(false));
+
+        Assert.Empty(await watch.RunAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(await watch.RunAsync(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(settings.Sites, s => Uptime.IsDown(s.Value));
     }
 
     [Fact]

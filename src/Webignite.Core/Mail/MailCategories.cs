@@ -109,7 +109,7 @@ public static class MailCategories
     public static string KeywordFor(string name, IEnumerable<string> taken)
     {
         var word = new StringBuilder();
-        foreach (var ch in name.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD))
+        foreach (var ch in Writing.PlainText.Decomposed(name.Trim().ToLowerInvariant()))
         {
             if (ch is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
                 word.Append(ch);

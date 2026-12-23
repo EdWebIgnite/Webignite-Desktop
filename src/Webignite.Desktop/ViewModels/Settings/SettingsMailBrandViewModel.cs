@@ -14,9 +14,15 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
     public SettingsMailBrandViewModel(AppServices services)
     {
         this.services = services;
+        Boxes = new("your mail layout", () => string.Join('\n', BrandCompany, BrandAddress, BrandPhone, BrandEmail, BrandWebsite, BrandBank, BrandTerms, BrandPayFast, brandLogoData?.Base64));
         BrandFors = [new Choice<string?>("Every company (shared)", null), .. services.Settings.Companies.Companies.Select(c => new Choice<string?>(c.Name, c.Id))];
         BrandFor = BrandFors[0];
     }
+
+    internal TypedBoxes Boxes { get; }
+
+    /// <summary>Reads the saved branding again, unless something typed here isn't saved yet.</summary>
+    public void Refresh() => Boxes.Read(LoadBrand);
 
     /// <summary>Whose branding is shown: the shared one, or a company's own, which its quotes and invoices use instead.</summary>
     public IReadOnlyList<Choice<string?>> BrandFors { get; }
@@ -75,6 +81,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
         BrandTerms = brand.TermsLink;
         BrandPayFast = brand.PayFastMerchantId;
         ShowLogo(brand.Logo is { Length: > 0 } logo ? (logo, brand.LogoType) : null);
+        Boxes.Kept();
     }
 
     /// <summary>The logo picked in the view: PNG or JPEG, at most 400 KB.</summary>
@@ -119,6 +126,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             TermsLink = BrandTerms.Trim(),
             PayFastMerchantId = BrandPayFast.Trim(),
         });
+        Boxes.Kept();
         SayBrand(BrandCompanyId is null
             ? $"Saved at {DateTime.Now:HH:mm}. Quote and invoice mails now go out in this layout, on both PCs."
             : $"Saved at {DateTime.Now:HH:mm}. {BrandFor.Label}'s quotes and invoices now go out in this layout, on both PCs.", problem: false);

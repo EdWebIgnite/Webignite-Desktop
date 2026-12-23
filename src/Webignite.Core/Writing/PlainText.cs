@@ -1,0 +1,55 @@
+using System.Globalization;
+using System.Text;
+
+namespace Webignite.Core.Writing;
+
+/// <summary>
+/// Cutting and folding text that may hold emoji. An emoji is two characters to .NET; half of one on its own is not
+/// valid text, and taking accents off it throws, so nothing here leaves half an emoji or trips over one.
+/// </summary>
+public static class PlainText
+{
+    /// <summary>The first <paramref name="length"/> characters, one fewer when the cut would fall through an emoji.</summary>
+    public static string Cut(string text, int length)
+    {
+        if (text.Length <= length)
+            return text;
+        return length > 0 && char.IsHighSurrogate(text[length - 1]) && char.IsLowSurrogate(text[length]) ? text[..(length - 1)] : text[..length];
+    }
+
+    /// <summary>The text with its accents apart from their letters, ready to drop. Half an emoji becomes a question mark box.</summary>
+    public static string Decomposed(string text) => Whole(text).Normalize(NormalizationForm.FormD);
+
+    /// <summary>One character without its accent; half an emoji is left as it is.</summary>
+    public static char WithoutAccent(char c) =>
+        c < 128 || char.IsSurrogate(c) ? c : c.ToString().Normalize(NormalizationForm.FormD)[0];
+
+    /// <summary>Without accents, lower case, for finding "léràto" by "lerato".</summary>
+    public static string Fold(string text)
+    {
+        var decomposed = Decomposed(text);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                builder.Append(char.ToLowerInvariant(c));
+        return builder.ToString();
+    }
+
+    // The same text with any half emoji made into the usual "unknown" mark, copied only when there is one.
+    private static string Whole(string text)
+    {
+        StringBuilder? mended = null;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!char.IsSurrogate(text[i]))
+                continue;
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                i++;
+                continue;
+            }
+            (mended ??= new StringBuilder(text))[i] = '\uFFFD';
+        }
+        return mended?.ToString() ?? text;
+    }
+}

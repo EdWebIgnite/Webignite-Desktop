@@ -1,0 +1,41 @@
+using System.Globalization;
+
+namespace Webignite.Data;
+
+/// <summary>The data is there but can't be unlocked on this PC: its key is missing, or Windows or the data refuses it.</summary>
+public class DataLockedException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+
+/// <summary>The way out when the data can't be unlocked: it is put aside, whole, so Ignis can start and restore a backup.</summary>
+public static class LockedData
+{
+    /// <summary>
+    /// Moves the database and its key into a folder of their own inside the data folder, and returns that folder.
+    /// Nothing is deleted. If one of the files can't be moved, those already moved go back and it throws.
+    /// </summary>
+    public static string PutAside(string root, DateTimeOffset now)
+    {
+        var aside = Path.Combine(root, "locked-" + now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(aside);
+        var moved = new List<(string From, string To)>();
+        try
+        {
+            foreach (var name in new[] { "webignite.db", "webignite.db-wal", "webignite.db-shm", "vault.key" })
+            {
+                var from = Path.Combine(root, name);
+                if (!File.Exists(from))
+                    continue;
+                var to = Path.Combine(aside, name);
+                File.Move(from, to);
+                moved.Add((from, to));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            foreach (var (from, to) in moved)
+                File.Move(to, from);
+            Directory.Delete(aside);
+            throw;
+        }
+        return aside;
+    }
+}

@@ -34,6 +34,7 @@ public sealed class AppServices : IDisposable
     public AppServices(LocalStore store)
     {
         Store = store;
+        store.SharedChanged += SendSoon;
         Documents = new DocumentService(store);
         Clients = new ClientService(store);
         Contacts = new ContactService(store);
@@ -77,10 +78,11 @@ public sealed class AppServices : IDisposable
 
     /// <summary>
     /// A browser nobody sees, for reading pages that scripts build, or null where there is none. Each call makes
-    /// a new one; whoever asked disposes it when the job is done.
+    /// a new one; whoever asked disposes it when the job is done. It has a folder of its own, apart from the Browser's,
+    /// so a site is read as a visitor sees it and never with somebody's sign-in.
     /// </summary>
     public Func<Web.IPageReader?> NewPageReader { get; init; } = () =>
-        OperatingSystem.IsWindows() ? new Web.WebView2Reader(Path.Combine(Webignite.Data.DataPaths.Root(), "browser")) : null;
+        OperatingSystem.IsWindows() ? new Web.WebView2Reader(Path.Combine(Webignite.Data.DataPaths.Root(), "browser-reader")) : null;
 
     /// <summary>DNS lookups for the DNS records tool.</summary>
     public DnsClient Dns { get; init; } = DnsClient.Default;
@@ -301,7 +303,7 @@ public sealed class AppServices : IDisposable
     private bool disposed;
 
     /// <summary>
-    /// A task or project changed here: it goes to your partner in a few seconds (<see cref="Webignite.Core.Sync.SyncTiming.SendAfter"/>),
+    /// A task, project, quote, invoice, client or anything else shared changed here: it goes to your partner in a few seconds (<see cref="Webignite.Core.Sync.SyncTiming.SendAfter"/>),
     /// and whatever they sent comes in at the same time, rather than waiting for the 15-minute sync. Changes close
     /// together go as one.
     /// </summary>
@@ -691,7 +693,8 @@ public sealed class AppServices : IDisposable
             var folder = BackupFolder;
             var version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
             // Copying the database takes seconds once it is big, so it is done off the screen's thread too.
-            var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version));
+            var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version,
+                dataRoot: DataPaths.Root(), couldNotRead: (path, e) => AppLog.Write("A file was left out of the backup: " + Path.GetFileName(path), e)));
             Settings.Backups = Settings.Backups with { LastBackup = started, LastFile = file, LastProblem = null, LastProblemAt = null };
             return new(true);
         }

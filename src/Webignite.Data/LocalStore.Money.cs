@@ -12,7 +12,7 @@ public sealed partial class LocalStore
     public MoneyEntry SaveEntry(MoneyEntry entry)
     {
         MarkStillHere("entry", entry.Id);
-        return PutEntry(entry with { Changed = clock.GetUtcNow() });
+        return Told(PutEntry(entry with { Changed = clock.GetUtcNow() }));
     }
 
     /// <summary>An entry as it came from the other PC, keeping its time.</summary>

@@ -16,6 +16,19 @@ public sealed record MeetingInvite
     /// <summary>The zone the invite was written in (its TZID), when it named one.</summary>
     public string? TimeZone { get; init; }
 
+    /// <summary>The invite's own id (its UID), the same on every mail about the meeting.</summary>
+    public string? InviteId { get; init; }
+
+    /// <summary>The mail says the meeting is off.</summary>
+    public bool Cancelled { get; init; }
+
+    /// <summary>This is about one date of a repeating meeting (it has a RECURRENCE-ID), the date it had before.</summary>
+    public DateOnly? OneDate { get; init; }
+
+    /// <summary>How it repeats, as the invite says it (its RRULE), and the days it leaves out.</summary>
+    public string? Repeats { get; init; }
+    public IReadOnlyList<DateOnly> LeftOut { get; init; } = [];
+
     /// <summary>The invite itself gave the day and time, so they can be trusted; otherwise they were guessed from the mail's words.</summary>
     public bool FromInvite { get; init; }
 }
@@ -147,10 +160,14 @@ public static partial class MeetingInvites
         // A part inside the event (a VALARM reminder) has fields of its own; the event's carry on after it ends.
         var inside = 0;
         var fields = new Dictionary<string, (string Params, string Value)>(StringComparer.OrdinalIgnoreCase);
+        var leftOut = new List<DateOnly>();
+        var cancelled = false;
         foreach (var line in unfolded.Split('\n'))
         {
             if (line.StartsWith("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase))
                 inEvent = true;
+            else if (!inEvent && line.Trim().Equals("METHOD:CANCEL", StringComparison.OrdinalIgnoreCase))
+                cancelled = true;
             else if (line.StartsWith("END:VEVENT", StringComparison.OrdinalIgnoreCase))
                 break;
             else if (inEvent && line.StartsWith("BEGIN:", StringComparison.OrdinalIgnoreCase))
@@ -161,7 +178,10 @@ public static partial class MeetingInvites
             {
                 var name = line[..colon];
                 var semi = name.IndexOf(';');
-                fields.TryAdd(semi < 0 ? name : name[..semi], (semi < 0 ? "" : name[(semi + 1)..], line[(colon + 1)..]));
+                var (what, given) = (semi < 0 ? name : name[..semi], semi < 0 ? "" : name[(semi + 1)..]);
+                fields.TryAdd(what, (given, line[(colon + 1)..]));
+                if (what.Equals("EXDATE", StringComparison.OrdinalIgnoreCase))
+                    leftOut.AddRange(line[(colon + 1)..].Split(',').Select(d => When(given, d, zone)).OfType<(DateTime At, bool)>().Select(d => DateOnly.FromDateTime(d.At)));
             }
         }
         if (!fields.TryGetValue("DTSTART", out var starts) || When(starts.Params, starts.Value, zone) is not { } start)
@@ -181,6 +201,11 @@ public static partial class MeetingInvites
             Location = location is not null && JoinLink(location) is { } l && l.Length >= location.Trim().Length - 2 ? null : location,
             JoinLink = link,
             FromInvite = true,
+            InviteId = Text("UID"),
+            Cancelled = cancelled || Text("STATUS")?.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase) == true,
+            Repeats = Text("RRULE"),
+            LeftOut = leftOut,
+            OneDate = fields.TryGetValue("RECURRENCE-ID", out var one) && When(one.Params, one.Value, zone) is { } was ? DateOnly.FromDateTime(was.At) : null,
             TimeZone = starts.Params.Split(';').FirstOrDefault(p => p.StartsWith("TZID=", StringComparison.OrdinalIgnoreCase))?[5..].Trim('"') is { Length: > 0 } tz
                 && TimeZones.Find(tz) is not null ? tz : null,
         };

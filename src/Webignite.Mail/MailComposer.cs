@@ -71,7 +71,7 @@ public static partial class MailComposer
             image.ContentId = imageId = MimeUtils.GenerateMessageId();
         }
         builder.HtmlBody = LinkPictures(Replies.HtmlPart(mail, imageId), builder);
-        var original = source is null ? null : MailReader.Parse(source).Attachments.ToList();
+        var original = source is null ? null : MailReader.Files(MailReader.Parse(source));
         foreach (var attachment in mail.Attachments)
         {
             if (attachment.FilePath is { } path)

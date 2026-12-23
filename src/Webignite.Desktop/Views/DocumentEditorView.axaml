@@ -261,6 +261,18 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <!-- Payments recorded here, with a way to take off one recorded by mistake. -->
+        <ItemsControl ItemsSource="{Binding PaymentRows}" IsVisible="{Binding HasPayments}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DocumentEditorViewModel+PaymentRow">
+              <DockPanel Margin="0,2">
+                <Button DockPanel.Dock="Right" Classes="link" Padding="6,0" Content="Take off" Command="{Binding TakeOffCommand}" IsVisible="{Binding CanTakeOff}"
+                        FontSize="{DynamicResource Text12}" VerticalAlignment="Top" ToolTip.Tip="Recorded by mistake? This takes it off, with its line under Money received, and the amount is owed again." />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Text}" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <ItemsControl ItemsSource="{Binding CreditNoteRows}" IsVisible="{Binding HasCreditNotes}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:DocumentEditorViewModel+CreditNoteRow">

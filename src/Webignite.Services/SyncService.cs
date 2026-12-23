@@ -199,6 +199,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
             if (!reply.Worked)
                 return new SyncResult(changed, count, reply.Problem, unreadable, TooBig: tooBig) { Kinds = kinds };
             store.MarkSent(batch.Select(r => (r.Kind, r.Id, takenBack.Contains(r) ? TakenBackMark + r.Fingerprint : r.Fingerprint)));
+            foreach (var r in batch.Where(r => IsShared(r.Kind)))
+                store.KeepAgreed(r.Kind, r.Id, r.Json);
             count += batch.Count;
             if (teamSent is not null && batch.Any(r => r.Kind == SyncKinds.Team))
             {

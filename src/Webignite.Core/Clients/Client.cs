@@ -50,6 +50,9 @@ public sealed record Client
     /// <summary>Everyone else who gets mail about the work, after <see cref="ProjectContactId"/>.</summary>
     public IReadOnlyList<string> ProjectAlso { get; init; } = [];
 
+    /// <summary>What the client was called before, so credit held for them is still found (<see cref="ClientNames"/>).</summary>
+    public IReadOnlyList<string> FormerNames { get; init; } = [];
+
     /// <summary>The matching contact in Xero, once known.</summary>
     public string? XeroContactId { get; init; }
 

@@ -121,6 +121,8 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
                 || !Usable(request.InviteCheck) || !Same(Hash(request.InviteCheck!), check))
                 return Outcome.Fail<SessionInfo>(400, "That invite code isn't right, or it has expired or been used. Ask for a new one.");
             (workspaceId, role) = (invited.WorkspaceId, AccountRoles.Member);
+            if (store.Members(workspaceId).Count >= AccountRules.MostPeople)
+                return Outcome.Fail<SessionInfo>(409, AccountRules.WorkspaceFull);
         }
         else
         {
@@ -213,7 +215,10 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
     public Result<SessionInfo> Refresh(RefreshRequest request)
     {
         var hash = Hash(request.RefreshToken ?? "");
-        if (store.SessionByRefresh(hash) is not { } session)
+        // The answer to its last swap may never have arrived (the line dropped, the PC slept): while nothing from that
+        // swap was used, the device may make it again.
+        var again = store.SessionByUnansweredRefresh(hash);
+        if ((again ?? store.SessionByRefresh(hash)) is not { } session)
         {
             // An old refresh token used again: someone may have copied it, so that device is signed out.
             if (store.SessionByOldRefresh(hash) is { } taken)
@@ -226,14 +231,22 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
             return Outcome.Fail<SessionInfo>(401, "Sign in again.");
         }
         var (access, refresh) = (NewToken(), NewToken());
-        if (!store.RotateSession(session.Id, hash, Hash(access), Now + AccessLife, Hash(refresh), Now + RefreshLife))
+        if (!(again is null
+                ? store.RotateSession(session.Id, hash, Hash(access), Now + AccessLife, Hash(refresh), Now + RefreshLife)
+                : store.RotateSessionAgain(session.Id, hash, Hash(access), Now + AccessLife, Hash(refresh), Now + RefreshLife)))
             return Outcome.Fail<SessionInfo>(401, "Sign in again.");
         return new Result<SessionInfo>(new SessionInfo(access, refresh, Now + AccessLife, Info(session.AccountId), store.MembershipOf(session.AccountId)!.WrappedKey));
     }
 
     /// <summary>The device behind an access token, while it's still good.</summary>
-    public ServerStore.Session? Authenticate(string? accessToken) =>
-        accessToken is { Length: > 0 } && store.SessionByAccess(Hash(accessToken)) is { } session && session.AccessExpires > Now ? session : null;
+    public ServerStore.Session? Authenticate(string? accessToken)
+    {
+        if (accessToken is not { Length: > 0 } || store.SessionByAccess(Hash(accessToken)) is not { } session || session.AccessExpires <= Now)
+            return null;
+        if (!session.Confirmed)
+            store.ConfirmSession(session.Id);
+        return session;
+    }
 
     public void SignOut(ServerStore.Session session) => store.RemoveSession(session.Id);
 
@@ -361,6 +374,8 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
             return Outcome.Fail<InviteInfo>(403, "Only the workspace's owner can invite people.");
         if (!Locked(wrappedKey) || !Usable(secretCheck))
             return Outcome.Fail<InviteInfo>(400, "Something was missing from the invite. Update Webignite and try again.");
+        if (store.Members(membership.WorkspaceId).Count >= AccountRules.MostPeople)
+            return Outcome.Fail<InviteInfo>(409, AccountRules.WorkspaceFull);
         var code = InviteCodes.New();
         var expires = Now + InviteLife;
         store.AddInvite(Hash(InviteCodes.Normal(code)), membership.WorkspaceId, accountId, expires, wrappedKey!, Hash(secretCheck!));

@@ -2023,6 +2023,47 @@ vm.Mail.Composer.DiscardCommand.Execute(null);
 vm.Mail.Open(vm.Mail.Mailboxes[0].Folders[0]);
 vm.Mail.Status = "";
 Save("mail-all-inboxes");
+vm.Mail.Search = "booking";
+Check("Searching offers the mail server too, and only while something is searched for", vm.Mail.CanSearchServer);
+Save("mail-search");
+vm.Mail.Search = "";
+Check("With nothing searched for, the mail server isn't offered", !vm.Mail.CanSearchServer);
+{
+    // A repeating invite, and the mail that cancels it.
+    var day = DateTime.Today.AddDays(7).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+    async Task Invite(uint uid, string method, string more)
+    {
+        var account = store.ListMailAccounts()[0];
+        var invite = new MimeKit.MimeMessage { Subject = "Weekly catch-up", MessageId = $"catch-up-{uid}@fairfield.example", Date = DateTimeOffset.Now };
+        invite.From.Add(new MimeKit.MailboxAddress("Lucy Dawson", "lucy@fairfieldphysio.co.uk"));
+        invite.Body = new MimeKit.MultipartAlternative
+        {
+            new MimeKit.TextPart("plain") { Text = "A short call each week." },
+            new MimeKit.TextPart("calendar") { Text = $"BEGIN:VCALENDAR\r\nMETHOD:{method}\r\nBEGIN:VEVENT\r\nUID:catch-up\r\nSUMMARY:Weekly catch-up\r\nDTSTART:{day}T090000\r\nDTEND:{day}T093000\r\n{more}END:VEVENT\r\nEND:VCALENDAR\r\n" },
+        };
+        store.SaveMailBody(account.Id, "INBOX", uid, Webignite.Mail.MailComposer.ToBytes(invite));
+        var summary = new Webignite.Core.Mail.MailSummary
+        {
+            AccountId = account.Id, Folder = "INBOX", Uid = uid, MessageId = invite.MessageId, Date = invite.Date, Subject = invite.Subject, Seen = true,
+            From = new("Lucy Dawson", "lucy@fairfieldphysio.co.uk"), To = [new(null, account.Address)],
+        };
+        store.SaveMailSummaries([summary]);
+        vm.Mail.Open(vm.Mail.Mailboxes[0].Folders[0]);
+        await vm.Mail.Select(vm.Mail.Messages.First(m => m.Summary.Uid == uid));
+        for (var i = 0; i < 100 && vm.Mail.Reader is { IsLoading: true }; i++)
+            await Task.Delay(20);
+    }
+    await Invite(9901, "REQUEST", "RRULE:FREQ=WEEKLY;COUNT=6\r\n");
+    Check("A repeating invite offers every date", vm.Mail.Reader is { MeetingRepeats: true });
+    Save("mail-invite-repeats");
+    vm.Mail.Reader!.AddMeetingCommand.Execute(null);
+    await Invite(9902, "CANCEL", "");
+    Check("The mail that cancels it offers to take it out", vm.Mail.Reader is { CanTakeOutMeeting: true });
+    Save("mail-invite-cancelled");
+    vm.Mail.Reader!.TakeOutMeetingCommand.Execute(null);
+    store.DeleteMailMessages(store.ListMailAccounts()[0].Id, "INBOX", [9901, 9902]);
+    vm.Mail.Open(vm.Mail.Mailboxes[0].Folders[0]);
+}
 // Organising: a category across both mailboxes, several messages picked, a quick filter, the editors.
 vm.Mail.Open(vm.Mail.Categories.First(c => c.Keyword == "clients"));
 Save("mail-category");

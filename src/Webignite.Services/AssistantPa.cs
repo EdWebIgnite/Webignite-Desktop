@@ -96,10 +96,13 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         [.. Core.Calendar.Diaries.Check(store.ListEvents(Today, Today.AddDays(days)), Diaries, Today, Today.AddDays(days))
             .Select(f => new { Date = D(f.Date), Kind = f.Kind.ToString(), f.Text, Meetings = f.Events.Select(e => new { e.Id, e.Title, Start = T(e.Start) }) })];
 
+    // Only the mailboxes the person shares with assistants: a private one's senders and subjects stay private too.
+    private IReadOnlyList<MailAccount> Shared() => AssistantMail.Visible(store.ListMailAccounts());
+
     private List<MailSummary> Inbox()
     {
         var inbox = new List<MailSummary>();
-        foreach (var account in store.ListMailAccounts())
+        foreach (var account in Shared())
             if (store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox) is { } folder)
                 inbox.AddRange(store.ListMailSummaries(account.Id, folder.Path, 200));
         return inbox;
@@ -183,7 +186,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     /// <summary>A reply to a mail in the inbox, to open in Mail on Confirm.</summary>
     public Prepared DraftReply(string account, string folder, uint uid, string body, string? why)
     {
-        var mail = store.ListMailSummaries(account, folder, 500).FirstOrDefault(m => m.Uid == uid)
+        var mail = (Shared().Any(a => a.Id == account) ? store.ListMailSummaries(account, folder, 500) : []).FirstOrDefault(m => m.Uid == uid)
             ?? throw new ArgumentException("That mail isn't there. Use triage or search_mail to find it.");
         var subject = mail.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? mail.Subject : "Re: " + mail.Subject;
         return Keep(New(ProposalKind.Reply, $"Reply to {mail.From?.Name ?? mail.From?.Address}: {mail.Subject}", why)
@@ -218,6 +221,13 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         var result = Setting<MorningResult>("morning-sweep");
         if (result.Day != Today)
             return new Morning(null, null, ["The morning sweep hasn't run today. Eddie can run it from Settings, Reminders and sweeps."], [], [], [], [], []);
+        var shared = Shared().Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        result = result with
+        {
+            Quiet = [.. result.Quiet.Where(q => shared.Contains(q.AccountId))],
+            Kept = [.. result.Kept.Where(r => shared.Contains(r.AccountId))],
+            ToCheck = [.. result.ToCheck.Where(r => shared.Contains(r.AccountId))],
+        };
         var lines = new[] { MorningLines.Sorting(result), MorningLines.Quiet(result), MorningLines.Diary(result), MorningLines.Receipts(result) }.OfType<string>().ToList();
         static object Receipt(ReceiptFound r) => new { Spend = r.Party, Amount = r.Amount, Date = D(r.EntryDate), r.FileName, r.From, r.Why };
         return new Morning(D(result.Day), result.At.ToString("HH:mm", CultureInfo.InvariantCulture), lines,

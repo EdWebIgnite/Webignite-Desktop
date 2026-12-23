@@ -333,7 +333,7 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
         open = null;
         IsOpen = false;
         if (gone is not null)
-            services.OfferUndo($"Deleted {gone.Name}", () => services.Contacts.Restore(gone));
+            services.OfferUndo($"Deleted {gone.Contact.Name}", () => services.Contacts.Restore(gone));
     }
 
     /// <summary>A person's right-click menu in the list: open them, mail them, their client, copy how to reach them, Remove.</summary>
@@ -365,7 +365,7 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
             return;
         }
         if (services.Contacts.Delete(row.Person.Id) is { } gone)
-            services.OfferUndo($"Removed {gone.Name}", () => services.Contacts.Restore(gone));
+            services.OfferUndo($"Removed {gone.Contact.Name}", () => services.Contacts.Restore(gone));
     }
 
     public string AddEmailText =>Emails.Count == 0 ? "+ Add an email" : "+ Another email";

@@ -297,10 +297,11 @@ public sealed partial class MorningTouchRow(TouchPerson touch, DateOnly today, M
 /// <summary>A diary problem: what and when, and the change that would fix it, or the diary at its day.</summary>
 public sealed partial class MorningDiaryRow(DiaryProblem problem, DiaryProposal? fix, DateOnly today, MorningCardPart card)
 {
-    public string Day => Wording.Capital(Wording.Day(problem.Date, today));
+    public string Day => Wording.Capital(Wording.Day(problem.Date, today)) + (Told is { } told ? $". The change: {fix!.Text}. {told}" : "");
     public string Text => problem.Text;
     public bool CanFix => fix is not null;
-    public string FixTip => fix?.Text ?? "";
+    public string FixTip => fix is null ? "" : fix.Text + (Told is { } told ? ". " + told : "");
+    private string? Told => fix is null ? null : DiaryProposals.GuestsTold(fix.Before);
 
     [RelayCommand]
     private Task Fix() => fix is null ? Task.CompletedTask : card.Fix(problem, fix);

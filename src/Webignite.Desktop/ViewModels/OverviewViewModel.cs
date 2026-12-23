@@ -247,6 +247,11 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     private void ShowProposals() =>
         Proposals = [.. services.Proposals.Waiting.OrderBy(p => p.Created).Take(8).Select(p => new ProposalWaitingRow(p, this))];
 
+    /// <summary>What a proposed meeting move tells the guests, or null (<see cref="Webignite.Core.Calendar.DiaryProposals.GuestsTold"/>).</summary>
+    internal string? GuestsTold(Webignite.Core.Assistants.AssistantProposal proposal) =>
+        proposal.Kind == Webignite.Core.Assistants.ProposalKind.MoveMeeting && proposal.EventId is { } id && services.Store.GetEvent(id) is { } meeting
+            ? Webignite.Core.Calendar.DiaryProposals.GuestsTold(meeting) : null;
+
     internal async Task Confirm(Webignite.Core.Assistants.AssistantProposal proposal)
     {
         ProposalsMessage = await services.Proposals.ConfirmAsync(proposal) ?? "";
@@ -479,7 +484,8 @@ public sealed partial class ProposalWaitingRow(Webignite.Core.Assistants.Assista
     public string Title => proposal.Title;
     public string Detail => $"{proposal.From}" + (proposal.Why is { } why ? ": " + why : "")
         + (proposal.Kind is Webignite.Core.Assistants.ProposalKind.Reply or Webignite.Core.Assistants.ProposalKind.Summary or Webignite.Core.Assistants.ProposalKind.Chase
-            ? ". Confirm opens it in Mail to read and send." : ".");
+            ? ". Confirm opens it in Mail to read and send." : ".")
+        + (owner.GuestsTold(proposal) is { } told ? " " + told : "");
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private Task Confirm() => owner.Confirm(proposal);

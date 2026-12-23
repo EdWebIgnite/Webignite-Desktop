@@ -8,9 +8,9 @@ using Webignite.Core.Backups;
 namespace Webignite.Data;
 
 /// <summary>
-/// Makes and restores encrypted backups. A backup holds a copy of the database and the key that unlocks it,
-/// all sealed with the backup password, so it can be restored on a new PC. Mailbox passwords and the Xero
-/// sign-in stay in Credential Manager and are not in the backup.
+/// Makes and restores encrypted backups. A backup holds a copy of the database and the key that unlocks it, and the
+/// files Ignis keeps beside it (<see cref="FileFolders"/>), all sealed with the backup password, so it can be restored
+/// on a new PC. Mailbox passwords and the Xero sign-in stay in Credential Manager and are not in the backup.
 /// </summary>
 public static class Backups
 {
@@ -18,6 +18,15 @@ public static class Backups
     private const string DatabaseEntry = "webignite.db";
     private const string KeyEntry = "vault.key";
     private const string InfoEntry = "info.json";
+    private const string FilesEntry = "files/";
+    private const string FilesFolder = "files";
+
+    /// <summary>
+    /// The folders beside the database that hold the only copy of something: receipts and supplier bills, card
+    /// statements, and files on tasks. Chat files are in the database itself; the rest (logs, the browser's own data,
+    /// PDFs on their way out) is made again when needed.
+    /// </summary>
+    public static IReadOnlyList<string> FileFolders { get; } = ["receipts", "statements", "attachments"];
 
     private sealed record Info(DateTimeOffset Made, string? AppVersion);
 
@@ -32,10 +41,12 @@ public static class Backups
 
     /// <summary>
     /// Seals a snapshot into the backup folder and removes the oldest backups beyond <see cref="BackupRules.Keep"/>.
-    /// Safe to run on a background thread. Returns the new file's path.
+    /// Safe to run on a background thread. Returns the new file's path. <paramref name="dataRoot"/> is where the
+    /// <see cref="FileFolders"/> are; <paramref name="couldNotRead"/> hears of a file another program held shut, which
+    /// is left out rather than losing the whole backup over it.
     /// </summary>
     public static string Seal(string snapshot, byte[] vaultKey, string password, string folder, DateTimeOffset now,
-        string? appVersion = null, int iterations = BackupCrypto.DefaultIterations)
+        string? appVersion = null, int iterations = BackupCrypto.DefaultIterations, string? dataRoot = null, Action<string, Exception>? couldNotRead = null)
     {
         var target = Path.Combine(folder, BackupRules.FileName(now));
         var partial = target + ".partial";
@@ -56,6 +67,8 @@ public static class Backups
                         zip.CreateEntryFromFile(Path.Combine(snapshot, DatabaseEntry), DatabaseEntry, CompressionLevel.Fastest);
                         using (var key = zip.CreateEntry(KeyEntry, CompressionLevel.NoCompression).Open())
                             key.Write(vaultKey);
+                        if (dataRoot is not null)
+                            AddFiles(zip, dataRoot, couldNotRead);
                         using var info = zip.CreateEntry(InfoEntry).Open();
                         JsonSerializer.Serialize(info, new Info(now, appVersion));
                     }
@@ -87,6 +100,33 @@ public static class Backups
         }
     }
 
+    private static void AddFiles(ZipArchive zip, string dataRoot, Action<string, Exception>? couldNotRead)
+    {
+        foreach (var name in FileFolders)
+        {
+            var from = Path.Combine(dataRoot, name);
+            if (!Directory.Exists(from))
+                continue;
+            foreach (var path in Directory.EnumerateFiles(from, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+            {
+                FileStream file;
+                try
+                {
+                    file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    couldNotRead?.Invoke(path, e);
+                    continue;
+                }
+                // Mostly PDFs and photos, which are as small as they get already.
+                using (file)
+                using (var entry = zip.CreateEntry(FilesEntry + Path.GetRelativePath(dataRoot, path).Replace('\\', '/'), CompressionLevel.Fastest).Open())
+                    file.CopyTo(entry);
+            }
+        }
+    }
+
     /// <summary>The app's own backup files in a folder, newest first.</summary>
     public static IReadOnlyList<BackupFile> List(string folder)
     {
@@ -115,11 +155,10 @@ public static class Backups
         Directory.CreateDirectory(staging);
         try
         {
-            // Unlocked in memory, never as a file: the zip holds the raw key, which mustn't touch the disk.
-            using var plain = new MemoryStream();
-            using (var input = File.OpenRead(backupPath))
-                BackupCrypto.Decrypt(input, plain, password);
-            plain.Position = 0;
+            // Unlocked a piece at a time as it is read, never as a file: the zip holds the raw key, which mustn't touch
+            // the disk, and the whole of it may be more than fits in memory.
+            using var input = File.OpenRead(backupPath);
+            using var plain = BackupCrypto.OpenRead(input, password);
 
             Info info;
             byte[] key;
@@ -134,8 +173,16 @@ public static class Backups
                 key = keyBytes.ToArray();
                 using var infoStream = zip.GetEntry(InfoEntry)?.Open() ?? throw new InvalidDataException("The backup is incomplete.");
                 info = JsonSerializer.Deserialize<Info>(infoStream) ?? throw new InvalidDataException("The backup is incomplete.");
+                var files = Path.GetFullPath(Path.Combine(staging, FilesFolder)) + Path.DirectorySeparatorChar;
+                foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith(FilesEntry, StringComparison.Ordinal) && e.Name.Length > 0))
+                {
+                    var target = Path.GetFullPath(Path.Combine(files, entry.FullName[FilesEntry.Length..]));
+                    if (!target.StartsWith(files, StringComparison.Ordinal))
+                        throw new InvalidDataException("This backup file is damaged.");
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    entry.ExtractToFile(target);
+                }
             }
-            CryptographicOperations.ZeroMemory(plain.GetBuffer());
 
             // Prove the key opens the database before anything is replaced.
             using (var store = new LocalStore(Path.Combine(staging, DatabaseEntry), new Vault(key)))
@@ -188,6 +235,7 @@ public static class Backups
             if (File.Exists(current))
                 File.Copy(current, Path.Combine(aside, name), overwrite: true);
         }
+        PutFiles(Path.Combine(pending, FilesFolder), dataRoot, aside);
         foreach (var name in new[] { "webignite.db-wal", "webignite.db-shm" })
             File.Delete(Path.Combine(dataRoot, name));
 
@@ -195,6 +243,28 @@ public static class Backups
         saveKey(restoredKey);
         Directory.Delete(pending, recursive: true);
         return true;
+    }
+
+    // The backup's receipts, statements and files on tasks go back where they were; one there now under the same name goes
+    // aside first. Files made since the backup stay: nothing points at them, and they may be the only copy. Each is moved
+    // on its own, so a start that is cut off part way carries on with the rest.
+    private static void PutFiles(string files, string dataRoot, string aside)
+    {
+        if (!Directory.Exists(files))
+            return; // made before backups held files: the ones here are left as they are
+        foreach (var path in Directory.GetFiles(files, "*", SearchOption.AllDirectories))
+        {
+            var name = Path.GetRelativePath(files, path);
+            var target = Path.Combine(dataRoot, name);
+            if (File.Exists(target))
+            {
+                var kept = Path.Combine(aside, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+                File.Move(target, kept, overwrite: true);
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Move(path, target);
+        }
     }
 
     /// <summary>Whether another program has the file open. Windows refuses a second open that shares nothing.</summary>

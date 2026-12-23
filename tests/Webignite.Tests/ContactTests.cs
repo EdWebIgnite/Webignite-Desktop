@@ -136,6 +136,29 @@ public sealed class ContactTests : IDisposable
     }
 
     [Fact]
+    public void A_renamed_clients_retainer_goes_with_the_name()
+    {
+        var karoo = clients.Add("Karoo Coffee");
+        var retainer = store.SaveRetainer(new Webignite.Core.Retainers.Retainer { Id = "r", ClientName = "Karoo Coffee", Title = "Hosting", Starts = Samples.Today, Lines = [] });
+        clients.SaveDetails(clients.Get(karoo.Id)! with { Name = "Karoo Roasters" });
+        Assert.Equal("Karoo Roasters", store.GetRetainer(retainer.Id)!.ClientName);
+        Assert.Equal(["Karoo Coffee"], clients.Get(karoo.Id)!.FormerNames);
+    }
+
+    [Fact]
+    public void Undo_of_removing_a_person_makes_them_the_contact_person_again()
+    {
+        var karoo = clients.Add("Karoo Coffee Roasters");
+        var (thandi, _) = contacts.Save(Someone("Thandi Mokoena", "thandi@karoocoffee.co.za", clientId: karoo.Id));
+        contacts.MakeMain(karoo.Id, thandi!.Id);
+        contacts.MakeBilling(karoo.Id, thandi.Id);
+
+        contacts.Restore(contacts.Delete(thandi.Id)!);
+        var client = clients.Get(karoo.Id)!;
+        Assert.Equal((thandi.Id, thandi.Id, "thandi@karoocoffee.co.za"), (client.MainContactId, client.BillingContactId, client.Email));
+    }
+
+    [Fact]
     public void Groups_are_listed_once_each_A_to_Z()
     {
         var people = new[]

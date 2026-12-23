@@ -14,7 +14,7 @@ public sealed partial class LocalStore
         // The created time is in its own column, so the document itself needn't be unlocked to keep it.
         using var created = Command("SELECT created FROM documents WHERE id = $id", ("$id", stored.Id));
         var first = created.ExecuteScalar() is string kept ? DateTimeOffset.Parse(kept, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) : now;
-        return Write(stored with { Created = first, Updated = now });
+        return Told(Write(stored with { Created = first, Updated = now }));
     }
 
     /// <summary>

@@ -28,6 +28,16 @@ public static class CompanyBilling
     public static string XeroTaxType(Company? company) =>
         VatRate(company) is not null && company!.XeroTaxType is { Length: > 0 } type ? type : "NONE";
 
+    /// <summary>Xero's name for sales at 0%, to a client marked zero-rated.</summary>
+    public const string XeroZeroRated = "ZERORATEDOUTPUT";
+
+    /// <summary>
+    /// The Xero tax rate for one document's lines, so Xero works out the VAT Ignis shows: none when it carries no VAT
+    /// (dated before the registration), zero-rated at 0%, else the company's sales rate.
+    /// </summary>
+    public static string XeroTaxType(Company? company, Document document) =>
+        document.VatRate switch { null => "NONE", 0 => VatRate(company) is null ? "NONE" : XeroZeroRated, _ => XeroTaxType(company) };
+
     /// <summary>Puts a company's currency and VAT on a new document, so a company switch changes both.</summary>
     public static Document Apply(Document doc, Company company) => doc with
     {

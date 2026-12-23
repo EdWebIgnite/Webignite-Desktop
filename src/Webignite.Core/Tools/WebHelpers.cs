@@ -544,7 +544,7 @@ public static class TextCases
     private static string Plain(string text)
     {
         var plain = new StringBuilder(text.Length);
-        foreach (var c in text.Normalize(NormalizationForm.FormD))
+        foreach (var c in Writing.PlainText.Decomposed(text))
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
                 plain.Append(c);
         return plain.ToString().Normalize(NormalizationForm.FormC);

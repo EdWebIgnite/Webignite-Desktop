@@ -368,6 +368,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         OnPropertyChanged(nameof(ShowsAssistants));
         OnPropertyChanged(nameof(ShowsMailList));
         OnPropertyChanged(nameof(EmptyText));
+        ServerSearchChanged();
         searching?.Cancel();
         searching = null;
         var query = value.Trim();
@@ -401,6 +402,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         for (var i = 0; i < Filters.Count; i++)
             Filters[i].IsOn = filters[i] == value;
         OnPropertyChanged(nameof(EmptyText));
+        ServerSearchChanged();
         ShowMessages();
     }
 
@@ -599,7 +601,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         if (Filter == MailFilter.Waiting)
             list = MailWaiting.Find(services, DateTimeOffset.Now).Select(u => u.Mail); // sent mail from every mailbox, whatever folder is open
         else if (Search.Trim().Length > 0)
-            list = searched ?? services.Store.SearchMail(ids, Search.Trim());
+            list = WithServerFinds(searched ?? services.Store.SearchMail(ids, Search.Trim()));
         else if (CurrentCategory is { } category)
             list = services.Store.FindMail(ids, s => MailCategories.Has(s, category.Keyword) && !InBin(s), 500);
         else if (CurrentFolder is { Kind: FolderKind.Important })
@@ -629,7 +631,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         }
         var clientOf = ClientMail.Finder(services.Clients.List());
         var arrival = SnoozePart.Arrival();
-        var threads = Conversations ? MailThreads.Group(kept, arrival) : MailThreads.Single(kept, arrival);
+        var threads = Conversations ? MailThreads.Group(kept, arrival, accounts.Select(a => a.Address)) : MailThreads.Single(kept, arrival);
         rebuilding = true;
         try
         {

@@ -10,13 +10,23 @@ namespace Webignite.Desktop.Files;
 /// </summary>
 public static class QuickActionRunner
 {
-    public static Task Rotate(IReadOnlyList<string> pictures, int degrees) => Task.Run(() => RotateNow(pictures, degrees));
-
-    public static void RotateNow(IReadOnlyList<string> pictures, int degrees)
+    /// <summary>
+    /// Turns pictures in their own files. Returns a copy of each as it was, for Undo: turning a photo back would save it
+    /// a second time and lose a little more of it.
+    /// </summary>
+    public static Task<IReadOnlyList<(string Path, string Copy)>> Rotate(IReadOnlyList<string> pictures, int degrees) => Task.Run(() =>
     {
+        var folder = Directory.CreateTempSubdirectory("webignite-undo-").FullName;
+        var were = new List<(string, string)>();
         foreach (var picture in pictures)
+        {
+            var copy = Path.Combine(folder, $"{were.Count}{Path.GetExtension(picture)}");
+            File.Copy(picture, copy);
             Webignite.Tools.PictureTools.Rotate(picture, degrees);
-    }
+            were.Add((picture, copy));
+        }
+        return (IReadOnlyList<(string, string)>)were;
+    });
 
     /// <summary>Web-sized copies beside the originals, as Tools' image shrinker makes them.</summary>
     public static Task<IReadOnlyList<string>> Shrink(IReadOnlyList<string> pictures) => Task.Run(() =>

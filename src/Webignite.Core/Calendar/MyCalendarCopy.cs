@@ -88,7 +88,7 @@ public static class MyCalendarCopies
     private static string Cut(string? notes)
     {
         var text = (notes ?? "").Trim();
-        return text.Length <= NotesKept ? text : text[..NotesKept].TrimEnd() + "…";
+        return text.Length <= NotesKept ? text : Writing.PlainText.Cut(text, NotesKept).TrimEnd() + "…";
     }
 
     /// <summary>From today on, a day at a time, all-day entries first and then by time; days with nothing are left out.</summary>

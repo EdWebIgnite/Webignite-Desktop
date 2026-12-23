@@ -59,13 +59,13 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         {
             using (var imap = MailTls.Checked(new ImapClient { Timeout = 30_000 }))
             {
-                await imap.ConnectAsync(account.ImapHost, account.ImapPort, SecureSocketOptions.Auto, cancel);
+                await imap.ConnectAsync(account.ImapHost, account.ImapPort, MailTls.Security(account.ImapHost, account.ImapPort), cancel);
                 await imap.AuthenticateAsync(account.SignInName, password, cancel);
                 await imap.DisconnectAsync(true, cancel);
             }
             using (var smtp = MailTls.Checked(new SmtpClient { Timeout = 30_000 }))
             {
-                await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, SecureSocketOptions.Auto, cancel);
+                await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, MailTls.Security(account.SmtpHost, account.SmtpPort), cancel);
                 await smtp.AuthenticateAsync(account.SignInName, password, cancel);
                 await smtp.DisconnectAsync(true, cancel);
             }
@@ -105,6 +105,10 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             await SyncFolderAsync(account, folder.Path, cancel: cancel);
     }
 
+    // What is fetched of a mail for the list.
+    private const MessageSummaryItems SummaryItems = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags
+        | MessageSummaryItems.InternalDate | MessageSummaryItems.Size | MessageSummaryItems.BodyStructure | MessageSummaryItems.PreviewText;
+
     /// <summary>
     /// Brings one folder up to date: new mail is fetched, mail removed on the server is removed here,
     /// and read and flag marks are copied across.
@@ -135,11 +139,9 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                     ? missing.Take(FirstSync).ToList()
                     : missing.Where(u => u.Id > oldestKnown).Concat(older ? missing.Where(u => u.Id < oldestKnown).Take(FirstSync) : []).ToList();
 
-                const MessageSummaryItems items = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags
-                    | MessageSummaryItems.InternalDate | MessageSummaryItems.Size | MessageSummaryItems.BodyStructure | MessageSummaryItems.PreviewText;
                 foreach (var batch in toFetch.Chunk(100))
                 {
-                    var summaries = await folder.FetchAsync(batch, items, cancel);
+                    var summaries = await folder.FetchAsync(batch, SummaryItems, cancel);
                     store.SaveMailSummaries(summaries.Select(s => ToSummary(account.Id, path, s)));
                 }
 
@@ -211,6 +213,63 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         return mime;
     }
 
+    /// <summary>How many of the newest finds in each folder a search of the server brings back.</summary>
+    private const int FoundPerFolder = 50;
+
+    /// <summary>
+    /// Asks the mail server for mail with every one of these words in it (who it is from or to, the subject or the text),
+    /// in every folder but Trash and Junk, and returns what isn't kept on this PC. It isn't kept now either: the next
+    /// check would take an old mail for the oldest one here and fetch everything since. One folder at a time, so opening
+    /// a mail doesn't wait for the whole search.
+    /// </summary>
+    public async Task<IReadOnlyList<MailSummary>> SearchServerAsync(MailAccount account, string text, CancellationToken cancel = default)
+    {
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+            return [];
+        var query = words.Select(w => (SearchQuery)SearchQuery.FromContains(w).Or(SearchQuery.ToContains(w)).Or(SearchQuery.CcContains(w))
+            .Or(SearchQuery.SubjectContains(w)).Or(SearchQuery.BodyContains(w))).Aggregate((a, b) => a.And(b));
+        var found = new List<MailSummary>();
+        foreach (var kept in store.ListMailFolders(account.Id).Where(f => f.Role is not (FolderRole.Trash or FolderRole.Junk)))
+        {
+            var known = store.KnownMailUids(account.Id, kept.Path);
+            found.AddRange(await WithImap(account, async imap =>
+            {
+                IMailFolder folder;
+                try
+                {
+                    folder = await imap.GetFolderAsync(kept.Path, cancel);
+                    await folder.OpenAsync(FolderAccess.ReadOnly, cancel);
+                }
+                catch (Exception e) when (e is FolderNotFoundException or ImapCommandException)
+                {
+                    return []; // taken away since the last check, or a folder that holds only folders
+                }
+                try
+                {
+                    var uids = (await folder.SearchAsync(query, cancel)).Where(u => !known.Contains(u.Id)).OrderByDescending(u => u.Id).Take(FoundPerFolder).ToList();
+                    if (uids.Count == 0)
+                        return [];
+                    var summaries = await folder.FetchAsync(uids, SummaryItems, cancel);
+                    return summaries.Select(s => ToSummary(account.Id, kept.Path, s)).ToList();
+                }
+                finally
+                {
+                    await folder.CloseAsync(false, cancel);
+                }
+            }, cancel));
+        }
+        return MailSearch.Newest(found);
+    }
+
+    // Marks go on the copy kept here only when there is one. Mail found on the server by a search isn't kept (SearchServerAsync).
+    private void SaveKept(string accountId, IEnumerable<MailSummary> updated) =>
+        store.SaveMailSummaries(updated.GroupBy(s => s.Folder).SelectMany(g =>
+        {
+            var known = store.KnownMailUids(accountId, g.Key).ToHashSet();
+            return g.Where(s => known.Contains(s.Uid));
+        }).ToList());
+
     /// <summary>Marks mail from one mailbox read or unread, important or not, all in one go. Returns the mail as it is now.</summary>
     public async Task<IReadOnlyList<MailSummary>> MarkAsync(MailAccount account, IReadOnlyList<MailSummary> mail, MailMark mark, bool on,
         CancellationToken cancel = default)
@@ -228,7 +287,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             MailMark.Important => s with { Flagged = on },
             _ => s with { Answered = on },
         }).ToList();
-        store.SaveMailSummaries(updated);
+        SaveKept(account.Id, updated);
         return updated;
     }
 
@@ -238,7 +297,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     {
         await StoreAsync(account, mail, new StoreFlagsRequest(on ? StoreAction.Add : StoreAction.Remove, [keyword]) { Silent = true }, cancel);
         var updated = mail.Select(s => MailCategories.With(s, keyword, on)).ToList();
-        store.SaveMailSummaries(updated);
+        SaveKept(account.Id, updated);
         return updated;
     }
 
@@ -526,8 +585,11 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         try
         {
             using var smtp = MailTls.Checked(new SmtpClient { Timeout = 120_000 });
-            await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, SecureSocketOptions.Auto, cancel);
+            await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, MailTls.Security(account.SmtpHost, account.SmtpPort), cancel);
             await smtp.AuthenticateAsync(account.SignInName, password, cancel);
+            // Marks for this app alone, on a draft Claude or ChatGPT saved: not for whoever gets the mail.
+            message.Headers.Remove(MailComposer.DraftedByHeader);
+            message.Headers.Remove(MailComposer.EditedHeader);
             handedOver = true;
             await smtp.SendAsync(message, cancel);
             try
@@ -671,7 +733,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             Flagged = flags.HasFlag(MessageFlags.Flagged),
             Keywords = s.Keywords?.ToList() ?? [],
             Answered = flags.HasFlag(MessageFlags.Answered),
-            HasAttachments = s.Attachments?.Any() == true,
+            HasAttachments = s.Attachments?.Any() == true || s.BodyParts?.Any(p => p.ContentId is null && !string.IsNullOrWhiteSpace(p.FileName)) == true,
             Size = s.Size ?? 0,
         };
     }
@@ -708,7 +770,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                 try
                 {
                     if (!connection.Client.IsConnected)
-                        await connection.Client.ConnectAsync(account.ImapHost, account.ImapPort, SecureSocketOptions.Auto, cancel);
+                        await connection.Client.ConnectAsync(account.ImapHost, account.ImapPort, MailTls.Security(account.ImapHost, account.ImapPort), cancel);
                     if (!connection.Client.IsAuthenticated)
                         await connection.Client.AuthenticateAsync(account.SignInName, password, cancel);
                     started = true;
@@ -739,6 +801,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         SocketException or IOException or ServiceNotConnectedException => new MailException("The connection to the mail server dropped. Try again in a moment.", e),
         SslHandshakeException ssl => new MailException(
             "The mail server's security certificate couldn't be checked." + (MailTls.Reason(ssl) is { } why ? " " + why : ""), e),
+        // Thrown when encryption was asked for and the server has none (MailTls.Security).
+        NotSupportedException => new MailException(MailTls.NotEncrypted, e),
         FolderNotFoundException => new MailException("That folder is no longer on the server.", e),
         MessageNotFoundException => new MailException("That message is no longer on the server.", e),
         _ => new MailException("The mail server said: " + e.Message, e),

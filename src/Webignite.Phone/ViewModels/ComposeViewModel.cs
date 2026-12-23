@@ -196,9 +196,31 @@ public sealed partial class ComposeViewModel : PhonePage
     /// <summary>Undo was tapped before the mail went: it's open again, as it was.</summary>
     internal void Undone() => handedOver = false;
 
+    // Going to Drafts while the Undo wait runs; anything else that touches the draft waits for it.
+    private Task keeping = Task.CompletedTask;
+
+    /// <summary>
+    /// Keeps the mail in Drafts while Undo is offered and it goes, as Android may close Ignis at any moment behind
+    /// another app: then it is still in Drafts. The draft is taken away once the mail has gone.
+    /// </summary>
+    internal void KeepWhileGoing() => keeping = KeepNow();
+
+    private async Task KeepNow()
+    {
+        try
+        {
+            DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid);
+        }
+        catch (MailException)
+        {
+            // Sending is tried all the same, and says what is wrong if that fails too.
+        }
+    }
+
     /// <summary>Sends the mail now. A mail that didn't go is kept in Drafts, unless it may have gone after all.</summary>
     internal async Task<(bool Sent, string Said)> SendNowAsync()
     {
+        await keeping;
         try
         {
             var note = await Services.Mail.SendAsync(From, Build(), answering, DraftUid);
@@ -225,6 +247,7 @@ public sealed partial class ComposeViewModel : PhonePage
     [RelayCommand]
     private async Task KeepDraft()
     {
+        await keeping;
         if (await Busy(async () => DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid)))
         {
             handedOver = true;
@@ -243,6 +266,7 @@ public sealed partial class ComposeViewModel : PhonePage
     private async Task ConfirmThrowAway()
     {
         IsAskingToThrowAway = false;
+        await keeping;
         if (DraftUid is { } uid && !await Busy(() => Services.Mail.DeleteDraftAsync(From, uid)))
             return;
         handedOver = true;
@@ -267,6 +291,7 @@ public sealed partial class ComposeViewModel : PhonePage
     {
         // Never put the mail back up inside the step that took it off: the shell is still busy with its screens then.
         await Task.Yield();
+        await keeping;
         try
         {
             DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid);

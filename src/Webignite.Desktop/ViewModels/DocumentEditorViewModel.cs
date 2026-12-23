@@ -47,6 +47,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
     private void Load(Document doc)
     {
         loading = true;
+        opened = doc.Customer;
         CustomerName = doc.Customer.Name;
         Reference = doc.Reference ?? "";
         Notes = doc.Notes ?? "";
@@ -336,8 +337,9 @@ public partial class DocumentEditorViewModel : ViewModelBase
             DocumentDiscountPercent = discount.Percent,
             DocumentDiscountAmount = discount.Amount,
             Origin = stored?.Document.Origin ?? DocumentOrigin.New,
-            // Keep the email and address an assistant or import supplied; only the name is edited here.
-            Customer = VatRules.Stamp((stored?.Document.Customer ?? new Customer { Name = "" }) with { Name = CustomerName.Trim() }, ClientNamed(CustomerName.Trim())),
+            // Only the name is edited here. The email and address an assistant or import supplied stay with their own
+            // customer (Customer.Named). Against the one it opened with, not the last save, as every letter typed is saved.
+            Customer = VatRules.Stamp((opened ?? new Customer { Name = "" }).Named(CustomerName, ClientNamed(CustomerName.Trim())), ClientNamed(CustomerName.Trim())),
             Reference = string.IsNullOrWhiteSpace(Reference) ? null : Reference.Trim(),
             Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim(),
             Date = Day(DateValue) ?? stored?.Document.Date,
@@ -349,6 +351,9 @@ public partial class DocumentEditorViewModel : ViewModelBase
         // One brought in keeps its figures; it still says which company it is from.
         return company is not null && doc.CompanyId != company.Id ? doc with { CompanyId = company.Id } : doc;
     }
+
+    // The customer as the document had it when it was loaded.
+    private Customer? opened;
 
     private (string Name, Webignite.Core.Clients.Client? Client)? clientNamed;
 

@@ -32,6 +32,16 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-bug-review",
+        [
+            "Searching your mail can look on the mail server too, for mail older than what is kept on this PC. The link is under the results.",
+            "A meeting invite that repeats can go into the calendar on every date, and a mail that moves or cancels the meeting can move it there or take it out.",
+            "Leave, trips and anything else over several days in Google Calendar shows on each of its days.",
+            "Before a meeting is moved, Ignis says when Google will mail its guests.",
+            "Changes to clients, contacts, quotes, invoices and spending reach the other person's PC in seconds. If you both change the same one, both changes are kept.",
+            "Deleting mail for good asks first.",
+        ],
+        [Billing, Mail, Planner, Files, Clients, Settings, Assistants, Phone]),
         new("2026-12-23-fixes",
         [
             "Writing a mail with three or more files attached, they fold to one line, so the mail gets the room. Click the line to see them all or take one off, and again to fold them away.",

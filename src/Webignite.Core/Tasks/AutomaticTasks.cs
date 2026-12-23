@@ -43,7 +43,7 @@ public static class AutomaticTasks
             // The day it was made here, as today is (a draft made at 00:30 is that day's, not the day before in UTC).
             var created = DateOnly.FromDateTime(stored.Created.ToLocalTime().DateTime);
             if (stored.Status == DocumentStatus.Draft && created.AddDays(settings.StaleDraftDays) <= today)
-                Add(stored, CustomerOf(stored), $"stale-draft:{stored.Id}",
+                Add(stored, CustomerOf(stored), $"{StaleDraftKey}{stored.Id}",
                     $"Finish the draft {(doc.Kind == DocumentKind.Quote ? "quote" : "invoice")}{For(CustomerOf(stored))}", today);
         }
         return tasks;
@@ -66,6 +66,21 @@ public static class AutomaticTasks
         }
     }
 
+    /// <summary>
+    /// The automatic to-dos whose reason has gone, to tick off: a chase or follow-up for something paid, accepted,
+    /// voided or deleted since, however that happened, and "Finish the draft" once it is finished or thrown away.
+    /// </summary>
+    public static IReadOnlyList<TaskItem> Over(IEnumerable<TaskItem> tasks, IEnumerable<StoredDocument> documents)
+    {
+        var byId = documents.ToDictionary(d => d.Id, StringComparer.Ordinal);
+        return [.. tasks.Where(t => !t.Done && t.DocumentId is not null && t.AutoKey is not null && Gone(t, byId.GetValueOrDefault(t.DocumentId)))];
+
+        static bool Gone(TaskItem task, StoredDocument? document) =>
+            IsChase(task) ? document is null || document.Settled is not null
+            : task.AutoKey!.StartsWith(StaleDraftKey, StringComparison.Ordinal) && document?.Status != DocumentStatus.Draft;
+    }
+
+    public const string StaleDraftKey = "stale-draft:";
     public const string FollowUpKey = "quote-follow-up:";
     public const string ReminderKey = "invoice-overdue:";
 

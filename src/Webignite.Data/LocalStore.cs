@@ -225,6 +225,12 @@ public sealed partial class LocalStore : IDisposable
                 at TEXT NOT NULL,
                 PRIMARY KEY (kind, id)
             );
+            CREATE TABLE IF NOT EXISTS sync_agreed (
+                kind TEXT NOT NULL,
+                id TEXT NOT NULL,
+                payload BLOB NOT NULL,
+                PRIMARY KEY (kind, id)
+            );
             CREATE TABLE IF NOT EXISTS sync_sent (
                 kind TEXT NOT NULL,
                 id TEXT NOT NULL,
@@ -296,7 +302,18 @@ public sealed partial class LocalStore : IDisposable
     public static LocalStore OpenDefault()
     {
         var root = DataPaths.Root();
-        var store = new LocalStore(Path.Combine(root, "webignite.db"), new Vault(VaultKey.Load(root)));
+        byte[] key;
+        try
+        {
+            key = VaultKey.Load(root);
+        }
+        catch (System.Security.Cryptography.CryptographicException e)
+        {
+            throw new DataLockedException(
+                "Windows can't open the key that unlocks Ignis's data on this PC. That happens after a Windows password was reset, " +
+                "or when the data was copied from another PC. Nothing was changed. Restore your latest backup, which carries the right key.", e);
+        }
+        var store = new LocalStore(Path.Combine(root, "webignite.db"), new Vault(key));
         try
         {
             store.Check();
@@ -304,7 +321,7 @@ public sealed partial class LocalStore : IDisposable
         catch (System.Security.Cryptography.CryptographicException e)
         {
             store.Dispose();
-            throw new InvalidOperationException(
+            throw new DataLockedException(
                 "Ignis's data on this PC can't be unlocked with the key on this PC. Nothing was changed. " +
                 "Restore your latest backup, which carries the right key.", e);
         }

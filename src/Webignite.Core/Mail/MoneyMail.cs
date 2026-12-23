@@ -110,9 +110,12 @@ public static partial class MoneyMail
 
     /// <summary>
     /// The kind of money mail this is, or null to leave it alone. <paramref name="ownNumbers"/> are the numbers of
-    /// Webignite's own quotes, invoices and credit notes; <paramref name="ownAddresses"/> its own mailboxes.
+    /// Webignite's own quotes, invoices and credit notes; <paramref name="ownAddresses"/> its own mailboxes;
+    /// <paramref name="isClient"/> whether an address is a client's. A client writing about an invoice or a statement
+    /// means one of ours, and wants an answer, so that stays in the inbox; their proof of payment is still sorted.
     /// </summary>
-    public static MoneyKind? Spot(MailSummary mail, MoneySortSettings settings, IReadOnlyCollection<string> ownNumbers, IReadOnlyCollection<string> ownAddresses)
+    public static MoneyKind? Spot(MailSummary mail, MoneySortSettings settings, IReadOnlyCollection<string> ownNumbers, IReadOnlyCollection<string> ownAddresses,
+        Func<string, bool>? isClient = null)
     {
         var from = Sender(mail);
         if (from is null)
@@ -136,7 +139,7 @@ public static partial class MoneyMail
         // kind is used only when this mail looks like money mail itself, so their newsletters and support mail stay put.
         if (settings.Senders.TryGetValue(from, out var learned))
             return KindOfWord(learned) is { } kind && (byWords is not null || mail.HasAttachments) ? kind : null;
-        return byWords;
+        return byWords is MoneyKind.Invoice or MoneyKind.Statement && isClient?.Invoke(from) == true ? null : byWords;
     }
 
     private static string? Sender(MailSummary mail) =>

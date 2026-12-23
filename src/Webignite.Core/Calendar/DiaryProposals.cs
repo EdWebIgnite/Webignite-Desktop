@@ -15,6 +15,13 @@ public sealed record DiaryProposal(string Id, DiaryFlagKind Kind, string Text, C
 /// </summary>
 public static class DiaryProposals
 {
+    /// <summary>
+    /// What moving a meeting does beyond the diary: Google mails its guests, for one kept there with guests on it. Null
+    /// when nobody hears of it. Said wherever a meeting can be moved, before the click.
+    /// </summary>
+    public static string? GuestsTold(CalendarEvent meeting) => meeting.GoogleId is null || meeting.Attendees.Count == 0 ? null
+        : meeting.Attendees.Count == 1 ? $"Google mails {meeting.Attendees[0]} the new time." : $"Google mails its {meeting.Attendees.Count} guests the new time.";
+
     /// <summary>The latest a meeting is moved to end.</summary>
     public static readonly TimeOnly DayEnds = new(18, 0);
 
@@ -23,7 +30,7 @@ public static class DiaryProposals
         var proposals = new List<DiaryProposal>();
         foreach (var flag in flags)
         {
-            if (flag.Events.Count < 2 || flag.Events.Any(e => e.Start is null))
+            if (flag.Events.Count < 2 || flag.Events.Any(e => e.Start is null || e.Span is not null))
                 continue;
             var (first, second) = (flag.Events[0], flag.Events[1]);
             var moving = second.Start >= first.Start ? second : first;

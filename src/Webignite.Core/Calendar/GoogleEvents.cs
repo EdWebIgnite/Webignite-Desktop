@@ -48,6 +48,40 @@ public static class GoogleEvents
         };
     }
 
+    /// <summary>
+    /// One event from Google's list as the diary keeps it between two days: itself, or for one over several days a part for
+    /// each day it covers, so a week of leave shows on every day of it. Moving a part moves the whole (<see cref="EventSpan"/>).
+    /// </summary>
+    public static IReadOnlyList<CalendarEvent> ReadDays(JsonNode? item, string diaryKey, string googleCalendarId, TimeZoneInfo zone, DateOnly from, DateOnly to)
+    {
+        if (Read(item, diaryKey, googleCalendarId, zone) is not { } first)
+            return [];
+        var (endDay, endTime) = When(item!["end"], zone);
+        if (endDay is not { } ends)
+            return [first];
+        var allDay = first.Start is null;
+        // Google's end is the first moment after: the day after the last for all day, and midnight belongs to the day before.
+        var last = allDay || endTime == TimeOnly.MinValue ? ends.AddDays(-1) : ends;
+        if (last <= first.Date)
+            return [first.Start is not null && ends > first.Date ? first with { End = new TimeOnly(23, 59) } : first];
+        var start = first.Date.ToDateTime(first.Start ?? TimeOnly.MinValue);
+        var end = allDay ? last.ToDateTime(TimeOnly.MinValue) : ends.ToDateTime(endTime ?? TimeOnly.MinValue);
+        var parts = new List<CalendarEvent>();
+        for (var day = first.Date < from ? from : first.Date; day <= last && day <= to; day = day.AddDays(1))
+        {
+            // Of a timed one the first day runs from its start, the last to its end, and the days between are whole days.
+            var begins = allDay || day != first.Date ? (day == last && !allDay ? TimeOnly.MinValue : (TimeOnly?)null) : first.Start;
+            TimeOnly? stops = begins is null ? null : day == last && endTime is { } t && t > TimeOnly.MinValue ? t : new TimeOnly(23, 59);
+            parts.Add(first with
+            {
+                Id = day == first.Date ? first.Id : LocalId(googleCalendarId, $"{first.GoogleId}/{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"),
+                Date = day, Start = begins, End = stops,
+                Span = new EventSpan(start, end, allDay, day, begins),
+            });
+        }
+        return parts;
+    }
+
     /// <summary>Where a task block keeps its task's id in Google, out of sight of everyone else.</summary>
     public const string TaskProperty = "webigniteTask";
 
@@ -111,7 +145,14 @@ public static class GoogleEvents
             ["location"] = changed.Location ?? "",
             ["description"] = changed.Notes ?? "",
         };
-        if (changed.Start is { } start)
+        if (changed.Span is { } span)
+        {
+            var (from, to) = span.Moved(changed);
+            JsonObject Day(DateTime day) => new() { ["date"] = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+            body["start"] = span.AllDay ? Day(from) : Time(DateOnly.FromDateTime(from), TimeOnly.FromDateTime(from));
+            body["end"] = span.AllDay ? Day(to.AddDays(1)) : Time(DateOnly.FromDateTime(to), TimeOnly.FromDateTime(to));
+        }
+        else if (changed.Start is { } start)
         {
             body["start"] = Time(changed.Date, start);
             body["end"] = Time(changed.Date, changed.End is { } end && end > start ? end : start.AddHours(1));
