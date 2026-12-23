@@ -5,7 +5,7 @@ Each finding was found by reading the code and was not reproduced in the running
 "Plausible" means the code allows it but one link in the chain was not traced.
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
-at the end: its "Not read" line says what is left (the style sheets and the spacing lines of the layouts).
+at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings).
 
 ## Business
 
@@ -623,8 +623,11 @@ dashes, no typed money or date formats. Read by eye: the main window, Overview, 
 top bar, the menu overlay, the tasks drawer, the areas' tile pages, the walkthrough overlay, notifications,
 what's new, the shortcut list, approvals and the small windows in full; and on every page of Settings, Mail,
 Business, Planner, Computer, Tools and the phone, every label, button, menu item, tip, hint and what each is tied
-to. What was not read line by line: the spacing and sizing lines of those pages, and the style sheets
-(`Styles/*.axaml`), which were only checked by rule.
+to. The style sheets were read in full: the controls, flyout, motion, table, tab, side menu, dock pop-up and
+colour button sheets, Airy's eight sheets, the calendar chips, the text sizes, all ten palettes and the phone's
+palette and style sheet. Every palette's pairs of writing and background were measured for how well they read.
+What was not read line by line: the spacing and sizing lines inside the page layouts, and the icon drawings
+themselves (174 of them, checked only for being whole and not repeated by mistake).
 
 ### Medium
 
@@ -803,6 +806,23 @@ to. What was not read line by line: the spacing and sizing lines of those pages,
   and the Planner back title in the side menu (`MainWindow.axaml`), the address boxes and the speed score on Site
   check and Site crawler, and the sum on Web helpers. And the Quick note window's hint says "to-do" where its
   button says "Task".
+
+- **X44.** In the side menu, the "Update to ...: restart" button can't be read in five colour sets: Graphite,
+  Midnight, Warm and Dusk (dark) and Asana (light). The button is given the menu's "selected" colour as its
+  background but keeps a primary button's ink, so it is dark on dark, or white on light grey: 1.2 to 1.4 to 1,
+  where 4.5 to 1 is the usual floor (`MainWindow.axaml`, `Button.primary` in `Styles/Controls.axaml`). It reads
+  only while the pointer is on it. Measured from the palette values; the other menus' update button is fine.
+- **X45.** Other pairs that read poorly, measured the same way. Asana dark: the accent as words, 3.1 to 1.
+  Webignite soft: problem words 3.8, and the accent as an outline or mark 2.1 (focus rings, the picked day, where
+  a drag will land, the Files accent, the document icon). Webignite dark: the same outlines, 2.7. Webignite light:
+  the Important flag on white, 2.3. On the phone in the light look: links 3.6 to 3.9, and "Archive" on its swipe
+  colour 3.9.
+- **X46.** Small things in the style sheets. Motion (the ease and lift) reaches only the main window and pages
+  popped out of it: the chat, mail-writing, tool and picture windows never get it, and a popped-out page keeps the
+  setting it opened with (`MainWindow.axaml.cs`, `MainWindow.PopOut.cs`). The Ctrl+K box's drop-in is tied to the
+  box being made, not shown, so it likely never plays (`Styles/Motion.axaml`). Airy sets every label to 13, which
+  likely also overrides the small-capitals labels meant to be 11.5 (`Looks/Airy/Controls.axaml`). Webignite soft's
+  glass tint for flyouts is still Webignite dark's value. The `tag` style is used nowhere.
 
 ### Checked and fine
 
