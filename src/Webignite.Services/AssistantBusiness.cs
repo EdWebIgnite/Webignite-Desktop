@@ -396,7 +396,7 @@ public sealed class AssistantBusiness
             Title = title.Trim(),
             Date = day,
             Start = from,
-            End = until ?? from?.AddHours(1),
+            End = until ?? (from is { } at ? CalendarEvents.EndOf(at) : null),
             Location = Blank(location),
             Notes = Blank(notes),
             Customer = client is { Length: > 0 } ? FindClient(client).Name : null,
@@ -421,7 +421,7 @@ public sealed class AssistantBusiness
             Title = string.IsNullOrWhiteSpace(title) ? found.Title : title.Trim(),
             Date = day,
             Start = from,
-            End = from is null ? null : until ?? from.Value.AddHours(1),
+            End = from is null ? null : until ?? CalendarEvents.EndOf(from.Value),
             Location = location is null ? found.Location : Blank(location),
             Notes = notes is null ? found.Notes : Blank(notes),
             Customer = client is not { Length: > 0 } ? found.Customer
@@ -580,7 +580,7 @@ public sealed class AssistantBusiness
         var word when RenewalRules.PlannerKinds.Where(k => RenewalRules.KindLabel(k).Equals(word, StringComparison.OrdinalIgnoreCase)
             || k.ToString().Equals(word.Replace(" ", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase))
             .Select(k => (RenewalKind?)k).FirstOrDefault() is { } kind => kind,
-        _ => throw new ArgumentException("kind is domain, hosting, ssl, mot, car insurance, home insurance, travel insurance, passport, driving licence, tv licence, contract, membership, subscription, warranty or other."),
+        _ => throw new ArgumentException("kind is domain, hosting, ssl, vehicle licence, car insurance, home insurance, travel insurance, passport, driving licence, tv licence, contract, membership, subscription, warranty or other."),
     };
 
     // Finding things

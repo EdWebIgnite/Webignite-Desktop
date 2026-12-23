@@ -45,6 +45,8 @@ public static class GoogleEvents
             GoogleCalendarId = googleCalendarId,
             TaskId = Str(e["extendedProperties"]?["private"]?[TaskProperty]),
             Private = Str(e["visibility"]) is "private" or "confidential",
+            // Shown as free there, or one of the entries Google makes that take no time: a birthday, where someone works.
+            Free = Str(e["transparency"]) == "transparent" || Str(e["eventType"]) is "birthday" or "workingLocation",
         };
     }
 
@@ -96,6 +98,8 @@ public static class GoogleEvents
             body["attendees"] = new JsonArray([.. inviteAddresses.Select(a => (JsonNode)new JsonObject { ["email"] = a })]);
         if (made.Private)
             body["visibility"] = "private";
+        if (made.Free)
+            body["transparency"] = "transparent";
         if (made.TaskId is { Length: > 0 } task)
             body["extendedProperties"] = new JsonObject { ["private"] = new JsonObject { [TaskProperty] = task } };
         return body;
@@ -155,7 +159,7 @@ public static class GoogleEvents
         else if (changed.Start is { } start)
         {
             body["start"] = Time(changed.Date, start);
-            body["end"] = Time(changed.Date, changed.End is { } end && end > start ? end : start.AddHours(1));
+            body["end"] = Time(changed.Date, changed.End is { } end && end > start ? end : CalendarEvents.EndOf(start));
         }
         else
         {

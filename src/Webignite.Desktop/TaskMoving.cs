@@ -21,7 +21,7 @@ public static class TaskMoving
     /// <summary>A project task into another project, under no heading there, its subtasks with it.</summary>
     public static void ToProject(AppServices services, ProjectTask task, Project target)
     {
-        var from = task.ProjectId;
+        var from = services.Projects.PlaceOf(task.Id);
         var (moved, problems) = services.Projects.MoveTask(task.Id, target.Id);
         if (moved is null)
         {
@@ -29,7 +29,7 @@ public static class TaskMoving
             return;
         }
         services.OfferOpen(NewTasks.Moved(moved.Title, target.Name), () => services.Go.ProjectTask(moved.Id),
-            () => services.Projects.MoveTask(moved.Id, from));
+            () => services.Projects.MoveBack(from!));
     }
 
     /// <summary>
@@ -147,7 +147,8 @@ public static class TaskMoving
         return saved;
     }
 
-    private static void TodosChanged(AppServices services)
+    /// <summary>A to-do was added, ticked or moved: My day, Overview and the pages that list to-dos read again.</summary>
+    internal static void TodosChanged(AppServices services)
     {
         services.TodayChanged();
         services.AreasChanged?.Invoke(["todos"]);

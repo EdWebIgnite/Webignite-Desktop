@@ -970,9 +970,14 @@ public sealed class AppServices : IDisposable
         }
     }
 
-    /// <summary>Opens a link in the person's own default browser. Nothing is embedded in the app.</summary>
+    /// <summary>
+    /// Opens a link in the person's own default browser. Nothing is embedded in the app. Only web addresses and the few
+    /// others in <see cref="Webignite.Core.Tools.WebLinks"/>: a link in a mail or from another PC could otherwise start a program.
+    /// </summary>
     public static Task OpenInBrowser(Uri url)
     {
+        if (!Webignite.Core.Tools.WebLinks.CanOpen(url))
+            return Task.FromException(new InvalidOperationException("That link isn't a web address, so it wasn't opened."));
         Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
         return Task.CompletedTask;
     }

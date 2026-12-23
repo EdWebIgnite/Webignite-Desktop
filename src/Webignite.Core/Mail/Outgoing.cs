@@ -77,6 +77,16 @@ public static class Recipients
     };
 
     /// <summary>
+    /// Who a client's mail goes to: each address on them, as some have more than one. The contact's name goes on the
+    /// address only when there is one, as it says nothing of whose the others are.
+    /// </summary>
+    public static IReadOnlyList<MailPerson> Of(Clients.Client client)
+    {
+        var people = Parse(client.Email).People;
+        return people is [{ Name: null } only] ? [only with { Name = client.ContactPerson ?? client.Name }] : people;
+    }
+
+    /// <summary>
     /// Reads what was typed in a To, Cc or Bcc box: addresses split by commas or semicolons, with or
     /// without a name, e.g. "Thandi Mokoena &lt;thandi@karoocoffee.co.za&gt;, pieter@bosveld.co.za".
     /// Anything that isn't an address comes back in Bad, as typed.

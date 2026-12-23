@@ -32,6 +32,17 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-planner-fixes",
+        [
+            "Find a time skips public holidays, and says which days it left out and why. A birthday or a renewal in the diary no longer blocks a day.",
+            "What you're typing in the diary or on a day in the week is still there after you turn the page.",
+            "Undo after moving a task puts it back under its heading, with its subtasks and what it was waiting for.",
+            "A time typed with a quick to-do is its due time, so its reminder comes.",
+            "A timer started on a task goes under its project, at that project's rate.",
+            "Cards on a project's board can be dragged while the list is grouped.",
+            "Files of deleted tasks are cleared off this PC after 30 days.",
+        ],
+        [Planner]),
         new("2026-12-23-mail-fixes",
         [
             "Run now under Mail rules says what would change before it does anything, and can be undone.",

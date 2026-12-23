@@ -21,6 +21,9 @@ public sealed record FindTimeAsk
     /// <summary>Now in the diaries' time, so nothing earlier today is offered; null when today isn't in the range.</summary>
     public DateTime? Now { get; init; }
 
+    /// <summary>The zone the diaries are kept in, whose public holidays aren't offered; null to offer them.</summary>
+    public string? HolidaysOf { get; init; }
+
     /// <summary>The gap kept either side of any meeting, and the travel time either side of one somewhere real.</summary>
     public int GapMinutes { get; init; } = 15;
     public int TravelMinutes { get; init; } = 30;
@@ -31,6 +34,9 @@ public sealed record FindTimeAsk
 
 /// <summary>A time offered: the day and when it starts and ends, in the diaries' time.</summary>
 public sealed record TimeOption(DateOnly Day, TimeOnly Start, TimeOnly End);
+
+/// <summary>A weekday not offered at all, and why: a public holiday, or an all-day entry in one of the diaries.</summary>
+public sealed record SkippedDay(DateOnly Day, string Why);
 
 /// <summary>
 /// Times offered by mail, kept on this PC (setting <c>find-time-offers</c>) so the answer can be read and the time
@@ -62,8 +68,9 @@ public sealed record FindTimeOffer
 
 /// <summary>
 /// Find a time: times free in every diary picked, inside the working day, clear of meetings (with a gap either side
-/// and the travel time around in-person ones), on weekdays, and not on a day any of those diaries has an all-day
-/// entry (a day off, a holiday, a trip). Offers are spread out: at most two a day, the second at least two hours after
+/// and the travel time around in-person ones), on weekdays, and not on a public holiday or a day any of those diaries has
+/// an all-day entry that takes it (a day off, a trip; not a birthday or anything else kept as free). Entries typed on the
+/// Calendar page are in nobody's diary, so they count for everyone. Offers are spread out: at most two a day, the second at least two hours after
 /// the first, so the other person has a real choice. Writing the offer and reading the answer are here too; nothing
 /// is booked until the person clicks Book this.
 /// </summary>
@@ -84,8 +91,8 @@ public static partial class FindTime
         {
             if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
                 continue;
-            var theirs = events.Where(e => e.Date == day && (wanted.Count == 0 || e.Calendar is { } c && wanted.Contains(c))).ToList();
-            if (theirs.Any(e => e.Start is null))
+            var theirs = On(day, wanted, events);
+            if (WhySkipped(day, ask, theirs) is not null)
                 continue;
             var open = window;
             if (ask.Now is { } now && DateOnly.FromDateTime(now) == day)
@@ -108,6 +115,28 @@ public static partial class FindTime
         return found;
     }
 
+    /// <summary>The weekdays between the two dates not offered at all, with why, to say under the times found.</summary>
+    public static IReadOnlyList<SkippedDay> Skipped(FindTimeAsk ask, IReadOnlyList<CalendarEvent> events)
+    {
+        var wanted = new HashSet<string>(ask.Diaries, StringComparer.Ordinal);
+        var skipped = new List<SkippedDay>();
+        for (var day = ask.From; day <= ask.To; day = day.AddDays(1))
+            if (day.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) && WhySkipped(day, ask, On(day, wanted, events)) is { } why)
+                skipped.Add(new SkippedDay(day, why));
+        return skipped;
+    }
+
+    private static List<CalendarEvent> On(DateOnly day, HashSet<string> wanted, IReadOnlyList<CalendarEvent> events) =>
+        [.. events.Where(e => e.Date == day && !e.Free && !Renewals.RenewalRules.IsFromRenewal(e) && (wanted.Count == 0 || e.Calendar is null || wanted.Contains(e.Calendar)))];
+
+    private static string? WhySkipped(DateOnly day, FindTimeAsk ask, List<CalendarEvent> theirs) =>
+        ask.HolidaysOf is { } zone && PublicHolidays.On(day, zone) is { } holiday ? holiday
+        : theirs.FirstOrDefault(e => e.Start is null && !BirthdayTitle().IsMatch(e.Title)) is { } whole ? (whole.Private ? "a private all-day entry" : whole.Title) : null;
+
+    // A birthday typed as an all-day entry takes no time either.
+    [GeneratedRegex(@"\b(birthday|b-day|bday|verjaar(s)?dag|anniversary)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BirthdayTitle();
+
     /// <summary>
     /// The times as the clock reads in another zone (the person written to, or this PC's while their zone isn't kept),
     /// so the mail says them in words the reader doesn't have to work out.
@@ -116,15 +145,16 @@ public static partial class FindTime
     {
         TimeOption Shift(TimeOption o)
         {
-            var start = TimeZoneInfo.ConvertTime(o.Day.ToDateTime(o.Start, DateTimeKind.Unspecified), from, to);
-            var end = TimeZoneInfo.ConvertTime(o.Day.ToDateTime(o.End, DateTimeKind.Unspecified), from, to);
+            var start = TimeZones.Shift(o.Day.ToDateTime(o.Start), from, to);
+            var end = TimeZones.Shift(o.Day.ToDateTime(o.End), from, to);
             return new TimeOption(DateOnly.FromDateTime(start), TimeOnly.FromDateTime(start), TimeOnly.FromDateTime(end));
         }
         return from.Id == to.Id ? options : [.. options.Select(Shift)];
     }
 
     /// <summary>The answer to an offer: the newest mail from who it went to, after it was made, whose subject is the offer's.</summary>
-    public static MailSummaryMatch? Answer(FindTimeOffer offer, IEnumerable<Mail.MailSummary> inbox)
+    /// <param name="asMailed">The offer's times as the mail gave them, when that was in another zone than the diaries': "Thursday at 10" is read against those.</param>
+    public static MailSummaryMatch? Answer(FindTimeOffer offer, IEnumerable<Mail.MailSummary> inbox, IReadOnlyList<TimeOption>? asMailed = null)
     {
         static string Bare(string subject) => Regex.Replace(subject, @"^\s*((re|fwd?|aw)\s*:\s*)+", "", RegexOptions.IgnoreCase).Trim();
         if (offer.ToAddress is not { Length: > 0 } address)
@@ -132,7 +162,7 @@ public static partial class FindTime
         var mail = inbox.Where(m => m.Date > offer.Made && string.Equals(m.From?.Address, address, StringComparison.OrdinalIgnoreCase)
                 && Bare(m.Subject).Equals(Bare(offer.Subject), StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(m => m.Date).FirstOrDefault();
-        return mail is null ? null : new MailSummaryMatch(mail, Picked(mail.Preview, offer.Options));
+        return mail is null ? null : new MailSummaryMatch(mail, Picked(mail.Preview, asMailed ?? offer.Options));
     }
 
     /// <summary>"Tuesday 8 December, 10:00 to 10:30".</summary>

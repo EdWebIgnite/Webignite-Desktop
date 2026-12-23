@@ -103,6 +103,9 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
     [ObservableProperty] public partial string PeriodValue { get; set; } = "";
     public string Clock => services.Timer.Clock;
 
+    /// <summary>With sync on, says that time kept here doesn't go to the other PCs.</summary>
+    public bool StaysHere => services.MaySync;
+
     /// <summary>The timer that's running, if any. It survives closing the app.</summary>
     /// <summary>Whether the boxes to type time in by hand are showing; a link until they're wanted.</summary>
     [ObservableProperty] public partial bool AddingByHand { get; set; }

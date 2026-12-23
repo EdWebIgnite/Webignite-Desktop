@@ -28,11 +28,11 @@ public partial class ProjectsView : FullBleedView
         AddHandler(DragDrop.DragOverEvent, MatrixDraggedOver);
         AddHandler(DragDrop.DropEvent, MatrixDropped);
         // Tasks drag by any part of their row or card; headings by their name, in the list or as board columns.
+        static bool Drags(object? item) => item is TaskRow { IsSubtask: false } or SectionRow { IsHeading: true } or BoardColumn { Section.IsHeading: true };
         var tasks = new DragRules
         {
             // Sorted or grouped by something else, the list keeps its order: nothing is dragged into place, as in Asana.
-            CanDrag = item => Projects?.CanReorder == true
-                && item is TaskRow { IsSubtask: false } or SectionRow { IsHeading: true } or BoardColumn { Section.IsHeading: true },
+            CanDrag = item => Projects?.CanReorder == true && Drags(item),
             CanDrop = (item, target, below) => (item, target) switch
             {
                 (TaskRow row, TaskRow on) => on != row && !on.IsSubtask && !(Projects?.Moving(row).Contains(on.Task) ?? false),
@@ -70,7 +70,7 @@ public partial class ProjectsView : FullBleedView
             },
         };
         DragReorder.Attach(TaskList, tasks);
-        DragReorder.Attach(Board, tasks);
+        DragReorder.Attach(Board, tasks with { CanDrag = item => Projects?.CanReorderBoard == true && Drags(item) });
 
         // The open task's subtasks drag into order; one dragged onto the list becomes a task there, and a task
         // dragged from the list onto the subtasks becomes one of them.

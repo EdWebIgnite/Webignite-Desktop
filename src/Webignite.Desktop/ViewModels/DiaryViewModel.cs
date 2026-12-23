@@ -44,8 +44,34 @@ public partial class DiaryViewModel : ViewModelBase, IRefreshable, IHoldsWork
         }
     }
 
-    /// <summary>Something is half typed on a page, so the page is left as it is until it is written in or dropped.</summary>
-    public bool HoldsWork => Left.HasTyping || Right.HasTyping;
+    /// <summary>What is half typed on a day: a to-do, and words on its hours' lines.</summary>
+    private sealed record HalfTyped(string Todo, IReadOnlyDictionary<TimeOnly, string> Lines);
+
+    // Kept by day, so turning the pages, or reading them again, doesn't lose what isn't written in yet.
+    private readonly Dictionary<DateOnly, HalfTyped> halfTyped = [];
+
+    /// <summary>Something is half typed on a page, open or turned away from, so the diary is kept until it is written in or dropped.</summary>
+    public bool HoldsWork => Left.HasTyping || Right.HasTyping || halfTyped.Keys.Any(d => d != Left.Date && d != Right.Date);
+
+    private void KeepHalfTyped(DiaryPageViewModel? page)
+    {
+        if (page is null)
+            return;
+        var lines = page.Lines.Where(l => l.NewText.Trim().Length > 0).ToDictionary(l => l.Hour, l => l.NewText);
+        if (lines.Count == 0 && page.NewTodo.Trim().Length == 0)
+            halfTyped.Remove(page.Date);
+        else
+            halfTyped[page.Date] = new HalfTyped(page.NewTodo, lines);
+    }
+
+    private void PutBack(DiaryPageViewModel page)
+    {
+        if (!halfTyped.TryGetValue(page.Date, out var typed))
+            return;
+        page.NewTodo = typed.Todo;
+        foreach (var line in page.Lines)
+            line.NewText = typed.Lines.GetValueOrDefault(line.Hour) ?? "";
+    }
 
     [RelayCommand]
     private void PreviousPages() => Show(left.AddDays(-2));
@@ -83,12 +109,16 @@ public partial class DiaryViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     private void Fill()
     {
+        KeepHalfTyped(Left);
+        KeepHalfTyped(Right);
         var right = left.AddDays(1);
         var items = Agenda.Build(left, right, services.Store.ListEvents(left, right), services.Store.ListTasks(), services.Documents.List(),
             [.. services.Projects.Agenda(left, right, services.Me().Id), .. Diary.MoneyDates(left, right, services.Store.ListRenewals(), services.Store.ListRetainers())]);
         Zones = AttendeeZones.Of(services);
         Left = new DiaryPageViewModel(Diary.Day(left, items), Today, services, this);
         Right = new DiaryPageViewModel(Diary.Day(right, items), Today, services, this);
+        PutBack(Left);
+        PutBack(Right);
         Title = left.Month == right.Month
             ? $"{left.Day} and {right.ToString("d MMMM yyyy", CultureInfo.CurrentCulture)}"
             : $"{left.ToString("d MMMM", CultureInfo.CurrentCulture)} and {right.ToString("d MMMM yyyy", CultureInfo.CurrentCulture)}";
@@ -152,6 +182,7 @@ public partial class DiaryPageViewModel : ViewModelBase
         services.Store.SaveTask(new TaskItem { Id = TaskItem.NewId(), Title = title, Due = Date });
         NewTodo = "";
         diary.Refresh();
+        TaskMoving.TodosChanged(services);
     }
 
     public void KeepNotes()
@@ -175,7 +206,7 @@ public partial class DiaryPageViewModel : ViewModelBase
             start = said;
             typed = typed[(space + 1)..].Trim();
         }
-        services.Store.SaveEvent(new CalendarEvent { Id = CalendarEvent.NewId(), Title = typed, Date = Date, Start = start, End = start.AddHours(1) });
+        services.Store.SaveEvent(new CalendarEvent { Id = CalendarEvent.NewId(), Title = typed, Date = Date, Start = start, End = CalendarEvents.EndOf(start) });
         line.NewText = "";
         diary.Refresh();
     }
@@ -183,7 +214,18 @@ public partial class DiaryPageViewModel : ViewModelBase
     internal void Tick(DiaryEntryViewModel entry, bool done)
     {
         if (entry.Item.Kind == AgendaKind.Task)
+        {
             services.Store.ChangeTask(entry.Item.SourceId, t => t with { Done = done, DoneAt = done ? DateTimeOffset.UtcNow : null });
+            diary.Refresh();
+            TaskMoving.TodosChanged(services);
+            services.OfferUndo(done ? $"Ticked off {entry.Title}" : $"{entry.Title} is open again", () =>
+            {
+                services.Store.ChangeTask(entry.Item.SourceId, t => t with { Done = !done, DoneAt = done ? null : DateTimeOffset.UtcNow });
+                diary.Refresh();
+                TaskMoving.TodosChanged(services);
+            });
+            return;
+        }
         else if (entry.Item.Kind == AgendaKind.ProjectTask)
         {
             var (saved, problems) = services.Projects.ChangeTask(entry.Item.SourceId, t => t with { Done = done });

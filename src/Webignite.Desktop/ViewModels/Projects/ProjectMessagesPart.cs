@@ -37,7 +37,7 @@ public sealed partial class ProjectMessagesPart(AppServices services, ProjectsVi
         var team = services.Team();
         var now = DateTimeOffset.Now;
         MessageRow Row(ProjectMessage m) => new(m, team.NameOf(m.Created.By), TaskTalk.When(m.Created.At, now, TimeZoneInfo.Local, CultureInfo.CurrentCulture),
-            m.Created.By == team.Me!.Id || Actors.IsAssistant(m.Created.By), m.LikedBy.Contains(team.Me.Id), page);
+            Actors.IsMine(m.Created.By, m.AskedBy, team.Me!.Id), m.LikedBy.Contains(team.Me.Id), page);
         foreach (var thread in services.Projects.Messages(page.open.Id))
             MessageThreads.Add(new MessageThreadRow(Row(thread.Start), [.. thread.Replies.Select(Row)], page));
         OnPropertyChanged(nameof(NoMessages));

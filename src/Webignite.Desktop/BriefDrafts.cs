@@ -39,7 +39,7 @@ public static class BriefDrafts
             return MailDrafts.NoMailbox;
         var people = services.Store.ListContacts();
         var to = services.Team().People.Where(p => !p.Family)
-            .Select(p => people.FirstOrDefault(c => c.Name.StartsWith(p.Name, StringComparison.OrdinalIgnoreCase))?.Emails.FirstOrDefault()?.Value)
+            .Select(p => Webignite.Core.Clients.ContactRules.Called(people, p.Name)?.Emails.FirstOrDefault()?.Value)
             .OfType<string>().ToList();
         var opened = services.Drafts.Open(new MailDraft(mailbox, to.Count == 0 ? null : string.Join(", ", to), draft.Subject, draft.Body)
         {

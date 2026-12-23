@@ -49,6 +49,9 @@ public static class ProjectList
     /// <summary>Tasks can be dragged into order only when the list isn't sorted or grouped by something else, as in Asana.</summary>
     public static bool CanReorder(ProjectLayout layout) => layout.Sort == TaskSort.None && layout.Group == TaskGroup.Sections;
 
+    /// <summary>The same for cards on the board: its columns are the headings whatever the list is grouped by, so only a sort counts.</summary>
+    public static bool CanReorderBoard(ProjectLayout layout) => layout.Sort == TaskSort.None;
+
     public static string Label(TaskSort sort) => sort switch
     {
         TaskSort.DueDate => "Due date",

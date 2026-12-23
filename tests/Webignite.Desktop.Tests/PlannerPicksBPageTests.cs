@@ -23,7 +23,7 @@ public sealed class PlannerPicksBPageTests
         Assert.True(page.IsEmpty);
 
         page.Kind = RenewalsViewModel.Kinds.First(k => k.Value == RenewalKind.Mot);
-        Assert.Equal("MOT", page.Name);
+        Assert.Equal("Vehicle licence", page.Name);
         Assert.Equal("30, 7", page.RemindDays);
         page.Date = DateTime.Today.AddDays(5);
         page.Cost = "54.85";
@@ -45,7 +45,7 @@ public sealed class PlannerPicksBPageTests
 
         page.Due[0].MakeTaskCommand.Execute(null);
         var task = Assert.Single(app.Store.ListTasks());
-        Assert.Equal("Sort the renewal of MOT", task.Title);
+        Assert.Equal("Sort the renewal of vehicle licence", task.Title);
         Assert.Equal(Today, task.Due);
         page.Due[0].MakeTaskCommand.Execute(null);
         Assert.Single(app.Store.ListTasks());
@@ -54,7 +54,7 @@ public sealed class PlannerPicksBPageTests
         Assert.Empty(app.Store.ListTasks());
 
         page.Due[0].PutInDiaryCommand.Execute(null);
-        Assert.Contains(app.Store.ListEvents(Today, Today.AddDays(10)), e => e.Title == "Renews: MOT" && e.Start is null);
+        Assert.Contains(app.Store.ListEvents(Today, Today.AddDays(10)), e => e.Title == "Renews: Vehicle licence" && e.Start is null);
     });
 
     [Fact]

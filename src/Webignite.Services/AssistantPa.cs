@@ -178,7 +178,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         TimeOnly? Time(string? text, string what) => string.IsNullOrWhiteSpace(text) ? null
             : TimeOnly.TryParseExact(text.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : throw new ArgumentException($"Give the {what} as HH:mm.");
         var from = Time(start, "start")!.Value;
-        var to = Time(end, "end") ?? (found.End is { } e && found.Start is { } s ? from.Add(e - s) : from.AddHours(1));
+        var to = Time(end, "end") ?? (found.End is { } e && found.Start is { } s ? from.Add(e - s) : CalendarEvents.EndOf(from));
         return Keep(New(ProposalKind.MoveMeeting, $"Move {found.Title} to {day.ToString("ddd d MMM", CultureInfo.InvariantCulture)} at {T(from)}", why)
             with { EventId = found.Id, NewDate = day, NewStart = from, NewEnd = to });
     }

@@ -47,6 +47,9 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
     [ObservableProperty] public partial string Message { get; set; } = "";
     [ObservableProperty] public partial string ReplyLine { get; private set; } = "";
 
+    /// <summary>The days left out and why: "Not looked at: Fri 25 Dec (Christmas Day)".</summary>
+    [ObservableProperty] public partial string SkippedLine { get; private set; } = "";
+
     public bool HasOptions => Options.Count > 0;
     public bool HasOffers => Offers.Count > 0;
 
@@ -124,7 +127,8 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
         if (to < from)
             (from, to) = (to, from);
         var settings = services.Settings.Diaries;
-        var found = FindTime.Find(new FindTimeAsk
+        var events = services.Store.ListEvents(from, to);
+        var ask = new FindTimeAsk
         {
             Diaries = diaries,
             Minutes = Length.Value,
@@ -134,12 +138,18 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
             DayEnds = MeetingRequests.DayEnds,
             Now = PlannerPicks.TheirNow(services),
             TravelMinutes = settings.TravelMinutes,
+            HolidaysOf = settings.TheirZone,
             Count = FindTime.Most,
-        }, services.Store.ListEvents(from, to));
+        };
+        var found = FindTime.Find(ask, events);
         Options.Clear();
         foreach (var option in found)
             Options.Add(new FindOptionRow(option, FindTime.Both(option, settings)) { IsPicked = Options.Count < 4 });
         OnPropertyChanged(nameof(HasOptions));
+        var skipped = FindTime.Skipped(ask, events);
+        const int most = 4;
+        SkippedLine = skipped.Count == 0 ? "" : "Not looked at: " + string.Join(", ", skipped.Take(most)
+            .Select(s => $"{s.Day.ToString("ddd d MMM", CultureInfo.CurrentCulture)} ({s.Why})")) + (skipped.Count > most ? $" and {skipped.Count - most} more" : "") + ".";
         Message = found.Count == 0 ? "No time is free in all those diaries then. Try more days or a shorter meeting." : "";
     }
 
@@ -203,9 +213,10 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
     private void ListOffers()
     {
         var inbox = Summaries.Inbox(services, 300);
+        var theirZone = Zone(services.Settings.Diaries.TheirZone);
         Offers.Clear();
         foreach (var offer in services.Settings.FindTimeOffers.Where(o => o.Booked is null || o.Made > DateTimeOffset.Now.AddDays(-7)).Take(6))
-            Offers.Add(new FindOfferRow(offer, FindTime.Answer(offer, inbox), services.Settings.Diaries, this));
+            Offers.Add(new FindOfferRow(offer, FindTime.Answer(offer, inbox, FindTime.InZone(offer.Options, theirZone, TimeZoneInfo.Local)), services.Settings.Diaries, this));
         OnPropertyChanged(nameof(HasOffers));
     }
 
@@ -222,7 +233,10 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
             () => Mark(offer.Id, null, null));
         if (made.Count > 0)
             Mark(offer.Id, option, made[0].Id);
-        Message = problem ?? $"{booking.Title} is in the diary for {FindTime.Show(option)}.";
+        // Only Google sends invitations, and the mail offering the times said one would come.
+        var told = made.Count > 0 && made[0].GoogleId is null && invite.Count > 0
+            ? $" No invitation went out, as this diary isn't in Google Calendar: let {FindTime.Names(invite)} know yourself." : "";
+        Message = problem ?? $"{booking.Title} is in the diary for {FindTime.Show(option)}.{told}";
     }
 
     private void Mark(string offerId, TimeOption? booked, string? eventId)

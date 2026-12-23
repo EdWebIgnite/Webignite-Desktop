@@ -51,6 +51,12 @@ public sealed record TeamSettings
 /// </summary>
 public static class Actors
 {
+    /// <summary>
+    /// Whether a comment or message is mine to change or delete: I wrote it, or my own Claude or ChatGPT did. One my
+    /// partner's assistant wrote is theirs. An older one says nothing of whose assistant it was, and stays open to both.
+    /// </summary>
+    public static bool IsMine(string by, string? askedBy, string me) => by == me || (IsAssistant(by) && (askedBy is null || askedBy == me));
+
     public const string Claude = "assistant-claude";
     public const string ChatGpt = "assistant-chatgpt";
 
@@ -777,6 +783,22 @@ public static class ProjectRules
         return new(nth > 4 ? -1 : nth, day.DayOfWeek);
     }
 
+    /// <summary>
+    /// A task whose due date was changed, wherever that was done, with what hangs on the date put right: a monthly
+    /// repeat that goes by weekday follows it (moved to a Tuesday, it repeats on that Tuesday), and with no date there
+    /// is no time of day either.
+    /// </summary>
+    public static ProjectTask Redated(ProjectTask before, ProjectTask after)
+    {
+        if (after.Due == before.Due)
+            return after;
+        if (after.Due is not { } due)
+            return after with { DueTime = null, RepeatOn = null };
+        // One already on its pattern stays as it is: the last Friday can be the fourth as well.
+        return after.RepeatOn is { } on && after.RepeatOn == before.RepeatOn && WeekdayIn(due.Year, due.Month, on) != due
+            ? after with { RepeatOn = WeekdayOf(due) } : after;
+    }
+
     /// <summary>The day a month's Nth weekday falls on: the 1st Monday, or the last Friday.</summary>
     public static DateOnly WeekdayIn(int year, int month, MonthDay on)
     {
@@ -1162,9 +1184,11 @@ public static class ProjectRules
         (priority is null || task.Priority == priority)
         && (tag is null || task.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase));
 
-    /// <summary>A task added while the list is filtered gets the filter's priority and tag, so it stays in view.</summary>
-    public static ProjectTask Filtered(ProjectTask task, TaskPriority? priority, string? tag) => task with
+    /// <summary>A task added while the list is filtered gets the filter's priority, tag, person and company, so it stays in view.</summary>
+    public static ProjectTask Filtered(ProjectTask task, TaskPriority? priority, string? tag, string? taskFor = null, string? company = null) => task with
     {
+        For = taskFor is null or People.WhoFor.Nobody ? task.For : taskFor,
+        CompanyId = company is null or People.WhoFor.Nobody ? task.CompanyId : company,
         Priority = priority ?? task.Priority,
         Tags = tag is null || task.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase) ? task.Tags : [.. task.Tags, tag],
     };

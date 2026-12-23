@@ -93,6 +93,38 @@ public sealed class PlannerSyncTests : IDisposable
     private static ProjectTask Task(Pc pc, Project project, string title) =>
         pc.Projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, Title = title }).Saved!;
 
+    [Fact] // P14 in the bug review
+    public async Task A_project_its_maker_shared_and_the_other_stops_sharing_stays_with_both_and_can_be_shared_again()
+    {
+        var (owner, member) = await TwoPcs();
+        var project = Shared(owner, "Kloof Street Dental site");
+        var task = Task(owner, project, "Send the wireframes");
+        await Sync(owner);
+        await Sync(member);
+
+        clock.Now = clock.Now.AddMinutes(1);
+        member.Projects.Change(project.Id, p => p with { Shared = false });
+        await Sync(member);
+        await Sync(owner);
+        await Sync(member);
+        // Each has a copy of their own from then on.
+        Assert.False(member.Projects.Get(project.Id)!.Shared);
+        Assert.False(owner.Projects.Get(project.Id)!.Shared);
+        Task(member, project, "Only here");
+        await Sync(member);
+        await Sync(owner);
+        Assert.Single(owner.Projects.AllTasks(project.Id));
+
+        clock.Now = clock.Now.AddMinutes(1);
+        member.Projects.Change(project.Id, p => p with { Shared = true });
+        await Sync(member);
+        await Sync(owner);
+        await Sync(member);
+        Assert.True(owner.Projects.Get(project.Id)!.Shared);
+        Assert.Equal("Send the wireframes", member.Projects.GetTask(task.Id)!.Title);
+        Assert.Equal(2, owner.Projects.AllTasks(project.Id).Count);
+    }
+
     [Fact]
     public async Task A_shared_project_made_on_one_pc_shows_on_the_other_and_personal_ones_stay()
     {

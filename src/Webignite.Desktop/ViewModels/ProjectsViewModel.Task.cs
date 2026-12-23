@@ -145,11 +145,14 @@ public sealed partial class ProjectsViewModel
             return;
         }
         var project = services.Projects.Get(task.ProjectId);
+        var clientId = task.ClientId ?? project?.ClientId;
         services.Timer.Start(new Webignite.Core.Time.RunningTimer
         {
             Started = DateTimeOffset.Now,
             Note = ProjectRules.TimerNote(task, project?.Name),
-            ClientId = task.ClientId ?? project?.ClientId,
+            ClientId = clientId,
+            // Under its project as well when that is the client's own, so the project's rate counts.
+            ProjectId = clientId is not null && project?.ClientId == clientId ? project.Id : null,
         });
         services.ShowNote?.Invoke("Timer started", ProjectRules.TimerNote(task, project?.Name), () => services.Go.To(Page.Time));
     }
@@ -561,20 +564,19 @@ public sealed partial class TaskDetail : ObservableObject
     /// <summary>Saves the title and notes typed, a moment after typing stops.</summary>
     internal void SaveTyped()
     {
-        if (Title.Trim().Length == 0)
-        {
-            Problem = "Give the task a title.";
-            return;
-        }
+        // With no title the rest is still saved: the task keeps the title it had, and says it needs one.
+        var untitled = Title.Trim().Length == 0;
         var (title, description) = (Title, Description.Clone());
         var tags = ProjectRules.Tags(TagsText, page.ProjectTags);
-        var (withTitle, withDescription, withTags) = (titleTyped, descriptionTyped, tagsTyped);
-        (titleTyped, descriptionTyped, tagsTyped) = (false, false, false);
+        var (withTitle, withDescription, withTags) = (titleTyped && !untitled, descriptionTyped, tagsTyped);
+        (titleTyped, descriptionTyped, tagsTyped) = (untitled && titleTyped, false, false);
         page.ChangeOpenTask(t =>
         {
             var changed = withDescription ? ProjectRules.WithDescription(t, description) : t;
             return changed with { Title = withTitle ? title : t.Title, Tags = withTags ? tags : t.Tags };
         }, typed: true);
+        if (untitled)
+            Problem = "Give the task a title.";
     }
 
     partial void OnDoneChanged(bool value)
@@ -662,12 +664,7 @@ public sealed partial class TaskDetail : ObservableObject
     partial void OnStartChanged(DateTime? value) => Change(t => t with { Start = value is { } d ? DateOnly.FromDateTime(d) : null });
     partial void OnDueChanged(DateTime? value)
     {
-        // A monthly repeat that goes by weekday follows the due date: moved to a Tuesday, it repeats on that Tuesday.
-        Change(t =>
-        {
-            var due = value is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null;
-            return t with { Due = due, RepeatOn = t.RepeatOn is not null && due is { } on ? ProjectRules.WeekdayOf(on) : null, DueTime = due is null ? null : t.DueTime };
-        });
+        Change(t => t with { Due = value is { } d ? DateOnly.FromDateTime(d) : null });
         ShowRepeat();
     }
 

@@ -99,7 +99,7 @@ public static class RenewalRules
         RenewalKind.Domain => "Domain",
         RenewalKind.Hosting => "Hosting",
         RenewalKind.Ssl => "SSL certificate",
-        RenewalKind.Mot => "MOT",
+        RenewalKind.Mot => "Vehicle licence",
         RenewalKind.CarInsurance => "Car insurance",
         RenewalKind.HomeInsurance => "Home insurance",
         RenewalKind.TravelInsurance => "Travel insurance",
@@ -116,9 +116,9 @@ public static class RenewalRules
     /// <summary>The kinds the Planner's Renewals page offers, in the order it lists them: the household's and the companies', not the website ones.</summary>
     public static IReadOnlyList<RenewalKind> PlannerKinds { get; } =
     [
-        RenewalKind.Mot, RenewalKind.CarInsurance, RenewalKind.HomeInsurance, RenewalKind.TravelInsurance, RenewalKind.Passport,
-        RenewalKind.DrivingLicence, RenewalKind.TvLicence, RenewalKind.Contract, RenewalKind.Membership, RenewalKind.Subscription,
-        RenewalKind.Warranty, RenewalKind.Other,
+        RenewalKind.Contract, RenewalKind.Subscription, RenewalKind.Membership, RenewalKind.Warranty, RenewalKind.Mot,
+        RenewalKind.CarInsurance, RenewalKind.HomeInsurance, RenewalKind.TravelInsurance, RenewalKind.DrivingLicence,
+        RenewalKind.Passport, RenewalKind.TvLicence, RenewalKind.Other,
     ];
 
     /// <summary>The website kinds Webignite kept (domains, hosting, certificates), which the Planner's page leaves out.</summary>
@@ -269,7 +269,11 @@ public static class RenewalRules
         Date = renewal.RenewsOn,
         Notes = string.Join(", ", new[] { renewal.Provider, renewal.Notes }.Where(t => !string.IsNullOrWhiteSpace(t))) is { Length: > 0 } notes ? notes : null,
         Calendar = diary,
+        Free = true,
     };
+
+    /// <summary>Whether a diary entry was put there from a renewal (<see cref="ToEvent"/>), which takes no time that day.</summary>
+    public static bool IsFromRenewal(Calendar.CalendarEvent entry) => entry.Id.StartsWith("ren-", StringComparison.Ordinal);
 
     /// <summary>What's wrong before a household or company renewal can be kept; empty when it's fine.</summary>
     public static IReadOnlyList<string> CheckPlanner(Renewal renewal)

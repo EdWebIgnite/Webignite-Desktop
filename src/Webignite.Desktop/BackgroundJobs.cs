@@ -15,6 +15,7 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
     private Task? chatSync;
     private DateTimeOffset assistantsSeen;
     private DateTimeOffset lastBackupLook = DateTimeOffset.Now;
+    private DateTimeOffset nextFileLook = DateTimeOffset.Now.AddMinutes(10);
 
     public Func<Task>? CheckMail { get; init; }
     public Func<Task>? CheckPayments { get; init; }
@@ -130,6 +131,12 @@ public sealed class BackgroundJobs(AppServices services) : IDisposable
         // Chat and your status sync every minute while signed in, the rest every 15 minutes; a sync still running is left to finish.
         if (SyncProjects is not null && services.MaySync)
             SyncProjects().Forget("Syncing shared projects");
+        // Once a day, and not in the first minutes: files of tasks deleted over 30 days ago go off this PC.
+        if (now >= nextFileLook)
+        {
+            nextFileLook = now.AddDays(1);
+            Task.Run(services.Projects.ClearDeletedFiles).Forget("Clearing the files of deleted tasks");
+        }
         // Once an hour, whether the daily backup is due, for when the app stays open for days.
         if (now - lastBackupLook >= TimeSpan.FromHours(1))
         {
