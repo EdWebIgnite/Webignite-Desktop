@@ -86,10 +86,16 @@ the spreadsheet import, statements and reminders, and the whole client page.
   code text instead of a page.** Clicking it puts the words "Webignite.Desktop.ViewModels.DomainsViewModel" on
   screen: the part behind the tab has no layout mapped to it any more (`RetainersView` shows `Renewals`, and
   `App.axaml` maps no layout to `DomainsViewModel`). Its old layout, `DomainsView.axaml`, is still in the project
-  but nothing shows it, and it asks for an icon (`Icon.Domains`) that no longer exists. Renewals themselves live on
-  Planner, Renewals. Confirmed with a scratch test that opens the tab and reads what is drawn.
+  but nothing shows it, and it asks for an icon (`Icon.Domains`) that no longer exists. This tab is the only place
+  for domains, hosting and certificates: the Planner's Renewals page leaves website renewals out
+  (`RenewalsViewModel.Planner` keeps only what is not a website's) and has no client or "client pays" boxes. So
+  renewals a client pays for can't be seen, added or changed on screen, while the background still makes their
+  tasks and drafts their invoices, and Claude can still add them. Confirmed with a scratch test that opens the tab
+  and reads what is drawn; the rest by reading.
 - **B34.** On Cards, a budget that is over its limit keeps a normal bar: the bar is marked `over`, but no style
   gives that mark a colour. The line of figures under it does turn to the problem colour.
+- **B35.** Small wording on Business pages: a project's own rate box says "Own rate, R" whatever currency is
+  picked (`ClientDetailView.axaml`), and Cards gives "Capital on Tap", a British card, as its example twice.
 
 ### Needs a test against Xero
 
@@ -304,6 +310,12 @@ Not read here: the Morning, Friday and month-end cards, which are left for the s
 - **P34.** A project's links are checked when typed, not when opened: the stored address is handed to Windows as it
   is (`LinkRow.Open`, `AppServices.OpenInBrowser`). It only matters if a bad one arrives by sync from the other
   PC. Hardening.
+- **P35.** The Planner's Renewals page is written for a household, and everyone gets it. Its heading reads "What
+  expires or renews for Sam, Alex, the family and the companies: MOT, insurance, passports...", with the two demo
+  names typed into the page; the empty state says "Add the car's MOT"; the examples are "the Volvo" and "Direct
+  Line"; the kinds to pick are MOT, TV licence, passport and the like (`RenewalsView.axaml`,
+  `RenewalRules.PlannerKinds`). It is not behind the personal assistant switch, and Family went to Clerkwell.
+  Search (Ctrl+K) describes the page the same way.
 
 ### Checked and fine
 
@@ -601,8 +613,11 @@ layout of its own mapped to it, no button is without something behind it, no em 
 formats. Read by eye so far: the main window, Overview, the chat window, the dock, the top bar, the menu overlay,
 the tasks drawer, the areas' tile pages, the walkthrough overlay, notifications, what's new, the shortcut list,
 approvals and the small windows, and the Settings and Mail pages (with the mail editor, mailbox setup, rules,
-one at a time, Contacts and Lists). Still to read by eye: the layouts of the Business, Planner, Computer and
-Tools pages, the phone's layouts, and the style sheets.
+one at a time, Contacts and Lists), the Business pages (clients, the client page, quotes and invoices, their
+editor, Recurring, Money, Cards, Books, Reports, Expected, Studio) and most of Planner (projects and tasks,
+Planner home, Calendar, Diary, Time, Renewals, Find a time, Meeting briefs). On the big pages this was every
+label, button, menu item, tip and what each is tied to, not every spacing line. Still to read by eye: My pages
+and the My day cards, the Computer and Tools pages, the phone's layouts, and the style sheets.
 
 ### Medium
 
