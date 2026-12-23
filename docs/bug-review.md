@@ -9,12 +9,10 @@ Sections: Business (done), Mail, Planner, Computer, Tools, Settings, the shell a
 ## Business
 
 Read: quote and invoice rules, the document editor, numbering, deposits, payments, emailing, the Xero client and its
-drafts, sending, voids, credit notes and payments, the payment, document and client watches, the books, retainers,
-renewals, recurring costs, the bank statement import, the Money page, Reports, Studio, the quotes and invoices list,
-the spreadsheet import, statements and reminders, the client page.
-
-Not read: bank matching heuristics, the supplier bill PDF reader, Cards and Shops, the Expected and Books page view
-models, and the client page's onboarding, people, projects and folder parts (scanned for risky saves only).
+drafts, sending, voids, credit notes and payments, the payment, document and client watches, the books and the
+Books tab, retainers, renewals, recurring costs, the bank statement import and its matching, the Money page, supplier
+bills and the bill PDF reader, receipts, cards and shops, Reports, Expected, Studio, the quotes and invoices list,
+the spreadsheet import, statements and reminders, and the whole client page.
 
 ### Serious
 
@@ -44,8 +42,23 @@ models, and the client page's onboarding, people, projects and folder parts (sca
 - **B10. Reports and the income projection ignore the company picked.** The Month tab follows it
   (`ReportsViewModel.Refresh`, `MoneyViewModel.UpdateIncome`). Only with more than one company.
 
+- **B27. Personal spends on a card are booked as business expenses.** A spend marked Personal goes to account 6900
+  in the books (`ChartOfAccounts.ForExpenseCategory`) and counts in the Money page's and Reports' expenses, though the
+  personal sheet treats it as money to be paid back.
+
 ### Low
 
+- **B28.** A bank line is matched to an invoice, and ticked as sure, when the invoice number appears anywhere in its
+  words (`BankMatching.Suggest`). With numbers of different lengths, "INV123" in the line also matches INV-12.
+  Plausible; padded numbers like INV-0012 are safe.
+- **B29.** The books have no opening balances: the bank account in the balance sheet is only the money in and out
+  since Ignis was first used.
+- **B30.** Refunds on a card statement are left out when it is brought in (`Cards.FromStatement` takes money out
+  only), so a card's spending and budgets read too high.
+- **B31.** Adding a receipt to an expense saves the copy of the expense the row was showing
+  (`MoneyViewModel.AddReceipt`), which undoes a change made to it meanwhile.
+- **B32.** Unlinking a person on the client page takes them off as contact person and as who gets invoices, with no
+  Undo.
 - **B11.** Two companies without number prefixes can issue the same number; the clash warning shows when all
   companies are listed together. Plausible.
 - **B12.** Creating a draft in Xero saves the whole record at each step (`XeroDraftsFor` passes `Documents.Put`), so a
