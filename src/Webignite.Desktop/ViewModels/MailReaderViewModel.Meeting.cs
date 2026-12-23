@@ -7,7 +7,7 @@ using Webignite.Core.Mail;
 namespace Webignite.Desktop.ViewModels;
 
 // A meeting in the open mail: a calendar invite, or a Teams, Zoom or Meet link. It is shown to check and is only
-// written into the calendar when Add to calendar is clicked.
+// written into the calendar when Add to calendar is clicked, or once an answer to the organiser that takes it has gone.
 public partial class MailReaderViewModel
 {
     private MeetingInvite? meeting;
@@ -40,14 +40,38 @@ public partial class MailReaderViewModel
 
     /// <summary>Add every date of a repeating invite, not only the first.</summary>
     [ObservableProperty] public partial bool MeetingEveryDate { get; set; } = true;
+
+    /// <summary>The diaries it can go in, to pick from when there is more than one.</summary>
+    public IReadOnlyList<DiaryCalendar> MeetingDiaries { get; private set; } = [];
+    public bool CanPickDiary => MeetingDiaries.Count > 1;
+    [ObservableProperty] public partial DiaryCalendar? MeetingDiary { get; set; }
+
+    // The answer to the organiser as it would be now, or null when this isn't an invite that can be answered.
+    private InviteReply? ReplyWith(InviteAnswer answer) => meeting is { FromInvite: true, Cancelled: false }
+        ? InviteAnswers.Reply(calendarText, [.. owner.Accounts.Select(a => a.Address)], account.Address, account.DisplayName, answer, DateTimeOffset.Now) : null;
+
+    private string? calendarText;
+    private InviteAnswer? answered;
+
+    /// <summary>An invite from someone else to a meeting still to come: it can be accepted or declined.</summary>
+    public bool CanAnswerMeeting { get; private set; }
+
+    public string MeetingAnswerText => answered switch
+    {
+        InviteAnswer.Accepted => "You accepted this. Change your answer:",
+        InviteAnswer.Maybe => "You said maybe. Change your answer:",
+        InviteAnswer.Declined => "You declined this. Change your answer:",
+        _ => $"Answer {meeting?.Organiser?.Display}:",
+    };
+
     public string? MeetingLink => addedMeeting?.JoinLink ?? meeting?.JoinLink;
     public bool CanJoinMeeting => MeetingLink is not null;
 
     public string MeetingLead => MeetingCancelled
-            ? addedMeeting is { } off ? $"This meeting was cancelled. It is still in your calendar {(addedAll.Count > 1 ? $"on {addedAll.Count} dates, next" : "for")} {When(off.Date, off.Start)}." : "This meeting was cancelled. It isn't in your calendar."
+            ? addedMeeting is { } off ? $"This meeting was cancelled. It is still in your calendar {(AddedDates > 1 ? $"on {AddedDates} dates, next" : "for")} {When(off.Date, off.Start)}." : "This meeting was cancelled. It isn't in your calendar."
         : MeetingHasChanged ? $"This meeting changed to {When(meeting!.Date!.Value, meeting.Start)}. Your calendar still has {When(addedMeeting!.Date, addedMeeting.Start)}."
         : addedMeeting is { } added
-        ? addedAll.Count > 1 ? $"In your calendar on {addedAll.Count} dates, next {When(added.Date, added.Start)}." : $"In your calendar for {When(added.Date, added.Start)}."
+        ? AddedDates > 1 ? $"In your calendar on {AddedDates} dates, next {When(added.Date, added.Start)}." : $"In your calendar for {When(added.Date, added.Start)}."
         : meeting is { Repeats: not null } && MeetingDays.Count < 2 ? "This mail is an invite to a meeting that repeats. Ignis can only add this one date."
         : meeting is { FromInvite: true } ? "This mail is a meeting invite."
         : meeting is { JoinLink: null } ? "Add this mail to your calendar. Give it a day, a time and, for an online meeting, its link."
@@ -60,6 +84,8 @@ public partial class MailReaderViewModel
 
     /// <summary>The link to join the meeting, as found in the mail; it can be corrected or pasted in before adding.</summary>
     [ObservableProperty] public partial string MeetingLinkTyped { get; set; } = "";
+
+    private int AddedDates => addedAll.Select(e => e.Date).Distinct().Count();
 
     private string bodyText = "";
 
@@ -76,6 +102,7 @@ public partial class MailReaderViewModel
     {
         var received = DateOnly.FromDateTime(Summary.Date.LocalDateTime);
         bodyText = body.Text;
+        calendarText = body.Calendar;
         meeting = IsDraft ? null : MeetingInvites.InMail(Summary.Subject, body.Text, body.Html, body.Calendar, received,
             // Kept in the diaries' time, as every other event is.
             TimeZones.Find(services.Settings.Diaries.TheirZone) ?? TimeZoneInfo.Local);
@@ -89,7 +116,7 @@ public partial class MailReaderViewModel
             // An invite is known by its own id, so a later mail that moves or cancels the meeting finds it too.
             var today = DateOnly.FromDateTime(DateTime.Today);
             addedAll = [.. (meeting.InviteId is { } invite
-                    ? services.Store.ListEvents(today.AddYears(-1), today.AddYears(2)).Where(e => e.InviteId == invite || e.MailId == MeetingKey)
+                    ? Ours(services.Store.ListEvents(today.AddYears(-1), today.AddYears(2)).Where(e => e.InviteId == invite || e.MailId == MeetingKey))
                     : services.Store.ListEvents(from.AddDays(-31), to.AddDays(31)).Where(e => e.MailId == MeetingKey))
                 .Where(e => meeting.OneDate is not { } one || e.Date == one || e.Date == meeting.Date).OrderBy(e => e.Date)];
             addedMeeting = addedAll.FirstOrDefault(e => e.Date >= today) ?? addedAll.LastOrDefault();
@@ -97,32 +124,69 @@ public partial class MailReaderViewModel
             MeetingDay = meeting.Date?.ToDateTime(TimeOnly.MinValue);
             MeetingTime = meeting.Start?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
             MeetingLinkTyped = meeting.JoinLink ?? "";
+            answered = InviteAnswers.Said(services.Settings.InvitesAnswered, meeting, Summary.Date);
         }
+        ShowDiaries();
+        CanAnswerMeeting = meeting is { Date: { } on } && (meeting.Repeats is not null || on >= DateOnly.FromDateTime(DateTime.Today)) && ReplyWith(InviteAnswer.Accepted) is not null;
         MeetingMessage = "";
         MeetingChanged();
+    }
+
+    // The same meeting can be in someone else's diary too, when both were invited: this mailbox's own counts first, then
+    // what was added from a mail.
+    private IEnumerable<CalendarEvent> Ours(IEnumerable<CalendarEvent> found)
+    {
+        var all = found.ToList();
+        if (services.GoogleDiaries.OfMailbox(account.Address) is not { } own)
+            return all;
+        return all.Any(e => e.Calendar == own.Key) ? all.Where(e => e.Calendar == own.Key) : all.Where(e => e.MailId is not null);
+    }
+
+    private void ShowDiaries()
+    {
+        MeetingDiaries = meeting is null ? [] : services.Settings.Diaries.Calendars;
+        MeetingDiary = meeting is null ? null : services.GoogleDiaries.ForInvitesTo(account.Address) is { } diary ? MeetingDiaries.FirstOrDefault(d => d.Key == diary.Key) : null;
     }
 
     private void MeetingChanged()
     {
         foreach (var name in new[] { nameof(HasMeeting), nameof(CanOfferMeeting), nameof(MeetingAdded), nameof(MeetingCanBeAdded), nameof(MeetingLink), nameof(CanJoinMeeting), nameof(MeetingLead),
+            nameof(MeetingDiaries), nameof(CanPickDiary), nameof(CanAnswerMeeting), nameof(MeetingAnswerText),
             nameof(MeetingCancelled), nameof(CanTakeOutMeeting), nameof(MeetingHasChanged), nameof(MeetingRepeats), nameof(MeetingRepeatsText) })
             OnPropertyChanged(name);
     }
 
     [RelayCommand]
-    private void AddMeeting()
+    private async Task AddMeeting()
+    {
+        if (MeetingTyped() is { } entries)
+            await PutAsync(entries, null);
+    }
+
+    // In the calendar, and in Google for a diary read from there; the mail may have been left by the time that is done.
+    private async Task PutAsync(IReadOnlyList<CalendarEvent> entries, InviteAnswer? answer)
+    {
+        var (made, note) = await services.GoogleDiaries.PutInviteAsync(meeting!, entries, MeetingDiary, answer, ShowMeetingAgain);
+        addedAll = made;
+        addedMeeting = made[0];
+        MeetingChanged();
+        MeetingMessage = note ?? "";
+    }
+
+    // The meeting as typed in the bar, on each date it goes in, or null with what is wrong said.
+    private IReadOnlyList<CalendarEvent>? MeetingTyped()
     {
         if (meeting is null)
-            return;
+            return null;
         if (string.IsNullOrWhiteSpace(MeetingTitle))
         {
             MeetingMessage = "Give the meeting a name.";
-            return;
+            return null;
         }
         if (MeetingDay is not { } day)
         {
             MeetingMessage = "Pick the day of the meeting.";
-            return;
+            return null;
         }
         TimeOnly? start = null;
         if (!string.IsNullOrWhiteSpace(MeetingTime))
@@ -130,7 +194,7 @@ public partial class MailReaderViewModel
             if (!CalendarEvents.TryParseTime(MeetingTime, out var typed))
             {
                 MeetingMessage = "Type the time like 9:30 or 14:00, or leave it empty for all day.";
-                return;
+                return null;
             }
             start = typed;
         }
@@ -138,7 +202,7 @@ public partial class MailReaderViewModel
         if (!string.IsNullOrWhiteSpace(MeetingLinkTyped) && (link = MeetingInvites.TypedLink(MeetingLinkTyped)) is null)
         {
             MeetingMessage = "That meeting link isn't a web address. Paste the whole link, or leave it empty.";
-            return;
+            return null;
         }
         // The invite's own end when its start was kept; otherwise an hour.
         var end = start is null ? (TimeOnly?)null : start == meeting.Start && meeting.End is { } said ? said : CalendarEvents.EndOf(start.Value);
@@ -154,27 +218,63 @@ public partial class MailReaderViewModel
             TimeZone = meeting.TimeZone,
             MailId = MeetingKey,
             InviteId = meeting.InviteId,
+            Calendar = MeetingDiary?.Key,
+            Attendees = meeting.Organiser is { } organiser ? [organiser.Display] : [],
             Customer = ClientMail.For(services.Clients.List(), Summary.From?.Address)?.Name,
         };
         // Its other dates only while the first is as the invite says: moved by hand, the rest would be guesses.
         var others = MeetingEveryDate && first.Date == meeting.Date ? MeetingDays.Where(d => d != first.Date) : [];
-        addedAll = [.. new[] { first }.Concat(others.Select(d => first with { Id = CalendarEvent.NewId(), Date = d })).Select(services.Store.SaveEvent)];
-        addedMeeting = addedAll[0];
-        if (addedAll.Count > 1)
-        {
-            var made = addedAll;
-            services.OfferUndo($"Added {first.Title} on {made.Count} dates", () => TakeOut(made));
-        }
-        MeetingChanged();
-        // The calendar, week and diary pages that are open show it straight away.
-        services.AreasChanged?.Invoke(["calendar"]);
+        return [first, .. others.Select(d => first with { Id = CalendarEvent.NewId(), Date = d })];
     }
 
-    private void TakeOut(IReadOnlyList<CalendarEvent> entries)
+    [RelayCommand]
+    private void AcceptMeeting() => Answer(InviteAnswer.Accepted);
+
+    [RelayCommand]
+    private void MaybeMeeting() => Answer(InviteAnswer.Maybe);
+
+    [RelayCommand]
+    private void DeclineMeeting() => Answer(InviteAnswer.Declined);
+
+    /// <summary>
+    /// Opens the answer to the organiser in Mail, to add a word to and send. Once it has gone, and not before, the
+    /// meeting goes in the calendar, or comes out of it when it was declined.
+    /// </summary>
+    private void Answer(InviteAnswer answer)
     {
-        foreach (var entry in entries)
-            services.Store.DeleteEvent(entry.Id);
-        ShowMeetingAgain();
+        MeetingMessage = "";
+        if (meeting is not { } invite || ReplyWith(answer) is not { } reply)
+            return;
+        IReadOnlyList<CalendarEvent>? entries = null;
+        if (answer != InviteAnswer.Declined && !MeetingAdded && (entries = MeetingTyped()) is null)
+            return;
+        var opened = services.Drafts.Open(new MailDraft(account, reply.To.ToString(), reply.Subject, reply.Body)
+        {
+            InReplyTo = Summary.MessageId,
+            CalendarAnswer = reply.Calendar,
+            Note = entries is not null ? "Once this has gone, the meeting goes in your calendar."
+                : answer == InviteAnswer.Declined && MeetingAdded ? "Once this has gone, the meeting comes out of your calendar." : null,
+            AfterSent = _ => AnswerGoneAsync(invite, answer, entries),
+        });
+        if (!opened)
+            MeetingMessage = MailDrafts.AnotherOpen;
+    }
+
+    private async Task AnswerGoneAsync(MeetingInvite invite, InviteAnswer answer, IReadOnlyList<CalendarEvent>? entries)
+    {
+        if (invite.InviteId is { } id)
+            services.Settings.InvitesAnswered = InviteAnswers.With(services.Settings.InvitesAnswered, new InviteAnswered(id, invite.OneDate, answer, DateTimeOffset.Now));
+        answered = answer;
+        if (entries is not null)
+            await PutAsync(entries, answer);
+        else if (answer == InviteAnswer.Declined)
+            await TakeOutAsync(declined: true, $"Took {invite.Title} out of the calendar");
+        else
+            await services.GoogleDiaries.AnswerInviteAsync(invite, MeetingDiary, answer);
+        // The reader may have been left for another mail by now, so what went wrong is said in a note too.
+        if (MeetingMessage.Length > 0)
+            services.ShowNote?.Invoke(invite.Title, MeetingMessage, null);
+        MeetingChanged();
     }
 
     // What of the meeting is in the calendar now, after an Undo or a change made here.
@@ -189,40 +289,46 @@ public partial class MailReaderViewModel
 
     /// <summary>The meeting was cancelled: what is still to come of it leaves the calendar, with Undo.</summary>
     [RelayCommand]
-    private void TakeOutMeeting()
+    private Task TakeOutMeeting() => TakeOutAsync(declined: false, $"Took {addedMeeting?.Title} out of the calendar");
+
+    private async Task TakeOutAsync(bool declined, string undoText)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         IReadOnlyList<CalendarEvent> going = addedAll.Any(e => e.Date >= today) ? [.. addedAll.Where(e => e.Date >= today)] : addedAll;
-        if (going.Count == 0)
+        if (going.Count == 0 && !declined)
             return;
         var before = addedAll;
-        TakeOut(going);
-        services.OfferUndo($"Took {going[0].Title} out of the calendar", () =>
+        var problem = await services.GoogleDiaries.TakeOutInviteAsync(meeting?.InviteId, meeting?.OneDate, MeetingDiary, going, declined, undoText, () =>
         {
-            foreach (var entry in going)
-                services.Store.SaveEvent(entry);
             addedAll = before;
             ShowMeetingAgain();
         });
+        ShowMeetingAgain();
+        MeetingMessage = problem ?? "";
     }
 
     /// <summary>The invite moved the meeting: the entry takes its new day, time and place, with Undo.</summary>
     [RelayCommand]
-    private void MoveMeeting()
+    private async Task MoveMeeting()
     {
         if (!MeetingHasChanged || addedMeeting is not { } was || meeting is not { Date: { } day } now)
             return;
-        services.Store.SaveEvent(was with
+        var problem = await services.GoogleDiaries.MoveInviteAsync(was, was with
         {
             Date = day, Start = now.Start, End = now.Start is { } start ? now.End ?? CalendarEvents.EndOf(start) : null,
             Location = now.Location ?? was.Location, JoinLink = now.JoinLink ?? was.JoinLink,
         });
         ShowMeetingAgain();
-        services.OfferUndo($"Moved {was.Title}", () =>
-        {
-            services.Store.SaveEvent(was);
-            ShowMeetingAgain();
-        });
+        MeetingMessage = problem ?? "";
+        if (problem is null)
+            services.OfferUndo($"Moved {was.Title}", () => PutBackAsync(was).Forget("Putting the meeting back", tell: true));
+    }
+
+    private async Task PutBackAsync(CalendarEvent was)
+    {
+        var problem = await services.GoogleDiaries.MoveInviteAsync(addedMeeting ?? was, was);
+        ShowMeetingAgain();
+        MeetingMessage = problem ?? "";
     }
 
     /// <summary>
@@ -239,6 +345,7 @@ public partial class MailReaderViewModel
         MeetingTitle = meeting.Title;
         MeetingDay = meeting.Date?.ToDateTime(TimeOnly.MinValue);
         MeetingTime = MeetingLinkTyped = MeetingMessage = "";
+        ShowDiaries();
         MeetingChanged();
     }
 

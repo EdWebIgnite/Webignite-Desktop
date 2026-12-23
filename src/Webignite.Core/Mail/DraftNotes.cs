@@ -3,6 +3,9 @@ namespace Webignite.Core.Mail;
 /// <summary>The note shown above a prepared mail, saying what still needs a look before it's sent.</summary>
 public static class DraftNotes
 {
+    /// <summary>Whether the note is about something to put right before sending (shown in red), not only something to know.</summary>
+    public static bool IsProblem(int recipients, IReadOnlyCollection<string> unfilled) => recipients == 0 || unfilled.Count > 0;
+
     /// <summary>
     /// "Xero has no email address for Karoo. Type it in To." when nobody is in To, and "Couldn't fill [Due Date].
     /// Fix the text before sending." for placeholders left over, then any note of the caller's own. Null when

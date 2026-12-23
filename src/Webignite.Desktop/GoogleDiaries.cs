@@ -7,10 +7,10 @@ namespace Webignite.Desktop;
 /// The diaries read from Google Calendar: each diary given a Google calendar (Settings, Diaries and hours) is read
 /// into the Calendar every 15 minutes, a week back and four weeks ahead, and a change the person clicks (a
 /// proposal on Overview, <see cref="DiaryProposals"/>) is written back to Google with Undo, as are new entries the
-/// person clicks for (Plan my day's task blocks, Find a time's Book this, <see cref="AddAsync"/>). Nothing else is ever
-/// written to Google. Off in the demo, whose diaries stay on this PC.
+/// person clicks for (Plan my day's task blocks, Find a time's Book this, <see cref="AddAsync"/>, and meetings from
+/// invites, <see cref="PutInviteAsync"/>). Nothing else is ever written to Google. Off in the demo, whose diaries stay on this PC.
 /// </summary>
-public sealed class GoogleDiaries(AppServices services)
+public sealed partial class GoogleDiaries(AppServices services)
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
     public const int DaysBack = 7, DaysAhead = 28;

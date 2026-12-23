@@ -19,6 +19,12 @@ public sealed record MeetingInvite
     /// <summary>The invite's own id (its UID), the same on every mail about the meeting.</summary>
     public string? InviteId { get; init; }
 
+    /// <summary>Who organised it, when the invite says.</summary>
+    public Mail.MailPerson? Organiser { get; init; }
+
+    /// <summary>Someone's answer to a meeting (Outlook's "Accepted: ..."), which is no invite to add.</summary>
+    public bool IsAnswer { get; init; }
+
     /// <summary>The mail says the meeting is off.</summary>
     public bool Cancelled { get; init; }
 
@@ -80,7 +86,7 @@ public static partial class MeetingInvites
     {
         var link = JoinLink(html) ?? JoinLink(text);
         if (FromCalendar(calendar, zone) is { } invite)
-            return invite with
+            return invite.IsAnswer ? null : invite with
             {
                 Title = invite.Title.Length > 0 ? invite.Title : CleanSubject(subject),
                 JoinLink = invite.JoinLink ?? link,
@@ -152,42 +158,20 @@ public static partial class MeetingInvites
     /// <summary>The first event in a calendar file (.ics), with its times in the PC's own time zone. Null when there is none.</summary>
     public static MeetingInvite? FromCalendar(string? calendar, TimeZoneInfo zone)
     {
-        if (string.IsNullOrWhiteSpace(calendar))
+        if (InviteText.Read(calendar) is not { } invite)
             return null;
-        // A long line is carried over onto the next, which then starts with a space or tab.
-        var unfolded = Regex.Replace(calendar.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n'), @"\n[ \t]", "");
-        var inEvent = false;
-        // A part inside the event (a VALARM reminder) has fields of its own; the event's carry on after it ends.
-        var inside = 0;
-        var fields = new Dictionary<string, (string Params, string Value)>(StringComparer.OrdinalIgnoreCase);
+        var fields = new Dictionary<string, (string Params, string Value)>(StringComparer.Ordinal);
         var leftOut = new List<DateOnly>();
-        var cancelled = false;
-        foreach (var line in unfolded.Split('\n'))
+        foreach (var line in invite.Lines)
         {
-            if (line.StartsWith("BEGIN:VEVENT", StringComparison.OrdinalIgnoreCase))
-                inEvent = true;
-            else if (!inEvent && line.Trim().Equals("METHOD:CANCEL", StringComparison.OrdinalIgnoreCase))
-                cancelled = true;
-            else if (line.StartsWith("END:VEVENT", StringComparison.OrdinalIgnoreCase))
-                break;
-            else if (inEvent && line.StartsWith("BEGIN:", StringComparison.OrdinalIgnoreCase))
-                inside++;
-            else if (inEvent && line.StartsWith("END:", StringComparison.OrdinalIgnoreCase))
-                inside = Math.Max(0, inside - 1);
-            else if (inEvent && inside == 0 && NameEnds(line) is > 0 and var colon)
-            {
-                var name = line[..colon];
-                var semi = name.IndexOf(';');
-                var (what, given) = (semi < 0 ? name : name[..semi], semi < 0 ? "" : name[(semi + 1)..]);
-                fields.TryAdd(what, (given, line[(colon + 1)..]));
-                if (what.Equals("EXDATE", StringComparison.OrdinalIgnoreCase))
-                    leftOut.AddRange(line[(colon + 1)..].Split(',').Select(d => When(given, d, zone)).OfType<(DateTime At, bool)>().Select(d => DateOnly.FromDateTime(d.At)));
-            }
+            fields.TryAdd(line.Name, (line.Parameters, line.Value));
+            if (line.Name == "EXDATE")
+                leftOut.AddRange(line.Value.Split(',').Select(d => When(line.Parameters, d, zone)).OfType<(DateTime At, bool)>().Select(d => DateOnly.FromDateTime(d.At)));
         }
         if (!fields.TryGetValue("DTSTART", out var starts) || When(starts.Params, starts.Value, zone) is not { } start)
             return null;
         var end = fields.TryGetValue("DTEND", out var ends) ? When(ends.Params, ends.Value, zone) : null;
-        string? Text(string name) => fields.TryGetValue(name, out var f) && Unescape(f.Value) is { Length: > 0 } t ? t : null;
+        string? Text(string name) => fields.TryGetValue(name, out var f) && InviteText.Unescape(f.Value) is { Length: > 0 } t ? t : null;
         var location = Text("LOCATION");
         var link = JoinLink(Text("X-MICROSOFT-SKYPETEAMSMEETINGURL")) ?? JoinLink(Text("URL")) ?? JoinLink(location)
             ?? JoinLink(Text("DESCRIPTION")) ?? JoinLink(Text("X-ALT-DESC")) ?? JoinLink(Text("X-GOOGLE-CONFERENCE"));
@@ -202,7 +186,9 @@ public static partial class MeetingInvites
             JoinLink = link,
             FromInvite = true,
             InviteId = Text("UID"),
-            Cancelled = cancelled || Text("STATUS")?.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase) == true,
+            IsAnswer = invite.Method is "REPLY" or "COUNTER" or "REFRESH" or "DECLINECOUNTER",
+            Organiser = InviteAnswers.Organiser(invite),
+            Cancelled = invite.Method == "CANCEL" || Text("STATUS")?.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase) == true,
             Repeats = Text("RRULE"),
             LeftOut = leftOut,
             OneDate = fields.TryGetValue("RECURRENCE-ID", out var one) && When(one.Params, one.Value, zone) is { } was ? DateOnly.FromDateTime(was.At) : null,
@@ -210,24 +196,6 @@ public static partial class MeetingInvites
                 && TimeZones.Find(tz) is not null ? tz : null,
         };
     }
-
-    // Where a line's name and parameters end: the first colon outside quotes, as Outlook quotes a zone like
-    // TZID="(UTC+02:00) Harare, Pretoria". -1 when there is none.
-    private static int NameEnds(string line)
-    {
-        var quoted = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            if (line[i] == '"')
-                quoted = !quoted;
-            else if (line[i] == ':' && !quoted)
-                return i;
-        }
-        return -1;
-    }
-
-    private static string Unescape(string value) => value.Replace("\\n", "\n", StringComparison.OrdinalIgnoreCase)
-        .Replace("\\,", ",", StringComparison.Ordinal).Replace(@"\;", ";", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal).Trim();
 
     // A calendar file's date: all day (20261114), UTC (…T090000Z), in a named zone (TZID=…) or as it stands.
     private static (DateTime At, bool AllDay)? When(string parameters, string value, TimeZoneInfo zone)

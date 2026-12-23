@@ -592,6 +592,13 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         OnPropertyChanged(nameof(EmptyText));
     }
 
+    /// <summary>An answer was found on the server: Waiting for a reply shows without what it answered.</summary>
+    internal void WaitingChanged()
+    {
+        if (Filter == MailFilter.Waiting)
+            ShowMessages();
+    }
+
     private void ShowMessages(IReadOnlyList<MailSummary>? searched = null)
     {
         var picked = PickedRows.Select(r => Key(r.Summary)).ToHashSet();

@@ -269,6 +269,70 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         return MailSearch.Newest(found);
     }
 
+    // Enough of a mail to know who wrote it when, in which conversation.
+    private const MessageSummaryItems WhoAndWhen = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.InternalDate;
+
+    /// <summary>
+    /// Asks the mail server who wrote and was written to (<see cref="MailAsk"/>), every question in one pass over the
+    /// folders, and gives the newest mail found for each. Nothing found is kept on this PC, as in
+    /// <see cref="SearchServerAsync"/>.
+    /// </summary>
+    /// <param name="toShow">For a list on a page: whole rows, only of mail that isn't kept here, and none from Trash. Otherwise who and when, wherever it is.</param>
+    /// <param name="cancel">Looked at between folders, so stopping never breaks the connection others are using.</param>
+    public async Task<IReadOnlyList<IReadOnlyList<MailSummary>>> AskAsync(MailAccount account, IReadOnlyList<MailAsk> asks, bool toShow, CancellationToken cancel = default)
+    {
+        var queries = asks.Select(Query).ToList();
+        var found = asks.Select(_ => new List<MailSummary>()).ToList();
+        foreach (var kept in store.ListMailFolders(account.Id).Where(f => f.Role is not (FolderRole.Drafts or FolderRole.Junk) && !(toShow && f.Role == FolderRole.Trash)))
+        {
+            cancel.ThrowIfCancellationRequested();
+            var known = toShow ? store.KnownMailUids(account.Id, kept.Path) : null;
+            await WithImap(account, async imap =>
+            {
+                // Tried again after a dropped connection: what this folder gave the first time isn't counted twice.
+                foreach (var list in found)
+                    list.RemoveAll(m => m.Folder == kept.Path);
+                IMailFolder folder;
+                try
+                {
+                    folder = await imap.GetFolderAsync(kept.Path, CancellationToken.None);
+                    await folder.OpenAsync(FolderAccess.ReadOnly, CancellationToken.None);
+                }
+                catch (Exception e) when (e is FolderNotFoundException or ImapCommandException)
+                {
+                    return false; // taken away since the last check, or a folder that holds only folders
+                }
+                try
+                {
+                    for (var i = 0; i < queries.Count && folder.Count > 0; i++)
+                    {
+                        if (queries[i] is not { } query)
+                            continue;
+                        var uids = (await folder.SearchAsync(query, CancellationToken.None)).OrderByDescending(u => u.Id).Take(asks[i].Most).Where(u => known?.Contains(u.Id) != true).ToList();
+                        if (uids.Count > 0)
+                            found[i].AddRange((await folder.FetchAsync(uids, toShow ? SummaryItems : WhoAndWhen, CancellationToken.None)).Select(s => ToSummary(account.Id, kept.Path, s)));
+                    }
+                    return true;
+                }
+                finally
+                {
+                    await folder.CloseAsync(false, CancellationToken.None);
+                }
+            }, cancel);
+        }
+        return [.. found.Select(MailSearch.Newest)];
+    }
+
+    // The question as the server is asked it; null when it names nobody.
+    private static SearchQuery? Query(MailAsk ask)
+    {
+        var who = ask.Who.Where(w => w.Trim().Length > 0)
+            .Select(w => ask.FromOnly ? (SearchQuery)SearchQuery.FromContains(w) : SearchQuery.FromContains(w).Or(SearchQuery.ToContains(w)).Or(SearchQuery.CcContains(w)))
+            .Aggregate((SearchQuery?)null, (all, one) => all is null ? one : all.Or(one));
+        // The server goes by its own day, so a day earlier is asked for.
+        return who is null || ask.Since is not { } since ? who : SearchQuery.DeliveredAfter(since.AddDays(-1).ToDateTime(TimeOnly.MinValue)).And(who);
+    }
+
     // Marks go on the copy kept here only when there is one. Mail found on the server by a search isn't kept (SearchServerAsync).
     private void SaveKept(string accountId, IEnumerable<MailSummary> updated) =>
         store.SaveMailSummaries(updated.GroupBy(s => s.Folder).SelectMany(g =>

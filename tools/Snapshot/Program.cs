@@ -2117,7 +2117,7 @@ vm.Mail.Panels.ResetCommand.Execute(null);
     invite.From.Add(new MimeKit.MailboxAddress("Peter Walsh", "peter@bramleybuilders.co.uk"));
     invite.To.Add(new MimeKit.MailboxAddress(null, "eddie@webignite.co.za"));
     var meetingDay = today.AddDays(4);
-    var ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Website kick-off\r\n"
+    var ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:kickoff\r\nORGANIZER;CN=Peter Walsh:mailto:peter@bramleybuilders.co.uk\r\nSUMMARY:Website kick-off\r\n"
         + $"DTSTART:{meetingDay:yyyyMMdd}T100000\r\nDTEND:{meetingDay:yyyyMMdd}T104500\r\nLOCATION:Microsoft Teams Meeting\r\n"
         + "X-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/19%3ameeting_kickoff/0\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
     var forms = new MimeKit.MultipartAlternative
@@ -2143,7 +2143,18 @@ vm.Mail.Panels.ResetCommand.Execute(null);
         reader.HasMeeting && reader.MeetingCanBeAdded && reader.MeetingTitle == "Website kick-off" && reader.MeetingTime == "10:00"
         && reader.MeetingDay == meetingDay.ToDateTime(TimeOnly.MinValue) && reader.CanJoinMeeting
         && reader.MeetingLinkTyped.StartsWith("https://teams.microsoft.com/l/meetup-join/", StringComparison.Ordinal) && !reader.CanOfferMeeting);
+    Check("Someone's invite can be answered", reader.CanAnswerMeeting && reader.MeetingAnswerText.Contains("Peter Walsh", StringComparison.Ordinal));
     Save("mail-meeting");
+    reader.AcceptMeetingCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("Accept opens the answer to the organiser, and nothing is in the calendar before it is sent",
+        vm.Mail.Composer is { } answer && answer.To.Contains("peter@bramleybuilders.co.uk", StringComparison.Ordinal) && answer.Subject == "Accepted: Website kick-off"
+        && !store.ListEvents(meetingDay, meetingDay).Any(e => e.Title == "Website kick-off"));
+    Save("mail-meeting-answer");
+    vm.Mail.Composer!.DiscardCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Wait(vm.Mail.Select(vm.Mail.Messages.First(m => m.Summary.Uid == 70)), "The invite opened after its answer was discarded");
+    reader = vm.Mail.Reader!;
     reader.AddMeetingCommand.Execute(null);
     var kept = store.ListEvents(meetingDay, meetingDay).SingleOrDefault(e => e.Title == "Website kick-off");
     Check("Add to calendar writes it in once, with its Join link, its end and the client",

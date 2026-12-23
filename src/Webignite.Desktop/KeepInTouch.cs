@@ -25,15 +25,16 @@ public static class KeepInTouch
         return PeopleNotes.Due(people, p => lastOf.GetValueOrDefault(p.Id), today);
     }
 
-    /// <summary>When each of these people was last in touch, by their id (missing for never), from mail kept on this PC and the diaries.</summary>
+    /// <summary>When each of these people was last in touch, by their id (missing for never), from mail kept on this PC, what the mail servers said (<see cref="MailBeyond"/>) and the diaries.</summary>
     public static Dictionary<string, DateOnly?> LastInTouch(AppServices services, IReadOnlyList<Person> people, DateOnly today)
     {
         var mail = new List<MailSummary>();
         foreach (var account in services.Store.ListMailAccounts())
-            foreach (var folder in services.Store.ListMailFolders(account.Id).Where(f => f.Role is FolderRole.Inbox or FolderRole.Sent or FolderRole.Archive))
+            foreach (var folder in services.Store.ListMailFolders(account.Id).Where(f => f.Role is not (FolderRole.Drafts or FolderRole.Junk or FolderRole.Trash)))
                 mail.AddRange(services.Store.ListMailSummaries(account.Id, folder.Path, 2000));
         var meetings = services.Store.ListEvents(today.AddDays(-LookBackDays), today);
-        return people.ToDictionary(p => p.Id, p => PeopleNotes.LastInTouch(p, mail, meetings, today));
+        var asked = services.Settings.TouchSeen.ToDictionary(s => s.PersonId, s => s.Last);
+        return people.ToDictionary(p => p.Id, p => MailAsks.Later(PeopleNotes.LastInTouch(p, mail, meetings, today), asked.GetValueOrDefault(p.Id)));
     }
 
     /// <summary>Opens a short note to them in Mail. Returns a problem to show, or null; nothing is sent.</summary>

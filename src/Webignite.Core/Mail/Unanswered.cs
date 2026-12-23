@@ -124,10 +124,7 @@ public static class Unanswered
                 continue;
             if (id.Length > 0 && answers[id].Any(to.Contains))
                 continue;
-            var topic = MailThreads.Topic(mail.Subject);
-            bool SameConversation(MailSummary other) =>
-                (id.Length > 0 && string.Equals(other.InReplyTo?.Trim(), id, StringComparison.Ordinal))
-                || (topic.Length > 0 && MailThreads.Topic(other.Subject) == topic);
+            bool SameConversation(MailSummary other) => Unanswered.SameConversation(mail, other);
             // An answer from anyone it went to, or a later mail of yours in the same conversation that is now the one waited on.
             if (incoming.Any(r => r.Date > mail.Date && to.Contains(Key(r.From!.Address)) && SameConversation(r) && !IsAutoReply(r)))
                 continue;
@@ -136,6 +133,13 @@ public static class Unanswered
             found.Add(new UnansweredMail(mail, days, nudge is not null));
         }
         return [.. found.OrderByDescending(f => f.Days).ThenBy(f => f.Mail.Date)];
+    }
+
+    private static bool SameConversation(MailSummary mail, MailSummary other)
+    {
+        var id = mail.MessageId?.Trim() ?? "";
+        return (id.Length > 0 && string.Equals(other.InReplyTo?.Trim(), id, StringComparison.Ordinal))
+            || (MailThreads.Topic(mail.Subject) is { Length: > 0 } topic && MailThreads.Topic(other.Subject) == topic);
     }
 
     /// <summary>One line for a list: "Daniel Ashby, 4 days: Snagging dates".</summary>
@@ -178,6 +182,21 @@ public static class Unanswered
         var found = arrived.Where(m => m.InReplyTo is { Length: > 0 } && m.From is not null && !IsAutoReply(m))
             .Select(m => new AnswerSeen(m.InReplyTo!.Trim(), Key(m.From!.Address))).Where(known.Add).ToList();
         return found.Count == 0 ? waiting : waiting with { Answers = [.. waiting.Answers.Concat(found).TakeLast(AnswersKept)] };
+    }
+
+    /// <summary>
+    /// The answers to one sent mail among mail the server found (<see cref="MailAsks"/>), remembered as if they had come in
+    /// here: from someone it went to, in the same conversation, after it. The same settings when there are none.
+    /// </summary>
+    public static WaitingSettings AnsweredBy(WaitingSettings waiting, MailSummary mail, IEnumerable<MailSummary> found)
+    {
+        if (mail.MessageId?.Trim() is not { Length: > 0 } id)
+            return waiting;
+        var to = mail.To.Concat(mail.Cc).Select(p => Key(p.Address)).ToHashSet(StringComparer.Ordinal);
+        var known = waiting.Answers.ToHashSet();
+        var answers = found.Where(m => m.From is { } from && to.Contains(Key(from.Address)) && m.Date > mail.Date && SameConversation(mail, m) && !IsAutoReply(m))
+            .Select(m => new AnswerSeen(id, Key(m.From!.Address))).Where(known.Add).ToList();
+        return answers.Count == 0 ? waiting : waiting with { Answers = [.. waiting.Answers.Concat(answers).TakeLast(AnswersKept)] };
     }
 
     private static string Key(string address) => address.Trim().ToLowerInvariant();

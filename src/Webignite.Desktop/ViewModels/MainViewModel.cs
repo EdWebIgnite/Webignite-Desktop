@@ -290,6 +290,14 @@ public partial class MainViewModel : ViewModelBase
         WhatsNewPart = new(services);
         // Meetings read from Google, or a change made there, show on the Calendar and Overview at once.
         services.GoogleDiaries.Changed += () => ShowAssistantChanges(["calendar"]);
+        // The mail servers knew of an answer, or of mail with someone who looked due: the lists of both are made again.
+        services.MailBeyond.Changed += () =>
+        {
+            foreach (var overview in Built<OverviewViewModel>(Page.Overview))
+                overview.Refresh();
+            foreach (var mail in Built<MailViewModel>(Page.Mail))
+                mail.WaitingChanged();
+        };
         DockBarPart = new(services, this);
         MenuPart = new(services, this);
         DrawerPart = new(this, services);
@@ -503,8 +511,8 @@ public partial class MainViewModel : ViewModelBase
                 return false;
             if (note is not null && Mail.Composer is { } composer)
             {
-                composer.Message = note;
-                composer.MessageIsProblem = true;
+                composer.Message = note.Text;
+                composer.MessageIsProblem = note.IsProblem;
             }
             return true;
         };

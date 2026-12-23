@@ -6,6 +6,7 @@
              xmlns:v="using:Webignite.Desktop.Views"
              xmlns:html="using:TheArtOfDev.HtmlRenderer.Avalonia"
              xmlns:core="using:Webignite.Core.Mail"
+             xmlns:cal="using:Webignite.Core.Calendar"
              x:Class="Webignite.Desktop.Views.MailView"
              x:DataType="vm:MailViewModel">
   <UserControl.Styles>
@@ -1051,8 +1052,25 @@
                     <TextBox Text="{Binding MeetingTime}" Width="90" PlaceholderText="Time" ToolTip.Tip="Like 9:30 or 14:00; leave empty for all day" />
                     <TextBox Text="{Binding MeetingLinkTyped}" Width="340" PlaceholderText="Link to join (Teams, Zoom, Meet), if it is online"
                              ToolTip.Tip="Kept on the event, so Join in the calendar and the diary opens the meeting" />
-                    <Button Classes="primary" Content="Add to calendar" Command="{Binding AddMeetingCommand}" />
+                    <ComboBox ItemsSource="{Binding MeetingDiaries}" SelectedItem="{Binding MeetingDiary}" MinWidth="130" IsVisible="{Binding CanPickDiary}"
+                              ToolTip.Tip="The diary it goes in">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="cal:DiaryCalendar">
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Classes.primary="{Binding !CanAnswerMeeting}" Classes.quiet="{Binding CanAnswerMeeting}" Content="Add to calendar" Command="{Binding AddMeetingCommand}" />
                     <CheckBox IsVisible="{Binding MeetingRepeats}" IsChecked="{Binding MeetingEveryDate}" Content="{Binding MeetingRepeatsText}" />
+                  </WrapPanel>
+                  <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding CanAnswerMeeting}">
+                    <TextBlock FontSize="{DynamicResource Text12}" Text="{Binding MeetingAnswerText}" VerticalAlignment="Center" />
+                    <Button Classes="primary readbtn" Content="Accept" Command="{Binding AcceptMeetingCommand}"
+                            ToolTip.Tip="Opens the answer in Mail for you to send; the meeting goes in your calendar once it has gone" />
+                    <Button Classes="quiet readbtn" Content="Maybe" Command="{Binding MaybeMeetingCommand}"
+                            ToolTip.Tip="Tells them you aren't sure yet, and puts the meeting in your calendar" />
+                    <Button Classes="quiet readbtn" Content="Decline" Command="{Binding DeclineMeetingCommand}"
+                            ToolTip.Tip="Opens the answer in Mail for you to send; the meeting comes out of your calendar if it is there" />
                   </WrapPanel>
                   <Button Classes="quiet" HorizontalAlignment="Left" Content="Take it out of the calendar" Command="{Binding TakeOutMeetingCommand}" IsVisible="{Binding CanTakeOutMeeting}" />
                   <Button Classes="quiet" HorizontalAlignment="Left" Content="Move it in the calendar" Command="{Binding MoveMeetingCommand}" IsVisible="{Binding MeetingHasChanged}" />

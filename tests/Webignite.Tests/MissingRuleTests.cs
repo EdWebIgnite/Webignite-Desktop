@@ -104,6 +104,9 @@ public sealed class DraftNoteTests
     public void The_note_above_a_prepared_mail_says_what_needs_a_look()
     {
         Assert.Null(Webignite.Core.Mail.DraftNotes.For(1, "No address.", []));
+        Assert.False(Webignite.Core.Mail.DraftNotes.IsProblem(1, []));
+        Assert.True(Webignite.Core.Mail.DraftNotes.IsProblem(0, []));
+        Assert.True(Webignite.Core.Mail.DraftNotes.IsProblem(1, ["[Due Date]"]));
         Assert.Equal("No address.", Webignite.Core.Mail.DraftNotes.For(0, "No address.", []));
         Assert.Equal("Couldn't fill [Due Date]. Fix the text before sending. 2 notes are empty.",
             Webignite.Core.Mail.DraftNotes.For(1, "No address.", ["[Due Date]"], " 2 notes are empty. "));

@@ -180,6 +180,7 @@ public sealed partial class RecordingViewModel : ViewModelBase, IDisposable
             Cc = cc,
             Attachments = [new OutgoingAttachment(System.IO.Path.GetFileName(saved), size, FilePath: saved)],
             Note = size > 20 * 1024 * 1024 ? "It's over 20 MB, which many mailboxes refuse. A link from OneDrive or Google Drive is safer." : null,
+            NoteWarns = true,
         });
         if (!opened)
             owner.Say(MailDrafts.AnotherOpen, problem: true);
