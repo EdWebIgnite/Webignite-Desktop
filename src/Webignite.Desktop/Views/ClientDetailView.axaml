@@ -529,7 +529,7 @@
                           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowsTime}">
                             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Time}" VerticalAlignment="Center" />
                             <TextBox Text="{Binding Rate, UpdateSourceTrigger=LostFocus}" Width="96" MinHeight="0" FontSize="{DynamicResource Text12}" Padding="6,2"
-                                     PlaceholderText="Own rate, R" Classes.problem="{Binding RateProblem}"
+                                     PlaceholderText="{Binding RateHint}" Classes.problem="{Binding RateProblem}"
                                      ToolTip.Tip="This project's own hourly rate. Leave it empty to use the client's rate." />
                           </StackPanel>
                         </StackPanel>

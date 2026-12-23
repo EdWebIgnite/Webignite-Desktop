@@ -81,7 +81,7 @@ public sealed class RenewalTests : IDisposable
         Assert.Equal((0, 0), store.RaiseRenewals(Samples.Settings, Today));
         Assert.Single(store.List(DocumentKind.Invoice));
 
-        var renewed = store.MarkRenewed(store.ListRenewals()[0], Today);
+        var renewed = store.MarkRenewed(store.ListRenewals()[0], Today).Next;
         Assert.Equal(new DateOnly(2027, 11, 14), renewed.RenewsOn);
         Assert.Equal(99m, Assert.Single(store.ListEntries(Today, Today)).Amount);
         Assert.Equal((0, 0), store.RaiseRenewals(Samples.Settings, Today));

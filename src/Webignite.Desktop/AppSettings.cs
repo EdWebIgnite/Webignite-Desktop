@@ -84,6 +84,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting(Webignite.Core.Finance.Shops.SettingName, value);
     }
 
+    /// <summary>What was in each company's bank account before the first entry in the books, by company id. Shared with the other PC.</summary>
+    public IReadOnlyDictionary<string, decimal> BookOpenings
+    {
+        get => store.GetSetting<Dictionary<string, decimal>>(Webignite.Core.Books.BookExport.OpeningSetting) ?? [];
+        set => store.SetSetting(Webignite.Core.Books.BookExport.OpeningSetting, value);
+    }
+
     /// <summary>The sorting groups the person added (Settings, Mail, Sorting groups). Shared with the other PC.</summary>
     public Webignite.Core.Mail.TriageSettings TriageGroups
     {

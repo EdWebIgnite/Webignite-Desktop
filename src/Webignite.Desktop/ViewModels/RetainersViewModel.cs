@@ -251,7 +251,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         Recalculate();
     }
 
-    private Retainer Build() => (existing ?? new Retainer
+    private Retainer Build(Retainer? now = null) => (now ?? existing ?? new Retainer
     {
         Id = Retainer.NewId(),
         ClientName = "",
@@ -284,7 +284,8 @@ public partial class RetainerEditorViewModel : ViewModelBase
     [RelayCommand]
     private void Save()
     {
-        var retainer = Build();
+        // Onto the retainer as it is stored now: it may have been paused or billed since this opened.
+        var retainer = Build(existing is null ? null : services.Store.GetRetainer(existing.Id));
         Problems.Clear();
         foreach (var problem in RetainerSchedule.Check(retainer))
             Problems.Add(problem);

@@ -13,15 +13,21 @@ namespace Webignite.Core.Books;
 /// </summary>
 public static class BookExport
 {
+    /// <summary>The setting with what was in each company's bank account at the start, by company id (<see cref="NoCompany"/> without companies). Shared with the other PC.</summary>
+    public const string OpeningSetting = "book-openings";
+    public const string NoCompany = "none";
+
     /// <summary>
     /// Every entry for one company: with <paramref name="companyId"/> null, what has no company; otherwise that
     /// company's and what has none (from before companies were set up), as the numbering does.
+    /// <paramref name="inBankAtStart"/> is what was in its bank account before the first of them (<see cref="Journals.Opening"/>).
     /// </summary>
     public static IReadOnlyList<JournalEntry> For(string? companyId, IEnumerable<StoredDocument> documents, IEnumerable<MoneyEntry> money,
-        IEnumerable<SupplierBill> bills, IReadOnlyCollection<Account> chart)
+        IEnumerable<SupplierBill> bills, IReadOnlyCollection<Account> chart, decimal inBankAtStart = 0)
     {
         bool Mine(string? id) => id is null || id == companyId;
-        return Postings.Books(documents.Where(d => Mine(d.Document.CompanyId)), money.Where(m => Mine(m.CompanyId)), bills.Where(b => Mine(b.CompanyId)), chart);
+        var entries = Postings.Books(documents.Where(d => Mine(d.Document.CompanyId)), money.Where(m => Mine(m.CompanyId)), bills.Where(b => Mine(b.CompanyId)), chart);
+        return entries.Count > 0 && Journals.Opening(inBankAtStart, entries[0].Date, chart) is { } opening ? [opening, .. entries] : entries;
     }
 
     /// <summary>The problems that stop the books being right: an entry that doesn't balance, or a trial balance that doesn't.</summary>

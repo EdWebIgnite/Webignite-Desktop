@@ -62,6 +62,12 @@ public static class CompanyBilling
         return Money.Cents(tax);
     }
 
+    /// <summary>The company a customer is billed by: the one on their latest quote or invoice that has one, or null.</summary>
+    public static string? ForCustomer(IEnumerable<StoredDocument> documents, string? customer) =>
+        Clients.ClientDirectory.Key(customer) is { Length: > 0 } key
+            ? documents.Where(d => d.Document.CompanyId is not null && Clients.ClientDirectory.Key(d.Document.Customer.Name) == key).MaxBy(d => d.Updated)?.Document.CompanyId
+            : null;
+
     /// <summary>The start a company's numbers of this kind have, if it set one.</summary>
     public static string? Prefix(DocumentKind kind, Company? company) =>
         (kind == DocumentKind.Quote ? company?.QuotePrefix : company?.InvoicePrefix) is { Length: > 0 } p ? p.Trim() : null;

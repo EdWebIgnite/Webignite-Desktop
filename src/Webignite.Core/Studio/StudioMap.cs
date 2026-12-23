@@ -50,12 +50,11 @@ public static class StudioMap
         var since = today.AddYears(-1);
         var papers = documents.ToList();
         var invoiced = papers
-            .Where(d => d.Document.Kind == DocumentKind.Invoice && d.Status is DocumentStatus.InXero or DocumentStatus.Issued && !Settlements.IsCancelled(d.Settled?.As)
-                && d.Document.Date is { } on && on > since && on <= today)
+            .Where(d => ClientMoney.Counts(d) && d.Document.Date is { } on && on > since && on <= today)
             .GroupBy(d => ClientDirectory.Key(d.Document.Customer.Name))
-            .ToDictionary(g => g.Key, g => g.Sum(d => d.Document.Total ?? d.Document.LinesTotal()));
-        // Quotes still out: written or sent, with no answer yet.
-        var quotes = papers.Where(d => d.Document.Kind == DocumentKind.Quote && d.Settled?.As is null)
+            .ToDictionary(g => g.Key, g => g.Sum(ClientMoney.Billed));
+        // Quotes still out: written or sent, with no answer yet, and not run out.
+        var quotes = papers.Where(d => d.Document.Kind == DocumentKind.Quote && d.Settled?.As is null && IsOut(d, today))
             .OrderBy(d => d.Document.Date).ToLookup(d => ClientDirectory.Key(d.Document.Customer.Name));
         var watched = Uptime.Domains(all, uptime);
         var due = renewals.ToList();
@@ -100,6 +99,13 @@ public static class StudioMap
         return stars;
     }
 
+    /// <summary>How long a quote with no expiry date counts as out: after this nobody is waiting on it any more.</summary>
+    public const int QuoteOutDays = 90;
+
+    private static bool IsOut(StoredDocument quote, DateOnly today) =>
+        quote.Status == DocumentStatus.Draft
+        || (quote.Document.DueOrExpiryDate is { } expires ? expires >= today : quote.Document.Date is not { } on || on.AddDays(QuoteOutDays) >= today);
+
     private static Star ProjectStar(Project project, string parent, int left) =>
         new("project:" + project.Id, StarKind.Project, project.Name, parent, 1, left > 0 ? StarState.Busy : StarState.Quiet,
             left == 0 ? "Nothing open" : left == 1 ? "1 task open" : $"{left} tasks open");
@@ -108,7 +114,7 @@ public static class StudioMap
     public static StarState StateOf(IReadOnlyCollection<Star> around) =>
         around.Any(s => s.State == StarState.Problem) ? StarState.Problem : around.Any(s => s.State == StarState.Busy) ? StarState.Busy : StarState.Quiet;
 
-    /// <summary>"2 projects, 1 website, 3 renewals, 1 quote out, R 12 500 invoiced this year"; "Nothing on the go" for a client with none of it.</summary>
+    /// <summary>"2 projects, 1 website, 3 renewals, 1 quote out, R 12 500 invoiced in the last 12 months"; "Nothing on the go" for a client with none of it.</summary>
     public static string Summary(IReadOnlyCollection<Star> around, decimal? invoiced)
     {
         var parts = new List<string>();
@@ -117,7 +123,7 @@ public static class StudioMap
         Count(StarKind.Domain, "renewal", "renewals");
         Count(StarKind.Quote, "quote out", "quotes out");
         if (invoiced is > 0)
-            parts.Add($"{Money.Show(invoiced.Value)} invoiced this year");
+            parts.Add($"{Money.Show(invoiced.Value)} invoiced in the last 12 months");
         return parts.Count == 0 ? "Nothing on the go" : string.Join(", ", parts);
 
         void Count(StarKind kind, string one, string many)

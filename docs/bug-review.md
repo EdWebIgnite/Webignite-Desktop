@@ -50,39 +50,39 @@ the spreadsheet import, statements and reminders, and the whole client page.
 
 ### Low
 
-- **B28.** A bank line is matched to an invoice, and ticked as sure, when the invoice number appears anywhere in its
+- **B28 (fixed).** A bank line is matched to an invoice, and ticked as sure, when the invoice number appears anywhere in its
   words (`BankMatching.Suggest`). With numbers of different lengths, "INV123" in the line also matches INV-12.
   Plausible; padded numbers like INV-0012 are safe.
-- **B29.** The books have no opening balances: the bank account in the balance sheet is only the money in and out
+- **B29 (fixed).** The books have no opening balances: the bank account in the balance sheet is only the money in and out
   since Ignis was first used.
-- **B30.** Refunds on a card statement are left out when it is brought in (`Cards.FromStatement` takes money out
+- **B30 (fixed).** Refunds on a card statement are left out when it is brought in (`Cards.FromStatement` takes money out
   only), so a card's spending and budgets read too high.
-- **B31.** Adding a receipt to an expense saves the copy of the expense the row was showing
+- **B31 (fixed).** Adding a receipt to an expense saves the copy of the expense the row was showing
   (`MoneyViewModel.AddReceipt`), which undoes a change made to it meanwhile.
-- **B32.** Unlinking a person on the client page takes them off as contact person and as who gets invoices, with no
+- **B32 (fixed).** Unlinking a person on the client page takes them off as contact person and as who gets invoices, with no
   Undo.
-- **B11.** Two companies without number prefixes can issue the same number; the clash warning shows when all
+- **B11 (fixed).** Two companies without number prefixes can issue the same number; the clash warning shows when all
   companies are listed together. Plausible.
-- **B12.** Creating a draft in Xero saves the whole record at each step (`XeroDraftsFor` passes `Documents.Put`), so a
+- **B12 (fixed).** Creating a draft in Xero saves the whole record at each step (`XeroDraftsFor` passes `Documents.Put`), so a
   change made in those seconds is lost.
-- **B13.** Bank CSV rows that can't be read are skipped silently (`BankStatements.ReadCsv`): amounts in brackets, a
+- **B13 (fixed).** Bank CSV rows that can't be read are skipped silently (`BankStatements.ReadCsv`): amounts in brackets, a
   trailing minus, unlisted date formats.
-- **B14.** Unticked "Maybe" bank lines are marked seen and never offered again (`MoneyViewModel.AddBankLines`).
-- **B15.** An invoice reopened after sync keeps its old paid date (`OwnInvoicing.Settle`).
-- **B16.** Monthly renewals on the 29th to 31st drift to the 28th for good (`RenewalRules.Renewed`).
-- **B17.** Correcting a renewal's date after its invoice was drafted makes a second draft (`InvoiceKey` holds the
+- **B14 (fixed).** Unticked "Maybe" bank lines are marked seen and never offered again (`MoneyViewModel.AddBankLines`).
+- **B15 (fixed).** An invoice reopened after sync keeps its old paid date (`OwnInvoicing.Settle`).
+- **B16 (fixed).** Monthly renewals on the 29th to 31st drift to the 28th for good (`RenewalRules.Renewed`).
+- **B17 (fixed).** Correcting a renewal's date after its invoice was drafted makes a second draft (`InvoiceKey` holds the
   date).
-- **B18.** Renewed has no Undo: the date moves on and an expense is added.
-- **B19.** "Invoiced this year" counts a deposit twice on the client page and in Studio (`ClientMoney`, `StudioMap`).
+- **B18 (fixed).** Renewed has no Undo: the date moves on and an expense is added.
+- **B19 (fixed).** "Invoiced this year" counts a deposit twice on the client page and in Studio (`ClientMoney`, `StudioMap`).
   Studio also uses a rolling 12 months and includes Xero drafts.
-- **B20.** Studio shows "Work under way" for as long as an old quote was never answered, expired or not.
-- **B21.** "Tax year so far" on Reports includes entries dated in the future.
-- **B22.** A statement can list an invoice twice: one taken over from Xero that Xero still has as approved, with Xero
+- **B20 (fixed).** Studio shows "Work under way" for as long as an old quote was never answered, expired or not.
+- **B21 (fixed).** "Tax year so far" on Reports includes entries dated in the future.
+- **B22 (fixed).** A statement can list an invoice twice: one taken over from Xero that Xero still has as approved, with Xero
   switched back on (`Statementing.DraftAsync`). Plausible.
-- **B23.** The spreadsheet import keeps a Total that differs from the lines, with no tax or discount to explain it
+- **B23 (fixed).** The spreadsheet import keeps a Total that differs from the lines, with no tax or discount to explain it
   (`DocumentImport.Build`).
-- **B24.** The retainer editor saves the copy it opened, so a pause made meanwhile is undone.
-- **B25.** Renewal expenses and new bank lines carry no company, so they show under every company.
+- **B24 (fixed).** The retainer editor saves the copy it opened, so a pause made meanwhile is undone.
+- **B25 (fixed).** Renewal expenses and new bank lines carry no company, so they show under every company.
 - **B33 (fixed) (Medium, found while reading the layouts). On Recurring, the "Domains and hosting" tab shows a line of
   code text instead of a page.** Clicking it puts the words "Webignite.Desktop.ViewModels.DomainsViewModel" on
   screen: the part behind the tab has no layout mapped to it any more (`RetainersView` shows `Renewals`, and
@@ -93,15 +93,16 @@ the spreadsheet import, statements and reminders, and the whole client page.
   renewals a client pays for can't be seen, added or changed on screen, while the background still makes their
   tasks and drafts their invoices, and Claude can still add them. Confirmed with a scratch test that opens the tab
   and reads what is drawn; the rest by reading.
-- **B34.** On Cards, a budget that is over its limit keeps a normal bar: the bar is marked `over`, but no style
+- **B34 (fixed).** On Cards, a budget that is over its limit keeps a normal bar: the bar is marked `over`, but no style
   gives that mark a colour. The line of figures under it does turn to the problem colour.
-- **B35.** Small wording on Business pages: a project's own rate box says "Own rate, R" whatever currency is
+- **B35 (fixed).** Small wording on Business pages: a project's own rate box says "Own rate, R" whatever currency is
   picked (`ClientDetailView.axaml`), and Cards gives "Capital on Tap", a British card, as its example twice.
 
 ### Needs a test against Xero
 
-- **B26.** A draft Xero turned down is sent again under the same idempotency key (`<id>-document`) with a changed
+- **B26 (fixed).** A draft Xero turned down is sent again under the same idempotency key (`<id>-document`) with a changed
   body.
+  Now: what is sent is part of the key, so a corrected draft is a new write. Not tried against a real Xero yet.
 
 ### Checked and fine
 

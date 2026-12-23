@@ -46,8 +46,9 @@ public static partial class BankMatching
         if (line.IsIn)
         {
             var open = documents.Where(d => Receivables.Outstanding(d) > 0).ToList();
-            var squeezed = Squeeze(line.Description);
-            if (open.FirstOrDefault(d => OwnInvoicing.NumberOf(d) is { Length: > 0 } n && squeezed.Contains(Squeeze(n), StringComparison.Ordinal)) is { } named)
+            // The longest number first, so INV-123 in the line is never taken for INV-12.
+            if (open.Where(d => OwnInvoicing.NumberOf(d) is { } n && Names(line.Description, n))
+                    .OrderByDescending(d => Squeeze(OwnInvoicing.NumberOf(d)!).Length).FirstOrDefault() is { } named)
                 return new BankMatch(BankMatchKind.Invoice, named.Id, Label(named), Sure: true);
             if (Entered(line, entries, EntryKind.Received) is { } same)
                 return new BankMatch(BankMatchKind.AlreadyEntered, same.Id, $"Already in: {same.Party ?? "money in"}", Sure: true);
@@ -122,6 +123,20 @@ public static partial class BankMatching
         string.Join(' ', Words(new string([.. description.Select(c => char.IsLetter(c) ? char.ToLowerInvariant(c) : ' ')])).Where(w => w.Length > 1));
 
     private static string[] Words(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    // Whether the words have an invoice's number in them, with or without its dash ("INV0012", "INV 0012"), and not as
+    // part of a longer number: "INV123" doesn't name INV-12, nor does "INV 12 3 NOV" name INV-123.
+    private static bool Names(string words, string number)
+    {
+        var parts = NumberParts().Matches(number).Select(m => Regex.Escape(m.Value)).ToList();
+        if (parts.Count == 0)
+            return false;
+        var pattern = (char.IsDigit(parts[0][0]) ? @"(?<!\d)" : "") + string.Join(@"[^\p{L}\p{Nd}]*", parts) + (char.IsDigit(parts[^1][^1]) ? @"(?!\d)" : "");
+        return Regex.IsMatch(words, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    [GeneratedRegex(@"\p{L}+|\p{Nd}+")]
+    private static partial Regex NumberParts();
 
     private static string Squeeze(string text) => new([.. text.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant)]);
 

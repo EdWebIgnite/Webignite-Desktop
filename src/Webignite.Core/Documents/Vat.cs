@@ -35,6 +35,9 @@ public sealed record VatRegistration
 /// </summary>
 public static class VatRules
 {
+    /// <summary>The standard rate in South Africa, in percent.</summary>
+    public const decimal SouthAfrica = 15m;
+
     /// <summary>A rate SARS could set: above 0 and up to 100.</summary>
     public static bool IsRate(decimal rate) => rate is > 0 and <= 100;
 

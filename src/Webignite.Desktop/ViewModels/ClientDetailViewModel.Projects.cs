@@ -122,6 +122,9 @@ public sealed partial class ClientProjectRow : ObservableObject
         set => RateProblem = !owner.SetProjectRate(project, value);
     }
 
+    /// <summary>"Own rate, R", in the currency picked in Settings.</summary>
+    public string RateHint => "Own rate, " + Webignite.Core.Documents.Currencies.Of(Webignite.Core.Documents.Money.Currency).Symbol;
+
     [ObservableProperty] public partial bool RateProblem { get; set; }
 
     public bool Finished

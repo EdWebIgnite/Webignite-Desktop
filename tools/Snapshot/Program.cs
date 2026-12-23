@@ -1743,6 +1743,11 @@ Open(Page.Money);
     }
     Check("Books is a tab on Money: the reports fill in and nothing is out of balance",
         moneyReports is { IsBooks: true, IsReports: false } && books.ShowsBooks && books.Profit.Count > 0 && books.Balances.Count > 0 && books.Problems.Length == 0);
+    var bankBefore = books.Balances.First(r => r.Name == "Business bank account").Amount;
+    books.Opening = "5000";
+    books.SaveOpeningCommand.Execute(null);
+    Check("What was in the bank at the start is in the balance sheet, and the books still balance",
+        books.Balances.First(r => r.Name == "Business bank account").Amount != bankBefore && books.Problems.Length == 0);
     window.Height = 1300;
     Save("money-books");
     window.Height = 860;

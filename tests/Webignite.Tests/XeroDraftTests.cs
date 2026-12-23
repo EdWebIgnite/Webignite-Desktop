@@ -83,7 +83,7 @@ public sealed class XeroDraftTests
         Assert.Equal(XeroWriteState.Writing, saves[0].Xero.State);
         Assert.NotNull(saves[0].Xero.Sent);
         var put = Assert.Single(xero.Puts);
-        Assert.Equal(stored.Id + "-document", put.Key);
+        Assert.StartsWith(stored.Id + "-document-", put.Key);
         Assert.Equal("DRAFT", put.Body["Invoices"]![0]!["Status"]!.GetValue<string>());
         Assert.Equal("NONE", put.Body["Invoices"]![0]!["LineItems"]![0]!["TaxType"]!.GetValue<string>());
     }
@@ -260,6 +260,32 @@ public sealed class XeroDraftTests
         Document = Samples.Completed(Samples.NewInvoice() with { Customer = new Webignite.Core.Documents.Customer { Name = customer } }),
     };
 
+    [Fact] // B12, B26 in docs/bug-review.md
+    public async Task A_change_made_while_it_goes_to_Xero_stays_and_other_words_go_under_another_key()
+    {
+        var chased = DateTimeOffset.UtcNow;
+        async Task<string> Send(string words)
+        {
+            var xero = new FakeXero();
+            var tokens = new MemoryTokenStore();
+            tokens.WriteRefreshToken("refresh");
+            var http = new HttpClient(xero);
+            var api = new XeroApi(new XeroSession(new XeroOptions { ClientId = "abc" }, http, tokens), http, "t1");
+            var kept = Samples.Stored(Samples.Completed(Samples.NewInvoice(Samples.Priced(words, 1, 450m)))) with { Id = "same" };
+            var opened = kept;
+            // As if chased from another page after the editor read it.
+            kept = kept with { Delivery = kept.Delivery with { Chased = chased } };
+            var drafts = new XeroDrafts(api, (_, change) => kept = change(kept), () => []);
+            await drafts.CreateAsync(opened, new XeroTarget("200"), createContact: true);
+            Assert.Equal(chased, kept.Delivery.Chased);
+            Assert.NotNull(kept.Xero.Sent);
+            return xero.Puts.Last(p => p.Key.Contains("-document-", StringComparison.Ordinal)).Key;
+        }
+        var first = await Send("Hosting");
+        Assert.Equal(first, await Send("Hosting"));
+        Assert.NotEqual(first, await Send("Hosting, December"));
+    }
+
     private static (XeroDrafts Drafts, List<Webignite.Core.Documents.StoredDocument> Saves) Make(FakeXero xero)
     {
         var tokens = new MemoryTokenStore();
@@ -267,7 +293,7 @@ public sealed class XeroDraftTests
         var http = new HttpClient(xero);
         var api = new XeroApi(new XeroSession(new XeroOptions { ClientId = "abc" }, http, tokens), http, "t1");
         var saves = new List<Webignite.Core.Documents.StoredDocument>();
-        return (new XeroDrafts(api, s => { saves.Add(s); return s; }, () => []), saves);
+        return (new XeroDrafts(api, (s, change) => { var now = change(s); saves.Add(now); return now; }, () => []), saves);
     }
 
     /// <summary>Enough of Xero to create and read back drafts.</summary>

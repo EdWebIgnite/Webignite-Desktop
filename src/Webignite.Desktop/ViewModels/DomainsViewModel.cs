@@ -164,10 +164,17 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     public void MarkRenewed(Renewal renewal)
     {
-        var next = services.Store.MarkRenewed(renewal, Today);
+        var (next, expense) = services.Store.MarkRenewed(renewal, Today, CompanyBilling.ForCustomer(services.Documents.List(), renewal.ClientName) ?? services.OnlyCompany);
         Message = $"{renewal.Name} now renews on {next.RenewsOn:d MMM yyyy}."
                   + (renewal.Cost is > 0 ? $" {Money.Show(renewal.Cost.Value)} was added to this month's expenses." : "");
         Refresh();
+        services.OfferUndo($"{renewal.Name} renewed, next on {next.RenewsOn:d MMM yyyy}", () =>
+        {
+            services.Store.UndoRenewed(renewal, expense);
+            Message = "";
+            services.CatchUpNow();
+            Refresh();
+        });
     }
 
     public void Remove(Renewal renewal)
