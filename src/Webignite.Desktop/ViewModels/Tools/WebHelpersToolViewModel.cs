@@ -154,22 +154,38 @@ public sealed partial class WebHelpersToolViewModel : ViewModelBase
     public IReadOnlyList<string> MinifyKinds { get; } = ["CSS", "JavaScript"];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MinifyOutput), nameof(MinifySaved), nameof(HasMinifyOutput), nameof(MinifyNote))]
+    [NotifyPropertyChangedFor(nameof(MinifyNote))]
     public partial string MinifyKindChoice { get; set; } = "CSS";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MinifyOutput), nameof(MinifySaved), nameof(HasMinifyOutput))]
     public partial string MinifyInput { get; set; } = "";
 
     private bool MinifyIsCss => MinifyKindChoice == "CSS";
 
-    public string MinifyOutput => MinifyIsCss ? Minify.Css(MinifyInput) : Minify.Js(MinifyInput);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMinifyOutput))]
+    public partial string MinifyOutput { get; private set; } = "";
+
+    /// <summary>Counts shown the PC's way; the code itself is never formatted.</summary>
+    [ObservableProperty] public partial string MinifySaved { get; private set; } = "";
+
     public bool HasMinifyOutput => MinifyOutput.Length > 0;
 
-    // Counts shown the PC's way; the code itself is never formatted.
-    public string MinifySaved => HasMinifyOutput
-        ? $"{MinifyInput.Length:N0} characters down to {MinifyOutput.Length:N0}, {Minify.Saved(MinifyInput, MinifyOutput)}% smaller."
-        : "";
+    private readonly Settled minifying = new();
+
+    partial void OnMinifyInputChanged(string value) => WorkOutMinify();
+
+    partial void OnMinifyKindChoiceChanged(string value) => WorkOutMinify();
+
+    private void WorkOutMinify()
+    {
+        var (input, css) = (MinifyInput, MinifyIsCss);
+        minifying.Work(input.Length, () =>
+        {
+            var output = css ? Minify.Css(input) : Minify.Js(input);
+            return (output, output.Length > 0 ? $"{input.Length:N0} characters down to {output.Length:N0}, {Minify.Saved(input, output)}% smaller." : "");
+        }, made => (MinifyOutput, MinifySaved) = made);
+    }
 
     public string MinifyNote => MinifyIsCss
         ? "Comments and spare space come out. Nothing is renamed or rewritten, so it works as before."
@@ -178,19 +194,34 @@ public sealed partial class WebHelpersToolViewModel : ViewModelBase
     // JSON
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(JsonOutput), nameof(JsonProblem), nameof(HasJsonOutput), nameof(HasJsonProblem))]
     public partial string JsonInput { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(JsonOutput), nameof(JsonLaidOut))]
+    [NotifyPropertyChangedFor(nameof(JsonLaidOut))]
     public partial bool JsonOneLine { get; set; }
 
     public bool JsonLaidOut => !JsonOneLine;
 
-    private JsonTidied JsonResult => JsonTidy.Tidy(JsonInput, JsonOneLine);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasJsonOutput))]
+    public partial string JsonOutput { get; private set; } = "";
 
-    public string JsonOutput => JsonResult.Text;
-    public string JsonProblem => JsonResult.Problem ?? "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasJsonProblem))]
+    public partial string JsonProblem { get; private set; } = "";
+
+    private readonly Settled tidying = new();
+
+    partial void OnJsonInputChanged(string value) => WorkOutJson();
+
+    partial void OnJsonOneLineChanged(bool value) => WorkOutJson();
+
+    private void WorkOutJson()
+    {
+        var (input, oneLine) = (JsonInput, JsonOneLine);
+        tidying.Work(input.Length, () => JsonTidy.Tidy(input, oneLine), made => (JsonOutput, JsonProblem) = (made.Text, made.Problem ?? ""));
+    }
+
     public bool HasJsonOutput => JsonOutput.Length > 0;
     public bool HasJsonProblem => JsonProblem.Length > 0;
 
@@ -245,4 +276,33 @@ public sealed partial class WebHelpersToolViewModel : ViewModelBase
     public string UtmProblem => UtmResult.Problem ?? "";
     public bool HasUtmLink => UtmLink.Length > 0;
     public bool HasUtmProblem => UtmProblem.Length > 0;
+}
+
+/// <summary>
+/// Work done over for every key typed: at once for a short text; for a long one, when the typing has paused, off the
+/// screen's thread, and only for the text as it is by then.
+/// </summary>
+internal sealed class Settled
+{
+    private const int Long = 20_000;
+    private int latest;
+
+    public void Work<T>(int length, Func<T> work, Action<T> show)
+    {
+        latest++;
+        if (length < Long)
+            show(work());
+        else
+            Later(latest, work, show).Forget("Working out a long text");
+    }
+
+    private async Task Later<T>(int turn, Func<T> work, Action<T> show)
+    {
+        await Task.Delay(300);
+        if (turn != latest)
+            return;
+        var made = await Task.Run(work);
+        if (turn == latest)
+            show(made);
+    }
 }

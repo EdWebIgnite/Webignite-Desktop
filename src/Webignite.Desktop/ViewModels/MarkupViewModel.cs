@@ -26,16 +26,30 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
 
     public void ShowRecording(string path, TimeSpan length, IVideoTools video, string? soundProblem)
     {
-        Recording?.Dispose();
+        PutAway("A new recording took the place of the one you hadn't saved", video);
         Recording = new RecordingViewModel(path, length, video, this, services, soundProblem);
         Say(soundProblem ?? "Drag the handles to cut the start and end, then save it.", problem: soundProblem is not null);
     }
 
-    public void CloseRecording()
+    public void CloseRecording(IVideoTools video)
     {
-        Recording?.Dispose();
-        Recording = null;
+        PutAway("Closed a recording that wasn't saved", video);
         Say("");
+    }
+
+    // Closes the recording on screen. One that was never saved can come back with Undo.
+    private void PutAway(string said, IVideoTools video)
+    {
+        if (Recording is not { } old)
+            return;
+        Recording = null;
+        old.Dispose();
+        if (!old.HasSaved)
+            services.OfferUndo(said, () =>
+            {
+                if (File.Exists(old.Path))
+                    ShowRecording(old.Path, old.Length, video, old.SoundProblem);
+            });
     }
 
     public void Dispose()
@@ -43,9 +57,15 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
         Recording?.Dispose();
         Recording = null;
         LetGo();
+        var image = Image;
+        Image = null;
+        image?.Dispose();
     }
 
     private readonly AppServices services;
+
+    /// <summary>A recording on screen that was never saved.</summary>
+    public bool HasUnsavedRecording => Recording is { HasSaved: false };
 
     /// <summary>Notes or drawings on the picture that were never saved.</summary>
     public bool HasUnsavedMarks => Image is not null && Marks.Count > 0 && SavedPath is null;

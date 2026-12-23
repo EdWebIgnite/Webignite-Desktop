@@ -367,7 +367,7 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
     {
         if (Open is { Deleted: not null })
             Show(null);
-        services.Notes.EmptyDeleted();
+        PurgedWithUndo(services.Notes.EmptyDeleted());
         Reload();
     }
 

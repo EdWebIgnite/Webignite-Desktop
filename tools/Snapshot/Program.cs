@@ -3518,8 +3518,8 @@ Check("The ruler's window lists what was measured, newest first, and names its s
 SaveWindow(rulerWindow, "tools-ruler");
 rulerWindow.Close();
 var passwordWindow = window.ShowTool(ToolKind.Passwords, services);
-Check("The password generator makes a word password by default, like RedVelvetLantern47$",
-    passwordWindow.Tools.Passwords.UseWords && System.Text.RegularExpressions.Regex.IsMatch(passwordWindow.Tools.Passwords.Password, "^([A-Z][a-z]+){3}[0-9]{2}[!@#$%&*?]$"));
+Check("The password generator makes a word password by default, of five words, like RedVelvetLanternQuietRiver47$",
+    passwordWindow.Tools.Passwords.UseWords && System.Text.RegularExpressions.Regex.IsMatch(passwordWindow.Tools.Passwords.Password, "^([A-Z][a-z]+){5}[0-9]{2}[!@#$%&*?]$"));
 SaveWindow(passwordWindow, "tools-passwords");
 passwordWindow.Tools.Passwords.UseWords = false;
 Dispatcher.UIThread.RunJobs();

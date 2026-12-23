@@ -256,7 +256,8 @@ public sealed class SiteChecker(HttpClient http)
 
     /// <summary>
     /// One visit to a site's home page for the uptime watch: did it answer, how fast, and when the certificate
-    /// runs out. A server error (500 and up) or no answer within 20 seconds counts as down.
+    /// runs out. A server error (500 and up) a home page that isn't there, or no answer within 20 seconds counts as down; a
+    /// site without https is asked again over http.
     /// </summary>
     public static async Task<UptimePing> PingAsync(string domain, CancellationToken cancel = default)
     {
@@ -292,12 +293,24 @@ public sealed class SiteChecker(HttpClient http)
         var at = DateTimeOffset.UtcNow;
         try
         {
-            using var response = await client.GetAsync("https://" + domain + "/", HttpCompletionOption.ResponseHeadersRead, cancel);
-            var ms = (int)started.ElapsedMilliseconds;
-            var status = (int)response.StatusCode;
-            if (status >= 500)
-                return new(at, false, status, ms, expires, $"The site answered with a server error ({status}).");
-            return new(at, true, status, ms, expires, trusted ? null : "Browsers don't trust the certificate.");
+            var secure = true;
+            HttpResponseMessage response;
+            try
+            {
+                response = await client.GetAsync("https://" + domain + "/", HttpCompletionOption.ResponseHeadersRead, cancel);
+            }
+            catch (HttpRequestException e) when (e.InnerException is not SocketException { SocketErrorCode: SocketError.HostNotFound })
+            {
+                // A site without https still opens in a browser.
+                secure = false;
+                response = await client.GetAsync("http://" + domain + "/", HttpCompletionOption.ResponseHeadersRead, cancel);
+            }
+            using (response)
+            {
+                var status = (int)response.StatusCode;
+                var (up, problem) = Uptime.Read(status, secure, trusted);
+                return new(at, up, status, (int)started.ElapsedMilliseconds, expires, problem);
+            }
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
         {

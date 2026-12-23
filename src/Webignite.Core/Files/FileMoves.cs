@@ -41,6 +41,9 @@ public static class FileMoves
         if (!copied.TryGetValue(file.FullName, out var was)
             || (file.LinkTarget is null && (file.Length != was.Size || file.LastWriteTimeUtc != was.Written)))
             return false;
+        // Windows won't delete a read-only file until the mark is off.
+        if (file.IsReadOnly && file.LinkTarget is null)
+            file.IsReadOnly = false;
         file.Delete();
         return true;
     }

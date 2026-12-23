@@ -4,7 +4,7 @@ using Webignite.Core.Tools;
 
 namespace Webignite.Desktop.ViewModels;
 
-// Password generator: words (RedVelvetLantern47$) or random characters, made on this PC, shown once, never saved.
+// Password generator: words (RedVelvetLanternQuietRiver47$) or random characters, made on this PC, shown once, never saved.
 public sealed partial class PasswordsToolViewModel : ViewModelBase
 {
     public PasswordsToolViewModel()
@@ -19,7 +19,7 @@ public sealed partial class PasswordsToolViewModel : ViewModelBase
 
     public bool IsRandom => !UseWords;
 
-    [ObservableProperty] public partial double WordCount { get; set; } = 3;
+    [ObservableProperty] public partial double WordCount { get; set; } = 5;
     public int WordMin => Passphrases.MinWords;
     public int WordMax => Passphrases.MaxWords;
     public string WordCountText => $"{(int)WordCount} words";

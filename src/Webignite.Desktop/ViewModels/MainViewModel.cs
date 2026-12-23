@@ -1105,8 +1105,12 @@ public partial class MainViewModel : ViewModelBase
             if (pdf.HoldsWork)
                 problem ??= $"{pdf.TabTitle ?? "A PDF"} has changes in PDF tools that aren't saved.";
         foreach (var markup in Built<MarkupViewModel>(Page.Markup))
+        {
             if (markup.HasUnsavedMarks)
                 problem ??= "The picture in Mark-up has notes or drawings that aren't saved.";
+            if (markup.HasUnsavedRecording)
+                problem ??= "The screen recording in Mark-up isn't saved.";
+        }
         foreach (var settings in Built<SettingsViewModel>(Page.Settings))
             problem ??= settings.Unsaved();
         if (services.CopyQueue.IsWorking)

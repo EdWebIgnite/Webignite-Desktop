@@ -237,8 +237,22 @@ public static class FileOps
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // Each by itself, so one that won't go back doesn't keep the rest under their passing names.
+            var stuck = new List<string>();
             for (var i = done.Count - 1; i >= 0; i--)
-                MoveOne(done[i].To, done[i].From);
+            {
+                try
+                {
+                    MoveOne(done[i].To, done[i].From);
+                }
+                catch (Exception back) when (back is IOException or UnauthorizedAccessException)
+                {
+                    Webignite.Data.AppLog.Write("Putting back a rename that failed part way", back);
+                    stuck.Add(Path.GetFileName(done[i].To.TrimEnd('\\', '/')));
+                }
+            }
+            if (stuck.Count > 0)
+                throw new RenameStuckException($"{e.Message} These couldn't be put back and are now called: {string.Join(", ", stuck)}.", e);
             throw;
         }
     }
@@ -279,6 +293,45 @@ public static class FileOps
         return Deleted.InBin;
     }
 
+    /// <summary><see cref="Delete"/> on a thread of its own, of the kind Windows' delete wants.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static Task<Deleted> DeleteAsync(IReadOnlyList<string> paths)
+    {
+        var done = new TaskCompletionSource<Deleted>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                done.SetResult(Delete(paths));
+            }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+        })
+        { IsBackground = true, Name = "Deleting files" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return done.Task;
+    }
+
+    /// <summary>A shared folder or a drive on the network, which can take seconds to answer, or not answer at all.</summary>
+    public static bool OnNetwork(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) && !path.StartsWith(@"\\?\", StringComparison.Ordinal))
+            return true;
+        try
+        {
+            return Path.GetPathRoot(path) is { Length: > 0 } root && new DriveInfo(root).DriveType == DriveType.Network;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Whether the path is on a drive with a Recycle Bin (<see cref="Deleting.HasBin"/>).</summary>
     public static bool HasBin(string path) => !OperatingSystem.IsWindows() || Deleting.HasBin(Path.GetFullPath(path), full =>
     {
@@ -315,6 +368,9 @@ public static class FileOps
     }
 }
 
+/// <summary>A rename of several that failed and couldn't all be put back; the message says what they are called now.</summary>
+public sealed class RenameStuckException(string message, Exception inner) : IOException(message, inner);
+
 /// <summary>A change the explorer made, kept so Ctrl+Z can put it back.</summary>
 public abstract record FileChange(string What)
 {
@@ -333,7 +389,8 @@ public abstract record FileChange(string What)
                 FileOps.MoveOne(r.To, r.From);
                 break;
             case Moved m:
-                foreach (var (from, to) in m.Items.Reverse())
+                // Those that went back in an earlier try are left out, so trying again does the rest.
+                foreach (var (from, to) in m.Items.Reverse().Where(i => Exists(i.To) || !Exists(i.From)))
                     FileOps.MoveOne(to, from);
                 break;
             case RenamedMany many:
@@ -344,10 +401,23 @@ public abstract record FileChange(string What)
                     File.Copy(copy, path, overwrite: true);
                 break;
             case Made made:
-                FileOps.Delete(made.Paths.Where(p => File.Exists(p) || Directory.Exists(p)));
+                FileOps.Delete(made.Paths.Where(Exists));
                 break;
         }
     }
+
+    /// <summary>After an Undo that failed: whether trying again could work, as what it needs is still there.</summary>
+    public bool CanTryAgain => this switch
+    {
+        Renamed r => Exists(r.To),
+        Moved m => m.Items.Any(i => Exists(i.To)),
+        RenamedMany many => many.Items.All(i => Exists(i.To)),
+        Rotated rotated => rotated.Were.All(w => Exists(w.Copy)),
+        Made made => made.Paths.Any(Exists),
+        _ => false,
+    };
+
+    private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 }
 
 /// <summary>What was copied or cut in Files. Copying also puts the files on Windows' clipboard, for pasting elsewhere.</summary>

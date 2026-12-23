@@ -44,7 +44,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         reloadSoon.Tick += (_, _) =>
         {
             reloadSoon.Stop();
-            Load(keepSelection: true);
+            Reread();
         };
         Places = BuildPlaces();
         FetchPlaceIcons();
@@ -260,7 +260,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
             if (TagCalled(path) is null)
                 return;
         }
-        else if (path != RecentsLocation && !Directory.Exists(path))
+        else if (path != RecentsLocation && !SlowToRead(path) && !Directory.Exists(path))
         {
             Say($"There's no folder at {path}.", problem: true);
             return;
@@ -297,12 +297,18 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         ClosePreview();
         Say("", problem: false);
         GatheredChanged();
-        Load(keepSelection: false);
-        if (IsGathered)
-            StopWatching();
+        StopWatching();
+        if (!IsGathered && SlowToRead(Folder))
+        {
+            LoadLater(Folder, keepSelection: false).Forget("Reading a folder");
+        }
         else
-            Watch();
-        BuildColumns();
+        {
+            Load(keepSelection: false);
+            if (!IsGathered)
+                Watch();
+            BuildColumns();
+        }
         BulkRename = null;
         CountSizes();
         BackCommand.NotifyCanExecuteChanged();
@@ -423,8 +429,63 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
     // The list
 
     /// <summary>Reads the folder again and lays out the rows, sorted and grouped. Pictures' thumbnails are let go.</summary>
+    /// <summary>Whether a folder is read off the screen's thread. Tests say so for a folder of their own.</summary>
+    internal Func<string, bool> SlowToRead { get; init; } = FileOps.OnNetwork;
+
+    private int reading;
+
+    // Something changed in the folder on screen. While a name is being typed it waits, as the list is made again.
+    private void Reread()
+    {
+        if (Items.OfType<FileRowViewModel>().Any(r => r.IsRenaming))
+            reloadSoon.Start();
+        else if (!IsGathered && !IsSearching && SlowToRead(Folder))
+            LoadLater(Folder, keepSelection: true).Forget("Reading a folder");
+        else
+            Load(keepSelection: true);
+    }
+
+    // A folder on the network, read in the background. A folder opened meanwhile, or a later read, wins.
+    private async Task LoadLater(string folder, bool keepSelection)
+    {
+        var turn = ++reading;
+        if (!keepSelection)
+        {
+            entries = [];
+            Lay(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            Say("Reading the folder…", problem: false);
+        }
+        IReadOnlyList<FileEntry> read = [];
+        var problem = "";
+        try
+        {
+            read = await Task.Run(() => FileOps.List(folder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            problem = $"Couldn't read {folder}: {e.Message}";
+        }
+        if (disposed || turn != reading || IsGathered || !string.Equals(Folder, folder, StringComparison.OrdinalIgnoreCase))
+            return;
+        if (Items.OfType<FileRowViewModel>().Any(r => r.IsRenaming))
+        {
+            reloadSoon.Start();
+            return;
+        }
+        entries = read;
+        Lay(keepSelection ? SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        if (problem.Length > 0 || !keepSelection)
+            Say(problem, problem: problem.Length > 0);
+        if (keepSelection || problem.Length > 0)
+            return;
+        Watch();
+        BuildColumns();
+        CountSizes();
+    }
+
     private void Load(bool keepSelection)
     {
+        reading++;
         var picked = keepSelection ? SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {

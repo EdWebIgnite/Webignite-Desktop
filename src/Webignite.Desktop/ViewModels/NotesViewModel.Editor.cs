@@ -241,9 +241,20 @@ public sealed partial class NotesViewModel
     {
         if (Open is not { } open)
             return;
-        services.Notes.Purge(open.Id);
+        PurgedWithUndo(services.Notes.Purge(open.Id));
         Show(null);
         Reload();
+    }
+
+    private void PurgedWithUndo(IReadOnlyList<(Note Note, string Html)> gone)
+    {
+        if (gone.Count == 0)
+            return;
+        services.OfferUndo(gone.Count == 1 ? "Deleted 1 note for good" : $"Deleted {gone.Count} notes for good", () =>
+        {
+            services.Notes.PutBack(gone);
+            Reload();
+        });
     }
 
     private void RefreshMoveTargets()

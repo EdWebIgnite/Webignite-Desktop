@@ -197,8 +197,12 @@ public sealed partial class ColoursToolViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ClearPalette()
     {
+        var before = PaletteNow;
         PutPalette([]);
         PaletteMessage = "";
+        // What was added to the empty palette meanwhile stays, after what comes back.
+        services.OfferUndo(before.Count == 1 ? "Cleared the palette of 1 colour" : $"Cleared the palette of {before.Count} colours", () =>
+            PutPalette([.. before.Concat(services.Settings.Palette.Swatches).DistinctBy(s => s.Hex, StringComparer.OrdinalIgnoreCase).Take(ColourPalettes.Most)]));
     }
 
     [RelayCommand]

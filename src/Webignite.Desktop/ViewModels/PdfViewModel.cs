@@ -217,17 +217,24 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             var path = main.Path;
             // Written beside it first, so the old file only goes once the new one is safely there.
             var fresh = path + ".saving";
-            await File.WriteAllBytesAsync(fresh, built);
+            var oldGone = false;
             try
             {
+                await File.WriteAllBytesAsync(fresh, built);
                 // Where there is no Recycle Bin, saving over it is what was asked: nothing to keep, so nothing is claimed.
                 var kept = File.Exists(path) && FileOps.HasBin(path) && FileOps.Delete([path]) == Webignite.Core.Files.Deleted.InBin;
+                oldGone = !File.Exists(path);
                 File.Move(fresh, path, overwrite: true);
                 Saved($"Saved {main.Name}." + (kept ? " The old copy is in the Recycle Bin." : ""));
             }
+            catch (Exception e) when (oldGone && File.Exists(fresh) && e is (IOException or UnauthorizedAccessException))
+            {
+                // The old one is in the Recycle Bin, so the new one is the only copy here: it stays, under its passing name.
+                throw new IOException($"{e.Message} What you made is beside it as {Path.GetFileName(fresh)}, and the old one is in the Recycle Bin. Use Save as to keep it.", e);
+            }
             finally
             {
-                if (File.Exists(fresh))
+                if (!oldGone && File.Exists(fresh))
                     File.Delete(fresh);
             }
         });

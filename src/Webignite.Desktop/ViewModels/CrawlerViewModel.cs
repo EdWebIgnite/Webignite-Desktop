@@ -148,7 +148,8 @@ public sealed partial class CrawlerViewModel(AppServices services) : ViewModelBa
     /// <summary>Shows what a crawl found.</summary>
     public void ShowResult(CrawlResult result)
     {
-        Summary = SiteCrawl.Summary(result.Rows, result.StoppedAtLimit) + (result.Cancelled ? " Stopped before the end." : "");
+        Summary = SiteCrawl.Summary(result.Rows, result.StoppedAtLimit) + (result.Cancelled ? " Stopped before the end." : "")
+            + (result.NotDrawn == 0 ? "" : $" The browser couldn't draw {(result.NotDrawn == 1 ? "1 page" : $"{result.NotDrawn} pages")}, so {(result.NotDrawn == 1 ? "it was" : "they were")} read without JavaScript.");
         var first = result.Rows.Count > 0 ? result.Rows[0] : null;
         if (result.Rows.Count == 1 && first is { Page.Status: 0 })
         {

@@ -88,8 +88,9 @@ public sealed class ScreenRecorder
             writer.Finish();
             finished.TrySetResult();
         }
-        catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or InvalidOperationException or DllNotFoundException)
+        catch (Exception e)
         {
+            // Any kind: this is a thread of its own, where an error nobody catches closes the app.
             finished.TrySetException(new IOException("The recording stopped: " + e.Message, e));
         }
         finally

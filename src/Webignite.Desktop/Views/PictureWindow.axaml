@@ -44,7 +44,6 @@
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem Header="Show in Files" Command="{Binding ShowInFilesCommand}" />
                 <MenuItem Header="Open in another program" Command="{Binding OpenWithCommand}" />
-                <MenuItem Header="Turn left" Command="{Binding TurnLeftCommand}" InputGesture="Shift+R" />
                 <Separator />
                 <MenuItem Header="Delete" Command="{Binding AskDeleteCommand}" InputGesture="Delete" />
               </MenuFlyout>
@@ -152,8 +151,8 @@
             <MenuItem Header="Resize…" Command="{Binding StartResizeCommand}" InputGesture="S" />
             <MenuItem Header="Pick a colour" Command="{Binding StartPickingCommand}" InputGesture="I" />
             <Separator />
-            <MenuItem Header="Fit to the window" Command="{Binding FitCommand}" InputGesture="D0" />
-            <MenuItem Header="Actual size" Command="{Binding ActualSizeCommand}" InputGesture="D1" />
+            <MenuItem Header="Fit to the window (0)" Command="{Binding FitCommand}" />
+            <MenuItem Header="Actual size (1)" Command="{Binding ActualSizeCommand}" />
             <Separator />
             <MenuItem Header="Show in Files" Command="{Binding ShowInFilesCommand}" />
             <MenuItem Header="Open in another program" Command="{Binding OpenWithCommand}" />

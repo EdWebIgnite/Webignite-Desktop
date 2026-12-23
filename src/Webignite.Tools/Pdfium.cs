@@ -102,7 +102,11 @@ internal static class Pdfium
         }
     }
 
-    /// <summary>The words on a page, in reading order as PDFium finds them. A scanned page has none.</summary>
+    /// <summary>
+    /// The words on a page, in reading order as PDFium finds them. A scanned page has none. A no-break space reads as
+    /// an ordinary one: fonts such as Arial draw both with one shape, so which of the two comes back is chance, and a
+    /// search for two words has to find them either way.
+    /// </summary>
     public static string Text(Document document, int index)
     {
         var page = FPDF_LoadPage(document.Handle, index);
@@ -120,7 +124,7 @@ internal static class Pdfium
             var written = FPDFText_GetText(textPage, 0, count, buffer);
             var chars = new char[Math.Max(0, written - 1)];
             for (var i = 0; i < chars.Length; i++)
-                chars[i] = (char)buffer[i];
+                chars[i] = buffer[i] == 0xA0 ? ' ' : (char)buffer[i];
             return new string(chars);
         }
         finally
@@ -238,6 +242,8 @@ internal static class Pdfium
     [DllImport(Library)] public static extern int FPDFPage_GetRotation(IntPtr page);
     [DllImport(Library)] public static extern void FPDFPage_SetRotation(IntPtr page, int rotation);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPage_GetMediaBox(IntPtr page, out float left, out float bottom, out float right, out float top);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPage_GetCropBox(IntPtr page, out float left, out float bottom, out float right, out float top);
+    [DllImport(Library)] public static extern IntPtr FPDFText_LoadFont(IntPtr document, byte[] data, uint size, int fontType, [MarshalAs(UnmanagedType.Bool)] bool cid);
     [DllImport(Library)] public static extern void FPDFPage_InsertObject(IntPtr page, IntPtr item);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPage_GenerateContent(IntPtr page);
     [DllImport(Library)] public static extern IntPtr FPDFPageObj_NewImageObj(IntPtr document);

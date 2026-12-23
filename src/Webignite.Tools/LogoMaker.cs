@@ -180,6 +180,17 @@ public static class LogoMaker
     }
 
     /// <summary>
+    /// Where a favicon set goes: the folder picked, or a new folder in it when some of the set's names are taken there.
+    /// The files must keep their names for a site to find them, so they can't be numbered.
+    /// </summary>
+    public static string FaviconFolder(string folder)
+    {
+        string[] names = [.. Favicons.Files.Select(f => f.Name), "favicon.ico", "favicon.svg", "site.webmanifest", "favicon-html.txt"];
+        return !names.Any(n => File.Exists(Path.Combine(folder, n))) ? folder
+            : Path.Combine(folder, Webignite.Core.Files.FileNames.Unique("Favicons", true, Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).OfType<string>()));
+    }
+
+    /// <summary>
     /// Writes the favicon set into a folder: the PNGs, favicon.ico, favicon.svg when the master is an SVG, and
     /// site.webmanifest. Gives the lines for the page's head.
     /// </summary>
