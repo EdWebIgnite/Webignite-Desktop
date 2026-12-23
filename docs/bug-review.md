@@ -5,7 +5,7 @@ Each finding was found by reading the code and was not reproduced in the running
 "Plausible" means the code allows it but one link in the chain was not traced.
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
-at the end: its "Not read" line lists the parts still to be read line by line (mainly the phone app's screens).
+at the end: its "Not read" line says what is left (the style sheets and the spacing lines of the layouts).
 
 ## Business
 
@@ -413,6 +413,10 @@ Not read: the page layouts (XAML), and the windows that the global shortcuts ope
   paths; they only come back when that tag's list is opened (`FolderOffers.Move`). Plausible.
 - **C22.** An error on the recording thread that isn't one of the kinds it expects would close the app, as nothing
   catches it there (`ScreenRecorder.Run`). Plausible.
+- **C23.** Small things in the picture viewer and Mark-up: the right-click menu shows "D0" and "D1" as the keys
+  for Fit and Actual size where the keys are 0 and 1; the More menu repeats Turn left, which is already under Edit;
+  and Record the screen's tip says "with your microphone" when that is a setting that may be off
+  (`PictureWindow.axaml`, `MarkupView.axaml`).
 
 ### Checked and fine
 
@@ -465,6 +469,10 @@ Not read: the page layouts (XAML).
 - **T8.** Clear palette empties the saved palette on one click, with no Undo (`ColoursToolViewModel.ClearPalette`).
 - **T9.** Smaller CSS and JavaScript, and the JSON tidier, work the whole text out again four or five times for
   every key typed, on the screen's thread, so typing lags after a big paste (`WebHelpersToolViewModel`).
+- **T10.** Two tips point at the wrong thing: Site check says "The Website images tool under Tools makes them
+  smaller", and the tool is called Smaller pictures; the Colours tool says "Ctrl+Alt+C does the same from any
+  program", though that shortcut can be changed or turned off in Settings (`SiteCheckView.axaml`,
+  `ColourView.axaml`).
 
 ### Checked and fine
 
@@ -559,8 +567,9 @@ back what an assistant changed, the setup guide and the sync server's side of th
   (`SettingsView.axaml`, `SettingsView.ShortcutKeys`). The Shortcuts section says the ones that work from any
   program "can be changed or turned off".
 - **S17.** British words in what should be South African: the banking details hint asks for a "sort code" (branch
-  code here), and the receipt matching tips say "to the penny". The mail sorting groups still list Family, which
-  went to Clerkwell with the other family tools.
+  code here), the receipt matching tips say "to the penny", and Shops gives Pret A Manger in London and pret.co.uk
+  as its examples. The mail sorting groups still list Family, and the colours page a "family diary", though the
+  family tools went to Clerkwell.
 
 ### Checked and fine
 
@@ -607,17 +616,15 @@ On the phone the screens were read too: the shell and its lock, the mail list, t
 settings, signing in by QR code, adding a mailbox, and the calendar, My day, client, task and billing screens, with
 the Android wrapper's key, secret store, background worker, viewer and links.
 
-The page layouts (XAML): every layout in the desktop app (139 files) was checked by rule: every palette has the
-same colour names, every style, colour and icon name a layout asks for exists, every part a layout shows has a
-layout of its own mapped to it, no button is without something behind it, no em dashes, no typed money or date
-formats. Read by eye so far: the main window, Overview, the chat window, the dock, the top bar, the menu overlay,
-the tasks drawer, the areas' tile pages, the walkthrough overlay, notifications, what's new, the shortcut list,
-approvals and the small windows, and the Settings and Mail pages (with the mail editor, mailbox setup, rules,
-one at a time, Contacts and Lists), the Business pages (clients, the client page, quotes and invoices, their
-editor, Recurring, Money, Cards, Books, Reports, Expected, Studio) and most of Planner (projects and tasks,
-Planner home, Calendar, Diary, Time, Renewals, Find a time, Meeting briefs). On the big pages this was every
-label, button, menu item, tip and what each is tied to, not every spacing line. Still to read by eye: My pages
-and the My day cards, the Computer and Tools pages, the phone's layouts, and the style sheets.
+The page layouts (XAML): every layout in the desktop app (139 files) and the phone app (26) was checked by rule:
+every palette has the same colour names, every style, colour and icon name a layout or the code asks for exists,
+every part a layout shows has a layout of its own mapped to it, no button is without something behind it, no em
+dashes, no typed money or date formats. Read by eye: the main window, Overview, the chat window, the dock, the
+top bar, the menu overlay, the tasks drawer, the areas' tile pages, the walkthrough overlay, notifications,
+what's new, the shortcut list, approvals and the small windows in full; and on every page of Settings, Mail,
+Business, Planner, Computer, Tools and the phone, every label, button, menu item, tip, hint and what each is tied
+to. What was not read line by line: the spacing and sizing lines of those pages, and the style sheets
+(`Styles/*.axaml`), which were only checked by rule.
 
 ### Medium
 
