@@ -55,6 +55,7 @@ public partial class ComposeViewModel : ViewModelBase
         Document = Writing(mail, From);
         foreach (var attachment in mail.Attachments)
             Attachments.Add(new ComposeAttachmentViewModel(attachment, this));
+        FilesOpen = !CanFoldFiles;
         QuoteHtml = mail.Quote is { } quote
             ? MailStyle.Wrap("<div style=\"color:#5F6B66\">" + System.Net.WebUtility.HtmlEncode(quote.Header).Replace("\n", "<br>") + "</div>"
                 + (quote.Html ?? MailHtml.FromText(quote.Text)))
@@ -141,6 +142,40 @@ public partial class ComposeViewModel : ViewModelBase
     public string Heading { get; }
     public ObservableCollection<ComposeAttachmentViewModel> Attachments { get; } = [];
     public bool HasAttachments => Attachments.Count > 0;
+
+    private const int FilesAlwaysShown = 2; // they fit on the line beside Attach files
+
+    /// <summary>
+    /// The attached files are listed. A mail opened with more than fit on one line starts with them folded to a line, so
+    /// the writing gets the room; files added while writing leave it as the person has it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowFiles), nameof(ShowFileNames))]
+    public partial bool FilesOpen { get; set; } = true;
+
+    public bool CanFoldFiles => Attachments.Count > FilesAlwaysShown;
+    public bool ShowFiles => HasAttachments && (FilesOpen || !CanFoldFiles);
+    public bool ShowFileNames => CanFoldFiles && !FilesOpen;
+
+    /// <summary>"6 files, 91 KB", the line the files fold to.</summary>
+    public string FilesLine => $"{Attachments.Count} files, {AttachmentViewModel.FormatSize(Attachments.Sum(a => a.Attachment.Size))}";
+    public string FileNames => string.Join(", ", Attachments.Select(a => a.Name));
+    public string FileNamesTip => string.Join("\n", Attachments.Select(a => $"{a.Name}  {a.Size}"));
+
+    [RelayCommand]
+    private void ToggleFiles() => FilesOpen = !FilesOpen;
+
+    private void FilesChanged()
+    {
+        OnPropertyChanged(nameof(HasAttachments));
+        OnPropertyChanged(nameof(CanFoldFiles));
+        OnPropertyChanged(nameof(ShowFiles));
+        OnPropertyChanged(nameof(ShowFileNames));
+        OnPropertyChanged(nameof(FilesLine));
+        OnPropertyChanged(nameof(FileNames));
+        OnPropertyChanged(nameof(FileNamesTip));
+    }
+
     public string QuoteHtml { get; }
     public bool HasQuote => QuoteHtml.Length > 0;
 
@@ -247,13 +282,13 @@ public partial class ComposeViewModel : ViewModelBase
             Attachments.Add(new ComposeAttachmentViewModel(new OutgoingAttachment(info.Name, info.Length, FilePath: path), this));
         }
         AskingAboutAttachment = false;
-        OnPropertyChanged(nameof(HasAttachments));
+        FilesChanged();
     }
 
     internal void Remove(ComposeAttachmentViewModel attachment)
     {
         Attachments.Remove(attachment);
-        OnPropertyChanged(nameof(HasAttachments));
+        FilesChanged();
     }
 
     [RelayCommand]
