@@ -1,0 +1,38 @@
+name: Mac
+
+# Ignis on a Mac, on GitHub's Intel Mac (the same kind the office has).
+on:
+  push:
+    branches: ["claude/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  browser-trial:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet publish tools/MacBrowserTrial -c Release -r osx-x64 --self-contained -o publish/trial
+      - run: tools/mac/bundle.sh publish/trial IgnisBrowserTrial "Ignis browser trial" co.za.webignite.browsertrial 0.1 publish
+      - name: Try the browser by itself
+        run: |
+          "publish/Ignis browser trial.app/Contents/MacOS/IgnisBrowserTrial" check "$PWD/trial-report"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trial-report
+          path: trial-report
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ignis-browser-trial
+          path: publish/*.zip
