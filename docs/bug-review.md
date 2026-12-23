@@ -185,3 +185,65 @@ saves go only under allowed folders, with links refused and programs and scripts
 checked on every connection. A send that may have gone is never sent again by itself. Remote pictures are blocked
 twice, in the HTML and when a picture is loaded. The reader warns when replies go to another address. The phone's
 mail viewer has JavaScript off.
+
+## Planner
+
+Read: repeating tasks, the project service (tasks, headings, comments, messages, templates, moves, deletes and
+Undo), how changes are stamped and merged between PCs, task dependencies, the two-person tick, the Planner inbox,
+to-dos and automatic to-dos, reading a due date from typed words, moving to-dos and tasks, time tracking, the timer
+and invoicing from time, reminders, calendar events, the Google Calendar link, invites in mail, Find a time, free
+time, time zones, diary checks and the proposals that move meetings, the Planner's Renewals, Briefs, and every place
+the Projects page changes, deletes or undoes something.
+
+Not read line by line: the drawing side of the Projects page (board, list, timeline, gallery, files, fields and
+people panels), My pages layouts, My day's layout, Lists, the day plan and fortnight views. They were scanned for
+saves that don't go through the services, timers and hooks left behind; none were found. The Morning, Friday and
+month-end cards are left for the section on what runs across pages.
+
+### Medium
+
+- **P1. Chase and "finish the draft" to-dos stay open after the work is done.** They are ticked off only when a
+  reminder mail goes or Xero says paid (`LocalStore.TickOffChasing` callers). Recording a payment on an invoice made
+  in Ignis, the bank import, a void, accepting a quote, or finishing or deleting the draft leaves "Chase overdue
+  INV-0012" on the list.
+- **P2. Undo of a deleted comment or project message doesn't survive sync.** Deleting sets the deleted mark without
+  moving the changed time, and Undo clears the mark with the old changed time (`ProjectService.DeleteComment`,
+  `RestoreComment`, `DeleteMessage`, `RestoreMessage`). Once the delete has reached the sync server, the merge
+  deletes it again (`RecordMerge.Deleted`). Tasks, headings and projects are put back properly.
+- **P3. Google entries that run over several days show on the first day only.** An event has one date
+  (`GoogleEvents.Read`). A week of leave shows on day one, Find a time offers the other days as free, and a
+  proposal that moves such a meeting sends it back to Google as a one-day entry (`GoogleEvents.Patch`).
+- **P4. A forgotten timer keeps up to 16 hours without asking.** Stopping a timer left running overnight or over a
+  weekend saves 16 hours on the day it started (`TimeRules.Stop`), ready to be invoiced.
+- **P5. Invites in mail are only half handled.** A cancellation is offered as an invite to add, a repeating invite
+  adds its first date only, the organiser gets no accept or decline, and the entry is kept in Ignis on this PC only,
+  not in Google (`MeetingInvites.FromCalendar`, `MailReaderViewModel.AddMeeting`).
+
+### Low
+
+- **P6.** Undo after moving a task to another project brings it back loose at the bottom: its heading, its parent
+  task and what it waited on are not put back (`TaskMoving.ToProject`, `ProjectService.MoveTask`).
+- **P7.** Find a time skips a whole day for any all-day entry, a birthday or "Renews: domain" included, ignores
+  entries added on the Calendar page (they have no diary), and knows no public holidays (`FindTime.Find`).
+- **P8.** Find a time lists the times in the mail in the PC's time zone but matches the reply against the diaries'
+  zone, so "Thursday at 10" picks nothing, or the wrong one, when the two differ (`FindTime.Picked`).
+- **P9.** Book this without Google connected puts the meeting in the diary and says so, but no invitation goes,
+  though the mail said one would (`GoogleDiaries.AddAsync`).
+- **P10.** The Planner inbox looks back to the day it was first used and keeps 3 000 read marks. Past that, old
+  items turn unread again and Mark all read can't clear them (`InboxRules.Keep`, `InboxService.Items`).
+- **P11.** Entries added on the Calendar page, to-dos and time stay on the PC they were made on. This is the
+  documented design, but nothing on those pages says so.
+- **P12.** A meeting at a time the clocks skip (the hour lost when they go forward) throws when shown in the other
+  time zone (`Diaries.InMyTime`). Plausible.
+- **P13.** Taking back a booking whose Google entry was already deleted there fails and leaves it in Ignis until
+  the next read (`GoogleDiaries.RemoveAsync`).
+- **P14.** A person who didn't make a shared project and unticks Shared loses it from their own PC at the next
+  sync, while its maker keeps it (`SyncService`, "taken back"). Plausible; nothing was traced on what the page says.
+
+### Checked and fine
+
+Repeating tasks keep their day of the month and skip ahead when ticked late. Circles in what waits on what are
+refused, and one made by two PCs at once is broken the same way on both. Every task and project field is merged on
+its own, so two PCs changing different things both keep theirs. A meeting read from Google can't be moved or
+deleted on the Calendar page. Time billed on a draft invoice is free again when the draft is deleted. Meeting
+links only open known https meeting hosts, and links in mail and notes only http, https and mailto.
