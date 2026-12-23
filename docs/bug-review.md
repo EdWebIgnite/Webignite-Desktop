@@ -578,9 +578,8 @@ On the phone the screens were read too: the shell and its lock, the mail list, t
 settings, signing in by QR code, adding a mailbox, and the calendar, My day, client, task and billing screens, with
 the Android wrapper's key, secret store, background worker, viewer and links.
 
-Not read line by line yet: the wording of each connector tool; the chat's rules for splitting files, status and
-stickers; the search ranking; the rules behind Overview's figures, briefs and cards other than Needs you; the
-areas' tile pages; the phone's quote and invoice screen and its small controls; the page layouts; the demo data
+Not read line by line yet: the wording of each connector tool; the chat's stickers; the rules behind Overview's
+figures, briefs and cards other than Needs you; the areas' tile pages; the phone's quote and invoice screen and its small controls; the page layouts; the demo data
 and the walkthrough; the code for looks, motion and palettes.
 
 ### Medium
@@ -639,6 +638,13 @@ and the walkthrough; the code for looks, motion and palettes.
   `draft_reply` takes any mailbox's id and answers with that mail's sender and subject. The words of the mails stay
   out of reach, but the headings of a private mailbox do not. These tools are offered whether or not the personal
   assistant tools are on. Confirmed by reading.
+- **X34. Quick search (Ctrl+K) finds nothing while any recent mail has a preview cut through an emoji.** A mail's
+  preview is cut at 140 characters (`MailText.Preview`), which can leave half an emoji at the end. Search folds
+  every candidate's text as a whole (`QuickSearch.Fold`), and that fails on half an emoji, for the whole search,
+  not just that mail. Once the newest 1 500 mails are read in, every key typed fails the same way and the list
+  stays empty (`QuickSearchViewModel.Refresh` has no guard). The failure is confirmed with a scratch test: one mail
+  whose preview ends in half an emoji makes `QuickSearch.Find` throw. The empty list on screen is by reading. It
+  is the same family as C2.
 - **X28. On the phone, a mail being sent exists only in memory until it has gone.** Send closes the screen, waits
   five seconds for Undo and then sends, all inside the open app (`PhoneShell.SendAfterUndo`,
   `ComposeViewModel.TrySend`). Nothing is put in Drafts first and no background job carries it. Swiping Ignis
@@ -717,6 +723,10 @@ and the walkthrough; the code for looks, motion and palettes.
 - **X33.** Dismissing "Nothing in from a client for 9 days" on Overview hides every later line of that kind for
   the same client for over a year: lines that aren't problems stay dismissed, and this one is keyed by the client
   alone (`SummaryLine.Key`, `MorningSummary.IsDismissed`).
+
+- **X35.** While you are at the PC, chat syncs every five seconds all day (`ChatTiming.Lively`,
+  `BackgroundJobs.ChatTick`): about 11 000 calls to the server per PC in a working day, each sending your status.
+  Fine on fibre; worth knowing on a phone hotspot.
 
 ### Checked and fine
 
