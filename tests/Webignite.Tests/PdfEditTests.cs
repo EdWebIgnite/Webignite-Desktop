@@ -8,14 +8,14 @@ namespace Webignite.Tests;
 public sealed class PdfEditTests
 {
     // A one-page PDF, 600 by 800 points, with a line of text.
-    private static byte[] Sample(string words)
+    private static byte[] Sample(string words, string boxes = "/MediaBox [0 0 600 800]")
     {
         var text = $"BT /F1 24 Tf 60 700 Td ({words}) Tj ET";
         string[] objects =
         [
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Type /Page /Parent 2 0 R " + boxes + " /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
             $"<< /Length {text.Length} >>\nstream\n{text}\nendstream",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         ];
@@ -79,6 +79,34 @@ public sealed class PdfEditTests
         var outside = ColourAt(built, 0, 0.75, 0.8);
         Assert.True(inside.R > 200 && inside.G < 60, $"Inside the box should be red, was {inside}");
         Assert.False(outside.R > 200 && outside.G < 60, $"Away from the box shouldn't be red, was {outside}");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void A_picture_lands_where_it_was_put_on_a_cropped_page(int turns)
+    {
+        // Only the middle of the page shows, and the page doesn't start at 0, 0.
+        var cropped = Sample("Cropped", "/MediaBox [-50 -50 650 850] /CropBox [150 250 450 550]");
+        var built = PdfEdit.Build([cropped], [new(0, 0, turns)], [RedBox(0)]);
+        var inside = ColourAt(built, 0, 0.25, 0.2);
+        Assert.True(inside.R > 200 && inside.G < 60, $"Inside the box should be red, was {inside}");
+        foreach (var (x, y) in new[] { (0.05, 0.05), (0.45, 0.2), (0.25, 0.35) })
+        {
+            var outside = ColourAt(built, 0, x, y);
+            Assert.True(outside.G > 200, $"Just outside the box shouldn't be red, was {outside} at {x}, {y}");
+        }
+    }
+
+    [Fact]
+    public void Words_with_letters_helvetica_hasnt_got_keep_them()
+    {
+        using var face = SKFontManager.Default.MatchCharacter("Arial", 'Ł');
+        Assert.SkipWhen(face is null, "This PC has no font with the letter.");
+        var built = PdfEdit.Build([Sample("Form")], [new(0, 0)], [new PdfStamp(0, 0.2, 0.5, 0, 0.03) { Text = "Łukasz Kowalski" }]);
+        Assert.Contains("Łukasz Kowalski", PdfText.Read(built), StringComparison.Ordinal);
     }
 
     [Fact]

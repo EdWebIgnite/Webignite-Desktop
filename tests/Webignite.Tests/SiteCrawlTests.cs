@@ -266,6 +266,23 @@ public sealed class SiteCrawlTests
     }
 
     [Fact]
+    public async Task A_page_the_browser_trips_over_costs_that_page_not_the_crawl()
+    {
+        var site = new FakeSite(new()
+        {
+            ["https://app.co.za/"] = (200, Html("Home", "<a href='/menu'>Menu</a>"), null),
+            ["https://app.co.za/menu"] = (200, Html("Menu", ""), null),
+        });
+        static Task<string?> Browser(Uri address, CancellationToken cancel) =>
+            address.AbsolutePath == "/" ? throw new InvalidOperationException("The browser stopped.") : Task.FromResult<string?>(Html("Menu, drawn", ""));
+
+        var result = await new SiteCrawler(new HttpClient(site)).CrawlAsync(new Uri("https://app.co.za/"), 50, null, Browser, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Home", "Menu, drawn"], result.Rows.Select(r => r.Page.Facts!.Title));
+        Assert.Equal(1, result.NotDrawn);
+    }
+
+    [Fact]
     public async Task Without_a_browser_a_site_built_by_scripts_shows_only_its_shell()
     {
         var site = new FakeSite(new() { ["https://app.co.za/"] = (200, "<title>Loading</title><div id='root'></div>", null) });

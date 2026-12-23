@@ -124,14 +124,15 @@ public static class BulkRename
 
     /// <summary>
     /// The new name for each, in order, with what is wrong with any: a name Windows won't take, two the same, or
-    /// one already used by something else in the folder.
+    /// one already used by something else in the folder. <paramref name="folders"/> names those that are folders.
     /// </summary>
-    public static IReadOnlyList<Change> Plan(IReadOnlyList<string> names, Options options, IEnumerable<string> others)
+    public static IReadOnlyList<Change> Plan(IReadOnlyList<string> names, Options options, IEnumerable<string> others, IReadOnlySet<string>? folders = null)
     {
         var digits = Math.Max(options.Digits, (options.StartAt + names.Count - 1).ToString(CultureInfo.InvariantCulture).Length);
         var planned = names.Select((name, i) =>
         {
-            var extension = Path.GetExtension(name);
+            // A folder has no ending: "2024.03 Shoot" is all name.
+            var extension = folders?.Contains(name) == true ? "" : Path.GetExtension(name);
             var stem = name[..^extension.Length];
             if (options.Find.Length > 0)
                 stem = stem.Replace(options.Find, options.Replace, options.MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);

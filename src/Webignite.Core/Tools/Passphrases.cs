@@ -3,17 +3,17 @@ using System.Security.Cryptography;
 namespace Webignite.Core.Tools;
 
 /// <summary>A word password's makeup: how many words, and whether a number and a symbol go on the end.</summary>
-public sealed record PassphraseOptions(int Words = 3, bool Number = true, bool Symbol = true);
+public sealed record PassphraseOptions(int Words = 5, bool Number = true, bool Symbol = true);
 
 /// <summary>
-/// Passwords made of words, such as RedVelvetLantern47$: easier to read out, type and remember than random
+/// Passwords made of words, such as RedVelvetLanternQuietRiver47$: easier to read out, type and remember than random
 /// characters. A describing word first, then things, each with a capital, then two digits and a symbol, so forms
 /// that ask for capitals, numbers and symbols accept it. Picked with the system's secure random source.
 /// </summary>
 public static class Passphrases
 {
     public const int MinWords = 2;
-    public const int MaxWords = 6;
+    public const int MaxWords = 7;
 
     // Symbols most sign-up forms accept, without quotes or backslashes that break scripts.
     private const string SymbolSet = "!@#$%&*?";
@@ -91,13 +91,12 @@ public static class Passphrases
         return (int)Math.Floor(bits);
     }
 
-    /// <summary>What a word password of this strength is good for, in plain words.</summary>
+    /// <summary>What a word password of this strength is good for, by the same measure as <see cref="Passwords.Strength"/>.</summary>
     public static string Strength(int bits) => bits switch
     {
-        < 30 => "Easy to guess: only for a site that locks you out after a few wrong tries",
-        < 45 => "Fair: fine for most website logins",
-        < 60 => "Strong",
-        _ => "Very strong",
+        < Passwords.FairBits => "Weak: only for a site that locks you out after a few wrong tries. Add a word",
+        < Passwords.StrongBits => "Fair: fine for a website login. Add words for mail or banking",
+        _ => "Strong",
     };
 
     private static string Capital(string word) => char.ToUpperInvariant(word[0]) + word[1..];

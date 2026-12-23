@@ -21,7 +21,7 @@ public interface IVideoTools
 
 /// <summary>
 /// A recording just made, in Mark-up: pick where it starts and ends with a frame to see, then save it in the
-/// client's folder, save it elsewhere, mail it, or throw it away. Until then it waits in a temporary folder.
+/// client's folder, save it elsewhere, mail it, or leave it. Until then it waits in a temporary folder.
 /// </summary>
 public sealed partial class RecordingViewModel : ViewModelBase, IDisposable
 {
@@ -185,15 +185,21 @@ public sealed partial class RecordingViewModel : ViewModelBase, IDisposable
             owner.Say(MailDrafts.AnotherOpen, problem: true);
     }
 
-    /// <summary>Back to Mark-up; the recording is thrown away unless it was saved.</summary>
+    /// <summary>Back to Mark-up. One that wasn't saved can be brought back with Undo.</summary>
     [RelayCommand]
-    private void Close() => owner.CloseRecording();
+    private void Close() => owner.CloseRecording(video);
 
+    /// <summary>
+    /// Lets go of the frame on screen. The file goes too once it has been saved elsewhere; one that wasn't stays in
+    /// the temporary folder for Undo, and is cleared from there after a day (<see cref="Webignite.Services.TemporaryFiles"/>).
+    /// </summary>
     public void Dispose()
     {
         previewVersion++;
         Frame?.Dispose();
         Frame = null;
+        if (!HasSaved)
+            return;
         try
         {
             if (File.Exists(Path))

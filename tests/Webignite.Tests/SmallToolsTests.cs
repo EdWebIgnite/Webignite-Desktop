@@ -33,11 +33,11 @@ public sealed class SmallToolsTests
     [Fact]
     public void Word_passwords_are_capitalised_words_then_two_digits_and_a_symbol()
     {
-        var shape = new System.Text.RegularExpressions.Regex("^([A-Z][a-z]+){3}[0-9]{2}[!@#$%&*?]$");
+        var shape = new System.Text.RegularExpressions.Regex("^([A-Z][a-z]+){5}[0-9]{2}[!@#$%&*?]$");
         for (var i = 0; i < 200; i++)
             Assert.Matches(shape, Passphrases.Make(new PassphraseOptions()));
         Assert.Matches("^([A-Z][a-z]+){2}$", Passphrases.Make(new PassphraseOptions(2, Number: false, Symbol: false)));
-        Assert.Matches("^([A-Z][a-z]+){6}[0-9]{2}[!@#$%&*?]$", Passphrases.Make(new PassphraseOptions(40)));
+        Assert.Matches("^([A-Z][a-z]+){7}[0-9]{2}[!@#$%&*?]$", Passphrases.Make(new PassphraseOptions(40)));
         Assert.All(Passphrases.Describing.Concat(Passphrases.Things), w => Assert.Matches("^[a-z]{3,9}$", w));
     }
 
@@ -45,8 +45,13 @@ public sealed class SmallToolsTests
     public void Word_password_strength_grows_with_words_and_is_said_plainly()
     {
         Assert.True(Passphrases.Bits(new PassphraseOptions(2)) < Passphrases.Bits(new PassphraseOptions(3)));
-        Assert.StartsWith("Fair", Passphrases.Strength(Passphrases.Bits(new PassphraseOptions(3))), StringComparison.Ordinal);
-        Assert.StartsWith("Easy to guess", Passphrases.Strength(Passphrases.Bits(new PassphraseOptions(2, Number: false, Symbol: false))), StringComparison.Ordinal);
+        Assert.StartsWith("Fair", Passphrases.Strength(Passphrases.Bits(new PassphraseOptions())), StringComparison.Ordinal);
+        Assert.StartsWith("Weak", Passphrases.Strength(Passphrases.Bits(new PassphraseOptions(3))), StringComparison.Ordinal);
+        Assert.StartsWith("Strong", Passphrases.Strength(Passphrases.Bits(new PassphraseOptions(Passphrases.MaxWords))), StringComparison.Ordinal);
+        // One measure for both makers: the same number of bits gets the same word.
+        for (var bits = 20; bits < 110; bits++)
+            Assert.StartsWith(Passwords.Strength(bits), Passphrases.Strength(bits), StringComparison.Ordinal);
+        Assert.StartsWith("Weak", Passphrases.Strength(Passphrases.Bits(new PassphraseOptions(2, Number: false, Symbol: false))), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -56,8 +61,13 @@ public sealed class SmallToolsTests
         Assert.Equal("http://x.co.za", QrText.Build(QrKind.Link, "http://x.co.za"));
         Assert.Equal(@"WIFI:T:WPA;S:Karoo\;Guest;P:p\:ss\\word;;", QrText.Build(QrKind.Wifi, "Karoo;Guest", @"p:ss\word"));
         Assert.Equal("WIFI:T:nopass;S:Cafe;;", QrText.Build(QrKind.Wifi, "Cafe", null, WifiSecurity.Open));
-        Assert.Equal("tel:+27825550142", QrText.Build(QrKind.Phone, "082 555 0142"));
-        Assert.Equal("tel:+27215550000", QrText.Build(QrKind.Phone, "27 21 555 0000"));
+        Assert.Equal("tel:+27825550142", QrText.Build(QrKind.Phone, "082 555 0142", country: "ZA"));
+        Assert.Equal("tel:+27215550000", QrText.Build(QrKind.Phone, "27 21 555 0000", country: "ZA"));
+        Assert.Equal("tel:+447700900123", QrText.Build(QrKind.Phone, "07700 900123", country: "GB"));
+        Assert.Equal("tel:+447700900123", QrText.Build(QrKind.Phone, "0044 7700 900123", country: "ZA"));
+        // A country it has no rule for is left as typed, and so is a short code.
+        Assert.Equal("tel:0825550142", QrText.Build(QrKind.Phone, "082 555 0142", country: "XX"));
+        Assert.Equal("tel:10111", QrText.Build(QrKind.Phone, "10111", country: "ZA"));
         Assert.Equal("mailto:hi@karoocoffee.co.za", QrText.Build(QrKind.Email, "hi@karoocoffee.co.za"));
     }
 

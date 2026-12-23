@@ -78,17 +78,30 @@ public sealed class NoteService(LocalStore store, TimeProvider? clock = null)
 
     public Note? Restore(string id) => Change(id, n => n with { Deleted = null });
 
-    /// <summary>Gone for good, from Deleted.</summary>
-    public void Purge(string id)
+    /// <summary>Gone for good, from Deleted. Returns what went, with its writing, for <see cref="PutBack"/>.</summary>
+    public IReadOnlyList<(Note Note, string Html)> Purge(string id)
     {
+        var gone = store.FindNote(id) is { } note ? new[] { (note, store.NoteBody(id)) } : [];
         store.DeleteNote(id);
         Changed?.Invoke(id);
+        return gone;
     }
 
-    public void EmptyDeleted()
+    /// <summary>Everything in Deleted gone for good. Returns what went, with its writing, for <see cref="PutBack"/>.</summary>
+    public IReadOnlyList<(Note Note, string Html)> EmptyDeleted()
     {
-        foreach (var note in store.ListNotes().Where(n => n.Deleted is not null))
+        var gone = store.ListNotes().Where(n => n.Deleted is not null).Select(n => (n, store.NoteBody(n.Id))).ToList();
+        foreach (var (note, _) in gone)
             store.DeleteNote(note.Id);
+        Changed?.Invoke(null);
+        return gone;
+    }
+
+    /// <summary>Undo for <see cref="Purge"/> and <see cref="EmptyDeleted"/>: back in Deleted, as they were.</summary>
+    public void PutBack(IReadOnlyList<(Note Note, string Html)> gone)
+    {
+        foreach (var (note, html) in gone)
+            store.SaveNote(note, html);
         Changed?.Invoke(null);
     }
 

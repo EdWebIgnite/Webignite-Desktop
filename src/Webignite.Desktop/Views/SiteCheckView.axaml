@@ -97,7 +97,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                     Text="Images are usually the biggest win. The Website images tool under Tools makes them smaller." />
+                     Text="Images are usually the biggest win. Smaller pictures, under Tools, makes them smaller." />
         </StackPanel>
       </StackPanel>
     </Border>

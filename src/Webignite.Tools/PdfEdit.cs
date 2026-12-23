@@ -166,9 +166,13 @@ public static class PdfEdit
     // Words and pictures on a page, placed where they show on the page as it sits (turned or not).
     private static void Stamp(IntPtr document, IntPtr page, IReadOnlyList<PdfStamp> stamps, int turns)
     {
-        // The page as stored, before any turn: its MediaBox.
+        // The part of the page that shows, before any turn: its MediaBox, less what its CropBox cuts off. Neither has
+        // to start at 0, 0.
         if (!Pdfium.FPDFPage_GetMediaBox(page, out var left, out var bottom, out var right, out var top))
             throw new IOException("A page's size couldn't be read.");
+        if (Pdfium.FPDFPage_GetCropBox(page, out var cropLeft, out var cropBottom, out var cropRight, out var cropTop)
+            && Math.Min(right, cropRight) > Math.Max(left, cropLeft) && Math.Min(top, cropTop) > Math.Max(bottom, cropBottom))
+            (left, bottom, right, top) = (Math.Max(left, cropLeft), Math.Max(bottom, cropBottom), Math.Min(right, cropRight), Math.Min(top, cropTop));
         var width = (double)(right - left);
         var height = (double)(top - bottom);
         // The page as shown: turned a quarter, it shows its height across.
@@ -180,6 +184,7 @@ public static class PdfEdit
                 var w = stamp.Width * shownWidth;
                 var h = stamp.Height * shownHeight;
                 var (x, y) = PdfPlan.ToPdf(stamp.X, stamp.Y + stamp.Height, width, height, turns);
+                (x, y) = (x + left, y + bottom);
                 using var bitmap = new SKBitmap(stamp.PictureWidth, stamp.PictureHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
                 Marshal.Copy(picture, 0, bitmap.GetPixels(), picture.Length);
                 var image = Picture(document, page, bitmap.Copy());
@@ -189,9 +194,10 @@ public static class PdfEdit
             else if (stamp.Text is { Length: > 0 } text)
             {
                 var size = stamp.Height * shownHeight;
-                var font = Pdfium.FPDFText_LoadStandardFont(document, "Helvetica");
+                var font = Font(document, text);
                 // The baseline sits about four fifths of the way down the line.
                 var (x, y) = PdfPlan.ToPdf(stamp.X, stamp.Y + stamp.Height * 0.8, width, height, turns);
+                (x, y) = (x + left, y + bottom);
                 foreach (var (line, index) in text.Split('\n').Select((l, i) => (l, i)))
                 {
                     var words = Pdfium.FPDFPageObj_CreateTextObj(document, font, (float)size);
@@ -220,6 +226,33 @@ public static class PdfEdit
         }
         Pdfium.FPDFPage_GenerateContent(page);
     }
+
+    // Helvetica, which every PDF reader has, for the letters it has (Western European). Words with others (Polish,
+    // Greek, Cyrillic) take a font of this PC's that has them, which goes into the PDF.
+    private static IntPtr Font(IntPtr document, string text)
+    {
+        if (text.EnumerateRunes().Where(r => !Rune.IsControl(r)).FirstOrDefault(r => !InHelvetica(r)) is { Value: not 0 } other)
+        {
+            using var face = SKFontManager.Default.MatchCharacter("Arial", other.Value);
+            using var stream = face?.OpenStream(out _);
+            if (stream is { Length: > 0 })
+            {
+                var data = new byte[stream.Length];
+                if (stream.Read(data, data.Length) == data.Length)
+                {
+                    const int trueType = 2;
+                    var loaded = Pdfium.FPDFText_LoadFont(document, data, (uint)data.Length, trueType, cid: true);
+                    if (loaded != IntPtr.Zero)
+                        return loaded;
+                }
+            }
+        }
+        return Pdfium.FPDFText_LoadStandardFont(document, "Helvetica");
+    }
+
+    // Latin 1, and what a PDF's usual letters add to it: the euro, curly quotes, dashes, and a few accented letters.
+    private static bool InHelvetica(Rune letter) => letter.Value is >= 0x20 and <= 0x7E or >= 0xA0 and <= 0xFF
+        || "\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178".EnumerateRunes().Contains(letter);
 
     // A picture object on a page, from a Skia picture (four bytes a pixel), which it then lets go.
     private static IntPtr Picture(IntPtr document, IntPtr page, SKBitmap bitmap)

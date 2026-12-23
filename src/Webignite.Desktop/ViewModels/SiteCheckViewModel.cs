@@ -59,10 +59,13 @@ public sealed partial class SiteCheckViewModel(AppServices services) : ViewModel
             DomainMessage = problems == 0 ? "Nothing needs fixing." : problems == 1 ? "1 thing needs a look." : $"{problems} things need a look.";
             DomainProblem = problems > 0;
         }
-        catch (HttpRequestException e)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            DomainMessage = e.Message;
+            // An answer that couldn't be read is as good as none.
+            DomainMessage = e is HttpRequestException ? e.Message : "The domain couldn't be looked up. Try again in a minute.";
             DomainProblem = true;
+            if (e is not HttpRequestException)
+                Webignite.Data.AppLog.Write("Checking a domain", e);
         }
         OnPropertyChanged(nameof(HasDomain));
     }

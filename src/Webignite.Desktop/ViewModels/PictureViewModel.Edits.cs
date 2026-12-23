@@ -165,7 +165,7 @@ public sealed partial class PictureViewModel
         {
             backup = await Task.Run(() =>
             {
-                var folder = Directory.CreateTempSubdirectory("webignite-undo-").FullName;
+                var folder = Directory.CreateTempSubdirectory(Webignite.Services.TemporaryFiles.Pictures).FullName;
                 var copy = System.IO.Path.Combine(folder, System.IO.Path.GetFileName(path));
                 File.Copy(path, copy);
                 edit(path);

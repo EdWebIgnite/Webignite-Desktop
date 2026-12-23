@@ -103,16 +103,23 @@ public sealed partial class FilesViewModel
 
     /// <summary>Delete: to the Recycle Bin, so it can be got back from there. Where there is none, Windows asks first.</summary>
     [RelayCommand]
-    private void Delete()
+    private async Task Delete()
     {
         var paths = SelectedPaths;
         if (paths.Count == 0)
             return;
-        Try(() =>
+        try
         {
-            Say(Webignite.Core.Files.Deleting.Said(Path.GetFileName(paths[0]), paths.Count, FileOps.Delete(paths)), problem: false);
-        }, "Couldn't delete it");
-        Load(keepSelection: false);
+            // A big folder or a slow network takes Windows a while, so the window stays usable meanwhile.
+            var gone = OperatingSystem.IsWindows() ? await FileOps.DeleteAsync(paths) : FileOps.Delete(paths);
+            Say(Webignite.Core.Files.Deleting.Said(Path.GetFileName(paths[0]), paths.Count, gone), problem: false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say($"Couldn't delete it: {e.Message}", problem: true);
+        }
+        if (!disposed)
+            Load(keepSelection: false);
     }
 
     /// <summary>Ctrl+C. The view also puts the files on Windows' clipboard, to paste in other programs.</summary>
@@ -204,11 +211,13 @@ public sealed partial class FilesViewModel
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
-        if (!changes.TryPop(out var last))
+        if (!changes.TryPeek(out var last))
             return;
+        var back = false;
         Try(() =>
         {
             last.Undo();
+            back = true;
             // Tags go back with the file.
             if (last is FileChange.Renamed renamed)
                 services.FileTags.Moved(renamed.To, renamed.From);
@@ -220,6 +229,9 @@ public sealed partial class FilesViewModel
                     services.FileTags.Moved(to, from);
             Say("Put back: " + last.What.ToLowerInvariant() + ".", problem: false);
         }, "Couldn't put it back");
+        // One that failed stays, to try again once what was in the way is gone (a file open elsewhere).
+        if (back || !last.CanTryAgain)
+            changes.Pop();
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(UndoText));
         UndoCommand.NotifyCanExecuteChanged();

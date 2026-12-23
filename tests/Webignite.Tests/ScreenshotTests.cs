@@ -61,7 +61,7 @@ public sealed class ScreenshotTests
     }
 
     [Fact]
-    public void A_blur_turns_each_square_into_the_average_of_what_was_under_it()
+    public void A_blur_says_nothing_of_what_was_where_under_it()
     {
         // 4 x 2 picture: left half black, right half white.
         const int width = 4, height = 2, stride = width * 4;
@@ -71,9 +71,14 @@ public sealed class ScreenshotTests
                 pixels.AsSpan(y * stride + x * 4, 4).Fill(255);
         var squares = Markup.Pixelate(pixels, stride, width, height, new(0, 0), new(4, 2), block: 2);
         Assert.Equal(2, squares.Count);
-        Assert.Equal((0, 0, 2, 2, (byte)0, (byte)0, (byte)0), squares[0]);
-        Assert.Equal((2, 0, 2, 2, (byte)255, (byte)255, (byte)255), squares[1]);
-        var mixed = Markup.Pixelate(pixels, stride, width, height, new(1, 0), new(3, 1), block: 2).Single();
-        Assert.Equal((byte)127, mixed.R);
+        Assert.Equal([(0, 0, 2, 2), (2, 0, 2, 2)], squares.Select(s => (s.X, s.Y, s.Width, s.Height)));
+        // Both come from the average of the lot, black and white alike, so the halves can't be told apart.
+        Assert.All(squares, s => Assert.InRange(s.R, 127 - 12, 127 + 12));
+        // The same picture the other way round gives the very same blur.
+        var turned = new byte[pixels.Length];
+        for (var i = 0; i < pixels.Length; i++)
+            turned[i] = (byte)(255 - pixels[i]);
+        Assert.Equal(squares, Markup.Pixelate(turned, stride, width, height, new(0, 0), new(4, 2), block: 2));
+        Assert.Empty(Markup.Pixelate(pixels, stride, width, height, new(9, 9), new(12, 12), block: 2));
     }
 }

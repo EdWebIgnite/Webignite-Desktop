@@ -30,7 +30,7 @@
         <Button x:Name="SnipButton" Classes="primary" Content="Take a screenshot" Click="TakeScreenshot"
                 ToolTip.Tip="The screen freezes: drag over a part, click a window, or press Enter for all of it. Your shortcut does the same from any program." />
         <Button x:Name="RecordButton" Classes="quiet" Content="Record the screen" Click="RecordScreen"
-                ToolTip.Tip="Pick a part of the screen to record as an MP4, with your microphone. Your recording shortcut starts and stops it from any program." />
+                ToolTip.Tip="Pick a part of the screen to record as an MP4. Settings, Screenshots and screen tools, says whether your microphone is recorded with it. Your recording shortcut starts and stops it from any program." />
         <Button Classes="quiet" Content="Paste" Click="PasteImage" ToolTip.Tip="Ctrl+V. Paste a screenshot you've already copied" />
         <Button Classes="quiet" Content="Open an image…" Click="OpenImage" />
       </StackPanel>

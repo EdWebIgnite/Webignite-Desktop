@@ -32,6 +32,17 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-23-computer-fixes",
+        [
+            "Undo for notes deleted for good, a removed snippet, a cleared palette and a recording closed without saving.",
+            "Copies in Files keep their dates and marks, and one that fails leaves no half a file behind.",
+            "Blur in Mark-up covers completely: nothing of what was under it can be worked back.",
+            "Words typed on a PDF land where you clicked on a cropped page, and take letters such as Ł and Ж.",
+            "AltGr types its letters again where a shortcut has the same keys, such as ß on AltGr+S.",
+            "The word password maker starts at five words and measures them as strictly as the other one.",
+            "The website watch says when a home page is missing, and copes with a site without https.",
+        ],
+        [Files]),
         new("2026-12-23-planner-fixes",
         [
             "Find a time skips public holidays, and says which days it left out and why. A birthday or a renewal in the diary no longer blocks a day.",

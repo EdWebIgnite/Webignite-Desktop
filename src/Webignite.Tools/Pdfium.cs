@@ -238,6 +238,8 @@ internal static class Pdfium
     [DllImport(Library)] public static extern int FPDFPage_GetRotation(IntPtr page);
     [DllImport(Library)] public static extern void FPDFPage_SetRotation(IntPtr page, int rotation);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPage_GetMediaBox(IntPtr page, out float left, out float bottom, out float right, out float top);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPage_GetCropBox(IntPtr page, out float left, out float bottom, out float right, out float top);
+    [DllImport(Library)] public static extern IntPtr FPDFText_LoadFont(IntPtr document, byte[] data, uint size, int fontType, [MarshalAs(UnmanagedType.Bool)] bool cid);
     [DllImport(Library)] public static extern void FPDFPage_InsertObject(IntPtr page, IntPtr item);
     [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] public static extern bool FPDFPage_GenerateContent(IntPtr page);
     [DllImport(Library)] public static extern IntPtr FPDFPageObj_NewImageObj(IntPtr document);

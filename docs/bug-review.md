@@ -377,49 +377,50 @@ Not read: the page layouts (XAML), and the windows that the global shortcuts ope
 
 ### Low
 
-- **C6.** Copies made by the queue lose Windows' "from the internet" mark, the read-only and hidden flags and the
+- **C6 (fixed).** Copies made by the queue lose Windows' "from the internet" mark, the read-only and hidden flags and the
   created date, where Explorer keeps them. A queued job that fails leaves half a copy behind, and nothing warns
   that a copy is still running when the app closes (the file it was busy with is left cut short). Last part
   plausible.
-- **C7.** Empty Deleted and Delete for good in Notes act on one click, with no question and no Undo. Removing a
+- **C7 (fixed).** Empty Deleted and Delete for good in Notes act on one click, with no question and no Undo. Removing a
   text snippet is the same.
-- **C8.** The passphrase maker is generous: its default (three words, a number, a symbol) is about 32 bits and is
+- **C8 (fixed).** The passphrase maker is generous: its default (three words, a number, a symbol) is about 32 bits and is
   called "Fair: fine for most website logins", and 45 bits is "Strong". The password maker beside it calls anything
   under 60 bits "Weak" (`Passphrases.Strength` against `Passwords.Strength`).
-- **C9.** Bulk rename with numbering treats whatever follows the last full stop as the file's ending, so a folder
+- **C9 (fixed).** Bulk rename with numbering treats whatever follows the last full stop as the file's ending, so a folder
   called "2024.03 Shoot" becomes "New 01.03 Shoot" (`BulkRename.Plan`).
-- **C10.** A name being typed in Files is dropped when the folder changes under it (a download landing), because
+- **C10 (fixed).** A name being typed in Files is dropped when the folder changes under it (a download landing), because
   the list is made again (`reloadSoon`, `Lay`). Plausible.
-- **C11.** An Undo in Files that fails is thrown away, so it can't be tried again (`FilesViewModel.Undo`). A bulk
+- **C11 (fixed).** An Undo in Files that fails is thrown away, so it can't be tried again (`FilesViewModel.Undo`). A bulk
   rename that fails and can't be rolled back leaves files named "x.ab12cd34.renaming" and still says nothing was
   renamed (`FileOps.RenameMany`). Plausible.
-- **C12.** Zip leaves out empty folders, and a zip that fails part way stays in the folder, broken
+- **C12 (fixed).** Zip leaves out empty folders, and a zip that fails part way stays in the folder, broken
   (`QuickActionRunner.Zip`).
-- **C13.** The viewer keeps a full copy of every picture it edits in Windows' temporary folder, for Undo, and never
+- **C13 (fixed).** The viewer keeps a full copy of every picture it edits in Windows' temporary folder, for Undo, and never
   clears them (`PictureViewModel.EditInPlace`).
-- **C14.** Closing a recording that hasn't been saved, or starting another, deletes it without asking
+- **C14 (fixed).** Closing a recording that hasn't been saved, or starting another, deletes it without asking
   (`RecordingViewModel.Dispose`). The Mark-up page doesn't free its picture when it is let go
   (`MarkupViewModel.Dispose`).
-- **C15.** Blur, "for passwords and details", is a mosaic of 8 to 28 pixel squares (`Markup.Pixelate`). On a small
+- **C15 (fixed).** Blur, "for passwords and details", is a mosaic of 8 to 28 pixel squares (`Markup.Pixelate`). On a small
   picture the squares are small against the letters, and a mosaic over a password can sometimes be worked back.
   A solid block would be safe. Hardening.
-- **C16.** Save in the PDF tools sends the old file to the Recycle Bin and then writes the new one. If the write
+- **C16 (fixed).** Save in the PDF tools sends the old file to the Recycle Bin and then writes the new one. If the write
   fails, the only copy is in the bin, or nowhere on a drive without one (`PdfViewModel.Save`).
-- **C17.** Words typed onto a PDF are placed as if the page starts at its bottom left corner with nothing cropped,
+- **C17 (fixed).** Words typed onto a PDF are placed as if the page starts at its bottom left corner with nothing cropped,
   so on a PDF with a crop box they land off the spot clicked. They are set in a standard font that has only
   Western European letters (`PdfEdit.Stamp`). Plausible.
-- **C18.** The global shortcuts are Ctrl+Alt+S, R, N, C, M, T and X by default. Ctrl+Alt is AltGr, so on a keyboard
+- **C18 (fixed).** The global shortcuts are Ctrl+Alt+S, R, N, C, M, T and X by default. Ctrl+Alt is AltGr, so on a keyboard
   set to US-International those keys no longer type ß, ®, ñ, ©, µ and þ in any program while Ignis runs
   (`GlobalShortcuts`, `RegisterHotKey`). Plausible.
-- **C19.** Open in Terminal fails on a drive's own folder (C:\) and on a folder with a semicolon in its name, which
+  Now: with AltGr held the letter is typed and the shortcut doesn't run (`AltGr`). Not tried on a real keyboard yet.
+- **C19 (fixed).** Open in Terminal fails on a drive's own folder (C:\) and on a folder with a semicolon in its name, which
   Windows Terminal reads as the start of another command (`FilesViewModel.OpenTerminal`). Hardening.
-- **C20.** Folders are listed, and files deleted, on the screen's thread, so a slow network folder or a big delete
+- **C20 (fixed).** Folders are listed, and files deleted, on the screen's thread, so a slow network folder or a big delete
   freezes the window until it is done (`FilesViewModel.Load`, `Delete`).
-- **C21.** Renaming a client's or project's folder from the offer in Ignis leaves its files' tags on the old
+- **C21 (fixed).** Renaming a client's or project's folder from the offer in Ignis leaves its files' tags on the old
   paths; they only come back when that tag's list is opened (`FolderOffers.Move`). Plausible.
-- **C22.** An error on the recording thread that isn't one of the kinds it expects would close the app, as nothing
+- **C22 (fixed).** An error on the recording thread that isn't one of the kinds it expects would close the app, as nothing
   catches it there (`ScreenRecorder.Run`). Plausible.
-- **C23.** Small things in the picture viewer and Mark-up: the right-click menu shows "D0" and "D1" as the keys
+- **C23 (fixed).** Small things in the picture viewer and Mark-up: the right-click menu shows "D0" and "D1" as the keys
   for Fit and Actual size where the keys are 0 and 1; the More menu repeats Turn left, which is already under Edit;
   and Record the screen's tip says "with your microphone" when that is a setting that may be off
   (`PictureWindow.axaml`, `MarkupView.axaml`).
@@ -461,21 +462,23 @@ Not read: the page layouts (XAML).
 
 ### Low
 
-- **T3.** The uptime watch asks only for https and calls any answer under 500 "up", so a 404, a "forbidden" or a
+- **T3 (fixed).** The uptime watch asks only for https and calls any answer under 500 "up", so a 404, a "forbidden" or a
   host's parked page all count as up, and a site that only has http is always down (`PingAsync`).
-- **T4.** When Google can't finish a speed test it can send no score; that is shown as 0, "Slow", and kept in the
+  Now: a missing home page is down, one that turns the check away is up with a note, and http is tried when https
+  fails. A host's parked page still counts as up, as nothing tells it apart for sure.
+- **T4 (fixed).** When Google can't finish a speed test it can send no score; that is shown as 0, "Slow", and kept in the
   site's history, so the next real test reads "Up from 0" (`SpeedReport.Parse`). Plausible.
-- **T5.** A registry answer that isn't what the domain check expects leaves it on "Looking it up…", as only
+- **T5 (fixed).** A registry answer that isn't what the domain check expects leaves it on "Looking it up…", as only
   connection errors are caught (`SiteCheckViewModel.CheckDomain`). A browser error part way through a JavaScript
   crawl ends the whole crawl with a general note and no results (`CrawlerViewModel.Start`). Plausible.
-- **T6.** The phone QR code turns 082 555 0142 into +27 82 555 0142 for everyone (`QrText.Phone`), against the
+- **T6 (fixed).** The phone QR code turns 082 555 0142 into +27 82 555 0142 for everyone (`QrText.Phone`), against the
   rule not to pin a country.
-- **T7.** Social images and favicons are written straight into the folder picked: files of the same names from an
+- **T7 (fixed).** Social images and favicons are written straight into the folder picked: files of the same names from an
   earlier run are replaced without a word (`SocialImages.Save`, `LogoMaker.WriteFavicons`).
-- **T8.** Clear palette empties the saved palette on one click, with no Undo (`ColoursToolViewModel.ClearPalette`).
-- **T9.** Smaller CSS and JavaScript, and the JSON tidier, work the whole text out again four or five times for
+- **T8 (fixed).** Clear palette empties the saved palette on one click, with no Undo (`ColoursToolViewModel.ClearPalette`).
+- **T9 (fixed).** Smaller CSS and JavaScript, and the JSON tidier, work the whole text out again four or five times for
   every key typed, on the screen's thread, so typing lags after a big paste (`WebHelpersToolViewModel`).
-- **T10.** Two tips point at the wrong thing: Site check says "The Website images tool under Tools makes them
+- **T10 (fixed).** Two tips point at the wrong thing: Site check says "The Website images tool under Tools makes them
   smaller", and the tool is called Smaller pictures; the Colours tool says "Ctrl+Alt+C does the same from any
   program", though that shortcut can be changed or turned off in Settings (`SiteCheckView.axaml`,
   `ColourView.axaml`).
