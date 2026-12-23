@@ -4,7 +4,7 @@ A read through the code for bugs, one section of the app at a time. Investigatio
 Each finding was found by reading the code and was not reproduced in the running app, unless it says so.
 "Plausible" means the code allows it but one link in the chain was not traced.
 
-Sections: Business, Mail, Planner and Computer are done. Tools, Settings, and the shell and what runs across pages
+Sections: Business, Mail, Planner, Computer and Tools are done. Settings, and the shell and what runs across pages,
 are still to come.
 
 ## Business
@@ -406,3 +406,54 @@ generator, and a copied password is kept out of Windows' clipboard history and c
 picker asks before saving over a file. A picture edited in place is written to a temporary file first, so a failed
 save never leaves half a picture. Folder watchers, searches, size counts, thumbnails and icons are stopped or freed when a tab or the page
 closes. The calls into Windows' text reader match its interfaces, by reading; not run here.
+
+## Tools
+
+Read line by line: Site check (domain report, certificate, registration, speed test, the uptime watch and its
+alerts), the site crawler and its robots, link and page rules, the HTML reader, DNS records (lookups, "has it
+spread", SPF, DKIM and DMARC), Is a domain free, the built-in browser's wrapper, Page to PDF or picture, Browser and
+phone preview, Web helpers, QR code, Smaller pictures, Logos and brand sheet, Social images and Colours.
+
+Not read: the page layouts (XAML).
+
+### Medium
+
+- **T1. Site check calls every site down when the PC's own internet is off.** A visit that fails for any reason
+  counts as the site not answering (`SiteChecker.PingAsync`), and nothing checks that the PC is online first
+  (`UptimeWatch.RunAsync`). After two rounds offline, on a train or with the router down, every watched site gets
+  an "is down" alert and a flashing taskbar, the misses are counted against each client's "% up" for 30 days
+  (`Uptime.Record`), and "back up, it was down for 3 hours" follows for each when the internet returns.
+- **T2. Crawling with JavaScript runs as whoever is signed in in the Ignis browser.** The crawler's hidden browser
+  uses the same profile, cookies and saved logins as the Browser tool (`AppServices.NewPageReader` and `NewBrowser`
+  both point at the "browser" folder). Every page is then read as the signed-in person sees it, with admin bars and
+  edit links, and links only a signed-in person has (log out, clear cache, and whatever a plugin puts there) are
+  opened like any other. The report also describes that view, not what visitors get. Plausible.
+
+### Low
+
+- **T3.** The uptime watch asks only for https and calls any answer under 500 "up", so a 404, a "forbidden" or a
+  host's parked page all count as up, and a site that only has http is always down (`PingAsync`).
+- **T4.** When Google can't finish a speed test it can send no score; that is shown as 0, "Slow", and kept in the
+  site's history, so the next real test reads "Up from 0" (`SpeedReport.Parse`). Plausible.
+- **T5.** A registry answer that isn't what the domain check expects leaves it on "Looking it up…", as only
+  connection errors are caught (`SiteCheckViewModel.CheckDomain`). A browser error part way through a JavaScript
+  crawl ends the whole crawl with a general note and no results (`CrawlerViewModel.Start`). Plausible.
+- **T6.** The phone QR code turns 082 555 0142 into +27 82 555 0142 for everyone (`QrText.Phone`), against the
+  rule not to pin a country.
+- **T7.** Social images and favicons are written straight into the folder picked: files of the same names from an
+  earlier run are replaced without a word (`SocialImages.Save`, `LogoMaker.WriteFavicons`).
+- **T8.** Clear palette empties the saved palette on one click, with no Undo (`ColoursToolViewModel.ClearPalette`).
+- **T9.** Smaller CSS and JavaScript, and the JSON tidier, work the whole text out again four or five times for
+  every key typed, on the screen's thread, so typing lags after a big paste (`WebHelpersToolViewModel`).
+
+### Checked and fine
+
+The crawler keeps to the one site, obeys robots.txt and nofollow, reads at most 3 MB of a page and 2 000 pages,
+asks a link properly before calling it broken, and doesn't call a page broken for turning a robot away. Its
+spreadsheet guards against cells that would run as formulas. Only http and https addresses are ever opened or
+followed. A site is called down only after two misses in a row, and a bad certificate is read and reported, with
+nothing private sent over that connection. DNS answers that are cut short or point round in a circle are refused
+rather than trusted. The SPF builder counts lookups and warns past ten; the DMARC and DKIM checks read as the
+standards say. The built-in browser starts only when a tool that needs it opens and is closed with it, and a page
+in it has no way to call into the app. Wi-Fi QR codes escape the characters the format reserves. Colour, contrast
+and CMYK sums are right for the cases worked by hand.
