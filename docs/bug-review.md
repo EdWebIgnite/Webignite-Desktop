@@ -542,6 +542,13 @@ back what an assistant changed, the setup guide and the sync server's side of th
 - **S15.** Your organisation shows every member other than you under your partner's name, so a third person would
   appear as the partner a second time (`ShowMembers`). Plausible: whether a workspace can hold more than two is
   checked with the sync server.
+- **S16.** The recording shortcut can't be turned off. The screenshot, colour picker, snippets, screen text,
+  ruler and quick note shortcuts each have Turn off; the recording row has none, and no key clears it
+  (`SettingsView.axaml`, `SettingsView.ShortcutKeys`). The Shortcuts section says the ones that work from any
+  program "can be changed or turned off".
+- **S17.** British words in what should be South African: the banking details hint asks for a "sort code" (branch
+  code here), and the receipt matching tips say "to the penny". The mail sorting groups still list Family, which
+  went to Clerkwell with the other family tools.
 
 ### Checked and fine
 
@@ -593,8 +600,9 @@ same colour names, every style, colour and icon name a layout asks for exists, e
 layout of its own mapped to it, no button is without something behind it, no em dashes, no typed money or date
 formats. Read by eye so far: the main window, Overview, the chat window, the dock, the top bar, the menu overlay,
 the tasks drawer, the areas' tile pages, the walkthrough overlay, notifications, what's new, the shortcut list,
-approvals and the small windows. Still to read by eye: the layouts of the Mail, Business, Planner, Computer,
-Tools and Settings pages, the phone's layouts, and the style sheets.
+approvals and the small windows, and the Settings and Mail pages (with the mail editor, mailbox setup, rules,
+one at a time, Contacts and Lists). Still to read by eye: the layouts of the Business, Planner, Computer and
+Tools pages, the phone's layouts, and the style sheets.
 
 ### Medium
 
