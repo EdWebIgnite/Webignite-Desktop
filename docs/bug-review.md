@@ -571,17 +571,17 @@ notifications and the taskbar pin; sync on the PC (what goes, how records are me
 copies), the account client and its keys, and the whole sync server; what Claude and ChatGPT can do through the
 connector for mail, attachments, folders, rules, quotes and invoices, clients, contacts, notes, the calendar, time,
 renewals, projects, tasks and to-dos, the day, triage and proposal tools, and how their changes are put back;
-Overview, its approvals, figures, cards and Needs you list, quick search and its ranking, the chat window, its
-service and rules; on the phone, signing in from a PC, the mailbox QR code, its services, the
+the wording of every connector tool; Overview, its approvals, figures, cards, diary, briefs and Needs you list,
+quick search and its ranking, the chat window, its service, rules and stickers; the areas' tile pages; the demo
+data and the walkthrough; the code for looks, motion and palettes; the shared menus; the rest of the phone app; on the phone, signing in from a PC, the mailbox QR code, its services, the
 background mail check and the mail viewer.
 
 On the phone the screens were read too: the shell and its lock, the mail list, the reader, writing and sending,
 settings, signing in by QR code, adding a mailbox, and the calendar, My day, client, task and billing screens, with
 the Android wrapper's key, secret store, background worker, viewer and links.
 
-Not read line by line yet: the wording of each connector tool (what each does was read); the chat's stickers; the
-wording of the daily and weekly briefs; the areas' tile pages; the phone's quote and invoice screen and its small controls; the page layouts; the demo data
-and the walkthrough; the code for looks, motion and palettes.
+Not read line by line yet: the page layouts (XAML), which the Computer, Tools and Settings sections also left
+for here.
 
 ### Medium
 
@@ -692,7 +692,10 @@ and the walkthrough; the code for looks, motion and palettes.
   (`AssistantTools.CreateRule`, `UpdateRule`). It can also tick a project as shared, which sends it to the other PC
   (`AssistantPlanner.UpdateProject`). By design, noted for the risk.
 - **X22.** What the connector tells an assistant names Eddie and Webignite for whoever uses it, so on the
-  partner's PC "me" is said to be Eddie (`Instructions.Text`, and "eddie" in `AssistantPlanner.Assignee`).
+  partner's PC "me" is said to be Eddie (`Instructions.Text`, and "eddie" in `AssistantPlanner.Assignee`). The
+  same goes for the description of nearly every tool ("for Eddie to check and send", "Eddie's price list"), and
+  the example mailbox given to the assistant is eddie@webignite.co.za (`MailTools`, `DocumentTools`, `TaskTools`,
+  `PlannerTools`, `PaTools`, `BusinessTools`).
 - **X23.** The list of what assistants changed, and a few settings (mail rules), are read and written back whole
   by two programs, Ignis and the connector. A change by each at the same moment loses one, such as a Put back
   mark (`AssistantLog.Add`, `MarkPutBack`). Plausible.
@@ -728,6 +731,19 @@ and the walkthrough; the code for looks, motion and palettes.
 - **X35.** While you are at the PC, chat syncs every five seconds all day (`ChatTiming.Lively`,
   `BackgroundJobs.ChatTick`): about 11 000 calls to the server per PC in a working day, each sending your status.
   Fine on fibre; worth knowing on a phone hotspot.
+
+- **X36.** On Overview, the Quotes waiting figure's "Open the page" opens Invoices, not Quotes
+  (`OverviewViewModel.OpenFigurePage` sends both the owed and the quotes figure to `Page.Invoices`).
+- **X37.** The walkthrough is a second, full copy of Ignis beside the one running. It asks Windows for the same
+  global shortcuts, which the real copy already holds, so a note saying "Another program already uses ..." can come
+  up for each one over the walkthrough (`MainWindow.WireShortcuts`, `GlobalHotkey.Set`). It also looks for an
+  update at start, and its Restart to update would stop the real copy's assistant connector and ChatGPT tunnel
+  (`MainViewModel` sets `Updates.BeforeRestart` with no check for the walkthrough). The notes are by reading; the
+  update part is plausible.
+- **X38.** The walkthrough's web studio demo keeps a leftover from the older demo: a Find a time offer for a
+  "Sales playbook call" with Megan Doyle at Harbour Lane Coffee, who is not in the studio's data (`DemoLoader.Load`
+  sets `FindTimeOffers`; `LoadStudio` clears the other leftovers but not this one). The demo's receipt and bill
+  files also say GBP.
 
 ### Checked and fine
 
