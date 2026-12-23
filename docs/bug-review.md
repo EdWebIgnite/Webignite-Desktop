@@ -84,13 +84,14 @@ and a failed refresh is caught. A Xero contact is only used when the name matche
 ## Mail
 
 Read: the mail service (IMAP and SMTP), connection security, sending with Undo, send later, drafts, the composer,
-replies and forwards, outgoing rules, HTML cleaning, the background mail check, mail rules, snooze, conversations,
-delete, move and archive with Undo, opening a mail, the assistant mail tools (what they may do), who quotes,
-invoices and statements are addressed to, mailbox setup, the contact service, contacts import and export.
+replies and forwards, outgoing rules, HTML cleaning and link opening, the background mail check, the new-mail
+watch, mail rules and the rules page, snooze, conversations, delete, move and archive with Undo, opening a mail,
+the reader and attachments, search, triage groups, the Focus view, unanswered-mail nudges, money mail sorting,
+thread summaries, meeting requests, folders, categories, mailbox setup, contacts (rules, service, page, import and
+export, notes), the address book, who quotes, invoices and statements are addressed to, and the assistant mail,
+folder and attachment tools.
 
-Not read: the Focus view and triage groups, the unanswered-mail nudges, money mail spotting, thread summaries,
-meeting requests, the folder tree, the rules page, the Contacts page itself and its notes, the address book, and
-the detail of the assistant attachment tools.
+Not read here: putting a mailbox on a phone (`MailboxTransfer`, `MyMailboxes`), left for the phone section.
 
 ### Medium
 
@@ -111,14 +112,41 @@ the detail of the assistant attachment tools.
   as contact person and as who gets quotes, invoices and statements (`ContactService.Forget`). Undo saves the person
   again (`Restore`) but the client no longer points at them, so invoices go to whatever address is left.
 
+- **M18. Attachments sent inline don't show.** The reader lists `message.Attachments` (`MailReader.Attachments`),
+  which leaves out parts marked inline. Apple Mail and phones often send PDFs and pictures that way, so a proof of
+  payment can arrive with no attachment to open.
+- **M19. Money sorting can move a client's mail out of the inbox.** `MoneyMail.Spot` goes by words in the subject
+  ("invoice", "statement", "payment received") and does not look at whether the sender is a client. A client's
+  "Question about my invoice" with no number of ours in it goes to Supplier invoices, unread.
+- **M20. Search only finds mail already on this PC**, and only by subject, people and the first line
+  (`LocalStore.SearchMail`). That is the newest 300 of Inbox, Sent and Drafts, plus folders that were opened and
+  older mail that was loaded. Nothing is asked of the server. The client page's mail, keep in touch and the nudges
+  have the same limit.
+
 ### Low
 
+- **M21.** A nudge for "no reply" shows when the reply was deleted (Trash is skipped) or sits in a folder this PC
+  hasn't read (`MailWaiting.Find`).
+- **M22.** Taking an email address off the person who gets invoices, or changing it, leaves the old address on the
+  client (`ContactRules.Mirror`, `WithFirst`), where it is still the fallback for invoices and is still mailed from
+  the client page.
+- **M23.** Run now on the rules page moves up to 5 000 mails in the open folder with no preview and no Undo
+  (`MailRulesPart.RunRulesNow`).
+- **M24.** Removing a folder from the page doesn't check for rules that move mail into it (the assistant tool
+  does). Renaming one updates this PC's rules, but not the other PC's rules, snoozed mail's way back or the money
+  folders' names.
+- **M25.** Groups and categories are kept as keywords on the mail server. A server that doesn't keep keywords
+  drops them at the next check, and Sort into groups then sorts the same mail again. Plausible.
+- **M26.** A brief from a conversation summary is addressed to the first contact whose name starts with the
+  person's name (`ThreadSummaryCard.DraftBrief`).
+- **M27.** The new-mail watch keeps a mailbox's old server settings until Ignis restarts (`MailWatch.Keep`).
 - **M16.** Contact and bank files are read as UTF-8 only, so a CSV saved by Excel or Outlook in the Windows code page
   comes in with accented names garbled (`ContactsViewModel.ImportAsync`, `MoneyViewModel.StartBankAsync`).
 - **M17.** Changing a mailbox's address keeps its id, so rules, snoozed mail and cached folders of the old mailbox
   stay attached to the new one until each folder is read again (`MailSetupViewModel.Build`).
 - **M5.** Snooze and send later are kept per PC (`mail-snooze`, `mail-send-later` are not shared settings). Mail
-  snoozed on one PC stays in the Snoozed folder until that PC is open again. Send later says so; snooze does not.
+  snoozed on one PC stays in the Snoozed folder until that PC is open again, and Ignis hides that folder, so on the
+  other PC the mail can't be seen at all. Send later says so; snooze does not.
 - **M6.** A snoozed mail whose folder was renamed or removed can never come back: the move fails at every check and
   is only written to the log (`MailCheck.WakeSnoozed`).
 - **M7.** A mail moved back into the inbox long after it arrived (more than 500 arrivals ago) has the rules run on
