@@ -67,6 +67,16 @@ public static class VatRules
         return stamped with { VatRate = 0m, TaxTotal = 0m, Subtotal = subtotal, Total = Money.Cents(subtotal - stamped.Discount()) };
     }
 
+    /// <summary>
+    /// What is still missing or wrong before a VAT registration can be used, or null when it is complete: the day it
+    /// took effect, a rate, and the number, which goes on every tax invoice. The same for the business and for a company.
+    /// </summary>
+    public static string? RegistrationProblem(DateOnly? from, decimal? rate, string? number) =>
+        from is null ? "Pick the date the registration took effect, as on the SARS registration letter."
+        : rate is not { } percent || !IsRate(percent) ? "Type the VAT rate as a number above 0 and up to 100, such as 15."
+        : string.IsNullOrWhiteSpace(number) ? "Type the VAT number SARS issued: it goes on every tax invoice."
+        : CheckNumber(number);
+
     /// <summary>Checks a VAT number as typed: SARS numbers are ten digits starting with 4. Null when it's fine or empty.</summary>
     public static string? CheckNumber(string? number) =>
         string.IsNullOrWhiteSpace(number) || IsSarsNumber(number) ? null : "A South African VAT number is ten digits starting with 4.";

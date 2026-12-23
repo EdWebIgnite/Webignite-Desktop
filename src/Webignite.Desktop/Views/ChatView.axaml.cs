@@ -59,6 +59,16 @@ public partial class ChatView : UserControl
         ScrollToEnd();
     }
 
+    // What was at the top stays where it is, with the earlier messages above it.
+    private void ShowEarlier(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ChatViewModel chat)
+            return;
+        var fromEnd = Scroller.Extent.Height - Scroller.Offset.Y;
+        chat.ShowEarlier();
+        Dispatcher.UIThread.Post(() => Scroller.Offset = new Vector(0, Math.Max(0, Scroller.Extent.Height - fromEnd)), DispatcherPriority.Background);
+    }
+
     /// <summary>Shows the newest message at the bottom.</summary>
     public void ScrollToEnd() => Dispatcher.UIThread.Post(() => Scroller.ScrollToEnd(), DispatcherPriority.Background);
 

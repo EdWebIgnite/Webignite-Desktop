@@ -73,7 +73,7 @@ public static class AssistantMailMoves
     public static string? CheckTarget(MailFolder folder) => folder.Role switch
     {
         FolderRole.Trash or FolderRole.Junk =>
-            $"Assistants don't put mail in {folder.Name}: deleting is Eddie's. Move it to {ToDelete} instead (made if missing), for him to look through.",
+            $"Assistants don't put mail in {folder.Name}: deleting is the user's. Move it to {ToDelete} instead (made if missing), for them to look through.",
         FolderRole.Drafts => "Mail can't be moved into Drafts.",
         _ => null,
     };
@@ -109,7 +109,7 @@ public static class AssistantMailMoves
             said += $" {check.StillThere} {(check.StillThere == 1 ? "is" : "are")} still in the folder {(check.StillThere == 1 ? "it" : "they")} came from too, so don't remove that folder.";
         var lost = Math.Max(0, check.Asked - check.Landed - check.StillThere);
         if (lost > 0)
-            said += $" {lost} couldn't be found in either folder: tell Eddie, and don't remove any folder until they are found.";
+            said += $" {lost} couldn't be found in either folder: tell the user, and don't remove any folder until they are found.";
         return said;
     }
 

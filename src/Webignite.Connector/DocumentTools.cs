@@ -17,7 +17,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
 {
     [McpServerTool(Name = "list_documents", Title = "List quotes and invoices", ReadOnly = true, OpenWorld = false)]
     [Description("Lists quotes and invoices kept in Ignis, newest first, with their id, lines (item, description, quantity, unit_price), "
-        + "notes, discount, totals, due or expiry date, amount_due on an unpaid invoice, and where they stand (waiting for Eddie, draft, made final in "
+        + "notes, discount, totals, due or expiry date, amount_due on an unpaid invoice, and where they stand (waiting for the user, draft, made final in "
         + "Ignis, in Xero, emailed, paid, void, accepted, declined). can_change is true for one still a draft: change_document can adjust that "
         + "one, so a new one needn't be made. To bill the same again or turn a quote into an invoice, use copy_document.")]
     public string ListDocuments(
@@ -26,9 +26,9 @@ public sealed class DocumentTools(AssistantDocuments documents)
         [Description("How many to return, 1 to 100. Default 20.")] int limit = 20) =>
         Json(documents.List(kind, customer, limit));
 
-    [McpServerTool(Name = "list_price_list", Title = "Eddie's price list", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's standard packages and items, each with its usual lines (description, quantity, unit price in the app's currency). "
-        + "Use these lines and prices when preparing a quote for one of these packages, unless Eddie says otherwise.")]
+    [McpServerTool(Name = "list_price_list", Title = "The price list", ReadOnly = true, OpenWorld = false)]
+    [Description("The user's standard packages and items, each with its usual lines (description, quantity, unit price in the app's currency). "
+        + "Use these lines and prices when preparing a quote for one of these packages, unless the user says otherwise.")]
     public string ListPriceList() =>
         Json(documents.Prices().Select(p => new
         {
@@ -38,10 +38,10 @@ public sealed class DocumentTools(AssistantDocuments documents)
         }));
 
     [McpServerTool(Name = "prepare_document", Title = "Prepare a quote or invoice", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Prepares a quote or invoice for Eddie to check under To approve in Ignis. It does not go to Xero and is not "
-        + "sent to the customer; Eddie approves it in the app. Amounts are before VAT, in the company's currency (usually Rand, ZAR); "
+    [Description("Prepares a quote or invoice for the user to check under To approve in Ignis. It does not go to Xero and is not "
+        + "sent to the customer; the user approves it in the app. Amounts are before VAT, in the company's currency (usually Rand, ZAR); "
         + "a VAT registered company's VAT is added by the app. When more than one company is set up, say which it is from. "
-        + "The date and due or expiry date are set from Eddie's settings. Call it once per document; calling again makes another. "
+        + "The date and due or expiry date are set from the user's settings. Call it once per document; calling again makes another. "
         + "To adjust one already prepared, use change_document, never a second prepare_document.")]
     public string PrepareDocument(
         [Description("quote or invoice.")] string kind,
@@ -71,11 +71,11 @@ public sealed class DocumentTools(AssistantDocuments documents)
 
     [McpServerTool(Name = "change_document", Title = "Change a quote or invoice", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Changes a quote or invoice in place (can_change is true in list_documents): its lines, reference, project, notes or discount. "
-        + "Use this when Eddie wants one adjusted, in place of preparing another. Leave out whatever should stay as it is. "
+        + "Use this when the user wants one adjusted, in place of preparing another. Leave out whatever should stay as it is. "
         + "When lines are given they replace all the lines, so send every line the document should end up with: read them from "
-        + "list_documents first and change only what Eddie asked for. The customer can't be changed here. "
+        + "list_documents first and change only what the user asked for. The customer can't be changed here. "
         + "It works on one not in Xero yet, and on a draft in Xero nobody has approved or emailed; for a draft in Xero, Xero keeps its copy "
-        + "until Eddie checks the change and clicks Update draft in Xero. Either way it waits under To approve, marked as changed, and "
+        + "until the user checks the change and clicks Update draft in Xero. Either way it waits under To approve, marked as changed, and "
         + "nothing goes to Xero or the customer from here. One already approved, emailed or made final in Ignis is refused: use copy_document instead.")]
     public string ChangeDocument(
         [Description("The document's id, from list_documents or prepare_document.")] string id,
@@ -103,7 +103,7 @@ public sealed class DocumentTools(AssistantDocuments documents)
     [McpServerTool(Name = "copy_document", Title = "Copy a quote or invoice", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Starts a new draft from an existing quote or invoice: the same again (e.g. last month's invoice for this month), or an invoice "
         + "from a quote the client accepted. The customer, lines, reference, notes and company are kept; it gets today's date and no number. "
-        + "It waits under To approve for Eddie, and nothing goes to Xero or the customer. Change anything that differs with change_document.")]
+        + "It waits under To approve for the user, and nothing goes to Xero or the customer. Change anything that differs with change_document.")]
     public string CopyDocument(
         [Description("The id of the quote or invoice to copy, from list_documents.")] string id,
         [Description("quote or invoice: what the copy should be. Leave out for the same kind. A quote can become an invoice, not the other way.")] string? kind = null,
@@ -124,8 +124,8 @@ public sealed class DocumentTools(AssistantDocuments documents)
         + "or per line (rows with the same number are lines of one document). Headings understood: Type (quote or invoice), Number, Client, "
         + "Email, Date, Due date, Reference, Description, Quantity, Unit price, Line amount, Total, Amount paid, Amount due, Paid date, Status "
         + "(Sent, Paid, Accepted, Declined, Invoiced, Void or Draft). Xero and QuickBooks exports work as they are. Dates like 2025-03-01 or "
-        + "01/03/2025 (day first). Use this when Eddie gives you a list or file of old ones to put in. Nothing is added from here: it waits on "
-        + "the Quotes and Invoices pages for Eddie to bring in or throw away, and numbers already in Ignis are left out. Nothing is "
+        + "01/03/2025 (day first). Use this when the user gives you a list or file of old ones to put in. Nothing is added from here: it waits on "
+        + "the Quotes and Invoices pages for the user to bring in or throw away, and numbers already in Ignis are left out. Nothing is "
         + "mailed and nothing goes to Xero.")]
     public string PrepareImport(
         [Description("The CSV text, heading line first. Commas or semicolons.")] string csv,

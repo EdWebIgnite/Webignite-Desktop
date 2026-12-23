@@ -80,7 +80,7 @@
 
     <TextBlock Classes="label" Text="Kinds of entry" Margin="0,8,0,0" />
     <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-               Text="Guessed from each entry: a link to join is a call, somewhere to go is a visit, a family diary is family, a task due is a deadline, and words such as flight or school say travel or school." />
+               Text="Guessed from each entry: a link to join is a call, somewhere to go is a visit, a task due is a deadline, and words such as flight or school say travel or school." />
     <ItemsControl ItemsSource="{Binding Kinds}" ItemTemplate="{StaticResource CodeRow}" />
 
     <StackPanel Spacing="6" IsVisible="{Binding HasLabels}">

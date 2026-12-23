@@ -104,7 +104,6 @@ public sealed class ReminderTests
         var (main, task, notes, _) = Open(app);
         app.Services.Projects.ChangeTask(task.Id, t => t with { DueTime = null });
         app.Services.Store.SaveEvent(new CalendarEvent { Id = "e1", Title = "Kick-off with Amos", Date = DateOnly.FromDateTime(Now), Start = new TimeOnly(13, 50), Location = "Teams" });
-        main.RemindersChanged();
 
         var due = Assert.Single(main.Remind(Now));
 
@@ -168,7 +167,6 @@ public sealed class ReminderTests
         {
             Id = "todo1", Title = "Phone Amos", Due = DateOnly.FromDateTime(Now), DueTime = new TimeOnly(14, 10), Created = DateTimeOffset.UtcNow,
         });
-        main.RemindersChanged();
         var due = Assert.Single(main.Remind(Now.AddMinutes(15)));
         Assert.Equal(ReminderKind.ToDo, due.Kind);
         main.ReminderCards.Single(c => c.Reminder.TargetId == "todo1").TickOffCommand.Execute(null);

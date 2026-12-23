@@ -10,7 +10,7 @@
     <Style Selector="Ellipse.unread">
       <Setter Property="Width" Value="8" />
       <Setter Property="Height" Value="8" />
-      <Setter Property="Fill" Value="{DynamicResource Primary}" />
+      <Setter Property="Fill" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>

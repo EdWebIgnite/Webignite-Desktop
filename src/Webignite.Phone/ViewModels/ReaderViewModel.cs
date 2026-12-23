@@ -29,6 +29,9 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     public string When => TimeZoneInfo.ConvertTime(Summary.Date, Services.Clock.LocalTimeZone).ToString("f", CultureInfo.CurrentCulture);
 
     [ObservableProperty] public partial string? Html { get; private set; }
+
+    /// <summary>Show pictures was tapped for this mail, so its viewer may fetch them.</summary>
+    [ObservableProperty] public partial bool ShowsPictures { get; private set; }
     [ObservableProperty] public partial bool HasRemoteImages { get; private set; }
     [ObservableProperty] public partial IReadOnlyList<MailAttachment> Attachments { get; private set; } = [];
     [ObservableProperty] public partial string? RepliesElsewhere { get; private set; }
@@ -60,6 +63,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     private void Show(bool allowPictures)
     {
         var body = MailReader.Read(mime!, allowPictures, forViewer: true);
+        ShowsPictures = allowPictures;
         Html = body.Html ?? MailHtml.FromText(body.Text);
         HasRemoteImages = body.HasRemoteImages && !allowPictures;
         Attachments = body.Attachments;

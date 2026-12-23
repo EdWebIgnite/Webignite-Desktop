@@ -93,7 +93,7 @@ public sealed class AssistantProposals(AppServices services)
             return services.Go.ComposeMail(reply, null, null, null) ? null : MailDrafts.AnotherOpen;
         }
         var to = proposal.To is { } who && !who.Contains('@', StringComparison.Ordinal)
-            ? services.Store.ListContacts().FirstOrDefault(c => c.Name.StartsWith(who, StringComparison.OrdinalIgnoreCase))?.Emails.FirstOrDefault()?.Value ?? who
+            ? Webignite.Core.Clients.ContactRules.Called(services.Store.ListContacts(), who)?.Emails.FirstOrDefault()?.Value ?? who
             : proposal.To;
         var opened = services.Drafts.Open(new MailDraft(mailbox, to, proposal.Subject ?? "", proposal.Body ?? "") { DraftedBy = proposal.From });
         return opened ? null : MailDrafts.AnotherOpen;

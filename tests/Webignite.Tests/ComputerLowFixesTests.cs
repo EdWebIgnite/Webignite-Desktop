@@ -62,14 +62,15 @@ public sealed class ComputerLowFixesTests : IDisposable
         var old = Folder(TemporaryFiles.Pictures + "a", 2);
         var fresh = Folder(TemporaryFiles.Pictures + "b", 0.5);
         var someoneElses = Folder("other program", 30);
+        var halfBackup = Folder(Webignite.Data.Backups.WorkFolder + "c", 2); // Ignis was closed part way
         var recordings = Directory.CreateDirectory(Path.Combine(root, TemporaryFiles.Recordings)).FullName;
         var (oldVideo, freshVideo) = (Path.Combine(recordings, "a.mp4"), Path.Combine(recordings, "b.mp4"));
         File.WriteAllText(oldVideo, "x");
         File.WriteAllText(freshVideo, "x");
         File.SetLastWriteTimeUtc(oldVideo, now.AddDays(-2));
 
-        Assert.Equal(2, TemporaryFiles.Clear(root, now));
-        Assert.False(Directory.Exists(old));
+        Assert.Equal(3, TemporaryFiles.Clear(root, now));
+        Assert.False(Directory.Exists(old) || Directory.Exists(halfBackup));
         Assert.False(File.Exists(oldVideo));
         Assert.True(Directory.Exists(fresh) && Directory.Exists(someoneElses) && File.Exists(freshVideo));
         Assert.Equal(0, TemporaryFiles.Clear(Path.Combine(root, "not there"), now));

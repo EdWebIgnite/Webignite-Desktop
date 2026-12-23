@@ -35,6 +35,10 @@ public sealed partial class AssistantTools
     /// and <paramref name="text"/> is moved to a folder, given a category, marked Important or marked read. A rule
     /// that does the same as one already there isn't made twice.
     /// </summary>
+    // From the rules as stored at that moment: the app changes them too.
+    private void ChangeRules(Func<IReadOnlyList<MailRule>, IReadOnlyList<MailRule>> change) =>
+        store.ChangeSetting<MailRuleSettings>(MailRuleSettings.SettingName, now => (now ?? new()) with { Rules = change((now ?? new()).Rules) });
+
     public RuleMade CreateRule(string? mailbox, string? match, string? text, string? moveTo, string? category, bool markImportant, bool markRead, string who)
     {
         var account = OneMailbox(mailbox);
@@ -57,16 +61,16 @@ public sealed partial class AssistantTools
         var settings = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
         if (settings.Rules.FirstOrDefault(r => MailRules.Same(r, rule)) is { } already)
             return new RuleMade(already.Id, account.Address, Describe(already, account), true,
-                already.On ? "That rule is already there." : "That rule is already there, but switched off. Eddie switches it on in Mail, Rules.");
+                already.On ? "That rule is already there." : "That rule is already there, but switched off. The user switches it on in Mail, Rules.");
         if (settings.Rules.Count >= MostRules)
-            throw new AssistantException($"There are {settings.Rules.Count} mail rules already, which is as many as Ignis keeps. Eddie can remove some in Mail, Rules.");
-        store.SetSetting(MailRuleSettings.SettingName, settings with { Rules = [.. settings.Rules, rule] });
+            throw new AssistantException($"There are {settings.Rules.Count} mail rules already, which is as many as Ignis keeps. The user can remove some in Mail, Rules.");
+        ChangeRules(now => [.. now, rule]);
         var said = Describe(rule, account);
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Made a mail rule in {account.Address}: {said}",
             field: MailRuleUndo.Field, before: MailRuleUndo.Keep(rule.Id, null));
         AssistantSignal.Touch(store, "mail", clock);
         return new RuleMade(rule.Id, account.Address, said, false,
-            "It works on new mail as it arrives, while Ignis is open. Eddie can run it on the inbox now, switch it off or remove it in Mail, Rules.");
+            "It works on new mail as it arrives, while Ignis is open. The user can run it on the inbox now, switch it off or remove it in Mail, Rules.");
     }
 
     /// <summary>
@@ -96,22 +100,20 @@ public sealed partial class AssistantTools
             return new RuleMade(was.Id, account.Address, Describe(was, account), true, "Nothing changed: the rule already does that.");
         if (MailRules.Check(rule) is { Count: > 0 } problems)
             throw new AssistantException(string.Join(" ", problems));
-        var settings = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
-        store.SetSetting(MailRuleSettings.SettingName, settings with { Rules = [.. settings.Rules.Select(r => r.Id == rule.Id ? rule : r)] });
+        ChangeRules(now => [.. now.Select(r => r.Id == rule.Id ? rule : r)]);
         var said = Describe(rule, account);
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id,
             $"Changed a mail rule in {account.Address}. Now: {said}{(rule.On ? "" : " Switched off.")} Before: {Describe(was, account)}{(was.On ? "" : " Switched off.")}",
             field: MailRuleUndo.Field, before: MailRuleUndo.Keep(was.Id, was));
         AssistantSignal.Touch(store, "mail", clock);
-        return new RuleMade(rule.Id, account.Address, said, false, rule.On ? "Changed. Eddie can put it back from the list of what you changed." : "Changed, and switched off.");
+        return new RuleMade(rule.Id, account.Address, said, false, rule.On ? "Changed. The user can put it back from the list of what you changed." : "Changed, and switched off.");
     }
 
     /// <summary>Removes a rule. Eddie can put it back from the list of what assistants changed.</summary>
     public RuleInfo DeleteRule(string? id, string who)
     {
         var (rule, account) = OneRule(id);
-        var settings = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
-        store.SetSetting(MailRuleSettings.SettingName, settings with { Rules = [.. settings.Rules.Where(r => r.Id != rule.Id)] });
+        ChangeRules(now => [.. now.Where(r => r.Id != rule.Id)]);
         var said = Describe(rule, account);
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Removed a mail rule from {account.Address}: {said}",
             field: MailRuleUndo.Field, before: MailRuleUndo.Keep(rule.Id, rule));
@@ -146,7 +148,7 @@ public sealed partial class AssistantTools
         var folder = OneFolder(account, moveTo);
         if (folder.Role is FolderRole.Inbox or FolderRole.Drafts or FolderRole.Trash or FolderRole.Junk)
             throw new AssistantException(folder.Role is FolderRole.Trash or FolderRole.Junk
-                ? $"An assistant's rule can't move mail to {folder.Name}: deleting is Eddie's. He can make that rule himself in Mail, Rules."
+                ? $"An assistant's rule can't move mail to {folder.Name}: deleting is the user's. They can make that rule themselves in Mail, Rules."
                 : $"A rule can't move mail to {folder.Name}. Pick another folder, or make one with create_mail_folder.");
         return folder.Path;
     }
@@ -158,7 +160,7 @@ public sealed partial class AssistantTools
         return categories.FirstOrDefault(c => c.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)
                 || c.Keyword.Equals(wanted, StringComparison.OrdinalIgnoreCase))?.Keyword
             ?? throw new AssistantException(categories.Count == 0
-                ? "Eddie has no mail categories yet. He makes them in Mail."
+                ? "The user has no mail categories yet. They make them in Mail."
                 : $"There is no category called {wanted}. The categories are: {string.Join(", ", categories.Select(c => c.Name))}.");
     }
 

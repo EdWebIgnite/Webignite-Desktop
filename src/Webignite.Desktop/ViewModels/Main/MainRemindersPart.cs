@@ -14,11 +14,11 @@ namespace Webignite.Desktop.ViewModels;
 /// </summary>
 public partial class MainViewModel
 {
-    // What is coming up, read every few minutes and whenever tasks change, so each minute's look is a glance at a short list.
+    // What is coming up, read every few minutes and as soon as anything stored has changed (a to-do ticked off, a
+    // meeting moved, here or by an assistant), so a minute with nothing new is a glance at a short list.
     private IReadOnlyList<Reminder> coming = [];
     private DateTime comingReadAt = DateTime.MinValue;
-    private bool comingStale = true;
-    private bool watchingTasks;
+    private (long, long) comingMark = (-1, -1);
     private static readonly TimeSpan ReadEvery = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan LookAhead = TimeSpan.FromMinutes(20);
 
@@ -34,12 +34,8 @@ public partial class MainViewModel
             card.Tell(now);
         if (!settings.On)
             return [];
-        if (!watchingTasks)
-        {
-            watchingTasks = true;
-            services.Projects.Changed += _ => comingStale = true;
-        }
-        if (comingStale || now - comingReadAt >= ReadEvery || now < comingReadAt)
+        var mark = services.Store.ChangeMark();
+        if (mark != comingMark || now - comingReadAt >= ReadEvery || now < comingReadAt)
         {
             var today = DateOnly.FromDateTime(now);
             var names = services.Projects.Projects().ToDictionary(p => p.Id, p => p.Name);
@@ -49,7 +45,7 @@ public partial class MainViewModel
             coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me), names, events,
                 now, settings.MinutesBefore, LookAhead + ReadEvery, services.Store.ListTasks(), settings.Snoozed);
             comingReadAt = now;
-            comingStale = false;
+            comingMark = mark;
         }
         var due = Reminders.Due(coming, now, settings.Shown);
         if (due.Count == 0)
@@ -71,9 +67,6 @@ public partial class MainViewModel
         return due;
     }
 
-    /// <summary>After the calendar changes (an event added from a mail or the quick note): what is coming up is read afresh at the next look.</summary>
-    public void RemindersChanged() => comingStale = true;
-
     internal void PutAway(ReminderCard card) => ReminderCards.Remove(card);
 
     // Ticks off the task or to-do from its reminder, with Undo.
@@ -85,8 +78,7 @@ public partial class MainViewModel
         {
             if (services.Projects.GetTask(reminder.TargetId) is not { Done: false } before)
                 return;
-            services.Projects.ChangeTask(before.Id, t => t with { Done = true });
-            services.OfferUndo($"Ticked off {before.Title}", () => services.Projects.ChangeTask(before.Id, t => t with { Done = false }));
+            services.Projects.ChangeTask(before.Id, t => t with { Done = true }); // which offers its own Undo
         }
         else if (reminder.Kind == ReminderKind.ToDo)
         {
@@ -100,7 +92,6 @@ public partial class MainViewModel
                 ToDosChanged();
             });
         }
-        comingStale = true;
     }
 
     private void ToDosChanged()
@@ -114,7 +105,6 @@ public partial class MainViewModel
     {
         PutAway(card);
         services.Settings.Reminders = Reminders.Snooze(services.Settings.Reminders, card.Reminder, now.AddMinutes(minutes));
-        comingStale = true;
     }
 
     // Opens what the reminder is about: the task in Planner, the to-do in the tasks drawer, or the day in the diary.

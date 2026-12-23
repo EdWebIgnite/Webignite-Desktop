@@ -6,7 +6,9 @@ namespace Webignite.Phone.Android;
 /// <summary>Mailbox passwords on the phone: one small file, locked by the phone's key store (<see cref="KeyStoreLock"/>).</summary>
 internal sealed class AndroidSecretStore(string folder) : ISecretStore
 {
-    private readonly Lock gate = new();
+    // Shared by every copy: the look for mail in the background has a store of its own over the same file, and each
+    // write reads and writes the whole of it.
+    private static readonly Lock gate = new();
     private string FilePath => Path.Combine(folder, "secrets.bin");
 
     public string? Read(string name)

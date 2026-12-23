@@ -53,6 +53,7 @@ public static class DemoLoader
         };
         services.Settings.MailCategories = [.. Core.Mail.Triage.BuiltIn.Where(g => g.Keyword != Core.Mail.Triage.Family).Select(g => new Core.Mail.MailCategory(g.Keyword, g.Name, g.Colour))];
         store.SetSetting("assistant-proposals", new List<Core.Assistants.AssistantProposal>());
+        services.Settings.FindTimeOffers = [];
         if (store.ListMailAccounts().FirstOrDefault(a => a.Id == DemoData.SamMailbox) is { } studio)
             store.SaveMailAccount(studio with
             {
@@ -90,11 +91,11 @@ public static class DemoLoader
         {
             var entry = spend.Entry;
             if (spend.HasReceipt)
-                entry = entry with { Receipt = services.Receipts.Keep(entry.Id, $"Receipt {entry.Party}.txt", Encoding.UTF8.GetBytes(ReceiptText(spend))) };
+                entry = entry with { Receipt = services.Receipts.Keep(entry.Id, $"Receipt {entry.Party}.txt", Encoding.UTF8.GetBytes(ReceiptText(spend, demo.Currency))) };
             store.SaveEntry(entry);
         }
         foreach (var bill in demo.Bills)
-            store.SaveSupplierBill(bill with { Receipt = services.Receipts.Keep(bill.Id, $"{bill.Supplier} {bill.Number}.txt", Encoding.UTF8.GetBytes(BillText(bill))) });
+            store.SaveSupplierBill(bill with { Receipt = services.Receipts.Keep(bill.Id, $"{bill.Supplier} {bill.Number}.txt", Encoding.UTF8.GetBytes(BillText(bill, demo.Currency))) });
         foreach (var calendarEvent in demo.Events)
             store.SaveEvent(calendarEvent);
         services.Settings.Diaries = DemoData.DiarySetup;
@@ -164,8 +165,8 @@ public static class DemoLoader
         services.MonthEnd.SeedDemo(new DateTimeOffset(nine, TimeZoneInfo.Local.GetUtcOffset(nine)), month);
     }
 
-    private static string BillText(Webignite.Core.Finance.SupplierBill bill) => string.Create(CultureInfo.InvariantCulture,
-        $"Demo bill\n{bill.Supplier}\n{bill.Number}\n{bill.Date:yyyy-MM-dd}\nGBP {bill.Total:0.00}\n{bill.Description}\n");
+    private static string BillText(Webignite.Core.Finance.SupplierBill bill, string currency) => string.Create(CultureInfo.InvariantCulture,
+        $"Demo bill\n{bill.Supplier}\n{bill.Number}\n{bill.Date:yyyy-MM-dd}\n{currency} {bill.Total:0.00}\n{bill.Description}\n");
 
     // A made-up card statement: the bank's words in upper case, as statements write them (the text kept at import
     // when a bank rule renamed the spend).
@@ -173,8 +174,8 @@ public static class DemoLoader
         "Date,Description,Amount\n" + string.Concat(spends.Select(s => string.Create(CultureInfo.InvariantCulture,
             $"{s.Date:yyyy-MM-dd},\"{(s.AsOnStatement ?? "").ToUpperInvariant()}\",-{s.Amount:0.00}\n")));
 
-    private static string ReceiptText(DemoSpend spend) => string.Create(CultureInfo.InvariantCulture,
-        $"Demo receipt\n{spend.Entry.Party}\n{spend.Entry.Date:yyyy-MM-dd}\nGBP {spend.Entry.Amount:0.00}\nPaid with: {spend.Card}\n");
+    private static string ReceiptText(DemoSpend spend, string currency) => string.Create(CultureInfo.InvariantCulture,
+        $"Demo receipt\n{spend.Entry.Party}\n{spend.Entry.Date:yyyy-MM-dd}\n{currency} {spend.Entry.Amount:0.00}\nPaid with: {spend.Card}\n");
 
     // Two made-up mailboxes, Sam's inbox and Alex Mercer Books' office, with the demo mail in their inboxes, sorted
     // into the triage groups, and what the assistant sent from each.

@@ -12,7 +12,7 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="x:String">
           <DockPanel>
-            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Fill="{DynamicResource Primary}" VerticalAlignment="Top" Margin="2,7,10,0" />
+            <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Fill="{DynamicResource PrimaryLine}" VerticalAlignment="Top" Margin="2,7,10,0" />
             <TextBlock Text="{Binding}" TextWrapping="Wrap" />
           </DockPanel>
         </DataTemplate>

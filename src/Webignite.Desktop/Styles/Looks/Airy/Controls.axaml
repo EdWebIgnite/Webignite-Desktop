@@ -30,6 +30,10 @@
     <Setter Property="FontSize" Value="13" />
     <Setter Property="Margin" Value="0,0,0,6" />
   </Style>
+  <!-- The small capitals over a list stay small: the size above would win over Classic's own for them. -->
+  <Style Selector="Window.look-airy TextBlock.label.caps">
+    <Setter Property="FontSize" Value="{DynamicResource Text10x5}" />
+  </Style>
 
   <!-- Typing boxes: taller, softly filled, with no edge until pointed at or typed in. -->
   <Style Selector="Window.look-airy TextBox, Window.look-airy ComboBox, Window.look-airy NumericUpDown, Window.look-airy DatePicker, Window.look-airy TimePicker, Window.look-airy CalendarDatePicker, Window.look-airy Button.datebox, Window.look-airy AutoCompleteBox">
@@ -46,7 +50,7 @@
     <Setter Property="Background" Value="{DynamicResource Surface2}" />
   </Style>
   <Style Selector="Window.look-airy TextBox:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
   <!-- The colour picker's row is narrow: its boxes keep Airy's soft fill and corners with less room inside. -->
@@ -70,7 +74,7 @@
     <Setter Property="Background" Value="{DynamicResource Surface2}" />
   </Style>
   <Style Selector="Window.look-airy TextBox.inline:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
 

@@ -46,7 +46,7 @@ public static class Looks
     private static readonly (string Key, double Airy)[] Sizes =
     [
         ("Text10", 11), ("Text10x5", 11.5), ("Text11", 12), ("Text11x5", 12.5), ("Text12", 13), ("Text12x5", 13.5), ("Text13", 14),
-        ("Text14", 15), ("Text15", 16), ("Text16", 17), ("Text17", 18), ("Text18", 19), ("Text20", 21), ("Text22", 23), ("Text24", 25), ("Text30", 31), ("Text44", 45),
+        ("Text14", 15), ("Text15", 16), ("Text16", 17), ("Text17", 18), ("Text18", 19), ("Text20", 21), ("Text22", 23), ("Text24", 25), ("Text30", 31), ("Text44", 45), ("Text48", 49),
     ];
 
     // Pages that asked for their part of the style, and the windows that are open, held weakly so each is still
@@ -58,12 +58,17 @@ public static class Looks
 
     public static LookStyle Style { get; private set; }
 
+    // Goes on every window with the style, so the eased styles in Styles/Motion.axaml reach the chat, a mail being
+    // written, a tool's window and a popped-out page as well, and follow the setting while they are open.
+    private static Motion motion = Motion.Full;
+
     /// <summary>Call after <see cref="Palettes.Apply"/>: the dock's colours are worked out from the palette in use.</summary>
     public static void Apply(AppearanceSettings settings)
     {
         if (Application.Current is not { } app)
             return;
         Style = settings.Style;
+        motion = WindowsMotion.Effective(settings.Motion);
         if (Style != LookStyle.Classic && !Has(app.Styles, "Controls"))
             app.Styles.Add(Include("Controls"));
         pages.RemoveAll(p => !p.View.TryGetTarget(out _));
@@ -123,6 +128,8 @@ public static class Looks
         foreach (var style in Enum.GetValues<LookStyle>())
             if (style != LookStyle.Classic)
                 window.Classes.Set("look-" + style.ToString().ToLowerInvariant(), style == Style);
+        window.Classes.Set("motion-full", motion == Motion.Full);
+        window.Classes.Set("motion-reduced", motion == Motion.Reduced);
     }
 
     private static void Lay(StyledElement view, string page)

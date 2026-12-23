@@ -29,6 +29,24 @@ public static class AssistantRuns
         return runs;
     }
 
+    /// <summary>
+    /// The newest runs to list: whole ones, until <paramref name="most"/> changes are reached, so Put back all is never
+    /// offered for only the part of a run that fitted.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<T>> Newest<T>(IReadOnlyList<T> newestFirst, int most, Func<T, string> who, Func<T, DateTimeOffset> at)
+    {
+        var shown = new List<IReadOnlyList<T>>();
+        var count = 0;
+        foreach (var run in Group(newestFirst, who, at))
+        {
+            if (count >= most)
+                break;
+            shown.Add(run);
+            count += run.Count;
+        }
+        return shown;
+    }
+
     /// <summary>How a run is headed: who, and when it started and ended, in the PC's own way of writing times.</summary>
     public static string Heading(string who, DateTimeOffset first, DateTimeOffset last, int changes)
     {

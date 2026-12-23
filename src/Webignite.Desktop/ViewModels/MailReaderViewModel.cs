@@ -494,7 +494,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
         }
         try
         {
-            var folder = Directory.CreateTempSubdirectory("webignite-attachment-").FullName;
+            var folder = Webignite.Services.TemporaryFiles.ForOpening(Path.GetTempPath(), pdf: false);
             if (reader.Save(attachment, folder) is not { } path)
                 return;
             if (Webignite.Core.Files.FileKinds.IsPicture(path))

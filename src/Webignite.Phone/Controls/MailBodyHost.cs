@@ -13,6 +13,11 @@ public sealed class MailBodyHost : ContentControl
 {
     public static readonly StyledProperty<string?> HtmlProperty = AvaloniaProperty.Register<MailBodyHost, string?>(nameof(Html));
 
+    /// <summary>The person asked for this mail's pictures. Without it the viewer is kept off the network altogether.</summary>
+    public static readonly StyledProperty<bool> PicturesProperty = AvaloniaProperty.Register<MailBodyHost, bool>(nameof(Pictures));
+
+    public bool Pictures { get => GetValue(PicturesProperty); set => SetValue(PicturesProperty, value); }
+
     /// <summary>Set by the app when it starts: what the phone shows HTML in. Null in screenshots and tests.</summary>
     public static Func<IMailViewer>? Viewers { get; set; }
 
@@ -42,7 +47,7 @@ public sealed class MailBodyHost : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == HtmlProperty)
+        if (change.Property == HtmlProperty || change.Property == PicturesProperty)
             Show();
     }
 
@@ -51,7 +56,7 @@ public sealed class MailBodyHost : ContentControl
         if (Html is not { } html)
             return;
         if (viewer is not null)
-            viewer.Show(html);
+            viewer.Show(html, Pictures);
         else if (VisualRoot is not null)
             Content = new SelectableTextBlock { Text = MailHtml.ToText(html), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) };
     }

@@ -108,7 +108,7 @@
       <Border Classes="problem" Margin="12" VerticalAlignment="Top" IsVisible="{Binding MessageIsProblem}">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
       </Border>
-      <c:MailBodyHost Html="{Binding Html}" />
+      <c:MailBodyHost Html="{Binding Html}" Pictures="{Binding ShowsPictures}" />
     </Panel>
   </DockPanel>
   <UserControl.Styles>

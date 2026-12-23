@@ -179,13 +179,12 @@ public sealed class Navigator
     public void Pdf(IReadOnlyList<string> paths) => OpenPdfAction?.Invoke(paths);
 
     /// <summary>
-    /// Opens a PDF that isn't a file yet (a mail's attachment) in the PDF tools: it is kept in a temporary folder,
-    /// and saving asks where it should go.
+    /// Opens a PDF that isn't a file yet (a mail's attachment) in the PDF tools: it is kept in a temporary folder
+    /// until the app closes, and saving asks where it should go.
     /// </summary>
     public void Pdf(string name, byte[] data)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "Webignite PDFs", Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(folder);
+        var folder = Webignite.Services.TemporaryFiles.ForOpening(Path.GetTempPath(), pdf: true);
         var path = Path.Combine(folder, Path.GetFileName(name));
         File.WriteAllBytes(path, data);
         Pdf([path]);

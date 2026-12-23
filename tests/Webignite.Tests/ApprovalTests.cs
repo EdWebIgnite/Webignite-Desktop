@@ -114,7 +114,7 @@ public sealed class ApprovalTests : IDisposable
     {
         var eddies = store.Save(XeroEdits.StartChanging(Doc(DocumentKind.Quote).WithXero(x => x with { State = XeroWriteState.Verified, Id = "x1", Status = "DRAFT" }))!);
         var refused = Assert.Throws<ArgumentException>(() => documents.Change(eddies.Id, DocumentSource.Claude, notes: "Changed"));
-        Assert.Contains("Eddie is changing", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("The user is changing", refused.Message, StringComparison.Ordinal);
 
         var fromXero = store.Save(Doc(DocumentKind.Quote).WithXero(x => x with { State = XeroWriteState.Verified, Id = "x2", Status = "DRAFT" })
             with { Document = Samples.Completed(Samples.NewInvoice() with { Kind = DocumentKind.Quote, Origin = DocumentOrigin.Xero }) });
@@ -294,7 +294,7 @@ public sealed class ApprovalTests : IDisposable
         Assert.Equal(WaitingKind.FromAssistant, Approvals.Why(stored)!.Kind);
 
         var listed = Assert.Single(documents.List("invoices", "karoo"));
-        Assert.Equal("waiting for Eddie under To approve, not in Xero yet", listed.Status);
+        Assert.Equal("waiting for the user under To approve, not in Xero yet", listed.Status);
         Assert.Contains(listed.Lines, l => l.Description == "Content updates (hours)" && l.Quantity == 3.5m && l.UnitPrice == 650m);
     }
 

@@ -310,6 +310,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         ChatGpt.LoadChatGpt();
         AssistantChanges.LoadAssistantChanges();
         AssistantFolders.Load();
+        RefreshNotebooks();
         Account.LoadAccount();
         UpdateBackupStatus();
     }
@@ -334,6 +335,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         templateBoxes.Read(() => LoadTemplates(services.Settings.EmailTemplates));
         LoadPrices();
         MailBrand.Refresh();
+        People.Refresh();
+        triage?.Refresh();
+        moneySort?.Refresh();
     }
 
     // Boxes with a Save button of their own: what is typed there and not saved stays (TypedBoxes).
@@ -370,10 +374,12 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             Say(problem, true);
             return;
         }
+        // Each backup is locked with the password it was made with, so the ones already there keep needing the old one.
+        var older = services.HasBackupPassword ? Backups.List(services.BackupFolder).Count : 0;
         services.Secrets.Write(AppServices.BackupPasswordName, NewBackupPassword);
         NewBackupPassword = RepeatBackupPassword = "";
         ChangingPassword = false;
-        Say("Saved. Write this password down somewhere safe: without it, no backup can be opened.");
+        Say("Saved. Write this password down somewhere safe: without it, no backup can be opened." + BackupRules.OlderNeedOldPassword(older));
         await BackUpNow();
     }
 

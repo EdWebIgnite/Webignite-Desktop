@@ -8,7 +8,7 @@ namespace Webignite.Services;
 
 // My tasks, calendar and mailboxes for my phone (MyWorkCopy, MyCalendarCopy, MyMailboxesCopy): the PC sends its
 // person's copies once a phone was signed in from it, the phone keeps the copies it takes, and a PC never takes one in,
-// so neither PC shows the other person's own projects. The calendar and mailboxes are locked again with the personal
+// so neither PC shows the other person's own projects. All three are locked again with the personal
 // key, so the other PC and the server can't even read them.
 public sealed partial class SyncService
 {
@@ -35,7 +35,7 @@ public sealed partial class SyncService
 
     public bool SendsMyWork => store.GetSetting<bool>(MyWorkToPhoneName);
 
-    /// <summary>This person's tasks as their PC last sent them, on the phone; null before any came.</summary>
+    /// <summary>This person's tasks as their PC last sent them, still locked when it locks them, on the phone; null before any came.</summary>
     public MyWorkCopy? MyWorkOf(string personId) =>
         store.GetSetting<Dictionary<string, MyWorkCopy>>(MyWorkName)?.GetValueOrDefault(personId);
 
@@ -51,8 +51,11 @@ public sealed partial class SyncService
     {
         if (!SendsMyWork || store.GetSetting<TeamSettings>(TeamName) is not { Me: { } me } team)
             yield break;
-        yield return Make(SyncKinds.MyWork, me.Id, MyWorkCopies.Make(me.Id, store.ListProjectTasks(), store.ListProjects(), store.ListTasks(), team.NameOf));
-        // The calendar only with the personal key, made when the phone's code was shown.
+        // Tasks lock with the personal key once there is one; a phone signed in before there were such keys still gets
+        // them under the workspace key alone. The calendar goes only with the personal key, made when the phone's
+        // code was shown.
+        var work = MyWorkCopies.Make(me.Id, store.ListProjectTasks(), store.ListProjects(), store.ListTasks(), team.NameOf);
+        yield return Make(SyncKinds.MyWork, me.Id, account.PersonalKey is { } lockKey ? MyWorkCopies.Lock(work, lockKey) : work);
         if (account.PersonalKey is not { } personal)
             yield break;
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

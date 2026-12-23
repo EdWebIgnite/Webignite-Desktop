@@ -506,7 +506,7 @@
       <Setter Property="MinHeight" Value="160" />
     </Style>
     <Style Selector="Border.matrixbox.donow">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     </Style>
     <Style Selector="Border.matrixcard">
       <Setter Property="Background" Value="{DynamicResource Surface}" />
@@ -520,7 +520,7 @@
       <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
     </Style>
     <Style Selector="Border.matrixcard.open">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
   </UserControl.Styles>

@@ -264,15 +264,13 @@ public partial class MainWindow : Window
         ClosePopOutsQuietly();
     }
 
-    /// <summary>Motion: the window's class switches the eased styles in Styles/Motion.axaml, and pages get their fade.</summary>
+    /// <summary>The colours, the style and the movement (<see cref="Looks"/> puts both on every window); pages get their fade.</summary>
     private void ApplyAppearance(AppearanceSettings appearance)
     {
         Palettes.Apply(appearance);
         Looks.Follow(this);
         Looks.Apply(appearance);
         var motion = WindowsMotion.Effective(appearance.Motion);
-        Classes.Set("motion-full", motion == Motion.Full);
-        Classes.Set("motion-reduced", motion == Motion.Reduced);
         Controls.Spinner.Still = motion == Motion.Off;
         ScrollingHost.PageTransition = FadeRise.For(motion);
         FullHost.PageTransition = FadeRise.For(motion);

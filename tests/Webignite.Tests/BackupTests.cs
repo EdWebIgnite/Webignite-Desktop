@@ -237,6 +237,38 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public void Backing_up_many_times_in_a_day_leaves_the_days_before_it()
+    {
+        static BackupFile At(int day, int hour) => new($"{day}-{hour}", new DateTimeOffset(2026, 11, day, hour, 0, 0, TimeSpan.FromHours(2)).ToLocalTime());
+        // One a day for ten days, then twenty by hand on the eleventh.
+        List<BackupFile> files = [.. Enumerable.Range(1, 10).Select(day => At(day, 12)), .. Enumerable.Range(0, 20).Select(n => new BackupFile("hand" + n, At(11, 12).Made.AddMinutes(n)))];
+        var gone = BackupRules.ToRemove(files);
+        Assert.Equal(6, gone.Count);
+        Assert.All(gone, f => Assert.StartsWith("hand", f.Path, StringComparison.Ordinal));
+        Assert.DoesNotContain(gone, f => f.Path == "hand19");
+    }
+
+    [Fact]
+    public void A_new_password_says_the_older_backups_still_need_the_old_one()
+    {
+        Assert.Equal("", BackupRules.OlderNeedOldPassword(0));
+        Assert.Contains("still opens only with the old password", BackupRules.OlderNeedOldPassword(1), StringComparison.Ordinal);
+        Assert.Contains("The 9 backups made before now", BackupRules.OlderNeedOldPassword(9), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_copy_that_cant_be_made_says_why_and_leaves_nothing()
+    {
+        var temporary = Directory.CreateDirectory(Path.Combine(root, "temporary")).FullName;
+        var store = Open();
+        store.Dispose();
+        Assert.ThrowsAny<Exception>(() => Backups.Snapshot(store, temporary));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(temporary));
+        Assert.Contains("free space", Backups.CopyProblem(13), StringComparison.Ordinal);
+        Assert.DoesNotContain("free space", Backups.CopyProblem(10), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_key_check_catches_the_wrong_key()
     {
         using (var store = Open())

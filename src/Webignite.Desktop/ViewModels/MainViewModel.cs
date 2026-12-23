@@ -56,8 +56,9 @@ public partial class MainViewModel : ViewModelBase
     private void ShowAssistantChanges(IReadOnlyList<string> areas)
     {
         var pages = new HashSet<Page>();
-        // Settings lists what they changed.
-        pages.Add(Page.Settings);
+        // Settings lists what they changed, also while that page is open.
+        foreach (var settings in Built<SettingsViewModel>(Page.Settings))
+            settings.AssistantChanges.LoadAssistantChanges();
         foreach (var area in areas)
         {
             // Claude or ChatGPT filed mail: the open Mail pages show the folders as they are now.
@@ -87,6 +88,10 @@ public partial class MainViewModel : ViewModelBase
                 _ => [],
             });
         }
+        // Settings holds its boxes, so it is only told of settings that came in: what is typed and not saved stays.
+        if (areas.Contains("settings"))
+            foreach (var settings in Built<SettingsViewModel>(Page.Settings))
+                settings.LoadShared();
         // A page with work open (a note being written, a client being edited) is left alone so nothing typed is lost.
         foreach (var page in Built<IRefreshable>([.. pages]).Where(p => p is not IHoldsWork { HoldsWork: true }))
             page.Refresh();
@@ -181,8 +186,16 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Running on demo data: the banner across the top says so.</summary>
     public bool IsDemo => services.IsDemo;
 
+    /// <summary>Under the version: whether what is kept here also goes to the sync server.</summary>
+    public string DataPlace => services.MaySync ? "Synced, locked before it leaves this PC" : "Data stays on this PC";
+
+    /// <summary>The demo is a copy of Ignis beside the real one, so back to my own data is closing it.</summary>
     [CommunityToolkit.Mvvm.Input.RelayCommand]
-    private void OpenDemoSettings() => services.Go.Settings("demo");
+    private void CloseDemo()
+    {
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.MainWindow?.Close();
+    }
 
     /// <summary>
     /// Has the mail server say when mail lands (IMAP IDLE), so it shows within seconds; the check every few minutes
@@ -295,6 +308,8 @@ public partial class MainViewModel : ViewModelBase
                 AssistantSetup.StopConnectors();
             }
         };
+        // The walkthrough is a second copy beside the one running: putting an update in place is for the real one.
+        Updates.IsOff = services.IsDemo;
         Updates.CheckAsync().Forget("Checking for an update");
         // What the menus behind More and the dock list, in groups that are the ribbon's tabs, in the tabs' order and
         // named as the tabs are; the pages and tools under each are the ones its ribbon shows. Each page is built the

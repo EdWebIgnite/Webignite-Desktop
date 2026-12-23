@@ -221,7 +221,7 @@ public sealed class MailFeaturesTests
     });
 
     [Fact]
-    public Task Overview_lists_who_hasn_t_been_in_touch_with_write_and_snooze() => Ui.Run(() =>
+    public Task Overview_lists_who_hasn_t_been_in_touch_with_write_and_snooze() => Ui.Run(async () =>
     {
         using var app = new TestApp();
         var demo = Demo(app);
@@ -232,6 +232,7 @@ public sealed class MailFeaturesTests
             return true;
         };
         var overview = new OverviewViewModel(demo);
+        await overview.TouchLook;
 
         var card = Assert.IsType<OverviewTouchCard>(overview.TouchCard);
         var grace = Assert.Single(card.Rows);
@@ -242,8 +243,10 @@ public sealed class MailFeaturesTests
         Assert.Equal("grace@whitfieldconsulting.example", Assert.Single(opened!.To).Address);
 
         card.SnoozeCommand.Execute(grace);
+        await overview.TouchLook;
         Assert.Null(overview.TouchCard);
         Assert.True(demo.UndoLast());
+        await overview.TouchLook;
         Assert.NotNull(overview.TouchCard);
         overview.Dispose();
     });

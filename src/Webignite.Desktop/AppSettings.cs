@@ -925,6 +925,10 @@ public sealed class AppSettings(LocalStore store)
     }
 
     /// <summary>Mail rules and how far through each inbox they have looked.</summary>
+    /// <summary>Changes the mail rules from what is stored now: assistants change them too, from a program of their own.</summary>
+    public void ChangeMailRules(Func<MailRuleSettings, MailRuleSettings> change) =>
+        store.ChangeSetting<MailRuleSettings>(MailRuleSettings.SettingName, now => change(now ?? new MailRuleSettings()));
+
     public MailRuleSettings MailRules
     {
         get => store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();

@@ -5,7 +5,7 @@ using Webignite.Data;
 namespace Webignite.Services;
 
 /// <summary>
-/// Puts back what Claude or ChatGPT replaced, from the list of what they changed: a description, a note's writing,
+/// Puts back what Claude or ChatGPT replaced, from the list of what they changed: a description, a note's writing, a to-do's notes,
 /// notes on a client, person, event or renewal, or a client's email or name. Each goes through the same service the
 /// app uses, applied to the record as stored now, so only that one field changes.
 /// </summary>
@@ -20,6 +20,7 @@ public sealed class AssistantPutBack(LocalStore store, ProjectService projects, 
         var problem = entry.Field switch
         {
             "task-notes" => projects.ChangeTask(entry.RecordId, t => t with { Notes = before, NotesHtml = entry.BeforeHtml ?? "" }).Saved is null ? "That task has gone." : null,
+            "todo-notes" => store.ListTasks().Any(t => t.Id == entry.RecordId) ? Saved(store.ChangeTask(entry.RecordId, t => t with { Notes = before })) : "That to-do has gone.",
             "project-description" => projects.Change(entry.RecordId, p => p with { Notes = before, NotesHtml = entry.BeforeHtml ?? "" }).Saved is null ? "That project has gone." : null,
             "note" => PutNoteBack(entry),
             "client-notes" => clients.Change(entry.RecordId, c => c with { Notes = before }) is null ? "That client has gone." : null,

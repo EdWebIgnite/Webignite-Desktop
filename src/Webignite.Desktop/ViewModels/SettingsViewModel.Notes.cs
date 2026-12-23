@@ -19,8 +19,19 @@ public partial class SettingsViewModel
     private void LoadNotes()
     {
         ShowShortcut(GlobalShortcut.QuickNote);
+        RefreshNotebooks();
+    }
+
+    private readonly ReadBefore notebooksRead = new();
+
+    // Again when the page is gone back to, as notebooks are made and renamed on the Notes page.
+    private void RefreshNotebooks()
+    {
+        var notebooks = services.Notes.Notebooks();
+        if (notebooksRead.IsSame(notebooks))
+            return;
         Notebooks.Clear();
-        foreach (var notebook in services.Notes.Notebooks())
+        foreach (var notebook in notebooks)
             Notebooks.Add(notebook);
         QuickNotebook = Notebooks.FirstOrDefault(n => n.Id == services.Settings.Notes.QuickNotebookId) ?? Notebooks.FirstOrDefault();
     }

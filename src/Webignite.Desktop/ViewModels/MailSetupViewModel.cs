@@ -279,8 +279,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         if (editing is not null && !editing.Address.Equals(account.Address, StringComparison.OrdinalIgnoreCase))
         {
             services.Store.KeepOnlyMailFolders(account.Id, []);
-            var rules = services.Settings.MailRules;
-            services.Settings.MailRules = rules with { RanUpTo = rules.RanUpTo.Where(r => r.Key != account.Id).ToDictionary(), LookedAt = rules.LookedAt.Where(r => r.Key != account.Id).ToDictionary() };
+            services.Settings.ChangeMailRules(rules => rules with { RanUpTo = rules.RanUpTo.Where(r => r.Key != account.Id).ToDictionary(), LookedAt = rules.LookedAt.Where(r => r.Key != account.Id).ToDictionary() });
         }
         services.MailWatch.Keep(services.Store.ListMailAccounts());
         Password = "";

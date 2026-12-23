@@ -23,7 +23,11 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
 
     public string PartnerName => Team.Partner?.Name ?? "your partner";
 
-    public IReadOnlyList<ChatMessage> Messages() => store.ListChatMessages();
+    /// <summary>Messages shown at first, and how many more Show earlier messages brings each time.</summary>
+    public const int Shown = 500;
+
+    /// <summary>The newest messages, oldest first.</summary>
+    public IReadOnlyList<ChatMessage> Messages(int most = Shown) => store.ListChatMessages(most);
 
     /// <summary>When the newest message was written, by either of you; null with none.</summary>
     public DateTimeOffset? LastMessageAt => store.ListChatMessages(1).LastOrDefault()?.Sent;
@@ -109,11 +113,14 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
 
     private DateTimeOffset ReadUpTo => store.GetSetting<DateTimeOffset?>(ReadName) ?? DateTimeOffset.MinValue;
 
-    /// <summary>Everything here has been seen (the chat window is open and in front); true when that's news.</summary>
+    /// <summary>
+    /// Everything here has been seen (the chat window is open and in front); true when that's news. How far is told by
+    /// my partner's newest message, never by mine: messages carry the time of the PC they were written on, and with
+    /// this one's clock running ahead, my own message would have hidden the replies written just after it.
+    /// </summary>
     public bool MarkRead()
     {
-        var latest = store.ListChatMessages(1).LastOrDefault()?.Sent ?? clock.GetUtcNow();
-        if (latest <= ReadUpTo)
+        if (MyId is not { } me || store.ListChatMessages().LastOrDefault(m => m.From != me)?.Sent is not { } latest || latest == ReadUpTo)
             return false;
         store.SetSetting(ReadName, latest);
         return true;

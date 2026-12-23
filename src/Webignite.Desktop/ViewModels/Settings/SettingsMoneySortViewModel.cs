@@ -37,8 +37,15 @@ public sealed partial class SettingsMoneySortViewModel : ObservableObject
     /// <summary>The colours on offer: the mail categories (the sorting groups among them), then none.</summary>
     public IReadOnlyList<MoneyColourChoice> Colours { get; private set; } = [];
 
+    private readonly ReadBefore read = new();
+
+    private object Saved => new { services.Settings.MoneySort, services.Settings.MailCategories, Groups = MailTriage.Groups(services) };
+
+    /// <summary>Reads it again if it changed elsewhere since: a mail moved by hand teaches it, and so does the other PC.</summary>
     public void Refresh()
     {
+        if (read.IsSame(Saved))
+            return;
         loading = true;
         var settings = services.Settings.MoneySort;
         On = settings.On;
@@ -60,8 +67,10 @@ public sealed partial class SettingsMoneySortViewModel : ObservableObject
 
     partial void OnOnChanged(bool value)
     {
-        if (!loading)
-            services.Settings.MoneySort = services.Settings.MoneySort with { On = value };
+        if (loading)
+            return;
+        services.Settings.MoneySort = services.Settings.MoneySort with { On = value };
+        read.Take(Saved);
     }
 
     internal MoneyColourChoice ChoiceFor(string? keyword) =>
@@ -76,6 +85,7 @@ public sealed partial class SettingsMoneySortViewModel : ObservableObject
         {
             Kinds = [.. Enum.GetValues<MoneyKind>().Select(k => k == kind.Kind ? kind : settings.For(k))],
         };
+        read.Take(Saved);
     }
 
     internal void Forget(MoneyLearnedRow row)
@@ -84,6 +94,7 @@ public sealed partial class SettingsMoneySortViewModel : ObservableObject
         services.Settings.MoneySort = row.Lesson is { } lesson
             ? MoneyMail.Forget(settings, lesson)
             : settings with { Senders = settings.Senders.Where(s => s.Key != row.Address).ToDictionary(StringComparer.Ordinal) };
+        read.Take(Saved);
         Learned.Remove(row);
         OnPropertyChanged(nameof(HasLearned));
     }

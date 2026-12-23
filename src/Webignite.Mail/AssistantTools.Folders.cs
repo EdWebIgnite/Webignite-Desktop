@@ -63,7 +63,7 @@ public sealed partial class AssistantTools
         var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
         var following = MailRules.MovingInto(rules.Rules, account.Id, target.Path).Count;
         if (following > 0)
-            store.SetSetting(MailRuleSettings.SettingName, rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, target.Path, path) });
+            ChangeRules(now => MailRules.FolderRenamed(now, account.Id, target.Path, path));
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Renamed the mail folder {target.Name} to {wanted} in {account.Address}",
             field: AssistantMailMoves.FolderRenamedField, before: AssistantMailMoves.KeepFolder(path, target.Name));
         AssistantSignal.Touch(store, "mail", clock);
@@ -94,7 +94,7 @@ public sealed partial class AssistantTools
         var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
         var following = MailRules.MovingInto(rules.Rules, account.Id, moving.Path).Count;
         if (following > 0)
-            store.SetSetting(MailRuleSettings.SettingName, rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, moving.Path, path) });
+            ChangeRules(now => MailRules.FolderRenamed(now, account.Id, moving.Path, path));
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Moved the mail folder {moving.Name} into {target.Name} in {account.Address}",
             field: AssistantMailMoves.FolderMovedField, before: AssistantMailMoves.KeepFolder(path, wasIn));
         AssistantSignal.Touch(store, "mail", clock);
@@ -116,7 +116,7 @@ public sealed partial class AssistantTools
         var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
         if (MailRules.MovingInto(rules.Rules, account.Id, target.Path).Count is > 0 and var count)
             throw new AssistantException($"{count} mail rule{(count == 1 ? "" : "s")} move{(count == 1 ? "s" : "")} mail into {target.Name}, so it stays. "
-                + "Eddie can change or remove the rule in Mail, Rules first.");
+                + "The user can change or remove the rule in Mail, Rules first.");
         await mail.DeleteFolderAsync(account, target.Path, cancel);
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Removed the empty mail folder {target.Name} from {account.Address}",
             field: AssistantMailMoves.FolderRemovedField, before: target.Path);
@@ -234,7 +234,7 @@ public sealed partial class AssistantTools
         return visible.Count switch
         {
             1 => visible[0],
-            0 => throw new AssistantException("No mailbox is shared with assistants. Eddie shares one in its settings in Mail."),
+            0 => throw new AssistantException("No mailbox is shared with assistants. The user shares one in its settings in Mail."),
             _ => throw new AssistantException("Say which mailbox: more than one is shared. See list_mailboxes."),
         };
     }

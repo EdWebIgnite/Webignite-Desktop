@@ -28,6 +28,19 @@ public sealed partial class SettingsGoogleViewModel : ObservableObject
     [ObservableProperty] public partial string Message { get; set; } = "";
     [ObservableProperty] public partial bool Busy { get; private set; }
 
+    /// <summary>Waiting for the person to finish in the browser. Stop waiting gives the button back at once.</summary>
+    [ObservableProperty] public partial bool IsSigningIn { get; private set; }
+
+    private Action? stopWaiting;
+    private bool stopped;
+
+    [RelayCommand]
+    private void StopSignIn()
+    {
+        stopped = true;
+        stopWaiting?.Invoke();
+    }
+
     public bool IsConnected => services.Google is { HasSavedSignIn: true };
 
     public string Status => services.IsDemo ? "The demo's diaries stay on this PC; Google isn't used."
@@ -73,22 +86,30 @@ public sealed partial class SettingsGoogleViewModel : ObservableObject
         services.ForgetGoogle();
         if (services.Google is not { } google)
             return;
-        Busy = true;
+        Busy = IsSigningIn = true;
+        stopped = false;
         Message = "Sign in to Google in your browser, then come back here.";
+        using var wait = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        stopWaiting = wait.Cancel;
         try
         {
-            using var wait = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             await google.SignInAsync(AppServices.OpenInBrowser, wait.Token);
             Message = "Connected. Pick the Google calendar for each diary below.";
             await LoadCalendars();
         }
         catch (Exception e) when (e is Webignite.Services.Google.GoogleCalendarException or Webignite.Xero.XeroException or HttpRequestException or OperationCanceledException)
         {
-            Message = e is OperationCanceledException ? "The sign-in took too long. Try again." : e.Message;
+            Message = e is not OperationCanceledException ? e.Message : stopped ? "Stopped. Connect again when you're ready." : "The sign-in took too long. Try again.";
+        }
+        catch (System.Net.HttpListenerException)
+        {
+            // Another Settings page, or another copy of Ignis, waits on the address Google answers to.
+            Message = "Another sign-in to Google is still waiting. Finish it in the browser, or stop it where it was started, then try again.";
         }
         finally
         {
-            Busy = false;
+            stopWaiting = null;
+            Busy = IsSigningIn = false;
             Changed();
         }
     }

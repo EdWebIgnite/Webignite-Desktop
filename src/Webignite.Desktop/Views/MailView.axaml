@@ -253,7 +253,7 @@
     </Style>
     <Style Selector="Button.filterchip.chosen">
       <Setter Property="Background" Value="{DynamicResource Primary}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
     </Style>
     <Style Selector="Button.filterchip.chosen:pointerover /template/ ContentPresenter">

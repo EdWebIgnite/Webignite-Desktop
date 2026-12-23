@@ -17,19 +17,19 @@ public sealed class PlannerTools(AssistantPlanner planner)
     private const string ProjectHint = "The project's name (or part of it, if only one matches) or its id.";
     private const string TaskHint = "The task's title (or part of it, if only one matches) or its id.";
     private const string DateHint = "As yyyy-MM-dd. Use none to clear it.";
-    private const string AssigneeHint = "me (Eddie), partner, or no one.";
+    private const string AssigneeHint = "me (the user), partner, or no one.";
 
     // Reading
 
     [McpServerTool(Name = "list_projects", Title = "List projects", ReadOnly = true, OpenWorld = false)]
-    [Description("Eddie's projects in Planner: name, client, status (active, on hold, done), health, due date, whether shared with "
+    [Description("The user's projects in Planner: name, client, status (active, on hold, done), health, due date, whether shared with "
         + "the partner, and how many tasks are open, done and late.")]
     public string ListProjects([Description("true to include finished projects. Default false.")] bool include_done = false) =>
         Json(planner.ListProjects(include_done));
 
     [McpServerTool(Name = "get_project", Title = "Get a project", ReadOnly = true, OpenWorld = false)]
     [Description("One project in full: description, headings (sections), custom fields with their options, links, the latest "
-        + "status update, every top-level task, and the client's people on it with their role and whether they get updates (when Eddie uses that).")]
+        + "status update, every top-level task, and the client's people on it with their role and whether they get updates (when the user uses that).")]
     public string GetProject([Description(ProjectHint)] string project) => Run(() => planner.GetProject(project));
 
     [McpServerTool(Name = "list_tasks", Title = "List tasks", ReadOnly = true, OpenWorld = false)]
@@ -49,7 +49,7 @@ public sealed class PlannerTools(AssistantPlanner planner)
         Run(() => planner.GetTask(task, project));
 
     [McpServerTool(Name = "list_templates", Title = "List project templates", ReadOnly = true, OpenWorld = false)]
-    [Description("Templates a new project can start from: Eddie's own and the ones that come with Ignis.")]
+    [Description("Templates a new project can start from: the user's own and the ones that come with Ignis.")]
     public string ListTemplates() => Json(planner.ListTemplates());
 
     // Projects
@@ -76,7 +76,7 @@ public sealed class PlannerTools(AssistantPlanner planner)
         [Description("The client, by name, or none.")] string? client = null,
         [Description("The due date. " + DateHint)] string? due = null,
         [Description("active, on hold or done.")] string? status = null,
-        [Description("true to share with the partner, false to keep it to Eddie.")] bool? shared = null,
+        [Description("true to share with the partner, false to keep it to the user.")] bool? shared = null,
         [Description("A new description, in place of the old one.")] string? description = null,
         McpServer? server = null) =>
         Write(server, $"Changed the project {project}", () => planner.UpdateProject(project, name, client, due, status, shared, description));

@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Chat;
+using Webignite.Services;
 using Webignite.Data;
 
 namespace Webignite.Desktop.ViewModels;
@@ -94,6 +95,18 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
 
     public bool IsEmpty => Messages.Count == 0;
 
+    private int showing = ChatService.Shown;
+
+    /// <summary>There are messages from before the first one shown.</summary>
+    [ObservableProperty] public partial bool HasEarlier { get; private set; }
+
+    /// <summary>Shows further back; the chat opens on the newest again next time.</summary>
+    public void ShowEarlier()
+    {
+        showing += ChatService.Shown;
+        Refresh();
+    }
+
     public bool HasPending => Pending.Count > 0;
 
     /// <summary>
@@ -103,7 +116,11 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
     public void Refresh()
     {
         var shown = Messages.ToDictionary(m => m.Id);
-        var messages = services.Chat.Messages();
+        // One more than is shown says whether there are earlier ones.
+        IReadOnlyList<ChatMessage> messages = services.Chat.Messages(showing + 1);
+        HasEarlier = messages.Count > showing;
+        if (HasEarlier)
+            messages = [.. messages.Skip(1)];
         var onServer = services.Chat.OnServer();
         var readUpTo = services.Chat.Partner?.ReadUpTo;
         var now = DateTimeOffset.Now;
@@ -215,6 +232,14 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
     {
         if (LocalCopy(file) is not { } path)
             return;
+        // A program or script is never started from here, as with mail attachments: it is shown in its folder, where
+        // Windows asks before running it.
+        if (Webignite.Core.Mail.AttachmentPreview.IsProgram(file.Name))
+        {
+            Say($"{file.Name} is a program, so it isn't opened from here. It's shown in its folder.", problem: false);
+            services.Go.ShowFile(path);
+            return;
+        }
         try
         {
             if (ChatRules.IsPicture(file.Name))
@@ -239,6 +264,12 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
     /// </summary>
     internal string? LocalCopy(ChatFile file)
     {
+        // The id names a folder below, and it came from another PC.
+        if (!Webignite.Core.Sync.SyncLimits.IdIsFine(file.Id))
+        {
+            Say($"{file.Name} can't be opened. Ask {services.Chat.PartnerName} to send it again.", problem: true);
+            return null;
+        }
         if (services.Chat.FileBytes(file) is not { } data)
         {
             Say(Cleared(file)

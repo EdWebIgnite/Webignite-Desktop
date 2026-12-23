@@ -91,7 +91,7 @@
         </StackPanel>
       </StackPanel>
       <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasUnitAnswer}">
-        <TextBlock Text="{Binding UnitSum}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding UnitSum}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" VerticalAlignment="Center" />
         <Button Classes="primary" Content="Copy" Click="CopyUnit" />
       </StackPanel>
       <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding UnitHint}" TextWrapping="Wrap"

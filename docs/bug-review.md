@@ -539,46 +539,50 @@ back what an assistant changed, the setup guide and the sync server's side of th
 
 ### Low
 
-- **S5.** A company's own VAT can be switched on with no VAT number and no start date, and the number isn't checked
+- **S5 (fixed).** A company's own VAT can be switched on with no VAT number and no start date, and the number isn't checked
   (`CompanyBillingEdit`), where the main VAT setting refuses all three. Its invoices then charge VAT with no VAT
   number on them.
-- **S6.** Removing a file tag takes it off every file that had it at once, with no question and no Undo
+- **S6 (fixed).** Removing a file tag takes it off every file that had it at once, with no question and no Undo
   (`SettingsFileTagsViewModel.RemoveFileTag`). Removing a mail sorting group has no Undo either. The price list,
   people, companies, colours and shops beside them all offer Undo.
-- **S7.** Look and feel, Beside the dock lists the Timer with Left, Right and Off, but Left and Right do nothing:
+- **S7 (fixed).** Look and feel, Beside the dock lists the Timer with Left, Right and Off, but Left and Right do nothing:
   the timer is kept off the bar by rule (`DockBar.IsTucked`), so the row jumps back to Off.
-- **S8.** A change of currency reaches the other PC's settings with the next sync, but amounts there keep showing
+- **S8 (fixed).** A change of currency reaches the other PC's settings with the next sync, but amounts there keep showing
   in the old currency until Ignis is restarted (`Money.Currency` is set at start-up and when saved on this PC only).
-- **S9.** Settings is built once and kept until Ignis closes, and some parts are read only then: the notebooks
+- **S9 (fixed).** Settings is built once and kept until Ignis closes, and some parts are read only then: the notebooks
   offered for quick notes, the companies under Email wording's branding, the people and companies rows, the senders
   money sorting has learned. Something added elsewhere later shows in Settings only after a restart. It is also
   never read again after a sync, so saving the email wording on one PC writes all five templates as that PC last
   saw them, over wording changed on the other PC meanwhile. Plausible.
-- **S10.** Changing the backup password leaves the older backups locked with the old one, and nothing says so; the
+- **S10 (fixed).** Changing the backup password leaves the older backups locked with the old one, and nothing says so; the
   note reads as if one password opens them all. "Back up now" also counts towards the 14 kept, so backing up by
   hand many times in a day pushes the older days out (`BackupRules.ToRemove`).
-- **S11.** Each backup first makes a full copy of the database in Windows' temp folder (`Backups.Snapshot`), so it
+- **S11 (fixed).** Each backup first makes a full copy of the database in Windows' temp folder (`Backups.Snapshot`), so it
   needs that much free space on the system drive every day, and a copy is left behind if Ignis is closed or
   crashes part way. The records in it stay locked.
-- **S12.** "Send test" under mail branding saves the branding first, for both PCs, without saying
+  Now: a copy left behind is cleared within a day, and a full drive is said in plain words. The copy itself is still
+  needed, so a backup still wants that much free space.
+- **S12 (fixed).** "Send test" under mail branding saves the branding first, for both PCs, without saying
   (`SendBrandTest` calls `SaveBrand`). A terms link that isn't a web address (a mailto, say) passes the check in
   Settings and is then left out of the mails.
-- **S13.** Google: clicking Connect a second time while the first sign-in is waiting fails on the callback address
+- **S13 (fixed).** Google: clicking Connect a second time while the first sign-in is waiting fails on the callback address
   being in use, which isn't one of the errors caught there, and it frees the button while the first is still
   waiting (`SettingsGoogleViewModel.Connect`). Plausible.
-- **S14.** Claude and ChatGPT shows the last 40 changes, grouped into runs. A run cut off at 40 offers "Put back
+- **S14 (fixed).** Claude and ChatGPT shows the last 40 changes, grouped into runs. A run cut off at 40 offers "Put back
   all" for only the part shown (`SettingsAssistantChangesViewModel.LoadAssistantChanges`). Plausible.
-- **S15.** Your organisation shows every member other than you under your partner's name, so a third person would
+- **S15 (fixed).** Your organisation shows every member other than you under your partner's name, so a third person would
   appear as the partner a second time (`ShowMembers`). Plausible: whether a workspace can hold more than two is
   checked with the sync server.
-- **S16.** The recording shortcut can't be turned off. The screenshot, colour picker, snippets, screen text,
+- **S16 (fixed).** The recording shortcut can't be turned off. The screenshot, colour picker, snippets, screen text,
   ruler and quick note shortcuts each have Turn off; the recording row has none, and no key clears it
   (`SettingsView.axaml`, `SettingsView.ShortcutKeys`). The Shortcuts section says the ones that work from any
   program "can be changed or turned off".
-- **S17.** British words in what should be South African: the banking details hint asks for a "sort code" (branch
+- **S17 (fixed).** British words in what should be South African: the banking details hint asks for a "sort code" (branch
   code here), the receipt matching tips say "to the penny", and Shops gives Pret A Manger in London and pret.co.uk
   as its examples. The mail sorting groups still list Family, and the colours page a "family diary", though the
   family tools went to Clerkwell.
+  Now: South African words and shops, and no family diary on the colours page. The Family sorting group stays for
+  who has the personal assistant tools on, as mail is already sorted into it.
 
 ### Checked and fine
 
@@ -709,124 +713,129 @@ themselves (174 of them, checked only for being whole and not repeated by mistak
 
 ### Low
 
-- **X5.** Reminders are worked out from a list read every five minutes, or when a project task changes. Nothing
+- **X5 (fixed).** Reminders are worked out from a list read every five minutes, or when a project task changes. Nothing
   tells it that a to-do or a diary entry changed (`MainViewModel.RemindersChanged` is never called), so a to-do
   ticked off, or a meeting deleted or moved, in the last five minutes can still remind, and one just added can be
   up to five minutes late.
-- **X6.** Putting a new receipt on a spend that already has one deletes the old file (`ReceiptFiles.Keep`). Undo
+- **X6 (fixed).** Putting a new receipt on a spend that already has one deletes the old file (`ReceiptFiles.Keep`). Undo
   then points the spend back at a file that is gone (`ReceiptKeeping.Keep`).
-- **X7.** A backup that has never once worked is not flagged outside Settings: Overview only says "overdue"
+- **X7 (fixed).** A backup that has never once worked is not flagged outside Settings: Overview only says "overdue"
   counting from the last good one (`BackupRules.Overdue`). A database error while copying, such as a full disk, is
   also not kept as "the last backup failed" (`AppServices.TryBackUpAsync`), so it shows two days later as overdue.
-- **X8.** PDFs opened from mail or from a quote are written to Windows' temp folder and never taken away
+- **X8 (fixed).** PDFs opened from mail or from a quote are written to Windows' temp folder and never taken away
   (`Navigator.Pdf`): plain copies of client documents outside the locked database.
-- **X9.** A global shortcut set with a number-pad digit is saved as the top-row digit, so pressing the same keys
+- **X9 (fixed).** A global shortcut set with a number-pad digit is saved as the top-row digit, so pressing the same keys
   again does nothing (`SettingsView.Pressed`, `GlobalHotkey.VirtualKey`).
-- **X10.** Ticking a project task off from the Today list or from a reminder card offers Undo twice: once from
+- **X10 (fixed).** Ticking a project task off from the Today list or from a reminder card offers Undo twice: once from
   the change itself and once from the list (`TodayList.Clear`, `MainViewModel.TickOff`). Plausible.
-- **X11.** A mail Claude or ChatGPT proposed "to" a name goes to the first contact whose name starts with it
+- **X11 (fixed).** A mail Claude or ChatGPT proposed "to" a name goes to the first contact whose name starts with it
   (`AssistantProposals.OpenAsync`), as in P27. It opens as a draft, so it can be caught.
-- **X12.** The once-a-minute round runs its jobs one after another on the screen's thread, and only the sweeps
+- **X12 (fixed).** The once-a-minute round runs its jobs one after another on the screen's thread, and only the sweeps
   are guarded: an error from one of the others (reading the Xero sign-in, the Google diaries) skips the rest of
   that minute's round, the hourly backup look included (`BackgroundJobs.Tick`). The sweep's look every five
   minutes also reads every document and task there (`SweepWatch.Run`), which can stutter with a lot of data.
   Plausible.
-- **X13.** Settings, Claude and ChatGPT doesn't show a change an assistant makes while that page is open: the
+- **X13 (fixed).** Settings, Claude and ChatGPT doesn't show a change an assistant makes while that page is open: the
   page counts as holding work, so the refresh skips it until you go away and come back
   (`MainViewModel.ShowAssistantChanges`).
 
-- **X18.** `update_event` from an assistant changes a Google meeting on this PC only; the next read from Google
+- **X18 (fixed).** `update_event` from an assistant changes a Google meeting on this PC only; the next read from Google
   puts it back and the guests never hear (`AssistantBusiness.UpdateEvent`). The app itself refuses the same move.
   Plausible.
-- **X19.** An assistant asking for a task to go to "no one" changes nothing and gets no error
+- **X19 (fixed).** An assistant asking for a task to go to "no one" changes nothing and gets no error
   (`AssistantPlanner.UpdateTask`).
-- **X20.** A to-do's notes replaced by an assistant are kept in the log but can't be put back or even seen: the
+- **X20 (fixed).** A to-do's notes replaced by an assistant are kept in the log but can't be put back or even seen: the
   entry has no Put back and the list shows only "Changed the notes on..." (`AssistantTasks.Update`).
-- **X21.** An assistant can make a mail rule that moves a sender's mail out of the inbox and marks it read, and
+- **X21 (by design).** An assistant can make a mail rule that moves a sender's mail out of the inbox and marks it read, and
   can change or remove rules the person made, without a yes first; each is listed with Put back
   (`AssistantTools.CreateRule`, `UpdateRule`). It can also tick a project as shared, which sends it to the other PC
   (`AssistantPlanner.UpdateProject`). By design, noted for the risk.
-- **X22.** What the connector tells an assistant names Eddie and Webignite for whoever uses it, so on the
+  Now: Assistants still can, as the person asked for it: the rule is listed in Mail, Rules and in what assistants changed, with
+  Put back.
+- **X22 (fixed).** What the connector tells an assistant names Eddie and Webignite for whoever uses it, so on the
   partner's PC "me" is said to be Eddie (`Instructions.Text`, and "eddie" in `AssistantPlanner.Assignee`). The
   same goes for the description of nearly every tool ("for Eddie to check and send", "Eddie's price list"), and
   the example mailbox given to the assistant is eddie@webignite.co.za (`MailTools`, `DocumentTools`, `TaskTools`,
   `PlannerTools`, `PaTools`, `BusinessTools`).
-- **X23.** The list of what assistants changed, and a few settings (mail rules), are read and written back whole
+- **X23 (fixed).** The list of what assistants changed, and a few settings (mail rules), are read and written back whole
   by two programs, Ignis and the connector. A change by each at the same moment loses one, such as a Put back
   mark (`AssistantLog.Add`, `MarkPutBack`). Plausible.
-- **X24.** A file the partner sends in chat opens with one click whatever it is, programs and scripts included,
+- **X24 (fixed).** A file the partner sends in chat opens with one click whatever it is, programs and scripts included,
   and its id is used as a folder name without being checked (`ChatViewModel.Open`, `LocalCopy`).
-- **X25.** The QR code that puts a mailbox on a phone holds the mailbox password, locked only by the 8-letter code
+- **X25 (partly fixed).** The QR code that puts a mailbox on a phone holds the mailbox password, locked only by the 8-letter code
   shown beside it. Its ten minutes are checked by the app alone, so a photo or screenshot of that screen opens
   the password for good (`MailboxTransfer`, `QrLock`). On the phone, "pictures blocked" rests on the mail cleaner
   alone: the viewer itself is not told to keep off the network (`AndroidMailViewer`).
-- **X26.** Once a phone is paired, the person's own to-dos and the tasks of projects they haven't shared go to
+  Now: Pictures from outside no longer load by themselves on the phone. The code stays as it is: the QR code is shown for
+  a short while on the person's own screen, and the 8-letter code is given apart from it.
+- **X26 (fixed).** Once a phone is paired, the person's own to-dos and the tasks of projects they haven't shared go to
   the sync server under the shared key (`SyncService.OutgoingMyWork`). The other PC doesn't show them but could
   read them. The calendar and mailboxes are locked a second time; the tasks are not.
-- **X27.** When the workspace's 500 MB on the server is full, every push is refused, so all sync stops for both
+- **X27 (fixed).** When the workspace's 500 MB on the server is full, every push is refused, so all sync stops for both
   PCs, not only files (`Server SyncService.Push`). Search describes Renewals as "MOT, insurance, passports,
   licences", which is British wording (`QuickSearchViewModel.Places`). Overview reads thousands of mail lines on
   the screen's thread each time it refreshes, to work out who to keep in touch with (`KeepInTouch.Find`).
 
-- **X29.** On the phone, tapping the place of a calendar entry does nothing: it makes a map link
+- **X29 (fixed).** On the phone, tapping the place of a calendar entry does nothing: it makes a map link
   (`EventViewModel.OpenMap`), and the phone's link opener lets only web, mail and phone links through
   (`AndroidPhone.OpenLink`).
-- **X30.** On the phone the background look for mail can run with its own copy of the services while the app
+- **X30 (fixed).** On the phone the background look for mail can run with its own copy of the services while the app
   opens with another. Each has its own secret store over the same file, read and written back whole, so two
   saves at once can lose one, a renewed sign-in included, which then ends as X15 (`MailCheckWorker.LookAsync`,
   `AndroidSecretStore`). Plausible.
 
-- **X32.** Chat goes by both PCs' clocks. Reading or sending marks everything "read up to" the newest message's
+- **X32 (fixed).** Chat goes by both PCs' clocks. Reading or sending marks everything "read up to" the newest message's
   time, so on a PC whose clock runs a few minutes ahead, the partner's replies stamped inside that gap never count
   as unread and are never announced (`ChatService.MarkRead`, `NewlyArrived`). Plausible.
-- **X33.** Dismissing "Nothing in from a client for 9 days" on Overview hides every later line of that kind for
+- **X33 (fixed).** Dismissing "Nothing in from a client for 9 days" on Overview hides every later line of that kind for
   the same client for over a year: lines that aren't problems stay dismissed, and this one is keyed by the client
   alone (`SummaryLine.Key`, `MorningSummary.IsDismissed`).
 
-- **X35.** While you are at the PC, chat syncs every five seconds all day (`ChatTiming.Lively`,
+- **X35 (by design).** While you are at the PC, chat syncs every five seconds all day (`ChatTiming.Lively`,
   `BackgroundJobs.ChatTick`): about 11 000 calls to the server per PC in a working day, each sending your status.
   Fine on fibre; worth knowing on a phone hotspot.
+  Now: Five seconds is what makes the chat feel live, and only while someone is at the PC; each look is one small request.
 
-- **X36.** On Overview, the Quotes waiting figure's "Open the page" opens Invoices, not Quotes
+- **X36 (fixed).** On Overview, the Quotes waiting figure's "Open the page" opens Invoices, not Quotes
   (`OverviewViewModel.OpenFigurePage` sends both the owed and the quotes figure to `Page.Invoices`).
-- **X37.** The walkthrough is a second, full copy of Ignis beside the one running. It asks Windows for the same
+- **X37 (fixed).** The walkthrough is a second, full copy of Ignis beside the one running. It asks Windows for the same
   global shortcuts, which the real copy already holds, so a note saying "Another program already uses ..." can come
   up for each one over the walkthrough (`MainWindow.WireShortcuts`, `GlobalHotkey.Set`). It also looks for an
   update at start, and its Restart to update would stop the real copy's assistant connector and ChatGPT tunnel
   (`MainViewModel` sets `Updates.BeforeRestart` with no check for the walkthrough). The notes are by reading; the
   update part is plausible.
-- **X38.** The walkthrough's web studio demo keeps a leftover from the older demo: a Find a time offer for a
+- **X38 (fixed).** The walkthrough's web studio demo keeps a leftover from the older demo: a Find a time offer for a
   "Sales playbook call" with Megan Doyle at Harbour Lane Coffee, who is not in the studio's data (`DemoLoader.Load`
   sets `FindTimeOffers`; `LoadStudio` clears the other leftovers but not this one). The demo's receipt and bill
   files also say GBP.
 
-- **X39.** The demo banner's "Back to my own data" leads nowhere. Only the walkthrough runs on demo data now, and
+- **X39 (fixed).** The demo banner's "Back to my own data" leads nowhere. Only the walkthrough runs on demo data now, and
   the link asks Settings for a "demo" section that was taken out, so Settings opens on its first section
   (`MainViewModel.OpenDemoSettings`, `SettingsViewModel.Open`).
-- **X40.** Overview's MONEY OWED card shows only what is past its due date. With R 50 000 owed and nothing late it
+- **X40 (fixed).** Overview's MONEY OWED card shows only what is past its due date. With R 50 000 owed and nothing late it
   reads R 0.00, "Nothing past its due date." (`BusinessCards.MoneyOwed`). The figure is right for "overdue"; the
   heading says something else.
-- **X41.** Chat shows the newest 500 messages and has no way to go further back; older ones stay in the data but
+- **X41 (fixed).** Chat shows the newest 500 messages and has no way to go further back; older ones stay in the data but
   can't be reached (`LocalStore.ListChatMessages`, `ChatService.Messages`).
-- **X42.** The line under the version always says "Data stays on this PC", also when the PC is signed in to sync
+- **X42 (fixed).** The line under the version always says "Data stays on this PC", also when the PC is signed in to sync
   and sends its shared records, locked, to the server, or a phone holds a copy (`MainWindow.axaml`,
   `MenuBarView.axaml`).
-- **X43.** Six texts are sized by a typed number, so the Airy style does not size them up with the rest: "Ignis"
+- **X43 (fixed).** Six texts are sized by a typed number, so the Airy style does not size them up with the rest: "Ignis"
   and the Planner back title in the side menu (`MainWindow.axaml`), the address boxes and the speed score on Site
   check and Site crawler, and the sum on Web helpers. And the Quick note window's hint says "to-do" where its
   button says "Task".
 
-- **X44.** In the side menu, the "Update to ...: restart" button can't be read in five colour sets: Graphite,
+- **X44 (fixed).** In the side menu, the "Update to ...: restart" button can't be read in five colour sets: Graphite,
   Midnight, Warm and Dusk (dark) and Asana (light). The button is given the menu's "selected" colour as its
   background but keeps a primary button's ink, so it is dark on dark, or white on light grey: 1.2 to 1.4 to 1,
   where 4.5 to 1 is the usual floor (`MainWindow.axaml`, `Button.primary` in `Styles/Controls.axaml`). It reads
   only while the pointer is on it. Measured from the palette values; the other menus' update button is fine.
-- **X45.** Other pairs that read poorly, measured the same way. Asana dark: the accent as words, 3.1 to 1.
+- **X45 (fixed).** Other pairs that read poorly, measured the same way. Asana dark: the accent as words, 3.1 to 1.
   Webignite soft: problem words 3.8, and the accent as an outline or mark 2.1 (focus rings, the picked day, where
   a drag will land, the Files accent, the document icon). Webignite dark: the same outlines, 2.7. Webignite light:
   the Important flag on white, 2.3. On the phone in the light look: links 3.6 to 3.9, and "Archive" on its swipe
   colour 3.9.
-- **X46.** Small things in the style sheets. Motion (the ease and lift) reaches only the main window and pages
+- **X46 (fixed).** Small things in the style sheets. Motion (the ease and lift) reaches only the main window and pages
   popped out of it: the chat, mail-writing, tool and picture windows never get it, and a popped-out page keeps the
   setting it opened with (`MainWindow.axaml.cs`, `MainWindow.PopOut.cs`). The Ctrl+K box's drop-in is tied to the
   box being made, not shown, so it likely never plays (`Styles/Motion.axaml`). Airy sets every label to 13, which

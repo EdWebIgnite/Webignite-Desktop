@@ -274,6 +274,9 @@ public static class DockBar
     /// </summary>
     public static bool IsTucked(BarWidget widget) => widget == BarWidget.Timer;
 
+    /// <summary>Everything a person can put beside the dock.</summary>
+    public static IReadOnlyList<BarWidget> Offered { get; } = [.. Enum.GetValues<BarWidget>().Where(w => !IsTucked(w))];
+
     /// <summary>What each is called where the person picks them.</summary>
     public static string Name(BarWidget widget) => widget switch
     {
@@ -304,7 +307,7 @@ public static class DockBar
     }
 
     /// <summary>What isn't on the bar yet, in the order of <see cref="BarWidget"/>.</summary>
-    public static IReadOnlyList<BarWidget> Available(BarLayout bar) => [.. Enum.GetValues<BarWidget>().Except(bar.All).Where(w => !IsTucked(w))];
+    public static IReadOnlyList<BarWidget> Available(BarLayout bar) => [.. Offered.Except(bar.All)];
 
     /// <summary>Adds one at the end of a side. One already on the bar moves to that side.</summary>
     public static BarLayout Add(BarLayout bar, BarWidget widget, BarSide side)

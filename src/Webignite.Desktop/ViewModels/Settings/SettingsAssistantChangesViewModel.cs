@@ -35,8 +35,7 @@ public sealed partial class SettingsAssistantChangesViewModel : ViewModelBase
     public void LoadAssistantChanges()
     {
         AssistantChanges.Clear();
-        var shown = AssistantLog.List(services.Store).Take(ChangesShown).ToList();
-        foreach (var run in AssistantRuns.Group(shown, e => e.Who, e => e.At))
+        foreach (var run in AssistantRuns.Newest(AssistantLog.List(services.Store), ChangesShown, e => e.Who, e => e.At))
             AssistantChanges.Add(new AssistantChangeRun(run, this));
         OnPropertyChanged(nameof(HasAssistantChanges));
     }
@@ -99,7 +98,10 @@ public sealed partial class SettingsAssistantChangesViewModel : ViewModelBase
 public sealed partial class AssistantChangeRun(IReadOnlyList<AssistantLog.Entry> run, SettingsAssistantChangesViewModel page) : ObservableObject
 {
     public string Heading => AssistantRuns.Heading(run[0].Who, run[^1].At, run[0].At, run.Count);
-    public IReadOnlyList<AssistantChangeRow> Rows { get; } = [.. run.Select(e => new AssistantChangeRow(e, page))];
+    public IReadOnlyList<AssistantChangeRow> Rows { get; } = [.. run.Take(SettingsAssistantChangesViewModel.ChangesShown).Select(e => new AssistantChangeRow(e, page))];
+
+    /// <summary>A long run lists its newest changes; this says how many more there are, which Put back all takes too.</summary>
+    public string MoreText => run.Count > Rows.Count ? $"And {run.Count - Rows.Count} more before these. Put back all covers them too." : "";
 
     /// <summary>Offered when more than one of them can still be put back.</summary>
     public bool CanPutBackAll => run.Count(e => e.CanPutBack) > 1;

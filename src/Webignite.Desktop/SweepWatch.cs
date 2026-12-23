@@ -25,17 +25,32 @@ public sealed class SweepWatch(AppServices services)
         if (!settings.On)
             return;
         var sweeping = Sweeps.Due(settings, services.Settings.SweepFound.At is { Ticks: > 0 } at ? at : null, now);
-        if (!sweeping && now - lastLook < UrgentEvery)
+        if ((!sweeping && now - lastLook < UrgentEvery) || looking is { IsCompleted: false })
             return;
-        Run(now, sweeping);
+        lastLook = now;
+        looking = LookAsync(now, sweeping);
+        looking.Forget("Sweeping for what needs doing");
+    }
+
+    private Task? looking;
+
+    // Every document, task and entry is read for it, so off the screen's thread; what it found is told back on it.
+    private async Task LookAsync(DateTimeOffset now, bool sweeping)
+    {
+        var found = await Task.Run(() => Sweeps.Check(Facts(now), now));
+        Tell(found, now, sweeping, tellEvenIfQuiet: false);
     }
 
     /// <summary>Sweeps now, as Sweep now in Settings does, and returns what it found.</summary>
     public IReadOnlyList<SweepAlert> Run(DateTimeOffset now, bool sweeping = true, bool tellEvenIfQuiet = false)
     {
         lastLook = now;
+        return Tell(Sweeps.Check(Facts(now), now), now, sweeping, tellEvenIfQuiet);
+    }
+
+    private IReadOnlyList<SweepAlert> Tell(IReadOnlyList<SweepAlert> found, DateTimeOffset now, bool sweeping, bool tellEvenIfQuiet)
+    {
         var before = services.Settings.SweepFound;
-        var found = Sweeps.Check(Facts(now), now);
         var quiet = !tellEvenIfQuiet && Sweeps.IsQuiet(services.Settings.Sweep, services.Settings.Diaries, now);
         var tell = Sweeps.ToTell(found, before.Told, sweeping, quiet);
         if (tell.Count > 0)

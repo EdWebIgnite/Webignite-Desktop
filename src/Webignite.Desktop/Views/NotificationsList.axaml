@@ -25,7 +25,7 @@
                 <StackPanel Spacing="2">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding When}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Fill="{DynamicResource Primary}" VerticalAlignment="Center" Margin="0,0,6,0" IsVisible="{Binding IsNew}" />
+                    <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Fill="{DynamicResource PrimaryLine}" VerticalAlignment="Center" Margin="0,0,6,0" IsVisible="{Binding IsNew}" />
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                   <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="{DynamicResource Text12}" />

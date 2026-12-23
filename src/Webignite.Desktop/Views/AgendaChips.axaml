@@ -8,7 +8,7 @@
     <Setter Property="Margin" Value="0,0,0,3" />
     <!-- Events are neutral: green means done and nothing else. -->
     <Setter Property="Background" Value="{DynamicResource TableHead}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="BorderThickness" Value="3,0,0,0" />
   </Style>
   <Style Selector="Border.chip.task">
@@ -189,7 +189,7 @@
     </Style>
     <!-- The day picked for the panel beside the month: a thin outline in the button colour (today is marked already). -->
     <Style Selector="^ Button.day.selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="^ Button.day.selected.today /template/ ContentPresenter#PART_ContentPresenter">
@@ -197,7 +197,7 @@
       <Setter Property="BorderThickness" Value="0,0,1,1" />
     </Style>
     <Style Selector="^ Border.card.today">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
   </Style>

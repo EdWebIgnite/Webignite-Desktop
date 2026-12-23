@@ -29,6 +29,7 @@ public static class Summaries
             Sites = Webignite.Core.Web.Uptime.Domains(services.Clients.List(), services.Settings.Uptime)
                 .Select(d => services.Settings.Uptime.Sites.GetValueOrDefault(d.Domain)).OfType<Webignite.Core.Web.WatchedSite>().ToList(),
             BackupsOn = hasPassword || services.IsDemo, // demo data is never backed up, on purpose
+            BackupNeverWorked = BackupRules.NeverWorked(services.Settings.Backups, hasPassword),
             BackupOverdue = BackupRules.Overdue(services.Settings.Backups, hasPassword, DateTimeOffset.Now),
             SyncStopped = services.SyncTroubleLine,
             NoReplyNeeded = services.Settings.NoReplyNeeded,

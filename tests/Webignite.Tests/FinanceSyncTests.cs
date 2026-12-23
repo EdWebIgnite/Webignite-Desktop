@@ -216,7 +216,11 @@ public sealed class FinanceSyncTests : IDisposable
         member.Sync.SendMyWorkToPhone();
         await Sync(member);
         Assert.True((await phone.SyncAsync(Cancel)).Worked);
-        var mine = phone.MyWorkOf(phone.State.Me!)!;
+        // Locked so my partner's PC and the server can't read them; the phone has the key from the PC's code.
+        var kept = phone.MyWorkOf(phone.State.Me!)!;
+        Assert.Equal("Update Ignis on this phone to see your tasks", Assert.Single(kept.Lines).Title);
+        Assert.Null(MyWorkCopies.Open(kept, member.Account.WorkspaceKey));
+        var mine = MyWorkCopies.Open(kept, phoneAccount.PersonalKey)!;
         Assert.Equal(["Phone the bank", "Send Kendal the sitemap"], mine.Lines.Select(l => l.Title).Order());
         Assert.Equal("Website rebuild", mine.Lines.Single(l => l.Id == "t1").Where);
 
@@ -230,7 +234,7 @@ public sealed class FinanceSyncTests : IDisposable
         owner.Store.SaveTask(todo with { Done = true });
         await Sync(owner);
         Assert.True((await phone.SyncAsync(Cancel)).Worked);
-        Assert.Equal("Send Kendal the sitemap", Assert.Single(phone.MyWorkOf(me)!.Lines).Title);
+        Assert.Equal("Send Kendal the sitemap", Assert.Single(MyWorkCopies.Open(phone.MyWorkOf(me)!, phoneAccount.PersonalKey)!.Lines).Title);
 
         // Signed out, the phone lets go of them.
         phoneStore.ForgetBusiness();

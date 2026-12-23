@@ -188,7 +188,7 @@
                     ToolTip.Tip="{Binding Sidebar.ToggleTip}">
               <c:Icon Data="{StaticResource Icon.SidebarHide}" Size="18" />
             </Button>
-            <TextBlock Text="Ignis" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
+            <TextBlock Text="Ignis" FontSize="{DynamicResource Text20}" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
           </DockPanel>
           <TextBlock Text="Quotes, invoices and more" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource NavMuted}" />
           <Button Classes="navsearch" Margin="0,12,0,0" HorizontalAlignment="Stretch" Command="{Binding Search.ShowCommand}">
@@ -254,7 +254,7 @@
             </DockPanel>
           </Button>
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                  Background="{DynamicResource NavSelected}" IsVisible="{Binding Updates.IsReady}"
+                  Background="{DynamicResource NavSelected}" Foreground="{DynamicResource NavText}" IsVisible="{Binding Updates.IsReady}"
                   Command="{Binding Updates.RestartCommand}"
                   Content="{Binding Updates.ReadyVersion, StringFormat='Update to {0}: restart'}" />
           <!-- Background work, e.g. checking mail, so it's clear something is happening. -->
@@ -263,7 +263,7 @@
             <TextBlock FontSize="{DynamicResource Text12}" Foreground="{DynamicResource NavText}" Text="{Binding Work.Text}" VerticalAlignment="Center" />
           </StackPanel>
           <TextBlock FontSize="{DynamicResource Text11}" Foreground="{DynamicResource NavMuted}" TextWrapping="Wrap"
-                     Text="{Binding Updates.VersionText, StringFormat='{}{0} · Data stays on this PC'}" />
+                     ><Run Text="{Binding Updates.VersionText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding DataPlace, Mode=OneWay}" /></TextBlock>
           <!-- Looks for a new version now rather than waiting for the hourly look -->
           <Button Classes="link" FontSize="{DynamicResource Text11}" Padding="0" HorizontalAlignment="Left" Foreground="{DynamicResource NavText}"
                   Content="Check for updates" Command="{Binding Updates.CheckNowCommand}">
@@ -304,7 +304,7 @@
             <DataTemplate DataType="vm:SidebarBack">
               <StackPanel Orientation="Horizontal" Spacing="10" Background="Transparent" ToolTip.Tip="Back to the main sidebar">
                 <c:Icon Classes="navicon" Data="{StaticResource Icon.Back}" Size="16" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text15}" FontWeight="SemiBold" VerticalAlignment="Center" />
               </StackPanel>
             </DataTemplate>
             <!-- A heading in the Planner sidebar, with + when something can be added under it -->
@@ -512,7 +512,7 @@
       <Border DockPanel.Dock="Top" IsVisible="{Binding IsDemo}" Background="{DynamicResource InvoiceSoft}"
               BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="28,8">
         <DockPanel>
-          <Button DockPanel.Dock="Right" Classes="link" Content="Back to my own data" Command="{Binding OpenDemoSettingsCommand}" VerticalAlignment="Center" Margin="24,0,0,0" />
+          <Button DockPanel.Dock="Right" Classes="link" Content="Close the demo" ToolTip.Tip="Your own Ignis is still open behind it" Command="{Binding CloseDemoCommand}" VerticalAlignment="Center" Margin="24,0,0,0" />
           <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"
                      Text="Demo data. The people and companies here are invented, nothing connects to Xero or mail, and nothing is sent." />
         </DockPanel>
@@ -655,7 +655,7 @@
                         ToolTip.Tip="Put this reminder away. It stays under the bell.">
                   <c:Icon Data="{StaticResource Icon.Close}" Size="14" />
                 </Button>
-                <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Bell}" Size="16" Foreground="{DynamicResource Primary}" Margin="0,2,10,0" VerticalAlignment="Top" />
+                <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Bell}" Size="16" Foreground="{DynamicResource PrimaryLine}" Margin="0,2,10,0" VerticalAlignment="Top" />
                 <StackPanel>
                   <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                   <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Line}" TextWrapping="Wrap" />
@@ -687,7 +687,7 @@
     <ContentControl x:Name="MenuHost" IsVisible="{Binding MenuPart.IsMenuOpen}" />
 
     <!-- Ctrl+K search, over everything -->
-    <Grid IsVisible="{Binding Search.IsOpen}" Background="{DynamicResource Scrim}" PointerPressed="CloseSearch">
+    <Grid Classes="searchover" IsVisible="{Binding Search.IsOpen}" Background="{DynamicResource Scrim}" PointerPressed="CloseSearch">
       <Border Classes="card searchbox" Width="640" VerticalAlignment="Top" Margin="0,90,0,0" Padding="0" PointerPressed="KeepSearchOpen"
               BoxShadow="{DynamicResource OverlayShadow}">
         <DockPanel>
@@ -732,7 +732,7 @@
     <!-- What's new after an update (Views/WhatsNewView), made only while it shows. -->
     <ContentControl x:Name="WhatsNewHost" />
     <!-- F1: the keyboard shortcuts. Click outside the box or press Esc to close. -->
-    <Grid IsVisible="{Binding ShowingShortcuts}" Background="{DynamicResource Scrim}" PointerPressed="CloseShortcuts">
+    <Grid Classes="searchover" IsVisible="{Binding ShowingShortcuts}" Background="{DynamicResource Scrim}" PointerPressed="CloseShortcuts">
       <Border Classes="card searchbox" Width="640" MaxHeight="620" VerticalAlignment="Top" Margin="0,70,0,0" BoxShadow="{DynamicResource OverlayShadow}">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">

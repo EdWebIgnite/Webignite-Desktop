@@ -78,8 +78,10 @@ public static class ReceiptKeeping
     {
         var now = services.Store.ListEntries(entry.Date, entry.Date).FirstOrDefault(e => e.Id == entry.Id) ?? entry;
         EntryReceipt receipt;
+        Func<EntryReceipt?> putBack;
         try
         {
+            putBack = services.Receipts.PutBack(now);
             receipt = services.Receipts.Keep(now.Id, fileName, data);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -94,8 +96,16 @@ public static class ReceiptKeeping
         services.ShowNote?.Invoke("Receipt kept", $"{fileName} is the receipt for {what}. Click to see the cards; Ctrl+Z takes it off again.", () => services.Go.Cards());
         services.Undo.Add($"Kept the receipt for {what}", () =>
         {
-            if (services.Store.ListEntries(now.Date, now.Date).FirstOrDefault(e => e.Id == now.Id) is { } then)
-                services.Store.SaveEntry(then with { Receipt = now.Receipt });
+            try
+            {
+                if (services.Store.ListEntries(now.Date, now.Date).FirstOrDefault(e => e.Id == now.Id) is { } then)
+                    services.Store.SaveEntry(then with { Receipt = putBack() });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write("Putting a receipt back", e);
+                services.ShowNote?.Invoke("Couldn't put the receipt back", e.Message, null);
+            }
             refresh?.Invoke();
         });
         return true;

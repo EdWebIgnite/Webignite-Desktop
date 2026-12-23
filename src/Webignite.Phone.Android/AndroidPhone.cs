@@ -91,7 +91,7 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
 
     public void OpenLink(Uri link)
     {
-        if (link.Scheme is not ("http" or "https" or "mailto" or "tel"))
+        if (link.Scheme is not ("http" or "https" or "mailto" or "tel" or "geo"))
             return;
         var open = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(link.AbsoluteUri));
         open.AddFlags(ActivityFlags.NewTask);

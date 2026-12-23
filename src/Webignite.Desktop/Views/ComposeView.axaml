@@ -19,7 +19,7 @@
       <Setter Property="Cursor" Value="IBeam" />
     </Style>
     <Style Selector="Border.addressbox:focus-within">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     </Style>
     <!-- Writing a mail is kept close: the boxes and buttons above the mail are a little smaller than elsewhere, so the
          mail itself gets the room. -->

@@ -103,12 +103,21 @@ public sealed class FileTagBook(LocalStore store, AppSettings settings)
 
     public void ChangeTag(string id, string name, string colour) => SaveTags(FileTags.Change(Tags, id, name, colour));
 
-    /// <summary>Takes a tag off the list and off every file that had it.</summary>
-    public void RemoveTag(string id)
+    /// <summary>Takes a tag off the list and off every file that had it. Returns what puts it back, on the files too.</summary>
+    public Action RemoveTag(string id)
     {
+        var at = Tags.ToList().FindIndex(t => t.Id == id);
+        var tag = at < 0 ? null : Tags[at];
         var had = Files.Values.Where(f => f.Tags.Contains(id)).Select(f => f.Path).ToList();
         SaveTags(FileTags.Remove(Tags, id));
         Set(had, id, false);
+        return () =>
+        {
+            if (tag is null)
+                return;
+            SaveTags(Webignite.Core.Layout.ListUndo.PutBack(Tags, tag, at, t => t.Id));
+            Set(had, id, true);
+        };
     }
 
     private void SaveTags(IReadOnlyList<FileTag> tags)

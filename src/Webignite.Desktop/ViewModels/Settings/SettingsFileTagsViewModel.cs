@@ -63,7 +63,7 @@ public sealed partial class SettingsFileTagsViewModel : ViewModelBase
     internal void RemoveFileTag(FileTagRow row)
     {
         var count = services.FileTags.Count(row.Tag.Id);
-        services.FileTags.RemoveTag(row.Tag.Id);
+        var putBack = services.FileTags.RemoveTag(row.Tag.Id);
         FileTagMessage = count switch
         {
             0 => $"Removed {row.Tag.Name}.",
@@ -71,6 +71,12 @@ public sealed partial class SettingsFileTagsViewModel : ViewModelBase
             _ => $"Removed {row.Tag.Name}, and took it off the {count} files that had it.",
         };
         LoadFileTags();
+        services.OfferUndo(FileTagMessage.TrimEnd('.'), () =>
+        {
+            putBack();
+            FileTagMessage = "";
+            LoadFileTags();
+        });
     }
 }
 

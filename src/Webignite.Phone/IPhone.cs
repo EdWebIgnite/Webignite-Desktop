@@ -60,5 +60,5 @@ public interface IMailViewer : IDisposable
 {
     Control View { get; }
 
-    void Show(string html);
+    void Show(string html, bool pictures);
 }

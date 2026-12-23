@@ -23,7 +23,8 @@ public partial class MainWindow
         services.ApplyShortcut = which => ApplyShortcut(services, which);
         Opened += (_, _) =>
         {
-            if (!OperatingSystem.IsWindows())
+            // The walkthrough runs beside the real copy, which holds these keys already.
+            if (!OperatingSystem.IsWindows() || services.IsDemo)
                 return;
             foreach (var info in GlobalShortcuts.All)
             {

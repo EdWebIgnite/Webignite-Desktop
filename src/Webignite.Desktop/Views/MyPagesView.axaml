@@ -25,7 +25,7 @@
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
     <Style Selector="Border.widget.arranging">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     </Style>
     <Style Selector="Button.minday">
       <Setter Property="Background" Value="Transparent" />
