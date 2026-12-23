@@ -437,7 +437,9 @@ public sealed partial class DrawerTaskEditor : ViewModelBase
         var remind = Time.RemindBefore;
         if (task.Task is { } projectTask)
         {
-            var (_, problems) = services.Projects.ChangeTask(projectTask.Id, t => t with { Title = title, Notes = notes, Due = due, DueTime = time, RemindBefore = remind });
+            // The formatted copy goes only when the words were changed here, or the task's own page would go on showing the old ones.
+            var (_, problems) = services.Projects.ChangeTask(projectTask.Id, t => t with { Title = title, Notes = notes == t.Notes.Trim() ? t.Notes : notes,
+                NotesHtml = notes == t.Notes.Trim() ? t.NotesHtml : "", Due = due, DueTime = time, RemindBefore = remind });
             if (problems.Count > 0)
             {
                 Problem = string.Join(" ", problems);

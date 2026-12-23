@@ -97,7 +97,7 @@ public sealed class BusinessTools(AssistantBusiness business)
         Write(server, $"Added {name} to Contacts", () => business.AddContact(name, email, phone, company, role, client, notes, groups));
 
     [McpServerTool(Name = "update_contact", Title = "Change a person in Contacts", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Changes a person. " + Changes + " A new email or number becomes their main one, keeping the others.")]
+    [Description("Changes a person. " + Changes + " A new email or number becomes their main one, keeping the others. The email of someone who gets a client's quotes or invoices can only be changed by Eddie.")]
     public string UpdateContact(
         [Description("Their name, email or id.")] string contact,
         [Description("A new name.")] string? name = null,

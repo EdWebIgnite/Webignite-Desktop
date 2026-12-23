@@ -106,7 +106,7 @@ public static partial class OwnInvoicing
         if (!CanIssue(s))
             return null;
         var typed = s.Document.Number?.Trim();
-        var taken = all.Where(o => o.Id != s.Id && o.Document.Kind == s.Document.Kind).Select(NumberOf).OfType<string>()
+        var taken = all.Where(o => o.Id != s.Id && o.Document.Kind == s.Document.Kind && !DeletedNumbers.IsStandIn(o)).Select(NumberOf).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Given by the sync server (SharedNumbers), the number is that one, whatever was typed.
         var number = !string.IsNullOrWhiteSpace(given) ? given.Trim()

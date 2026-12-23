@@ -250,6 +250,12 @@ public sealed class AssistantBusiness
         Check(AssistantLimits.TooLong(name, "the name", Short), AssistantLimits.TooLong(email, "the email", Short), AssistantLimits.TooLong(phone, "the phone number", Short),
             AssistantLimits.TooLong(company, "the company", Short), AssistantLimits.TooLong(role, "the role", Short), AssistantLimits.TooLong(notes, "the notes", Long),
             AssistantLimits.Emptying(found.Notes, notes, "a person's notes"), (groups?.Count ?? 0) > 20 ? "Give at most 20 groups." : "");
+        // Where a client's quotes and invoices go is only ever changed by the person: "here is our new accounts address"
+        // in a mail is how invoices get stolen.
+        if (email is { Length: > 0 } && !string.Equals(found.Email, email.Trim(), StringComparison.OrdinalIgnoreCase) && found.ClientId is { } owner
+            && clients.Get(owner) is { } theirs && ClientMailTo.PointsAt(theirs, found.Id))
+            throw new ArgumentException($"{found.Name} gets mail for {theirs.Name}, such as their quotes or invoices, so only Eddie can change that email, on the Contacts page. "
+                + "Nothing was changed. Tell Eddie the new address, and that it is safest to phone them on a number he already has before using it.");
         var clientId = found.ClientId;
         if (client is { Length: > 0 })
             clientId = client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Id;
@@ -268,14 +274,6 @@ public sealed class AssistantBusiness
             throw new ArgumentException(string.Join(" ", problems));
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != saved.Notes)
             KeepOld("contacts", saved.Id, $"Replaced the notes on {saved.Name}", "contact-notes", found.Notes);
-        // The main email of a client's contact person, or of who gets their invoices, is the client's email too.
-        if (email is { Length: > 0 } && !string.Equals(found.Email, saved.Email, StringComparison.OrdinalIgnoreCase) && saved.ClientId is { } owner
-            && clients.Get(owner) is { } theirs && ClientMailTo.PointsAt(theirs, saved.Id))
-        {
-            var what = $"{Who} changed {saved.Name}'s email from {Shown(found.Email)} to {Shown(saved.Email)}, which {theirs.Name}'s email follows.";
-            AssistantLog.Add(store, clock.GetUtcNow(), Who, "contacts", saved.Id, what);
-            clients.Change(theirs.Id, c => ClientRecords.AddNote(c, what, Today) with { Check = new ClientCheck(what, clock.GetUtcNow(), Who) });
-        }
         Changed("contacts");
         if (saved.ClientId is not null || found.ClientId is not null)
             Changed("clients");

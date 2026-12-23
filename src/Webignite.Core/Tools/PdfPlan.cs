@@ -56,6 +56,13 @@ public static class PdfPlan
         [.. pages.Where((_, i) => !picked.Contains(i))];
 
     /// <summary>
+    /// What was put on the pages, once the pages are these (each a page's place before): words and signatures stay with
+    /// their own page wherever it goes, and leave with a page that is left out.
+    /// </summary>
+    public static IReadOnlyList<PdfStamp> Follow(IReadOnlyList<PdfStamp> stamps, IReadOnlyList<int> pages) =>
+        [.. pages.SelectMany((was, now) => stamps.Where(s => s.Page == was).Select(s => s with { Page = now }))];
+
+    /// <summary>
     /// Page numbers as people write them, "1-3, 5, 8-", into pages from 0, in the order written. Null with why
     /// when it can't be read or runs past the end.
     /// </summary>

@@ -89,6 +89,20 @@ internal sealed class Program
         }
     }
 
+    /// <summary>
+    /// Asked when the data on this PC can't be unlocked: start empty, with the old data kept, so a backup can be restored
+    /// from Settings? False leaves everything as it is, and Ignis closes saying why.
+    /// </summary>
+    internal static bool AskToStartEmpty(DataLockedException error)
+    {
+        AppLog.Write("The data couldn't be unlocked", error);
+        if (!OperatingSystem.IsWindows())
+            return false;
+        var text = error.Message + "\n\nStart Ignis empty now, so you can restore a backup? Then open Settings, Backups and pick Restore a backup.\n\n"
+            + "What is on this PC isn't deleted: it is moved to a folder of its own in\n" + DataPaths.Root();
+        return MessageBoxW(IntPtr.Zero, text, "Ignis", 0x34 /* MB_YESNO | MB_ICONWARNING */) == 6 /* IDYES */;
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int MessageBoxW(IntPtr owner, string text, string caption, uint type);
 }

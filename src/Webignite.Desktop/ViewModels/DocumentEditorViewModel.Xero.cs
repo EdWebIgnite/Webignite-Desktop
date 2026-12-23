@@ -133,7 +133,7 @@ public partial class DocumentEditorViewModel
         Save();
         if (!IsChangingInXero)
             return;
-        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany, stored!.Document), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         await Run(() => drafts.UpdateAsync(stored!, target, ClientEmail(CustomerName)));
     }
 
@@ -179,7 +179,7 @@ public partial class DocumentEditorViewModel
         Save();
         if (!IsEditable)
             return; // It went to Xero from another page meanwhile; Save said so.
-        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany, stored!.Document), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         var email = ClientEmail(CustomerName);
         await Run(() => drafts.CreateAsync(stored!, target, contactId, createContact, email));
     }

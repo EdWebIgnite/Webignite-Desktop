@@ -32,6 +32,12 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public SettingsViewModel(AppServices services)
     {
         this.services = services;
+        defaultBoxes = new("due dates and currency", () => $"{InvoiceDueDays}\n{QuoteExpiryDays}\n{CurrencyChoice?.Code}");
+        numberBoxes = new("the next numbers", () => $"{NextQuoteNumber}\n{NextInvoiceNumber}");
+        vatBoxes = new("VAT", () => $"{VatRegistered}\n{VatFrom}\n{VatNumber}\n{VatRate}\n{VatCategoryChoice?.Value}");
+        xeroBoxes = new("the Xero Client ID", () => ClientId ?? "");
+        templateBoxes = new("the email wording", () => string.Join('\n', InvoiceSubject, InvoiceBody, QuoteSubject, QuoteBody, FollowUpSubject, FollowUpBody,
+            ReminderSubject, ReminderBody, StatementSubject, StatementBody));
         Dock = new(services);
         FileTags = new(services);
         Pictures = new(services);
@@ -314,17 +320,30 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     /// </summary>
     public void LoadShared()
     {
-        var documents = services.Settings.Documents;
-        InvoiceDueDays = documents.InvoiceDueDays.ToString();
-        QuoteExpiryDays = documents.QuoteExpiryDays.ToString();
-        CurrencyChoice = Currencies.Of(documents.Currency);
+        defaultBoxes.Read(() =>
+        {
+            var documents = services.Settings.Documents;
+            InvoiceDueDays = documents.InvoiceDueDays.ToString();
+            QuoteExpiryDays = documents.QuoteExpiryDays.ToString();
+            CurrencyChoice = Currencies.Of(documents.Currency);
+        });
         LoadFields();
-        LoadVat();
-        ClientId = services.Settings.Xero.ClientId ?? "";
+        vatBoxes.Read(LoadVat);
+        xeroBoxes.Read(() => ClientId = services.Settings.Xero.ClientId ?? "");
         XeroSwitched();
-        LoadTemplates(services.Settings.EmailTemplates);
+        templateBoxes.Read(() => LoadTemplates(services.Settings.EmailTemplates));
         LoadPrices();
-        MailBrand.LoadBrand();
+        MailBrand.Refresh();
+    }
+
+    // Boxes with a Save button of their own: what is typed there and not saved stays (TypedBoxes).
+    private readonly TypedBoxes defaultBoxes, numberBoxes, vatBoxes, xeroBoxes, templateBoxes;
+
+    /// <summary>What was typed in Settings and not saved, in words for the note on closing; null when nothing was.</summary>
+    public string? Unsaved()
+    {
+        var typed = new[] { defaultBoxes, numberBoxes, vatBoxes, xeroBoxes, templateBoxes, MailBrand.Boxes }.Where(b => b.IsTyped).Select(b => b.Name).ToList();
+        return typed.Count == 0 ? null : $"Settings has changes that aren't saved: {string.Join(", ", typed)}.";
     }
 
     private void UpdateBackupStatus()
@@ -572,6 +591,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             Reminder = new EmailTemplate(ReminderSubject.Trim(), ReminderBody.Replace("\r", "").TrimEnd()),
             Statement = new EmailTemplate(StatementSubject.Trim(), StatementBody.Replace("\r", "").TrimEnd()),
         };
+        templateBoxes.Kept();
         TemplatesMessage = $"Saved at {DateTime.Now:HH:mm}.";
     }
 
@@ -671,6 +691,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             return;
         }
         services.Settings.Documents = services.Settings.Documents with { InvoiceDueDays = due, QuoteExpiryDays = expiry, Currency = CurrencyChoice.Code };
+        defaultBoxes.Kept();
         Money.Currency = CurrencyChoice.Code;
         DefaultsMessage = "Saved. New documents will use these, and amounts show in " + CurrencyChoice.Name + ".";
     }
@@ -687,6 +708,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             return;
         }
         services.Settings.Xero = services.Settings.Xero with { ClientId = clientId };
+        xeroBoxes.Kept();
 
         IsConnecting = true;
         XeroStatus = "Finish signing in to Xero in your browser. This page updates by itself.";
@@ -825,8 +847,8 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     [RelayCommand]
     private void Disconnect()
     {
+        // Only the sign-in kept on this PC goes. The organisation picked is shared, and the other PC still needs it.
         services.Xero?.SignOut();
-        services.Settings.Xero = services.Settings.Xero with { TenantId = null, TenantName = null };
         UpdateXeroStatus();
     }
 

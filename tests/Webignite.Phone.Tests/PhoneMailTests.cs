@@ -198,6 +198,26 @@ public sealed class PhoneMailTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_mail_still_going_when_Android_closed_Ignis_is_mentioned_once_at_the_next_start()
+    {
+        shell.Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel);
+        var list = await Inbox();
+        list.WriteCommand.Execute(null);
+        var mail = Assert.IsType<ComposeViewModel>(shell.Current);
+        mail.To = "lucy@fairfield.example";
+        mail.Subject = "Saturday slots";
+        mail.SendCommand.Execute(null);
+
+        // Closed by Android in the middle: the next start reads the same store.
+        shell.Start();
+        Assert.Contains("Saturday slots", shell.Note!.Text, StringComparison.Ordinal);
+        Assert.Contains("Drafts", shell.Note.Text, StringComparison.Ordinal);
+        shell.CloseNoteCommand.Execute(null);
+        shell.Start();
+        Assert.DoesNotContain("Saturday slots", shell.Note?.Text ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Throwing_a_mail_away_asks_first()
     {
         var list = await Inbox();

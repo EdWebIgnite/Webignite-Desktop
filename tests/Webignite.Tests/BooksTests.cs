@@ -13,12 +13,11 @@ public sealed class BooksTests
         new() { Id = id, Date = date, Memo = id, Lines = lines };
 
     [Fact]
-    public void The_default_chart_has_one_account_for_each_job_the_app_posts_to_and_no_VAT()
+    public void The_default_chart_has_one_account_for_each_job_the_app_posts_to()
     {
-        foreach (var role in new[] { AccountRole.Bank, AccountRole.Debtors, AccountRole.Creditors, AccountRole.DirectorsLoan, AccountRole.ShareCapital, AccountRole.Dividends, AccountRole.RetainedEarnings })
+        foreach (var role in new[] { AccountRole.Bank, AccountRole.Debtors, AccountRole.Creditors, AccountRole.DirectorsLoan, AccountRole.ShareCapital, AccountRole.Dividends, AccountRole.RetainedEarnings, AccountRole.Vat })
             Assert.Single(Chart, a => a.Role == role);
         Assert.Equal(Chart.Count, Chart.Select(a => a.Code).Distinct().Count());
-        Assert.DoesNotContain(Chart, a => a.Name.Contains("VAT", StringComparison.OrdinalIgnoreCase));
         // Every expense category on the money page lands on an account that exists.
         Assert.All(ExpenseCategories.All, c => Assert.Contains(Chart, a => a.Code == ChartOfAccounts.ForExpenseCategory(c)));
     }

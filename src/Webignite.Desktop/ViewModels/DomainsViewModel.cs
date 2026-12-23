@@ -94,6 +94,9 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         ShowForm = true;
     }
 
+    /// <summary>What the open form holds that isn't saved, in words for the note on closing; null when nothing.</summary>
+    internal string? Unsaved() => ShowForm && FormName.Trim().Length > 0 ? $"{FormName.Trim()} in Domains and hosting isn't saved." : null;
+
     [RelayCommand]
     private void CancelForm()
     {

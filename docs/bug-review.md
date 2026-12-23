@@ -1,6 +1,7 @@
 # Bug review, section by section
 
-A read through the code for bugs, one section of the app at a time. Investigation only: nothing here is fixed yet.
+A read through the code for bugs, one section of the app at a time. What has been fixed since says so after its number;
+the rest is still open. The text of a fixed one describes the app as it was.
 Each finding was found by reading the code and was not reproduced in the running app, unless it says so.
 "Plausible" means the code allows it but one link in the chain was not traced.
 
@@ -17,33 +18,33 @@ the spreadsheet import, statements and reminders, and the whole client page.
 
 ### Serious
 
-- **B1. Removing a payment on the Money page leaves the invoice paid.** `MoneyViewModel.cs` `Delete` removes the money
+- **B1 (fixed). Removing a payment on the Money page leaves the invoice paid.** `MoneyViewModel.cs` `Delete` removes the money
   entry only. There is no way to take a wrong payment off an invoice made in Ignis.
-- **B2. Changing the customer on a draft keeps the old customer's email and address.** The editor only swaps the name
+- **B2 (fixed). Changing the customer on a draft keeps the old customer's email and address.** The editor only swaps the name
   (`DocumentEditorViewModel.Build`). The PDF prints the old address (`DocumentSheets.Addressed`), and the mail's To
   falls back to the old email when the new client has none (`OwnDocumentMail.AddressFor`). Happens on a copy of, or a
   draft from an assistant, Xero or a spreadsheet that carries an address or email.
 
 ### Medium
 
-- **B3. A payment reversed in Xero is never noticed.** Settled invoices are not checked again
+- **B3 (fixed). A payment reversed in Xero is never noticed.** Settled invoices are not checked again
   (`Receivables.NeedsChecking`). For invoices made in Xero the amounts refresh but it still says Paid
   (`XeroDocumentWatch`, `Settled = fresh.Settled ?? current.Settled`). A quote marked accepted never becomes Invoiced.
-- **B4. Deleting the newest invoice frees its number** when not signed in to the sync server
+- **B4 (fixed). Deleting the newest invoice frees its number** when not signed in to the sync server
   (`OwnInvoicing.NextNumber` is the highest still in the list plus one). The delete tip says it isn't used again.
-- **B5. Renaming a client strands their retainers and credit held.** Both go by name (`Retainer.ClientName`,
+- **B5 (fixed). Renaming a client strands their retainers and credit held.** Both go by name (`Retainer.ClientName`,
   `ClientCredit.Held`); the page only warns about quotes and invoices.
-- **B6. A deleted client comes back from Xero** if it was made by hand and linked to a Xero contact later.
+- **B6 (fixed). A deleted client comes back from Xero** if it was made by hand and linked to a Xero contact later.
   `XeroClientWatch` only skips ids of the form `xc-…`.
-- **B7. Removing a paid bill's expense on the Money page leaves the bill paid.** Same cause as B1.
-- **B8. A zero-rated client on a VAT registered company gets VAT in Xero.** The tax type sent comes from the company
+- **B7 (fixed). Removing a paid bill's expense on the Money page leaves the bill paid.** Same cause as B1.
+- **B8 (fixed). A zero-rated client on a VAT registered company gets VAT in Xero.** The tax type sent comes from the company
   alone (`CompanyBilling.XeroTaxType`). Ignis then reports a mismatch. Not Webignite itself.
-- **B9. Books count VAT as income for a VAT registered company.** `Postings.Income` posts the invoice total. Not
+- **B9 (fixed). Books count VAT as income for a VAT registered company.** `Postings.Income` posts the invoice total. Not
   Webignite itself.
-- **B10. Reports and the income projection ignore the company picked.** The Month tab follows it
+- **B10 (fixed). Reports and the income projection ignore the company picked.** The Month tab follows it
   (`ReportsViewModel.Refresh`, `MoneyViewModel.UpdateIncome`). Only with more than one company.
 
-- **B27. Personal spends on a card are booked as business expenses.** A spend marked Personal goes to account 6900
+- **B27 (fixed). Personal spends on a card are booked as business expenses.** A spend marked Personal goes to account 6900
   in the books (`ChartOfAccounts.ForExpenseCategory`) and counts in the Money page's and Reports' expenses, though the
   personal sheet treats it as money to be paid back.
 
@@ -82,7 +83,7 @@ the spreadsheet import, statements and reminders, and the whole client page.
   (`DocumentImport.Build`).
 - **B24.** The retainer editor saves the copy it opened, so a pause made meanwhile is undone.
 - **B25.** Renewal expenses and new bank lines carry no company, so they show under every company.
-- **B33 (Medium, found while reading the layouts). On Recurring, the "Domains and hosting" tab shows a line of
+- **B33 (fixed) (Medium, found while reading the layouts). On Recurring, the "Domains and hosting" tab shows a line of
   code text instead of a page.** Clicking it puts the words "Webignite.Desktop.ViewModels.DomainsViewModel" on
   screen: the part behind the tab has no layout mapped to it any more (`RetainersView` shows `Renewals`, and
   `App.axaml` maps no layout to `DomainsViewModel`). Its old layout, `DomainsView.axaml`, is still in the project
@@ -123,33 +124,34 @@ Not read here: putting a mailbox on a phone (`MailboxTransfer`, `MyMailboxes`), 
 
 ### Medium
 
-- **M1. The mailbox password can go out unencrypted.** Connections use `SecureSocketOptions.Auto`
+- **M1 (fixed). The mailbox password can go out unencrypted.** Connections use `SecureSocketOptions.Auto`
   (`MailService.cs`), which on ports 143 and 587 uses STARTTLS only when the server offers it. A server that doesn't
   offer it, or a network that strips the offer, gets the sign-in in clear text. Nothing insists on encryption.
-- **M2. Conversations join on subject alone.** `MailThreads.Group` puts any mail whose subject starts with Re: or
+- **M2 (fixed). Conversations join on subject alone.** `MailThreads.Group` puts any mail whose subject starts with Re: or
   Fwd: with other mail of the same subject in that mailbox, whoever it is from and however far apart. "Re: Invoice"
   from two clients becomes one conversation. Deleting or archiving the row takes both, and opening it marks every
   unread mail in it as read (`MailViewModel.ShowInThread`).
-- **M3. Delete in Trash removes mail for good with no question and no Undo** (`MailService.DeleteAsync`,
+- **M3 (fixed). Delete in Trash removes mail for good with no question and no Undo** (`MailService.DeleteAsync`,
   `MailViewModel.DeleteMail`). The Delete and Backspace keys do it straight away.
-- **M4. A mail set to send later tells the recipient an assistant drafted it.** The draft is sent as stored
+- **M4 (fixed). A mail set to send later tells the recipient an assistant drafted it.** The draft is sent as stored
   (`MailCheck.SendScheduled`), and a draft from Claude or ChatGPT saved in the editor carries
   `X-Webignite-Drafted-By` and `X-Webignite-Edited` headers. A mail sent straight away does not carry them.
 
-- **M15. Undo after deleting a contact doesn't put their roles back.** Deleting a person takes them off their client
+- **M15 (fixed). Undo after deleting a contact doesn't put their roles back.** Deleting a person takes them off their client
   as contact person and as who gets quotes, invoices and statements (`ContactService.Forget`). Undo saves the person
   again (`Restore`) but the client no longer points at them, so invoices go to whatever address is left.
 
-- **M18. Attachments sent inline don't show.** The reader lists `message.Attachments` (`MailReader.Attachments`),
+- **M18 (fixed). Attachments sent inline don't show.** The reader lists `message.Attachments` (`MailReader.Attachments`),
   which leaves out parts marked inline. Apple Mail and phones often send PDFs and pictures that way, so a proof of
   payment can arrive with no attachment to open.
-- **M19. Money sorting can move a client's mail out of the inbox.** `MoneyMail.Spot` goes by words in the subject
+- **M19 (fixed). Money sorting can move a client's mail out of the inbox.** `MoneyMail.Spot` goes by words in the subject
   ("invoice", "statement", "payment received") and does not look at whether the sender is a client. A client's
   "Question about my invoice" with no number of ours in it goes to Supplier invoices, unread.
-- **M20. Search only finds mail already on this PC**, and only by subject, people and the first line
+- **M20 (partly fixed). Search only finds mail already on this PC**, and only by subject, people and the first line
   (`LocalStore.SearchMail`). That is the newest 300 of Inbox, Sent and Drafts, plus folders that were opened and
   older mail that was loaded. Nothing is asked of the server. The client page's mail, keep in touch and the nudges
   have the same limit.
+  Now: Search now has a link that asks the mail servers. Still open: the client page's mail, keep in touch and the nudges only know the mail on this PC.
 
 ### Low
 
@@ -221,27 +223,28 @@ Not read here: the Morning, Friday and month-end cards, which are left for the s
 
 ### Medium
 
-- **P1. Chase and "finish the draft" to-dos stay open after the work is done.** They are ticked off only when a
+- **P1 (fixed). Chase and "finish the draft" to-dos stay open after the work is done.** They are ticked off only when a
   reminder mail goes or Xero says paid (`LocalStore.TickOffChasing` callers). Recording a payment on an invoice made
   in Ignis, the bank import, a void, accepting a quote, or finishing or deleting the draft leaves "Chase overdue
   INV-0012" on the list.
-- **P2. Undo of a deleted comment or project message doesn't survive sync.** Deleting sets the deleted mark without
+- **P2 (fixed). Undo of a deleted comment or project message doesn't survive sync.** Deleting sets the deleted mark without
   moving the changed time, and Undo clears the mark with the old changed time (`ProjectService.DeleteComment`,
   `RestoreComment`, `DeleteMessage`, `RestoreMessage`). Once the delete has reached the sync server, the merge
   deletes it again (`RecordMerge.Deleted`). Tasks, headings and projects are put back properly.
-- **P3. Google entries that run over several days show on the first day only.** An event has one date
+- **P3 (fixed). Google entries that run over several days show on the first day only.** An event has one date
   (`GoogleEvents.Read`). A week of leave shows on day one, Find a time offers the other days as free, and a
   proposal that moves such a meeting sends it back to Google as a one-day entry (`GoogleEvents.Patch`).
-- **P4. A forgotten timer keeps up to 16 hours without asking.** Stopping a timer left running overnight or over a
+- **P4 (fixed). A forgotten timer keeps up to 16 hours without asking.** Stopping a timer left running overnight or over a
   weekend saves 16 hours on the day it started (`TimeRules.Stop`), ready to be invoiced.
-- **P5. Invites in mail are only half handled.** A cancellation is offered as an invite to add, a repeating invite
+- **P5 (partly fixed). Invites in mail are only half handled.** A cancellation is offered as an invite to add, a repeating invite
   adds its first date only, the organiser gets no accept or decline, and the entry is kept in Ignis on this PC only,
   not in Google (`MeetingInvites.FromCalendar`, `MailReaderViewModel.AddMeeting`).
+  Now: Cancelled, moved and repeating invites are handled. Still open: accept or decline to the organiser, and putting the entry in Google.
 
-- **P15. Small, Medium and Large on a widget's size menu do nothing.** The menu calls `MyPagesViewModel.ResizeTo`,
+- **P15 (fixed). Small, Medium and Large on a widget's size menu do nothing.** The menu calls `MyPagesViewModel.ResizeTo`,
   which only acts while a drag is under way (`BeginArranging` sets the page it works from, and the menu never calls
   it). Dragging a corner still sizes a widget. My pages and Overview's widgets both.
-- **P17. Notes changed in the Tasks drawer are lost on a task whose description has formatting.** The drawer saves
+- **P17 (fixed). Notes changed in the Tasks drawer are lost on a task whose description has formatting.** The drawer saves
   the plain notes only (`DrawerTaskEditor.Save`); the task pane shows the formatted copy, which is left as it was
   (`RichNotes.Read` prefers it). The drawer then shows one text and the task another.
 
@@ -343,13 +346,13 @@ Not read: the page layouts (XAML), and the windows that the global shortcuts ope
 
 ### Serious
 
-- **C1. Delete in Files can delete for good while saying "in the Recycle Bin".** Delete (the key or the menu) asks
+- **C1 (fixed). Delete in Files can delete for good while saying "in the Recycle Bin".** Delete (the key or the menu) asks
   nothing and sends the files to Windows' Recycle Bin with every Windows question switched off
   (`FileOps.Recycle`, `UIOption.OnlyErrorDialogs`). On a place with no Recycle Bin (a network share or NAS, most USB
   sticks, a file too big for the bin) Windows then deletes for good without asking, and Ignis still says "is in the
   Recycle Bin". Files' Undo doesn't cover deletes. The same call is behind Duplicate files, the picture viewer's
   delete, Undo of a copy and the PDF tools' Save. Needs a test on a USB stick or a network folder.
-- **C2. Searching Notes stops working once any note has an emoji in it.** The search folds each note's text one
+- **C2 (fixed). Searching Notes stops working once any note has an emoji in it.** The search folds each note's text one
   character at a time, and half an emoji can't be folded, so it throws (`NoteRules.Fold`). Confirmed by running the
   search rule on a note with a cake emoji: it throws on any search word. On the page the list is emptied first and
   the page's "busy listing" mark is then left on, so picking a notebook or a note does nothing until the page is
@@ -357,15 +360,15 @@ Not read: the page layouts (XAML), and the windows that the global shortcuts ope
 
 ### Medium
 
-- **C3. Filled-in words and signatures on a PDF can land on the wrong page.** They are kept by page number
+- **C3 (fixed). Filled-in words and signatures on a PDF can land on the wrong page.** They are kept by page number
   (`PdfViewModel.stamps`). Taking out a page before them doesn't move the numbers, so a signature on page 3 is
   saved onto what was page 4 (`Remove`). Dragging pages into a new order drops them all without saying so
   (`MovePicked`), and Take out and Split leave them out of the new PDFs.
-- **C4. Turn, flip, crop and resize rewrite the photo.** The file is saved again at 92% and loses its camera details
+- **C4 (fixed). Turn, flip, crop and resize rewrite the photo.** The file is saved again at 92% and loses its camera details
   (date taken, place, colour profile) (`PictureTools.SaveInPlace`). In the viewer one key does it (R, F), with Undo
   putting the old file back while the note shows. In Files, Undo of Turn only turns it back, saving it a second
   time; the original is gone. On a GIF the viewer writes a PNG under the .gif name and the animation is lost.
-- **C5. A queued move deletes what it never copied.** Folders, and files over 50 MB, are copied by the queue and the
+- **C5 (fixed). A queued move deletes what it never copied.** Folders, and files over 50 MB, are copied by the queue and the
   originals deleted afterwards (`CopyJob.Work`). The list of what to copy is made at the start; anything saved into
   the folder while the copy runs is deleted with it, uncopied. Plausible.
 
@@ -442,12 +445,12 @@ Not read: the page layouts (XAML).
 
 ### Medium
 
-- **T1. Site check calls every site down when the PC's own internet is off.** A visit that fails for any reason
+- **T1 (fixed). Site check calls every site down when the PC's own internet is off.** A visit that fails for any reason
   counts as the site not answering (`SiteChecker.PingAsync`), and nothing checks that the PC is online first
   (`UptimeWatch.RunAsync`). After two rounds offline, on a train or with the router down, every watched site gets
   an "is down" alert and a flashing taskbar, the misses are counted against each client's "% up" for 30 days
   (`Uptime.Record`), and "back up, it was down for 3 hours" follows for each when the internet returns.
-- **T2. Crawling with JavaScript runs as whoever is signed in in the Ignis browser.** The crawler's hidden browser
+- **T2 (fixed). Crawling with JavaScript runs as whoever is signed in in the Ignis browser.** The crawler's hidden browser
   uses the same profile, cookies and saved logins as the Browser tool (`AppServices.NewPageReader` and `NewBrowser`
   both point at the "browser" folder). Every page is then read as the signed-in person sees it, with admin bars and
   edit links, and links only a signed-in person has (log out, clear cache, and whatever a plugin puts there) are
@@ -502,27 +505,27 @@ back what an assistant changed, the setup guide and the sync server's side of th
 
 ### Serious
 
-- **S1. A backup leaves out the receipts, card statements and files on tasks, though the page says "everything".**
+- **S1 (fixed). A backup leaves out the receipts, card statements and files on tasks, though the page says "everything".**
   The backup file holds the database, its key and a date, and nothing else (`Backups.Seal`). Receipts for expenses
   and supplier bills (`ReceiptFiles`, the "receipts" folder), kept card statements (`CardStatementKeeping`), files
-  attached to project tasks (`ProjectService.Attach`), chat files and the month-end packs are ordinary files beside
+  attached to project tasks (`ProjectService.Attach`) and the month-end packs are ordinary files beside
   the database and are never copied. Settings says "an encrypted copy of everything" and restore says it "replaces
   everything". After a dead disk, a restore brings back every expense with the name of a slip that no longer
   exists. Confirmed by reading what goes into the file; a restore onto an empty PC was not run.
 
 ### Medium
 
-- **S2. Typing in Settings that isn't saved yet is dropped without a word.** Going to another page and coming
+- **S2 (fixed). Typing in Settings that isn't saved yet is dropped without a word.** Going to another page and coming
   back, or pressing F5, reads the saved settings into the boxes again (`MainViewModel.OnCurrentChanged` and
   `RefreshPage` call `SettingsViewModel.Refresh`, which runs `LoadShared`). That wipes half-written email wording
   (ten boxes), mail branding and a logo just picked, VAT details, due days, next numbers and the Xero client ID.
   Closing the app does the same, as these boxes are not part of what is saved on the way out.
-- **S3. A big backup can be made but not restored.** Restore unlocks the whole backup into memory before writing
+- **S3 (fixed). A big backup can be made but not restored.** Restore unlocks the whole backup into memory before writing
   anything (`Backups.Stage`, a `MemoryStream`), which stops at about 2 GB and needs free memory of twice the
   backup's size or so on the way there. Mail bodies and chat files live in the database, so it grows for years.
   Making the backup has no such limit, as it is streamed. Running out of memory is also not one of the errors the
   Restore button expects, so it would show a general error. Needs a test with a large database.
-- **S4. Disconnect Xero on one PC cuts the other PC off too.** The Xero settings are shared between PCs and carry
+- **S4 (fixed). Disconnect Xero on one PC cuts the other PC off too.** The Xero settings are shared between PCs and carry
   the organisation picked. Disconnect clears it (`SettingsViewModel.Disconnect`), the next sync takes that to the
   other PC, and there Ignis stops reaching Xero ("Not connected") although that PC is still signed in
   (`AppServices.XeroApiFor` needs the organisation). It comes right when either PC connects again. The likely
@@ -631,68 +634,68 @@ themselves (174 of them, checked only for being whole and not repeated by mistak
 
 ### Medium
 
-- **X1. When the data can't be unlocked, Ignis says to restore a backup and then closes, and restore is only
+- **X1 (fixed). When the data can't be unlocked, Ignis says to restore a backup and then closes, and restore is only
   inside Ignis.** A missing or unreadable key stops start-up with a message box and the app ends
   (`LocalStore.OpenDefault` from `App.OnFrameworkInitializationCompleted`, `Program.ReportCrash`). The message says
   "Restore your latest backup", but Restore a backup is in Settings, which can't be reached. The way out, moving
   the data folder aside by hand so Ignis starts empty, is not said anywhere. A key Windows can no longer open
   (after a reset Windows password, or data copied from another PC) shows Windows' own wording instead.
-- **X2. Restart to update, and Windows shutting down or restarting, skip the saving a normal close does.** The
+- **X2 (fixed). Restart to update, and Windows shutting down or restarting, skip the saving a normal close does.** The
   update button hands straight over to the updater, which ends the app (`UpdateViewModel.Restart`); only the
   ChatGPT tunnel and the connector are stopped first. A Windows shutdown, restart or sign-out is let through at
   once (`MainWindow.OnClosing` saves open work only for a normal close). In both cases a quote, client or note
   being edited loses what wasn't saved yet, and a mail still in its Undo wait or on its way is dropped. Windows
   Update restarting the PC overnight with Ignis open is the likely case. The mail part is plausible.
-- **X3. Some open work is not saved or asked about when Ignis closes, even normally.** Closing saves Money,
+- **X3 (fixed). Some open work is not saved or asked about when Ignis closes, even normally.** Closing saves Money,
   quotes and invoices, notes, projects, My pages, Overview, the calendar, contacts and clients
   (`MainViewModel.KeepOpenWork`). It does not look at PDF tools with unsaved changes, a marked-up screenshot, a
   recurring invoice or renewal being typed, or Settings (S2), and a copy or move still running in Files is cut off
   part way (the open point in C6). A new screenshot also replaces the one open in Mark-up, marks, numbered notes
   and all, without a question (`MarkupViewModel.Show`).
-- **X4. Moving a Google meeting from Ignis mails every guest, and nothing says so.** Fix on the morning card, and
+- **X4 (fixed). Moving a Google meeting from Ignis mails every guest, and nothing says so.** Fix on the morning card, and
   saying yes to a meeting move Claude or ChatGPT proposed, change the meeting in Google with "tell all guests"
   switched on (`GoogleCalendarSession.PatchEventAsync`, `sendUpdates=all`). The button's tip only says where the
   meeting goes. Undo moves it back and mails them a second time.
 
-- **X14. Two PCs changing the same client, contact, spend, bill, recurring invoice or draft quote: the later save
+- **X14 (fixed). Two PCs changing the same client, contact, spend, bill, recurring invoice or draft quote: the later save
   replaces the earlier one whole.** Project work is merged field by field, but these are taken as "the newer copy
   wins" (`SyncService.TakeInShared`, `SharedMerge`); on a quote or invoice only payments, credit notes, the sent
   and chased marks and attachments are kept from both. They also travel only with the full sync every 15 minutes
   (`SyncTiming.FullEvery`): the "send within seconds" is wired to project changes alone (`AppServices.SendSoon`).
   So one person adding a phone number to a client while the other fixes the address in the same quarter hour
   loses one of the two, and nothing says so. A PC whose clock runs ahead always wins.
-- **X15. A reply from the sync server that gets lost signs the PC or phone out.** Every 15 minutes each device
+- **X15 (fixed). A reply from the sync server that gets lost signs the PC or phone out.** Every 15 minutes each device
   swaps its kept sign-in for a new one. The server treats an old one coming back as stolen and ends the session
   (`AccountService.Refresh`, `ServerStore.RotateSession`), and the app then forgets its sign-in and the workspace
   key (`AccountClient.EnsureAccess`). If the server makes the swap but its answer never arrives (the connection
   drops, the PC sleeps, a time-out), the next try is exactly that case. Sync stops until someone signs in again
   with the password. Plausible; there is no allowance for a repeat of the last swap.
-- **X16. Nothing stops a third person joining, and the app only knows two.** The server lets the owner invite
+- **X16 (fixed). Nothing stops a third person joining, and the app only knows two.** The server lets the owner invite
   again and again (`ServerStore.AddAccount` has no limit), while the PCs share one record of "owner and member"
   (`TeamRecord`, `SyncService.TakeOnTeam`). A third person would take on the same identity as the second: their
   tasks, comments, chat and status would be one person's. It also explains S15. Plausible.
-- **X17. Claude or ChatGPT can change where a client's invoices go, without the yes that client details need.**
+- **X17 (fixed). Claude or ChatGPT can change where a client's invoices go, without the yes that client details need.**
   A client's own details only wait as suggestions (`AssistantBusiness.UpdateClient`), and a prepared invoice keeps
   the address saved on the client. But `update_contact` changes a person's email at once, and when that person is
   the one the client's invoices go to, the client's mail follows (`AssistantBusiness.UpdateContact`). It is noted
   on the client and listed under what the assistant changed, with no Put back. "We have a new accounts address"
   in a mail is the classic invoice fraud, and this is the one place an assistant could act on it.
 
-- **X31. Three assistant tools read mailboxes that are not shared with assistants.** `search_mail` and `read_mail`
+- **X31 (fixed). Three assistant tools read mailboxes that are not shared with assistants.** `search_mail` and `read_mail`
   keep to the mailboxes ticked "assistants may read" (`AssistantMail.Visible`). But `triage` lists the sender,
   subject and date of unanswered mail from the inbox of every mailbox (`AssistantPa.Inbox` goes through all of
   them), `morning_sweep` hands over who and what the sent mail gone quiet was about from every mailbox, and
   `draft_reply` takes any mailbox's id and answers with that mail's sender and subject. The words of the mails stay
   out of reach, but the headings of a private mailbox do not. These tools are offered whether or not the personal
   assistant tools are on. Confirmed by reading.
-- **X34. Quick search (Ctrl+K) finds nothing while any recent mail has a preview cut through an emoji.** A mail's
+- **X34 (fixed). Quick search (Ctrl+K) finds nothing while any recent mail has a preview cut through an emoji.** A mail's
   preview is cut at 140 characters (`MailText.Preview`), which can leave half an emoji at the end. Search folds
   every candidate's text as a whole (`QuickSearch.Fold`), and that fails on half an emoji, for the whole search,
   not just that mail. Once the newest 1 500 mails are read in, every key typed fails the same way and the list
   stays empty (`QuickSearchViewModel.Refresh` has no guard). The failure is confirmed with a scratch test: one mail
   whose preview ends in half an emoji makes `QuickSearch.Find` throw. The empty list on screen is by reading. It
   is the same family as C2.
-- **X28. On the phone, a mail being sent exists only in memory until it has gone.** Send closes the screen, waits
+- **X28 (fixed). On the phone, a mail being sent exists only in memory until it has gone.** Send closes the screen, waits
   five seconds for Undo and then sends, all inside the open app (`PhoneShell.SendAfterUndo`,
   `ComposeViewModel.TrySend`). Nothing is put in Drafts first and no background job carries it. Swiping Ignis
   away, or Android closing it, in those seconds or while a slow send with attachments is under way loses the

@@ -157,7 +157,7 @@ public partial class DocumentEditorViewModel
             return Task.CompletedTask;
         }
         var reason = CreditReason;
-        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany, stored!.Document), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         Crediting = false;
         return Correct(async corrections =>
         {

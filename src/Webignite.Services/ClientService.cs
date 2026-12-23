@@ -47,7 +47,8 @@ public sealed class ClientService(LocalStore store, TimeProvider? clock = null)
             return (null, problems);
         T Typed<T>(Func<Client, T> field, Client current) =>
             loaded is not null && EqualityComparer<T>.Default.Equals(field(edited), field(loaded)) ? field(current) : field(edited);
-        var saved = store.UpdateClient(edited.Id, current => current with
+        Client? before = null;
+        var saved = store.UpdateClient(edited.Id, current => ClientNames.Renamed(before = current, current with
         {
             Name = Typed(c => c.Name, current),
             Company = Typed(c => c.Company, current),
@@ -61,9 +62,22 @@ public sealed class ClientService(LocalStore store, TimeProvider? clock = null)
             HourlyRate = Typed(c => c.HourlyRate, current),
             VatNumber = Typed(c => c.VatNumber, current),
             ZeroRated = Typed(c => c.ZeroRated, current),
-        }) ?? store.SaveClient(edited with { Created = edited.Created == default ? clock.GetUtcNow() : edited.Created });
+        })) ?? store.SaveClient(edited with { Created = edited.Created == default ? clock.GetUtcNow() : edited.Created });
+        CarryName(before, saved);
         KeepPeopleInStep(saved);
         return (saved, []);
+    }
+
+    // Retainers and renewals go by the client's name, so a new name goes to them too, or their invoices would be made
+    // out to a client who isn't there.
+    private void CarryName(Client? before, Client? after)
+    {
+        if (before is null || after is null || ClientDirectory.Key(before.Name) is not { Length: > 0 } old || old == ClientDirectory.Key(after.Name))
+            return;
+        foreach (var retainer in store.ListRetainers().Where(r => ClientDirectory.Key(r.ClientName) == old))
+            store.SaveRetainer(retainer with { ClientName = after.Name });
+        foreach (var renewal in store.ListRenewals().Where(r => ClientDirectory.Key(r.ClientName) == old))
+            store.SaveRenewal(renewal with { ClientName = after.Name });
     }
 
     /// <summary>
@@ -79,9 +93,11 @@ public sealed class ClientService(LocalStore store, TimeProvider? clock = null)
         var problems = ClientDirectory.Check(ClientSuggestions.Apply(current, waiting, taking), store.ListClients());
         if (problems.Count > 0)
             return (null, problems);
-        var saved = store.UpdateClient(id, c => c.Suggested is { } still
-            ? ClientSuggestions.Apply(c, still, taking) with { Suggested = ClientSuggestions.Without(ClientSuggestions.Apply(c, still, taking), still, taking) }
+        Client? before = null;
+        var saved = store.UpdateClient(id, c => (before = c).Suggested is { } still
+            ? ClientNames.Renamed(c, ClientSuggestions.Apply(c, still, taking) with { Suggested = ClientSuggestions.Without(ClientSuggestions.Apply(c, still, taking), still, taking) })
             : c);
+        CarryName(before, saved);
         if (saved is not null)
             KeepPeopleInStep(saved);
         return (saved, []);

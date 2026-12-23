@@ -136,6 +136,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             LockNow();
         Services.UseCurrency();
         Home();
+        SayIfUnsent();
         CheckForUpdateAsync().Forget("Looking for a newer Ignis");
     }
 
@@ -375,6 +376,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         var undone = false;
         var going = false;
         var waiting = new CancellationTokenSource();
+        mail.KeepWhileGoing();
+        Services.Store.SetSetting(SendingName, Named(mail));
         Tell("Sending…", actionText: "Undo", action: () =>
         {
             // The note stays up while the mail goes, which can take a while on a slow line: by then it is too late
@@ -399,12 +402,29 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             waiting.Dispose();
         }
         if (undone)
+        {
+            Services.Store.SetSetting(SendingName, "");
             return;
+        }
         going = true;
         // Undo comes off the note now, so it isn't offered for a mail already on its way.
         Tell("Sending…");
         var (sent, said) = await mail.SendNowAsync();
+        Services.Store.SetSetting(SendingName, "");
         Tell(said, problem: !sent);
+    }
+
+    private const string SendingName = "phone-sending";
+
+    private static string Named(ComposeViewModel mail) => string.IsNullOrWhiteSpace(mail.Subject) ? "A mail with no subject" : $"\"{mail.Subject.Trim()}\"";
+
+    /// <summary>Ignis was closed before the last mail had gone: says so, as it may only be in Drafts.</summary>
+    private void SayIfUnsent()
+    {
+        if (Services.Store.GetSetting<string>(SendingName) is not { Length: > 0 } mail)
+            return;
+        Services.Store.SetSetting(SendingName, "");
+        Tell($"{mail} was still going when Ignis closed. If it isn't in Sent, it's in Drafts.", problem: true);
     }
 
     /// <summary>Set once the app is closing: no screen is put up after that, a mail that couldn't be kept included.</summary>

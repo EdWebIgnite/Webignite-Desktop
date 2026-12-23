@@ -26,6 +26,9 @@ public sealed class CopyQueue(Func<FileTagBook> tags)
     private readonly Queue<CopyJob> waiting = new();
     private bool running;
 
+    /// <summary>A copy or move is under way or waiting.</summary>
+    public bool IsWorking => Jobs.Any(j => j.IsActive);
+
     /// <summary>The jobs to show: running, waiting, and stopped or failed ones until they are put away.</summary>
     public ObservableCollection<CopyJob> Jobs { get; } = [];
 
@@ -98,6 +101,9 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
 
     /// <summary>Each item copied or moved and where it went, once the job has finished.</summary>
     public IReadOnlyList<(string From, string To)> Pairs => pairs;
+
+    /// <summary>A move left something where it was: a file saved or changed there while the copy ran.</summary>
+    public bool LeftBehind { get; private set; }
 
     /// <summary>Raised on the screen's thread when the job has finished, stopped or failed.</summary>
     public event EventHandler? Finished;
@@ -217,6 +223,7 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
     private void Work()
     {
         var plan = new List<(string From, string To, long Size)>();
+        var copied = new Dictionary<string, CopiedFile>(StringComparer.OrdinalIgnoreCase);
         var folders = new List<string>();
         var tops = new List<(string From, string To)>();
         var names = Directory.EnumerateFileSystemEntries(Into).Select(Path.GetFileName).OfType<string>().ToList();
@@ -263,6 +270,8 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
             var count = 0;
             foreach (var (from, to, _) in plan)
             {
+                var written = File.GetLastWriteTimeUtc(from);
+                long size = 0;
                 using (var source = File.OpenRead(from))
                 using (var target = new FileStream(to, FileMode.CreateNew, FileAccess.Write))
                 {
@@ -274,6 +283,7 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
                         stop.Token.ThrowIfCancellationRequested();
                         target.Write(buffer, 0, read);
                         done += read;
+                        size += read;
                         if (Environment.TickCount64 - lastShown > 200)
                         {
                             lastShown = Environment.TickCount64;
@@ -282,7 +292,8 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
                         }
                     }
                 }
-                File.SetLastWriteTime(to, File.GetLastWriteTime(from));
+                File.SetLastWriteTimeUtc(to, written);
+                copied[Path.GetFullPath(from)] = new CopiedFile(from, size, written);
                 count++;
                 var files = count;
                 var bytes = done;
@@ -306,12 +317,7 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
         }
         if (Move)
             foreach (var (from, _) in tops)
-            {
-                if (Directory.Exists(from))
-                    Directory.Delete(from, recursive: true);
-                else
-                    File.Delete(from);
-            }
+                LeftBehind |= !FileMoves.RemoveMoved(from, copied);
         lock (pairs)
             pairs.AddRange(tops);
     }

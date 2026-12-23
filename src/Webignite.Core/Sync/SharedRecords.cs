@@ -43,9 +43,10 @@ public static class SharedMerge
     /// A quote or invoice: the copy changed later, but what happened to it is never undone by an older copy. Once
     /// approved, emailed, chased, settled or taken off To approve on either PC it stays so; the link to Xero keeps
     /// whichever copy got furthest with Xero; credit notes and attachments made on either PC are all kept, and so are
-    /// payments recorded on either PC against one made final in Webignite.
+    /// payments recorded on either PC against one made final in Webignite. When <paramref name="combined"/>, the newer
+    /// copy already holds what each PC changed (<see cref="ThreeWay"/>), so a payment Xero took back isn't put back here.
     /// </summary>
-    public static StoredDocument Document(StoredDocument older, StoredDocument newer) => OwnInvoicing.Settle(newer with
+    public static StoredDocument Document(StoredDocument older, StoredDocument newer, bool combined = false) => OwnInvoicing.Settle(newer with
     {
         Delivery = new Delivery
         {
@@ -56,8 +57,8 @@ public static class SharedMerge
             Chased = Latest(older.Delivery.Chased, newer.Delivery.Chased),
             ChaseCount = Math.Max(older.Delivery.ChaseCount, newer.Delivery.ChaseCount),
         },
-        Settled = newer.Settled ?? older.Settled,
-        OffApprovals = newer.OffApprovals ?? older.OffApprovals,
+        Settled = combined ? newer.Settled : newer.Settled ?? older.Settled,
+        OffApprovals = combined ? newer.OffApprovals : newer.OffApprovals ?? older.OffApprovals,
         Xero = Link(older, newer),
         FromXero = newer.FromXero ?? older.FromXero,
         CreditNotes = [.. newer.CreditNotes.Concat(older.CreditNotes).DistinctBy(c => c.Id, StringComparer.OrdinalIgnoreCase)],

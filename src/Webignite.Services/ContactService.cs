@@ -75,22 +75,28 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         return added;
     }
 
-    /// <summary>Removes a person. Returns them, for Undo.</summary>
-    public Person? Delete(string id)
+    /// <summary>Removes a person. Returns them, with their client as it was, for Undo (<see cref="Restore"/>).</summary>
+    public RemovedPerson? Delete(string id)
     {
         if (store.GetContact(id) is not { } gone)
             return null;
+        var client = gone.ClientId is { } theirs ? store.GetClient(theirs) : null;
         store.DeleteContact(id);
         if (gone.ClientId is { } clientId)
             Forget(clientId, id);
         Changed?.Invoke();
-        return gone;
+        return new RemovedPerson(gone, client);
     }
 
-    /// <summary>Puts a deleted person back, for Undo. Being someone's contact person isn't put back.</summary>
-    public Person Restore(Person contact)
+    /// <summary>Puts a deleted person back, for Undo, as their client's contact person and to the mail they got too.</summary>
+    public Person Restore(RemovedPerson removed)
     {
-        var restored = store.SaveContact(contact);
+        var restored = store.SaveContact(removed.Contact);
+        if (removed.Client is { } before)
+        {
+            store.UpdateClient(before.Id, client => ClientMailTo.PutBack(client, before, restored.Id) is var back && back != client ? back : null);
+            MirrorClient(before.Id);
+        }
         Changed?.Invoke();
         return restored;
     }
@@ -197,3 +203,6 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         store.SetSetting(MadeSetting, true);
     }
 }
+
+/// <summary>Someone removed from Contacts, with their client as it was then, for Undo.</summary>
+public sealed record RemovedPerson(Person Contact, Client? Client);

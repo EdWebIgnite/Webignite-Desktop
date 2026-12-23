@@ -126,6 +126,20 @@ public static class ClientMailTo
         return client;
     }
 
+    /// <summary>
+    /// The client with a person back in the places they had in <paramref name="before"/>, for Undo of removing them. Each
+    /// kind of mail gets them back only while it is as it was left without them, so a choice made since stands.
+    /// </summary>
+    public static Client PutBack(Client client, Client before, string contactId)
+    {
+        if (before.MainContactId == contactId && client.MainContactId is null)
+            client = client with { MainContactId = contactId };
+        foreach (var kind in Kinds)
+            if (Own(before, kind).Contains(contactId) && Own(client, kind).SequenceEqual(Own(before, kind).Where(p => p != contactId)))
+                client = Set(client, kind, Own(before, kind));
+        return client;
+    }
+
     /// <summary>What this person gets, in words: "quotes, invoices". Empty when nothing.</summary>
     public static string Gets(Client client, string contactId) =>
         string.Join(", ", Kinds.Where(k => People(client, k).Contains(contactId)).Select(Word));

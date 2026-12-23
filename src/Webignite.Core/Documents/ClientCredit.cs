@@ -17,16 +17,20 @@ public static class ClientCredit
     /// How much credit the client has with the company: kept, less refunded, less used on invoices. With
     /// <paramref name="companyId"/> null, everything for the client; otherwise that company's and what has none.
     /// </summary>
-    public static decimal Held(string client, string? companyId, IEnumerable<MoneyEntry> money, IEnumerable<StoredDocument> documents)
+    public static decimal Held(string client, string? companyId, IEnumerable<MoneyEntry> money, IEnumerable<StoredDocument> documents) =>
+        Held([client], companyId, money, documents);
+
+    /// <summary>The same for a client who was renamed: credit kept or used under any of the names is theirs.</summary>
+    public static decimal Held(IEnumerable<string> names, string? companyId, IEnumerable<MoneyEntry> money, IEnumerable<StoredDocument> documents)
     {
-        var key = Statements.Key(client);
-        if (key.Length == 0)
+        var keys = names.Select(Statements.Key).Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
+        if (keys.Count == 0)
             return 0;
         bool Mine(string? id) => companyId is null || id is null || id == companyId;
-        var credits = money.Where(m => m.ClientCredit && Mine(m.CompanyId) && Statements.Key(m.Party ?? "") == key).ToList();
+        var credits = money.Where(m => m.ClientCredit && Mine(m.CompanyId) && keys.Contains(Statements.Key(m.Party ?? ""))).ToList();
         var kept = credits.Where(m => m.Kind == EntryKind.Received).Sum(m => m.Amount);
         var refunded = credits.Where(m => m.Kind == EntryKind.Expense).Sum(m => m.Amount);
-        var used = documents.Where(d => d.Own is not null && Mine(d.Document.CompanyId) && Statements.Key(d.Document.Customer.Name) == key)
+        var used = documents.Where(d => d.Own is not null && Mine(d.Document.CompanyId) && keys.Contains(Statements.Key(d.Document.Customer.Name)))
             .SelectMany(d => d.Own!.Payments).Where(p => p.FromCredit).Sum(p => p.Amount);
         return Math.Max(0, Money.Cents(kept - refunded - used));
     }

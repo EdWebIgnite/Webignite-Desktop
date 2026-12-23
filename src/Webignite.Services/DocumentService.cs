@@ -1,3 +1,4 @@
+using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Finance;
 using Webignite.Core.Xero;
@@ -99,8 +100,20 @@ public sealed class DocumentService(LocalStore store)
         // Xero keeps its copy; the list keeps Ignis from bringing it back.
         if (XeroLeftOuts.IdsOf(gone).Count > 0)
             SaveLeftOut(XeroLeftOuts.Add(LeftOut(), gone, DateTimeOffset.UtcNow));
+        SaveDeletedNumbers(DeletedNumbers.Add(GoneNumbers, gone));
         store.DeleteDocument(gone.Id);
         return new DeletedDocument(gone, payments);
+    }
+
+    /// <summary>What the next number of a kind is counted from: the documents here, and the numbers of deleted ones.</summary>
+    public IReadOnlyList<StoredDocument> Numbered(DocumentKind kind) => DeletedNumbers.Counted(store.List(kind), GoneNumbers, kind);
+
+    private List<DeletedNumber> GoneNumbers => store.GetSetting<List<DeletedNumber>>(DeletedNumbers.SettingName) ?? [];
+
+    private void SaveDeletedNumbers(IReadOnlyList<DeletedNumber> list)
+    {
+        if (list.Count != GoneNumbers.Count)
+            store.SetSetting(DeletedNumbers.SettingName, list.ToList());
     }
 
     /// <summary>Quotes and invoices deleted here that Xero still has (<see cref="XeroLeftOuts"/>), on both PCs.</summary>
@@ -116,6 +129,7 @@ public sealed class DocumentService(LocalStore store)
     {
         if (XeroLeftOuts.IdsOf(deleted.Document) is { Count: > 0 } ids)
             SaveLeftOut(XeroLeftOuts.Without(LeftOut(), ids));
+        SaveDeletedNumbers(DeletedNumbers.Without(GoneNumbers, deleted.Document));
         foreach (var payment in deleted.Payments)
             store.SaveEntry(payment);
         return Restore(deleted.Document);
@@ -234,7 +248,7 @@ public sealed class DocumentService(LocalStore store)
 
     /// <summary>How much credit the client has with the company: paid over invoices and not yet used or paid back.</summary>
     public decimal CreditHeld(string client, string? companyId) =>
-        ClientCredit.Held(client, companyId, store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice));
+        ClientCredit.Held(ClientNames.All(store.ListClients(), client), companyId, store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice));
 
     /// <summary>
     /// Sets the client's credit against the invoice made here, as a payment from credit. No money entry is added, as no

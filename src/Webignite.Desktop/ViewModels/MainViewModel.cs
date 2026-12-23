@@ -1096,6 +1096,21 @@ public partial class MainViewModel : ViewModelBase
             if (clients.Detail is { } client && !client.Leave())
                 problem ??= $"{client.Title} has something to fix before it can be saved.";
         }
+        foreach (var recurring in Built<RetainersViewModel>(Page.Retainers, Page.Renewals))
+            problem ??= recurring.Keep();
+        foreach (var domains in Built<DomainsViewModel>(Page.Domains))
+            problem ??= domains.Unsaved();
+        // These are saved where the person says, so they are asked about, not saved for them.
+        foreach (var pdf in Built<PdfViewModel>(Page.Pdf))
+            if (pdf.HoldsWork)
+                problem ??= $"{pdf.TabTitle ?? "A PDF"} has changes in PDF tools that aren't saved.";
+        foreach (var markup in Built<MarkupViewModel>(Page.Markup))
+            if (markup.HasUnsavedMarks)
+                problem ??= "The picture in Mark-up has notes or drawings that aren't saved.";
+        foreach (var settings in Built<SettingsViewModel>(Page.Settings))
+            problem ??= settings.Unsaved();
+        if (services.CopyQueue.IsWorking)
+            problem ??= "Files is still copying or moving files. Closing now stops it part way.";
         return problem;
     }
 
@@ -1105,11 +1120,22 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public async Task<string?> FinishBeforeCloseAsync(string? problem)
     {
-        foreach (var mail in Built<MailViewModel>(Page.Mail))
-            problem = await mail.SendingPart.PrepareToCloseAsync() ?? problem;
+        problem = await FinishMailAsync() ?? problem;
         // What changed since the last full sync goes to your partner now, waiting a few seconds at most.
         if (problem is null && services.MaySync)
             await Task.WhenAny(services.SyncNowAsync(full: true), Task.Delay(TimeSpan.FromSeconds(5)));
+        return problem;
+    }
+
+    /// <summary>A mail is waiting to go, on its way or being written.</summary>
+    public bool HasMailGoing => Built<MailViewModel>(Page.Mail).Any(m => m.HoldsWork);
+
+    /// <summary>Sends the mail that waits and saves the one being written. Returns what couldn't be done, or null.</summary>
+    public async Task<string?> FinishMailAsync()
+    {
+        string? problem = null;
+        foreach (var mail in Built<MailViewModel>(Page.Mail))
+            problem = await mail.SendingPart.PrepareToCloseAsync() ?? problem;
         return problem;
     }
 

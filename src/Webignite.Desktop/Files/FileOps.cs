@@ -322,7 +322,7 @@ public abstract record FileChange(string What)
     public sealed record Moved(IReadOnlyList<(string From, string To)> Items) : FileChange(Items.Count == 1 ? $"Moved {Path.GetFileName(Items[0].From)}" : $"Moved {Items.Count} items");
     public sealed record Made(IReadOnlyList<string> Paths) : FileChange(Paths.Count == 1 ? $"Made {Path.GetFileName(Paths[0])}" : $"Made {Paths.Count} items");
     public sealed record RenamedMany(IReadOnlyList<(string From, string To)> Items) : FileChange($"Renamed {Items.Count} items");
-    public sealed record Rotated(IReadOnlyList<string> Paths, int Degrees) : FileChange(Paths.Count == 1 ? $"Turned {Path.GetFileName(Paths[0])}" : $"Turned {Paths.Count} pictures");
+    public sealed record Rotated(IReadOnlyList<(string Path, string Copy)> Were) : FileChange(Were.Count == 1 ? $"Turned {System.IO.Path.GetFileName(Were[0].Path)}" : $"Turned {Were.Count} pictures");
 
     /// <summary>Puts it back: a rename or move the other way; anything made (a copy, a new folder) to the Recycle Bin.</summary>
     public void Undo()
@@ -340,7 +340,8 @@ public abstract record FileChange(string What)
                 FileOps.RenameMany([.. many.Items.Select(i => (i.To, i.From))]);
                 break;
             case Rotated rotated:
-                QuickActionRunner.RotateNow(rotated.Paths, -rotated.Degrees);
+                foreach (var (path, copy) in rotated.Were)
+                    File.Copy(copy, path, overwrite: true);
                 break;
             case Made made:
                 FileOps.Delete(made.Paths.Where(p => File.Exists(p) || Directory.Exists(p)));

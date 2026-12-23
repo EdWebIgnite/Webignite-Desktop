@@ -39,8 +39,33 @@ public sealed record CalendarEvent
     /// <summary>A task block (Plan my day): the task it is time for, by id; null for any other entry.</summary>
     public string? TaskId { get; init; }
 
+    /// <summary>For one day of an entry that runs over several in Google: the whole of it, and which day this is.</summary>
+    public EventSpan? Span { get; init; }
+
+    /// <summary>The invite's own id (its UID), for an event added from one: a later mail about the same meeting finds it by this.</summary>
+    public string? InviteId { get; init; }
+
     /// <summary>Private: only the diary's owner sees what it is (Google shows others "busy").</summary>
     public bool Private { get; init; }
 
     public static string NewId() => Guid.CreateVersion7().ToString("N");
+}
+
+/// <summary>
+/// An entry over several days, kept as one entry a day so every page shows it on each: when all of it starts and ends
+/// (for all day, its first and last day), and the day and start this part had when it was read.
+/// </summary>
+public sealed record EventSpan(DateTime From, DateTime To, bool AllDay, DateOnly Day, TimeOnly? Start)
+{
+    /// <summary>Whether this is a later day of it, which starts nothing: no reminder is due then.</summary>
+    public bool Continues => Day > DateOnly.FromDateTime(From);
+
+    /// <summary>The whole entry once this part of it was moved to another day or time: all of it moves by as much.</summary>
+    public (DateTime From, DateTime To) Moved(CalendarEvent part)
+    {
+        var by = part.Date.ToDateTime(TimeOnly.MinValue) - Day.ToDateTime(TimeOnly.MinValue);
+        if (!AllDay && part.Start is { } now && Start is { } was)
+            by += now.ToTimeSpan() - was.ToTimeSpan();
+        return (From + by, To + by);
+    }
 }

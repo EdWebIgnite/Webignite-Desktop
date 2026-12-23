@@ -103,8 +103,8 @@ public sealed partial class OverviewDiaryPart(AppServices services, Action chang
 public sealed partial class ProposalRow(DiaryProposal proposal, OverviewDiaryPart owner) : ObservableObject
 {
     public string Text => proposal.Text;
-    public string Day => Wording.Capital(Wording.Day(proposal.Before.Date, DateOnly.FromDateTime(DateTime.Today)));
-    public string Where => proposal.Before.GoogleId is null ? "On this PC" : "In Google Calendar; guests get Google's update";
+    public string Day => string.Join(". ", new[] { Wording.Capital(Wording.Day(proposal.Before.Date, DateOnly.FromDateTime(DateTime.Today))), DiaryProposals.GuestsTold(proposal.Before) }.OfType<string>());
+    public string Where => proposal.Before.GoogleId is null ? "On this PC" : "In Google Calendar";
 
     [ObservableProperty] public partial bool Making { get; private set; }
 

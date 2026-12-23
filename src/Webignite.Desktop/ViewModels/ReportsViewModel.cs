@@ -15,9 +15,13 @@ public partial class ReportsViewModel : ViewModelBase, IRefreshable
     private readonly AppServices services;
     private readonly Action<DateOnly>? openMonth;
 
+    private readonly Func<string?> company;
+
     /// <param name="openMonth">Opens a month under Money's Month tab, when a row is clicked.</param>
-    public ReportsViewModel(AppServices services, Action<DateOnly>? openMonth = null)
+    /// <param name="company">The company picked on the page, or null for all of them.</param>
+    public ReportsViewModel(AppServices services, Action<DateOnly>? openMonth = null, Func<string?>? company = null)
     {
+        this.company = company ?? (() => null);
         this.services = services;
         this.openMonth = openMonth;
         Refresh();
@@ -70,7 +74,8 @@ public partial class ReportsViewModel : ViewModelBase, IRefreshable
         var taxStart = Dates.TaxYear(Today).From;
         // Back to the start of last tax year, so this tax year can be set against it.
         var start = taxStart.AddYears(-1) < from ? taxStart.AddYears(-1) : from;
-        var entries = services.Store.ListEntries(start, Today.AddYears(1));
+        var picked = company();
+        var entries = services.Store.ListEntries(start, Today.AddYears(1)).Where(e => CompanyBilling.Passes(e.CompanyId, picked)).ToList();
         var lastYear = entries.Where(e => e.Date >= from).ToList();
         IsEmpty = !entries.Any(e => e.Date >= from || e.Date >= taxStart);
 

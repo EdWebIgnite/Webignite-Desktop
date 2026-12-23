@@ -351,6 +351,14 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
             Place(MyPages.Resize(before, widget.Id, width, height));
     }
 
+    /// <summary>Small, Medium or Large from the widget's Size menu: sized and kept at once, with no drag under way.</summary>
+    public void SetSize(WidgetViewModel widget, int width, int height)
+    {
+        BeginArranging();
+        ResizeTo(widget, width, height);
+        EndArranging();
+    }
+
     public void EndArranging()
     {
         if (before is null || page is null)

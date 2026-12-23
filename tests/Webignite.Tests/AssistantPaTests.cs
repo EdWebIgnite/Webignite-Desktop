@@ -48,6 +48,7 @@ public sealed class AssistantPaTests : IDisposable
     public void The_morning_sweep_reads_today_s_result_and_says_when_it_hasn_t_run()
     {
         Assert.Null(pa.MorningSweep().Date);
+        store.SaveMailAccount(new Webignite.Core.Mail.MailAccount { Id = "acc", DisplayName = "Sam", Address = "sam@x.example", ImapHost = "i", SmtpHost = "s", AssistantsMayRead = true });
         store.SetSetting("morning-sweep", new Webignite.Core.Alerts.MorningResult
         {
             Day = Today, At = new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero), Sorted = true, Groups = [new("decision", 2)],

@@ -107,9 +107,11 @@ public partial class MoneyViewModel
         if (rows || incomeData is null)
         {
             var first = Projection.FirstMonth(Today);
-            incomeData = (services.Documents.List(DocumentKind.Invoice),
-                services.Store.ListEntries(first, first.AddMonths(Projection.MonthCount).AddDays(-1)),
-                services.Store.ListRetainers(), services.Store.ListRenewals(), services.Store.DraftsMade().Keys.ToHashSet());
+            // Retainers and renewals belong to no company, so they count only while every company shows.
+            var every = Companies.Passes(null);
+            incomeData = ([.. services.Documents.List(DocumentKind.Invoice).Where(d => Companies.Passes(d.Document.CompanyId))],
+                [.. services.Store.ListEntries(first, first.AddMonths(Projection.MonthCount).AddDays(-1)).Where(e => Companies.Passes(e.CompanyId))],
+                every ? services.Store.ListRetainers() : [], every ? services.Store.ListRenewals() : [], services.Store.DraftsMade().Keys.ToHashSet());
         }
         var (documents, entries, retainers, renewals, drafted) = incomeData.Value;
 

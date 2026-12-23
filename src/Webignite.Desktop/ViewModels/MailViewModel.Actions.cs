@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Mail;
 using Webignite.Mail;
@@ -133,8 +134,38 @@ public partial class MailViewModel
     [RelayCommand]
     private Task Delete() => DeleteMail(Targets());
 
-    /// <summary>Puts this mail in Trash, with Undo (from the note or Ctrl+Z).</summary>
-    internal async Task DeleteMail(IReadOnlyList<MailSummary> mail)
+    /// <summary>Mail in Trash waiting for the yes to go for good, as nothing brings it back after that.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AsksForGood), nameof(ForGoodQuestion))]
+    public partial IReadOnlyList<MailSummary> ForGood { get; private set; } = [];
+
+    public bool AsksForGood => ForGood.Count > 0;
+    public string ForGoodQuestion => ForGood.Count == 1 ? $"Delete \"{(ForGood[0].Subject.Length > 0 ? ForGood[0].Subject : "this mail")}\" for good? It can't be got back."
+        : $"Delete these {ForGood.Count} mails for good? They can't be got back.";
+
+    [RelayCommand]
+    private Task DeleteForGood()
+    {
+        var going = ForGood;
+        ForGood = [];
+        return DeleteNow(going);
+    }
+
+    [RelayCommand]
+    private void KeepInTrash() => ForGood = [];
+
+    /// <summary>
+    /// Puts this mail in Trash, with Undo (from the note or Ctrl+Z). Mail that is in Trash already goes for good, so
+    /// that waits for a yes first (<see cref="ForGood"/>).
+    /// </summary>
+    internal Task DeleteMail(IReadOnlyList<MailSummary> mail)
+    {
+        var trash = accounts.Select(a => (a.Id, services.Store.ListMailFolders(a.Id).FirstOrDefault(f => f.Role == FolderRole.Trash)?.Path)).ToHashSet();
+        ForGood = [.. mail.Where(m => trash.Contains((m.AccountId, m.Folder)))];
+        return DeleteNow([.. mail.Except(ForGood)]);
+    }
+
+    private async Task DeleteNow(IReadOnlyList<MailSummary> mail)
     {
         if (mail.Count == 0)
             return;

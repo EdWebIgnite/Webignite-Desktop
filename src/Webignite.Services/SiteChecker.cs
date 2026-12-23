@@ -235,6 +235,25 @@ public sealed class SiteChecker(HttpClient http)
                 : $"Google's test didn't work ({(int)response.StatusCode}). Try again later.");
         return SpeedReport.Parse(await response.Content.ReadAsStringAsync(cancel));
     }
+    /// <summary>Whether this PC reaches the internet at all: either of the two DNS services the site check uses answers.</summary>
+    public static async Task<bool> OnlineAsync(CancellationToken cancel = default)
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        foreach (var address in new[] { "https://dns.google/resolve?name=google.com&type=A", "https://cloudflare-dns.com/cdn-cgi/trace" })
+        {
+            try
+            {
+                using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancel);
+                return true; // any answer at all came over the internet
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
+            {
+                // Try the other.
+            }
+        }
+        return false;
+    }
+
     /// <summary>
     /// One visit to a site's home page for the uptime watch: did it answer, how fast, and when the certificate
     /// runs out. A server error (500 and up) or no answer within 20 seconds counts as down.

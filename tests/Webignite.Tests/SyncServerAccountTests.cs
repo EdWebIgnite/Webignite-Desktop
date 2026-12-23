@@ -144,12 +144,45 @@ public sealed class SyncServerAccountTests : IDisposable
         var next = (await Post<SessionInfo>("/api/sessions/refresh", new RefreshRequest(session.RefreshToken))).Body!;
         Assert.NotEqual(session.AccessToken, next.AccessToken);
 
-        // The first refresh token again: whoever has it isn't trusted, and the device is signed out.
+        using (var used = new HttpRequestMessage(HttpMethod.Get, "/api/account"))
+        {
+            used.Headers.Authorization = new("Bearer", next.AccessToken);
+            Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(used, TestContext.Current.CancellationToken)).StatusCode);
+        }
+
+        // The first refresh token again, once the new one is in use: whoever has it isn't trusted, and the device is signed out.
         Assert.Equal(HttpStatusCode.Unauthorized, (await Post<SessionInfo>("/api/sessions/refresh", new RefreshRequest(session.RefreshToken))).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Post<SessionInfo>("/api/sessions/refresh", new RefreshRequest(next.RefreshToken))).Status);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/account");
         request.Headers.Authorization = new("Bearer", next.AccessToken);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(request, TestContext.Current.CancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_refresh_whose_answer_never_arrived_can_be_asked_again()
+    {
+        var session = (await SignUp("eddie@webignite.co.za", Key("eddie"))).Body!;
+        var lost = (await Post<SessionInfo>("/api/sessions/refresh", new RefreshRequest(session.RefreshToken))).Body!;
+        var again = await Post<SessionInfo>("/api/sessions/refresh", new RefreshRequest(session.RefreshToken));
+
+        Assert.Equal(HttpStatusCode.OK, again.Status);
+        Assert.NotNull(await Get<AccountInfo>("/api/account", again.Body!.AccessToken));
+        // The answer that went missing opens nothing.
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/account");
+        request.Headers.Authorization = new("Bearer", lost.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(request, TestContext.Current.CancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_workspace_takes_two_people_and_no_more()
+    {
+        var owner = (await SignUp("eddie@webignite.co.za", Key("eddie"))).Body!;
+        async Task<InviteInfo> Invite() => (await Post<InviteInfo>("/api/workspace/invites", new InviteRequest(Locked, InviteSecretCheck), owner.AccessToken)).Body!;
+        var (first, second) = (await Invite(), await Invite());
+
+        Assert.Equal(HttpStatusCode.OK, (await SignUp("jaco@webignite.co.za", Key("jaco"), workspace: null, invite: first.Code)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await SignUp("lena@webignite.co.za", Key("lena"), workspace: null, invite: second.Code)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post<InviteInfo>("/api/workspace/invites", new InviteRequest(Locked, InviteSecretCheck), owner.AccessToken)).Status);
     }
 
     [Fact]
@@ -262,8 +295,8 @@ public sealed class SyncServerAccountTests : IDisposable
     {
         var owner = (await SignUp("eddie@webignite.co.za", Key("eddie"))).Body!;
         var invite = (await Post<InviteInfo>("/api/workspace/invites", new InviteRequest(Locked, InviteSecretCheck), owner.AccessToken)).Body!;
-        var partner = (await SignUp("jaco@webignite.co.za", Key("jaco"), workspace: null, invite: invite.Code)).Body!;
         var spare = (await Post<InviteInfo>("/api/workspace/invites", new InviteRequest(Locked, InviteSecretCheck), owner.AccessToken)).Body!;
+        var partner = (await SignUp("jaco@webignite.co.za", Key("jaco"), workspace: null, invite: invite.Code)).Body!;
 
         Assert.Equal(HttpStatusCode.Forbidden, (await Post<AccountInfo>("/api/workspace/members/remove", new RemoveMemberRequest("eddie@webignite.co.za"), partner.AccessToken)).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post<AccountInfo>("/api/workspace/members/remove", new RemoveMemberRequest("eddie@webignite.co.za"), owner.AccessToken)).Status);

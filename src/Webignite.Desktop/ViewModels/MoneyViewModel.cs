@@ -120,7 +120,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     private ReportsViewModel? reports;
 
     /// <summary>The reports, built the first time they are asked for.</summary>
-    public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services, OpenMonth) : null;
+    public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services, OpenMonth, () => Companies.CompanyId) : null;
 
     public string Blurb => IsBooks ? "The books, worked out from invoices made here, money in and out, and supplier bills. Nothing to type."
         : IsCards ? "The cards, their budgets this month, receipts still to get in and spends on the wrong company."
@@ -375,7 +375,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         foreach (var e in entries.Where(e => e.Kind == EntryKind.Expense).OrderByDescending(e => e.Date))
             ExpenseRows.Add(new EntryRowViewModel(e, this) { Badge = Companies.Badge(e.CompanyId) });
 
-        MissingReceipts = Receipts.MissingLine(entries);
+        MissingReceipts = string.Join(" ", new[] { Ledger.PersonalLine(entries), Receipts.MissingLine(entries) }.Where(l => !string.IsNullOrEmpty(l)));
         var totals = Ledger.Months(entries, Month, 1)[0];
         Received = Money.Show(totals.Received);
         Expenses = Money.Show(totals.Expenses);

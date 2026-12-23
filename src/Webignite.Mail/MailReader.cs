@@ -84,8 +84,19 @@ public static class MailReader
         : message.HtmlBody is { } html ? MailHtml.ToText(html)
         : "";
 
+    /// <summary>
+    /// The files on a mail, in the order they are counted everywhere. Those marked as attachments first, then files a
+    /// phone or Apple Mail put in the middle of the writing instead: a PDF, or a picture the writing doesn't show itself.
+    /// </summary>
+    internal static IReadOnlyList<MimeEntity> Files(MimeMessage message)
+    {
+        var html = message.HtmlBody ?? "";
+        return [.. message.Attachments, .. message.BodyParts.OfType<MimePart>().Where(p => !p.IsAttachment && !string.IsNullOrWhiteSpace(p.FileName)
+            && !(p.ContentId is { Length: > 0 } id && html.Contains("cid:" + id, StringComparison.OrdinalIgnoreCase)))];
+    }
+
     public static IReadOnlyList<MailAttachment> Attachments(MimeMessage message) =>
-        message.Attachments
+        Files(message)
             .Select((entity, index) => new MailAttachment(
                 FileName(entity, index),
                 entity.ContentType.MimeType,
@@ -96,7 +107,7 @@ public static class MailReader
     /// <summary>Writes one attachment, by its position in the list, to a stream.</summary>
     public static void SaveAttachment(byte[] mime, int index, Stream output)
     {
-        var entity = Parse(mime).Attachments.ElementAt(index);
+        var entity = Files(Parse(mime))[index];
         switch (entity)
         {
             case MimePart { Content: { } content }:
