@@ -13,10 +13,16 @@ namespace Webignite.Data;
 /// </summary>
 public sealed partial class LocalStore
 {
-    /// <summary>Adds the reminders that quotes and invoices call for. Returns how many were added.</summary>
+    /// <summary>
+    /// Adds the reminders that quotes and invoices call for, and ticks off the ones whose reason has gone (the invoice
+    /// was paid, the draft finished). Returns how many were added.
+    /// </summary>
     public int RaiseAutomaticTasks(TaskSettings settings, DateOnly today)
     {
-        var added = AutomaticTasks.Suggest(List(), AutoTaskKeys(), settings, today, clock.GetUtcNow());
+        var documents = List();
+        foreach (var over in AutomaticTasks.Over(ListTasks(), documents))
+            SaveTask(over with { Done = true, DoneAt = clock.GetUtcNow() });
+        var added = AutomaticTasks.Suggest(documents, AutoTaskKeys(), settings, today, clock.GetUtcNow());
         foreach (var task in added)
             SaveTask(task);
         return added.Count;

@@ -251,29 +251,46 @@ public static class FileOps
     }
 
     /// <summary>
-    /// Sends files and folders to the Recycle Bin, so they can be got back from there. Outside Windows (for the
-    /// screenshot tool) they go to the desktop's Trash folder instead.
+    /// Deletes files and folders: to the Recycle Bin, so they can be got back from there. Where there is no bin (a
+    /// network folder, a USB stick) Windows asks first, as they go for good, and says so. Returns what became of them.
+    /// Outside Windows (for the screenshot tool) they go to the desktop's Trash folder instead.
     /// </summary>
-    public static void Recycle(IEnumerable<string> paths)
+    public static Deleted Delete(IEnumerable<string> paths)
     {
-        foreach (var path in paths)
+        var all = paths.ToList();
+        if (all.Count == 0)
+            return Deleted.Kept;
+        if (OperatingSystem.IsWindows())
         {
-            if (OperatingSystem.IsWindows())
-            {
-                if (Directory.Exists(path))
-                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                else
-                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-            }
-            else
-            {
-                var trash = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash", "files");
-                Directory.CreateDirectory(trash);
-                var name = Path.GetFileName(path.TrimEnd('/'));
-                MoveOne(path, Path.Combine(trash, FileNames.Unique(name, Directory.Exists(path), Names(trash))));
-            }
+            var binned = all.Where(HasBin).ToList();
+            var forGood = all.Except(binned).ToList();
+            // In one go each, so Windows asks once for the lot.
+            var wentToBin = binned.Count > 0 && WindowsDelete.Run(binned, askFirst: false);
+            var went = forGood.Count > 0 && WindowsDelete.Run(forGood, askFirst: true);
+            return went ? Deleted.ForGood : wentToBin ? Deleted.InBin : Deleted.Kept;
         }
+        foreach (var path in all)
+        {
+            var trash = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash", "files");
+            Directory.CreateDirectory(trash);
+            var name = Path.GetFileName(path.TrimEnd('/'));
+            MoveOne(path, Path.Combine(trash, FileNames.Unique(name, Directory.Exists(path), Names(trash))));
+        }
+        return Deleted.InBin;
     }
+
+    /// <summary>Whether the path is on a drive with a Recycle Bin (<see cref="Deleting.HasBin"/>).</summary>
+    public static bool HasBin(string path) => !OperatingSystem.IsWindows() || Deleting.HasBin(Path.GetFullPath(path), full =>
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(full)!).DriveType;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            return null;
+        }
+    });
 
     /// <summary>Opens a file in its usual program, or a folder in Explorer.</summary>
     public static void Open(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -326,7 +343,7 @@ public abstract record FileChange(string What)
                 QuickActionRunner.RotateNow(rotated.Paths, -rotated.Degrees);
                 break;
             case Made made:
-                FileOps.Recycle(made.Paths.Where(p => File.Exists(p) || Directory.Exists(p)));
+                FileOps.Delete(made.Paths.Where(p => File.Exists(p) || Directory.Exists(p)));
                 break;
         }
     }

@@ -161,9 +161,10 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
         // Never every copy of something: when a whole set is ticked, one stays.
         var going = DuplicateSets.SelectMany(s => Duplicates.SafeToRemove(s.Set, [.. s.Files.Where(f => f.IsTicked).Select(f => f.Path)])).ToList();
         var asked = DuplicatesTicked;
+        var how = Webignite.Core.Files.Deleted.Kept;
         try
         {
-            await Task.Run(() => FileOps.Recycle(going));
+            how = await Task.Run(() => FileOps.Delete(going));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
@@ -174,7 +175,8 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
         var left = DuplicateSets.Select(s => s.Set with { Paths = [.. s.Set.Paths.Where(p => !gone.Contains(p))] }).Where(s => s.Paths.Count > 1).ToList();
         ShowDuplicates(left);
         if (!DuplicateProblem)
-            DuplicateSummary = (gone.Count == 1 ? "1 file is in the Recycle Bin" : $"{gone.Count:N0} files are in the Recycle Bin")
+            DuplicateSummary = gone.Count == 0 ? "Nothing was deleted." : (gone.Count == 1 ? "1 file is" : $"{gone.Count:N0} files are")
+                + (how == Webignite.Core.Files.Deleted.ForGood ? " deleted for good, as this place has no Recycle Bin" : " in the Recycle Bin")
                 + (gone.Count < asked ? "; one copy of each was kept." : ".") + (left.Count > 0 ? " " + Duplicates.Summary(left) : "");
     }
 

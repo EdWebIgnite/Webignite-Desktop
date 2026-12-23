@@ -42,7 +42,7 @@
     <DataTemplate DataType="vm:PersonListsViewModel"><v:PersonListsView /></DataTemplate>
     <DataTemplate DataType="vm:MeetingBriefsViewModel"><v:MeetingBriefsView /></DataTemplate>
     <DataTemplate DataType="vm:FindTimeViewModel"><v:FindTimeView /></DataTemplate>
-    <DataTemplate DataType="vm:RenewalsViewModel"><v:RenewalsView /></DataTemplate>
+    <DataTemplate DataType="vm:DomainsViewModel"><v:DomainsView /></DataTemplate>
     <DataTemplate DataType="vm:TimeViewModel"><v:TimeView /></DataTemplate>
     <DataTemplate DataType="vm:CalendarViewModel"><v:CalendarView /></DataTemplate>
     <DataTemplate DataType="vm:PlannerViewModel"><v:PlannerView /></DataTemplate>

@@ -515,7 +515,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             RestoreReady = true;
             Say($"The backup from {made.ToLocalTime():d MMMM yyyy} at {made.ToLocalTime():HH:mm} is unlocked. Restart Ignis to switch to it. Your current data is kept in a \"before-restore\" folder.");
         }
-        catch (Exception e) when (e is BackupPasswordException or InvalidDataException or IOException
+        catch (Exception e) when (e is BackupPasswordException or InvalidDataException or IOException or UnauthorizedAccessException
                                       or System.Security.Cryptography.CryptographicException)
         {
             Say(e.Message, true);

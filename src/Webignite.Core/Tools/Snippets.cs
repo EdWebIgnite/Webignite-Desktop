@@ -85,6 +85,6 @@ public static class Snippets
     {
         var line = text.Trim().Split('\n', 2)[0].Trim();
         var more = text.Trim().Contains('\n', StringComparison.Ordinal);
-        return line.Length > 70 ? line[..70].TrimEnd() + "…" : more ? line + " …" : line;
+        return line.Length > 70 ? Writing.PlainText.Cut(line, 70).TrimEnd() + "…" : more ? line + " …" : line;
     }
 }

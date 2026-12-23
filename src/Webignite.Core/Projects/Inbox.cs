@@ -116,7 +116,7 @@ public static class InboxRules
     private static string Snip(string text)
     {
         var flat = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return flat.Length <= SnippetLength ? flat : flat[..(SnippetLength - 1)].TrimEnd() + "…";
+        return flat.Length <= SnippetLength ? flat : Writing.PlainText.Cut(flat, SnippetLength - 1).TrimEnd() + "…";
     }
 
     /// <summary>The state with Inbox's starting point set the first time it's looked at.</summary>

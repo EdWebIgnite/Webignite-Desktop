@@ -691,7 +691,8 @@ public sealed class AppServices : IDisposable
             var folder = BackupFolder;
             var version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
             // Copying the database takes seconds once it is big, so it is done off the screen's thread too.
-            var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version));
+            var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version,
+                dataRoot: DataPaths.Root(), couldNotRead: (path, e) => AppLog.Write("A file was left out of the backup: " + Path.GetFileName(path), e)));
             Settings.Backups = Settings.Backups with { LastBackup = started, LastFile = file, LastProblem = null, LastProblemAt = null };
             return new(true);
         }

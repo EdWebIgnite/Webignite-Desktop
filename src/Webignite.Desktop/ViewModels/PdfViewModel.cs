@@ -194,7 +194,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
 
     // Saving
 
-    /// <summary>Writes over the first file; the old one goes to the Recycle Bin, so it can be got back.</summary>
+    /// <summary>Writes over the first file; the old one goes to the Recycle Bin where there is one, so it can be got back.</summary>
     [RelayCommand]
     private Task Save()
     {
@@ -207,9 +207,21 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         {
             var built = await Build(Plan, stamps);
             var path = main.Path;
-            FileOps.Recycle([path]);
-            await File.WriteAllBytesAsync(path, built);
-            Saved($"Saved {main.Name}. The old copy is in the Recycle Bin.");
+            // Written beside it first, so the old file only goes once the new one is safely there.
+            var fresh = path + ".saving";
+            await File.WriteAllBytesAsync(fresh, built);
+            try
+            {
+                // Where there is no Recycle Bin, saving over it is what was asked: nothing to keep, so nothing is claimed.
+                var kept = File.Exists(path) && FileOps.HasBin(path) && FileOps.Delete([path]) == Webignite.Core.Files.Deleted.InBin;
+                File.Move(fresh, path, overwrite: true);
+                Saved($"Saved {main.Name}." + (kept ? " The old copy is in the Recycle Bin." : ""));
+            }
+            finally
+            {
+                if (File.Exists(fresh))
+                    File.Delete(fresh);
+            }
         });
     }
 

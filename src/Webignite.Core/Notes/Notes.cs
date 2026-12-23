@@ -234,10 +234,7 @@ public static class NoteRules
     {
         var folded = new StringBuilder(text.Length);
         foreach (var c in text)
-        {
-            var plain = c < 128 ? c : c.ToString().Normalize(NormalizationForm.FormD)[0];
-            folded.Append(char.ToLowerInvariant(plain));
-        }
+            folded.Append(char.ToLowerInvariant(Writing.PlainText.WithoutAccent(c)));
         return folded.ToString();
     }
 
@@ -279,5 +276,5 @@ public static class NoteRules
         return builder.ToString();
     }
 
-    private static string Shorten(string text, int length) => text.Length <= length ? text : text[..(length - 1)].TrimEnd() + "…";
+    private static string Shorten(string text, int length) => text.Length <= length ? text : Writing.PlainText.Cut(text, length - 1).TrimEnd() + "…";
 }

@@ -263,7 +263,7 @@ public partial class DocumentEditorViewModel
         RefreshXero();
         RefreshEmail();
         foreach (var name in new[] { nameof(IsIssued), nameof(IsWaiting), nameof(WaitingLine), nameof(NumberLocked), nameof(NumberPlaceholder), nameof(NumberTip), nameof(ShowIssue), nameof(CanBillDeposit), nameof(DepositsNote), nameof(HasDepositsNote), nameof(CanIssue), nameof(IssueHint), nameof(Title), nameof(NumberNote),
-            nameof(CanRecordPayment), nameof(PaymentHint), nameof(PaymentTitle), nameof(IsEditable), nameof(CanType), nameof(CanPickDates), nameof(ShowCreate),
+            nameof(PaymentRows), nameof(HasPayments), nameof(CanRecordPayment), nameof(PaymentHint), nameof(PaymentTitle), nameof(IsEditable), nameof(CanType), nameof(CanPickDates), nameof(ShowCreate),
             nameof(CanVoid), nameof(VoidLabel), nameof(VoidYes), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditButtonText), nameof(CreditTitle), nameof(CreditStartText), nameof(CreditNotesText),
             nameof(CreditNoteRows), nameof(HasCreditNotes), nameof(CanDecideQuote) })
             OnPropertyChanged(name);

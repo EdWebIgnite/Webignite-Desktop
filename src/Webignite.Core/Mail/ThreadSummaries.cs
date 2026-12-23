@@ -160,7 +160,7 @@ public static partial class ThreadSummaries
         var s = string.Join(' ', sentence.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (!s.EndsWith('?') && !s.EndsWith('.') && !s.EndsWith('!'))
             s += ".";
-        return s.Length <= Longest ? s : s[..(Longest - 1)].TrimEnd() + "…";
+        return s.Length <= Longest ? s : Writing.PlainText.Cut(s, Longest - 1).TrimEnd() + "…";
     }
 
     private static string Join(IReadOnlyList<string> names) => names.Count switch

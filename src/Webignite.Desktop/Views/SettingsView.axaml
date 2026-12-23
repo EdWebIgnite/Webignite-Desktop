@@ -102,7 +102,7 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Backups" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
-                   Text="Once a day Ignis saves an encrypted copy of everything to the folder below and keeps the last 14. Pick a folder in OneDrive or on another drive, so a broken PC doesn't take the backups with it." />
+                   Text="Once a day Ignis saves an encrypted copy of your data, receipts, card statements and the files on tasks to the folder below, and keeps the last 14. Pick a folder in OneDrive or on another drive, so a broken PC doesn't take the backups with it." />
         <Border Classes.ready="{Binding !BackupProblem}" Classes.pending="{Binding BackupProblem}">
           <TextBlock Text="{Binding BackupStatus}" TextWrapping="Wrap" Classes.problem="{Binding BackupProblem}" />
         </Border>

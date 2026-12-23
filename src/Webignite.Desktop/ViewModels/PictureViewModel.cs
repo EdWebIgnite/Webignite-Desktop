@@ -234,9 +234,10 @@ public sealed partial class PictureViewModel(AppServices services, Action close)
     {
         var gone = Path;
         var index = Math.Max(0, Index);
+        Webignite.Core.Files.Deleted how;
         try
         {
-            FileOps.Recycle([gone]);
+            how = FileOps.Delete([gone]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
@@ -245,7 +246,12 @@ public sealed partial class PictureViewModel(AppServices services, Action close)
             OnPropertyChanged(nameof(HasProblem));
             return;
         }
-        services.ShowNote?.Invoke("Moved to the Recycle Bin", $"{System.IO.Path.GetFileName(gone)} can be got back from there.", null);
+        if (how == Webignite.Core.Files.Deleted.Kept)
+        {
+            ConfirmingDelete = false;
+            return;
+        }
+        services.ShowNote?.Invoke("Deleted", Webignite.Core.Files.Deleting.Said(System.IO.Path.GetFileName(gone), 1, how), null);
         pictures = [.. pictures.Where(p => !string.Equals(p, gone, StringComparison.OrdinalIgnoreCase))];
         OnPropertyChanged(nameof(HasMore));
         if (pictures.Count == 0)

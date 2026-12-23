@@ -75,7 +75,10 @@ public static class SharedMerge
         // (each PC before the other's change came), the first number given stays.
         _ => (older.Issued < newer.Issued ? newer with { Number = older.Number, Issued = older.Issued } : newer) with
         {
-            Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded)).OrderBy(p => p.Date)],
+            // One taken off on either PC is off on both.
+            Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded))
+                .Where(p => !newer.TakenOff.Concat(older.TakenOff).Any(p.Is)).OrderBy(p => p.Date)],
+            TakenOff = [.. newer.TakenOff.Concat(older.TakenOff).DistinctBy(p => (p.Date, p.Amount, p.Recorded))],
             Credits = [.. newer.Credits.Concat(older.Credits).DistinctBy(c => c.Number, StringComparer.OrdinalIgnoreCase).OrderBy(c => c.Date)],
             Voided = Latest(older.Voided, newer.Voided),
             DiscountLapsed = newer.DiscountLapsed ?? older.DiscountLapsed,

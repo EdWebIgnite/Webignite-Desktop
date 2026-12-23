@@ -101,7 +101,7 @@ public sealed partial class FilesViewModel
 
     public static void CancelRename(FileRowViewModel row) => row.IsRenaming = false;
 
-    /// <summary>Delete: to the Recycle Bin, so it can be got back from there.</summary>
+    /// <summary>Delete: to the Recycle Bin, so it can be got back from there. Where there is none, Windows asks first.</summary>
     [RelayCommand]
     private void Delete()
     {
@@ -110,8 +110,7 @@ public sealed partial class FilesViewModel
             return;
         Try(() =>
         {
-            FileOps.Recycle(paths);
-            Say(paths.Count == 1 ? $"{Path.GetFileName(paths[0])} is in the Recycle Bin." : $"{paths.Count} items are in the Recycle Bin.", problem: false);
+            Say(Webignite.Core.Files.Deleting.Said(Path.GetFileName(paths[0]), paths.Count, FileOps.Delete(paths)), problem: false);
         }, "Couldn't delete it");
         Load(keepSelection: false);
     }
