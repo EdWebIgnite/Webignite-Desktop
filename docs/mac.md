@@ -1,13 +1,14 @@
 # Ignis on a Mac
 
-The same app, built from the same code, for the Mac Eddie has: Intel, macOS 14 or newer. It has no Apple account behind it, so it is signed "ad hoc" (a free signature that doesn't say who made it) and the Mac asks before it opens it the first time. For our own use, not for giving out widely.
+The same app, built from the same code, for macOS 14 or newer. There are two builds: one for Intel Macs and one for Macs with an Apple chip (M1 and newer). It has no Apple account behind it, so it is signed "ad hoc" (a free signature that doesn't say who made it) and the Mac asks before it opens it the first time. For our own use, not for giving out widely.
 
 ## Putting it on a Mac
 
-1. Download `WebigniteDesktop-osx-Portable.zip` from the release called "Ignis for the Mac (Intel)" and open it. Safari may have unzipped it already.
+1. From the release called "Ignis for the Mac", download `WebigniteDesktop-osx-Portable.zip` for an Intel Mac or `WebigniteDesktop-osx-arm64-Portable.zip` for an Apple chip (the Apple menu, About This Mac, says which) and open it. Safari may have unzipped it already.
 2. Drag Ignis into Applications, and open it from there. Updates need it to be in a folder you may change.
 3. The Mac says it can't check the app. Click Done, then open System Settings, Privacy & Security, scroll down and click Open Anyway next to Ignis. This is once.
 4. If it asks to use "Webignite Desktop" in your keychain, type the Mac's password and click Always Allow. It may ask again after an update, as each build has a new signature. Without a yes Ignis can't open its data; nothing is lost, start it again and allow it.
+5. To have text snippets pasted straight into other programs, switch Ignis on in System Settings, Privacy & Security, Accessibility. Without it a snippet is copied and you press Cmd+V. An update can undo this: take Ignis off that list and add it again.
 
 Bring data over with a backup from the PC (Settings, Backups, Restore a backup), or sign in under Account and sync.
 
@@ -18,10 +19,12 @@ Bring data over with a backup from the PC (Settings, Backups, Restore a backup),
 | Credential Manager and DPAPI | One key in the Keychain ("Webignite Desktop", "Key"). It locks the database key (`vault.key`) and `secrets.bin`, the file with the passwords and sign-ins (`LockedSecretStore`). One entry, so the Mac asks at most once. |
 | WebView2 in the browser and phone preview | WebKit, the Mac's own (`MacWebCore`, `MacWebEngine`). Pages lay out at the device's width and are told its name; there is no touch, and the screen's real density isn't copied. Pictures and PDFs of a page aren't offered. |
 | Recycle Bin, Explorer, notifications, the taskbar | The Bin, Finder, Notification Centre, the Dock (`Files/MacFiles.cs`, `MacNotifier.cs`, `MacDesk.cs`) |
+| Windows' spell checker | The Mac's own (`Core/Mac/MacSpelling.cs`). A language it lacks, such as Afrikaans, is added as two files in `~/Library/Spelling`: `af_ZA.aff` and `af_ZA.dic`, as LibreOffice uses. |
+| Shortcuts from any program | The quick note (Ctrl+Option+N) and text snippets (Ctrl+Option+T), both picked in Settings, Notes (`Core/Mac/MacHotkey.cs`, `Here.Shortcuts`, pasting in `Files/MacPaste.cs`) |
 | Ctrl | Cmd (`Here.MainKey`), except where the Mac has the key itself: Ctrl+Tab, Ctrl+Space, Ctrl+F1 and Ctrl+Shift+1 to 4 stay |
 | `C:\Projects` | `~/Projects/Clients`, else `~/Projects` |
 
-Not there: screenshots, screen recording, the ruler, picking a colour or text from the screen, shortcuts from any program, page to PDF or picture, crawling sites that need JavaScript, spell check, and opening pictures in Ignis from Finder.
+Not there: screenshots, screen recording, the ruler, picking a colour or text from the screen, page to PDF or picture, crawling sites that need JavaScript, a file's Properties box, and keeping a file's tags when it is moved outside Ignis.
 
 ## How it is built
 
@@ -29,14 +32,14 @@ Not there: screenshots, screen recording, the ruler, picking a colour or text fr
 - Write what people see in Windows' words, as always. `tools/MacWords` puts the Mac's words into a copy of the source just before the Mac app is built on GitHub, from the list in `MacWords` (Core/Mac). A new Windows phrase needs a line there.
 - See it without a Mac: `dotnet run --project tools/Snapshot -- <folder> mac` (keys and tools as on a Mac; run `tools/MacWords` on a copy first to see the words too).
 - `tools/MacCheck` tries what only a real Mac can: the Keychain, the database, the Bin, the PDF library, the browser. Started without `check` it is a small browser to try by hand.
-- `.github/workflows/mac.yml` runs on GitHub's Intel Mac at every push to a working branch: MacCheck, an update from one version to the next, then the real app, started twice on data of its own. What it found is in the notes on the run, and the app is there to download (`ignis-mac-intel`).
+- `.github/workflows/mac.yml` runs on GitHub's Intel and Apple chip Macs at every push to a working branch: MacCheck, an update from one version to the next, then the real app, started twice on data of its own. What it found is in the notes on the run, and the app is there to download (`ignis-mac-intel`, `ignis-mac-apple-chip`).
 
 ## Updates
 
-Ignis updates itself as on Windows (Velopack). Tried on GitHub's Mac: a test app went from one version to the next and started again. After it the program's own signature holds, but the Mac's check of the whole app doesn't, as the update package drops the signatures of the .NET files beside it. The updated app still ran. If a Mac ever refuses it, download it again; the data is in another folder and stays.
+Ignis updates itself as on Windows (Velopack). Each kind of Mac has its own channel (`osx`, `osx-arm64`), so it only finds its own. Tried on GitHub's Macs: a test app went from one version to the next and started again. After it the program's own signature holds, but the Mac's check of the whole app doesn't, as the update package drops the signatures of the .NET files beside it. The updated app still ran. If a Mac ever refuses it, download it again; the data is in another folder and stays.
 
 ## Putting out a version
 
 In GitHub, Actions, Mac, Run workflow, on main. It builds the version, tries it, and puts it on the release tagged `mac`, where installed copies look. By hand, not at every merge, as each one may make the Mac ask about the Keychain again.
 
-A Mac with Apple's own chip needs its own build (`osx-arm64`), and an Apple account would take away steps 3 and 4.
+An Apple account would take away steps 3 and 4, and the asking again after an update.
