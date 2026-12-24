@@ -43,6 +43,22 @@ public sealed record MailAccount
 
 public static class MailAccounts
 {
+    /// <summary>
+    /// Whether this mailbox's server puts what it sends in Sent by itself, as Google and Microsoft do, so a copy from
+    /// Ignis would be the second one.
+    /// </summary>
+    public static bool KeepsSentItself(MailAccount account)
+    {
+        var host = account.SmtpHost.Trim();
+        return SentKeepers.Any(k => host.Equals(k, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + k, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static readonly string[] SentKeepers = ["gmail.com", "googlemail.com", "office365.com", "outlook.com", "hotmail.com", "live.com"];
+
+    /// <summary>Whether two versions of a mailbox sign in to incoming mail the same way (the watch and open connections can stay).</summary>
+    public static bool SameSignIn(MailAccount a, MailAccount b) =>
+        a.Address == b.Address && a.SignInName == b.SignInName && a.ImapHost == b.ImapHost && a.ImapPort == b.ImapPort;
+
     /// <summary>The mailbox invoices, quotes, reminders and statements go out from. Null when none is ticked.</summary>
     public static MailAccount? ForInvoices(IEnumerable<MailAccount> accounts) => accounts.FirstOrDefault(a => a.SendsInvoices);
 
@@ -79,7 +95,7 @@ public static class MailAccounts
         else if (others.Any(o => o.Id != account.Id && string.Equals(o.Address, account.Address, StringComparison.OrdinalIgnoreCase)))
             problems.Add("That mailbox is already added.");
         if (string.IsNullOrWhiteSpace(account.DisplayName))
-            problems.Add("Type the name people should see, like Eddie Teichert.");
+            problems.Add("Type the name people should see, like Thandi Nkosi.");
         if (string.IsNullOrWhiteSpace(account.ImapHost) || account.ImapHost.Contains(' '))
             problems.Add("Type the incoming (IMAP) server.");
         if (string.IsNullOrWhiteSpace(account.SmtpHost) || account.SmtpHost.Contains(' '))

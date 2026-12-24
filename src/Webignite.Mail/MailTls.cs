@@ -24,6 +24,20 @@ public static class MailTls
         return client;
     }
 
+    /// <summary>
+    /// How the connection is encrypted: from the start on the ports for that (993, 465), else by STARTTLS, and never
+    /// not at all, as the password goes over it. A server that offers no encryption is refused rather than trusted
+    /// (<see cref="NotEncrypted"/>); so is a network that hides the offer. Only a server on this very PC may go without.
+    /// </summary>
+    public static SecureSocketOptions Security(string host, int port) =>
+        port is 993 or 465 ? SecureSocketOptions.SslOnConnect
+        : host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || (System.Net.IPAddress.TryParse(host, out var address) && System.Net.IPAddress.IsLoopback(address))
+            ? SecureSocketOptions.StartTlsWhenAvailable
+        : SecureSocketOptions.StartTls;
+
+    public const string NotEncrypted = "The mail server doesn't offer an encrypted connection on that port, so your password wasn't sent to it. "
+        + "Try port 993 for incoming mail and 465 for outgoing, or ask whoever hosts the mailbox.";
+
     private static bool Check(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
     {
         var flags = chain?.ChainStatus.Select(status => status.Status) ?? [];

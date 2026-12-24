@@ -137,7 +137,7 @@ public static class Reminders
         }
         foreach (var happening in events)
         {
-            if (happening.Start is not { } time)
+            if (happening.Start is not { } time || happening.Span is { Continues: true })
                 continue;
             var at = happening.Date.ToDateTime(time);
             if (at < earliest || at - lead > latest)

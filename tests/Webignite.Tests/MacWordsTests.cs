@@ -27,6 +27,8 @@ public sealed class MacWordsTests
     [InlineData("kept in Windows Credential Manager on this PC", "kept in the Mac's Keychain on this Mac")]
     [InlineData("restore on a new PC", "restore on a new computer")]
     [InlineData("the other PC", "the other PC")]
+    [InlineData("Windows can't open the key that unlocks Ignis's data on this PC. That happens after a Windows password was reset, ",
+        "The Mac can't open the key that unlocks Ignis's data on this Mac. That happens when Ignis's key in the Keychain was replaced, ")]
     [InlineData("{Binding ShowInExplorerCommand}", "{Binding ShowInExplorerCommand}")]
     public void Says_it_as_a_mac_does(string windows, string mac) => Assert.Equal(mac, MacWords.Say(windows));
 }

@@ -45,6 +45,18 @@
         <StackPanel Spacing="8">
           <TextBlock Classes="h2" Text="{Binding BalanceTitle}" />
           <ItemsControl ItemsSource="{Binding Balances}" ItemTemplate="{StaticResource BookRowTemplate}" />
+          <!-- What the business had before Ignis, so the bank account here can agree with the bank's own statement. -->
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0"
+                      ToolTip.Tip="The bank balance on the day before the first invoice, payment or expense kept here. Less than nothing for an overdraft.">
+            <TextBlock Classes="muted" Text="In the bank before the first entry here" VerticalAlignment="Center" />
+            <TextBox Text="{Binding Opening}" PlaceholderText="Amount" Width="130">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding SaveOpeningCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Classes="quiet" Content="Save" Command="{Binding SaveOpeningCommand}" />
+            <TextBlock Classes="muted" Text="{Binding OpeningMessage}" VerticalAlignment="Center" />
+          </StackPanel>
         </StackPanel>
       </Border>
 

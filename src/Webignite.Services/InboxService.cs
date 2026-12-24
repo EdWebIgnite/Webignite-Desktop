@@ -43,16 +43,20 @@ public sealed class InboxService(LocalStore store, Func<string> me, Func<TeamSet
         var live = projects.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
         var people = team();
         return InboxRules.Build(me(), store.ListProjectTasks().Where(t => live.Contains(t.ProjectId)), store.ListAllComments(), store.ListAllActivity(),
-            State.Since!.Value, people.NameOf, CultureInfo.CurrentCulture, store.ListAllMessages().Where(m => live.Contains(m.ProjectId)), projects);
+            InboxRules.From(State, clock.GetUtcNow()), people.NameOf, CultureInfo.CurrentCulture, store.ListAllMessages().Where(m => live.Contains(m.ProjectId)), projects);
     }
 
     public int Unread() => InboxRules.Unread(Items(), State);
 
-    public void MarkRead(IEnumerable<string> keys) => Keep(InboxRules.MarkRead(State, keys));
+    public void MarkRead(IEnumerable<string> keys) => Keep(InboxRules.MarkRead(State, keys, Showing()));
+
+    // Worked out only once there are so many marks that some may have to go, as it reads every project.
+    private HashSet<string>? Showing() => Math.Max(State.Read.Count, State.Archived.Count) < InboxRules.Remembered - 500 ? null
+        : Items().Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
 
     public void MarkAllRead() => MarkRead(Items().Select(i => i.Key));
 
-    public void Archive(string key) => Keep(InboxRules.Archive(State, key));
+    public void Archive(string key) => Keep(InboxRules.Archive(State, key, Showing()));
 
     public void Unarchive(string key) => Keep(InboxRules.Unarchive(State, key));
 

@@ -121,7 +121,7 @@ public sealed class AssistantSafetyTests : IDisposable
     }
 
     [Fact]
-    public void A_billing_contact_email_changed_by_them_marks_the_client_too()
+    public void Someone_who_gets_a_client_s_mail_keeps_their_address_when_an_assistant_asks()
     {
         business.AddClient("Bosveld Builders");
         var person = business.AddContact("Marlene Botha", email: "marlene@bosveld.co.za", client: "Bosveld");
@@ -129,8 +129,9 @@ public sealed class AssistantSafetyTests : IDisposable
         var client = clients.Find("Bosveld Builders")!;
         clients.Change(client.Id, c => c with { BillingContactId = person.Id });
 
-        business.UpdateContact(person.Id, email: "accounts@b0sveld.co.za");
-        Assert.NotNull(clients.Get(client.Id)!.Check);
+        Assert.Throws<ArgumentException>(() => business.UpdateContact(person.Id, email: "accounts@b0sveld.co.za"));
+        Assert.Equal("marlene@bosveld.co.za", new ContactService(store).Get(person.Id)!.Email);
+        Assert.Equal("Bookkeeper", business.UpdateContact(person.Id, role: "Bookkeeper").Role);
     }
 
     [Fact]

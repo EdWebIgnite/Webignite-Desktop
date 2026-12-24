@@ -1746,6 +1746,11 @@ Open(Page.Money);
     }
     Check("Books is a tab on Money: the reports fill in and nothing is out of balance",
         moneyReports is { IsBooks: true, IsReports: false } && books.ShowsBooks && books.Profit.Count > 0 && books.Balances.Count > 0 && books.Problems.Length == 0);
+    var bankBefore = books.Balances.First(r => r.Name == "Business bank account").Amount;
+    books.Opening = "5000";
+    books.SaveOpeningCommand.Execute(null);
+    Check("What was in the bank at the start is in the balance sheet, and the books still balance",
+        books.Balances.First(r => r.Name == "Business bank account").Amount != bankBefore && books.Problems.Length == 0);
     window.Height = 1300;
     Save("money-books");
     window.Height = 860;
@@ -1991,6 +1996,11 @@ vm.Mail.SnoozePart.CancelSnoozePickCommand.Execute(null);
     vm.Mail.RulesPart.ManageRulesCommand.Execute(null);
     vm.Mail.RulesPart.RulesPage.Text = "fnb.co.za";
     Save("mail-rules");
+    vm.Mail.RulesPart.RulesPage.RunNowCommand.Execute(null);
+    Save("mail-rules-run");
+    Check("Run now says what the rules would change and waits for a yes",
+        vm.Mail.RulesPart.RulesPage.AskingToRun && vm.Mail.RulesPart.RulesPage.PlanText.Contains("would change", StringComparison.Ordinal));
+    vm.Mail.RulesPart.RulesPage.DontRunCommand.Execute(null);
     vm.Mail.RulesPart.RulesPage.CloseCommand.Execute(null);
     services.Settings.MailRules = new Webignite.Core.Mail.MailRuleSettings();
 }
@@ -2026,6 +2036,47 @@ vm.Mail.Composer.DiscardCommand.Execute(null);
 vm.Mail.Open(vm.Mail.Mailboxes[0].Folders[0]);
 vm.Mail.Status = "";
 Save("mail-all-inboxes");
+vm.Mail.Search = "booking";
+Check("Searching offers the mail server too, and only while something is searched for", vm.Mail.CanSearchServer);
+Save("mail-search");
+vm.Mail.Search = "";
+Check("With nothing searched for, the mail server isn't offered", !vm.Mail.CanSearchServer);
+{
+    // A repeating invite, and the mail that cancels it.
+    var day = DateTime.Today.AddDays(7).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+    async Task Invite(uint uid, string method, string more)
+    {
+        var account = store.ListMailAccounts()[0];
+        var invite = new MimeKit.MimeMessage { Subject = "Weekly catch-up", MessageId = $"catch-up-{uid}@fairfield.example", Date = DateTimeOffset.Now };
+        invite.From.Add(new MimeKit.MailboxAddress("Lucy Dawson", "lucy@fairfieldphysio.co.uk"));
+        invite.Body = new MimeKit.MultipartAlternative
+        {
+            new MimeKit.TextPart("plain") { Text = "A short call each week." },
+            new MimeKit.TextPart("calendar") { Text = $"BEGIN:VCALENDAR\r\nMETHOD:{method}\r\nBEGIN:VEVENT\r\nUID:catch-up\r\nSUMMARY:Weekly catch-up\r\nDTSTART:{day}T090000\r\nDTEND:{day}T093000\r\n{more}END:VEVENT\r\nEND:VCALENDAR\r\n" },
+        };
+        store.SaveMailBody(account.Id, "INBOX", uid, Webignite.Mail.MailComposer.ToBytes(invite));
+        var summary = new Webignite.Core.Mail.MailSummary
+        {
+            AccountId = account.Id, Folder = "INBOX", Uid = uid, MessageId = invite.MessageId, Date = invite.Date, Subject = invite.Subject, Seen = true,
+            From = new("Lucy Dawson", "lucy@fairfieldphysio.co.uk"), To = [new(null, account.Address)],
+        };
+        store.SaveMailSummaries([summary]);
+        vm.Mail.Open(vm.Mail.Mailboxes[0].Folders[0]);
+        await vm.Mail.Select(vm.Mail.Messages.First(m => m.Summary.Uid == uid));
+        for (var i = 0; i < 100 && vm.Mail.Reader is { IsLoading: true }; i++)
+            await Task.Delay(20);
+    }
+    await Invite(9901, "REQUEST", "RRULE:FREQ=WEEKLY;COUNT=6\r\n");
+    Check("A repeating invite offers every date", vm.Mail.Reader is { MeetingRepeats: true });
+    Save("mail-invite-repeats");
+    vm.Mail.Reader!.AddMeetingCommand.Execute(null);
+    await Invite(9902, "CANCEL", "");
+    Check("The mail that cancels it offers to take it out", vm.Mail.Reader is { CanTakeOutMeeting: true });
+    Save("mail-invite-cancelled");
+    vm.Mail.Reader!.TakeOutMeetingCommand.Execute(null);
+    store.DeleteMailMessages(store.ListMailAccounts()[0].Id, "INBOX", [9901, 9902]);
+    vm.Mail.Open(vm.Mail.Mailboxes[0].Folders[0]);
+}
 // Organising: a category across both mailboxes, several messages picked, a quick filter, the editors.
 vm.Mail.Open(vm.Mail.Categories.First(c => c.Keyword == "clients"));
 Save("mail-category");
@@ -2069,7 +2120,7 @@ vm.Mail.Panels.ResetCommand.Execute(null);
     invite.From.Add(new MimeKit.MailboxAddress("Peter Walsh", "peter@bramleybuilders.co.uk"));
     invite.To.Add(new MimeKit.MailboxAddress(null, "eddie@webignite.co.za"));
     var meetingDay = today.AddDays(4);
-    var ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nSUMMARY:Website kick-off\r\n"
+    var ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:kickoff\r\nORGANIZER;CN=Peter Walsh:mailto:peter@bramleybuilders.co.uk\r\nSUMMARY:Website kick-off\r\n"
         + $"DTSTART:{meetingDay:yyyyMMdd}T100000\r\nDTEND:{meetingDay:yyyyMMdd}T104500\r\nLOCATION:Microsoft Teams Meeting\r\n"
         + "X-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/19%3ameeting_kickoff/0\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
     var forms = new MimeKit.MultipartAlternative
@@ -2095,7 +2146,18 @@ vm.Mail.Panels.ResetCommand.Execute(null);
         reader.HasMeeting && reader.MeetingCanBeAdded && reader.MeetingTitle == "Website kick-off" && reader.MeetingTime == "10:00"
         && reader.MeetingDay == meetingDay.ToDateTime(TimeOnly.MinValue) && reader.CanJoinMeeting
         && reader.MeetingLinkTyped.StartsWith("https://teams.microsoft.com/l/meetup-join/", StringComparison.Ordinal) && !reader.CanOfferMeeting);
+    Check("Someone's invite can be answered", reader.CanAnswerMeeting && reader.MeetingAnswerText.Contains("Peter Walsh", StringComparison.Ordinal));
     Save("mail-meeting");
+    reader.AcceptMeetingCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Check("Accept opens the answer to the organiser, and nothing is in the calendar before it is sent",
+        vm.Mail.Composer is { } answer && answer.To.Contains("peter@bramleybuilders.co.uk", StringComparison.Ordinal) && answer.Subject == "Accepted: Website kick-off"
+        && !store.ListEvents(meetingDay, meetingDay).Any(e => e.Title == "Website kick-off"));
+    Save("mail-meeting-answer");
+    vm.Mail.Composer!.DiscardCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Wait(vm.Mail.Select(vm.Mail.Messages.First(m => m.Summary.Uid == 70)), "The invite opened after its answer was discarded");
+    reader = vm.Mail.Reader!;
     reader.AddMeetingCommand.Execute(null);
     var kept = store.ListEvents(meetingDay, meetingDay).SingleOrDefault(e => e.Title == "Website kick-off");
     Check("Add to calendar writes it in once, with its Join link, its end and the client",
@@ -2739,6 +2801,12 @@ Check("The signature is in the mail once, picture and all",
     Save("compose-chips");
     Check("Enter makes a chip, and one that isn't a full address is marked", toAddress.Chips.Count == 3
         && Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(toAddress).OfType<Avalonia.Controls.Border>().Count(b => b.Classes.Contains("addresschip") && b.Classes.Contains("bad")) == 1);
+
+    // A mail the line dropped on: It did go stands beside Send.
+    var mayHaveGone = typeof(ComposeViewModel).GetProperty(nameof(ComposeViewModel.MayHaveGone))!;
+    mayHaveGone.SetValue(vm.Mail.Composer, true);
+    Save("compose-may-have-gone");
+    mayHaveGone.SetValue(vm.Mail.Composer, false);
 
     // Send later, and every menu made as it opens, fills itself first, so it opens whole and not as a thin line.
     var later = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.Button>()
@@ -3464,8 +3532,8 @@ Check("The ruler's window lists what was measured, newest first, and names its s
 SaveWindow(rulerWindow, "tools-ruler");
 rulerWindow.Close();
 var passwordWindow = window.ShowTool(ToolKind.Passwords, services);
-Check("The password generator makes a word password by default, like RedVelvetLantern47$",
-    passwordWindow.Tools.Passwords.UseWords && System.Text.RegularExpressions.Regex.IsMatch(passwordWindow.Tools.Passwords.Password, "^([A-Z][a-z]+){3}[0-9]{2}[!@#$%&*?]$"));
+Check("The password generator makes a word password by default, of five words, like RedVelvetLanternQuietRiver47$",
+    passwordWindow.Tools.Passwords.UseWords && System.Text.RegularExpressions.Regex.IsMatch(passwordWindow.Tools.Passwords.Password, "^([A-Z][a-z]+){5}[0-9]{2}[!@#$%&*?]$"));
 SaveWindow(passwordWindow, "tools-passwords");
 passwordWindow.Tools.Passwords.UseWords = false;
 Dispatcher.UIThread.RunJobs();
@@ -6780,7 +6848,6 @@ SaveLooks("planner-home");
         Id = "snapshot-reminder", Title = "Phone Thabo about the sitemap", Due = DateOnly.FromDateTime(DateTime.Today), DueTime = new TimeOnly(14, 0),
         Created = DateTimeOffset.UtcNow,
     });
-    vm.RemindersChanged();
     vm.Remind(remindAt.AddMinutes(5));
     Dispatcher.UIThread.RunJobs();
     Save("reminder-card");
@@ -7865,6 +7932,7 @@ void Sample(string customer, DocumentKind kind, params (string Description, deci
         Dispatcher.UIThread.RunJobs();
         var touchOverview = (OverviewViewModel)demoVm[Page.Overview].Main.Page;
         touchOverview.Refresh();
+        Wait(touchOverview.TouchLook, "Who to keep in touch with was worked out");
         Dispatcher.UIThread.RunJobs();
         Check("Overview lists Grace under Haven't been in touch", touchOverview.TouchCard?.Rows.Any(r => r.Name == "Grace Whitfield") == true);
         demoWindow.Height = 1100;

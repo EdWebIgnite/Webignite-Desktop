@@ -25,6 +25,14 @@ public sealed class BackupTests : IDisposable
 
     // The file format
 
+    private static byte[] Read(byte[] file, string password = Password)
+    {
+        using var open = BackupCrypto.OpenRead(new MemoryStream(file), password);
+        var back = new MemoryStream();
+        open.CopyTo(back);
+        return back.ToArray();
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(10)]
@@ -36,9 +44,7 @@ public sealed class BackupTests : IDisposable
         var sealedData = new MemoryStream();
         BackupCrypto.Encrypt(new MemoryStream(plain), sealedData, Password, FastIterations);
 
-        var back = new MemoryStream();
-        BackupCrypto.Decrypt(new MemoryStream(sealedData.ToArray()), back, Password);
-        Assert.Equal(plain, back.ToArray());
+        Assert.Equal(plain, Read(sealedData.ToArray()));
     }
 
     [Fact]
@@ -47,7 +53,7 @@ public sealed class BackupTests : IDisposable
         var sealedData = new MemoryStream();
         BackupCrypto.Encrypt(new MemoryStream("hello"u8.ToArray()), sealedData, Password, FastIterations);
         var error = Assert.Throws<BackupPasswordException>(() =>
-            BackupCrypto.Decrypt(new MemoryStream(sealedData.ToArray()), new MemoryStream(), "not the password"));
+            Read(sealedData.ToArray(), "not the password"));
         Assert.Contains("password is wrong", error.Message);
     }
 
@@ -58,7 +64,7 @@ public sealed class BackupTests : IDisposable
         BackupCrypto.Encrypt(new MemoryStream(RandomNumberGenerator.GetBytes(5000)), sealedData, Password, FastIterations);
         var bytes = sealedData.ToArray();
         bytes[^100] ^= 1;
-        Assert.Throws<BackupPasswordException>(() => BackupCrypto.Decrypt(new MemoryStream(bytes), new MemoryStream(), Password));
+        Assert.Throws<BackupPasswordException>(() => Read(bytes));
     }
 
     [Fact]
@@ -69,17 +75,90 @@ public sealed class BackupTests : IDisposable
         var bytes = sealedData.ToArray();
         // Header (29) plus the first piece: its length (4), data and tag (16).
         var cut = bytes.AsSpan(0, 29 + 4 + BackupCrypto.PieceSize + 16).ToArray();
-        Assert.Throws<BackupPasswordException>(() => BackupCrypto.Decrypt(new MemoryStream(cut), new MemoryStream(), Password));
+        Assert.Throws<BackupPasswordException>(() => Read(cut));
     }
 
     [Fact]
     public void Other_files_are_refused()
     {
         Assert.Throws<InvalidDataException>(() =>
-            BackupCrypto.Decrypt(new MemoryStream("not a backup at all, just text"u8.ToArray()), new MemoryStream(), Password));
+            Read("not a backup at all, just text"u8.ToArray()));
+    }
+
+    [Fact]
+    public void A_piece_changed_in_the_middle_is_caught_as_it_is_read()
+    {
+        var sealedData = new MemoryStream();
+        BackupCrypto.Encrypt(new MemoryStream(RandomNumberGenerator.GetBytes(BackupCrypto.PieceSize * 2 + 5)), sealedData, Password, FastIterations);
+        var bytes = sealedData.ToArray();
+        bytes[29 + 4 + BackupCrypto.PieceSize + 16 + 400] ^= 1;
+        Assert.Throws<BackupPasswordException>(() => Read(bytes));
+    }
+
+    [Fact]
+    public void Any_part_of_it_can_be_read_on_its_own()
+    {
+        var plain = RandomNumberGenerator.GetBytes(BackupCrypto.PieceSize * 2 + 100);
+        var sealedData = new MemoryStream();
+        BackupCrypto.Encrypt(new MemoryStream(plain), sealedData, Password, FastIterations);
+        using var open = BackupCrypto.OpenRead(new MemoryStream(sealedData.ToArray()), Password);
+        Assert.Equal(plain.Length, open.Length);
+        foreach (var at in new[] { plain.Length - 50, 0, BackupCrypto.PieceSize - 20, BackupCrypto.PieceSize * 2 })
+        {
+            open.Position = at;
+            var part = new byte[40];
+            open.ReadExactly(part);
+            Assert.Equal(plain.AsSpan(at, 40).ToArray(), part);
+        }
     }
 
     // Making and restoring
+
+    [Fact]
+    public void Receipts_statements_and_files_on_tasks_are_in_the_backup_and_come_back()
+    {
+        string At(string folder, string name) => Path.Combine(folder, name.Replace('/', Path.DirectorySeparatorChar));
+        void Put(string folder, string name, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(At(folder, name))!);
+            File.WriteAllText(At(folder, name), text);
+        }
+        string[] kept = ["receipts/e1/Slip è.pdf", "statements/Card/2026-10.csv", "attachments/t1/a1/Brief.docx"];
+        foreach (var name in kept)
+            Put(Data, name, "first " + name);
+        Put(Data, "logs/today.log", "not this");
+        using (var store = Open())
+            Backups.Seal(Backups.Snapshot(store), key, Password, Folder, Now, "test", FastIterations, Data);
+        var file = Backups.List(Folder)[0].Path;
+
+        // On an empty PC they are all there again, and the logs aren't.
+        var newPc = Path.Combine(root, "new-pc");
+        Backups.Stage(file, Password, newPc);
+        Backups.ApplyPending(newPc, _ => { }, Now);
+        Assert.All(kept, name => Assert.Equal("first " + name, File.ReadAllText(At(newPc, name))));
+        Assert.False(Directory.Exists(Path.Combine(newPc, "logs")));
+
+        // Over data that has moved on: the backup's copy is back, what was there is kept aside, and a newer file stays.
+        Put(Data, kept[0], "changed since");
+        Put(Data, "receipts/e2/New.pdf", "newer");
+        Backups.Stage(file, Password, Data);
+        Backups.ApplyPending(Data, _ => { }, Now);
+        Assert.Equal("first " + kept[0], File.ReadAllText(At(Data, kept[0])));
+        Assert.Equal("changed since", File.ReadAllText(At(Assert.Single(Directory.GetDirectories(Data, "before-restore *")), kept[0])));
+        Assert.Equal("newer", File.ReadAllText(At(Data, "receipts/e2/New.pdf")));
+    }
+
+    [Fact]
+    public void A_backup_from_before_files_were_in_it_leaves_the_files_here_alone()
+    {
+        Directory.CreateDirectory(Path.Combine(Data, "receipts", "e1"));
+        File.WriteAllText(Path.Combine(Data, "receipts", "e1", "Slip.pdf"), "still here");
+        using (var store = Open())
+            MakeBackup(store);
+        Backups.Stage(Backups.List(Folder)[0].Path, Password, Data);
+        Backups.ApplyPending(Data, _ => { }, Now);
+        Assert.Equal("still here", File.ReadAllText(Path.Combine(Data, "receipts", "e1", "Slip.pdf")));
+    }
 
     [Fact]
     public void A_backup_restores_everything_on_another_pc()
@@ -155,6 +234,38 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(Now.AddDays(15), kept[0].Made);
         Assert.Equal(Now.AddDays(2), kept[^1].Made);
         Assert.True(File.Exists(Path.Combine(Folder, "my notes.txt")));
+    }
+
+    [Fact]
+    public void Backing_up_many_times_in_a_day_leaves_the_days_before_it()
+    {
+        static BackupFile At(int day, int hour) => new($"{day}-{hour}", new DateTimeOffset(2026, 11, day, hour, 0, 0, TimeSpan.FromHours(2)).ToLocalTime());
+        // One a day for ten days, then twenty by hand on the eleventh.
+        List<BackupFile> files = [.. Enumerable.Range(1, 10).Select(day => At(day, 12)), .. Enumerable.Range(0, 20).Select(n => new BackupFile("hand" + n, At(11, 12).Made.AddMinutes(n)))];
+        var gone = BackupRules.ToRemove(files);
+        Assert.Equal(6, gone.Count);
+        Assert.All(gone, f => Assert.StartsWith("hand", f.Path, StringComparison.Ordinal));
+        Assert.DoesNotContain(gone, f => f.Path == "hand19");
+    }
+
+    [Fact]
+    public void A_new_password_says_the_older_backups_still_need_the_old_one()
+    {
+        Assert.Equal("", BackupRules.OlderNeedOldPassword(0));
+        Assert.Contains("still opens only with the old password", BackupRules.OlderNeedOldPassword(1), StringComparison.Ordinal);
+        Assert.Contains("The 9 backups made before now", BackupRules.OlderNeedOldPassword(9), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_copy_that_cant_be_made_says_why_and_leaves_nothing()
+    {
+        var temporary = Directory.CreateDirectory(Path.Combine(root, "temporary")).FullName;
+        var store = Open();
+        store.Dispose();
+        Assert.ThrowsAny<Exception>(() => Backups.Snapshot(store, temporary));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(temporary));
+        Assert.Contains("free space", Backups.CopyProblem(13), StringComparison.Ordinal);
+        Assert.DoesNotContain("free space", Backups.CopyProblem(10), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -135,17 +135,34 @@ public sealed class GoogleCalendarSession(string clientId, string clientSecret, 
         return items;
     }
 
+    /// <summary>What Google has of a meeting, by its invite's own id: the meeting itself, and any one date of it that was changed.</summary>
+    public async Task<IReadOnlyList<JsonObject>> InviteAsync(string calendarId, string inviteId, CancellationToken cancel) =>
+        Items(await SendAsync(HttpMethod.Get, $"calendars/{Uri.EscapeDataString(calendarId)}/events?iCalUID={Uri.EscapeDataString(inviteId)}", null, cancel));
+
+    /// <summary>The dates of a repeating event between two moments.</summary>
+    public async Task<IReadOnlyList<JsonObject>> DatesAsync(string calendarId, string eventId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancel) =>
+        Items(await SendAsync(HttpMethod.Get, $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}/instances?maxResults=250"
+            + $"&timeMin={Uri.EscapeDataString(from.ToString("o", System.Globalization.CultureInfo.InvariantCulture))}"
+            + $"&timeMax={Uri.EscapeDataString(to.ToString("o", System.Globalization.CultureInfo.InvariantCulture))}", null, cancel));
+
+    private static IReadOnlyList<JsonObject> Items(JsonObject reply) => [.. (reply["items"] as JsonArray ?? []).OfType<JsonObject>()];
+
+    /// <summary>Puts a meeting from an invite in Google as a copy of the person's own; nobody is told. Returns the event as Google has it.</summary>
+    public Task<JsonObject> ImportEventAsync(string calendarId, JsonObject fields, CancellationToken cancel) =>
+        SendAsync(HttpMethod.Post, $"calendars/{Uri.EscapeDataString(calendarId)}/events/import", fields, cancel);
+
     /// <summary>Changes one event in Google: only the fields given. Used for a change the person clicked.</summary>
-    public Task<JsonObject> PatchEventAsync(string calendarId, string eventId, JsonObject fields, CancellationToken cancel) =>
-        SendAsync(HttpMethod.Patch, $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}?sendUpdates=all", fields, cancel);
+    /// <param name="tell">Whether Google mails the others on it. Off for an invite's meeting, whose organiser was mailed from here.</param>
+    public Task<JsonObject> PatchEventAsync(string calendarId, string eventId, JsonObject fields, CancellationToken cancel, bool tell = true) =>
+        SendAsync(HttpMethod.Patch, $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}?sendUpdates={(tell ? "all" : "none")}", fields, cancel);
 
     /// <summary>Adds one event in Google, the person clicked (a booking or a task block): invitations go to those on it. Returns the event as Google has it.</summary>
     public Task<JsonObject> InsertEventAsync(string calendarId, JsonObject fields, CancellationToken cancel) =>
         SendAsync(HttpMethod.Post, $"calendars/{Uri.EscapeDataString(calendarId)}/events?sendUpdates=all", fields, cancel);
 
-    /// <summary>Takes one event out of Google: only the Undo of one just added here.</summary>
-    public Task<JsonObject> DeleteEventAsync(string calendarId, string eventId, CancellationToken cancel) =>
-        SendAsync(HttpMethod.Delete, $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}?sendUpdates=all", null, cancel);
+    /// <summary>Takes one event out of Google: the Undo of one just added here, or a meeting that was cancelled or declined.</summary>
+    public Task<JsonObject> DeleteEventAsync(string calendarId, string eventId, CancellationToken cancel, bool tell = true) =>
+        SendAsync(HttpMethod.Delete, $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}?sendUpdates={(tell ? "all" : "none")}", null, cancel);
 
     private async Task<JsonObject> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken cancel)
     {
@@ -154,6 +171,9 @@ public sealed class GoogleCalendarSession(string clientId, string clientSecret, 
         if (body is not null)
             request.Content = JsonContent.Create(body);
         using var response = await http.SendAsync(request, cancel);
+        // Taking out one that somebody already took out there: it's gone, as was asked.
+        if (method == HttpMethod.Delete && response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone)
+            return [];
         if (!response.IsSuccessStatusCode)
             throw new GoogleCalendarException((int)response.StatusCode switch
             {

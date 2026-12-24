@@ -43,9 +43,10 @@ public static class SharedMerge
     /// A quote or invoice: the copy changed later, but what happened to it is never undone by an older copy. Once
     /// approved, emailed, chased, settled or taken off To approve on either PC it stays so; the link to Xero keeps
     /// whichever copy got furthest with Xero; credit notes and attachments made on either PC are all kept, and so are
-    /// payments recorded on either PC against one made final in Webignite.
+    /// payments recorded on either PC against one made final in Webignite. When <paramref name="combined"/>, the newer
+    /// copy already holds what each PC changed (<see cref="ThreeWay"/>), so a payment Xero took back isn't put back here.
     /// </summary>
-    public static StoredDocument Document(StoredDocument older, StoredDocument newer) => OwnInvoicing.Settle(newer with
+    public static StoredDocument Document(StoredDocument older, StoredDocument newer, bool combined = false) => OwnInvoicing.Settle(newer with
     {
         Delivery = new Delivery
         {
@@ -56,8 +57,8 @@ public static class SharedMerge
             Chased = Latest(older.Delivery.Chased, newer.Delivery.Chased),
             ChaseCount = Math.Max(older.Delivery.ChaseCount, newer.Delivery.ChaseCount),
         },
-        Settled = newer.Settled ?? older.Settled,
-        OffApprovals = newer.OffApprovals ?? older.OffApprovals,
+        Settled = combined ? newer.Settled : newer.Settled ?? older.Settled,
+        OffApprovals = combined ? newer.OffApprovals : newer.OffApprovals ?? older.OffApprovals,
         Xero = Link(older, newer),
         FromXero = newer.FromXero ?? older.FromXero,
         CreditNotes = [.. newer.CreditNotes.Concat(older.CreditNotes).DistinctBy(c => c.Id, StringComparer.OrdinalIgnoreCase)],
@@ -75,7 +76,10 @@ public static class SharedMerge
         // (each PC before the other's change came), the first number given stays.
         _ => (older.Issued < newer.Issued ? newer with { Number = older.Number, Issued = older.Issued } : newer) with
         {
-            Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded)).OrderBy(p => p.Date)],
+            // One taken off on either PC is off on both.
+            Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded))
+                .Where(p => !newer.TakenOff.Concat(older.TakenOff).Any(p.Is)).OrderBy(p => p.Date)],
+            TakenOff = [.. newer.TakenOff.Concat(older.TakenOff).DistinctBy(p => (p.Date, p.Amount, p.Recorded))],
             Credits = [.. newer.Credits.Concat(older.Credits).DistinctBy(c => c.Number, StringComparer.OrdinalIgnoreCase).OrderBy(c => c.Date)],
             Voided = Latest(older.Voided, newer.Voided),
             DiscountLapsed = newer.DiscountLapsed ?? older.DiscountLapsed,

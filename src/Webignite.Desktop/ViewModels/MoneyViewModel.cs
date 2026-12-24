@@ -120,9 +120,9 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     private ReportsViewModel? reports;
 
     /// <summary>The reports, built the first time they are asked for.</summary>
-    public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services, OpenMonth) : null;
+    public ReportsViewModel? Reports => IsReports ? reports ??= new ReportsViewModel(services, OpenMonth, () => Companies.CompanyId) : null;
 
-    public string Blurb => IsBooks ? "The books, worked out from invoices made here, money in and out, and supplier bills. Nothing to type."
+    public string Blurb => IsBooks ? "The books, worked out from invoices made here, money in and out, and supplier bills."
         : IsCards ? "The cards, their budgets this month, receipts still to get in and spends on the wrong company."
         : IsExpected ? "What you think is coming, typed by hand. Only on this PC."
         : IsReports
@@ -294,11 +294,14 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
 
     public void Delete(MoneyEntry entry)
     {
-        services.Store.DeleteEntry(entry.Id);
+        var removed = services.Documents.RemoveMoney(entry);
         Refresh();
-        services.OfferUndo($"Removed {Money.Show(entry.Amount)}{(entry.Party is { } p ? " " + (entry.Kind == EntryKind.Received ? "from " : "to ") + p : "")}", () =>
+        // Said, as it changes more than this page: the invoice or bill it paid is owed again.
+        var owed = removed.Invoice is { } invoice ? $". {Webignite.Core.Documents.OwnInvoicing.NumberOf(invoice) ?? "The invoice"} is owed again"
+            : removed.Bill is { } bill ? $". The bill from {bill.Supplier} is owed again" : "";
+        services.OfferUndo($"Removed {Money.Show(entry.Amount)}{(entry.Party is { } p ? " " + (entry.Kind == EntryKind.Received ? "from " : "to ") + p : "")}{owed}", () =>
         {
-            services.Store.SaveEntry(entry);
+            services.Documents.PutBackMoney(removed, DateTimeOffset.Now);
             Refresh();
         });
     }
@@ -372,7 +375,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         foreach (var e in entries.Where(e => e.Kind == EntryKind.Expense).OrderByDescending(e => e.Date))
             ExpenseRows.Add(new EntryRowViewModel(e, this) { Badge = Companies.Badge(e.CompanyId) });
 
-        MissingReceipts = Receipts.MissingLine(entries);
+        MissingReceipts = string.Join(" ", new[] { Ledger.PersonalLine(entries), Receipts.MissingLine(entries) }.Where(l => !string.IsNullOrEmpty(l)));
         var totals = Ledger.Months(entries, Month, 1)[0];
         Received = Money.Show(totals.Received);
         Expenses = Money.Show(totals.Expenses);

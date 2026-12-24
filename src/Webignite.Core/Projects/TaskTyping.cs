@@ -265,16 +265,24 @@ public static class TaskTyping
     }
 
     /// <summary>
-    /// The title for a task in no project, which keeps only a title and a day: a time and the #words and @names that
-    /// matched nothing stay in the words, so nothing typed is lost.
+    /// The title for a task in no project, which has a day and a time but no tags: the #words and @names that matched
+    /// nothing stay in the words, so nothing typed is lost.
     /// </summary>
-    public static string TitleWithoutProject(TypedTask task)
+    public static string TitleWithoutProject(TypedTask task) =>
+        task.Tags.Count == 0 ? task.Title : task.Title + " " + string.Join(' ', task.Tags.Select(t => "#" + t));
+
+    /// <summary>
+    /// What a to-do in no project couldn't keep of what was typed, to say after "Added ...": a priority, or your partner
+    /// as who does it. Empty when it kept everything.
+    /// </summary>
+    public static string LeftOut(TypedTask task, TeamSettings team)
     {
-        var extras = new List<string>();
-        if (task.DueTime is { } time)
-            extras.Add("at " + time.ToString("HH:mm", CultureInfo.InvariantCulture));
-        extras.AddRange(task.Tags.Select(t => "#" + t));
-        return extras.Count == 0 ? task.Title : task.Title + " " + string.Join(' ', extras);
+        var lost = new List<string>();
+        if (task.AssignedTo is { } to && to != team.Me?.Id)
+            lost.Add($"isn't given to {team.NameOf(to)}");
+        if (task.Priority != TaskPriority.Normal)
+            lost.Add("has no priority");
+        return lost.Count == 0 ? "" : $". A to-do of your own {string.Join(" and ", lost)}: name a project with # for that";
     }
 
     private static bool LooksLikeTime(string word) => word.Length > 0 && char.IsDigit(word[0]);

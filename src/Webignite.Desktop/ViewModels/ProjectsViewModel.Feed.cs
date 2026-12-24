@@ -117,9 +117,9 @@ public sealed partial class TaskDetail
         var comments = services.Projects.Comments(Task.Id);
         foreach (var line in TaskTalk.Feed(comments, services.Projects.Activity(Task.Id), ShowsAll, NameOf, CultureInfo.CurrentCulture))
         {
-            // My own comments, and those Claude or ChatGPT wrote for me, can be changed and deleted.
+            // My own comments, and those my Claude or ChatGPT wrote for me, can be changed and deleted.
             var comment = line.CommentId is { } id ? comments.First(c => c.Id == id) : null;
-            var mine = comment?.Created.By is { } by && (by == team.Me!.Id || Actors.IsAssistant(by));
+            var mine = comment is not null && Actors.IsMine(comment.Created.By, comment.AskedBy, team.Me!.Id);
             Feed.Add(new FeedRow(line, TaskTalk.When(line.At, now, TimeZoneInfo.Local, CultureInfo.CurrentCulture), mine, this)
             {
                 ILikeIt = comment?.LikedBy.Contains(team.Me!.Id) == true,
@@ -137,12 +137,20 @@ public sealed partial class TaskDetail
         if (NewComment.Trim().Length == 0)
             return;
         if (EditingCommentId is { } id)
-            page.Ours(() => services.Projects.EditComment(id, NewComment));
+        {
+            // What was typed stays in the box when it can't be saved.
+            if (page.Ours(() => services.Projects.EditComment(id, NewComment)) is null)
+            {
+                Problem = TaskTalk.Check(NewComment) is { Length: > 0 } why ? why : "That comment is gone, so the change wasn't saved. Cancel, then post it as a new one.";
+                return;
+            }
+        }
         else if (page.Ours(() => services.Projects.AddComment(Task.Id, NewComment)) is { Problem: { } problem })
         {
             Problem = problem;
             return;
         }
+        Problem = "";
         NewComment = "";
         EditingCommentId = null;
         page.CommentsChanged();

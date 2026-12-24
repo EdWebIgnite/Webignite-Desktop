@@ -191,6 +191,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         // What's taken back is worked out from everything sent before, so only a full sync can tell.
         var takenBack = quick ? [] : TakenBack(outgoing, already);
         due.AddRange(takenBack);
+        // Files last and in goes of their own, so a server with no room left for them has taken the rest already.
+        due = [.. due.OrderBy(r => IsFilePart(r.Kind) ? 1 : 0)];
         var count = 0;
         foreach (var batch in Batches(due))
         {
@@ -199,6 +201,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
             if (!reply.Worked)
                 return new SyncResult(changed, count, reply.Problem, unreadable, TooBig: tooBig) { Kinds = kinds };
             store.MarkSent(batch.Select(r => (r.Kind, r.Id, takenBack.Contains(r) ? TakenBackMark + r.Fingerprint : r.Fingerprint)));
+            foreach (var r in batch.Where(r => IsShared(r.Kind)))
+                store.KeepAgreed(r.Kind, r.Id, r.Json);
             count += batch.Count;
             if (teamSent is not null && batch.Any(r => r.Kind == SyncKinds.Team))
             {
@@ -428,13 +432,15 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         return back;
     }
 
+    private static bool IsFilePart(string kind) => kind is SyncKinds.ChatPart or SyncKinds.AttachPart or SyncKinds.Sticker;
+
     private static IEnumerable<List<Out>> Batches(List<Out> due)
     {
         var batch = new List<Out>();
         var bytes = 0;
         foreach (var record in due)
         {
-            if (batch.Count > 0 && (batch.Count >= SendAtOnce || bytes + record.Json.Length > BytesAtOnce))
+            if (batch.Count > 0 && (batch.Count >= SendAtOnce || bytes + record.Json.Length > BytesAtOnce || IsFilePart(batch[^1].Kind) != IsFilePart(record.Kind)))
             {
                 yield return batch;
                 batch = [];

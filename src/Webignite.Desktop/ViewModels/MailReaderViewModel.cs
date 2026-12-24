@@ -158,7 +158,7 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
         }
         catch (MailException e)
         {
-            Problem = e.Message + " Mail opened before can still be read without internet.";
+            Problem = e is MailUnreadableException ? e.Message : e.Message + " Mail opened before can still be read without internet.";
         }
         finally
         {
@@ -494,7 +494,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
         }
         try
         {
-            var folder = Directory.CreateTempSubdirectory("webignite-attachment-").FullName;
+            var folder = Webignite.Services.TemporaryFiles.ForOpening(Path.GetTempPath(), pdf: false);
             if (reader.Save(attachment, folder) is not { } path)
                 return;
             if (Webignite.Core.Files.FileKinds.IsPicture(path))

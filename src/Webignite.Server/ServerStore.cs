@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using Webignite.Core.Accounts;
 
 namespace Webignite.Server;
 
@@ -46,6 +47,8 @@ public sealed partial class ServerStore
         AddColumn(db, "workspaces", "plan", "TEXT NOT NULL DEFAULT 'trial'");
         AddColumn(db, "workspaces", "paid_until", "TEXT");
         AddColumn(db, "invites", "secret_check", "TEXT");
+        // Whether the device has used what its last swap gave it (1), or may never have got the answer (0).
+        AddColumn(db, "sessions", "confirmed", "INTEGER NOT NULL DEFAULT 1");
         // Every refresh token a device has used, so any old one used again signs that device out.
         Run(db, "CREATE TABLE IF NOT EXISTS used_refresh (hash TEXT PRIMARY KEY, session_id TEXT NOT NULL)");
         // Wrong tries counted per account and address, so someone guessing from one place can't lock the owner out
@@ -157,6 +160,13 @@ public sealed partial class ServerStore
                     return false;
                 }
             }
+            // Asked inside the same go, so two people joining at one moment can't both take the last place.
+            using (var count = Command(db, "SELECT COUNT(*) FROM members WHERE workspace_id = $w", [("$w", workspaceId)]))
+                if ((long)count.ExecuteScalar()! >= AccountRules.MostPeople)
+                {
+                    transaction.Rollback();
+                    return false;
+                }
             Run(db, "INSERT INTO members (workspace_id, account_id, role, wrapped_key) VALUES ($w, $a, $role, $key)",
                 ("$w", workspaceId), ("$a", account.Id), ("$role", role), ("$key", wrappedKey));
             transaction.Commit();
@@ -334,10 +344,12 @@ public sealed partial class ServerStore
 
     /// <summary>A signed-in device; <see cref="Created"/> is when it signed in, which limits how long refreshing can keep it going.</summary>
     public sealed record Session(string Id, string AccountId, string Device, DateTimeOffset AccessExpires, DateTimeOffset RefreshExpires,
-        DateTimeOffset Created = default);
+        DateTimeOffset Created = default, bool Confirmed = true);
+
+    private const string SessionColumns = "id, account_id, device, access_expires, refresh_expires, created, confirmed";
 
     private static Session SessionRow(SqliteDataReader r) =>
-        new(r.GetString(0), r.GetString(1), r.GetString(2), When(r.GetString(3)), When(r.GetString(4)), When(r.GetString(5)));
+        new(r.GetString(0), r.GetString(1), r.GetString(2), When(r.GetString(3)), When(r.GetString(4)), When(r.GetString(5)), r.GetInt64(6) != 0);
 
     public void AddSession(Session session, string accessHash, string refreshHash, DateTimeOffset now) =>
         Run("""
@@ -348,15 +360,25 @@ public sealed partial class ServerStore
             ("$accessExpires", When(session.AccessExpires)), ("$refresh", refreshHash), ("$refreshExpires", When(session.RefreshExpires)), ("$now", When(now)));
 
     public Session? SessionByAccess(string accessHash) =>
-        Read("SELECT id, account_id, device, access_expires, refresh_expires, created FROM sessions WHERE access_hash = $h", SessionRow, ("$h", accessHash)).FirstOrDefault();
+        Read($"SELECT {SessionColumns} FROM sessions WHERE access_hash = $h", SessionRow, ("$h", accessHash)).FirstOrDefault();
 
     public Session? SessionByRefresh(string refreshHash) =>
-        Read("SELECT id, account_id, device, access_expires, refresh_expires, created FROM sessions WHERE refresh_hash = $h", SessionRow, ("$h", refreshHash)).FirstOrDefault();
+        Read($"SELECT {SessionColumns} FROM sessions WHERE refresh_hash = $h", SessionRow, ("$h", refreshHash)).FirstOrDefault();
+
+    /// <summary>
+    /// The device whose last swap started from this token and that has used nothing it was given since: most likely the
+    /// answer never reached it.
+    /// </summary>
+    public Session? SessionByUnansweredRefresh(string refreshHash) =>
+        Read($"SELECT {SessionColumns} FROM sessions WHERE previous_refresh_hash = $h AND confirmed = 0", SessionRow, ("$h", refreshHash)).FirstOrDefault();
+
+    /// <summary>The device used what its last swap gave it, so the answer arrived.</summary>
+    public void ConfirmSession(string id) => Run("UPDATE sessions SET confirmed = 1 WHERE id = $id AND confirmed = 0", ("$id", id));
 
     /// <summary>The device that used this refresh token before, however long ago: a sign that a token was taken.</summary>
     public Session? SessionByOldRefresh(string refreshHash) =>
         Read("""
-            SELECT s.id, s.account_id, s.device, s.access_expires, s.refresh_expires, s.created
+            SELECT s.id, s.account_id, s.device, s.access_expires, s.refresh_expires, s.created, s.confirmed
             FROM used_refresh u JOIN sessions s ON s.id = u.session_id WHERE u.hash = $h
             """, SessionRow, ("$h", refreshHash)).FirstOrDefault();
 
@@ -366,7 +388,7 @@ public sealed partial class ServerStore
         using var db = Open();
         using var command = Command(db, """
             UPDATE sessions SET access_hash = $access, access_expires = $accessExpires, refresh_hash = $refresh,
-                refresh_expires = $refreshExpires, previous_refresh_hash = $old
+                refresh_expires = $refreshExpires, previous_refresh_hash = $old, confirmed = 0
             WHERE id = $id AND refresh_hash = $old
             """,
             [("$access", accessHash), ("$accessExpires", When(accessExpires)), ("$refresh", refreshHash), ("$refreshExpires", When(refreshExpires)),
@@ -375,6 +397,27 @@ public sealed partial class ServerStore
             return false;
         Run(db, "INSERT OR IGNORE INTO used_refresh (hash, session_id) VALUES ($h, $id)", ("$h", oldRefreshHash), ("$id", id));
         return true;
+    }
+
+    /// <summary>
+    /// The same swap once more, for a device that never got the answer: the tokens it never saw stop working, and count as
+    /// used, so anyone who has them signs the device out. False when it was confirmed or swapped meanwhile.
+    /// </summary>
+    public bool RotateSessionAgain(string id, string previousRefreshHash, string accessHash, DateTimeOffset accessExpires, string refreshHash, DateTimeOffset refreshExpires)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        Run(db, "INSERT OR IGNORE INTO used_refresh (hash, session_id) SELECT refresh_hash, id FROM sessions WHERE id = $id AND previous_refresh_hash = $old AND confirmed = 0",
+            ("$id", id), ("$old", previousRefreshHash));
+        using var command = Command(db, """
+            UPDATE sessions SET access_hash = $access, access_expires = $accessExpires, refresh_hash = $refresh, refresh_expires = $refreshExpires
+            WHERE id = $id AND previous_refresh_hash = $old AND confirmed = 0
+            """,
+            [("$access", accessHash), ("$accessExpires", When(accessExpires)), ("$refresh", refreshHash), ("$refreshExpires", When(refreshExpires)),
+                ("$old", previousRefreshHash), ("$id", id)]);
+        var swapped = command.ExecuteNonQuery() == 1;
+        transaction.Commit();
+        return swapped;
     }
 
     public void RemoveSession(string id)

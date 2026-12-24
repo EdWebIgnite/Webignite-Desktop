@@ -45,7 +45,7 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         if (before?.ClientId is { } oldClient && oldClient != saved.ClientId)
             Forget(oldClient, saved.Id);
         if (saved.ClientId is { } clientId)
-            MirrorClient(clientId);
+            MirrorClient(clientId, before?.ClientId == clientId ? ContactRules.Dropped(before, saved, store.ListContacts()) : null);
         Changed?.Invoke();
         return (saved, []);
     }
@@ -75,22 +75,28 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         return added;
     }
 
-    /// <summary>Removes a person. Returns them, for Undo.</summary>
-    public Person? Delete(string id)
+    /// <summary>Removes a person. Returns them, with their client as it was, for Undo (<see cref="Restore"/>).</summary>
+    public RemovedPerson? Delete(string id)
     {
         if (store.GetContact(id) is not { } gone)
             return null;
+        var client = gone.ClientId is { } theirs ? store.GetClient(theirs) : null;
         store.DeleteContact(id);
         if (gone.ClientId is { } clientId)
             Forget(clientId, id);
         Changed?.Invoke();
-        return gone;
+        return new RemovedPerson(gone, client);
     }
 
-    /// <summary>Puts a deleted person back, for Undo. Being someone's contact person isn't put back.</summary>
-    public Person Restore(Person contact)
+    /// <summary>Puts a deleted person back, for Undo, as their client's contact person and to the mail they got too.</summary>
+    public Person Restore(RemovedPerson removed)
     {
-        var restored = store.SaveContact(contact);
+        var restored = store.SaveContact(removed.Contact);
+        if (removed.Client is { } before)
+        {
+            store.UpdateClient(before.Id, client => ClientMailTo.PutBack(client, before, restored.Id) is var back && back != client ? back : null);
+            MirrorClient(before.Id);
+        }
         Changed?.Invoke();
         return restored;
     }
@@ -145,6 +151,25 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
     /// <summary>This person no longer gets this kind of mail for the client.</summary>
     public Client? TakeOff(string clientId, string contactId, MailFor kind) => Point(clientId, c => ClientMailTo.Remove(c, kind, contactId), contactId);
 
+    /// <summary>Takes a person off their client. Returns the client as it was, for <see cref="PutBackWith"/>, or null when there was none.</summary>
+    public Client? Unlink(string contactId)
+    {
+        var before = store.GetContact(contactId)?.ClientId is { } id ? store.GetClient(id) : null;
+        Link(contactId, null);
+        return before;
+    }
+
+    /// <summary>Puts a person back with their client, as its contact person and to the mail they got, for Undo of <see cref="Unlink"/>.</summary>
+    public void PutBackWith(string contactId, Client before)
+    {
+        // Put with someone else meanwhile, that stands.
+        if (store.GetContact(contactId) is not { ClientId: null } || Link(contactId, before.Id) is null)
+            return;
+        store.UpdateClient(before.Id, client => ClientMailTo.PutBack(client, before, contactId) is var back && back != client ? back : null);
+        MirrorClient(before.Id);
+        Changed?.Invoke();
+    }
+
     /// <summary>Puts a person with a client, or with none.</summary>
     public Person? Link(string contactId, string? clientId)
     {
@@ -163,12 +188,12 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         return client;
     }
 
-    // The client's contact person, number and invoice address from its people.
-    private Client? MirrorClient(string clientId) => store.UpdateClient(clientId, client =>
+    // The client's contact person, number and invoice address from its people, without the addresses just taken off one.
+    private Client? MirrorClient(string clientId, IReadOnlyCollection<string>? gone = null) => store.UpdateClient(clientId, client =>
     {
         var main = client.MainContactId is { } m ? store.GetContact(m) : null;
         var billing = client.BillingContactId is { } b ? store.GetContact(b) : null;
-        var mirrored = ContactRules.Mirror(client, main, billing);
+        var mirrored = ContactRules.Mirror(client, main, billing, gone);
         return mirrored == client ? null : mirrored;
     });
 
@@ -197,3 +222,6 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
         store.SetSetting(MadeSetting, true);
     }
 }
+
+/// <summary>Someone removed from Contacts, with their client as it was then, for Undo.</summary>
+public sealed record RemovedPerson(Person Contact, Client? Client);

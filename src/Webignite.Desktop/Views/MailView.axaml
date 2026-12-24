@@ -6,6 +6,7 @@
              xmlns:v="using:Webignite.Desktop.Views"
              xmlns:html="using:TheArtOfDev.HtmlRenderer.Avalonia"
              xmlns:core="using:Webignite.Core.Mail"
+             xmlns:cal="using:Webignite.Core.Calendar"
              x:Class="Webignite.Desktop.Views.MailView"
              x:DataType="vm:MailViewModel">
   <UserControl.Styles>
@@ -253,7 +254,7 @@
     </Style>
     <Style Selector="Button.filterchip.chosen">
       <Setter Property="Background" Value="{DynamicResource Primary}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
     </Style>
     <Style Selector="Button.filterchip.chosen:pointerover /template/ ContentPresenter">
@@ -669,11 +670,25 @@
                 </StackPanel>
               </StackPanel>
             </Border>
+            <!-- Deleting mail that is in Trash already: nothing brings it back, so it asks. -->
+            <Border Classes="pending" IsVisible="{Binding AsksForGood}" Padding="10">
+              <StackPanel Spacing="8">
+                <TextBlock TextWrapping="Wrap" Text="{Binding ForGoodQuestion}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="quiet" Content="Delete for good" Command="{Binding DeleteForGoodCommand}" />
+                  <Button Classes="link" Content="Keep it in Trash" Command="{Binding KeepInTrashCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
             <TextBlock FontSize="{DynamicResource Text12}" Classes="muted" Classes.problem="{Binding StatusIsProblem}" Text="{Binding Status}" TextWrapping="Wrap"
                        IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
           <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,8" IsVisible="{Binding CanLoadOlder}">
             <Button Classes="link" Content="Load older mail" Command="{Binding LoadOlderCommand}" HorizontalAlignment="Center" />
+          </Border>
+          <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,8" IsVisible="{Binding CanSearchServer}">
+            <Button Classes="link" Content="Search the mail server too" Command="{Binding SearchServerCommand}" HorizontalAlignment="Center"
+                    ToolTip.Tip="Looks through older mail that isn't on this PC, and inside the text of each mail" />
           </Border>
           <Grid>
             <TextBlock Classes="muted" Margin="16" Text="{Binding EmptyText}" IsVisible="{Binding NoMessages}" TextWrapping="Wrap" />
@@ -1037,8 +1052,28 @@
                     <TextBox Text="{Binding MeetingTime}" Width="90" PlaceholderText="Time" ToolTip.Tip="Like 9:30 or 14:00; leave empty for all day" />
                     <TextBox Text="{Binding MeetingLinkTyped}" Width="340" PlaceholderText="Link to join (Teams, Zoom, Meet), if it is online"
                              ToolTip.Tip="Kept on the event, so Join in the calendar and the diary opens the meeting" />
-                    <Button Classes="primary" Content="Add to calendar" Command="{Binding AddMeetingCommand}" />
+                    <ComboBox ItemsSource="{Binding MeetingDiaries}" SelectedItem="{Binding MeetingDiary}" MinWidth="130" IsVisible="{Binding CanPickDiary}"
+                              ToolTip.Tip="The diary it goes in">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="cal:DiaryCalendar">
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Classes.primary="{Binding !CanAnswerMeeting}" Classes.quiet="{Binding CanAnswerMeeting}" Content="Add to calendar" Command="{Binding AddMeetingCommand}" />
+                    <CheckBox IsVisible="{Binding MeetingRepeats}" IsChecked="{Binding MeetingEveryDate}" Content="{Binding MeetingRepeatsText}" />
                   </WrapPanel>
+                  <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding CanAnswerMeeting}">
+                    <TextBlock FontSize="{DynamicResource Text12}" Text="{Binding MeetingAnswerText}" VerticalAlignment="Center" />
+                    <Button Classes="primary readbtn" Content="Accept" Command="{Binding AcceptMeetingCommand}"
+                            ToolTip.Tip="Opens the answer in Mail for you to send; the meeting goes in your calendar once it has gone" />
+                    <Button Classes="quiet readbtn" Content="Maybe" Command="{Binding MaybeMeetingCommand}"
+                            ToolTip.Tip="Tells them you aren't sure yet, and puts the meeting in your calendar" />
+                    <Button Classes="quiet readbtn" Content="Decline" Command="{Binding DeclineMeetingCommand}"
+                            ToolTip.Tip="Opens the answer in Mail for you to send; the meeting comes out of your calendar if it is there" />
+                  </WrapPanel>
+                  <Button Classes="quiet" HorizontalAlignment="Left" Content="Take it out of the calendar" Command="{Binding TakeOutMeetingCommand}" IsVisible="{Binding CanTakeOutMeeting}" />
+                  <Button Classes="quiet" HorizontalAlignment="Left" Content="Move it in the calendar" Command="{Binding MoveMeetingCommand}" IsVisible="{Binding MeetingHasChanged}" />
                   <TextBlock Classes="short" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding MeetingMessage}"
                              IsVisible="{Binding MeetingMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>

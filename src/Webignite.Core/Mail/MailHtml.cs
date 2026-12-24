@@ -102,7 +102,7 @@ public static class MailText
     public static string Preview(string text, int length = 140)
     {
         var flat = string.Join(' ', text.Split((char[])[' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries));
-        return flat.Length <= length ? flat : flat[..length].TrimEnd() + "…";
+        return flat.Length <= length ? flat : Writing.PlainText.Cut(flat, length).TrimEnd() + "…";
     }
 
     /// <summary>"Re: Invoice" stays "Re: Invoice", and "RE: Fwd: x" isn't stacked again.</summary>

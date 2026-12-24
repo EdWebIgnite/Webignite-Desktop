@@ -42,6 +42,16 @@ public sealed class LockedSecretStoreTests : IDisposable
     }
 
     [Fact]
+    public void Knows_when_it_cant_be_opened()
+    {
+        Assert.True(Store().Opens()); // no file yet
+        Store().Write("one", "1");
+        Assert.True(Store().Opens());
+        var other = new Vault(RandomNumberGenerator.GetBytes(32));
+        Assert.False(new LockedSecretStore(FilePath, plain => other.Encrypt(plain, "secrets"), stored => other.Decrypt(stored, "secrets")).Opens());
+    }
+
+    [Fact]
     public void Two_programs_writing_at_once_lose_nothing()
     {
         Parallel.For(0, 30, i => Store().Write($"name {i}", $"secret {i}"));

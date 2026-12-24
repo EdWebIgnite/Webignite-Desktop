@@ -46,7 +46,7 @@ public partial class App : Application
                     // The demo data switch went with the personal assistant tools: a PC left on it opens on its own data again.
                     if (DataPaths.IsDemo())
                         DataPaths.UseDemo(false);
-                    Services = new AppServices(LocalStore.OpenDefault());
+                    Services = new AppServices(OpenData());
                 }
             }
             // Amounts show in the currency picked in Settings, Quotes and invoices.
@@ -85,7 +85,13 @@ public partial class App : Application
                 if (!StartWalkthrough)
                     SingleCopy.Release();
                 Services.Dispose();
+                Webignite.Services.TemporaryFiles.ClearOpened();
                 ForgetTourDemo();
+                if (AfterExit is { } last)
+                {
+                    last();
+                    return;
+                }
                 // The database is closed now, so the new copy of the app can swap in a restored backup.
                 if (RestartAfterExit && Environment.ProcessPath is { } exe)
                     System.Diagnostics.Process.Start(exe);
@@ -185,10 +191,30 @@ public partial class App : Application
     /// <summary>Starts the app again once this copy has closed its database.</summary>
     public static bool RestartAfterExit { get; set; }
 
+    /// <summary>What to do once everything is saved and closed, in place of that: hand over to the updater.</summary>
+    public static Action? AfterExit { get; set; }
+
     /// <summary>Set when a backup was swapped in at start-up, so Settings can say so.</summary>
     public static bool RestoredAtStart { get; private set; }
 
     // A restore is staged by Settings and only swapped in here, before the database is opened.
+    // Data that can't be unlocked would stop Ignis here, and restoring a backup is only inside Ignis: so it can be put
+    // aside, whole, and Ignis started empty to restore into.
+    private static LocalStore OpenData()
+    {
+        try
+        {
+            return LocalStore.OpenDefault();
+        }
+        catch (DataLockedException e) when (Program.AskToStartEmpty(e))
+        {
+            var aside = LockedData.PutAside(DataPaths.Root(), DateTimeOffset.Now,
+                withPasswords: OperatingSystem.IsMacOS() && !LockedSecretStore.OnThisMac().Opens());
+            AppLog.Write($"The data couldn't be unlocked and was put aside in {aside}", e);
+            return LocalStore.OpenDefault();
+        }
+    }
+
     private static void ApplyRestoredBackup()
     {
         if (!VaultKey.CanLock)

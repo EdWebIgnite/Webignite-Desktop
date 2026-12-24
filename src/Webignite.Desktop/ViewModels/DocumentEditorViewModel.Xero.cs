@@ -19,7 +19,7 @@ public partial class DocumentEditorViewModel
     public ObservableCollection<XeroContact> ContactChoices { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanCreate), nameof(CanUpdate), nameof(CanChangeDraft), nameof(CanDecideQuote), nameof(CanVoid), nameof(CanCredit), nameof(CanRecordPayment), nameof(CanAttach), nameof(CanType), nameof(CanPickDates))]
+    [NotifyPropertyChangedFor(nameof(CanCreate), nameof(CanUpdate), nameof(CanChangeDraft), nameof(CanDecideQuote), nameof(CanVoid), nameof(CanCredit), nameof(PaymentRows), nameof(HasPayments), nameof(CanRecordPayment), nameof(CanAttach), nameof(CanType), nameof(CanPickDates))]
     public partial bool XeroBusy { get; set; }
 
     [ObservableProperty]
@@ -133,7 +133,7 @@ public partial class DocumentEditorViewModel
         Save();
         if (!IsChangingInXero)
             return;
-        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany, stored!.Document), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         await Run(() => drafts.UpdateAsync(stored!, target, ClientEmail(CustomerName)));
     }
 
@@ -179,7 +179,7 @@ public partial class DocumentEditorViewModel
         Save();
         if (!IsEditable)
             return; // It went to Xero from another page meanwhile; Save said so.
-        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
+        var target = new XeroTarget(account, CompanyBilling.XeroTaxType(PickedCompany, stored!.Document), BrandingThemeId: services.Settings.Xero.BrandingThemeId);
         var email = ClientEmail(CustomerName);
         await Run(() => drafts.CreateAsync(stored!, target, contactId, createContact, email));
     }
@@ -304,7 +304,7 @@ public partial class DocumentEditorViewModel
             nameof(CanDelete), nameof(DeleteTip), nameof(XeroState), nameof(IsEditable), nameof(IsVerified), nameof(XeroHint), nameof(CanCreate), nameof(ShowCreate), nameof(ShowCheck),
             nameof(IsChangingInXero), nameof(CanUpdate), nameof(CanChangeDraft), nameof(CanType), nameof(CanPickDates), nameof(CanDecideQuote), nameof(Links), nameof(HasLinks),
             nameof(CanVoid), nameof(VoidLabel), nameof(VoidYes), nameof(VoidQuestion), nameof(CanCredit), nameof(CreditHint), nameof(CreditNotesText), nameof(CreditNoteRows), nameof(HasCreditNotes),
-            nameof(CanRecordPayment), nameof(PaymentHint), nameof(CanAttach), nameof(AttachmentsText), nameof(HasAttachments),
+            nameof(PaymentRows), nameof(HasPayments), nameof(CanRecordPayment), nameof(PaymentHint), nameof(CanAttach), nameof(AttachmentsText), nameof(HasAttachments),
             nameof(ShowStartOver), nameof(HasXeroLink), nameof(XeroStatus), nameof(HasXeroStatus), nameof(XeroStatusIsProblem),
         })
             OnPropertyChanged(name);

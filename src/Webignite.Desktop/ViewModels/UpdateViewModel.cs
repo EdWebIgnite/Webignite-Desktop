@@ -44,7 +44,10 @@ public partial class UpdateViewModel : ViewModelBase
 
     public static readonly TimeSpan CheckEvery = TimeSpan.FromHours(1);
 
-    public bool CheckDue(DateTimeOffset now) => !IsReady && !Checking && now - LastCheck >= CheckEvery;
+    /// <summary>Never looks and never offers: the demo walkthrough, which runs beside the real copy.</summary>
+    public bool IsOff { get; set; }
+
+    public bool CheckDue(DateTimeOffset now) => !IsOff && !IsReady && !Checking && now - LastCheck >= CheckEvery;
 
     /// <summary>Installed with Setup, so it can update itself; a test build or unzipped copy can't, and hides the link.</summary>
     [ObservableProperty] public partial bool CanUpdate { get; private set; }
@@ -56,6 +59,8 @@ public partial class UpdateViewModel : ViewModelBase
 
     private async Task<Found> Look()
     {
+        if (IsOff)
+            return Found.NotInstalled;
         if (Checking)
             return IsReady ? Found.Ready : Found.Nothing;
         Checking = true;
@@ -114,7 +119,20 @@ public partial class UpdateViewModel : ViewModelBase
     {
         if (manager is null || ready is null)
             return;
-        BeforeRestart?.Invoke();
-        manager.ApplyUpdatesAndRestart(ready);
+        // The usual way out first, so open work is saved and a mail on its way goes; then the updater takes over.
+        void HandOver()
+        {
+            BeforeRestart?.Invoke();
+            manager.ApplyUpdatesAndRestart(ready);
+        }
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+        {
+            App.AfterExit = HandOver;
+            window.Close();
+        }
+        else
+        {
+            HandOver();
+        }
     }
 }

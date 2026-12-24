@@ -36,8 +36,6 @@ public partial class MainWindow
         foreach (var host in e.NewItems?.OfType<PageHost>() ?? [])
         {
             var window = new PageWindow(host, main, OverTabs);
-            window.Classes.Set("motion-full", Classes.Contains("motion-full"));
-            window.Classes.Set("motion-reduced", Classes.Contains("motion-reduced"));
             if (popOutAt.Remove(host, out var at))
             {
                 window.WindowStartupLocation = WindowStartupLocation.Manual;

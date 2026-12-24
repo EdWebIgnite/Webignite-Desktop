@@ -30,7 +30,8 @@ public sealed record SpeedReport(int Score, IReadOnlyList<SpeedMetric> Metrics, 
         var lighthouse = doc.RootElement.GetProperty("lighthouseResult");
         var score = lighthouse.GetProperty("categories").GetProperty("performance").TryGetProperty("score", out var s) && s.ValueKind == JsonValueKind.Number
             ? (int)Math.Round(s.GetDouble() * 100)
-            : 0;
+            // Google couldn't finish: no score isn't a score of 0.
+            : throw new JsonException("The test came back without a score.");
         var audits = lighthouse.GetProperty("audits");
 
         var metrics = new List<SpeedMetric>();

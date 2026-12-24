@@ -46,6 +46,7 @@ public partial class SettingsViewModel
             return;
         }
         services.Settings.Documents = services.Settings.Documents with { Vat = registration };
+        vatBoxes.Kept();
         VatMessage = registration.From is { } from
             ? $"Saved. Quotes and invoices dated from {from.ToString("d MMM yyyy", CultureInfo.CurrentCulture)} carry VAT at {registration.Rate.ToString("0.##", CultureInfo.CurrentCulture)}%."
             : "Saved. Quotes and invoices carry no VAT.";
@@ -57,17 +58,13 @@ public partial class SettingsViewModel
         registration = was with { From = null };
         if (!VatRegistered)
             return null;
-        if (VatFrom is not { } from)
-            return "Pick the date the registration took effect, as on the SARS registration letter.";
-        if (!decimal.TryParse(VatRate.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.CurrentCulture, out var rate) || !VatRules.IsRate(rate))
-            return "Type the VAT rate as a number above 0 and up to 100, such as 15.";
-        if (string.IsNullOrWhiteSpace(VatNumber))
-            return "Type the VAT number SARS issued: it goes on every tax invoice.";
-        if (VatRules.CheckNumber(VatNumber) is { } wrong)
-            return wrong;
+        DateOnly? from = VatFrom is { } day ? DateOnly.FromDateTime(day) : null;
+        var typed = decimal.TryParse(VatRate.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.CurrentCulture, out var rate);
+        if (VatRules.RegistrationProblem(from, typed ? rate : null, VatNumber) is { } problem)
+            return problem;
         registration = new VatRegistration
         {
-            From = DateOnly.FromDateTime(from),
+            From = from,
             Number = VatNumber.Replace(" ", "", StringComparison.Ordinal),
             Rate = rate,
             Category = VatCategoryChoice?.Value ?? VatCategory.A,

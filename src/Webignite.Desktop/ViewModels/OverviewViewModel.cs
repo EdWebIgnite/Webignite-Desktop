@@ -247,6 +247,11 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     private void ShowProposals() =>
         Proposals = [.. services.Proposals.Waiting.OrderBy(p => p.Created).Take(8).Select(p => new ProposalWaitingRow(p, this))];
 
+    /// <summary>What a proposed meeting move tells the guests, or null (<see cref="Webignite.Core.Calendar.DiaryProposals.GuestsTold"/>).</summary>
+    internal string? GuestsTold(Webignite.Core.Assistants.AssistantProposal proposal) =>
+        proposal.Kind == Webignite.Core.Assistants.ProposalKind.MoveMeeting && proposal.EventId is { } id && services.Store.GetEvent(id) is { } meeting
+            ? Webignite.Core.Calendar.DiaryProposals.GuestsTold(meeting) : null;
+
     internal async Task Confirm(Webignite.Core.Assistants.AssistantProposal proposal)
     {
         ProposalsMessage = await services.Proposals.ConfirmAsync(proposal) ?? "";
@@ -338,10 +343,23 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     public partial OverviewTouchCard? TouchCard { get; private set; }
 
+    /// <summary>The look for who is due, which reads a year of mail, so it isn't done on the screen's thread. The newest look counts.</summary>
+    public Task TouchLook { get; private set; } = Task.CompletedTask;
+
+    private int touchLook;
+
     private void ShowTouch()
     {
-        var due = KeepInTouch.Find(services, DateOnly.FromDateTime(DateTime.Today));
-        TouchCard = due.Count == 0 ? null : new OverviewTouchCard(services, due, ShowTouch);
+        TouchLook = LookAsync(++touchLook);
+        TouchLook.Forget("Working out who to keep in touch with");
+
+        async Task LookAsync(int look)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var due = await Task.Run(() => KeepInTouch.Find(services, today));
+            if (look == touchLook)
+                TouchCard = due.Count == 0 ? null : new OverviewTouchCard(services, due, ShowTouch);
+        }
     }
 
     public void Refresh()
@@ -479,7 +497,8 @@ public sealed partial class ProposalWaitingRow(Webignite.Core.Assistants.Assista
     public string Title => proposal.Title;
     public string Detail => $"{proposal.From}" + (proposal.Why is { } why ? ": " + why : "")
         + (proposal.Kind is Webignite.Core.Assistants.ProposalKind.Reply or Webignite.Core.Assistants.ProposalKind.Summary or Webignite.Core.Assistants.ProposalKind.Chase
-            ? ". Confirm opens it in Mail to read and send." : ".");
+            ? ". Confirm opens it in Mail to read and send." : ".")
+        + (owner.GuestsTold(proposal) is { } told ? " " + told : "");
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private Task Confirm() => owner.Confirm(proposal);

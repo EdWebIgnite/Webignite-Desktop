@@ -74,8 +74,14 @@ public partial class ClientDetailViewModel
 
     internal void Unlink(Person person)
     {
-        services.Contacts.Link(person.Id, null);
+        var before = services.Contacts.Unlink(person.Id);
         Reload();
+        if (before is not null)
+            services.OfferUndo($"{person.Name} is no longer with {before.Called}", () =>
+            {
+                services.Contacts.PutBackWith(person.Id, before);
+                Reload();
+            });
     }
 
     internal void OpenPerson(Person person)

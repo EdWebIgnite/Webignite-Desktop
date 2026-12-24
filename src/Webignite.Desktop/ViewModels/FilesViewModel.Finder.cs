@@ -367,8 +367,7 @@ public sealed partial class FilesViewModel
             return;
         await Run("Couldn't turn it", async () =>
         {
-            await QuickActionRunner.Rotate(pictures, degrees);
-            Record(new FileChange.Rotated(pictures, degrees));
+            Record(new FileChange.Rotated(await QuickActionRunner.Rotate(pictures, degrees)));
             Say(pictures.Count == 1 ? $"Turned {Path.GetFileName(pictures[0])}." : $"Turned {pictures.Count} pictures.", problem: false);
             Load(keepSelection: true);
         });

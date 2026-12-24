@@ -54,7 +54,7 @@ public sealed class SignalQueue(AppServices services)
         var kind = waiting.Document.Kind;
         var company = services.CompanyOf(waiting.Document.CompanyId);
         var settings = services.Settings.Documents;
-        var next = CompanyBilling.NextNumber(kind, services.Documents.List(kind).Where(d => d.Id != waiting.Id), company, settings.NextNumberFor(kind));
+        var next = CompanyBilling.NextNumber(kind, services.Documents.Numbered(kind).Where(d => d.Id != waiting.Id), company, settings.NextNumberFor(kind));
         var given = await services.AskNumber(SharedNumbers.ListOf(kind), company?.Id, next, waiting.Id);
         if (given.From == NumberSource.NoSignal)
         {
@@ -70,7 +70,7 @@ public sealed class SignalQueue(AppServices services)
             Changed?.Invoke();
             return true;
         }
-        var all = services.Documents.List(kind);
+        var all = services.Documents.Numbered(kind);
         var wait = waiting.Waiting!;
         // What the queue itself made final: one that stopped waiting and was made final by hand meanwhile comes back from
         // Change as final too, and must not be mailed by itself.

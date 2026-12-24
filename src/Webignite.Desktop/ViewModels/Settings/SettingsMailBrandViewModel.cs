@@ -14,12 +14,41 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
     public SettingsMailBrandViewModel(AppServices services)
     {
         this.services = services;
-        BrandFors = [new Choice<string?>("Every company (shared)", null), .. services.Settings.Companies.Companies.Select(c => new Choice<string?>(c.Name, c.Id))];
+        Boxes = new("your mail layout", () => string.Join('\n', BrandCompany, BrandAddress, BrandPhone, BrandEmail, BrandWebsite, BrandBank, BrandTerms, BrandPayFast, brandLogoData?.Base64));
+        BrandFors = Choices();
         BrandFor = BrandFors[0];
     }
 
+    internal TypedBoxes Boxes { get; }
+
+    /// <summary>Reads the companies and the saved branding again, unless something typed here isn't saved yet.</summary>
+    public void Refresh()
+    {
+        var now = Choices();
+        if (!now.SequenceEqual(BrandFors))
+        {
+            var picked = BrandCompanyId;
+            // The company shown was taken off: what is typed for it has nowhere to go.
+            var gone = now.All(c => c.Value != picked);
+            readingCompanies = true;
+            BrandFors = now;
+            BrandFor = now.FirstOrDefault(c => c.Value == picked) ?? now[0];
+            readingCompanies = false;
+            if (gone)
+                LoadBrand();
+        }
+        Boxes.Read(LoadBrand);
+    }
+
+    private bool readingCompanies;
+
+    private List<Choice<string?>> Choices() =>
+        [new Choice<string?>("Every company (shared)", null), .. services.Settings.Companies.Companies.Select(c => new Choice<string?>(c.Name, c.Id))];
+
     /// <summary>Whose branding is shown: the shared one, or a company's own, which its quotes and invoices use instead.</summary>
-    public IReadOnlyList<Choice<string?>> BrandFors { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCompanies))]
+    public partial IReadOnlyList<Choice<string?>> BrandFors { get; private set; }
 
     public bool HasCompanies => BrandFors.Count > 1;
 
@@ -28,6 +57,8 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
 
     partial void OnBrandForChanged(Choice<string?> value)
     {
+        if (readingCompanies)
+            return;
         LoadBrand();
         BrandMessage = value?.Value is { } id && !services.Settings.CompanyBrands.ContainsKey(id)
             ? $"{value.Label} uses the shared branding until you save its own here." : "";
@@ -75,6 +106,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
         BrandTerms = brand.TermsLink;
         BrandPayFast = brand.PayFastMerchantId;
         ShowLogo(brand.Logo is { Length: > 0 } logo ? (logo, brand.LogoType) : null);
+        Boxes.Kept();
     }
 
     /// <summary>The logo picked in the view: PNG or JPEG, at most 400 KB.</summary>
@@ -101,36 +133,48 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
     [RelayCommand]
     private void SaveBrand()
     {
-        if (BrandTerms.Trim() is { Length: > 0 } terms && !Uri.TryCreate(terms, UriKind.Absolute, out _))
-        {
-            SayBrand("The terms link should be a full web address, starting with https://.", problem: true);
+        if (!TermsFine())
             return;
-        }
-        services.Settings.SetBrandFor(BrandCompanyId, new MailBrand
-        {
-            Logo = brandLogoData?.Base64,
-            LogoType = brandLogoData?.Type ?? "image/png",
-            CompanyName = BrandCompany.Trim(),
-            Address = BrandAddress.Trim(),
-            Phone = BrandPhone.Trim(),
-            Email = BrandEmail.Trim(),
-            Website = BrandWebsite.Trim(),
-            BankDetails = BrandBank.Trim(),
-            TermsLink = BrandTerms.Trim(),
-            PayFastMerchantId = BrandPayFast.Trim(),
-        });
+        services.Settings.SetBrandFor(BrandCompanyId, Typed());
+        Boxes.Kept();
         SayBrand(BrandCompanyId is null
             ? $"Saved at {DateTime.Now:HH:mm}. Quote and invoice mails now go out in this layout, on both PCs."
             : $"Saved at {DateTime.Now:HH:mm}. {BrandFor.Label}'s quotes and invoices now go out in this layout, on both PCs.", problem: false);
     }
 
-    /// <summary>Opens a sample invoice mail to yourself in the layout, to see how it looks before clients do.</summary>
+    private bool TermsFine()
+    {
+        if (BrandTerms.Trim() is not { Length: > 0 } terms || MailBrand.IsWebAddress(terms))
+            return true;
+        SayBrand("The terms link should be a full web address, starting with https://.", problem: true);
+        return false;
+    }
+
+    // The branding as it stands in the boxes, saved or not.
+    private MailBrand Typed() => new()
+    {
+        Logo = brandLogoData?.Base64,
+        LogoType = brandLogoData?.Type ?? "image/png",
+        CompanyName = BrandCompany.Trim(),
+        Address = BrandAddress.Trim(),
+        Phone = BrandPhone.Trim(),
+        Email = BrandEmail.Trim(),
+        Website = BrandWebsite.Trim(),
+        BankDetails = BrandBank.Trim(),
+        TermsLink = BrandTerms.Trim(),
+        PayFastMerchantId = BrandPayFast.Trim(),
+    };
+
+    /// <summary>
+    /// Opens a sample invoice mail to yourself in the layout as it stands in the boxes, to see how it looks before
+    /// clients do. Nothing is saved by it: the branding is used on both PCs, so that is for Save.
+    /// </summary>
     [RelayCommand]
     private void SendBrandTest()
     {
-        SaveBrand();
-        if (BrandProblem)
+        if (!TermsFine())
             return;
+        var brand = Typed();
         if (services.Drafts.InvoiceMailboxFor(BrandCompanyId) is not { } mailbox)
         {
             SayBrand(MailDrafts.NoInvoiceMailbox, problem: true);
@@ -151,9 +195,10 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             services.UsesXero ? "Hi,\n\nThis is how an invoice mail looks. The button would open the invoice in Xero.\n\nThanks" : "Hi,\n\nThis is how an invoice mail looks.\n\nThanks")
         {
             Note = "A test to yourself. It goes out in the branded layout, so you see what clients see.",
-            Layout = () => DocumentMailLayout.Build(sample, services.Settings.BrandFor(BrandCompanyId), mailbox.Address),
+            Layout = () => DocumentMailLayout.Build(sample, brand, mailbox.Address),
         });
-        SayBrand(opened ? "The test mail is open in Mail. Send it to see it in your inbox." : MailDrafts.AnotherOpen, problem: !opened);
+        SayBrand(!opened ? MailDrafts.AnotherOpen : "The test mail is open in Mail. Send it to see it in your inbox."
+            + (Boxes.IsTyped ? " What you changed here isn't saved yet." : ""), problem: !opened);
     }
 
     private void ShowLogo((string Base64, string Type)? logo)

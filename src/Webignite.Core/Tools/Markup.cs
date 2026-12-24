@@ -97,12 +97,13 @@ public static class Markup
     /// <summary>Text size that reads well on the picture, like the strokes.</summary>
     public static double TextSize(int imageWidth, int imageHeight) => StrokeFor(imageWidth, imageHeight) * 7;
 
-    /// <summary>How big the squares of a blur are: big enough that nothing under them can be read back.</summary>
+    /// <summary>How big the squares of a blur are.</summary>
     public static int BlurBlock(int imageWidth, int imageHeight) => (int)Math.Clamp(Math.Max(imageWidth, imageHeight) / 90d, 8, 28);
 
     /// <summary>
-    /// A blur as squares of one colour each, the average of the pixels under it, so passwords and client details
-    /// can't be read back from the saved picture. The picture is BGRA, four bytes a pixel.
+    /// A blur, for passwords and client details: squares that all start from one colour, the average of everything
+    /// covered, each a little lighter or darker by where it sits. Nothing of a letter's shape is in them, where a
+    /// mosaic of the squares' own averages can sometimes be worked back. The picture is BGRA, four bytes a pixel.
     /// </summary>
     public static IReadOnlyList<(int X, int Y, int Width, int Height, byte B, byte G, byte R)> Pixelate(
         ReadOnlySpan<byte> bgra, int stride, int width, int height, MarkPoint a, MarkPoint b, int block)
@@ -113,29 +114,35 @@ public static class Markup
         var right = (int)Math.Clamp(Math.Ceiling(bx + bw), 0, width);
         var bottom = (int)Math.Clamp(Math.Ceiling(by + bh), 0, height);
         var squares = new List<(int, int, int, int, byte, byte, byte)>();
+        if (right <= left || bottom <= top)
+            return squares;
+        long sb = 0, sg = 0, sr = 0;
+        for (var row = top; row < bottom; row++)
+        {
+            for (var column = left; column < right; column++)
+            {
+                var at = row * stride + column * 4;
+                sb += bgra[at];
+                sg += bgra[at + 1];
+                sr += bgra[at + 2];
+            }
+        }
+        var count = (long)(right - left) * (bottom - top);
         for (var y = top; y < bottom; y += block)
         {
             for (var x = left; x < right; x += block)
             {
-                var w = Math.Min(block, right - x);
-                var h = Math.Min(block, bottom - y);
-                long sb = 0, sg = 0, sr = 0;
-                for (var row = y; row < y + h; row++)
-                {
-                    for (var column = x; column < x + w; column++)
-                    {
-                        var at = row * stride + column * 4;
-                        sb += bgra[at];
-                        sg += bgra[at + 1];
-                        sr += bgra[at + 2];
-                    }
-                }
-                var count = w * h;
-                squares.Add((x, y, w, h, (byte)(sb / count), (byte)(sg / count), (byte)(sr / count)));
+                var shade = Shade((x - left) / block, (y - top) / block);
+                squares.Add((x, y, Math.Min(block, right - x), Math.Min(block, bottom - y), Shaded(sb), Shaded(sg), Shaded(sr)));
+
+                byte Shaded(long sum) => (byte)Math.Clamp(sum / count + shade, 0, 255);
             }
         }
         return squares;
     }
+
+    // Up to 12 either way, from the square's place alone, so the same blur always looks the same.
+    private static int Shade(int across, int down) => (int)((uint)(across * 73856093 ^ down * 19349663) % 25) - 12;
 
     private static double Extent(IReadOnlyList<MarkPoint> points)
     {

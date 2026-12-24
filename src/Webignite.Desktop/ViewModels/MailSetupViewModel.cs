@@ -275,6 +275,13 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         }
 
         services.Store.SaveMailAccount(account);
+        // Another address is another mailbox: what this PC kept of the old one goes, and the rules start from its newest mail.
+        if (editing is not null && !editing.Address.Equals(account.Address, StringComparison.OrdinalIgnoreCase))
+        {
+            services.Store.KeepOnlyMailFolders(account.Id, []);
+            services.Settings.ChangeMailRules(rules => rules with { RanUpTo = rules.RanUpTo.Where(r => r.Key != account.Id).ToDictionary(), LookedAt = rules.LookedAt.Where(r => r.Key != account.Id).ToDictionary() });
+        }
+        services.MailWatch.Keep(services.Store.ListMailAccounts());
         Password = "";
         IsOpen = false;
         done(true);

@@ -130,15 +130,19 @@ public static class Postings
     private static JournalLine TakenBack(string account, decimal amount, string? party) =>
         amount >= 0 ? JournalLine.Dr(account, amount, party) : JournalLine.Cr(account, -amount, party);
 
-    // The invoice's income by account, after its discount, summing to its total.
+    // The invoice's income by account, after its discount, and any VAT on it, summing to its total.
     private static List<(string Account, decimal Amount)> Income(Document doc)
     {
         var lines = doc.Lines.Where(l => l.IsPriced).GroupBy(IncomeFor).Select(g => (Account: g.Key, Amount: g.Sum(l => l.Amount()))).ToList();
         var gross = lines.Sum(l => l.Amount);
         var net = doc.Total ?? doc.NetSubtotal();
+        // VAT charged is owed to SARS, never income.
+        var vat = Math.Clamp(Money.Cents(doc.TaxTotal ?? 0), 0, Math.Max(0, net));
+        net -= vat;
+        List<(string Account, decimal Amount)> charged = vat > 0 ? [("2350", vat)] : [];
         if (gross == 0 || lines.Count == 0)
-            return net > 0 ? [("4000", Money.Cents(net))] : [];
-        return Share(lines, gross, net);
+            return net > 0 ? [("4000", Money.Cents(net)), .. charged] : charged;
+        return [.. Share(lines, gross, net), .. charged];
     }
 
     // An amount split across accounts in proportion, the cents left over going to the largest so it adds up exactly.

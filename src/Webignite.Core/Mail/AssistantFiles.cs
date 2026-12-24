@@ -174,8 +174,8 @@ public static class AssistantFiles
             || stored.Delivery.Emailed is not null
             || (stored.Xero.Status ?? "").ToUpperInvariant() is "AUTHORISED" or "PAID" or "SENT" or "ACCEPTED" or "DECLINED" or "INVOICED";
         return gone ? null
-            : $"That {name} is still a draft. Eddie emails it from the {name} itself (the email button there), "
-              + "so it is approved and marked sent in Xero on the way; tell him it's ready instead of attaching it.";
+            : $"That {name} is still a draft. The user emails it from the {name} itself (the email button there), "
+              + "so it is approved and marked sent in Xero on the way; tell them it's ready instead of attaching it.";
     }
 
     /// <summary>

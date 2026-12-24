@@ -163,7 +163,7 @@ public sealed partial class ProjectTimelinePart(AppServices services, ProjectsVi
         var (saved, problems) = page.Ours(() => services.Projects.AddTask(ProjectRules.Filtered(new ProjectTask
         {
             Id = ProjectRules.NewId(), ProjectId = page.open.Id, Title = title, Due = day,
-        }, page.FilterPriority?.Value, page.FilterTag?.Value)));
+        }, page.FilterPriority?.Value, page.FilterTag?.Value, page.FilterFor?.Value, page.FilterCompany?.Value)));
         page.Message = saved is null ? string.Join(" ", problems) : "";
         if (saved is not null)
             page.ShowTasks();

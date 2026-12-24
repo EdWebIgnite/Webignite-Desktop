@@ -32,11 +32,18 @@ public sealed partial class SettingsTriageViewModel : ObservableObject
     [ObservableProperty] public partial string NewWords { get; set; } = "";
     [ObservableProperty] public partial string Message { get; set; } = "";
 
+    private readonly ReadBefore read = new();
+
+    /// <summary>Reads the groups again if they changed elsewhere since, such as on the other PC.</summary>
     public void Refresh()
     {
+        if (read.IsSame(services.Settings.TriageGroups))
+            return;
+        // Words typed for a group and not saved yet stay in their box.
+        var typed = Own.Where(r => r.IsTyped).ToDictionary(r => r.Keyword, r => r.WordsText, StringComparer.Ordinal);
         Own.Clear();
         foreach (var group in services.Settings.TriageGroups.Own)
-            Own.Add(new TriageGroupRow(group, this));
+            Own.Add(new TriageGroupRow(group, this) { WordsText = typed.GetValueOrDefault(group.Keyword) ?? TriageGroupRow.Shown(group) });
         OnPropertyChanged(nameof(HasOwn));
         OnPropertyChanged(nameof(BuiltInText));
     }
@@ -74,8 +81,15 @@ public sealed partial class SettingsTriageViewModel : ObservableObject
     internal void Remove(TriageGroupDef group)
     {
         var saved = services.Settings.TriageGroups;
+        var at = saved.Own.ToList().FindIndex(g => g.Keyword == group.Keyword);
         Save(saved with { Own = [.. saved.Own.Where(g => g.Keyword != group.Keyword)] });
         Message = $"{group.Name} is no longer a sorting group. Mail already in it keeps the category; take that off under Mail, Categories if you like.";
+        services.OfferUndo($"Removed the sorting group {group.Name}", () =>
+        {
+            var now = services.Settings.TriageGroups;
+            Save(now with { Own = Webignite.Core.Layout.ListUndo.PutBack(now.Own, saved.Own[Math.Max(at, 0)], at, g => g.Keyword) });
+            Message = "";
+        });
     }
 
     private void Save(TriageSettings changed, bool refresh = true)
@@ -87,6 +101,8 @@ public sealed partial class SettingsTriageViewModel : ObservableObject
             services.Settings.MailCategories = withGroups;
         if (refresh)
             Refresh();
+        else
+            read.Take(changed);
     }
 
     /// <summary>"xneelo, cPanel, hosting renewal" as the list of words.</summary>
@@ -100,10 +116,23 @@ public sealed partial class TriageGroupRow(TriageGroupDef group, SettingsTriageV
     public string Name => group.Name;
     public string Colour => group.Colour;
 
-    [ObservableProperty] public partial string WordsText { get; set; } = string.Join(", ", group.Words);
+    internal string Keyword => group.Keyword;
+
+    internal static string Shown(TriageGroupDef group) => string.Join(", ", group.Words);
+
+    private string saved = Shown(group);
+
+    /// <summary>Something typed here isn't saved yet.</summary>
+    internal bool IsTyped => WordsText != saved;
+
+    [ObservableProperty] public partial string WordsText { get; set; } = Shown(group);
 
     [RelayCommand]
-    private void SaveWords() => owner.ChangeWords(group, WordsText);
+    private void SaveWords()
+    {
+        owner.ChangeWords(group, WordsText);
+        saved = WordsText;
+    }
 
     [RelayCommand]
     private void Remove() => owner.Remove(group);

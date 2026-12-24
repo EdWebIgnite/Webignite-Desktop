@@ -43,6 +43,18 @@ public static class Statements
             .Select(d => new StatementLine(OwnInvoicing.NumberOf(d) ?? "", d.Document.Date, d.Document.DueOrExpiryDate, d.Document.Total ?? 0, OwnInvoicing.Due(d), d.Document.Reference))];
     }
 
+    /// <summary>
+    /// The lines of one statement: what is owed on invoices made here, then Xero's own, each invoice once. One taken over
+    /// from Xero that Xero still has as approved is counted here, where its payments are recorded now.
+    /// </summary>
+    public static IReadOnlyList<StatementLine> Together(IReadOnlyList<StatementLine> own, IEnumerable<StatementLine> fromXero, IEnumerable<StoredDocument>? documents = null)
+    {
+        var here = own.Select(l => l.Number)
+            .Concat((documents ?? []).Where(d => d.Own is not null && d.Document.Kind == DocumentKind.Invoice).Select(OwnInvoicing.NumberOf).OfType<string>())
+            .Select(n => n.Trim()).Where(n => n.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. own, .. fromXero.Where(l => !here.Contains(l.Number.Trim()))];
+    }
+
     /// <summary>How a customer is remembered in the "statements sent" list.</summary>
     public static string Key(string customer) => Clients.ClientDirectory.Key(customer);
 

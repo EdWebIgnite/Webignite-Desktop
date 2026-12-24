@@ -31,7 +31,7 @@
   <SolidColorBrush x:Key="Picked" Color="#3D4870" />
   <SolidColorBrush x:Key="OnPicked" Color="#FFFFFF" />
   <!-- Where something dragged will land: the line, the ring and the card's outline, in the accent. -->
-  <SolidColorBrush x:Key="DropMark" Color="#586BA4" />
+  <SolidColorBrush x:Key="DropMark" Color="#8E9DD0" />
   <SolidColorBrush x:Key="Ink" Color="#FFFFFF" />
   <SolidColorBrush x:Key="Muted" Color="#B2B6BE" />
 
@@ -51,14 +51,16 @@
   <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
   <!-- The accent as words and small icons (a like, a pinned tool, a link-like line): the same as Primary, except in
        Webignite dark, where Smart Blue words would vanish on graphite, so a light tint of it is used. -->
+  <!-- The accent as an outline or a small mark: focus rings, the picked day, what is new. Primary itself, except where that is too near the page. -->
+  <SolidColorBrush x:Key="PrimaryLine" Color="#8E9DD0" />
   <SolidColorBrush x:Key="PrimaryText" Color="#9AA8D8" />
 
   <!-- A problem: Vibrant Coral for words, and the coral seen through for its edge and the tint behind. -->
-  <SolidColorBrush x:Key="Attention" Color="#F76C5E" />
+  <SolidColorBrush x:Key="Attention" Color="#FA9C92" />
   <SolidColorBrush x:Key="AttentionSoft" Color="#1FF76C5E" />
   <SolidColorBrush x:Key="AttentionLine" Color="#8CF76C5E" />
   <!-- Invoices in Smart Blue; quotes in Light Gold itself, which reads on graphite. -->
-  <SolidColorBrush x:Key="InvoiceTint" Color="#586BA4" />
+  <SolidColorBrush x:Key="InvoiceTint" Color="#8E9DD0" />
   <SolidColorBrush x:Key="InvoiceSoft" Color="#38586BA4" />
   <!-- Invoice words, on InvoiceSoft or the page: the same as InvoiceTint, except where that would not read. -->
   <SolidColorBrush x:Key="InvoiceText" Color="#9AA8D8" />
@@ -178,7 +180,7 @@
   <SolidColorBrush x:Key="FilesHover" Color="#43464C" />
   <SolidColorBrush x:Key="FilesSideHover" Color="#3A3C41" />
   <SolidColorBrush x:Key="FilesSelected" Color="#3D4870" />
-  <SolidColorBrush x:Key="FilesAccent" Color="#586BA4" />
+  <SolidColorBrush x:Key="FilesAccent" Color="#8E9DD0" />
   <SolidColorBrush x:Key="FolderIcon" Color="#F5DD90" />
   <SolidColorBrush x:Key="FolderIconLine" Color="#C9A54A" />
   <SolidColorBrush x:Key="FileIconPicture" Color="#8C7BB8" />
@@ -193,7 +195,7 @@
        WinUI 3's are; the see-through tint laid over Windows 11's frosted glass when it is granted; the hairline round
        them; a menu line under the mouse and pressed; and their deep, soft shadow. -->
   <SolidColorBrush x:Key="FlyoutSurface" Color="#43454B" />
-  <SolidColorBrush x:Key="FlyoutAcrylicTint" Color="#D933353B" />
+  <SolidColorBrush x:Key="FlyoutAcrylicTint" Color="#D943454B" />
   <SolidColorBrush x:Key="FlyoutLine" Color="#1FFFFFFF" />
   <SolidColorBrush x:Key="FlyoutItemHover" Color="#40586BA4" />
   <SolidColorBrush x:Key="FlyoutItemPressed" Color="#59586BA4" />

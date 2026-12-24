@@ -112,8 +112,8 @@ public static class VaultKey
 }
 
 /// <summary>The database is there but the key that unlocks it is not.</summary>
-public sealed class VaultKeyMissingException(string keyPath) : InvalidOperationException(
-    $"Webignite's data is on this PC, but the key that unlocks it ({keyPath}) is missing. " +
+public sealed class VaultKeyMissingException(string keyPath) : DataLockedException(
+    $"Ignis's data is on this PC, but the key that unlocks it ({keyPath}) is missing. " +
     "Nothing was changed. Restore your latest backup, which carries the key, or put the key file back.")
 {
     public string KeyPath { get; } = keyPath;

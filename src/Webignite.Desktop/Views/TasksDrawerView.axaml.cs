@@ -29,7 +29,7 @@ public partial class TasksDrawerView : UserControl
     private void ClickedOutside(object? sender, PointerPressedEventArgs e)
     {
         if (DataContext is TasksDrawerPart drawer)
-            drawer.CloseCommand.Execute(null);
+            drawer.ClickedAway();
     }
 
     // A click inside the panel stays inside: it doesn't reach the shade behind, which closes the drawer.

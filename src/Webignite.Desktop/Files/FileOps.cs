@@ -244,8 +244,22 @@ public static class FileOps
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // Each by itself, so one that won't go back doesn't keep the rest under their passing names.
+            var stuck = new List<string>();
             for (var i = done.Count - 1; i >= 0; i--)
-                MoveOne(done[i].To, done[i].From);
+            {
+                try
+                {
+                    MoveOne(done[i].To, done[i].From);
+                }
+                catch (Exception back) when (back is IOException or UnauthorizedAccessException)
+                {
+                    Webignite.Data.AppLog.Write("Putting back a rename that failed part way", back);
+                    stuck.Add(Path.GetFileName(done[i].To.TrimEnd('\\', '/')));
+                }
+            }
+            if (stuck.Count > 0)
+                throw new RenameStuckException($"{e.Message} These couldn't be put back and are now called: {string.Join(", ", stuck)}.", e);
             throw;
         }
     }
@@ -258,33 +272,90 @@ public static class FileOps
     }
 
     /// <summary>
-    /// Sends files and folders to the Recycle Bin (a Mac's Bin), so they can be got back from there. On Linux (for
-    /// the screenshot tool) they go to the desktop's Trash folder instead.
+    /// Deletes files and folders: to the Recycle Bin, so they can be got back from there. Where there is no bin (a
+    /// network folder, a USB stick) Windows asks first, as they go for good, and says so. Returns what became of them.
+    /// On a Mac they go to its Bin, and on Linux (for the screenshot tool) to the desktop's Trash folder.
     /// </summary>
-    public static void Recycle(IEnumerable<string> paths)
+    public static Deleted Delete(IEnumerable<string> paths)
     {
-        foreach (var path in paths)
+        var all = paths.ToList();
+        if (all.Count == 0)
+            return Deleted.Kept;
+        if (OperatingSystem.IsWindows())
         {
-            if (OperatingSystem.IsWindows())
-            {
-                if (Directory.Exists(path))
-                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                else
-                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-            }
-            else if (OperatingSystem.IsMacOS())
+            var binned = all.Where(HasBin).ToList();
+            var forGood = all.Except(binned).ToList();
+            // In one go each, so Windows asks once for the lot.
+            var wentToBin = binned.Count > 0 && WindowsDelete.Run(binned, askFirst: false);
+            var went = forGood.Count > 0 && WindowsDelete.Run(forGood, askFirst: true);
+            return went ? Deleted.ForGood : wentToBin ? Deleted.InBin : Deleted.Kept;
+        }
+        foreach (var path in all)
+        {
+            if (OperatingSystem.IsMacOS())
             {
                 MacFiles.Bin(path);
+                continue;
             }
-            else
+            var trash = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash", "files");
+            Directory.CreateDirectory(trash);
+            var name = Path.GetFileName(path.TrimEnd('/'));
+            MoveOne(path, Path.Combine(trash, FileNames.Unique(name, Directory.Exists(path), Names(trash))));
+        }
+        return Deleted.InBin;
+    }
+
+    /// <summary><see cref="Delete"/> on a thread of its own, of the kind Windows' delete wants.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static Task<Deleted> DeleteAsync(IReadOnlyList<string> paths)
+    {
+        var done = new TaskCompletionSource<Deleted>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
             {
-                var trash = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash", "files");
-                Directory.CreateDirectory(trash);
-                var name = Path.GetFileName(path.TrimEnd('/'));
-                MoveOne(path, Path.Combine(trash, FileNames.Unique(name, Directory.Exists(path), Names(trash))));
+                done.SetResult(Delete(paths));
             }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+        })
+        { IsBackground = true, Name = "Deleting files" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return done.Task;
+    }
+
+    /// <summary>A shared folder or a drive on the network, which can take seconds to answer, or not answer at all.</summary>
+    public static bool OnNetwork(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) && !path.StartsWith(@"\\?\", StringComparison.Ordinal))
+            return true;
+        try
+        {
+            return Path.GetPathRoot(path) is { Length: > 0 } root && new DriveInfo(root).DriveType == DriveType.Network;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            return false;
         }
     }
+
+    /// <summary>Whether the path is on a drive with a Recycle Bin (<see cref="Deleting.HasBin"/>).</summary>
+    public static bool HasBin(string path) => !OperatingSystem.IsWindows() || Deleting.HasBin(Path.GetFullPath(path), full =>
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(full)!).DriveType;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            return null;
+        }
+    });
 
     /// <summary>Opens a file in its usual program, or a folder in Explorer.</summary>
     public static void Open(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
@@ -309,6 +380,9 @@ public static class FileOps
     }
 }
 
+/// <summary>A rename of several that failed and couldn't all be put back; the message says what they are called now.</summary>
+public sealed class RenameStuckException(string message, Exception inner) : IOException(message, inner);
+
 /// <summary>A change the explorer made, kept so Ctrl+Z can put it back.</summary>
 public abstract record FileChange(string What)
 {
@@ -316,7 +390,7 @@ public abstract record FileChange(string What)
     public sealed record Moved(IReadOnlyList<(string From, string To)> Items) : FileChange(Items.Count == 1 ? $"Moved {Path.GetFileName(Items[0].From)}" : $"Moved {Items.Count} items");
     public sealed record Made(IReadOnlyList<string> Paths) : FileChange(Paths.Count == 1 ? $"Made {Path.GetFileName(Paths[0])}" : $"Made {Paths.Count} items");
     public sealed record RenamedMany(IReadOnlyList<(string From, string To)> Items) : FileChange($"Renamed {Items.Count} items");
-    public sealed record Rotated(IReadOnlyList<string> Paths, int Degrees) : FileChange(Paths.Count == 1 ? $"Turned {Path.GetFileName(Paths[0])}" : $"Turned {Paths.Count} pictures");
+    public sealed record Rotated(IReadOnlyList<(string Path, string Copy)> Were) : FileChange(Were.Count == 1 ? $"Turned {System.IO.Path.GetFileName(Were[0].Path)}" : $"Turned {Were.Count} pictures");
 
     /// <summary>Puts it back: a rename or move the other way; anything made (a copy, a new folder) to the Recycle Bin.</summary>
     public void Undo()
@@ -327,20 +401,35 @@ public abstract record FileChange(string What)
                 FileOps.MoveOne(r.To, r.From);
                 break;
             case Moved m:
-                foreach (var (from, to) in m.Items.Reverse())
+                // Those that went back in an earlier try are left out, so trying again does the rest.
+                foreach (var (from, to) in m.Items.Reverse().Where(i => Exists(i.To) || !Exists(i.From)))
                     FileOps.MoveOne(to, from);
                 break;
             case RenamedMany many:
                 FileOps.RenameMany([.. many.Items.Select(i => (i.To, i.From))]);
                 break;
             case Rotated rotated:
-                QuickActionRunner.RotateNow(rotated.Paths, -rotated.Degrees);
+                foreach (var (path, copy) in rotated.Were)
+                    File.Copy(copy, path, overwrite: true);
                 break;
             case Made made:
-                FileOps.Recycle(made.Paths.Where(p => File.Exists(p) || Directory.Exists(p)));
+                FileOps.Delete(made.Paths.Where(Exists));
                 break;
         }
     }
+
+    /// <summary>After an Undo that failed: whether trying again could work, as what it needs is still there.</summary>
+    public bool CanTryAgain => this switch
+    {
+        Renamed r => Exists(r.To),
+        Moved m => m.Items.Any(i => Exists(i.To)),
+        RenamedMany many => many.Items.All(i => Exists(i.To)),
+        Rotated rotated => rotated.Were.All(w => Exists(w.Copy)),
+        Made made => made.Paths.Any(Exists),
+        _ => false,
+    };
+
+    private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 }
 
 /// <summary>What was copied or cut in Files. Copying also puts the files on Windows' clipboard, for pasting elsewhere.</summary>

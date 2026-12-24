@@ -46,10 +46,12 @@ public partial class SettingsViewModel
 
     public bool ShowXero => Current.Key == "xero";
     /// <summary>Settings, Mail, Sorting groups: Webignite's own and the person's own.</summary>
-    public SettingsTriageViewModel Triage => field ??= new SettingsTriageViewModel(services);
+    public SettingsTriageViewModel Triage => triage ??= new SettingsTriageViewModel(services);
+    private SettingsTriageViewModel? triage;
 
     /// <summary>Settings, Mail, When money mail arrives: supplier invoices, statements and receipts to their folders.</summary>
-    public SettingsMoneySortViewModel MoneySort => field ??= new SettingsMoneySortViewModel(services);
+    public SettingsMoneySortViewModel MoneySort => moneySort ??= new SettingsMoneySortViewModel(services);
+    private SettingsMoneySortViewModel? moneySort;
     public bool ShowBackups => Current.Key == "backups";
     public bool ShowLook => Current.Key == "look";
     public bool ShowFeatures => Current.Key == "features";

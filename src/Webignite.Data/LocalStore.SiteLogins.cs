@@ -29,8 +29,7 @@ public sealed partial class LocalStore
         var logins = ListSiteLogins(clientId);
         foreach (var login in logins)
             Remove("site_logins", login.Id);
-        Remove("clients", clientId);
-        MarkGone("client", clientId);
+        DeleteClient(clientId);
         return logins;
     });
 }

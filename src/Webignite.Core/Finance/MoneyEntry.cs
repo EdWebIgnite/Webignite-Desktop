@@ -16,7 +16,10 @@ public sealed record MoneyEntry
     public required EntryKind Kind { get; init; }
     public required DateOnly Date { get; init; }
 
-    /// <summary>Always positive. Kind says which way it went.</summary>
+    /// <summary>
+    /// More than nothing; Kind says which way it went. The one exception is a refund on a card: an expense of less than
+    /// nothing, so it comes off what was spent (<see cref="Cards.FromStatement"/>).
+    /// </summary>
     public required decimal Amount { get; init; }
 
     /// <summary>Who paid (a client) or who was paid (a supplier).</summary>

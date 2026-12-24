@@ -13,6 +13,7 @@
   Readability tints, the only exceptions to "the same hex in both modes": Smart Blue and French Blue as words or small
   icons would vanish on graphite (2.4 to 3.2, and 1.3 to 1), so the Mail area's icons use #8E9DD0, the Planner area's
   #AAB6DD, and the accent as words (PrimaryText, InvoiceText) #9AA8D8, light tints of the same blues (4.7 to 6.2).
+  Outlines and small marks in the accent (PrimaryLine, DropMark, FilesAccent) use #8E9DD0 too, for 3 to 1 or better.
   Buttons, picked pills, fills and the accent itself keep the brand hexes. The light palette deepens the Accounts
   icons' tangerine a little for its light band; here they are Tangerine Dream itself.
 -->
@@ -43,7 +44,7 @@
   <SolidColorBrush x:Key="Picked" Color="#3D4870" />
   <SolidColorBrush x:Key="OnPicked" Color="#FFFFFF" />
   <!-- Where something dragged will land: the line, the ring and the card's outline, in the accent. -->
-  <SolidColorBrush x:Key="DropMark" Color="#586BA4" />
+  <SolidColorBrush x:Key="DropMark" Color="#8E9DD0" />
   <SolidColorBrush x:Key="Ink" Color="#FFFFFF" />
   <SolidColorBrush x:Key="Muted" Color="#A3A7B0" />
 
@@ -63,6 +64,8 @@
   <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
   <!-- The accent as words and small icons (a like, a pinned tool, a link-like line): the same as Primary, except in
        Webignite dark, where Smart Blue words would vanish on graphite, so a light tint of it is used. -->
+  <!-- The accent as an outline or a small mark: focus rings, the picked day, what is new. Primary itself, except where that is too near the page. -->
+  <SolidColorBrush x:Key="PrimaryLine" Color="#8E9DD0" />
   <SolidColorBrush x:Key="PrimaryText" Color="#9AA8D8" />
 
   <!-- A problem: Vibrant Coral for words, and the coral seen through for its edge and the tint behind. -->
@@ -70,7 +73,7 @@
   <SolidColorBrush x:Key="AttentionSoft" Color="#1FF76C5E" />
   <SolidColorBrush x:Key="AttentionLine" Color="#8CF76C5E" />
   <!-- Invoices in Smart Blue; quotes in Light Gold itself, which reads on graphite. -->
-  <SolidColorBrush x:Key="InvoiceTint" Color="#586BA4" />
+  <SolidColorBrush x:Key="InvoiceTint" Color="#8E9DD0" />
   <SolidColorBrush x:Key="InvoiceSoft" Color="#38586BA4" />
   <!-- Invoice words, on InvoiceSoft or the page: the same as InvoiceTint, except where that would not read. -->
   <SolidColorBrush x:Key="InvoiceText" Color="#9AA8D8" />
@@ -190,7 +193,7 @@
   <SolidColorBrush x:Key="FilesHover" Color="#33363C" />
   <SolidColorBrush x:Key="FilesSideHover" Color="#2A2C31" />
   <SolidColorBrush x:Key="FilesSelected" Color="#3D4870" />
-  <SolidColorBrush x:Key="FilesAccent" Color="#586BA4" />
+  <SolidColorBrush x:Key="FilesAccent" Color="#8E9DD0" />
   <SolidColorBrush x:Key="FolderIcon" Color="#F5DD90" />
   <SolidColorBrush x:Key="FolderIconLine" Color="#C9A54A" />
   <SolidColorBrush x:Key="FileIconPicture" Color="#8C7BB8" />

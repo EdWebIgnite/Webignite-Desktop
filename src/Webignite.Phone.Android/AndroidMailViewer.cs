@@ -16,7 +16,7 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
 
     public Control View => host;
 
-    public void Show(string html) => host.Show(html);
+    public void Show(string html, bool pictures) => host.Show(html, pictures);
 
     public void Dispose() => host.Free();
 
@@ -24,11 +24,23 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
     {
         private WebView? web;
         private string? html;
+        private bool pictures;
 
-        public void Show(string shown)
+        public void Show(string shown, bool allowPictures)
         {
             html = shown;
-            web?.LoadDataWithBaseURL(null, shown, "text/html", "utf-8", null);
+            pictures = allowPictures;
+            Load();
+        }
+
+        // Whatever the mail holds, nothing is fetched for it until its pictures are asked for. Links still open: they
+        // go to the phone's browser.
+        private void Load()
+        {
+            if (web is null || html is null)
+                return;
+            web.Settings.BlockNetworkLoads = !pictures;
+            web.LoadDataWithBaseURL(null, html, "text/html", "utf-8", null);
         }
 
         public void Free()
@@ -53,8 +65,7 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
             settings.BuiltInZoomControls = true;
             settings.DisplayZoomControls = false;
             web.SetWebViewClient(new Links(openLink));
-            if (html is not null)
-                web.LoadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+            Load();
             return new AndroidViewControlHandle(web);
         }
 

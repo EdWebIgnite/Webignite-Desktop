@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Webignite.Core;
 using Webignite.Core.Documents;
 using Webignite.Core.Finance;
 using Webignite.Data;
@@ -17,8 +18,6 @@ public partial class MoneyViewModel
     [ObservableProperty] public partial string BankMessage { get; set; } = "";
     [ObservableProperty] public partial bool BankMessageIsProblem { get; set; }
 
-    private IReadOnlyList<BankLine> bankShown = [];
-
     /// <summary>Reads a statement the page picked (OFX or CSV from internet banking) and shows its new lines.</summary>
     public async Task StartBankAsync(string path)
     {
@@ -26,7 +25,7 @@ public partial class MoneyViewModel
         ShowingBank = true;
         try
         {
-            var text = await File.ReadAllTextAsync(path);
+            var text = await TextFiles.ReadAsync(path);
             var statement = BankStatements.Read(Path.GetFileName(path), text);
             if (statement.Problem is { } problem)
             {
@@ -34,11 +33,11 @@ public partial class MoneyViewModel
                 return;
             }
             var prepared = services.Bank.Prepare(statement, services.Settings.Bank);
-            bankShown = [.. prepared.Select(p => p.Line)];
             foreach (var (line, match) in prepared)
                 BankLines.Add(new BankLineRowViewModel(line, match));
             SayBank(prepared.Count == 0 ? "Nothing new: every line in this statement was brought in before."
-                : $"{prepared.Count} new {(prepared.Count == 1 ? "line" : "lines")}. The ticked ones are added when you click Add. Check the kind of each expense.", false);
+                : $"{prepared.Count} new {(prepared.Count == 1 ? "line" : "lines")}. The ticked ones are added when you click Add. Check the kind of each expense."
+                + (statement.UnreadLine.Length > 0 ? " " + statement.UnreadLine : ""), statement.Unread > 0);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -56,20 +55,26 @@ public partial class MoneyViewModel
         {
             var category = row.IsExpense ? row.Category : null;
             var party = row.IsNew ? row.Party : null;
-            services.Bank.Apply(row.Line, row.Match, category, party, now);
+            services.Bank.Apply(row.Line, row.Match, category, party, now, BankCompany);
             if (row.Match.Kind != BankMatchKind.AlreadyEntered)
                 added++;
             if (row.IsExpense && category is not null)
                 settings = settings with { Rules = BankMatching.Learn(settings.Rules, row.Line, category, party) };
         }
-        // Lines left unticked are taken as not wanted, so the next statement doesn't offer them again.
-        services.Settings.Bank = settings.WithSeen(bankShown.Select(l => l.Key));
+        // A line the person unticked isn't wanted, so the next statement doesn't offer it again. One that was only a maybe
+        // and was never ticked hasn't been decided on: it is offered again.
+        var undecided = BankLines.Count(r => !r.Decided);
+        services.Settings.Bank = settings.WithSeen(BankLines.Where(r => r.Decided).Select(r => r.Line.Key));
         AppLog.Write($"Bank statement: {added} lines recorded");
         ShowingBank = false;
         BankLines.Clear();
         Refresh();
-        services.ShowNote?.Invoke("Bank statement in", added == 1 ? "1 line recorded." : $"{added} lines recorded.", null);
+        services.ShowNote?.Invoke("Bank statement in", (added == 1 ? "1 line recorded." : $"{added} lines recorded.")
+            + (undecided == 0 ? "" : $" {Wording.Count(undecided, "maybe")} left unticked: bring the statement in again to see {(undecided == 1 ? "it" : "them")} again."), null);
     }
+
+    // The company the statement's money belongs to: the one picked at the top of the page, or the only one there is.
+    private string? BankCompany => Companies.CompanyId ?? services.OnlyCompany;
 
     [RelayCommand]
     private void CancelBank()
@@ -92,10 +97,15 @@ public sealed partial class BankLineRowViewModel : ObservableObject
     {
         Line = line;
         Match = match;
-        Include = match.Sure || match.Kind is BankMatchKind.NewIncome or BankMatchKind.NewExpense;
+        Include = startedTicked = match.Sure || match.Kind is BankMatchKind.NewIncome or BankMatchKind.NewExpense;
         Category = match.Category ?? (line.IsIn ? null : "Other");
         Party = match.Party ?? "";
     }
+
+    private readonly bool startedTicked;
+
+    /// <summary>Ticked, or unticked by the person. A maybe that was never ticked is still to be decided.</summary>
+    public bool Decided => Include || startedTicked;
 
     public BankLine Line { get; }
     public BankMatch Match { get; }

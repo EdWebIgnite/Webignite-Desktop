@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Finance;
@@ -52,33 +53,37 @@ public sealed partial class SyncService
     {
         SyncKinds.Document => MergeShared(kind, id, json, fingerprint, sent,
             () => store.Get(id) is { } d ? new Shared<StoredDocument>(d, d.Updated) : null,
-            (_, older, newer) => SharedMerge.Document(older, newer), d => store.PutAsSynced(d)),
+            SharedMerge.Document, d => store.PutAsSynced(d)),
         SyncKinds.Client => MergeShared(kind, id, json, fingerprint, sent,
             () => store.GetClient(id) is { } c ? new Shared<Client>(Travelling(c), c.Updated) : null,
-            (_, older, newer) => newer, c => store.PutClientAsSynced(KeepHere(c))),
+            (_, newer, _) => newer, c => store.PutClientAsSynced(KeepHere(c))),
         SyncKinds.Entry => MergeShared(kind, id, json, fingerprint, sent,
             () => store.GetEntry(id) is { } e ? new Shared<MoneyEntry>(e, Stamp(e.Changed, e.Created)) : null,
-            (_, older, newer) => newer, e => store.PutEntryAsSynced(e)),
+            (_, newer, _) => newer, e => store.PutEntryAsSynced(e)),
         SyncKinds.Bill => MergeShared(kind, id, json, fingerprint, sent,
             () => store.GetSupplierBill(id) is { } b ? new Shared<SupplierBill>(b, Stamp(b.Changed, b.Created)) : null,
-            (_, older, newer) => newer, b => store.PutSupplierBillAsSynced(b)),
+            (_, newer, _) => newer, b => store.PutSupplierBillAsSynced(b)),
         SyncKinds.Retainer => MergeShared(kind, id, json, fingerprint, sent,
             () => store.GetRetainer(id) is { } r ? new Shared<Retainer>(r, Stamp(r.Changed, r.Created)) : null,
-            (_, older, newer) => newer, r => store.PutRetainerAsSynced(r)),
+            (_, newer, _) => newer, r => store.PutRetainerAsSynced(r)),
         _ => MergeShared(kind, id, json, fingerprint, sent,
             () => store.GetContact(id) is { } p ? new Shared<Person>(p, p.Changed) : null,
-            (_, older, newer) => SharedMerge.Contact(older, newer), p => store.SaveContact(p)),
+            (older, newer, _) => SharedMerge.Contact(older, newer), p => store.PutContactAsSynced(p)),
     };
 
     private Taken MergeShared<T>(string kind, string id, string json, string fingerprint, List<(string, string, string)> sent,
-        Func<Shared<T>?> find, Func<T?, T, T, T> both, Action<T> save) where T : class
+        Func<Shared<T>?> find, Func<T, T, bool, T> both, Action<T> save) where T : class
     {
         var remote = JsonSerializer.Deserialize<Shared<T>>(json, StoredJson.Options);
         if (remote is null || (remote.Value is null) == (remote.Deleted is null) || remote.Value is not null && IdOf(remote.Value) != id)
             return Taken.Unreadable;
         var local = find() ?? (store.GoneAt(kind, id) is { } at ? new Shared<T>(null, at, at) : null);
-        var merged = local is null ? remote : SharedMerge.Merge(local, remote, (older, newer) => both(local.Value, older, newer));
+        var merged = local is null ? remote : SharedMerge.Merge(local, remote, (older, newer) =>
+            Combined(kind, id, older, newer) is { } combined ? both(older, combined, true) : both(older, newer, false));
         var mergedJson = SharedJson(merged);
+        // From here on, this is the copy both PCs have had, which later changes on either are held against.
+        if (OnlyTakes is null)
+            store.KeepAgreed(kind, id, json);
         // What the server has now matches this PC: nothing to send back. Otherwise this PC's copy goes on the next push.
         if (RecordLock.Fingerprint(mergedJson) == fingerprint)
             sent.Add((kind, id, fingerprint));
@@ -93,6 +98,21 @@ public sealed partial class SyncService
         }
         return Taken.Changed;
     }
+
+    private static readonly HashSet<string> LookedInto = new(StringComparer.Ordinal) { "document" };
+
+    // What each PC changed since the copy both had, in one record; null when that copy isn't known here.
+    private T? Combined<T>(string kind, string id, T older, T newer) where T : class
+    {
+        if (store.Agreed(kind, id) is not { } kept || JsonNode.Parse(kept)?["value"] is not JsonObject agreed
+            || JsonSerializer.SerializeToNode(older, StoredJson.Options) is not JsonObject first
+            || JsonSerializer.SerializeToNode(newer, StoredJson.Options) is not JsonObject last)
+            return null;
+        return ThreeWay.Merge(agreed, first, last, LookedInto).Deserialize<T>(StoredJson.Options);
+    }
+
+    private static bool IsShared(string kind) =>
+        kind is SyncKinds.Document or SyncKinds.Client or SyncKinds.Contact or SyncKinds.Entry or SyncKinds.Bill or SyncKinds.Retainer;
 
     // Kept before changes were stamped: when it was made stands in.
     private static DateTimeOffset Stamp(DateTimeOffset changed, DateTimeOffset created) => changed != default ? changed : created;

@@ -19,7 +19,8 @@ public static class MailWaiting
         foreach (var account in accounts)
             foreach (var folder in services.Store.ListMailFolders(account.Id))
             {
-                if (folder.Role is FolderRole.Drafts or FolderRole.Trash or FolderRole.Junk)
+                // Trash too, when it has been read here: an answer deleted once read is still an answer.
+                if (folder.Role is FolderRole.Drafts or FolderRole.Junk)
                     continue;
                 var mail = services.Store.ListMailSummaries(account.Id, folder.Path, 500).Where(m => m.Date >= since);
                 (folder.Role == FolderRole.Sent ? sent : received).AddRange(mail);
@@ -40,7 +41,7 @@ public static class MailWaiting
             var quoted = text.IndexOf("\n>", StringComparison.Ordinal);
             return quoted > 0 ? text[..quoted] : text;
         }
-        catch (FormatException)
+        catch (Webignite.Mail.MailException)
         {
             return null;
         }

@@ -55,6 +55,9 @@ public sealed record OutgoingMail
     /// <summary>A designed frame put around the words as the mail goes (quotes and invoices); null for plain mail.</summary>
     public MailLayout? Layout { get; init; }
 
+    /// <summary>The calendar part of an answer to an invite (<see cref="Calendar.InviteReply"/>), which the organiser's calendar reads; null for other mail.</summary>
+    public string? CalendarAnswer { get; init; }
+
     /// <summary>Claude or ChatGPT, when one of them drafted it. Kept on the draft as it is saved; never on the mail that goes.</summary>
     public string? DraftedBy { get; init; }
 }
@@ -75,6 +78,16 @@ public static class Recipients
         2 => $"{people[0].Display} and {people[1].Display}",
         _ => $"{people[0].Display} and {people.Count - 1} others",
     };
+
+    /// <summary>
+    /// Who a client's mail goes to: each address on them, as some have more than one. The contact's name goes on the
+    /// address only when there is one, as it says nothing of whose the others are.
+    /// </summary>
+    public static IReadOnlyList<MailPerson> Of(Clients.Client client)
+    {
+        var people = Parse(client.Email).People;
+        return people is [{ Name: null } only] ? [only with { Name = client.ContactPerson ?? client.Name }] : people;
+    }
 
     /// <summary>
     /// Reads what was typed in a To, Cc or Bcc box: addresses split by commas or semicolons, with or
@@ -236,6 +249,9 @@ public static class Replies
     /// <summary>Marks the typed part of the HTML, so a reopened draft gets back exactly what was written.</summary>
     public const string BodyClass = "webignite-body";
 
+    /// <summary>How the quoted mail starts in a reply's HTML, so a reopened draft finds it again.</summary>
+    public const string QuoteOpen = "<blockquote style=\"margin:0 0 0 .8ex; border-left:1px solid #ccc; padding-left:1ex\">";
+
     /// <summary>The HTML version: the new text, then the earlier message in a quote block.</summary>
     public static string HtmlPart(OutgoingMail mail, string? signatureImageId = null)
     {
@@ -250,7 +266,7 @@ public static class Replies
         if (mail.Quote is { } quote)
         {
             html.Append("<br><div>").Append(WebUtility.HtmlEncode(quote.Header).Replace("\n", "<br>")).Append("</div>");
-            html.Append(quote.IsForward ? "<div>" : "<blockquote style=\"margin:0 0 0 .8ex; border-left:1px solid #ccc; padding-left:1ex\">");
+            html.Append(quote.IsForward ? "<div>" : QuoteOpen);
             html.Append(quote.Html ?? MailHtml.FromText(quote.Text));
             html.Append(quote.IsForward ? "</div>" : "</blockquote>");
         }

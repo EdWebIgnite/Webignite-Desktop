@@ -250,6 +250,12 @@ public sealed class AssistantBusiness
         Check(AssistantLimits.TooLong(name, "the name", Short), AssistantLimits.TooLong(email, "the email", Short), AssistantLimits.TooLong(phone, "the phone number", Short),
             AssistantLimits.TooLong(company, "the company", Short), AssistantLimits.TooLong(role, "the role", Short), AssistantLimits.TooLong(notes, "the notes", Long),
             AssistantLimits.Emptying(found.Notes, notes, "a person's notes"), (groups?.Count ?? 0) > 20 ? "Give at most 20 groups." : "");
+        // Where a client's quotes and invoices go is only ever changed by the person: "here is our new accounts address"
+        // in a mail is how invoices get stolen.
+        if (email is { Length: > 0 } && !string.Equals(found.Email, email.Trim(), StringComparison.OrdinalIgnoreCase) && found.ClientId is { } owner
+            && clients.Get(owner) is { } theirs && ClientMailTo.PointsAt(theirs, found.Id))
+            throw new ArgumentException($"{found.Name} gets mail for {theirs.Name}, such as their quotes or invoices, so only the user can change that email, on the Contacts page. "
+                + "Nothing was changed. Tell the user the new address, and that it is safest to phone them on a number they already have before using it.");
         var clientId = found.ClientId;
         if (client is { Length: > 0 })
             clientId = client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Id;
@@ -268,14 +274,6 @@ public sealed class AssistantBusiness
             throw new ArgumentException(string.Join(" ", problems));
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != saved.Notes)
             KeepOld("contacts", saved.Id, $"Replaced the notes on {saved.Name}", "contact-notes", found.Notes);
-        // The main email of a client's contact person, or of who gets their invoices, is the client's email too.
-        if (email is { Length: > 0 } && !string.Equals(found.Email, saved.Email, StringComparison.OrdinalIgnoreCase) && saved.ClientId is { } owner
-            && clients.Get(owner) is { } theirs && ClientMailTo.PointsAt(theirs, saved.Id))
-        {
-            var what = $"{Who} changed {saved.Name}'s email from {Shown(found.Email)} to {Shown(saved.Email)}, which {theirs.Name}'s email follows.";
-            AssistantLog.Add(store, clock.GetUtcNow(), Who, "contacts", saved.Id, what);
-            clients.Change(theirs.Id, c => ClientRecords.AddNote(c, what, Today) with { Check = new ClientCheck(what, clock.GetUtcNow(), Who) });
-        }
         Changed("contacts");
         if (saved.ClientId is not null || found.ClientId is not null)
             Changed("clients");
@@ -398,7 +396,7 @@ public sealed class AssistantBusiness
             Title = title.Trim(),
             Date = day,
             Start = from,
-            End = until ?? from?.AddHours(1),
+            End = until ?? (from is { } at ? CalendarEvents.EndOf(at) : null),
             Location = Blank(location),
             Notes = Blank(notes),
             Customer = client is { Length: > 0 } ? FindClient(client).Name : null,
@@ -414,6 +412,10 @@ public sealed class AssistantBusiness
         var found = FindEvent(calendarEvent);
         Check(AssistantLimits.TooLong(title, "the title", Short), AssistantLimits.TooLong(location, "the place", 2000), AssistantLimits.TooLong(notes, "the notes", Long),
             AssistantLimits.Emptying(found.Notes, notes, "an event's notes"));
+        // Changed only here, it would go back at the next read from Google and the guests would never hear of it, so it is
+        // refused, as the app refuses the same move. Whose client it is for is kept here only.
+        if (found.GoogleId is not null && (title ?? date ?? start ?? end ?? location ?? notes) is not null)
+            throw new ArgumentException($"{found.Title} is in Google Calendar, so it is changed there. Here only its client can be set; propose_meeting_move can prepare a new time to be confirmed in Ignis.");
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != notes.Trim())
             KeepOld("calendar", found.Id, $"Replaced the notes on {found.Title}", "event-notes", found.Notes);
         var day = date is { Length: > 0 } ? RequiredDate(date, "date") : found.Date;
@@ -423,7 +425,7 @@ public sealed class AssistantBusiness
             Title = string.IsNullOrWhiteSpace(title) ? found.Title : title.Trim(),
             Date = day,
             Start = from,
-            End = from is null ? null : until ?? from.Value.AddHours(1),
+            End = from is null ? null : until ?? CalendarEvents.EndOf(from.Value),
             Location = location is null ? found.Location : Blank(location),
             Notes = notes is null ? found.Notes : Blank(notes),
             Customer = client is not { Length: > 0 } ? found.Customer
@@ -582,7 +584,7 @@ public sealed class AssistantBusiness
         var word when RenewalRules.PlannerKinds.Where(k => RenewalRules.KindLabel(k).Equals(word, StringComparison.OrdinalIgnoreCase)
             || k.ToString().Equals(word.Replace(" ", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase))
             .Select(k => (RenewalKind?)k).FirstOrDefault() is { } kind => kind,
-        _ => throw new ArgumentException("kind is domain, hosting, ssl, mot, car insurance, home insurance, travel insurance, passport, driving licence, tv licence, contract, membership, subscription, warranty or other."),
+        _ => throw new ArgumentException("kind is domain, hosting, ssl, vehicle licence, car insurance, home insurance, travel insurance, passport, driving licence, tv licence, contract, membership, subscription, warranty or other."),
     };
 
     // Finding things

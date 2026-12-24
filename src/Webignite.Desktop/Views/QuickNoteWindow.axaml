@@ -45,6 +45,6 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
     </DockPanel>
-    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Ctrl+Enter or Esc saves it. Ctrl+1, 2 and 3 switch between note, to-do and event." TextWrapping="Wrap" />
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Ctrl+Enter or Esc saves it. Ctrl+1, 2 and 3 switch between note, task and event." TextWrapping="Wrap" />
   </StackPanel>
 </Window>

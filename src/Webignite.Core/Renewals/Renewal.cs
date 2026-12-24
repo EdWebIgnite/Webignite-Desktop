@@ -45,6 +45,12 @@ public sealed record Renewal
 
     public required DateOnly RenewsOn { get; init; }
 
+    /// <summary>
+    /// The day of the month it really falls on, kept when a short month brought <see cref="RenewsOn"/> forward: one on
+    /// the 31st is on 28 February and then on 31 March again. Null when the date says it all.
+    /// </summary>
+    public int? OnDay { get; init; }
+
     /// <summary>How long one renewal lasts. 12 for yearly, 1 for monthly.</summary>
     public int PeriodMonths { get; init; } = 12;
 
@@ -93,7 +99,7 @@ public static class RenewalRules
         RenewalKind.Domain => "Domain",
         RenewalKind.Hosting => "Hosting",
         RenewalKind.Ssl => "SSL certificate",
-        RenewalKind.Mot => "MOT",
+        RenewalKind.Mot => "Vehicle licence",
         RenewalKind.CarInsurance => "Car insurance",
         RenewalKind.HomeInsurance => "Home insurance",
         RenewalKind.TravelInsurance => "Travel insurance",
@@ -110,9 +116,9 @@ public static class RenewalRules
     /// <summary>The kinds the Planner's Renewals page offers, in the order it lists them: the household's and the companies', not the website ones.</summary>
     public static IReadOnlyList<RenewalKind> PlannerKinds { get; } =
     [
-        RenewalKind.Mot, RenewalKind.CarInsurance, RenewalKind.HomeInsurance, RenewalKind.TravelInsurance, RenewalKind.Passport,
-        RenewalKind.DrivingLicence, RenewalKind.TvLicence, RenewalKind.Contract, RenewalKind.Membership, RenewalKind.Subscription,
-        RenewalKind.Warranty, RenewalKind.Other,
+        RenewalKind.Contract, RenewalKind.Subscription, RenewalKind.Membership, RenewalKind.Warranty, RenewalKind.Mot,
+        RenewalKind.CarInsurance, RenewalKind.HomeInsurance, RenewalKind.TravelInsurance, RenewalKind.DrivingLicence,
+        RenewalKind.Passport, RenewalKind.TvLicence, RenewalKind.Other,
     ];
 
     /// <summary>The website kinds Webignite kept (domains, hosting, certificates), which the Planner's page leaves out.</summary>
@@ -217,7 +223,18 @@ public static class RenewalRules
     /// day). One that happens once stays where it is.
     /// </summary>
     public static Renewal Next(Renewal renewal) =>
-        renewal.PeriodMonths > 0 ? renewal with { RenewsOn = renewal.RenewsOn.AddMonths(renewal.PeriodMonths) } : renewal;
+        renewal.PeriodMonths > 0 && NextDate(renewal) is var on ? renewal with { RenewsOn = on, OnDay = Day(renewal) is var day && day != on.Day ? day : null } : renewal;
+
+    /// <summary>The date a period on, on the day of the month it really falls on.</summary>
+    public static DateOnly NextDate(Renewal renewal)
+    {
+        var month = renewal.RenewsOn.AddMonths(renewal.PeriodMonths);
+        return new DateOnly(month.Year, month.Month, Math.Min(Day(renewal), DateTime.DaysInMonth(month.Year, month.Month)));
+    }
+
+    // Kept from before a short month, unless the date was changed by hand since: then the date's own day.
+    private static int Day(Renewal renewal) =>
+        renewal.OnDay is { } day && renewal.RenewsOn.Day == Math.Min(day, DateTime.DaysInMonth(renewal.RenewsOn.Year, renewal.RenewsOn.Month)) ? day : renewal.RenewsOn.Day;
 
     /// <summary>
     /// A to-do to sort it: due a week before (today when that has passed), for whoever it is for, and kept by a key
@@ -252,7 +269,11 @@ public static class RenewalRules
         Date = renewal.RenewsOn,
         Notes = string.Join(", ", new[] { renewal.Provider, renewal.Notes }.Where(t => !string.IsNullOrWhiteSpace(t))) is { Length: > 0 } notes ? notes : null,
         Calendar = diary,
+        Free = true,
     };
+
+    /// <summary>Whether a diary entry was put there from a renewal (<see cref="ToEvent"/>), which takes no time that day.</summary>
+    public static bool IsFromRenewal(Calendar.CalendarEvent entry) => entry.Id.StartsWith("ren-", StringComparison.Ordinal);
 
     /// <summary>What's wrong before a household or company renewal can be kept; empty when it's fine.</summary>
     public static IReadOnlyList<string> CheckPlanner(Renewal renewal)
@@ -306,10 +327,24 @@ public static class RenewalRules
     }
 
     /// <summary>The last day the renewal covers, e.g. 14 Nov 2026 to 13 Nov 2027.</summary>
-    public static DateOnly CoversUntil(Renewal renewal) => renewal.RenewsOn.AddMonths(renewal.PeriodMonths).AddDays(-1);
+    public static DateOnly CoversUntil(Renewal renewal) => NextDate(renewal).AddDays(-1);
 
     public static string TaskKey(Renewal renewal) => string.Create(CultureInfo.InvariantCulture, $"renewal:{renewal.Id}:{renewal.RenewsOn:yyyy-MM-dd}");
     public static string InvoiceKey(Renewal renewal) => string.Create(CultureInfo.InvariantCulture, $"renewal-invoice:{renewal.Id}:{renewal.RenewsOn:yyyy-MM-dd}");
+
+    /// <summary>
+    /// Whether this renewal's invoice was already drafted. Its date may have been put right since: a draft for a date less
+    /// than half a period away is for the same renewal, so correcting the date doesn't bill the client twice.
+    /// </summary>
+    public static bool IsInvoiced(Renewal renewal, IReadOnlySet<string> drafted)
+    {
+        if (drafted.Contains(InvoiceKey(renewal)))
+            return true;
+        var start = $"renewal-invoice:{renewal.Id}:";
+        return drafted.Any(k => k.StartsWith(start, StringComparison.Ordinal)
+            && DateOnly.TryParseExact(k[start.Length..], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var on)
+            && Math.Abs(on.DayNumber - renewal.RenewsOn.DayNumber) * 2 < Math.Max(1, renewal.PeriodMonths) * 28);
+    }
 
     /// <summary>A reminder to renew, due on the renewal date, once it is within the reminder window.</summary>
     public static IReadOnlyList<TaskItem> Reminders(IEnumerable<Renewal> renewals, IReadOnlySet<string> knownKeys, DateOnly today, DateTimeOffset now) =>
@@ -354,16 +389,16 @@ public static class RenewalRules
         DocumentSettings settings, DateOnly today) =>
         renewals
             .Where(r => r.Price > 0 && !string.IsNullOrWhiteSpace(r.ClientName))
-            .Where(r => State(r, today) != RenewalState.Fine && !drafted.Contains(InvoiceKey(r)))
+            .Where(r => State(r, today) != RenewalState.Fine && !IsInvoiced(r, drafted))
             .Select(r => (InvoiceKey(r), InvoiceFor(r, settings, today)))
             .ToList();
 
     /// <summary>
     /// Marks a renewal done: it moves on by one period, and if it cost something an expense is
-    /// returned to add under Money.
+    /// returned to add under Money, for its own company or else <paramref name="companyId"/>.
     /// </summary>
-    public static (Renewal Next, MoneyEntry? Expense) Renewed(Renewal renewal, DateOnly paidOn, DateTimeOffset now) =>
-        (renewal with { RenewsOn = renewal.RenewsOn.AddMonths(renewal.PeriodMonths) },
+    public static (Renewal Next, MoneyEntry? Expense) Renewed(Renewal renewal, DateOnly paidOn, DateTimeOffset now, string? companyId = null) =>
+        (Next(renewal),
          renewal.Cost is > 0 and var cost
             ? new MoneyEntry
             {
@@ -374,6 +409,7 @@ public static class RenewalRules
                 Party = string.IsNullOrWhiteSpace(renewal.Provider) ? renewal.Name.Trim() : renewal.Provider.Trim(),
                 Category = renewal.Kind == RenewalKind.Domain ? "Domains" : "Hosting and servers",
                 Note = $"{KindLabel(renewal.Kind)} renewal: {renewal.Name.Trim()}",
+                CompanyId = renewal.CompanyId ?? companyId,
                 Created = now,
             }
             : null);

@@ -97,21 +97,28 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
     private void ShowRows()
     {
         listing = true;
-        var openId = Open?.Id;
-        Rows.Clear();
-        var now = DateTimeOffset.Now;
-        if (Searching)
+        try
         {
-            foreach (var hit in NoteRules.Search(all.Where(n => n.Deleted is null), Query))
-                Rows.Add(Row(hit.Note, hit.Snippet, now));
+            var openId = Open?.Id;
+            Rows.Clear();
+            var now = DateTimeOffset.Now;
+            if (Searching)
+            {
+                foreach (var hit in NoteRules.Search(all.Where(n => n.Deleted is null), Query))
+                    Rows.Add(Row(hit.Note, hit.Snippet, now));
+            }
+            else if (Place is { } place)
+            {
+                foreach (var note in NoteRules.Ordered(NoteRules.In(all, place.Kind, place.NotebookId, place.Folder, place.ClientId, place.ProjectId)))
+                    Rows.Add(Row(note, NoteRules.Preview(note), now));
+            }
+            Picked = Rows.FirstOrDefault(r => r.Note.Id == openId);
         }
-        else if (Place is { } place)
+        finally
         {
-            foreach (var note in NoteRules.Ordered(NoteRules.In(all, place.Kind, place.NotebookId, place.Folder, place.ClientId, place.ProjectId)))
-                Rows.Add(Row(note, NoteRules.Preview(note), now));
+            // Whatever went wrong, the list can still be clicked.
+            listing = false;
         }
-        Picked = Rows.FirstOrDefault(r => r.Note.Id == openId);
-        listing = false;
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(NoRows));
         OnPropertyChanged(nameof(ListTitle));
@@ -360,7 +367,7 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
     {
         if (Open is { Deleted: not null })
             Show(null);
-        services.Notes.EmptyDeleted();
+        PurgedWithUndo(services.Notes.EmptyDeleted());
         Reload();
     }
 

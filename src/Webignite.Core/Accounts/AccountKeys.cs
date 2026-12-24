@@ -51,6 +51,11 @@ public static class AccountRules
 {
     public const int ShortestPassword = 12;
 
+    /// <summary>How many people share a workspace: its owner and one more. The PCs keep one record of the two.</summary>
+    public const int MostPeople = 2;
+
+    public const string WorkspaceFull = "This workspace already has its two people, which is the most it can have.";
+
     public static string? EmailProblem(string? email)
     {
         var text = (email ?? "").Trim();

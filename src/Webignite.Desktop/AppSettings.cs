@@ -84,6 +84,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting(Webignite.Core.Finance.Shops.SettingName, value);
     }
 
+    /// <summary>What was in each company's bank account before the first entry in the books, by company id. Shared with the other PC.</summary>
+    public IReadOnlyDictionary<string, decimal> BookOpenings
+    {
+        get => store.GetSetting<Dictionary<string, decimal>>(Webignite.Core.Books.BookExport.OpeningSetting) ?? [];
+        set => store.SetSetting(Webignite.Core.Books.BookExport.OpeningSetting, value);
+    }
+
     /// <summary>The sorting groups the person added (Settings, Mail, Sorting groups). Shared with the other PC.</summary>
     public Webignite.Core.Mail.TriageSettings TriageGroups
     {
@@ -194,6 +201,20 @@ public sealed class AppSettings(LocalStore store)
     {
         get => store.GetSetting<Webignite.Core.Mail.WaitingSettings>("reply-waiting") ?? new Webignite.Core.Mail.WaitingSettings();
         set => store.SetSetting("reply-waiting", value);
+    }
+
+    /// <summary>When people were last mailed, as the mail servers said (<see cref="Webignite.Core.Mail.MailAsks"/>). On this PC.</summary>
+    public IReadOnlyList<Webignite.Core.Mail.TouchSeen> TouchSeen
+    {
+        get => store.GetSetting<List<Webignite.Core.Mail.TouchSeen>>("touch-seen") ?? [];
+        set => store.SetSetting("touch-seen", value.ToList());
+    }
+
+    /// <summary>Invites answered from here (<see cref="Webignite.Core.Calendar.InviteAnswers"/>). On this PC.</summary>
+    public IReadOnlyList<Webignite.Core.Calendar.InviteAnswered> InvitesAnswered
+    {
+        get => store.GetSetting<List<Webignite.Core.Calendar.InviteAnswered>>("invites-answered") ?? [];
+        set => store.SetSetting("invites-answered", value.ToList());
     }
 
     /// <summary>Receipt matches turned down with Not this (<see cref="Webignite.Core.Finance.ReceiptMatchSettings"/>). On this PC.</summary>
@@ -918,6 +939,10 @@ public sealed class AppSettings(LocalStore store)
     }
 
     /// <summary>Mail rules and how far through each inbox they have looked.</summary>
+    /// <summary>Changes the mail rules from what is stored now: assistants change them too, from a program of their own.</summary>
+    public void ChangeMailRules(Func<MailRuleSettings, MailRuleSettings> change) =>
+        store.ChangeSetting<MailRuleSettings>(MailRuleSettings.SettingName, now => change(now ?? new MailRuleSettings()));
+
     public MailRuleSettings MailRules
     {
         get => store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();

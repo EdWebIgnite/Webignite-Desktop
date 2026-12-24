@@ -43,6 +43,8 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
 
     public string EmptyText => HasCopy
         ? "Nothing on your plate right now."
+        : Services.WorkLocked
+        ? "Your tasks came over, but this phone can't open them. In Settings, sign out on this phone, then sign in from the PC again."
         : "Your tasks haven't come over yet. On your PC, open Settings, Account and sync, and choose Put Ignis on a phone once; "
           + "your tasks then come with each sync. You don't need to scan the code again.";
 

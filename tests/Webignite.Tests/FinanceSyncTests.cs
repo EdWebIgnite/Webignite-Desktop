@@ -83,6 +83,53 @@ public sealed class FinanceSyncTests : IDisposable
     };
 
     [Fact]
+    public async Task Changes_made_on_both_pcs_to_one_client_and_one_quote_are_all_kept()
+    {
+        var (owner, member) = await TwoPcs();
+        var quote = owner.Store.Save(Quote("Karoo Coffee Roasters"));
+        owner.Store.SaveClient(new Client { Id = "karoo", Name = "Karoo Coffee Roasters", Phone = "021 555 0101" });
+        await Sync(owner);
+        await Sync(member);
+
+        // Both change the same records before either syncs, one a phone number and a reference, the other the notes and a line.
+        owner.Store.SaveClient(owner.Store.GetClient("karoo")! with { Phone = "082 000 0000" });
+        owner.Store.Update(quote.Id, d => d with { Document = d.Document with { Reference = "PO 77" } });
+        member.Store.SaveClient(member.Store.GetClient("karoo")! with { Notes = "Closed on Mondays" });
+        member.Store.Update(quote.Id, d => d with { Document = d.Document with { Lines = [Samples.Priced("Logo", 1, 900m)] } });
+        await Sync(owner);
+        await Sync(member);
+        await Sync(owner);
+
+        foreach (var pc in new[] { owner, member })
+        {
+            var client = pc.Store.GetClient("karoo")!;
+            Assert.Equal(("082 000 0000", "Closed on Mondays"), (client.Phone, client.Notes));
+            var document = pc.Store.Get(quote.Id)!.Document;
+            Assert.Equal(("PO 77", "Logo"), (document.Reference, document.Lines[0].Description));
+        }
+        // Agreed on both sides: nothing goes round again.
+        Assert.Equal(0, (await owner.Sync.SyncAsync(Cancel)).Changed);
+        Assert.Equal(0, (await member.Sync.SyncAsync(Cancel)).Changed);
+    }
+
+    [Fact]
+    public async Task A_payment_taken_back_on_one_pc_is_taken_back_on_the_other()
+    {
+        var (owner, member) = await TwoPcs();
+        var paid = owner.Store.Save(Samples.InXero("7") with { Settled = new SettledState { As = Settlement.Paid, On = DateTimeOffset.UtcNow.AddDays(-2) } });
+        await Sync(owner);
+        await Sync(member);
+        Assert.NotNull(member.Store.Get(paid.Id)!.Settled);
+
+        owner.Store.Update(paid.Id, d => d with { Settled = null });
+        await Sync(owner);
+        await Sync(member);
+        await Sync(owner);
+        Assert.Null(member.Store.Get(paid.Id)!.Settled);
+        Assert.Null(owner.Store.Get(paid.Id)!.Settled);
+    }
+
+    [Fact]
     public async Task A_phone_takes_only_the_kinds_it_shows_and_sends_nothing_back()
     {
         var (owner, _) = await TwoPcs();
@@ -169,7 +216,11 @@ public sealed class FinanceSyncTests : IDisposable
         member.Sync.SendMyWorkToPhone();
         await Sync(member);
         Assert.True((await phone.SyncAsync(Cancel)).Worked);
-        var mine = phone.MyWorkOf(phone.State.Me!)!;
+        // Locked so my partner's PC and the server can't read them; the phone has the key from the PC's code.
+        var kept = phone.MyWorkOf(phone.State.Me!)!;
+        Assert.Equal("Update Ignis on this phone to see your tasks", Assert.Single(kept.Lines).Title);
+        Assert.Null(MyWorkCopies.Open(kept, member.Account.WorkspaceKey));
+        var mine = MyWorkCopies.Open(kept, phoneAccount.PersonalKey)!;
         Assert.Equal(["Phone the bank", "Send Kendal the sitemap"], mine.Lines.Select(l => l.Title).Order());
         Assert.Equal("Website rebuild", mine.Lines.Single(l => l.Id == "t1").Where);
 
@@ -183,7 +234,7 @@ public sealed class FinanceSyncTests : IDisposable
         owner.Store.SaveTask(todo with { Done = true });
         await Sync(owner);
         Assert.True((await phone.SyncAsync(Cancel)).Worked);
-        Assert.Equal("Send Kendal the sitemap", Assert.Single(phone.MyWorkOf(me)!.Lines).Title);
+        Assert.Equal("Send Kendal the sitemap", Assert.Single(MyWorkCopies.Open(phone.MyWorkOf(me)!, phoneAccount.PersonalKey)!.Lines).Title);
 
         // Signed out, the phone lets go of them.
         phoneStore.ForgetBusiness();

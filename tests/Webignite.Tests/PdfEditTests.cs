@@ -8,14 +8,14 @@ namespace Webignite.Tests;
 public sealed class PdfEditTests
 {
     // A one-page PDF, 600 by 800 points, with a line of text.
-    private static byte[] Sample(string words)
+    private static byte[] Sample(string words, string boxes = "/MediaBox [0 0 600 800]")
     {
         var text = $"BT /F1 24 Tf 60 700 Td ({words}) Tj ET";
         string[] objects =
         [
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Type /Page /Parent 2 0 R " + boxes + " /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
             $"<< /Length {text.Length} >>\nstream\n{text}\nendstream",
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         ];
@@ -81,6 +81,34 @@ public sealed class PdfEditTests
         Assert.False(outside.R > 200 && outside.G < 60, $"Away from the box shouldn't be red, was {outside}");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void A_picture_lands_where_it_was_put_on_a_cropped_page(int turns)
+    {
+        // Only the middle of the page shows, and the page doesn't start at 0, 0.
+        var cropped = Sample("Cropped", "/MediaBox [-50 -50 650 850] /CropBox [150 250 450 550]");
+        var built = PdfEdit.Build([cropped], [new(0, 0, turns)], [RedBox(0)]);
+        var inside = ColourAt(built, 0, 0.25, 0.2);
+        Assert.True(inside.R > 200 && inside.G < 60, $"Inside the box should be red, was {inside}");
+        foreach (var (x, y) in new[] { (0.05, 0.05), (0.45, 0.2), (0.25, 0.35) })
+        {
+            var outside = ColourAt(built, 0, x, y);
+            Assert.True(outside.G > 200, $"Just outside the box shouldn't be red, was {outside} at {x}, {y}");
+        }
+    }
+
+    [Fact]
+    public void Words_with_letters_helvetica_hasnt_got_keep_them()
+    {
+        using var face = SKFontManager.Default.MatchCharacter("Arial", 'Ł');
+        Assert.SkipWhen(face is null, "This PC has no font with the letter.");
+        var built = PdfEdit.Build([Sample("Form")], [new(0, 0)], [new PdfStamp(0, 0.2, 0.5, 0, 0.03) { Text = "Łukasz Kowalski" }]);
+        Assert.Contains("Łukasz Kowalski", PdfText.Read(built), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Words_put_on_a_page_are_real_text()
     {
@@ -88,6 +116,28 @@ public sealed class PdfEditTests
         var text = PdfText.Read(built);
         Assert.Contains("Pieter van Wyk", text, StringComparison.Ordinal);
         Assert.Contains("4 November 2026", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_letter_helvetica_is_trusted_with_reads_back()
+    {
+        var wrong = new List<string>();
+        var letters = string.Concat(Enumerable.Range(0x21, 0x5E).Concat(Enumerable.Range(0xA1, 0x5F)).Where(c => c != 0xAD).Select(c => (char)c))
+            + "\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178";
+        foreach (var letter in letters)
+        {
+            var read = PdfText.Read(PdfEdit.Build([Sample("Form")], [new(0, 0)], [new PdfStamp(0, 0.2, 0.5, 0, 0.03) { Text = "a" + letter + "b" }]));
+            if (!read.Contains("a" + letter + "b", StringComparison.Ordinal))
+                wrong.Add($"{(int)letter:X4} {letter} read {string.Join(' ', read.Replace("Form", "", StringComparison.Ordinal).Trim().Select(c => ((int)c).ToString("X4", System.Globalization.CultureInfo.InvariantCulture)))}");
+        }
+        Assert.True(wrong.Count == 0, string.Join("; ", wrong));
+    }
+
+    [Fact]
+    public void Pasted_letters_nobody_sees_dont_show_and_a_search_finds_the_words()
+    {
+        var built = PdfEdit.Build([Sample("Form")], [new(0, 0)], [new PdfStamp(0, 0.2, 0.5, 0, 0.03) { Text = "Pieter\u00A0van\u00A0Wy\u00ADk" }]);
+        Assert.Contains("Pieter van Wyk", PdfText.Read(built), StringComparison.Ordinal);
     }
 
     [Fact]

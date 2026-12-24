@@ -49,6 +49,47 @@ public partial class DocumentEditorViewModel
 
     public string PaymentTitle => IsIssued ? "Record a payment" : "Record a payment in Xero";
 
+    /// <summary>The payments recorded here against this invoice, each with a way to take it off again.</summary>
+    public IReadOnlyList<PaymentRow> PaymentRows => stored is { Own: { } own } && stored.Document.Kind == DocumentKind.Invoice
+        ? [.. own.Payments.Select(p => new PaymentRow($"Paid {p.Date:d MMM yyyy}: {Shown(p.Amount)}" + (p.Note is { } note ? $", {note}" : ""), own.Voided is null, () => TakeOffPayment(p)))]
+        : [];
+    public bool HasPayments => PaymentRows.Count > 0;
+
+    /// <summary>A payment under the invoice: what it says, and Take off for one recorded by mistake.</summary>
+    public sealed partial class PaymentRow(string text, bool canTakeOff, Action takeOff)
+    {
+        public string Text => text;
+        public bool CanTakeOff => canTakeOff;
+
+        [RelayCommand]
+        private void TakeOff() => takeOff();
+    }
+
+    private void TakeOffPayment(OwnPayment payment)
+    {
+        if (stored is null)
+            return;
+        var id = stored.Id;
+        var removed = services.Documents.TakeOffPayment(id, payment);
+        stored = services.Documents.Get(id) ?? stored;
+        AfterOwnChange();
+        if (removed is null)
+        {
+            ShowXero("That payment is off already.", problem: true);
+            return;
+        }
+        ShowXero($"{Shown(payment.Amount)} taken off. {Shown(OwnInvoicing.Due(stored))} is still owed.", problem: false);
+        services.OfferUndo($"Took {Shown(payment.Amount)} off {OwnInvoicing.NumberOf(stored) ?? "the invoice"}", () =>
+        {
+            services.Documents.PutBackMoney(removed, DateTimeOffset.Now);
+            if (stored?.Id != id)
+                return;
+            stored = services.Documents.Get(id) ?? stored;
+            ShowXero($"{Shown(payment.Amount)} put back.", problem: false);
+            AfterOwnChange();
+        });
+    }
+
     partial void OnRecordingPaymentChanged(bool value) => OnPropertyChanged(nameof(CanRecordPayment));
 
     [RelayCommand]

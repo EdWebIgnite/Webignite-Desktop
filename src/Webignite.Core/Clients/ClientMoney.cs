@@ -18,9 +18,8 @@ public static class ClientMoney
         var (from, to) = Dates.TaxYear(today);
         bool InYear(DateOnly? day) => day is { } d && d >= from && d <= to;
 
-        var counted = invoices.Where(d => (d.Status == DocumentStatus.Issued || d.Status == DocumentStatus.InXero && !XeroStatuses.IsDraft(d.Xero.Status))
-            && !Settlements.IsCancelled(d.Settled?.As)).ToList();
-        var invoiced = counted.Where(d => InYear(d.Document.Date)).Sum(d => d.Document.Total ?? 0);
+        var counted = invoices.Where(Counts).ToList();
+        var invoiced = counted.Where(d => InYear(d.Document.Date)).Sum(Billed);
 
         decimal paid = 0;
         foreach (var d in counted)
@@ -41,6 +40,14 @@ public static class ClientMoney
         return new ClientMoneyFigures(Receivables.Owed(invoices), Receivables.Overdue(invoices, today), Money.Cents(paid), Money.Cents(invoiced),
             days.Count == 0 ? null : (int)Math.Round(days.Average(), MidpointRounding.AwayFromZero));
     }
+
+    /// <summary>Whether an invoice counts as invoiced: final here or approved in Xero, and not cancelled. A draft hasn't gone to anyone yet.</summary>
+    public static bool Counts(StoredDocument d) => d.Document.Kind == DocumentKind.Invoice
+        && (d.Status == DocumentStatus.Issued || d.Status == DocumentStatus.InXero && !XeroStatuses.IsDraft(d.Xero.Status))
+        && !Settlements.IsCancelled(d.Settled?.As);
+
+    /// <summary>What an invoice bills: its total, less the deposits it takes off, as those were invoiced on their own.</summary>
+    public static decimal Billed(StoredDocument d) => Math.Max(0, (d.Document.Total ?? d.Document.LinesTotal()) - Deposits.Taken(d));
 
     /// <summary>"Usually pays in 12 days", "Usually pays on the day", or empty before anything was paid.</summary>
     public static string PaysIn(int? days) => days switch

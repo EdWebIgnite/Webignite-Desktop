@@ -120,8 +120,11 @@ public sealed partial class OverviewViewModel
     {
         switch (OpenFigure)
         {
-            case FigureKind.Owed or FigureKind.Quotes:
+            case FigureKind.Owed:
                 services.Go.To(Page.Invoices);
+                break;
+            case FigureKind.Quotes:
+                services.Go.To(Page.Quotes);
                 break;
             case FigureKind.Tasks:
                 services.Go.MyTasks();

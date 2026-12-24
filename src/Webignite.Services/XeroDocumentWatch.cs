@@ -90,7 +90,7 @@ public sealed class XeroDocumentWatch(LocalStore store, Func<CancellationToken, 
                                 Approved = current.Delivery.Approved ?? fresh.Delivery.Approved,
                                 Emailed = current.Delivery.Emailed ?? fresh.Delivery.Emailed,
                             },
-                            Settled = fresh.Settled ?? current.Settled, Created = current.Created,
+                            Settled = fresh.Settled ?? (Receivables.PaymentReversed(current, fresh.Xero.Status ?? "", fresh.Xero.AmountDue, started) ? null : current.Settled), Created = current.Created,
                             CreditNotes = current.CreditNotes, Attachments = current.Attachments, FromQuote = current.FromQuote,
                         }
                         : null) is not null)

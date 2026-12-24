@@ -40,7 +40,7 @@
     </Style>
     <!-- The figure whose list is open under the row. -->
     <Style Selector="Button.figurecard.open /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Button.figurecard:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -105,7 +105,7 @@
         <StackPanel Spacing="6">
           <DockPanel>
             <c:Icon DockPanel.Dock="Right" Classes="cardicon" Data="{StaticResource Icon.Money}" />
-            <TextBlock Classes="label" Text="MONEY OWED" VerticalAlignment="Center" />
+            <TextBlock Classes="label" Text="MONEY OVERDUE" VerticalAlignment="Center" />
           </DockPanel>
           <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="figure" Classes.problem="{Binding OwedCard.Problem}" Text="{Binding OwedCard.Figure}" /></Viewbox>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding OwedCard.Line}" TextWrapping="Wrap" />

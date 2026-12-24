@@ -67,6 +67,13 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
     public bool CanGoBack => Editor is not null;
 
     public void GoBack() => Editor?.Leave();
+    /// <summary>Before closing: saves the one being set up. Returns what is left to fix or save, or null.</summary>
+    internal string? Keep()
+    {
+        Editor?.Leave();
+        return Editor is not null ? "A recurring invoice has something to fix before it can be saved." : renewals?.Unsaved();
+    }
+
     public bool IsEmpty => Rows.Count == 0;
     public bool HasMessage => Message.Length > 0;
 
@@ -244,7 +251,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         Recalculate();
     }
 
-    private Retainer Build() => (existing ?? new Retainer
+    private Retainer Build(Retainer? now = null) => (now ?? existing ?? new Retainer
     {
         Id = Retainer.NewId(),
         ClientName = "",
@@ -277,7 +284,8 @@ public partial class RetainerEditorViewModel : ViewModelBase
     [RelayCommand]
     private void Save()
     {
-        var retainer = Build();
+        // Onto the retainer as it is stored now: it may have been paused or billed since this opened.
+        var retainer = Build(existing is null ? null : services.Store.GetRetainer(existing.Id));
         Problems.Clear();
         foreach (var problem in RetainerSchedule.Check(retainer))
             Problems.Add(problem);

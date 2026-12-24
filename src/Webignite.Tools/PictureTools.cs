@@ -85,10 +85,12 @@ public static class PictureTools
             ".bmp" => SKEncodedImageFormat.Bmp,
             _ => SKEncodedImageFormat.Png,
         };
-        using var data = image.Encode(format, 92) ?? throw new IOException($"Couldn't save {Path.GetFileName(path)} in its format.");
+        using var data = image.Encode(format, 95) ?? throw new IOException($"Couldn't save {Path.GetFileName(path)} in its format.");
+        var bytes = data.ToArray();
+        if (format == SKEncodedImageFormat.Jpeg)
+            bytes = JpegDetails.Carry(File.ReadAllBytes(path), bytes);
         var temporary = path + ".saving";
-        using (var file = File.Create(temporary))
-            data.SaveTo(file);
+        File.WriteAllBytes(temporary, bytes);
         File.Move(temporary, path, overwrite: true);
     }
 

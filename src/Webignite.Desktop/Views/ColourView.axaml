@@ -26,7 +26,7 @@
     <StackPanel Spacing="12" IsVisible="{Binding IsColourPart}">
           <DockPanel>
             <Button DockPanel.Dock="Right" Classes="quiet" Content="Pick from screen" Margin="8,0,0,0" Click="PickFromScreen"
-                    IsVisible="{Binding CanPickFromScreen}" ToolTip.Tip="The screen freezes; click any colour to bring it here. Ctrl+Alt+C does the same from any program." />
+                    IsVisible="{Binding CanPickFromScreen}" ToolTip.Tip="The screen freezes; click any colour to bring it here. The colour picker shortcut in Settings does the same from any program." />
             <!-- The colour showing, opened in the colour picker to change it. -->
             <c:ColourButton DockPanel.Dock="Left" Code="{Binding ColourHex}" ShowAlpha="False" ShowText="False" PickCommand="{Binding UsePickedCommand}"
                             Margin="0,0,8,0" MinHeight="34" />

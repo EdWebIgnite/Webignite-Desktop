@@ -153,13 +153,19 @@ public sealed partial class PictureViewModel
         var path = Path;
         if (path.Length == 0 || Picture is null || Busy)
             return;
+        if (!Webignite.Core.Files.QuickActions.CanRotate(path))
+        {
+            // A GIF may be moving, and other kinds can't be written: saving one still picture over it would lose it.
+            services.ShowNote?.Invoke("Not changed", $"Ignis can't save changes to a {System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant()} file. Save it as a JPG or PNG first.", null);
+            return;
+        }
         Busy = true;
         string backup;
         try
         {
             backup = await Task.Run(() =>
             {
-                var folder = Directory.CreateTempSubdirectory("webignite-undo-").FullName;
+                var folder = Directory.CreateTempSubdirectory(Webignite.Services.TemporaryFiles.Pictures).FullName;
                 var copy = System.IO.Path.Combine(folder, System.IO.Path.GetFileName(path));
                 File.Copy(path, copy);
                 edit(path);

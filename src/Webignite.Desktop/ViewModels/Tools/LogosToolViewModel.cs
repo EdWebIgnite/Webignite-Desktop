@@ -144,8 +144,10 @@ public sealed partial class LogosToolViewModel : ViewModelBase, IDisposable
         await LogoJobAsync("Making the favicons…", () =>
         {
             using var master = LogoMaster.Open(path);
-            html = LogoMaker.WriteFavicons(master, name, folder, fill, theme);
-            return (Path.Combine(folder, "favicon.ico"), $"The favicon set is in {Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))}. {Favicons.WhereItGoes}");
+            var into = LogoMaker.FaviconFolder(folder);
+            html = LogoMaker.WriteFavicons(master, name, into, fill, theme);
+            var others = into == folder ? "" : " The folder had favicons already, so these are in one of their own.";
+            return (Path.Combine(into, "favicon.ico"), $"The favicon set is in {Path.GetFileName(into.TrimEnd(Path.DirectorySeparatorChar))}.{others} {Favicons.WhereItGoes}");
         });
         if (!LogoProblem)
             FaviconHtml = html;

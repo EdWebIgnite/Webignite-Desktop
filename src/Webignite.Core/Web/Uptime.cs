@@ -52,6 +52,19 @@ public static class Uptime
     public const int KeepDays = 30;
     public const int SlowMilliseconds = 5000;
 
+    /// <summary>
+    /// What an answer from a home page means: whether the site is up, and what to say about it. A server error or a
+    /// home page that isn't there is down. One that turns this check away is up, with a note, as many sites let only
+    /// browsers in.
+    /// </summary>
+    public static (bool Up, string? Problem) Read(int status, bool secure = true, bool trusted = true) => status switch
+    {
+        >= 500 => (false, $"The site answered with a server error ({status})."),
+        404 or 410 => (false, $"The site answered, but its home page isn't there ({status})."),
+        >= 400 => (true, $"The site answered, but didn't let this check in ({status})."),
+        _ => (true, !secure ? "The site only answers without https, so browsers call it not secure." : trusted ? null : "Browsers don't trust the certificate."),
+    };
+
     /// <summary>Client websites plus the extra sites, without the ones switched off. Each domain once.</summary>
     public static IReadOnlyList<WatchedDomain> Domains(IEnumerable<Client> clients, UptimeSettings settings)
     {

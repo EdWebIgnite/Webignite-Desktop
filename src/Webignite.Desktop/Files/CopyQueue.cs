@@ -26,6 +26,9 @@ public sealed class CopyQueue(Func<FileTagBook> tags)
     private readonly Queue<CopyJob> waiting = new();
     private bool running;
 
+    /// <summary>A copy or move is under way or waiting.</summary>
+    public bool IsWorking => Jobs.Any(j => j.IsActive);
+
     /// <summary>The jobs to show: running, waiting, and stopped or failed ones until they are put away.</summary>
     public ObservableCollection<CopyJob> Jobs { get; } = [];
 
@@ -99,6 +102,9 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
     /// <summary>Each item copied or moved and where it went, once the job has finished.</summary>
     public IReadOnlyList<(string From, string To)> Pairs => pairs;
 
+    /// <summary>A move left something where it was: a file saved or changed there while the copy ran.</summary>
+    public bool LeftBehind { get; private set; }
+
     /// <summary>Raised on the screen's thread when the job has finished, stopped or failed.</summary>
     public event EventHandler? Finished;
 
@@ -142,7 +148,7 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
 
     public string Detail => State switch
     {
-        CopyState.Failed => Problem,
+        CopyState.Failed => Move ? Problem : $"{Problem} {FilesDone} of {FilesTotal} files were copied before it stopped.",
         CopyState.Stopped => Move ? "The originals are where they were." : $"{FilesDone} of {FilesTotal} files were copied before it stopped.",
         _ when FilesTotal == 0 => "Getting ready…",
         _ => $"{FilesDone} of {FilesTotal} files, {FileSizes.Format(BytesDone)} of {FileSizes.Format(BytesTotal)}"
@@ -217,7 +223,8 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
     private void Work()
     {
         var plan = new List<(string From, string To, long Size)>();
-        var folders = new List<string>();
+        var copied = new Dictionary<string, CopiedFile>(StringComparer.OrdinalIgnoreCase);
+        var folders = new List<(string From, string To)>();
         var tops = new List<(string From, string To)>();
         var names = Directory.EnumerateFileSystemEntries(Into).Select(Path.GetFileName).OfType<string>().ToList();
         foreach (var path in Paths)
@@ -234,9 +241,9 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
             tops.Add((path, target));
             if (isFolder)
             {
-                folders.Add(target);
+                folders.Add((path, target));
                 foreach (var folder in Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories))
-                    folders.Add(Path.Combine(target, Path.GetRelativePath(path, folder)));
+                    folders.Add((folder, Path.Combine(target, Path.GetRelativePath(path, folder))));
                 foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
                     plan.Add((file, Path.Combine(target, Path.GetRelativePath(path, file)), new FileInfo(file).Length));
             }
@@ -253,20 +260,28 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
         });
 
         var made = new List<string>();
+        var madeFolders = new List<string>();
+        string? partWay = null;
         try
         {
-            foreach (var folder in folders)
+            foreach (var (_, folder) in folders)
+            {
                 Directory.CreateDirectory(folder);
+                madeFolders.Add(folder);
+            }
             long done = 0;
             var lastShown = 0L;
             var buffer = new byte[1024 * 1024];
             var count = 0;
             foreach (var (from, to, _) in plan)
             {
+                var written = File.GetLastWriteTimeUtc(from);
+                long size = 0;
                 using (var source = File.OpenRead(from))
                 using (var target = new FileStream(to, FileMode.CreateNew, FileAccess.Write))
                 {
                     made.Add(to);
+                    partWay = to;
                     int read;
                     while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
                     {
@@ -274,6 +289,7 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
                         stop.Token.ThrowIfCancellationRequested();
                         target.Write(buffer, 0, read);
                         done += read;
+                        size += read;
                         if (Environment.TickCount64 - lastShown > 200)
                         {
                             lastShown = Environment.TickCount64;
@@ -282,7 +298,9 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
                         }
                     }
                 }
-                File.SetLastWriteTime(to, File.GetLastWriteTime(from));
+                partWay = null;
+                FileMarks.Copy(from, to);
+                copied[Path.GetFullPath(from)] = new CopiedFile(from, size, written);
                 count++;
                 var files = count;
                 var bytes = done;
@@ -292,26 +310,29 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
                     BytesDone = bytes;
                 });
             }
+            // Deepest first, as making something in a folder changes its date.
+            foreach (var (from, to) in Enumerable.Reverse(folders))
+                FileMarks.Copy(from, to);
         }
-        catch (OperationCanceledException)
+        catch
         {
-            // A stopped move takes its copies away again, so nothing is left twice. A stopped copy keeps whole
-            // files and drops only the one it was part way through.
-            if (made.Count > 0)
-                TryDelete(made[^1]);
+            // Stopped, or a problem part way (a full disk, a file that can't be read). A move takes its copies away
+            // again, so nothing is left twice. A copy keeps whole files and drops only the one it was part way through.
+            // Only what was made here goes: something else may have turned up under one of the names.
+            if (partWay is not null)
+                TryDelete(partWay);
             if (Move)
-                foreach (var (_, to) in tops)
-                    TryDelete(to);
+            {
+                foreach (var file in made)
+                    TryDelete(file);
+                foreach (var folder in Enumerable.Reverse(madeFolders))
+                    TryDelete(folder);
+            }
             throw;
         }
         if (Move)
             foreach (var (from, _) in tops)
-            {
-                if (Directory.Exists(from))
-                    Directory.Delete(from, recursive: true);
-                else
-                    File.Delete(from);
-            }
+                LeftBehind |= !FileMoves.RemoveMoved(from, copied);
         lock (pairs)
             pairs.AddRange(tops);
     }
@@ -321,9 +342,14 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
         try
         {
             if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
+            {
+                Directory.Delete(path); // empty by now, unless something else was put in it
+            }
             else if (File.Exists(path))
+            {
+                File.SetAttributes(path, FileAttributes.Normal); // a read-only one won't go otherwise
                 File.Delete(path);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

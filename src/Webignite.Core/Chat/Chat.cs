@@ -158,7 +158,7 @@ public static class ChatRules
     {
         var text = message.Text.Trim().ReplaceLineEndings(" ");
         if (text.Length > 90)
-            text = text[..87] + "…";
+            text = Writing.PlainText.Cut(text, 87) + "…";
         return text.Length > 0 ? text
             : message.StickerId is not null ? "Sent a sticker."
             : message.Files.Count == 1 ? (IsPicture(message.Files[0].Name) ? "Sent a picture." : $"Sent {message.Files[0].Name}.")

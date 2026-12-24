@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Webignite.Data;
@@ -10,12 +11,13 @@ namespace Webignite.Data;
 /// </summary>
 public sealed class LockedSecretStore(string path, Func<byte[], byte[]> protect, Func<byte[], byte[]> unprotect) : ISecretStore
 {
+    internal const string FileName = "secrets.bin";
     private const string Context = "secrets";
     private readonly Lock gate = new();
 
     /// <summary>The file beside the real data, whether or not the demo is on, as Credential Manager is on Windows.</summary>
     [SupportedOSPlatform("macos")]
-    public static LockedSecretStore OnThisMac() => new(Path.Combine(DataPaths.Home(), "secrets.bin"),
+    public static LockedSecretStore OnThisMac() => new(Path.Combine(DataPaths.Home(), FileName),
         plain => MacLock.Protect(plain, Context), stored => MacLock.Unprotect(stored, Context));
 
     public string? Read(string name) => All().GetValueOrDefault(name);
@@ -23,6 +25,20 @@ public sealed class LockedSecretStore(string path, Func<byte[], byte[]> protect,
     public void Write(string name, string secret) => Change(all => all[name] = secret);
 
     public void Delete(string name) => Change(all => all.Remove(name));
+
+    /// <summary>False when the file is there but this computer's key doesn't open it.</summary>
+    public bool Opens()
+    {
+        try
+        {
+            All();
+            return true;
+        }
+        catch (Exception e) when (e is CryptographicException or DataLockedException)
+        {
+            return false;
+        }
+    }
 
     private Dictionary<string, string> All()
     {

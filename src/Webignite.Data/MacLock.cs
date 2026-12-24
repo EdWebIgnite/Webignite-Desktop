@@ -40,6 +40,6 @@ public static class MacLock
 }
 
 /// <summary>There is locked data on the Mac, but its key is not in the Keychain.</summary>
-public sealed class MacKeyMissingException() : InvalidOperationException(
+public sealed class MacKeyMissingException() : DataLockedException(
     "Ignis's data is on this Mac, but the key that unlocks it (\"Webignite Desktop\" in Keychain Access) is missing. " +
     "Nothing was changed. Restore your latest backup, which carries its own key.");

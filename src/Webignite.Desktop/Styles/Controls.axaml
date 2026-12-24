@@ -132,7 +132,7 @@
     <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
   </Style>
   <Style Selector="Button.tile.on /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
   </Style>
   <!-- Every card and panel on a page: white on the soft page, held up by a soft, wide shadow, as ActiveCollab's.
        The edge is only a hairline in the light looks (CardLine), as the shadow does the parting; dark looks keep the
@@ -276,7 +276,7 @@
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.viewtab.on">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
   </Style>
   <Style Selector="Button.viewtab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -370,16 +370,10 @@
   <!-- A pill that stands out, e.g. a High priority task -->
   <Style Selector="Border.pill.strong">
     <Setter Property="Background" Value="{DynamicResource Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
   </Style>
   <Style Selector="Border.pill.strong > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
-  </Style>
-
-  <Style Selector="Border.tag">
-    <Setter Property="Background" Value="{DynamicResource NavHover}" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="6,1" />
   </Style>
 
   <!-- Buttons: one solid primary action per screen, everything else quiet. -->
@@ -447,10 +441,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
   </Style>
   <Style Selector="Button.palette.on">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
   </Style>
   <Style Selector="Button.palette.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
   </Style>
 
   <!-- A row of choices where one is on, e.g. Bars / Filled / Lines -->
@@ -531,7 +525,7 @@
   </Style>
   <Style Selector="Button.datebox:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
   </Style>
   <!-- The colour picker (Controls/SimpleColourPicker.cs): its code, opacity and format boxes are the usual ones,
        a little shorter, as in the row under Semi's SimpleColorPicker. -->
@@ -610,11 +604,11 @@
     <Setter Property="Background" Value="{DynamicResource CalendarToday}" />
   </Style>
   <Style Selector="Button.calday.today">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.calday.today:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
   </Style>
   <Style Selector="Button.calday.picked">
     <Setter Property="Background" Value="{DynamicResource Primary}" />
@@ -749,7 +743,7 @@
   </Style>
   <Style Selector="Button.filter.on">
     <Setter Property="Background" Value="{DynamicResource Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
   </Style>
   <Style Selector="Button.filter.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -844,7 +838,7 @@
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
@@ -868,7 +862,7 @@
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
   <Style Selector="TextBox.inline:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
   <Style Selector="TextBox.inline.heading">

@@ -44,7 +44,7 @@
     <StackPanel Spacing="4">
       <TextBlock Classes="h1" Text="Renewals" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="What expires or renews for Sam, Alex, the family and the companies: MOT, insurance, passports, licences, contracts, memberships, subscriptions and warranties. Reminders come 30 and 7 days before (a passport six months before, as many countries want six months left), on Overview and in the sweep." />
+                 Text="What expires or renews: contracts, subscriptions, memberships, warranties, insurance, licences and passports. Reminders come on Overview 30 and 7 days before (a passport six months before, as many countries want six months left)." />
     </StackPanel>
     <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
@@ -59,7 +59,7 @@
       <StackPanel Spacing="6">
         <TextBlock Classes="h2" Text="Later" />
         <c:EmptyState IsVisible="{Binding IsEmpty}" Icon="{StaticResource Icon.Renewals}" Title="Nothing further off"
-                      Text="Add the car's MOT, the insurance, passports and the rest below, and each is reminded before its date." />
+                      Text="Add a contract, a subscription, the insurance or a licence below, and you're reminded before its date." />
         <ItemsControl ItemsSource="{Binding All}" />
       </StackPanel>
     </Border>
@@ -69,12 +69,12 @@
         <TextBlock Classes="h2" Text="{Binding FormTitle}" />
         <Grid ColumnDefinitions="*,8,*,8,*,8,*" RowDefinitions="Auto,8,Auto,8,Auto">
           <ComboBox ItemsSource="{x:Static vm:RenewalsViewModel.Kinds}" SelectedItem="{Binding Kind}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
-          <TextBox Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Name}" PlaceholderText="What, e.g. Car insurance (the Volvo)" />
+          <TextBox Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Name}" PlaceholderText="What, e.g. Office insurance" />
           <ComboBox Grid.Column="6" ItemsSource="{Binding ForChoices}" SelectedItem="{Binding For}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" ToolTip.Tip="Who or which company it is for" />
           <c:DateBox Grid.Row="2" SelectedDate="{Binding Date}" PlaceholderText="Renews or expires on" HorizontalAlignment="Stretch" />
           <ComboBox Grid.Row="2" Grid.Column="2" ItemsSource="{x:Static vm:RenewalsViewModel.Repeats}" SelectedItem="{Binding Repeat}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
           <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding Cost}" PlaceholderText="Cost, e.g. 420" />
-          <TextBox Grid.Row="2" Grid.Column="6" Text="{Binding Provider}" PlaceholderText="With, e.g. Direct Line" />
+          <TextBox Grid.Row="2" Grid.Column="6" Text="{Binding Provider}" PlaceholderText="With, e.g. the insurer" />
           <DockPanel Grid.Row="4">
             <TextBlock DockPanel.Dock="Left" Classes="muted" FontSize="{DynamicResource Text12}" Text="Remind, days before" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox Text="{Binding RemindDays}" PlaceholderText="e.g. 30, 7" ToolTip.Tip="Each a reminder of its own, in days before" />

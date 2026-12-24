@@ -147,6 +147,8 @@ public partial class MainWindow : Window
                 }
                 // Said once. Closing again leaves anyway, so a mail server that's down can't keep the app open.
                 warned = true;
+                App.AfterExit = null;
+                App.RestartAfterExit = false;
                 services.ShowNote?.Invoke("Not closed yet", problem + " Close again to leave without it.", null);
                 return;
             }
@@ -157,6 +159,30 @@ public partial class MainWindow : Window
         }
         readyToClose = true;
         Close();
+    }
+
+    private void KeepBeforeWindowsStops(MainViewModel main)
+    {
+        readyToClose = true;
+        try
+        {
+            main.KeepOpenWork();
+            if (!main.HasMailGoing)
+                return;
+            // The mail goes, or is saved to Drafts, while this waits; Windows ends an app that takes over 5 seconds.
+            var frame = new Avalonia.Threading.DispatcherFrame();
+            async Task Finish()
+            {
+                await Task.WhenAny(main.FinishMailAsync(), Task.Delay(TimeSpan.FromSeconds(4)));
+                frame.Continue = false;
+            }
+            Finish().Forget("Sending mail before Windows shuts down");
+            Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame);
+        }
+        catch (Exception e)
+        {
+            AppLog.Write("Saving open work before Windows shut down failed", e);
+        }
     }
 
     // Hides every window of the app that is showing, and says which, so they can be shown again.
@@ -217,9 +243,11 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         if (e.Cancel || App.Services is not { } services || DataContext is not MainViewModel main)
             return;
-        // Closing waits until open work is saved and a mail in its undo wait has gone. Shutting Windows down
-        // can't wait, so it skips this. On a Mac, Quit and Cmd+Q arrive as the whole app shutting down, and the Mac
-        // does wait, so there it is always done.
+        // Closing waits until open work is saved and a mail in its undo wait has gone. Windows shutting down gives a
+        // few seconds only and can't be asked anything, so what can be saved is saved here and now. On a Mac, Quit and
+        // Cmd+Q arrive as the whole app shutting down, and the Mac does wait, so there it is always done in full.
+        if (!readyToClose && e.CloseReason == WindowCloseReason.OSShutdown && !OperatingSystem.IsMacOS())
+            KeepBeforeWindowsStops(main);
         if (!readyToClose && (e.CloseReason == WindowCloseReason.WindowClosing || OperatingSystem.IsMacOS()))
         {
             e.Cancel = true;
@@ -243,15 +271,13 @@ public partial class MainWindow : Window
         ClosePopOutsQuietly();
     }
 
-    /// <summary>Motion: the window's class switches the eased styles in Styles/Motion.axaml, and pages get their fade.</summary>
+    /// <summary>The colours, the style and the movement (<see cref="Looks"/> puts both on every window); pages get their fade.</summary>
     private void ApplyAppearance(AppearanceSettings appearance)
     {
         Palettes.Apply(appearance);
         Looks.Follow(this);
         Looks.Apply(appearance);
         var motion = WindowsMotion.Effective(appearance.Motion);
-        Classes.Set("motion-full", motion == Motion.Full);
-        Classes.Set("motion-reduced", motion == Motion.Reduced);
         Controls.Spinner.Still = motion == Motion.Off;
         ScrollingHost.PageTransition = FadeRise.For(motion);
         FullHost.PageTransition = FadeRise.For(motion);

@@ -506,7 +506,7 @@
       <Setter Property="MinHeight" Value="160" />
     </Style>
     <Style Selector="Border.matrixbox.donow">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     </Style>
     <Style Selector="Border.matrixcard">
       <Setter Property="Background" Value="{DynamicResource Surface}" />
@@ -520,7 +520,7 @@
       <Setter Property="BoxShadow" Value="{DynamicResource ShadowLift}" />
     </Style>
     <Style Selector="Border.matrixcard.open">
-      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
   </UserControl.Styles>
@@ -849,6 +849,7 @@
             <TextBlock Classes="muted" Text="{Binding MyDayLine}" IsVisible="{Binding IsMyDay}" />
             <TextBlock Classes="h1" Text="{Binding MyHeading}" />
             <TextBlock Classes="muted" Text="{Binding MySummary}" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="To-dos in no project stay on this PC. Tasks in shared projects sync." IsVisible="{Binding CanShare}" />
           </StackPanel>
           <!-- Your morning: what today's morning sweep did, made only when it ran today and has something to say. -->
           <ContentControl Content="{Binding Morning}" ClipToBounds="False" />
@@ -1292,8 +1293,8 @@
                 </Button.Flyout>
               </Button>
             </StackPanel>
-            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Margin="12,0" VerticalAlignment="Center" Text="Sorted or grouped: drag to reorder is off until Sort is None and Group is Headings."
-                       IsVisible="{Binding !CanReorder}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Margin="12,0" VerticalAlignment="Center" Text="{Binding OrderNote}"
+                       IsVisible="{Binding OrderNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextTrimming="CharacterEllipsis" />
           </DockPanel>
           <TextBlock Classes="problem" Text="{Binding Message}" TextWrapping="Wrap"
                      IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

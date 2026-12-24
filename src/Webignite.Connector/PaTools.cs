@@ -18,7 +18,7 @@ namespace Webignite.Connector;
 [McpServerToolType]
 public sealed class PaTools(AssistantPa pa, LocalStore store)
 {
-    private const string Waits = " It only waits in Ignis for Eddie to Confirm or Decline; nothing happens until he does. Check waiting_to_confirm first so it isn't prepared twice.";
+    private const string Waits = " It only waits in Ignis for the user to Confirm or Decline; nothing happens until they do. Check waiting_to_confirm first so it isn't prepared twice.";
 
     [McpServerTool(Name = "my_day", Title = "My day", ReadOnly = true, OpenWorld = false)]
     [Description("Today: meetings with any diary problems, tasks due and overdue, who is being waited on, and what the sweep found.")]
@@ -67,27 +67,27 @@ public sealed class PaTools(AssistantPa pa, LocalStore store)
     public string MonthEnd() => Run(pa.MonthEnd);
 
     [McpServerTool(Name = "waiting_to_confirm", Title = "Waiting to be confirmed", ReadOnly = true, OpenWorld = false)]
-    [Description("What you or the other assistant prepared that still waits for Eddie to Confirm or Decline.")]
+    [Description("What you or the other assistant prepared that still waits for the user to Confirm or Decline.")]
     public string WaitingToConfirm() => Run(pa.StillWaiting);
 
     [McpServerTool(Name = "propose_task", Title = "Propose a task", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Prepares a task for Eddie to add. Write it as the add box reads it: what, then a day (Friday, 4 Dec), a time (at 3pm), @who it's for, #project or company, ! for high priority." + Waits)]
+    [Description("Prepares a task for the user to add. Write it as the add box reads it: what, then a day (Friday, 4 Dec), a time (at 3pm), @who it's for, #project or company, ! for high priority." + Waits)]
     public string ProposeTask([Description("The task, e.g. Book Sam's train to York Friday @Sam #Northfield")] string line,
-        [Description("Why, in a few words, for Eddie.")] string? why = null, McpServer? server = null) =>
+        [Description("Why, in a few words, for the user.")] string? why = null, McpServer? server = null) =>
         Prepare(server, () => pa.ProposeTask(line, why));
 
     [McpServerTool(Name = "propose_meeting_move", Title = "Propose moving a meeting", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Prepares moving a meeting to another day or time, e.g. to fix a clash. If it is in Google Calendar, Google tells the guests when Eddie confirms." + Waits)]
+    [Description("Prepares moving a meeting to another day or time, e.g. to fix a clash. If it is in Google Calendar, Google tells the guests when the user confirms." + Waits)]
     public string ProposeMeetingMove([Description("The meeting's id, from my_day, two_weeks or diary_flags.")] string meeting,
         [Description("The new day, yyyy-MM-dd.")] string date, [Description("The new start, HH:mm, in the diaries' time.")] string start,
-        [Description("The new end, HH:mm. Leave out to keep its length.")] string? end = null, [Description("Why, for Eddie.")] string? why = null, McpServer? server = null) =>
+        [Description("The new end, HH:mm. Leave out to keep its length.")] string? end = null, [Description("Why, for the user.")] string? why = null, McpServer? server = null) =>
         Prepare(server, () => pa.ProposeMove(meeting, date, start, end, why));
 
     [McpServerTool(Name = "draft_reply", Title = "Draft a reply", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Prepares a reply to a mail in the inbox. On Confirm it opens in Mail for Eddie to read and send; it is never sent from here." + Waits)]
+    [Description("Prepares a reply to a mail in the inbox. On Confirm it opens in Mail for the user to read and send; it is never sent from here." + Waits)]
     public string DraftReply([Description("The mail's account, from triage.")] string account, [Description("The mail's folder.")] string folder,
         [Description("The mail's uid.")] uint uid, [Description("The words of the reply, with the greeting and sign-off.")] string body,
-        [Description("Why, for Eddie.")] string? why = null, McpServer? server = null) =>
+        [Description("Why, for the user.")] string? why = null, McpServer? server = null) =>
         Prepare(server, () => pa.DraftReply(account, folder, uid, body, why));
 
     [McpServerTool(Name = "draft_summary", Title = "Draft today's summary or the weekly agenda", ReadOnly = false, Destructive = false, OpenWorld = false)]
@@ -99,14 +99,14 @@ public sealed class PaTools(AssistantPa pa, LocalStore store)
     [McpServerTool(Name = "draft_chase", Title = "Draft a chase", ReadOnly = false, Destructive = false, OpenWorld = false)]
     [Description("Prepares a short chase: to someone being waited on, or a card holder for a receipt. On Confirm it opens in Mail; never sent from here." + Waits)]
     public string DraftChase([Description("Who it goes to: an address, or a name in Contacts.")] string to, [Description("The subject.")] string subject,
-        [Description("The words, with the greeting and sign-off.")] string body, [Description("Why, for Eddie.")] string? why = null, McpServer? server = null) =>
+        [Description("The words, with the greeting and sign-off.")] string body, [Description("Why, for the user.")] string? why = null, McpServer? server = null) =>
         Prepare(server, () => pa.DraftChase(to, subject, body, why));
 
     private string Prepare(McpServer? server, Func<AssistantPa.Prepared> work)
     {
         pa.Who = Assistant.Name(server);
         var result = Run(work);
-        AssistantLog.Add(store, DateTimeOffset.UtcNow, pa.Who, "", "", "Prepared something for Eddie to confirm");
+        AssistantLog.Add(store, DateTimeOffset.UtcNow, pa.Who, "", "", "Prepared something for you to confirm");
         return result;
     }
 

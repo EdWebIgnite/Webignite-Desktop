@@ -8,6 +8,9 @@ namespace Webignite.Core.Mail;
 /// </summary>
 public sealed record ReplyNudge(string MessageId, int Days, DateTimeOffset Sent);
 
+/// <summary>An answer that came into an inbox: the mail it answers, by Message-ID, and who it is from.</summary>
+public sealed record AnswerSeen(string MessageId, string From);
+
 /// <summary>Sent mail waited on: the nudges asked for and the mail the person said to stop waiting for. Kept on this PC.</summary>
 public sealed record WaitingSettings
 {
@@ -15,6 +18,12 @@ public sealed record WaitingSettings
 
     /// <summary>Message-IDs of sent mail the person stopped waiting for.</summary>
     public IReadOnlyList<string> Stopped { get; init; } = [];
+
+    /// <summary>
+    /// The answers that came in, newest last (<see cref="Unanswered.AnswersKept"/> of them), so one deleted since, or
+    /// moved to a folder this PC doesn't read, still counts.
+    /// </summary>
+    public IReadOnlyList<AnswerSeen> Answers { get; init; } = [];
 }
 
 /// <summary>A sent mail that has had no answer: who it went to, how long ago, and whether a nudge was asked for.</summary>
@@ -93,6 +102,7 @@ public static class Unanswered
         var own = ownAddresses.Select(Key).ToHashSet(StringComparer.Ordinal);
         var stopped = waiting.Stopped.Select(s => s.Trim()).ToHashSet(StringComparer.Ordinal);
         var nudges = waiting.Nudges.GroupBy(n => n.MessageId.Trim(), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+        var answers = waiting.Answers.ToLookup(a => a.MessageId.Trim(), a => Key(a.From), StringComparer.Ordinal);
         var since = now.AddDays(-LookBackDays);
         var mine = sent.Where(m => m.Date >= since && m.Date <= now).ToList();
         var incoming = received.Where(m => m.Date >= since && m.From is not null).ToList();
@@ -112,10 +122,9 @@ public static class Unanswered
             var days = (int)(now - mail.Date).TotalDays;
             if (days < (nudge?.Days ?? afterDays))
                 continue;
-            var topic = MailThreads.Topic(mail.Subject);
-            bool SameConversation(MailSummary other) =>
-                (id.Length > 0 && string.Equals(other.InReplyTo?.Trim(), id, StringComparison.Ordinal))
-                || (topic.Length > 0 && MailThreads.Topic(other.Subject) == topic);
+            if (id.Length > 0 && answers[id].Any(to.Contains))
+                continue;
+            bool SameConversation(MailSummary other) => Unanswered.SameConversation(mail, other);
             // An answer from anyone it went to, or a later mail of yours in the same conversation that is now the one waited on.
             if (incoming.Any(r => r.Date > mail.Date && to.Contains(Key(r.From!.Address)) && SameConversation(r) && !IsAutoReply(r)))
                 continue;
@@ -124,6 +133,13 @@ public static class Unanswered
             found.Add(new UnansweredMail(mail, days, nudge is not null));
         }
         return [.. found.OrderByDescending(f => f.Days).ThenBy(f => f.Mail.Date)];
+    }
+
+    private static bool SameConversation(MailSummary mail, MailSummary other)
+    {
+        var id = mail.MessageId?.Trim() ?? "";
+        return (id.Length > 0 && string.Equals(other.InReplyTo?.Trim(), id, StringComparison.Ordinal))
+            || (MailThreads.Topic(mail.Subject) is { Length: > 0 } topic && MailThreads.Topic(other.Subject) == topic);
     }
 
     /// <summary>One line for a list: "Daniel Ashby, 4 days: Snagging dates".</summary>
@@ -155,6 +171,33 @@ public static class Unanswered
         {
             Nudges = [.. waiting.Nudges.Where(n => n.Sent > sent.AddDays(-LookBackDays - 30) && n.MessageId != messageId), new ReplyNudge(messageId.Trim(), Math.Clamp(days, 1, LookBackDays), sent)],
         };
+
+    /// <summary>How many answers are remembered: far more than two weeks of them.</summary>
+    public const int AnswersKept = 500;
+
+    /// <summary>The answers among mail that just came in, remembered. Automatic answers don't count. The same settings when there are none.</summary>
+    public static WaitingSettings Answered(WaitingSettings waiting, IEnumerable<MailSummary> arrived)
+    {
+        var known = waiting.Answers.ToHashSet();
+        var found = arrived.Where(m => m.InReplyTo is { Length: > 0 } && m.From is not null && !IsAutoReply(m))
+            .Select(m => new AnswerSeen(m.InReplyTo!.Trim(), Key(m.From!.Address))).Where(known.Add).ToList();
+        return found.Count == 0 ? waiting : waiting with { Answers = [.. waiting.Answers.Concat(found).TakeLast(AnswersKept)] };
+    }
+
+    /// <summary>
+    /// The answers to one sent mail among mail the server found (<see cref="MailAsks"/>), remembered as if they had come in
+    /// here: from someone it went to, in the same conversation, after it. The same settings when there are none.
+    /// </summary>
+    public static WaitingSettings AnsweredBy(WaitingSettings waiting, MailSummary mail, IEnumerable<MailSummary> found)
+    {
+        if (mail.MessageId?.Trim() is not { Length: > 0 } id)
+            return waiting;
+        var to = mail.To.Concat(mail.Cc).Select(p => Key(p.Address)).ToHashSet(StringComparer.Ordinal);
+        var known = waiting.Answers.ToHashSet();
+        var answers = found.Where(m => m.From is { } from && to.Contains(Key(from.Address)) && m.Date > mail.Date && SameConversation(mail, m) && !IsAutoReply(m))
+            .Select(m => new AnswerSeen(id, Key(m.From!.Address))).Where(known.Add).ToList();
+        return answers.Count == 0 ? waiting : waiting with { Answers = [.. waiting.Answers.Concat(answers).TakeLast(AnswersKept)] };
+    }
 
     private static string Key(string address) => address.Trim().ToLowerInvariant();
 }

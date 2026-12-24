@@ -36,7 +36,7 @@ public sealed partial class SettingsDockViewModel : ViewModelBase, IDisposable
     {
         var bar = Bar;
         Rows.Clear();
-        foreach (var widget in Enum.GetValues<BarWidget>())
+        foreach (var widget in DockBar.Offered)
             Rows.Add(new BarChoiceRow(widget, bar.Left.Contains(widget), bar.Right.Contains(widget)));
         OnPropertyChanged(nameof(DockFloats));
         OnPropertyChanged(nameof(DockHasStrip));

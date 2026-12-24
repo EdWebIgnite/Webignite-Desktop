@@ -3,7 +3,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using Webignite.Core.Layout;
+using Webignite.Core.Projects;
 using Webignite.Connector;
 using Webignite.Data;
 using Webignite.Mail;
@@ -24,12 +26,15 @@ builder.Services.AddSingleton(sp => new AssistantBusiness(sp.GetRequiredService<
 builder.Services.AddSingleton(sp => new AssistantPa(sp.GetRequiredService<LocalStore>()));
 builder.Services.AddSingleton(sp => new AssistantTools(sp.GetRequiredService<LocalStore>(), sp.GetRequiredService<MailService>(), files: new FileHelp()));
 
+// The instructions name the person whose PC this is, as Settings has it.
+builder.Services.AddOptions<McpServerOptions>().Configure<LocalStore>((options, store) =>
+{
+    options.ServerInfo = new Implementation { Name = "webignite", Title = "Ignis", Version = "1.0.0" };
+    options.ServerInstructions = Instructions.For(store.GetSetting<TeamSettings>("team")?.Me?.Name);
+});
+
 builder.Services
-    .AddMcpServer(options =>
-    {
-        options.ServerInfo = new Implementation { Name = "webignite", Title = "Ignis", Version = "1.0.0" };
-        options.ServerInstructions = Instructions.Text;
-    })
+    .AddMcpServer()
     .WithStdioServerTransport()
     // A feature switched off in Settings, Features leaves its tools out, and so do the personal assistant tools while
     // they're off on this PC: the switches are read each time, so one turned off while Claude or ChatGPT is connected

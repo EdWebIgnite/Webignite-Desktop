@@ -68,7 +68,7 @@ public partial class MainWindow
                     WindowState = before;
                 return;
             }
-            var folder = Path.Combine(Path.GetTempPath(), "Webignite recordings");
+            var folder = Path.Combine(Path.GetTempPath(), Webignite.Services.TemporaryFiles.Recordings);
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".mp4");
             var microphone = services.Settings.Screenshots.Microphone;

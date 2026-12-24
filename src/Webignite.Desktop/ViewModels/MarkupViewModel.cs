@@ -26,25 +26,71 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
 
     public void ShowRecording(string path, TimeSpan length, IVideoTools video, string? soundProblem)
     {
-        Recording?.Dispose();
+        PutAway("A new recording took the place of the one you hadn't saved", video);
         Recording = new RecordingViewModel(path, length, video, this, services, soundProblem);
         Say(soundProblem ?? "Drag the handles to cut the start and end, then save it.", problem: soundProblem is not null);
     }
 
-    public void CloseRecording()
+    public void CloseRecording(IVideoTools video)
     {
-        Recording?.Dispose();
-        Recording = null;
+        PutAway("Closed a recording that wasn't saved", video);
         Say("");
+    }
+
+    // Closes the recording on screen. One that was never saved can come back with Undo.
+    private void PutAway(string said, IVideoTools video)
+    {
+        if (Recording is not { } old)
+            return;
+        Recording = null;
+        old.Dispose();
+        if (!old.HasSaved)
+            services.OfferUndo(said, () =>
+            {
+                if (File.Exists(old.Path))
+                    ShowRecording(old.Path, old.Length, video, old.SoundProblem);
+            });
     }
 
     public void Dispose()
     {
         Recording?.Dispose();
         Recording = null;
+        LetGo();
+        var image = Image;
+        Image = null;
+        image?.Dispose();
     }
 
     private readonly AppServices services;
+
+    /// <summary>A recording on screen that was never saved.</summary>
+    public bool HasUnsavedRecording => Recording is { HasSaved: false };
+
+    /// <summary>Notes or drawings on the picture that were never saved.</summary>
+    public bool HasUnsavedMarks => Image is not null && Marks.Count > 0 && SavedPath is null;
+
+    // The picture a new one took the place of with its marks unsaved, kept until the next so Undo can bring it back.
+    private (Bitmap Image, IReadOnlyList<Mark> Marks)? replaced;
+
+    private void LetGo()
+    {
+        replaced?.Image.Dispose();
+        replaced = null;
+    }
+
+    private void PutBack((Bitmap Image, IReadOnlyList<Mark> Marks) before)
+    {
+        if (replaced?.Image != before.Image)
+            return;
+        replaced = null;
+        var newer = Image;
+        Image = before.Image;
+        Marks = before.Marks;
+        SavedPath = null;
+        SyncPins();
+        newer?.Dispose();
+    }
 
     public MarkupViewModel(AppServices services)
     {
@@ -177,13 +223,21 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     public void Show(Bitmap image)
     {
         var old = Image;
+        var unsaved = HasUnsavedMarks && !ReferenceEquals(old, image);
+        LetGo();
+        if (unsaved)
+        {
+            var before = (old!, Marks);
+            replaced = before;
+            services.OfferUndo("A new picture took the place of the one you were marking up", () => PutBack(before));
+        }
         Image = image;
         Marks = [];
         SavedPath = null;
         Pins.Clear();
         OnPropertyChanged(nameof(HasPins));
         Say("Click to drop a numbered note, or drag to draw. Type what each number means on the right.");
-        if (!ReferenceEquals(old, image))
+        if (!unsaved && !ReferenceEquals(old, image))
             old?.Dispose();
     }
 
@@ -266,6 +320,7 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
             Cc = cc,
             Attachments = [picture],
             Note = unwritten > 0 ? $"{unwritten} numbered note(s) have nothing written, so they're not in the list." : null,
+            NoteWarns = true,
         });
         if (!opened)
             Say(MailDrafts.AnotherOpen, problem: true);

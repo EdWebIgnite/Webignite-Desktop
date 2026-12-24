@@ -79,6 +79,7 @@ public static class FolderOffers
                 return $"There is a folder called {Path.GetFileName(to)} there already.";
             Directory.Move(from, to);
             services.Settings.Files = WorkFolders.Moved(services.Settings.Files, from, to);
+            services.FileTags.Moved(from, to);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -11,7 +11,7 @@ public sealed partial class LocalStore
     public SupplierBill SaveSupplierBill(SupplierBill bill)
     {
         MarkStillHere("bill", bill.Id);
-        return Put("supplier_bills", BillContext, bill.Id, bill with { Changed = clock.GetUtcNow() });
+        return Told(Put("supplier_bills", BillContext, bill.Id, bill with { Changed = clock.GetUtcNow() }));
     }
 
     /// <summary>A bill as it came from the other PC, keeping its time.</summary>

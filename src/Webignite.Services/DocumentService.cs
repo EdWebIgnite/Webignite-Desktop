@@ -1,4 +1,6 @@
+using Webignite.Core.Clients;
 using Webignite.Core.Documents;
+using Webignite.Core.Finance;
 using Webignite.Core.Xero;
 using Webignite.Data;
 
@@ -98,8 +100,20 @@ public sealed class DocumentService(LocalStore store)
         // Xero keeps its copy; the list keeps Ignis from bringing it back.
         if (XeroLeftOuts.IdsOf(gone).Count > 0)
             SaveLeftOut(XeroLeftOuts.Add(LeftOut(), gone, DateTimeOffset.UtcNow));
+        SaveDeletedNumbers(DeletedNumbers.Add(GoneNumbers, gone));
         store.DeleteDocument(gone.Id);
         return new DeletedDocument(gone, payments);
+    }
+
+    /// <summary>What the next number of a kind is counted from: the documents here, and the numbers of deleted ones.</summary>
+    public IReadOnlyList<StoredDocument> Numbered(DocumentKind kind) => DeletedNumbers.Counted(store.List(kind), GoneNumbers, kind);
+
+    private List<DeletedNumber> GoneNumbers => store.GetSetting<List<DeletedNumber>>(DeletedNumbers.SettingName) ?? [];
+
+    private void SaveDeletedNumbers(IReadOnlyList<DeletedNumber> list)
+    {
+        if (list.Count != GoneNumbers.Count)
+            store.SetSetting(DeletedNumbers.SettingName, list.ToList());
     }
 
     /// <summary>Quotes and invoices deleted here that Xero still has (<see cref="XeroLeftOuts"/>), on both PCs.</summary>
@@ -115,6 +129,7 @@ public sealed class DocumentService(LocalStore store)
     {
         if (XeroLeftOuts.IdsOf(deleted.Document) is { Count: > 0 } ids)
             SaveLeftOut(XeroLeftOuts.Without(LeftOut(), ids));
+        SaveDeletedNumbers(DeletedNumbers.Without(GoneNumbers, deleted.Document));
         foreach (var payment in deleted.Payments)
             store.SaveEntry(payment);
         return Restore(deleted.Document);
@@ -174,11 +189,66 @@ public sealed class DocumentService(LocalStore store)
     /// <summary>Ticks off a document's open follow-up and reminder to-dos, once the mail went or it's settled.</summary>
     public void TickOffChasing(string id, DateTimeOffset now) => store.TickOffChasing(id, now);
 
+    // Taking money off again (OwnInvoicing.TakeOff, SupplierBills.Unpay)
+
+    /// <summary>
+    /// Removes a line of money, and with it what it did: a payment comes off the invoice it was recorded against, which
+    /// is owed again, and a supplier's bill it paid is owed again. Returns what went, for Undo (<see cref="PutBackMoney"/>).
+    /// </summary>
+    public RemovedMoney RemoveMoney(MoneyEntry entry)
+    {
+        StoredDocument? invoice = null;
+        OwnPayment? payment = null;
+        if (entry.DocumentId is { } id)
+        {
+            var changed = store.Update(id, s => (payment = OwnInvoicing.PaymentFor(s, entry)) is null ? null : OwnInvoicing.TakeOff(s, payment));
+            invoice = payment is null ? null : changed;
+        }
+        SupplierBill? bill = null;
+        if (entry.BillId is { } billId && store.GetSupplierBill(billId) is { } paid && SupplierBills.Unpay(paid, entry) is { } owed)
+        {
+            store.SaveSupplierBill(owed);
+            bill = paid;
+        }
+        store.DeleteEntry(entry.Id);
+        return new RemovedMoney(entry, invoice, payment, bill);
+    }
+
+    /// <summary>
+    /// Takes a payment off an invoice made here, with its line under Money received when it has one. Null when it is off
+    /// already. For Undo, <see cref="PutBackMoney"/>.
+    /// </summary>
+    public RemovedMoney? TakeOffPayment(string id, OwnPayment payment)
+    {
+        var line = payment.FromCredit ? null : store.ListAllEntries()
+            .Where(e => e.DocumentId == id && e.Date == payment.Date && e.Amount == payment.Amount)
+            .MinBy(e => (e.Created - payment.Recorded).Duration());
+        StoredDocument? made = null;
+        store.Update(id, s => made = OwnInvoicing.TakeOff(s, payment));
+        if (made is null)
+            return null;
+        if (line is not null)
+            store.DeleteEntry(line.Id);
+        return new RemovedMoney(line, made, payment, null);
+    }
+
+    /// <summary>Puts back money taken off, and what it paid, for Undo.</summary>
+    public void PutBackMoney(RemovedMoney removed, DateTimeOffset now)
+    {
+        if (removed.Entry is { } entry)
+            store.SaveEntry(entry);
+        if (removed is { Invoice: { } invoice, Payment: { } payment })
+            store.Update(invoice.Id, s => OwnInvoicing.PutBack(s, payment, now));
+        // Only while it is still owed: it may have been paid again meanwhile.
+        if (removed.Bill is { } bill && store.GetSupplierBill(bill.Id) is { } today && SupplierBills.IsOwed(today))
+            store.SaveSupplierBill(today with { Paid = bill.Paid, PaidEntryId = bill.PaidEntryId });
+    }
+
     // Credit held for clients (ClientCredit)
 
     /// <summary>How much credit the client has with the company: paid over invoices and not yet used or paid back.</summary>
     public decimal CreditHeld(string client, string? companyId) =>
-        ClientCredit.Held(client, companyId, store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice));
+        ClientCredit.Held(ClientNames.All(store.ListClients(), client), companyId, store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice));
 
     /// <summary>
     /// Sets the client's credit against the invoice made here, as a payment from credit. No money entry is added, as no
@@ -207,3 +277,6 @@ public sealed class DocumentService(LocalStore store)
 
 /// <summary>A quote or invoice that was deleted, and the money lines its payments had left, kept for Undo.</summary>
 public sealed record DeletedDocument(StoredDocument Document, IReadOnlyList<Webignite.Core.Finance.MoneyEntry> Payments);
+
+/// <summary>A line of money removed, with the invoice payment it stood for or the bill it paid (as it was), for Undo.</summary>
+public sealed record RemovedMoney(MoneyEntry? Entry, StoredDocument? Invoice, OwnPayment? Payment, SupplierBill? Bill);

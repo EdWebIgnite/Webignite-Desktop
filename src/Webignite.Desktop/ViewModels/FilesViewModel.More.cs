@@ -59,7 +59,8 @@ public partial class FilesViewModel
             return;
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("wt.exe", $"-d \"{Folder}\"") { UseShellExecute = true });
+            // The folder is where it starts, not part of the command, where C:\ and a semicolon in a name mean something else.
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("wt.exe", "-d .") { WorkingDirectory = Folder, UseShellExecute = true });
         }
         catch (System.ComponentModel.Win32Exception)
         {

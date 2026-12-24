@@ -48,7 +48,7 @@ public sealed class Navigator
     internal Action<Page>? OpenPage { get; set; }
     internal Action<MailSummary>? OpenMailAction { get; set; }
     internal Action<IReadOnlyList<MailPerson>>? WriteMailAction { get; set; }
-    internal Func<OutgoingMail, string?, Func<IReadOnlyList<MailPerson>, Task>?, Func<OutgoingMail, Task<OutgoingMail>>?, bool>? ComposeMailAction { get; set; }
+    internal Func<OutgoingMail, DraftNote?, Func<IReadOnlyList<MailPerson>, Task>?, Func<OutgoingMail, Task<OutgoingMail>>?, bool>? ComposeMailAction { get; set; }
     internal Action<StoredDocument>? OpenDocumentAction { get; set; }
     internal Action<Client>? OpenClientAction { get; set; }
     internal Action<Client>? OpenClientInNewTabAction { get; set; }
@@ -96,7 +96,7 @@ public sealed class Navigator
     /// given who it went to.
     /// Returns false when another mail with changes is still open.
     /// </summary>
-    public bool ComposeMail(OutgoingMail mail, string? note, Func<IReadOnlyList<MailPerson>, Task>? afterSent,
+    public bool ComposeMail(OutgoingMail mail, DraftNote? note, Func<IReadOnlyList<MailPerson>, Task>? afterSent,
         Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = null) =>
         ComposeMailAction?.Invoke(mail, note, afterSent, beforeSend) ?? false;
 
@@ -179,13 +179,12 @@ public sealed class Navigator
     public void Pdf(IReadOnlyList<string> paths) => OpenPdfAction?.Invoke(paths);
 
     /// <summary>
-    /// Opens a PDF that isn't a file yet (a mail's attachment) in the PDF tools: it is kept in a temporary folder,
-    /// and saving asks where it should go.
+    /// Opens a PDF that isn't a file yet (a mail's attachment) in the PDF tools: it is kept in a temporary folder
+    /// until the app closes, and saving asks where it should go.
     /// </summary>
     public void Pdf(string name, byte[] data)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "Webignite PDFs", Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(folder);
+        var folder = Webignite.Services.TemporaryFiles.ForOpening(Path.GetTempPath(), pdf: true);
         var path = Path.Combine(folder, Path.GetFileName(name));
         File.WriteAllBytes(path, data);
         Pdf([path]);
@@ -388,3 +387,6 @@ public sealed class Navigator
         _ => Page.Settings,
     };
 }
+
+/// <summary>What is said above a prepared mail as it opens: something to know, or in red something to put right before it is sent.</summary>
+public sealed record DraftNote(string Text, bool IsProblem);

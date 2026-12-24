@@ -145,6 +145,20 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
     [RelayCommand]
     private void Close() => close();
 
+    /// <summary>
+    /// A click on the page behind closes the drawer, but not while a task in it has something typed: that would lose it
+    /// to a stray click, so it says to save or cancel first.
+    /// </summary>
+    internal void ClickedAway()
+    {
+        if (Adding is { HasTyping: true } adding)
+            adding.SaveFirst();
+        else if (Editing is { HasTyping: true } editing)
+            editing.SaveFirst();
+        else
+            close();
+    }
+
     private void Changed(string? projectId) => Heard();
 
     private void Heard()
@@ -208,12 +222,12 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
             services.Projects.ChangeTask(projectTask.Id, t => t with { Due = day, DueTime = day is null ? null : t.DueTime });
         else if (task.Todo is { } todo)
         {
-            var before = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id)?.Due;
+            var was = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
             services.Store.ChangeTask(todo.Id, t => t with { Due = day, DueTime = day is null ? null : t.DueTime });
             TodosChanged();
             services.OfferUndo(day is { } d ? $"{todo.Title} moved to {Wording.Day(d, Today)}" : $"{todo.Title} has no date now", () =>
             {
-                services.Store.ChangeTask(todo.Id, t => t with { Due = before });
+                services.Store.ChangeTask(todo.Id, t => t with { Due = was.Due, DueTime = was.DueTime });
                 TodosChanged();
             });
         }
@@ -386,7 +400,16 @@ public sealed partial class DrawerTaskEditor : ViewModelBase
         Places = NewTasks.Places(services.Projects.Projects(), services.Clients.List(), clientId);
         startPlace = Places.FirstOrDefault(p => p.ProjectId == task.Task?.ProjectId) ?? Places[0];
         Place = startPlace;
+        opened = Typed;
     }
+
+    // As it was opened, to know whether anything was changed.
+    private readonly (string, string, DateTime?, string, RemindChoice?, TaskPlace) opened;
+    private (string, string, DateTime?, string, RemindChoice?, TaskPlace) Typed => (Title, Notes, Due, Time.Text, Time.Remind, Place);
+
+    internal bool HasTyping => Typed != opened;
+
+    internal void SaveFirst() => Problem = "Save it or Cancel first.";
 
     [ObservableProperty] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Notes { get; set; } = "";
@@ -437,7 +460,9 @@ public sealed partial class DrawerTaskEditor : ViewModelBase
         var remind = Time.RemindBefore;
         if (task.Task is { } projectTask)
         {
-            var (_, problems) = services.Projects.ChangeTask(projectTask.Id, t => t with { Title = title, Notes = notes, Due = due, DueTime = time, RemindBefore = remind });
+            // The formatted copy goes only when the words were changed here, or the task's own page would go on showing the old ones.
+            var (_, problems) = services.Projects.ChangeTask(projectTask.Id, t => t with { Title = title, Notes = notes == t.Notes.Trim() ? t.Notes : notes,
+                NotesHtml = notes == t.Notes.Trim() ? t.NotesHtml : "", Due = due, DueTime = time, RemindBefore = remind });
             if (problems.Count > 0)
             {
                 Problem = string.Join(" ", problems);

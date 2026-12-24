@@ -34,6 +34,7 @@ public sealed class AppServices : IDisposable
     public AppServices(LocalStore store)
     {
         Store = store;
+        store.SharedChanged += SendSoon;
         Documents = new DocumentService(store);
         Clients = new ClientService(store);
         Contacts = new ContactService(store);
@@ -78,10 +79,11 @@ public sealed class AppServices : IDisposable
 
     /// <summary>
     /// A browser nobody sees, for reading pages that scripts build, or null where there is none. Each call makes
-    /// a new one; whoever asked disposes it when the job is done.
+    /// a new one; whoever asked disposes it when the job is done. It has a folder of its own, apart from the Browser's,
+    /// so a site is read as a visitor sees it and never with somebody's sign-in.
     /// </summary>
     public Func<Web.IPageReader?> NewPageReader { get; init; } = () =>
-        OperatingSystem.IsWindows() ? new Web.WebView2Reader(Path.Combine(Webignite.Data.DataPaths.Root(), "browser")) : null;
+        OperatingSystem.IsWindows() ? new Web.WebView2Reader(Path.Combine(Webignite.Data.DataPaths.Root(), "browser-reader")) : null;
 
     /// <summary>DNS lookups for the DNS records tool.</summary>
     public DnsClient Dns { get; init; } = DnsClient.Default;
@@ -254,6 +256,9 @@ public sealed class AppServices : IDisposable
         // The owner cleared old files: this PC takes its own copies off too, before the pages read again.
         if (result.Kinds.Contains(Webignite.Core.Sync.SyncKinds.Setting) && await Task.Run(Clearing.ApplyHere))
             TakeIn(["chat", "projects"]);
+        // Another currency picked on the other PC: every page that shows money reads again in it.
+        if (TakeCurrency())
+            TakeIn(["documents", "clients", "renewals", "time"]);
         if (result.Changed > 0)
         {
             // Only the pages that show what came in read again; one chat message doesn't refresh Invoices.
@@ -273,6 +278,14 @@ public sealed class AppServices : IDisposable
             NoteSyncTrouble(Webignite.Core.Sync.SyncTroubles.After(syncTrouble, result.Problem, DateTimeOffset.UtcNow));
         }
         return result;
+    }
+
+    /// <summary>Shows amounts in the currency as saved now. True when that is another one than before.</summary>
+    internal bool TakeCurrency()
+    {
+        var before = Webignite.Core.Documents.Money.Currency;
+        Webignite.Core.Documents.Money.Currency = Settings.Documents.Currency;
+        return Webignite.Core.Documents.Money.Currency != before;
     }
 
     private string? lastSyncProblem;
@@ -302,7 +315,7 @@ public sealed class AppServices : IDisposable
     private bool disposed;
 
     /// <summary>
-    /// A task or project changed here: it goes to your partner in a few seconds (<see cref="Webignite.Core.Sync.SyncTiming.SendAfter"/>),
+    /// A task, project, quote, invoice, client or anything else shared changed here: it goes to your partner in a few seconds (<see cref="Webignite.Core.Sync.SyncTiming.SendAfter"/>),
     /// and whatever they sent comes in at the same time, rather than waiting for the 15-minute sync. Changes close
     /// together go as one.
     /// </summary>
@@ -692,7 +705,8 @@ public sealed class AppServices : IDisposable
             var folder = BackupFolder;
             var version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
             // Copying the database takes seconds once it is big, so it is done off the screen's thread too.
-            var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version));
+            var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version,
+                dataRoot: DataPaths.Root(), couldNotRead: (path, e) => AppLog.Write("A file was left out of the backup: " + Path.GetFileName(path), e)));
             Settings.Backups = Settings.Backups with { LastBackup = started, LastFile = file, LastProblem = null, LastProblemAt = null };
             return new(true);
         }
@@ -717,9 +731,17 @@ public sealed class AppServices : IDisposable
     private MailService? mail;
     public MailService Mail => mail ??= new MailService(Store, Secrets);
 
+    /// <summary>What the mail servers have that this PC doesn't: older mail with a client, answers and who was mailed (<see cref="Desktop.MailBeyond"/>).</summary>
+    public MailBeyond MailBeyond => mailBeyond ??= new MailBeyond(this);
+    private MailBeyond? mailBeyond;
+
     /// <summary>Waits on each inbox so new mail shows within seconds; the main window runs the check it asks for.</summary>
     public Webignite.Mail.MailWatch MailWatch => mailWatch ??= new Webignite.Mail.MailWatch(Secrets);
     private Webignite.Mail.MailWatch? mailWatch;
+
+    /// <summary>Copies of mail between Send and gone, so none is lost when the app stops in between.</summary>
+    public MailsOnTheirWay OnTheirWay => onTheirWay ??= new MailsOnTheirWay(this);
+    private MailsOnTheirWay? onTheirWay;
 
     /// <summary>Files copied or cut in Files, waiting to be pasted, in any Files tab or window.</summary>
     public Files.FileClipboard FileClipboard { get; } = new();
@@ -900,7 +922,7 @@ public sealed class AppServices : IDisposable
     /// <summary>Creates Xero drafts in a company's own organisation.</summary>
     public Webignite.Xero.XeroDrafts? XeroDraftsFor(string? companyId) =>
         XeroApiFor(companyId) is { } api
-            ? new Webignite.Xero.XeroDrafts(api, Documents.Put,
+            ? new Webignite.Xero.XeroDrafts(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored)),
                 // Only Webignite's own count as already linked; one brought in from Xero is still a duplicate to warn about.
                 () => Documents.List().Where(d => d.Document.Origin != DocumentOrigin.Xero).Select(d => d.Xero.Id).OfType<string>().ToHashSet())
             : null;
@@ -912,6 +934,9 @@ public sealed class AppServices : IDisposable
     public Webignite.Xero.XeroSending? XeroSending => XeroSendingFor(null);
     public Webignite.Xero.XeroSending? XeroSendingFor(string? companyId) =>
         XeroApiFor(companyId) is { } api ? new Webignite.Xero.XeroSending(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
+
+    /// <summary>The company's id when just one is set up, so what isn't asked about still belongs to it; null with none or several.</summary>
+    public string? OnlyCompany => Settings.Companies.Companies is [{ } only] ? only.Id : null;
 
     /// <summary>
     /// The name a company's mails and PDFs go out under: its Xero organisation's, else the connected one's. Without
@@ -963,9 +988,14 @@ public sealed class AppServices : IDisposable
         }
     }
 
-    /// <summary>Opens a link in the person's own default browser. Nothing is embedded in the app.</summary>
+    /// <summary>
+    /// Opens a link in the person's own default browser. Nothing is embedded in the app. Only web addresses and the few
+    /// others in <see cref="Webignite.Core.Tools.WebLinks"/>: a link in a mail or from another PC could otherwise start a program.
+    /// </summary>
     public static Task OpenInBrowser(Uri url)
     {
+        if (!Webignite.Core.Tools.WebLinks.CanOpen(url))
+            return Task.FromException(new InvalidOperationException("That link isn't a web address, so it wasn't opened."));
         Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
         return Task.CompletedTask;
     }

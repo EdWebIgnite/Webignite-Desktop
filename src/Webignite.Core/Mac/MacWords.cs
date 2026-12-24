@@ -32,6 +32,8 @@ public static partial class MacWords
         ("F1 to F24 or Print Screen", "or F1 to F20"),
         ("Change the quick note shortcut", "Change the quick note and text snippets shortcuts"),
         ("a word Windows doesn't know", "a word the Mac doesn't know"),
+        ("Windows can't open the key", "The Mac can't open the key"),
+        ("after a Windows password was reset", "when Ignis's key in the Keychain was replaced"),
         ("Nothing else on the PC", "Nothing else on the Mac"),
         ("without using the PC", "without using the Mac"),
         ("so a broken PC doesn't", "so a broken Mac doesn't"),

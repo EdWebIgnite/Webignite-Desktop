@@ -50,12 +50,15 @@ public sealed partial class SettingsAccountViewModel
         var owner = account.Workspace.Role == AccountRoles.Owner;
         var count = account.Workspace.Members.Count;
         OrganisationText = $"{account.Workspace.Name}: {count} {(count == 1 ? "person" : "people")}";
+        // The partner is the one with the email their PC sent, or the only other person. Anyone else goes by their email.
+        var others = account.Workspace.Members.Where(m => !string.Equals(m.Email, account.Email, StringComparison.OrdinalIgnoreCase)).ToList();
+        var partner = others.FirstOrDefault(m => string.Equals(m.Email, team.Partner!.Email, StringComparison.OrdinalIgnoreCase)) ?? (others.Count == 1 ? others[0] : null);
         foreach (var member in account.Workspace.Members.OrderBy(m => string.Equals(m.Email, account.Email, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
         {
             var isMe = string.Equals(member.Email, account.Email, StringComparison.OrdinalIgnoreCase);
             var role = member.Role == AccountRoles.Owner ? "Owner" : "Member";
-            Members.Add(new MemberRowViewModel(isMe ? team.Me!.Name : team.Partner!.Name, member.Email, role, isMe,
-                isMe ? chat.MyShown : chat.PartnerShown, owner && member.Role != AccountRoles.Owner && !isMe, this));
+            Members.Add(new MemberRowViewModel(isMe ? team.Me!.Name : member == partner ? team.Partner!.Name : member.Email, member.Email, role, isMe,
+                isMe ? chat.MyShown : member == partner ? chat.PartnerShown : PresenceState.Offline, owner && member.Role != AccountRoles.Owner && !isMe, this));
         }
         if (owner)
         {

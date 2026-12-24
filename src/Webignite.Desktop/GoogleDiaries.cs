@@ -7,10 +7,10 @@ namespace Webignite.Desktop;
 /// The diaries read from Google Calendar: each diary given a Google calendar (Settings, Diaries and hours) is read
 /// into the Calendar every 15 minutes, a week back and four weeks ahead, and a change the person clicks (a
 /// proposal on Overview, <see cref="DiaryProposals"/>) is written back to Google with Undo, as are new entries the
-/// person clicks for (Plan my day's task blocks, Find a time's Book this, <see cref="AddAsync"/>). Nothing else is ever
-/// written to Google. Off in the demo, whose diaries stay on this PC.
+/// person clicks for (Plan my day's task blocks, Find a time's Book this, <see cref="AddAsync"/>, and meetings from
+/// invites, <see cref="PutInviteAsync"/>). Nothing else is ever written to Google. Off in the demo, whose diaries stay on this PC.
 /// </summary>
-public sealed class GoogleDiaries(AppServices services)
+public sealed partial class GoogleDiaries(AppServices services)
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
     public const int DaysBack = 7, DaysAhead = 28;
@@ -52,7 +52,7 @@ public sealed class GoogleDiaries(AppServices services)
             foreach (var diary in settings.Calendars.Where(c => c.GoogleId is { Length: > 0 }))
             {
                 var items = await google.EventsAsync(diary.GoogleId!, new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue)), new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue)), cancel);
-                var read = items.Select(i => GoogleEvents.Read(i, diary.Key, diary.GoogleId!, zone)).OfType<CalendarEvent>().ToList();
+                var read = items.SelectMany(i => GoogleEvents.ReadDays(i, diary.Key, diary.GoogleId!, zone, from, to)).ToList();
                 var (save, remove) = GoogleEvents.Merge(services.Store.ListEvents(from, to), read, diary.GoogleId!, from, to);
                 foreach (var e in save)
                     services.Store.SaveEvent(e);
@@ -79,7 +79,8 @@ public sealed class GoogleDiaries(AppServices services)
     {
         if (await WriteAsync(proposal.After) is { } problem)
             return problem;
-        services.OfferUndo(proposal.Text.Replace("Move ", "Moved ", StringComparison.Ordinal), () =>
+        var told = DiaryProposals.GuestsTold(proposal.Before) is null ? "" : ". Its guests were told; Undo tells them again";
+        services.OfferUndo(proposal.Text.Replace("Move ", "Moved ", StringComparison.Ordinal) + told, () =>
             WriteAsync(proposal.Before).Forget("Putting the meeting back", tell: true));
         return null;
     }
@@ -155,6 +156,9 @@ public sealed class GoogleDiaries(AppServices services)
             }
         }
         services.Store.SaveEvent(changed);
+        // Its other days moved with it in Google: read again so they show where they are now.
+        if (changed.Span is not null)
+            lastRead = DateTimeOffset.MinValue;
         Changed?.Invoke();
         return null;
     }

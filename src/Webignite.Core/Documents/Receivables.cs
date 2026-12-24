@@ -25,15 +25,33 @@ public static class Receivables
     public static bool NeedsChecking(StoredDocument d) =>
         d.Status == DocumentStatus.InXero && d.Xero.Id is not null && d.Settled is null;
 
+    /// <summary>How long a paid invoice or an accepted quote is still read, as a payment can be reversed and the quote invoiced.</summary>
+    public const int DaysAfterSettling = 60;
+
+    // How old "Paid" has to be before Xero saying otherwise takes it off: a payment recorded while Xero was being read
+    // isn't in what was read.
+    private static readonly TimeSpan SettlingIn = TimeSpan.FromMinutes(15);
+
+    private static bool MayStillChange(StoredDocument d, DateOnly today) =>
+        d.Status == DocumentStatus.InXero && d.Xero.Id is not null
+        && d.Settled is { As: Settlement.Paid or Settlement.Accepted } settled
+        && DateOnly.FromDateTime(settled.On.LocalDateTime).AddDays(DaysAfterSettling) >= today;
+
+    /// <summary>Whether an invoice stops being paid: Xero has it approved with money owed, so its payment was reversed there.</summary>
+    public static bool PaymentReversed(StoredDocument stored, string xeroStatus, decimal? amountDue, DateTimeOffset now) =>
+        stored.Document.Kind == DocumentKind.Invoice && stored.Settled is { As: Settlement.Paid } settled
+        && xeroStatus == XeroStatuses.Authorised && amountDue > 0 && now - settled.On > SettlingIn;
+
     /// <summary>How long after its expiry a quote in Xero is still read for the client's answer.</summary>
     public const int QuoteDaysAfterExpiry = 30;
 
     /// <summary>
     /// Worth reading from Xero now (<see cref="NeedsChecking"/>): a quote only until a month after it expired (or half a
-    /// year after its date, with no expiry), as one never answered would otherwise be read every half hour for ever.
+    /// year after its date, with no expiry), as one never answered would otherwise be read every half hour for ever. A paid
+    /// invoice and an accepted quote are read for <see cref="DaysAfterSettling"/> days more.
     /// </summary>
     public static bool NeedsChecking(StoredDocument d, DateOnly today) =>
-        NeedsChecking(d) && (d.Document.Kind != DocumentKind.Quote
+        MayStillChange(d, today) || NeedsChecking(d) && (d.Document.Kind != DocumentKind.Quote
             || (d.Document.DueOrExpiryDate?.AddDays(QuoteDaysAfterExpiry) ?? d.Document.Date?.AddMonths(6) ?? today) >= today);
 
     /// <summary>An invoice the customer has and hasn't settled. Drafts still waiting for approval in Xero don't count.</summary>
@@ -107,6 +125,7 @@ public static class Receivables
             return (null, null);
         // A draft invoice says nothing about payment, even when its total is nil.
         var settledAs = XeroStatuses.IsDraft(xero.Status) ? null : Chasers.SettledBy(stored.Document.Kind, xero.Status, xero.AmountDue);
+        var reversed = PaymentReversed(stored, xero.Status, xero.AmountDue, now);
 
         var updated = stored with
         {
@@ -115,9 +134,9 @@ public static class Receivables
                 Status = xero.Status,
                 AmountDue = xero.AmountDue,
                 AmountPaid = xero.AmountPaid,
-                PaidOn = xero.PaidOn ?? stored.Xero.PaidOn,
+                PaidOn = xero.PaidOn ?? (reversed ? null : stored.Xero.PaidOn),
             },
-            Settled = settledAs is null ? stored.Settled
+            Settled = settledAs is null ? (reversed ? null : stored.Settled)
                 : stored.Settled is { } settled ? settled with { As = settledAs } : new SettledState { On = now, As = settledAs },
         };
 

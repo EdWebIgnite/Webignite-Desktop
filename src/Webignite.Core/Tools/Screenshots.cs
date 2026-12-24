@@ -183,9 +183,24 @@ public sealed record Hotkey(bool Ctrl, bool Alt, bool Shift, bool Win, string Ke
         return (new Hotkey(ctrl, alt, shift, win, key), null);
     }
 
-    // A letter or digit as itself, F1 to F24, and a few named keys, in the way Windows names them.
+    /// <summary>The number Windows knows the key by. The number pad's digits are keys of their own, not the ones above the letters.</summary>
+    public uint VirtualKey => Key switch
+    {
+        "PrintScreen" => 0x2C,
+        "Pause" => 0x13,
+        "ScrollLock" => 0x91,
+        "Insert" => 0x2D,
+        _ when Key.Length == 1 => Key[0], // letters and digits are their own codes
+        _ when Key.StartsWith("Num", StringComparison.Ordinal) => 0x60 + (uint)(Key[^1] - '0'),
+        _ => 0x70 + (uint)(int.Parse(Key[1..], CultureInfo.InvariantCulture) - 1), // F1 = 0x70
+    };
+
+    // A letter or digit as itself, Num0 to Num9 on the number pad, F1 to F24, and a few named keys, in the way
+    // Windows names them.
     private static string? Normal(string key)
     {
+        if (key.Length == 4 && key.StartsWith("num", StringComparison.OrdinalIgnoreCase) && char.IsAsciiDigit(key[3]))
+            return "Num" + key[3];
         if (key.Length == 1 && char.IsAsciiLetterOrDigit(key[0]))
             return key.ToUpperInvariant();
         if (key.Length is 2 or 3 && (key[0] is 'F' or 'f') && int.TryParse(key[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 24)

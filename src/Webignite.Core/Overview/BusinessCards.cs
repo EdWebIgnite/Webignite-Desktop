@@ -23,12 +23,16 @@ public static class BusinessCards
     public static IReadOnlyList<StoredDocument> OverdueInvoices(IEnumerable<StoredDocument> documents, DateOnly today) =>
         [.. documents.Where(d => Receivables.IsOverdue(d, today)).OrderBy(d => d.Document.DueOrExpiryDate)];
 
-    /// <summary>"R 2 280.00" past its date, "2 invoices, the oldest 14 days late."; a problem when there is any.</summary>
+    /// <summary>
+    /// "R 2 280.00" past its date, "2 invoices, the oldest 14 days late."; a problem when there is any. With nothing
+    /// late it still says what is owed and not due yet.
+    /// </summary>
     public static HeadlineCard MoneyOwed(IEnumerable<StoredDocument> documents, DateOnly today)
     {
         var late = OverdueInvoices(documents, today);
+        var owed = documents.Where(d => d.Document.Kind == DocumentKind.Invoice).Sum(Receivables.Outstanding);
         return late.Count == 0
-            ? new(Money.Show(0), "Nothing past its due date.", false)
+            ? new(Money.Show(0), owed > 0 ? $"Nothing past its due date. {Money.Show(owed)} owed and not due yet." : "Nothing past its due date.", false)
             : new(Money.Show(late.Sum(Receivables.Outstanding)), OverviewCards.Overdue(late, today), true);
     }
 

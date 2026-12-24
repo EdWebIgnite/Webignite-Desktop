@@ -26,8 +26,10 @@ public sealed class SyncService(ServerStore store)
         if (latest.Count > 0)
         {
             var (count, bytes) = store.Usage(membership.WorkspaceId);
-            if (count + latest.Count > SyncLimits.WorkspaceRecords || bytes + latest.Sum(r => (long)r.Payload!.Length) > SyncLimits.WorkspaceBytes)
-                return Outcome.Fail<PushReply>(StatusCodes.Status507InsufficientStorage, "The workspace is full on the sync server. Ask whoever runs it for more room.");
+            // What the records take over from their older copies isn't counted twice.
+            var (known, before) = store.Held(membership.WorkspaceId, latest);
+            if (SyncLimits.IsFull(count, bytes, latest.Count - known, latest.Sum(r => (long)r.Payload!.Length) - before, latest.Max(r => r.Payload!.Length)))
+                return Outcome.Fail<PushReply>(StatusCodes.Status507InsufficientStorage, "The workspace is full on the sync server, so files stay on this PC. Ask whoever runs it for more room.");
         }
         var cursor = latest.Count == 0 ? store.LastRecord(membership.WorkspaceId) : store.PutRecords(membership.WorkspaceId, latest);
         return new Result<PushReply>(new PushReply(cursor));

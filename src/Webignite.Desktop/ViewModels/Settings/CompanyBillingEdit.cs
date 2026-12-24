@@ -15,11 +15,13 @@ public sealed partial class CompanyBillingEdit : ObservableObject
     private readonly AppServices services;
     private readonly Action<Func<Company, Company>> keep;
     private readonly bool loading;
+    private readonly string companyId;
 
     public CompanyBillingEdit(Company company, AppServices services, Action<Func<Company, Company>> keep)
     {
         this.services = services;
         this.keep = keep;
+        companyId = company.Id;
         loading = true;
         Currencies = [new Choice<string?>("As in Settings", null), .. Webignite.Core.Documents.Currencies.All.Select(c => new Choice<string?>(c.Name, c.Code))];
         Currency = Currencies.FirstOrDefault(c => c.Value == company.Currency) ?? Currencies[0];
@@ -40,6 +42,9 @@ public sealed partial class CompanyBillingEdit : ObservableObject
         Folder = company.Folder ?? "";
         FolderHint = services.MonthEnd.CompanyFolder(company with { Folder = null }, company.Name);
         loading = false;
+        // One switched on before the number and date were asked for: say so, and leave its VAT as it is.
+        if (VatRegistered)
+            Message = VatProblem ?? "";
         if (services.UsesXero && services.Xero is { HasSavedSignIn: true } && !services.IsDemo)
             ReadOrganisations(company).Forget("Reading the Xero organisations");
     }
@@ -99,9 +104,10 @@ public sealed partial class CompanyBillingEdit : ObservableObject
 
     partial void OnCurrencyChanged(Choice<string?> value) => Keep(c => c with { Currency = value?.Value });
     partial void OnMailboxChanged(Choice<string?> value) => Keep(c => c with { MailboxId = value?.Value });
-    partial void OnVatRegisteredChanged(bool value) => Keep(c => c with { VatRegistered = value });
-    partial void OnVatFromChanged(DateTime? value) => Keep(c => c with { VatFrom = value is { } day ? DateOnly.FromDateTime(day) : null });
-    partial void OnVatNumberChanged(string value) => Keep(c => c with { VatNumber = Blank(value) });
+    partial void OnVatRegisteredChanged(bool value) => KeepVat();
+    partial void OnVatFromChanged(DateTime? value) => KeepVat();
+    partial void OnVatNumberChanged(string value) => KeepVat();
+    partial void OnVatRateTextChanged(string value) => KeepVat();
     partial void OnXeroTaxTypeChanged(string value) => Keep(c => c with { XeroTaxType = Blank(value)?.ToUpperInvariant() ?? "OUTPUT2" });
     partial void OnQuotePrefixChanged(string value) => Keep(c => c with { QuotePrefix = Blank(value) });
     partial void OnInvoicePrefixChanged(string value) => Keep(c => c with { InvoicePrefix = Blank(value) });
@@ -109,17 +115,35 @@ public sealed partial class CompanyBillingEdit : ObservableObject
     partial void OnAccountantEmailChanged(string value) => Keep(c => c with { AccountantEmail = Blank(value) });
     partial void OnFolderChanged(string value) => Keep(c => c with { Folder = Blank(value) });
 
-    partial void OnVatRateTextChanged(string value)
+    private DateOnly? VatDay => VatFrom is { } day ? DateOnly.FromDateTime(day) : null;
+
+    private decimal? Rate => decimal.TryParse(VatRateText.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.CurrentCulture, out var rate) ? rate : null;
+
+    private string? VatProblem => VatRules.RegistrationProblem(VatDay, Rate, VatNumber);
+
+    // The VAT goes in together, once the date, the rate and the number are all there and right, as for the business
+    // itself: an invoice that charges VAT needs the number on it. Until then what was saved before stands, and the
+    // line under the boxes says what is missing.
+    private void KeepVat()
     {
         if (loading)
             return;
-        if (decimal.TryParse(value.Trim().TrimEnd('%'), NumberStyles.Number, CultureInfo.CurrentCulture, out var rate) && rate is > 0 and <= 100)
+        var day = VatDay;
+        var number = Blank(VatNumber)?.Replace(" ", "", StringComparison.Ordinal);
+        if (!VatRegistered)
         {
             Message = "";
-            Keep(c => c with { VatRate = rate });
+            Keep(c => c with { VatRegistered = false, VatFrom = day, VatNumber = number });
         }
+        else if (VatProblem is { } problem)
+            Message = problem + (services.CompanyOf(companyId) is { VatRegistered: true }
+                ? " Until then its VAT stays as it was saved." : " Until then its quotes and invoices carry no VAT.");
         else
-            Message = "Type the VAT rate as a number, e.g. 15.";
+        {
+            Message = "";
+            var rate = Rate!.Value;
+            Keep(c => c with { VatRegistered = true, VatFrom = day, VatNumber = number, VatRate = rate });
+        }
     }
 
     private void Keep(Func<Company, Company> change)

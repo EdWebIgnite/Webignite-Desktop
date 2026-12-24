@@ -525,8 +525,8 @@ public sealed partial class ClientBody : WidgetBody
     [RelayCommand]
     private void Write()
     {
-        if (Client is { Email: { Length: > 0 } email } client)
-            services.Go.WriteMail([new Webignite.Core.Mail.MailPerson(client.ContactPerson ?? client.Name, email)]);
+        if (Client is { } client && Webignite.Core.Mail.Recipients.Of(client) is { Count: > 0 } people)
+            services.Go.WriteMail(people);
     }
 }
 
@@ -778,8 +778,8 @@ public sealed partial class MailBody : WidgetBody
     [RelayCommand]
     private void Write()
     {
-        if (Client is { Email: { Length: > 0 } email } client)
-            services.Go.WriteMail([new Webignite.Core.Mail.MailPerson(client.ContactPerson ?? client.Name, email)]);
+        if (Client is { } client && Webignite.Core.Mail.Recipients.Of(client) is { Count: > 0 } people)
+            services.Go.WriteMail(people);
     }
 }
 

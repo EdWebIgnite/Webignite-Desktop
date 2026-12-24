@@ -18,6 +18,14 @@ public static class MacDesk
     public static void Alert(string title, string text) =>
         _ = CFUserNotificationDisplayAlert(0, StopAlert, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, ObjC.Text(title), ObjC.Text(text), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out _);
 
+    /// <summary>The same box with a question. Enter means no, and so does a box that couldn't be shown.</summary>
+    public static bool Ask(string title, string text, string yes, string no)
+    {
+        const nuint whichButton = 3, second = 1; // the first button is 0, the second kCFUserNotificationAlternateResponse
+        return CFUserNotificationDisplayAlert(0, StopAlert, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, ObjC.Text(title), ObjC.Text(text),
+            ObjC.Text(no), ObjC.Text(yes), IntPtr.Zero, out var answer) == 0 && (answer & whichButton) == second;
+    }
+
     [DllImport(CoreFoundation)]
     private static extern int CFUserNotificationDisplayAlert(double timeout, nuint flags, IntPtr icon, IntPtr sound, IntPtr words,
         IntPtr header, IntPtr message, IntPtr button, IntPtr second, IntPtr third, out nuint answer);

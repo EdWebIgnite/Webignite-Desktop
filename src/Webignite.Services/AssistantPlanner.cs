@@ -158,7 +158,7 @@ public sealed class AssistantPlanner
     }
 
     public IReadOnlyList<TemplateLine> ListTemplates() =>
-        [.. (store.GetSetting<List<ProjectTemplate>>("project-templates") ?? []).Select(t => new TemplateLine(t.Id, t.Name, "Eddie's own", $"{t.Tasks.Count} tasks")),
+        [.. (store.GetSetting<List<ProjectTemplate>>("project-templates") ?? []).Select(t => new TemplateLine(t.Id, t.Name, "the user's own", $"{t.Tasks.Count} tasks")),
             .. BuiltInTemplates.All.Select(t => new TemplateLine(t.Id, t.Name, t.Category, t.Description))];
 
     // Projects
@@ -349,7 +349,8 @@ public sealed class AssistantPlanner
         var projectId = moving ? target!.Id : found.ProjectId;
         var headingGiven = heading is { Length: > 0 };
         var headingId = headingGiven && !heading!.Equals("none", StringComparison.OrdinalIgnoreCase) ? FindHeading(projectId, heading).Id : null;
-        var assignedTo = assignee is { Length: > 0 } ? Assignee(assignee, allowAnyone: false).Id : null;
+        var assigneeGiven = !string.IsNullOrWhiteSpace(assignee);
+        var assignedTo = assigneeGiven ? Assignee(assignee, allowAnyone: false).Id : null;
         var picked = Priority(priority);
         var known = ProjectRules.AllTags(projects.AllTasks(projectId));
         // Applied to the task as stored when it is changed: only what was given replaces what is there.
@@ -359,7 +360,7 @@ public sealed class AssistantPlanner
             Notes = notes is null ? t.Notes : notes.Trim(),
             NotesHtml = notes is null ? t.NotesHtml : "",
             HeadingId = headingGiven ? headingId : t.HeadingId,
-            AssignedTo = assignedTo ?? t.AssignedTo,
+            AssignedTo = assigneeGiven ? assignedTo : t.AssignedTo,
             Due = dueGiven ? dueDate : t.Due,
             Start = startGiven ? startDate : t.Start,
             Priority = picked ?? t.Priority,
@@ -460,7 +461,7 @@ public sealed class AssistantPlanner
         if (text.Length == 0 || text.Equals("anyone", StringComparison.OrdinalIgnoreCase))
             return allowAnyone ? (true, null) : (false, null);
         var team = Team();
-        if (text.Equals("me", StringComparison.OrdinalIgnoreCase) || text.Equals("eddie", StringComparison.OrdinalIgnoreCase)
+        if (text.Equals("me", StringComparison.OrdinalIgnoreCase) || text.Equals("the user", StringComparison.OrdinalIgnoreCase)
             || text.Equals(team.Me!.Name, StringComparison.OrdinalIgnoreCase))
             return (false, team.Me!.Id);
         if (text.Equals("partner", StringComparison.OrdinalIgnoreCase) || text.Equals(team.Partner!.Name, StringComparison.OrdinalIgnoreCase))

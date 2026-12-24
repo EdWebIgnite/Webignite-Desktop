@@ -130,8 +130,15 @@ public sealed partial class SnippetsToolViewModel : ViewModelBase
     {
         if (editingSnippet is not { } id)
             return;
+        var gone = services.Settings.Snippets.Items.FirstOrDefault(s => s.Id == id);
         services.Settings.Snippets = new SnippetSettings { Items = Snippets.Remove(services.Settings.Snippets.Items, id) };
         CloseSnippetEditor("Removed.");
+        if (gone is not null)
+            services.OfferUndo($"Removed the snippet {gone.Name}", () =>
+            {
+                services.Settings.Snippets = new SnippetSettings { Items = Snippets.Save(services.Settings.Snippets.Items, gone) };
+                CloseSnippetEditor("");
+            });
     }
 
     [RelayCommand]

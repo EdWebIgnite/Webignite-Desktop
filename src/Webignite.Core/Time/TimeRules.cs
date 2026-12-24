@@ -47,6 +47,15 @@ public static partial class TimeRules
     [GeneratedRegex(@"^(?:([0-9]+(?:[.,][0-9]+)?)(?:h|hr|hrs|hour|hours))?(?:([0-9]+)(?:m|min|mins|minutes)?)?$")]
     private static partial Regex HoursAndMinutes();
 
+    /// <summary>
+    /// What to say when a timer that has just stopped looks forgotten (it ran for ten hours or more), or null when it
+    /// doesn't: how long it ran, what was kept, and to check it.
+    /// </summary>
+    public static string? LeftRunning(TimeSpan ran, int kept) => ran < TimeSpan.FromHours(10) ? null
+        : $"It ran for {Format((int)Math.Min(ran.TotalMinutes, int.MaxValue))}"
+            + (kept < (int)ran.TotalMinutes ? $", and {Format(kept)} is kept, the most one entry can be" : ", and all of it is kept")
+            + ". Click to open Time and put it right before it is invoiced.";
+
     /// <summary>"45 min", "1 h", "2 h 15 min".</summary>
     public static string Format(int minutes)
     {

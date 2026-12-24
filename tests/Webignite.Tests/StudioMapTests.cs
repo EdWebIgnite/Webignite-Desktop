@@ -61,7 +61,7 @@ public sealed class StudioMapTests
         // Drafts and invoices older than a year don't count.
         Assert.Equal(13.5, stars.Single(s => s.Id == "c1").Weight);
         Assert.Equal(1, stars.Single(s => s.Id == "c2").Weight);
-        Assert.Equal($"{Money.Show(12500m)} invoiced this year", stars.Single(s => s.Id == "c1").Detail);
+        Assert.Equal($"{Money.Show(12500m)} invoiced in the last 12 months", stars.Single(s => s.Id == "c1").Detail);
     }
 
     [Fact]

@@ -23,6 +23,9 @@ public partial class MainWindow
         services.ApplyShortcut = which => ApplyShortcut(services, which);
         Opened += (_, _) =>
         {
+            // The walkthrough runs beside the real copy, which holds these keys already.
+            if (services.IsDemo)
+                return;
             foreach (var info in Here.Shortcuts)
             {
                 if (!shortcutActions.TryGetValue(info.Shortcut, out var pressed))

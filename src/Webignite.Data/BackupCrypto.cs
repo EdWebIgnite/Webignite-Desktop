@@ -61,50 +61,132 @@ public static class BackupCrypto
         }
     }
 
-    /// <summary>Throws <see cref="BackupPasswordException"/> when the password is wrong or the file was changed.</summary>
-    public static void Decrypt(Stream input, Stream plain, string password)
-    {
-        var header = new byte[HeaderSize];
-        if (ReadFull(input, header) != HeaderSize || !header.AsSpan(0, 4).SequenceEqual(Magic))
-            throw new InvalidDataException("This isn't a Webignite backup file.");
-        if (header[4] != Version)
-            throw new InvalidDataException("This backup was made by a newer version of Ignis. Update the app first.");
-        var iterations = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(5));
-        if (iterations is < 1 or > MaxIterations)
-            throw new InvalidDataException("This backup file is damaged.");
+    /// <summary>
+    /// Opens a backup to read, unlocking only the 1 MB piece being read. Nothing unlocked is written to disk or kept in
+    /// memory, so a backup bigger than the PC's memory opens like any other. Throws <see cref="BackupPasswordException"/>
+    /// when the password is wrong or the file was changed or cut short; a piece changed in the middle throws as it is read.
+    /// </summary>
+    public static Stream OpenRead(Stream input, string password) => new Reader(input, password);
 
-        using var aes = new AesGcm(Key(password, header.AsSpan(9, SaltSize), iterations), TagSize);
-        var prefix = header.AsSpan(9 + SaltSize, PrefixSize).ToArray();
-        var size = new byte[4];
-        long index = 0;
-        while (true)
+    private sealed class Reader : Stream
+    {
+        private const int Sealed = 4 + PieceSize + TagSize;
+        private readonly Stream input;
+        private readonly byte[] header = new byte[HeaderSize];
+        private readonly byte[] prefix;
+        private readonly AesGcm aes;
+        private readonly long pieces;
+        private byte[] piece = [];
+        private long current = -1;
+        private long position;
+
+        public Reader(Stream input, string password)
         {
+            this.input = input;
+            input.Position = 0;
+            if (ReadFull(input, header) != HeaderSize || !header.AsSpan(0, 4).SequenceEqual(Magic))
+                throw new InvalidDataException("This isn't a Webignite backup file.");
+            if (header[4] != Version)
+                throw new InvalidDataException("This backup was made by a newer version of Ignis. Update the app first.");
+            var iterations = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(5));
+            if (iterations is < 1 or > MaxIterations)
+                throw new InvalidDataException("This backup file is damaged.");
+            // Every piece but the last is full, so where each starts is known from its number.
+            pieces = (input.Length - HeaderSize + Sealed - 1) / Sealed;
+            if (pieces < 1)
+                throw new BackupPasswordException("This backup file is cut short.");
+            aes = new AesGcm(Key(password, header.AsSpan(9, SaltSize), iterations), TagSize);
+            prefix = header.AsSpan(9 + SaltSize, PrefixSize).ToArray();
+            try
+            {
+                Load(0);
+                // The last piece is marked as last, so a file that ends early is caught here, before anything is restored.
+                Load(pieces - 1);
+            }
+            catch
+            {
+                aes.Dispose();
+                throw;
+            }
+            Length = (pieces - 1) * PieceSize + piece.Length;
+        }
+
+        private void Load(long index)
+        {
+            if (index == current)
+                return;
+            var size = new byte[4];
+            input.Position = HeaderSize + index * Sealed;
             if (ReadFull(input, size) != 4)
                 throw new BackupPasswordException("This backup file is cut short.");
             var length = BinaryPrimitives.ReadInt32LittleEndian(size);
-            if (length is < 0 or > PieceSize)
+            var last = index == pieces - 1;
+            if (length is < 0 or > PieceSize || (!last && length != PieceSize))
                 throw new InvalidDataException("This backup file is damaged.");
             var cipher = new byte[length + TagSize];
             if (ReadFull(input, cipher) != cipher.Length)
                 throw new BackupPasswordException("This backup file is cut short.");
-            var piece = new byte[length];
-            bool last;
-            if (TryDecrypt(aes, prefix, index, header, false, cipher, piece))
-                last = false;
-            else if (TryDecrypt(aes, prefix, index, header, true, cipher, piece))
-                last = true;
-            else
-                throw new BackupPasswordException(index == 0
-                    ? "The backup password is wrong, or the file was changed."
-                    : "This backup file was changed or damaged.");
-            plain.Write(piece);
-            if (last)
+            if (last && input.Position != input.Length)
+                throw new BackupPasswordException("This backup file has extra data after the end.");
+            var open = new byte[length];
+            if (!TryDecrypt(aes, prefix, index, header, last, cipher, open))
+                throw new BackupPasswordException(index != 0 ? "This backup file was changed, damaged or cut short."
+                    : "The backup password is wrong, or the file was changed.");
+            CryptographicOperations.ZeroMemory(piece);
+            (piece, current) = (open, index);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (position >= Length || buffer.Length == 0)
+                return 0;
+            Load(position / PieceSize);
+            var at = (int)(position % PieceSize);
+            var read = Math.Min(buffer.Length, piece.Length - at);
+            piece.AsSpan(at, read).CopyTo(buffer);
+            position += read;
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => Position = origin switch
+        {
+            SeekOrigin.Begin => offset,
+            SeekOrigin.Current => position + offset,
+            _ => Length + offset,
+        };
+
+        public override long Position
+        {
+            get => position;
+            set
             {
-                if (input.ReadByte() != -1)
-                    throw new BackupPasswordException("This backup file has extra data after the end.");
-                return;
+                ArgumentOutOfRangeException.ThrowIfNegative(value);
+                position = value;
             }
-            index++;
+        }
+
+        public override long Length { get; }
+        public override bool CanRead => true;
+        public override bool CanSeek => true;
+        public override bool CanWrite => false;
+
+        public override void Flush()
+        {
+        }
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                CryptographicOperations.ZeroMemory(piece);
+                aes.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 

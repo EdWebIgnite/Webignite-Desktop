@@ -7,7 +7,11 @@ namespace Webignite.Services;
 public sealed record CrawlProgress(int PagesRead, int PagesWaiting, int LinksChecked, string Now);
 
 /// <summary>What a crawl found.</summary>
-public sealed record CrawlResult(IReadOnlyList<CrawlRow> Rows, bool StoppedAtLimit, bool Cancelled);
+public sealed record CrawlResult(IReadOnlyList<CrawlRow> Rows, bool StoppedAtLimit, bool Cancelled)
+{
+    /// <summary>How many pages the browser couldn't draw, so what the server sent was read in its place.</summary>
+    public int NotDrawn { get; init; }
+}
 
 /// <summary>
 /// Walks a website from one address: reads each page of the same site, follows its links, and checks that the
@@ -52,6 +56,24 @@ public sealed class SiteCrawler(HttpClient http)
         var waiting = new Queue<(Uri Url, Uri? FoundOn)>();
         waiting.Enqueue((start, null));
         var stoppedAtLimit = false;
+        var notDrawn = 0;
+        if (rendered is { } draw)
+        {
+            // A browser that trips over one page costs that page, not the whole crawl.
+            rendered = async (url, stop) =>
+            {
+                try
+                {
+                    return await draw(url, stop);
+                }
+                catch (Exception e) when (!stop.IsCancellationRequested)
+                {
+                    Webignite.Data.AppLog.Write("Drawing a page for a crawl", e);
+                    notDrawn++;
+                    return null;
+                }
+            };
+        }
         var cancelled = false;
 
         // Pages, a few at a time; each one's links are added to the queue as it comes back.
@@ -164,7 +186,7 @@ public sealed class SiteCrawler(HttpClient http)
                 problems.Add("Another page has the same title.");
             return new CrawlRow(page, problems, broken);
         }).ToList();
-        return new CrawlResult(rows, stoppedAtLimit, cancelled);
+        return new CrawlResult(rows, stoppedAtLimit, cancelled) { NotDrawn = notDrawn };
     }
 
     private async Task<RobotsRules> RobotsAsync(Uri start, CancellationToken cancel)

@@ -41,12 +41,12 @@ public static class TypedTasks
         }
         var todo = new TaskItem
         {
-            Id = TaskItem.NewId(), Title = TaskTyping.TitleWithoutProject(typed), Due = typed.Due, For = typed.For, CompanyId = typed.CompanyId,
-            Created = DateTimeOffset.UtcNow,
+            Id = TaskItem.NewId(), Title = TaskTyping.TitleWithoutProject(typed), Due = typed.Due, DueTime = typed.DueTime,
+            For = typed.For, CompanyId = typed.CompanyId, Created = DateTimeOffset.UtcNow,
         };
         services.Store.SaveTask(todo);
         services.TodayChanged();
-        services.OfferUndo(Added(todo.Title, typed.Due, today, null), () =>
+        services.OfferUndo(Added(todo.Title, typed.Due, today, null) + TaskTyping.LeftOut(typed, team), () =>
         {
             services.Store.DeleteTask(todo.Id);
             services.TodayChanged();

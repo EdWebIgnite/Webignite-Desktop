@@ -79,8 +79,31 @@ public static class Journals
             : new JournalEntry
             {
                 Id = "money-" + entry.Id, Date = entry.Date, Memo = Memo("Money out", entry), Source = JournalSource.MoneyOut, SourceId = entry.Id,
-                Lines = [JournalLine.Dr(ChartOfAccounts.ForExpenseCategory(entry.Category), entry.Amount, entry.Party), JournalLine.Cr(bank, entry.Amount, entry.Party)],
+                // A refund is an expense of less than nothing: the same two accounts the other way round.
+                Lines = entry.Amount < 0
+                    ? [JournalLine.Dr(bank, -entry.Amount, entry.Party), JournalLine.Cr(ChartOfAccounts.ForExpenseCategory(entry.Category), -entry.Amount, entry.Party)]
+                    : [JournalLine.Dr(ChartOfAccounts.ForExpenseCategory(entry.Category), entry.Amount, entry.Party), JournalLine.Cr(bank, entry.Amount, entry.Party)],
             };
+    }
+
+    /// <summary>The id of the entry with what was in the bank before the first thing kept here.</summary>
+    public const string OpeningId = "opening-bank";
+
+    /// <summary>
+    /// What was in the bank before the first entry, as money the business already had: dated the day before, so it is in
+    /// the bank from the start and is no income of any year. An overdraft is less than nothing. Null for nothing.
+    /// </summary>
+    public static JournalEntry? Opening(decimal inBank, DateOnly firstEntry, IReadOnlyCollection<Account> chart)
+    {
+        if (inBank == 0)
+            return null;
+        var bank = ChartOfAccounts.WithRole(chart, AccountRole.Bank)!.Code;
+        var kept = ChartOfAccounts.WithRole(chart, AccountRole.RetainedEarnings)!.Code;
+        return new JournalEntry
+        {
+            Id = OpeningId, Date = firstEntry.AddDays(-1), Memo = "In the bank at the start", Source = JournalSource.Opening,
+            Lines = inBank > 0 ? [JournalLine.Dr(bank, inBank), JournalLine.Cr(kept, inBank)] : [JournalLine.Dr(kept, -inBank), JournalLine.Cr(bank, -inBank)],
+        };
     }
 
     private static string Memo(string what, Webignite.Core.Finance.MoneyEntry entry) =>

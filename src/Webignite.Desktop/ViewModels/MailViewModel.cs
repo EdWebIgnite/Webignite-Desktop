@@ -368,6 +368,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         OnPropertyChanged(nameof(ShowsAssistants));
         OnPropertyChanged(nameof(ShowsMailList));
         OnPropertyChanged(nameof(EmptyText));
+        ServerSearchChanged();
         searching?.Cancel();
         searching = null;
         var query = value.Trim();
@@ -401,6 +402,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         for (var i = 0; i < Filters.Count; i++)
             Filters[i].IsOn = filters[i] == value;
         OnPropertyChanged(nameof(EmptyText));
+        ServerSearchChanged();
         ShowMessages();
     }
 
@@ -419,7 +421,10 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         var foldersOpened = services.Settings.OpenedMailFolders;
         foreach (var account in MailboxOrder.Sort(accounts, services.Settings.MailboxOrder))
         {
-            var node = new MailboxNodeViewModel(account, services.Store.ListMailFolders(account.Id), this)
+            var inMailbox = services.Store.ListMailFolders(account.Id);
+            var othersSnoozed = inMailbox.FirstOrDefault(Snooze.IsSnoozeFolder) is { } snoozed
+                && Snooze.HoldsOthers(services.Store.ListMailSummaries(account.Id, snoozed.Path), services.Settings.Snooze.Snoozed);
+            var node = new MailboxNodeViewModel(account, inMailbox, this, othersSnoozed)
             {
                 IsFolded = MailboxFolding.IsFolded(opened, account.Id),
                 IsOwnFolded = MailboxFolding.IsFolded(ownOpened, account.Id),
@@ -587,6 +592,13 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         OnPropertyChanged(nameof(EmptyText));
     }
 
+    /// <summary>An answer was found on the server: Waiting for a reply shows without what it answered.</summary>
+    internal void WaitingChanged()
+    {
+        if (Filter == MailFilter.Waiting)
+            ShowMessages();
+    }
+
     private void ShowMessages(IReadOnlyList<MailSummary>? searched = null)
     {
         var picked = PickedRows.Select(r => Key(r.Summary)).ToHashSet();
@@ -599,7 +611,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         if (Filter == MailFilter.Waiting)
             list = MailWaiting.Find(services, DateTimeOffset.Now).Select(u => u.Mail); // sent mail from every mailbox, whatever folder is open
         else if (Search.Trim().Length > 0)
-            list = searched ?? services.Store.SearchMail(ids, Search.Trim());
+            list = WithServerFinds(searched ?? services.Store.SearchMail(ids, Search.Trim()));
         else if (CurrentCategory is { } category)
             list = services.Store.FindMail(ids, s => MailCategories.Has(s, category.Keyword) && !InBin(s), 500);
         else if (CurrentFolder is { Kind: FolderKind.Important })
@@ -629,7 +641,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         }
         var clientOf = ClientMail.Finder(services.Clients.List());
         var arrival = SnoozePart.Arrival();
-        var threads = Conversations ? MailThreads.Group(kept, arrival) : MailThreads.Single(kept, arrival);
+        var threads = Conversations ? MailThreads.Group(kept, arrival, accounts.Select(a => a.Address)) : MailThreads.Single(kept, arrival);
         rebuilding = true;
         try
         {

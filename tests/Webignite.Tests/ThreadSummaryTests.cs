@@ -131,7 +131,8 @@ public sealed class ThreadSummaryRequestTests : IDisposable
         store.SaveMailSummaries([new MailSummary
         {
             AccountId = "work", Folder = "INBOX", Uid = uid, Subject = subject, Date = new DateTimeOffset(2026, 11, 30, 8, 0, 0, TimeSpan.Zero).AddHours(hours),
-            From = new MailPerson(from, from.ToLowerInvariant().Replace(' ', '.') + "@example.com"), MessageId = $"m{uid}@example.com",
+            From = new MailPerson(from, from.ToLowerInvariant().Replace(' ', '.') + "@example.com"),
+            To = [new MailPerson("Me", "me@example.com"), new MailPerson("Tom Reid", "tom.reid@example.com"), new MailPerson("Alex Mercer", "alex.mercer@example.com")], MessageId = $"m{uid}@example.com",
         }]);
         store.SaveMailBody("work", "INBOX", uid, stream.ToArray());
     }

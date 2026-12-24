@@ -162,11 +162,11 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             Say(picked.Count == 0 ? "Pick the pages to take out first." : "A PDF needs at least one page.", problem: false);
             return;
         }
+        Restamp([.. Enumerable.Range(0, Pages.Count).Where(i => !picked.Contains(i))]);
         foreach (var i in picked.OrderDescending())
         {
             Pages[i].Free();
             Pages.RemoveAt(i);
-            stamps.RemoveAll(s => s.Page == i);
         }
         Changed = true;
         Renumber();
@@ -187,14 +187,22 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         Pages.Clear();
         foreach (var row in staying)
             Pages.Add(row);
-        stamps.Clear(); // placed by page number, which just changed
+        Restamp([.. staying.Select(row => rows.IndexOf(row))]);
         Changed = true;
         Renumber();
     }
 
+    // What was filled in is kept by page number, so it follows its page to its new place.
+    private void Restamp(IReadOnlyList<int> pages)
+    {
+        var following = PdfPlan.Follow(stamps, pages);
+        stamps.Clear();
+        stamps.AddRange(following);
+    }
+
     // Saving
 
-    /// <summary>Writes over the first file; the old one goes to the Recycle Bin, so it can be got back.</summary>
+    /// <summary>Writes over the first file; the old one goes to the Recycle Bin where there is one, so it can be got back.</summary>
     [RelayCommand]
     private Task Save()
     {
@@ -207,9 +215,28 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         {
             var built = await Build(Plan, stamps);
             var path = main.Path;
-            FileOps.Recycle([path]);
-            await File.WriteAllBytesAsync(path, built);
-            Saved($"Saved {main.Name}. The old copy is in the Recycle Bin.");
+            // Written beside it first, so the old file only goes once the new one is safely there.
+            var fresh = path + ".saving";
+            var oldGone = false;
+            try
+            {
+                await File.WriteAllBytesAsync(fresh, built);
+                // Where there is no Recycle Bin, saving over it is what was asked: nothing to keep, so nothing is claimed.
+                var kept = File.Exists(path) && FileOps.HasBin(path) && FileOps.Delete([path]) == Webignite.Core.Files.Deleted.InBin;
+                oldGone = !File.Exists(path);
+                File.Move(fresh, path, overwrite: true);
+                Saved($"Saved {main.Name}." + (kept ? " The old copy is in the Recycle Bin." : ""));
+            }
+            catch (Exception e) when (oldGone && File.Exists(fresh) && e is (IOException or UnauthorizedAccessException))
+            {
+                // The old one is in the Recycle Bin, so the new one is the only copy here: it stays, under its passing name.
+                throw new IOException($"{e.Message} What you made is beside it as {Path.GetFileName(fresh)}, and the old one is in the Recycle Bin. Use Save as to keep it.", e);
+            }
+            finally
+            {
+                if (!oldGone && File.Exists(fresh))
+                    File.Delete(fresh);
+            }
         });
     }
 
@@ -250,7 +277,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             return;
         }
         var path = Beside(PdfPlan.PartName(Main!.Name, chosen));
-        await File.WriteAllBytesAsync(path, await Build([.. chosen.Select(i => Pages[i].Page)], []));
+        await File.WriteAllBytesAsync(path, await Build([.. chosen.Select(i => Pages[i].Page)], PdfPlan.Follow(stamps, chosen)));
         Say($"Made {Path.GetFileName(path)}.", problem: false);
     });
 
@@ -261,7 +288,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         foreach (var group in groups)
         {
             var path = Beside(PdfPlan.PartName(Main!.Name, group));
-            await File.WriteAllBytesAsync(path, await Build([.. group.Select(i => Pages[i].Page)], []));
+            await File.WriteAllBytesAsync(path, await Build([.. group.Select(i => Pages[i].Page)], PdfPlan.Follow(stamps, group)));
         }
         Say($"Made {groups.Count} PDFs beside {Main!.Name}.", problem: false);
     });

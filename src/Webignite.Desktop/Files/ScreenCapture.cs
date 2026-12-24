@@ -139,6 +139,7 @@ public sealed class GlobalHotkey : IShortcutKeys
     private readonly string place;
     private readonly Avalonia.Controls.Win32Properties.CustomWndProcHookCallback hook;
     private bool registered;
+    private Hotkey? set;
 
     /// <param name="id">Different for each shortcut the window holds, e.g. one for screenshots and one for recording.</param>
     /// <param name="place">The part of Settings where the keys are picked, for the note when they're taken.</param>
@@ -164,25 +165,18 @@ public sealed class GlobalHotkey : IShortcutKeys
         if (keys.Ctrl) modifiers |= 0x2;
         if (keys.Shift) modifiers |= 0x4;
         if (keys.Win) modifiers |= 0x8;
-        registered = RegisterHotKey(handle, id, modifiers, VirtualKey(keys.Key));
+        set = keys;
+        registered = RegisterHotKey(handle, id, modifiers, keys.VirtualKey);
         return registered ? null : $"Another program already uses {keys}. Pick other keys in Settings, {place}.";
     }
-
-    private static uint VirtualKey(string key) => key switch
-    {
-        "PrintScreen" => 0x2C,
-        "Pause" => 0x13,
-        "ScrollLock" => 0x91,
-        "Insert" => 0x2D,
-        _ when key.Length == 1 => key[0], // letters and digits are their own codes
-        _ => 0x70 + (uint)(int.Parse(key[1..], System.Globalization.CultureInfo.InvariantCulture) - 1), // F1 = 0x70
-    };
 
     private IntPtr Hook(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message == WmHotkey && wParam == id)
         {
             handled = true;
+            if (set is { Ctrl: true, Alt: true } keys && AltGr.Typed(keys.VirtualKey, keys.Shift))
+                return IntPtr.Zero;
             pressed();
         }
         return IntPtr.Zero;

@@ -30,6 +30,21 @@ public static class SyncLimits
     public const long WorkspaceBytes = 500L * 1024 * 1024;
     public const long WorkspaceRecords = 200_000;
 
+    /// <summary>
+    /// Kept back when the workspace is full, for records at most <see cref="SmallPayload"/>: files stop there, while
+    /// tasks, invoices and messages still go for a good while.
+    /// </summary>
+    public const long WorkspaceReserve = 50L * 1024 * 1024;
+    public const int SmallPayload = 64 * 1024;
+
+    /// <summary>
+    /// Whether a workspace holding so much has no room for a push that adds <paramref name="more"/> records and
+    /// <paramref name="grows"/> letters to it. One that adds nothing always goes, so a full one can still be put right.
+    /// </summary>
+    public static bool IsFull(long records, long bytes, long more, long grows, int largest) =>
+        (more > 0 && records + more > WorkspaceRecords)
+        || (grows > 0 && bytes + grows > (largest <= SmallPayload ? WorkspaceBytes + WorkspaceReserve : WorkspaceBytes));
+
     public const int LongestKind = 20;
 
     /// <summary>

@@ -11,9 +11,10 @@ public sealed record XeroTarget(string AccountCode, string TaxType = "NONE", str
 /// <summary>
 /// Puts quotes and invoices into Xero as drafts, one careful step at a time. What is about to be sent
 /// is saved first, every write is tried once, and what Xero saved is read back and compared. Nothing
-/// here approves, sends or emails anything in Xero. A draft already in Xero can be changed and updated the same way.
+/// here approves, sends or emails anything in Xero. Each step changes only what it is about, on the document as
+/// stored now (<c>update</c>), so a payment or a note put on it in those seconds stays. A draft already in Xero can be changed and updated the same way.
 /// </summary>
-public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument> save, Func<IReadOnlyCollection<string>> linkedXeroIds)
+public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, Func<StoredDocument, StoredDocument>, StoredDocument> update, Func<IReadOnlyCollection<string>> linkedXeroIds)
 {
     public abstract record Result(StoredDocument Stored)
     {
@@ -76,32 +77,33 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
                 return new Result.Stopped(stored, "Xero didn't let Ignis add the items to Products and Services. If Xero was connected "
                     + "before items were added, disconnect and connect Xero again in Settings, so it may manage items, then try again. (" + e.Message + ")");
             }
-            stored = save(stored with { Document = doc });
+            stored = update(stored, s => s with { Document = WithCodes(s.Document, doc) });
+            doc = stored.Document;
         }
 
         // From here on, every step is saved before the next, so a crash or a dropped line leaves a clear trail.
         var payload = XeroPayload.Build(doc, contact?.Id ?? "", target.AccountCode, target.TaxType, doc.Number, target.BrandingThemeId);
-        stored = save(stored with { Xero = stored.Xero with { State = XeroWriteState.Writing, ContactId = contact?.Id, Sent = payload.ToJsonString(), Problems = [] } });
+        stored = update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.Writing, ContactId = contact?.Id, Sent = payload.ToJsonString(), Problems = [] } });
 
         try
         {
             if (contact is null)
             {
                 var newContact = XeroPayload.NewContact(doc.Customer, customerEmail);
-                var made = await api.PutAsync("Contacts", new JsonObject { ["Contacts"] = new JsonArray(newContact) }, stored.Id + "-contact", cancel);
+                var made = await api.PutAsync("Contacts", new JsonObject { ["Contacts"] = new JsonArray(newContact) }, KeyFor(stored.Id + "-contact", newContact.ToJsonString()), cancel);
                 var id = XeroApi.Str(made["Contacts"]?[0]?["ContactID"]);
                 if (id.Length == 0)
                     throw new XeroUncertainException("Xero didn't say which contact it made. Check Xero.");
                 payload["Contact"] = new JsonObject { ["ContactID"] = id };
-                stored = save(stored with { Xero = stored.Xero with { ContactId = id, Sent = payload.ToJsonString() } });
+                stored = update(stored, s => s with { Xero = s.Xero with { ContactId = id, Sent = payload.ToJsonString() } });
             }
 
             var created = await api.PutAsync(Resource(doc) + "?unitdp=4", new JsonObject { [Resource(doc)] = new JsonArray(JsonNode.Parse(payload.ToJsonString())) },
-                stored.Id + "-document", cancel);
+                KeyFor(stored.Id + "-document", payload.ToJsonString()), cancel);
             var record = created[Resource(doc)]?[0] as JsonObject ?? throw new XeroUncertainException("Xero's reply had no document in it. Use Check Xero.");
-            stored = save(stored with
+            stored = update(stored, s => s with
             {
-                Xero = stored.Xero with
+                Xero = s.Xero with
             {
                 State = XeroWriteState.CreatedUnverified,
                 Id = XeroApi.Str(record[IdKey(doc)]),
@@ -111,13 +113,13 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
         }
         catch (XeroUncertainException e)
         {
-            stored = save(stored with { Xero = stored.Xero with { State = XeroWriteState.Uncertain, Problems = [e.Message] } });
+            stored = update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.Uncertain, Problems = [e.Message] } });
             return new Result.Stopped(stored, e.Message);
         }
         catch (XeroException e)
         {
             // Xero turned the document down, so nothing was made (a new contact may have been).
-            stored = save(stored with { Xero = stored.Xero with { State = XeroWriteState.None, Sent = null, Problems = [e.Message] } });
+            stored = update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.None, Sent = null, Problems = [e.Message] } });
             return new Result.Stopped(stored, e.Message);
         }
         return await VerifyAsync(stored, cancel);
@@ -141,7 +143,7 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
         if (!XeroStatuses.IsDraft(status))
         {
             // Approved or deleted in Xero meanwhile: the change here is put aside and it goes back to how Xero has it.
-            stored = save(XeroEdits.StopChanging(stored, status) ?? stored);
+            stored = update(stored, s => XeroEdits.StopChanging(s, status) ?? s);
             return new Result.Stopped(stored, $"It isn't a draft in Xero any more ({status.ToLowerInvariant()}), so the change wasn't sent. Change it in Xero.");
         }
 
@@ -165,38 +167,39 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
             {
                 return new Result.Stopped(stored, "Xero didn't let Ignis add the items to Products and Services. Disconnect and connect Xero again in Settings, then try again. (" + e.Message + ")");
             }
-            stored = save(stored with { Document = doc });
+            stored = update(stored, s => s with { Document = WithCodes(s.Document, doc) });
+            doc = stored.Document;
         }
 
         // Every line is sent, so Xero swaps the old lines for these.
         var payload = XeroPayload.Build(doc, contactId, target.AccountCode, target.TaxType, doc.Number ?? stored.Xero.Number, target.BrandingThemeId);
         payload[IdKey(doc)] = id;
         var body = payload.ToJsonString();
-        stored = save(stored with { Xero = stored.Xero with { State = XeroWriteState.Writing, ContactId = contactId, Sent = body, Problems = [] } });
-        var key = stored.Id + "-update-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body)))[..16];
+        stored = update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.Writing, ContactId = contactId, Sent = body, Problems = [] } });
+        var key = KeyFor(stored.Id + "-update", body);
         try
         {
             var updated = await api.PostAsync(Resource(doc) + "?unitdp=4", new JsonObject { [Resource(doc)] = new JsonArray(JsonNode.Parse(body)) }, key, cancel);
             var record = updated[Resource(doc)]?[0] as JsonObject ?? throw new XeroUncertainException("Xero's reply had no document in it. Use Check Xero.");
-            stored = save(stored with
+            stored = update(stored, s => s with
             {
-                Xero = stored.Xero with
+                Xero = s.Xero with
                 {
                     State = XeroWriteState.CreatedUnverified,
-                    Number = XeroApi.Str(record[NumberKey(doc)]) is { Length: > 0 } n ? n : stored.Xero.Number,
+                    Number = XeroApi.Str(record[NumberKey(doc)]) is { Length: > 0 } n ? n : s.Xero.Number,
                 },
                 BeforeChange = null,
             });
         }
         catch (XeroUncertainException e)
         {
-            stored = save(stored with { Xero = stored.Xero with { State = XeroWriteState.Uncertain, Problems = [e.Message] } });
+            stored = update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.Uncertain, Problems = [e.Message] } });
             return new Result.Stopped(stored, e.Message);
         }
         catch (XeroException e)
         {
             // Xero turned the change down, so its copy is as it was. Still being changed here.
-            stored = save(stored with { Xero = stored.Xero with { State = XeroWriteState.Editing, Problems = [e.Message] } });
+            stored = update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.Editing, Problems = [e.Message] } });
             return new Result.Stopped(stored, e.Message);
         }
         return await VerifyAsync(stored, cancel);
@@ -216,9 +219,26 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
             var existing = await api.ExistingAsync(doc.Kind == DocumentKind.Quote, stored.Xero.ContactId, cancel);
             if (XeroRules.FindOurs(doc, stored.Xero.ContactId, existing, linkedXeroIds()) is not { } ours)
                 return Unsure(stored, "Couldn't find exactly one matching draft in Xero. Look in Xero, then use Start over if it isn't there.");
-            stored = save(stored with { Xero = stored.Xero with { Id = ours.Id, Number = ours.Number, State = XeroWriteState.CreatedUnverified } });
+            stored = update(stored, s => s with { Xero = s.Xero with { Id = ours.Id, Number = ours.Number, State = XeroWriteState.CreatedUnverified } });
         }
         return await VerifyAsync(stored, cancel);
+    }
+
+    // The key Xero knows a write by, so the same one sent twice is done once. What is sent is part of it: one Xero turned
+    // down, then put right here, is a new write, not the old one again with other words under the same key.
+    private static string KeyFor(string step, string body) =>
+        step + "-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body)))[..16];
+
+    // The item codes found or made for the lines, put on the document as it is now.
+    private static Document WithCodes(Document now, Document coded)
+    {
+        var codes = coded.Lines.Where(l => !string.IsNullOrWhiteSpace(l.Product) && !string.IsNullOrEmpty(l.ItemCode))
+            .GroupBy(l => l.Product!.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ItemCode, StringComparer.OrdinalIgnoreCase);
+        return now with
+        {
+            Lines = [.. now.Lines.Select(l => !string.IsNullOrWhiteSpace(l.Product) && string.IsNullOrEmpty(l.ItemCode) && codes.TryGetValue(l.Product.Trim(), out var code)
+                ? l with { ItemCode = code } : l)],
+        };
     }
 
     private async Task<Document> WithItemsAsync(Document doc, string documentId, CancellationToken cancel)
@@ -248,11 +268,11 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
 
     /// <summary>After a person has checked Xero and found nothing, the document can be sent again.</summary>
     public StoredDocument StartOver(StoredDocument stored) =>
-        stored.Xero.Id is not null ? stored : save(stored with { Xero = stored.Xero with { State = XeroWriteState.None, Sent = null, Problems = [] } });
+        stored.Xero.Id is not null ? stored : update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.None, Sent = null, Problems = [] } });
 
     private Result.Stopped Unsure(StoredDocument stored, string message)
     {
-        stored = save(stored with { Xero = stored.Xero with { State = XeroWriteState.Uncertain, Problems = [message] } });
+        stored = update(stored, s => s with { Xero = s.Xero with { State = XeroWriteState.Uncertain, Problems = [message] } });
         return new Result.Stopped(stored, message);
     }
 
@@ -264,12 +284,12 @@ public sealed class XeroDrafts(XeroApi api, Func<StoredDocument, StoredDocument>
         var reply = await api.GetAsync($"{Resource(doc)}/{stored.Xero.Id}?unitdp=4", cancel);
         var actual = reply[Resource(doc)]?[0] as JsonObject ?? throw new XeroException("Xero didn't send the document back.");
         var differences = XeroPayload.Verify(doc, sent, actual);
-        stored = save(stored with
+        stored = update(stored, s => s with
         {
             Status = DocumentStatus.InXero,
-            Xero = stored.Xero with
+            Xero = s.Xero with
             {
-                Number = XeroApi.Str(actual[NumberKey(doc)]) is { Length: > 0 } n ? n : stored.Xero.Number,
+                Number = XeroApi.Str(actual[NumberKey(doc)]) is { Length: > 0 } n ? n : s.Xero.Number,
                 State = differences.Count == 0 ? XeroWriteState.Verified : XeroWriteState.Mismatch,
                 Problems = differences,
             },

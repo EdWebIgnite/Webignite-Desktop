@@ -13,7 +13,7 @@ public sealed partial class LocalStore
     public Retainer SaveRetainer(Retainer retainer)
     {
         MarkStillHere("retainer", retainer.Id);
-        return Put("retainers", RetainerContext, retainer.Id, retainer with { Changed = clock.GetUtcNow() });
+        return Told(Put("retainers", RetainerContext, retainer.Id, retainer with { Changed = clock.GetUtcNow() }));
     }
 
     /// <summary>A retainer as it came from the other PC, keeping its time.</summary>

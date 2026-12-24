@@ -28,6 +28,16 @@ public static class CompanyBilling
     public static string XeroTaxType(Company? company) =>
         VatRate(company) is not null && company!.XeroTaxType is { Length: > 0 } type ? type : "NONE";
 
+    /// <summary>Xero's name for sales at 0%, to a client marked zero-rated.</summary>
+    public const string XeroZeroRated = "ZERORATEDOUTPUT";
+
+    /// <summary>
+    /// The Xero tax rate for one document's lines, so Xero works out the VAT Ignis shows: none when it carries no VAT
+    /// (dated before the registration), zero-rated at 0%, else the company's sales rate.
+    /// </summary>
+    public static string XeroTaxType(Company? company, Document document) =>
+        document.VatRate switch { null => "NONE", 0 => VatRate(company) is null ? "NONE" : XeroZeroRated, _ => XeroTaxType(company) };
+
     /// <summary>Puts a company's currency and VAT on a new document, so a company switch changes both.</summary>
     public static Document Apply(Document doc, Company company) => doc with
     {
@@ -51,6 +61,12 @@ public static class CompanyBilling
             tax -= Money.Cents(discount * rate / 100m);
         return Money.Cents(tax);
     }
+
+    /// <summary>The company a customer is billed by: the one on their latest quote or invoice that has one, or null.</summary>
+    public static string? ForCustomer(IEnumerable<StoredDocument> documents, string? customer) =>
+        Clients.ClientDirectory.Key(customer) is { Length: > 0 } key
+            ? documents.Where(d => d.Document.CompanyId is not null && Clients.ClientDirectory.Key(d.Document.Customer.Name) == key).MaxBy(d => d.Updated)?.Document.CompanyId
+            : null;
 
     /// <summary>The start a company's numbers of this kind have, if it set one.</summary>
     public static string? Prefix(DocumentKind kind, Company? company) =>

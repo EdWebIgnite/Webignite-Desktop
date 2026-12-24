@@ -14,19 +14,25 @@ public sealed partial class LocalStore
     private readonly ThreadLocal<int> inOneGo = new();
     private long rememberedStamp;
 
+    /// <summary>
+    /// A mark that is another one as soon as anything in the database has changed, from here or from the connector.
+    /// SQLite counts this connection's own writes, and separately notices anyone else's, so compare it only with one
+    /// taken on the same thread.
+    /// </summary>
+    public (long Changes, long Version) ChangeMark()
+    {
+        using var command = Command("SELECT total_changes(), data_version FROM pragma_data_version");
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        return (reader.GetInt64(0), reader.GetInt64(1));
+    }
+
     private IReadOnlyList<T> Remembered<T>(string key, Func<IReadOnlyList<T>> read)
     {
         // Inside a set of writes not yet finished, what is read may still be undone, so it is never kept.
         if (inOneGo.Value > 0)
             return read();
-        // SQLite counts this connection's own writes, and separately notices anyone else's.
-        (long, long) look;
-        using (var command = Command("SELECT total_changes(), data_version FROM pragma_data_version"))
-        using (var reader = command.ExecuteReader())
-        {
-            reader.Read();
-            look = (reader.GetInt64(0), reader.GetInt64(1));
-        }
+        var look = ChangeMark();
         if (look != lastLook.Value)
         {
             lastLook.Value = look;

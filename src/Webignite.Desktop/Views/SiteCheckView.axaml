@@ -18,7 +18,7 @@
           <Button Classes="quiet" Content="Watch it" Command="{Binding WatchCommand}"
                   ToolTip.Tip="Check it every 15 minutes and say when it goes down" />
         </StackPanel>
-        <TextBox Text="{Binding Address}" PlaceholderText="A domain or web address, e.g. karoocoffee.co.za" FontSize="15">
+        <TextBox Text="{Binding Address}" PlaceholderText="A domain or web address, e.g. karoocoffee.co.za" FontSize="{DynamicResource Text15}">
           <TextBox.KeyBindings>
             <KeyBinding Gesture="Enter" Command="{Binding CheckDomainCommand}" />
           </TextBox.KeyBindings>
@@ -68,7 +68,7 @@
         <Button Classes="link" HorizontalAlignment="Left" Content="{Binding SpeedKeyLink}" Command="{Binding AskForSpeedKeyCommand}" />
         <Grid ColumnDefinitions="140,24,*" IsVisible="{Binding HasSpeed}">
           <StackPanel Grid.Column="0" Spacing="2">
-            <TextBlock Text="{Binding SpeedScore}" FontSize="48" FontWeight="Bold" Classes.problem="{Binding SpeedIsProblem}" />
+            <TextBlock Text="{Binding SpeedScore}" FontSize="{DynamicResource Text48}" FontWeight="Bold" Classes.problem="{Binding SpeedIsProblem}" />
             <TextBlock Classes="muted" Text="{Binding SpeedVerdict}" />
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="out of 100. 90 and up is good." TextWrapping="Wrap" />
             <TextBlock FontSize="{DynamicResource Text12}" Text="{Binding SpeedChange}" TextWrapping="Wrap" Margin="0,4,0,0"
@@ -97,7 +97,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                     Text="Images are usually the biggest win. The Website images tool under Tools makes them smaller." />
+                     Text="Images are usually the biggest win. Smaller pictures, under Tools, makes them smaller." />
         </StackPanel>
       </StackPanel>
     </Border>

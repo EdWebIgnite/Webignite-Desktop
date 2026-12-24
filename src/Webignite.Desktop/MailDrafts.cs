@@ -20,11 +20,17 @@ public sealed record MailDraft(MailAccount From, string? To, string Subject, str
     /// <summary>Anything else worth saying above the mail.</summary>
     public string? Note { get; init; }
 
+    /// <summary>The note warns of something to put right or think about before sending.</summary>
+    public bool NoteWarns { get; init; }
+
     /// <summary>Claude or ChatGPT, when one of them drafted it: said above the mail.</summary>
     public string? DraftedBy { get; init; }
 
     /// <summary>The Message-ID of the mail this answers or follows up, so it joins that conversation (a chase).</summary>
     public string? InReplyTo { get; init; }
+
+    /// <summary>The calendar part of an answer to an invite (<see cref="Webignite.Core.Calendar.InviteAnswers"/>).</summary>
+    public string? CalendarAnswer { get; init; }
 
     /// <summary>Runs once the mail has gone, given who it went to, e.g. to tell Xero.</summary>
     public Func<IReadOnlyList<MailPerson>, Task>? AfterSent { get; init; }
@@ -120,6 +126,7 @@ public sealed class MailDrafts(AppServices services)
             InReplyTo = draft.InReplyTo,
             References = draft.InReplyTo is { Length: > 0 } answered ? [answered] : [],
             DraftedBy = draft.DraftedBy,
+            CalendarAnswer = draft.CalendarAnswer,
         };
         // Only a step given in BeforeSend tells Xero anything; putting on the branded layout doesn't.
         Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = draft.Layout is null && draft.BeforeSend is null ? null : async m =>
@@ -127,6 +134,8 @@ public sealed class MailDrafts(AppServices services)
             var ready = draft.BeforeSend is { } before ? await before(m) with { ToldXeroSent = true } : m;
             return draft.Layout is { } layout ? ready with { Layout = layout() } : ready;
         };
-        return services.Go.ComposeMail(mail, DraftNotes.For(to.People.Count, draft.NoAddress, draft.Unfilled, draft.Note), draft.AfterSent, beforeSend);
+        var note = DraftNotes.For(to.People.Count, draft.NoAddress, draft.Unfilled, draft.Note) is { } text
+            ? new DraftNote(text, draft.NoteWarns || DraftNotes.IsProblem(to.People.Count, draft.Unfilled)) : null;
+        return services.Go.ComposeMail(mail, note, draft.AfterSent, beforeSend);
     }
 }

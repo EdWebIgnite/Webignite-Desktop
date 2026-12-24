@@ -57,8 +57,11 @@ public sealed partial class ContactsViewModel
             Show(saved);
     }
 
+    private Action? stopAsking;
+
     private void LoadActivity(Person person)
     {
+        stopAsking?.Invoke();
         TheirDocuments.Clear();
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (person.ClientId is { } clientId && services.Clients.Get(clientId) is { } client)
@@ -74,15 +77,43 @@ public sealed partial class ContactsViewModel
         TheirMailLoaded.Forget("Reading mail with a person");
     }
 
-    // Finding their mail means unlocking cached mail, so it's read off the screen's thread.
+    // Finding their mail means unlocking cached mail, so it's read off the screen's thread. What is here shows first; the
+    // mail servers are asked for the rest.
     private async Task LoadTheirMail(Person person, int run)
     {
         var accounts = services.Store.ListMailAccounts();
         var found = await Task.Run(() => services.Store.FindMail(accounts.Select(a => a.Id), m => ContactRules.InvolvedIn(person, m), limit: 8));
         if (run != reading || open?.Id != person.Id)
             return;
+        ShowTheirMail(found, accounts);
+        if (!services.MailBeyond.CanAsk)
+            return;
+        using var asking = new CancellationTokenSource();
+        Action stop = asking.Cancel;
+        stopAsking = stop;
+        IReadOnlyList<MailSummary>? more = null;
+        try
+        {
+            more = await services.MailBeyond.WithAsync([.. person.Emails.Select(e => e.Value)], m => ContactRules.InvolvedIn(person, m), 8, asking.Token);
+        }
+        finally
+        {
+            if (stopAsking == stop)
+                stopAsking = null;
+        }
+        if (run != reading || open?.Id != person.Id || more is not { Count: > 0 })
+            return;
+        ShowTheirMail([.. MailSearch.Newest([.. found, .. more]).Take(8)], accounts);
+        if (services.MailBeyond.Remember(person, more, DateOnly.FromDateTime(DateTime.Today)))
+            await LoadLastInTouch(person, touching);
+    }
+
+    private void ShowTheirMail(IReadOnlyList<MailSummary> found, IReadOnlyList<MailAccount> accounts)
+    {
+        TheirMail.Clear();
         foreach (var mail in found)
-            TheirMail.Add(new ClientMailRow(mail, accounts.First(a => a.Id == mail.AccountId), services.Store));
+            if (accounts.FirstOrDefault(a => a.Id == mail.AccountId) is { } account)
+                TheirMail.Add(new ClientMailRow(mail, account, services.Store));
         OnPropertyChanged(nameof(HasTheirMail));
     }
 

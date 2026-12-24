@@ -97,26 +97,30 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
 
     private static string DeviceName => Environment.MachineName;
 
-    private async Task<Reply<T>> Send<T>(HttpMethod method, string path, object? body, bool signedIn, CancellationToken cancel, bool retried = false)
+    private async Task<Reply<T>> Send<T>(HttpMethod method, string path, object? body, bool signedIn, CancellationToken cancel, int tries = 0)
     {
         if (SyncAddress.Problem(Settings.ServerAddress) is { } addressProblem)
             return new Reply<T>(default, addressProblem);
         // Why the sign-in couldn't be renewed, as it is: a server that can't be reached isn't a reason to sign in again.
         if (signedIn && await EnsureAccess(cancel) is { } noAccess)
             return new Reply<T>(default, noAccess);
+        var used = accessToken;
         try
         {
             using var request = new HttpRequestMessage(method, Endpoint(path));
             if (body is not null)
                 request.Content = JsonContent.Create(body, body.GetType(), options: Json);
             if (signedIn)
-                request.Headers.Authorization = new("Bearer", accessToken);
+                request.Headers.Authorization = new("Bearer", used);
             using var response = await http.SendAsync(request, cancel);
-            // The access token was replaced meanwhile (the kept sign-in was refreshed elsewhere): refresh once and try again.
-            if (signedIn && !retried && response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            // The access token was replaced meanwhile (the kept sign-in was refreshed elsewhere): refresh and try again. More
+            // than once, as two clients in one app may take turns; a sign-in that is over stops at the refresh.
+            if (signedIn && tries < TriesAtMost && response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                accessToken = null;
-                return await Send<T>(method, path, body, signedIn, cancel, retried: true);
+                // Another request here may have renewed it already: throwing that one away too would have them renew in turns.
+                if (accessToken == used)
+                    accessToken = null;
+                return await Send<T>(method, path, body, signedIn, cancel, tries + 1);
             }
             var text = await response.Content.ReadAsStringAsync(cancel);
             lastFailure = null;
@@ -136,6 +140,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
         }
     }
 
+    private const int TriesAtMost = 5;
     private const string SignInAgain = "Sign in again.";
 
     // One at a time, across the whole app. The server hands out a new kept sign-in with each renewal and takes an old

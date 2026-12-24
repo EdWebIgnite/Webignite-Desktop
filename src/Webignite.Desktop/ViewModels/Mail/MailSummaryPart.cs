@@ -41,17 +41,17 @@ public sealed partial class MailSummaryPart(AppServices services, MailViewModel 
             var messages = new List<ThreadMessage>();
             foreach (var mail in thread)
             {
-                byte[] mime;
+                string text;
                 try
                 {
-                    mime = await services.Mail.GetMessageAsync(account, mail.Folder, mail.Uid);
+                    var mime = await services.Mail.GetMessageAsync(account, mail.Folder, mail.Uid);
+                    text = await Task.Run(() => Webignite.Mail.MailReader.Text(Webignite.Mail.MailReader.Parse(mime)));
                 }
                 catch (Webignite.Mail.MailException)
                 {
                     messages.Add(new ThreadMessage(mail.From?.Name, mail.From?.Address ?? "", mail.Date, mail.Preview));
                     continue;
                 }
-                var text = await Task.Run(() => Webignite.Mail.MailReader.Text(Webignite.Mail.MailReader.Parse(mime)));
                 messages.Add(new ThreadMessage(mail.From?.Name, mail.From?.Address ?? "", mail.Date, text));
             }
             var own = page.Accounts.Select(a => a.Address);
@@ -118,7 +118,7 @@ public sealed partial class ThreadSummaryCard : ObservableObject
             Message = MailDrafts.NoMailbox;
             return;
         }
-        var person = services.Contacts.List().FirstOrDefault(c => c.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase));
+        var person = Webignite.Core.Clients.ContactRules.Called(services.Contacts.List(), name);
         var (subject, body) = ThreadSummaries.Brief(Summary, Subject, person?.Name ?? name);
         var opened = services.Drafts.Open(new MailDraft(mailbox, person?.Email, subject, body)
         {

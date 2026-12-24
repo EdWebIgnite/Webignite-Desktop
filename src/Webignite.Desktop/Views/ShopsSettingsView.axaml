@@ -8,7 +8,7 @@
   <StackPanel Spacing="12">
     <TextBlock Classes="h2" Text="Shops" />
     <TextBlock Classes="muted" TextWrapping="Wrap"
-               Text="Banks spell one shop many ways: PRET A MANGER 123 LONDON, PRET*A*MANGER LDN. Give the shop a name and its spellings, and every one counts as that shop for categories, receipts and the other company check. A * stands for anything, and a web address such as pret.co.uk also matches receipts mailed from it. Spends always keep the bank's own text, shown under the name." />
+               Text="Banks spell one shop many ways: WOOLWORTHS 0123 SANDTON, WOOLWORTHS*CAPE TOWN. Give the shop a name and its spellings, and every one counts as that shop for categories, receipts and the other company check. A * stands for anything, and a web address such as woolworths.co.za also matches receipts mailed from it. Spends always keep the bank's own text, shown under the name." />
 
     <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasShops}"
                Text="No shops named yet. Add one below, or right-click a card spend in Money and pick This is the same shop as." />
@@ -44,7 +44,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBox Text="{Binding NewSpelling}" Width="200" Margin="0,0,0,6" PlaceholderText="Add a spelling, then Enter"
-                         c:FormKeys.Enter="{Binding AddSpellingCommand}" ToolTip.Tip="As the bank or receipt writes it, e.g. PRET*A*MANGER or pret.co.uk" />
+                         c:FormKeys.Enter="{Binding AddSpellingCommand}" ToolTip.Tip="As the bank or receipt writes it, e.g. WOOLWORTHS*SANDTON or woolworths.co.za" />
               </WrapPanel>
             </StackPanel>
           </DockPanel>
@@ -53,8 +53,8 @@
     </ItemsControl>
 
     <Grid ColumnDefinitions="*,8,*,8,Auto" c:FormKeys.Enter="{Binding AddShopCommand}">
-      <TextBox Text="{Binding NewName}" PlaceholderText="Shop's name, e.g. Pret A Manger" />
-      <TextBox Grid.Column="2" Text="{Binding NewSpelling}" PlaceholderText="A spelling, e.g. PRET*A*MANGER" />
+      <TextBox Text="{Binding NewName}" PlaceholderText="Shop's name, e.g. Woolworths" />
+      <TextBox Grid.Column="2" Text="{Binding NewSpelling}" PlaceholderText="A spelling, e.g. WOOLWORTHS*SANDTON" />
       <Button Grid.Column="4" Classes="quiet" Content="Add shop" Command="{Binding AddShopCommand}" />
     </Grid>
     <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

@@ -29,7 +29,7 @@ public static class QrText
         return null;
     }
 
-    public static string Build(QrKind kind, string text, string? wifiPassword = null, WifiSecurity security = WifiSecurity.Wpa)
+    public static string Build(QrKind kind, string text, string? wifiPassword = null, WifiSecurity security = WifiSecurity.Wpa, string? country = null)
     {
         text = text.Trim();
         return kind switch
@@ -38,7 +38,7 @@ public static class QrText
             QrKind.Wifi => $"WIFI:T:{(security switch { WifiSecurity.Wep => "WEP", WifiSecurity.Open => "nopass", _ => "WPA" })};S:{Escape(text)};"
                 + (security == WifiSecurity.Open ? "" : $"P:{Escape(wifiPassword ?? "")};") + ";",
             QrKind.Email => "mailto:" + text,
-            QrKind.Phone => "tel:" + Phone(text),
+            QrKind.Phone => "tel:" + Phone(text, country ?? Here()),
             _ => text,
         };
     }
@@ -56,16 +56,43 @@ public static class QrText
         return builder.ToString();
     }
 
-    /// <summary>A South African number in international form, so it dials from any phone: 082 555 0142 becomes +27825550142.</summary>
-    public static string Phone(string text)
+    // The country codes of numbers written with a 0 in front, which goes when the code is put on.
+    private static readonly Dictionary<string, string> Codes = new(StringComparer.OrdinalIgnoreCase)
     {
-        var digits = new string(text.Where(c => char.IsDigit(c) || c == '+').ToArray());
+        ["ZA"] = "27", ["NA"] = "264", ["ZW"] = "263", ["ZM"] = "260", ["KE"] = "254", ["TZ"] = "255", ["UG"] = "256", ["NG"] = "234", ["GH"] = "233",
+        ["GB"] = "44", ["IE"] = "353", ["FR"] = "33", ["DE"] = "49", ["NL"] = "31", ["BE"] = "32", ["CH"] = "41", ["AT"] = "43", ["SE"] = "46",
+        ["AU"] = "61", ["NZ"] = "64", ["IN"] = "91", ["AE"] = "971", ["IL"] = "972",
+    };
+
+    /// <summary>
+    /// The number in international form, so it dials from any phone: 082 555 0142 becomes +27825550142 on a PC set to
+    /// South Africa (<paramref name="country"/>, "ZA"). A country not known here leaves the number as it was typed.
+    /// </summary>
+    public static string Phone(string text, string country)
+    {
+        var digits = new string([.. text.Where(c => char.IsAsciiDigit(c) || c == '+')]);
         if (digits.StartsWith('+'))
             return digits;
-        if (digits.StartsWith("27", StringComparison.Ordinal) && digits.Length == 11)
-            return "+" + digits;
-        if (digits.StartsWith('0') && digits.Length == 10)
-            return "+27" + digits[1..];
-        return digits;
+        if (digits.StartsWith("00", StringComparison.Ordinal))
+            return "+" + digits[2..];
+        if (!Codes.TryGetValue(country, out var code))
+            return digits;
+        if (digits.StartsWith('0') && digits.Length >= 9)
+            return "+" + code + digits[1..];
+        // Typed with the code but no plus: 27 21 555 0000.
+        return digits.StartsWith(code, StringComparison.Ordinal) && digits.Length >= code.Length + 8 ? "+" + digits : digits;
+    }
+
+    // The country Windows is set to.
+    private static string Here()
+    {
+        try
+        {
+            return System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName;
+        }
+        catch (ArgumentException)
+        {
+            return ""; // a PC with no region set
+        }
     }
 }

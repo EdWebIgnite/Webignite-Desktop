@@ -24,7 +24,7 @@ public static class SocialImages
     }
 
     /// <summary>
-    /// Every size wanted, saved into a folder, named after what each is for. The picture is read once. Gives how
+    /// Every size wanted, saved into a folder, named after what each is for; a name already there gets "(2)". The picture is read once. Gives how
     /// many were made and how many had to be enlarged.
     /// </summary>
     public static (int Made, int Soft, string Last) Save(string path, string? name, IReadOnlyList<SocialSize> sizes, SocialFocus focus, string format, string folder)
@@ -37,7 +37,8 @@ public static class SocialImages
             using var cut = Cut(picture, size, focus, size.Width, size.Height);
             using var data = cut.Encode(format == "png" ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 90)
                 ?? throw new IOException("The picture couldn't be saved in that format.");
-            last = Path.Combine(folder, SocialSizes.FileName(name, size, format));
+            last = Path.Combine(folder, Webignite.Core.Files.FileNames.Unique(SocialSizes.FileName(name, size, format), false,
+                Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).OfType<string>()));
             File.WriteAllBytes(last, data.ToArray());
             made++;
             if (SocialSizes.Soft(picture.Width, picture.Height, size, focus))

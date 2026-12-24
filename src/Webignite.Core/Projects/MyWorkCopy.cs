@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.Json;
+using Webignite.Core.Phone;
 using Webignite.Core.Tasks;
 
 namespace Webignite.Core.Projects;
@@ -32,14 +35,52 @@ public sealed record MyWorkLine
 /// My tasks as the PC has them, for my phone: what is still to do, from projects of my own and shared ones, and
 /// my to-dos. It goes to the sync server locked with the workspace key like everything else, as one record for each
 /// person, and only that person's phone shows it; a PC never takes it in, so your partner's Ignis doesn't show
-/// your own projects. The PC sends it once a phone was signed in from it.
+/// your own projects. The PC sends it once a phone was signed in from it. With the personal key the lines go in
+/// <see cref="Locked"/>, as the calendar does, so your partner's PC and the server can't read them; <see cref="Lines"/>
+/// then only holds a line asking for the phone app's update, which is all a phone from before this shows.
 /// </summary>
-public sealed record MyWorkCopy(string Of, IReadOnlyList<MyWorkLine> Lines);
+public sealed record MyWorkCopy(string Of, IReadOnlyList<MyWorkLine> Lines, string? Locked = null);
 
 public static class MyWorkCopies
 {
     /// <summary>Lines kept at most, the soonest due first, so the record stays well under what the server takes.</summary>
     public const int MostLines = 800;
+
+    /// <summary>Letters the locked lines may come to: locked twice they grow by three quarters, and the server takes 512 KB.</summary>
+    private const int MostLocked = 270_000;
+
+    /// <summary>The copy with its lines locked with the personal key; the same lines lock to the same text, so they aren't sent again.</summary>
+    public static MyWorkCopy Lock(MyWorkCopy copy, byte[] personalKey)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        var lines = copy.Lines;
+        var text = JsonSerializer.Serialize(lines, Sync.RecordLock.Json);
+        while (lines.Count > 1 && Encoding.UTF8.GetByteCount(text) > MostLocked)
+        {
+            // The soonest due stay, as in Make.
+            lines = [.. lines.OrderBy(l => l.Due ?? DateOnly.MaxValue).Take(lines.Count * 3 / 4).OrderBy(l => l.Id, StringComparer.Ordinal)];
+            text = JsonSerializer.Serialize(lines, Sync.RecordLock.Json);
+        }
+        return new MyWorkCopy(copy.Of, [new MyWorkLine { Id = "update", Title = "Update Ignis on this phone to see your tasks" }], PersonalLock.Seal(text, personalKey));
+    }
+
+    /// <summary>The copy with its lines readable again; null when this phone hasn't the key they were locked with.</summary>
+    public static MyWorkCopy? Open(MyWorkCopy copy, byte[]? personalKey)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        if (copy.Locked is null)
+            return copy; // from a PC that doesn't lock them yet
+        if (PersonalLock.Open(copy.Locked, personalKey) is not { } text)
+            return null;
+        try
+        {
+            return JsonSerializer.Deserialize<List<MyWorkLine>>(text, Sync.RecordLock.Json) is { } lines ? new MyWorkCopy(copy.Of, lines) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Words kept of each line's notes; the phone shows a glance, the PC has the rest.</summary>
     public const int NotesKept = 280;
@@ -86,7 +127,7 @@ public static class MyWorkCopies
     private static string Cut(string? notes)
     {
         var text = (notes ?? "").Trim();
-        return text.Length <= NotesKept ? text : text[..NotesKept].TrimEnd() + "…";
+        return text.Length <= NotesKept ? text : Writing.PlainText.Cut(text, NotesKept).TrimEnd() + "…";
     }
 
     /// <summary>

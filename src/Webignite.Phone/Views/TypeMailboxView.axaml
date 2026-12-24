@@ -8,11 +8,11 @@
     <StackPanel Margin="16,20" Spacing="14">
       <StackPanel>
         <TextBlock Classes="label" Text="Email address" />
-        <TextBox Text="{Binding Address}" PlaceholderText="e.g. eddie@webignite.co.za" />
+        <TextBox Text="{Binding Address}" PlaceholderText="e.g. thandi@karoocoffee.co.za" />
       </StackPanel>
       <StackPanel>
         <TextBlock Classes="label" Text="Your name as people see it" />
-        <TextBox Text="{Binding DisplayName}" PlaceholderText="e.g. Eddie, Webignite" />
+        <TextBox Text="{Binding DisplayName}" PlaceholderText="e.g. Thandi, Karoo Coffee" />
       </StackPanel>
       <StackPanel>
         <TextBlock Classes="label" Text="Password" />

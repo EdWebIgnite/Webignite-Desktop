@@ -151,6 +151,10 @@ public static class MailSearch
         || summary.To.Any(p => Has(p.Name, word) || Has(p.Address, word))
         || summary.Cc.Any(p => Has(p.Name, word) || Has(p.Address, word));
 
+    /// <summary>Finds put together newest first, each mail once, though a server may keep it in two folders (Gmail's All Mail).</summary>
+    public static IReadOnlyList<MailSummary> Newest(IEnumerable<MailSummary> found) =>
+        [.. found.DistinctBy(m => (m.AccountId, string.IsNullOrWhiteSpace(m.MessageId) ? $"{m.Folder}|{m.Uid}" : m.MessageId)).OrderByDescending(m => m.Date)];
+
     private static bool Has(string? text, string word) => text?.Contains(word, StringComparison.OrdinalIgnoreCase) == true;
 }
 

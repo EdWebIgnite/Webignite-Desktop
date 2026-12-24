@@ -49,6 +49,32 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return (saved, saved is null ? string.Join(" ", problems) : null);
     }
 
+    /// <summary>How long a deleted task's files stay, well past any Undo.</summary>
+    public static readonly TimeSpan KeepsDeletedFiles = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// Takes the files of tasks deleted over 30 days ago off this PC; the tasks' own records stay, marked deleted, for
+    /// sync. A task your partner moved into a project of their own looks deleted here too, but keeps its files, as it
+    /// comes back when they move it back. Returns how many tasks' files went. Reads every task, so off the screen's thread.
+    /// </summary>
+    public int ClearDeletedFiles()
+    {
+        if (!Directory.Exists(AttachmentsFolder))
+            return 0;
+        var before = clock.GetUtcNow() - KeepsDeletedFiles;
+        var cleared = 0;
+        foreach (var task in store.ListProjectTasks().Where(t => t.Deleted is { } gone && gone.At < before
+            && !(t.Fields.TryGetValue("project", out var moved) && moved == gone) && Webignite.Core.Sync.SyncLimits.IdIsFine(t.Id)))
+        {
+            var folder = Path.Combine(AttachmentsFolder, task.Id);
+            if (!Directory.Exists(folder))
+                continue;
+            TryDelete(folder);
+            cleared++;
+        }
+        return cleared;
+    }
+
     /// <summary>Takes a file off a task and deletes the copy kept with the app.</summary>
     public ProjectTask? Detach(string taskId, string attachmentId)
     {
@@ -330,7 +356,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         if (GetTask(id) is not { } current)
             return (null, ["The task is gone."]);
         var changed = change(current);
-        changed = changed with { Id = current.Id, ProjectId = current.ProjectId, Title = changed.Title.Trim() };
+        changed = ProjectRules.Redated(current, changed) with { Id = current.Id, ProjectId = current.ProjectId, Title = changed.Title.Trim() };
         var problems = ProjectRules.Check(changed, changed.ParentId is { } parent ? GetTask(parent) : null);
         if (changed.ParentId is not null && AllTasks(current.ProjectId).Any(t => t.ParentId == id))
             problems = [.. problems, "A task with subtasks can't become a subtask."];
@@ -498,6 +524,45 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return (moved, []);
     }
 
+    /// <summary>Where a task is, with its subtasks and the tasks waiting on them, so a move out of the project can be put back whole.</summary>
+    public MovedTask? PlaceOf(string id)
+    {
+        if (GetTask(id) is not { } task)
+            return null;
+        var all = AllTasks(task.ProjectId);
+        var going = TaskDependencies.Going(task, all);
+        return new MovedTask(task, [.. all.Where(t => t.ParentId == id)],
+            [.. all.Where(t => !going.Contains(t.Id)).SelectMany(t => t.BlockedBy.Where(going.Contains).Select(on => (t.Id, on)))]);
+    }
+
+    /// <summary>
+    /// Undo for <see cref="MoveTask"/>: back to the project it came from, under its heading and its parent task if they
+    /// are still there, in its place, waiting on what it waited on and with the tasks that waited on it waiting again.
+    /// </summary>
+    public (ProjectTask? Saved, IReadOnlyList<string> Problems) MoveBack(MovedTask from)
+    {
+        undoing = true;
+        try
+        {
+            var moved = MoveTask(from.Task.Id, from.Task.ProjectId);
+            if (moved.Saved is null)
+                return moved;
+            var headings = Headings(from.Task.ProjectId).Select(h => h.Id).ToHashSet(StringComparer.Ordinal);
+            var parent = from.Task.ParentId is { } id && GetTask(id) is { ParentId: null } p && p.ProjectId == from.Task.ProjectId ? id : null;
+            var back = ChangeTask(from.Task.Id, t => t with
+            {
+                HeadingId = from.Task.HeadingId is { } heading && headings.Contains(heading) ? heading : null, ParentId = parent, Order = from.Task.Order,
+            });
+            foreach (var (waits, on) in from.Subtasks.Append(from.Task).SelectMany(t => t.BlockedBy.Select(on => (t.Id, on))).Concat(from.Waiting))
+                AddDependency(waits, on); // says why and does nothing when that task has gone meanwhile
+            return back.Saved is null ? back : (GetTask(from.Task.Id), []);
+        }
+        finally
+        {
+            undoing = false;
+        }
+    }
+
     // Comments and the feed, as Asana's. In shared projects they sync with the rest (see SyncService).
 
     /// <summary>A task's comments, not deleted, oldest first.</summary>
@@ -518,7 +583,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         if (GetTask(taskId) is not { } task)
             return (null, "The task is gone.");
         var now = Now();
-        var comment = new TaskComment { Id = ProjectRules.NewId(), TaskId = taskId, ProjectId = task.ProjectId, Text = text.Trim(), Mentions = MentionsIn(text) };
+        var comment = new TaskComment { Id = ProjectRules.NewId(), TaskId = taskId, ProjectId = task.ProjectId, Text = text.Trim(), Mentions = MentionsIn(text), AskedBy = AskedBy(now.By) };
         var saved = store.SaveComment(ProjectRules.Stamped(null, comment, now));
         FollowFor(task, saved, now);
         Changed?.Invoke(task.ProjectId);
@@ -537,6 +602,9 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         Changed?.Invoke(current.ProjectId);
         return saved;
     }
+
+    // Claude and ChatGPT write for the person whose PC this is.
+    private string? AskedBy(string by) => Actors.IsAssistant(by) ? store.GetSetting<TeamSettings>("team")?.Me?.Id : null;
 
     private IReadOnlyList<string> MentionsIn(string text) => TaskTalk.Mentions(text, store.GetSetting<TeamSettings>("team") ?? new TeamSettings());
 
@@ -584,7 +652,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         var message = new ProjectMessage
         {
             Id = ProjectRules.NewId(), ProjectId = projectId, ReplyTo = replyTo, Subject = replyTo is null ? subject.Trim() : "",
-            Text = text.Trim(), Mentions = MentionsIn(text),
+            Text = text.Trim(), Mentions = MentionsIn(text), AskedBy = AskedBy(me()),
         };
         var saved = store.SaveMessage(ProjectRules.Stamped(null, message, Now()));
         Changed?.Invoke(projectId);
@@ -614,7 +682,8 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
 
     public void RestoreMessage(ProjectMessage message)
     {
-        store.SaveMessage(message with { Deleted = null });
+        // Changed now, after the delete: the merge with the other PC goes by which came last (RecordMerge).
+        store.SaveMessage(message with { Deleted = null, Changed = Now() });
         Changed?.Invoke(message.ProjectId);
     }
 
@@ -656,7 +725,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
 
     public void RestoreComment(TaskComment comment)
     {
-        store.SaveComment(comment with { Deleted = null });
+        store.SaveComment(comment with { Deleted = null, Changed = Now() });
         Changed?.Invoke(comment.ProjectId);
     }
 
@@ -783,6 +852,9 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
 
 /// <summary>A template laid on a project: the project before, the board that went, and what the template made.</summary>
 public sealed record TemplateLaid(Project Before, ProjectWork Gone, IReadOnlyList<Heading> Headings, IReadOnlyList<ProjectTask> Tasks);
+
+/// <summary>A task as it was before it moved to another project, its subtasks, and which tasks waited on which of them.</summary>
+public sealed record MovedTask(ProjectTask Task, IReadOnlyList<ProjectTask> Subtasks, IReadOnlyList<(string TaskId, string On)> Waiting);
 
 /// <summary>What a delete took away, or moved, so Undo can put it back.</summary>
 public sealed record ProjectWork(IReadOnlyList<Project> Projects, IReadOnlyList<Heading> Headings, IReadOnlyList<ProjectTask> Tasks)

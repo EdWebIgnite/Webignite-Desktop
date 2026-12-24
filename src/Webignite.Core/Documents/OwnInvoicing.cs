@@ -10,6 +10,12 @@ public sealed record OwnIssue
     public DateTimeOffset Issued { get; init; }
     public IReadOnlyList<OwnPayment> Payments { get; init; } = [];
 
+    /// <summary>
+    /// Payments recorded by mistake and taken off again. Kept so the other PC, which may still have one, takes it off
+    /// too when the two are put together, rather than bringing it back.
+    /// </summary>
+    public IReadOnlyList<OwnPayment> TakenOff { get; init; } = [];
+
     /// <summary>Credit notes against it, made here: each takes its amount off what's owed.</summary>
     public IReadOnlyList<OwnCredit> Credits { get; init; } = [];
 
@@ -28,7 +34,11 @@ public sealed record OwnCredit(string Number, DateOnly Date, decimal Amount, str
 
 /// <summary>Money received against an invoice made in Webignite: on a day, how much, and a note (EFT, PayFast).</summary>
 /// <summary>A payment recorded here. <paramref name="FromCredit"/>: paid from credit the client had with us (<see cref="ClientCredit"/>), not new money.</summary>
-public sealed record OwnPayment(DateOnly Date, decimal Amount, string? Note = null, DateTimeOffset Recorded = default, bool FromCredit = false);
+public sealed record OwnPayment(DateOnly Date, decimal Amount, string? Note = null, DateTimeOffset Recorded = default, bool FromCredit = false)
+{
+    /// <summary>Whether two are the same payment, as when two PCs' copies are put together: the day, the amount and when it was recorded.</summary>
+    public bool Is(OwnPayment other) => (Date, Amount, Recorded) == (other.Date, other.Amount, other.Recorded);
+}
 
 /// <summary>
 /// Quotes and invoices made in Webignite instead of Xero, once Eddie switches that on: numbered carrying on from the
@@ -96,7 +106,7 @@ public static partial class OwnInvoicing
         if (!CanIssue(s))
             return null;
         var typed = s.Document.Number?.Trim();
-        var taken = all.Where(o => o.Id != s.Id && o.Document.Kind == s.Document.Kind).Select(NumberOf).OfType<string>()
+        var taken = all.Where(o => o.Id != s.Id && o.Document.Kind == s.Document.Kind && !DeletedNumbers.IsStandIn(o)).Select(NumberOf).OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Given by the sync server (SharedNumbers), the number is that one, whatever was typed.
         var number = !string.IsNullOrWhiteSpace(given) ? given.Trim()
@@ -168,6 +178,35 @@ public static partial class OwnInvoicing
             Xero = recorded.Xero with { PaidOn = payments.Max(p => p.Date) },
         };
     }
+
+    /// <summary>
+    /// Takes a payment off again, recorded by mistake: what it paid is owed once more, and an invoice it had settled is
+    /// open again. Null when the invoice doesn't have that payment, or is voided.
+    /// </summary>
+    public static StoredDocument? TakeOff(StoredDocument s, OwnPayment payment)
+    {
+        if (s.Own is not { Voided: null } own || !own.Payments.Any(p => p.Is(payment)))
+            return null;
+        var left = own.Payments.Where(p => !p.Is(payment)).ToList();
+        // The day it was paid goes by the payments still on it, and is worked out again when they settle it.
+        return Settle(s with { Own = own with { Payments = left, TakenOff = [.. own.TakenOff, payment] }, Xero = s.Xero with { PaidOn = null } });
+    }
+
+    /// <summary>
+    /// Puts back a payment taken off, for Undo. It is recorded anew, now, so the mark that took the first one off (which
+    /// the other PC may have by now) doesn't take this one off as well.
+    /// </summary>
+    public static StoredDocument? PutBack(StoredDocument s, OwnPayment payment, DateTimeOffset now) =>
+        s.Own is not { Voided: null } own ? null
+        : Settle(s with { Own = own with { Payments = [.. own.Payments.Append(payment with { Recorded = now }).OrderBy(p => p.Date)] }, Xero = s.Xero with { PaidOn = null } });
+
+    /// <summary>
+    /// The payment on the invoice that a line under Money received stands for: the same day and amount, and of several
+    /// alike the one recorded nearest to when the line was made. Null when none is.
+    /// </summary>
+    public static OwnPayment? PaymentFor(StoredDocument s, Finance.MoneyEntry entry) =>
+        s.Own?.Payments.Where(p => !p.FromCredit && p.Date == entry.Date && p.Amount == entry.Amount)
+            .MinBy(p => (p.Recorded - entry.Created).Duration());
 
     /// <summary>The word on the row for one made here: Sent, Part paid, Part credited, or how it was settled.</summary>
     public static string Status(StoredDocument s) =>
@@ -259,7 +298,7 @@ public static partial class OwnInvoicing
         if (own.Voided is { } voided)
             return s.Settled?.As == Settlement.Voided ? s : s with { Settled = new SettledState { On = voided, As = Settlement.Voided } };
         if (Due(s) > 0)
-            return s.Settled?.As is Settlement.Paid or Settlement.Credited ? s with { Settled = null } : s;
+            return s.Settled?.As is Settlement.Paid or Settlement.Credited ? s with { Settled = null, Xero = s.Xero with { PaidOn = null } } : s;
         var how = SettledAs(s);
         if (s.Settled?.As == how)
             return PaidDay(s);
@@ -279,10 +318,11 @@ public static partial class OwnInvoicing
 
     /// <summary>
     /// Numbers given to more than one quote or invoice made here, as when both PCs made one final before either heard
-    /// of the other's. Each needs one of them voided and made again, so no two clients have the same number.
+    /// of the other's. Each needs one of them voided and made again, so no two clients have the same number. Two
+    /// companies each have their own run, so the same number from both is no clash; one with no company counts in every run.
     /// </summary>
     public static IReadOnlyList<string> Clashes(IEnumerable<StoredDocument> all) =>
         [.. all.Where(d => d.Own is { Voided: null } && d.Status == DocumentStatus.Issued)
             .GroupBy(d => (d.Document.Kind, Number: d.Own!.Number.Trim().ToUpperInvariant()))
-            .Where(g => g.Count() > 1).Select(g => g.First().Own!.Number).Order(StringComparer.OrdinalIgnoreCase)];
+            .Where(g => g.Count() > 1 && (g.Any(d => d.Document.CompanyId is null) || g.GroupBy(d => d.Document.CompanyId).Any(c => c.Count() > 1))).Select(g => g.First().Own!.Number).Order(StringComparer.OrdinalIgnoreCase)];
 }

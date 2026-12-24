@@ -42,9 +42,25 @@ public static class BackupRules
             : null;
     }
 
-    /// <summary>The oldest backups beyond the newest <see cref="Keep"/>. Only the app's own backup files are ever counted.</summary>
-    public static IReadOnlyList<BackupFile> ToRemove(IEnumerable<BackupFile> files, int keep = Keep) =>
-        files.OrderByDescending(f => f.Made).Skip(keep).ToList();
+    /// <summary>
+    /// The backups to take off: all but the newest <see cref="Keep"/>, and the last one of each of the newest
+    /// <see cref="Keep"/> days, so backing up by hand many times in a day doesn't push the days before it out. Only the
+    /// app's own backup files are ever counted.
+    /// </summary>
+    public static IReadOnlyList<BackupFile> ToRemove(IEnumerable<BackupFile> files, int keep = Keep)
+    {
+        var newest = files.OrderByDescending(f => f.Made).ToList();
+        var kept = newest.Take(keep).Concat(newest.GroupBy(f => f.Made.ToLocalTime().Date).Take(keep).Select(day => day.First())).ToHashSet();
+        return [.. newest.Where(f => !kept.Contains(f))];
+    }
+
+    /// <summary>What to add after a new password when there are backups made with the one before; empty when there are none.</summary>
+    public static string OlderNeedOldPassword(int older) => older switch
+    {
+        0 => "",
+        1 => " The backup made before now still opens only with the old password, so keep that one too until it has gone.",
+        _ => $" The {older} backups made before now still open only with the old password, so keep that one too until they have gone.",
+    };
 
     /// <summary>Why a backup password can't be used, or null when it's fine.</summary>
     public static string? PasswordProblem(string password, string repeated)
@@ -77,6 +93,10 @@ public static class BackupRules
     /// <summary>Whether Settings shows backups in red: off, the last one failed, or none for over two days.</summary>
     public static bool IsProblem(BackupSettings settings, bool hasPassword, DateTimeOffset now) =>
         !hasPassword || LastFailed(settings) || Overdue(settings, hasPassword, now);
+
+    /// <summary>True when a backup password is set and backing up was tried, but it has never once worked.</summary>
+    public static bool NeverWorked(BackupSettings settings, bool hasPassword) =>
+        hasPassword && settings.LastBackup is null && LastFailed(settings);
 
     /// <summary>True when backups have been failing or missing for more than two days, worth a red note.</summary>
     public static bool Overdue(BackupSettings settings, bool hasPassword, DateTimeOffset now) =>

@@ -213,6 +213,7 @@
         <Border Classes="card calcard" c:FormKeys.Enter="{Binding AddEventCommand}">
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Text="Add an event" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Events stay on this PC. Tasks in shared projects sync." TextWrapping="Wrap" IsVisible="{Binding StaysHere}" />
             <TextBox Text="{Binding NewTitle}" PlaceholderText="What it is" />
             <Grid ColumnDefinitions="100,8,*">
               <TextBox Text="{Binding NewTime}" PlaceholderText="Time" ToolTip.Tip="e.g. 9:30 or 14:00. Empty means all day." />

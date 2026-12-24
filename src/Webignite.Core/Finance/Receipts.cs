@@ -19,7 +19,7 @@ public static class Receipts
     /// papers, so they don't need one.
     /// </summary>
     public static bool IsMissing(MoneyEntry entry) =>
-        entry.Kind == EntryKind.Expense && entry.Receipt is null && entry.Category is not ("Bank fees" or "Tax");
+        entry.Kind == EntryKind.Expense && entry.Amount > 0 && entry.Receipt is null && entry.Category is not ("Bank fees" or "Tax");
 
     /// <summary>"2 expenses have no receipt yet", or empty when none are missing.</summary>
     public static string MissingLine(IEnumerable<MoneyEntry> entries) => entries.Count(IsMissing) switch

@@ -13,29 +13,33 @@ namespace Webignite.Mail;
 /// </summary>
 public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
 {
-    private readonly Dictionary<string, (CancellationTokenSource Stop, Task Running)> watching = [];
+    private readonly Dictionary<string, (CancellationTokenSource Stop, Task Running, MailAccount Account, string Password)> watching = [];
     private readonly Lock gate = new();
 
     /// <summary>A mailbox's inbox has new mail (or mail went away); told on a background thread, with the mailbox's id.</summary>
     public Action<string>? NewMail { get; set; }
 
-    /// <summary>Watches exactly these mailboxes: new ones start, ones no longer there stop.</summary>
+    /// <summary>
+    /// Watches exactly these mailboxes: new ones start, ones no longer there stop, and one whose server, sign-in or
+    /// password changed starts again with the new ones.
+    /// </summary>
     public void Keep(IReadOnlyList<MailAccount> accounts)
     {
         lock (gate)
         {
-            var wanted = accounts.Where(a => !string.IsNullOrEmpty(secrets.Read(MailService.SecretName(a)))).ToDictionary(a => a.Id);
-            foreach (var id in watching.Keys.Where(id => !wanted.ContainsKey(id)).ToList())
+            var wanted = accounts.Select(a => (Account: a, Password: secrets.Read(MailService.SecretName(a)) ?? "")).Where(w => w.Password.Length > 0).ToDictionary(w => w.Account.Id);
+            foreach (var id in watching.Where(w => !wanted.TryGetValue(w.Key, out var now) || !MailAccounts.SameSignIn(w.Value.Account, now.Account) || w.Value.Password != now.Password)
+                .Select(w => w.Key).ToList())
             {
                 watching[id].Stop.Cancel();
                 watching.Remove(id);
             }
-            foreach (var (id, account) in wanted)
+            foreach (var (id, (account, password)) in wanted)
             {
                 if (watching.ContainsKey(id))
                     continue;
                 var stop = new CancellationTokenSource();
-                watching[id] = (stop, Task.Run(() => Watch(account, stop.Token)));
+                watching[id] = (stop, Task.Run(() => Watch(account, stop.Token)), account, password);
             }
         }
     }
@@ -50,7 +54,7 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
                 if (secrets.Read(MailService.SecretName(account)) is not { Length: > 0 } password)
                     return;
                 using var client = MailTls.Checked(new ImapClient { Timeout = 60_000 });
-                await client.ConnectAsync(account.ImapHost, account.ImapPort, SecureSocketOptions.Auto, stop);
+                await client.ConnectAsync(account.ImapHost, account.ImapPort, MailTls.Security(account.ImapHost, account.ImapPort), stop);
                 await client.AuthenticateAsync(account.SignInName, password, stop);
                 if (!client.Capabilities.HasFlag(ImapCapabilities.Idle))
                 {
@@ -109,8 +113,8 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
         List<Task> running;
         lock (gate)
         {
-            foreach (var (stop, _) in watching.Values)
-                stop.Cancel();
+            foreach (var watch in watching.Values)
+                watch.Stop.Cancel();
             running = [.. watching.Values.Select(w => w.Running)];
             watching.Clear();
         }

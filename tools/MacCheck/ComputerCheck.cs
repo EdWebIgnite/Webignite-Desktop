@@ -59,7 +59,7 @@ internal static class ComputerCheck
             var name = $"ignis check {Guid.NewGuid():N}.txt";
             var file = Path.Combine(folder, name);
             File.WriteAllText(file, "for the Bin");
-            FileOps.Recycle([file]);
+            FileOps.Delete([file]);
             var bin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".Trash", name);
             return !File.Exists(file) && File.Exists(bin);
         });
@@ -67,7 +67,7 @@ internal static class ComputerCheck
         {
             try
             {
-                FileOps.Recycle([Path.Combine(folder, "never there.txt")]);
+                FileOps.Delete([Path.Combine(folder, "never there.txt")]);
                 return false;
             }
             catch (IOException)

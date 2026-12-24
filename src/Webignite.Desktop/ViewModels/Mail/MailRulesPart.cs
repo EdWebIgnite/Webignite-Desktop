@@ -36,8 +36,8 @@ public sealed partial class MailRulesPart(AppServices services, MailViewModel pa
         _ => null,
     };
 
-    /// <summary>Runs every rule once on the mail in the open folder, or in every inbox. Returns how many mails changed.</summary>
-    internal async Task<int> RunRulesNow()
+    /// <summary>What every rule would do to the mail in the open folder, or in every inbox, before anything is done.</summary>
+    internal IReadOnlyList<RuleOutcome> PlanRules()
     {
         IEnumerable<MailSummary> mail = page.CurrentFolder switch
         {
@@ -46,9 +46,26 @@ public sealed partial class MailRulesPart(AppServices services, MailViewModel pa
                 .SelectMany(f => services.Store.ListMailSummaries(a.Id, f.Path, 5000))),
             _ => [],
         };
-        var outcomes = MailRules.Apply(services.Settings.MailRules.Rules, mail);
-        if (outcomes.Count > 0)
-            await services.MailCheck.CarryAsync(outcomes, e => page.SetStatus("A mail rule couldn't finish: " + e, true));
-        return outcomes.Count;
+        return services.MailCheck.Possible(MailRules.Apply(services.Settings.MailRules.Rules, mail), e => page.SetStatus(e, true));
+    }
+
+    /// <summary>The names shown for a folder and a category, for the line that says what would change.</summary>
+    internal string Preview(IReadOnlyList<RuleOutcome> outcomes) => MailRules.Preview(outcomes,
+        (account, path) => services.Store.ListMailFolders(account).FirstOrDefault(f => f.Path == path)?.Name ?? path,
+        keyword => page.CategoryList.FirstOrDefault(c => c.Keyword.Equals(keyword, StringComparison.OrdinalIgnoreCase))?.Name ?? keyword);
+
+    /// <summary>Does what was planned, with Undo.</summary>
+    internal async Task RunRulesNow(IReadOnlyList<RuleOutcome> outcomes)
+    {
+        void Problem(string e) => page.SetStatus("A mail rule couldn't finish: " + e, true);
+        var done = await services.MailCheck.CarryAsync(outcomes, Problem);
+        if (done.Count > 0)
+            services.OfferUndo($"The mail rules changed {MailViewModel.Count(done.Count)}", () => UndoRules(done).Forget("Undoing the mail rules", tell: true));
+    }
+
+    private async Task UndoRules(IReadOnlyList<RuleDone> done)
+    {
+        await services.MailCheck.PutBackAsync(done, e => page.SetStatus("Not all of it could be put back: " + e, true));
+        page.Reload();
     }
 }

@@ -12,7 +12,7 @@ public sealed partial class ProjectsViewModel
 
     /// <summary>How the open project was left.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SortText), nameof(GroupText), nameof(CanReorder), nameof(IsSorted), nameof(IsGrouped))]
+    [NotifyPropertyChangedFor(nameof(SortText), nameof(GroupText), nameof(CanReorder), nameof(CanReorderBoard), nameof(OrderNote), nameof(IsSorted), nameof(IsGrouped))]
     public partial ProjectLayout Layout { get; private set; } = new();
 
     public string SortText => Layout.Sort == TaskSort.None ? "Sort" : $"Sort: {ProjectList.Label(Layout.Sort)}";
@@ -22,6 +22,14 @@ public sealed partial class ProjectsViewModel
 
     /// <summary>Tasks drag into order only while the list isn't sorted or grouped by something else, as in Asana.</summary>
     public bool CanReorder => ProjectList.CanReorder(Layout);
+
+    /// <summary>Cards on the board, which always has the headings as its columns, so only a sort stops them.</summary>
+    public bool CanReorderBoard => ProjectList.CanReorderBoard(Layout);
+
+    /// <summary>Why nothing can be dragged into order on the tab showing; empty when it can.</summary>
+    public string OrderNote => IsBoard
+        ? CanReorderBoard ? "" : "Sorted: drag to reorder is off until Sort is None."
+        : CanReorder ? "" : "Sorted or grouped: drag to reorder is off until Sort is None and Group is Headings.";
 
     public static IReadOnlyList<TaskSort> SortChoices { get; } = Enum.GetValues<TaskSort>();
     public static IReadOnlyList<TaskGroup> GroupChoices { get; } = Enum.GetValues<TaskGroup>();

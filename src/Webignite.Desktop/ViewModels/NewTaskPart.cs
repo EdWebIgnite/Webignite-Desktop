@@ -32,7 +32,16 @@ public sealed partial class NewTaskPart : ViewModelBase
         Notes = start.Notes ?? "";
         Due = start.Due?.ToDateTime(TimeOnly.MinValue);
         Time = new TaskTimePart(services, null, null);
+        opened = Typed;
     }
+
+    // As it was opened, to know whether anything was typed.
+    private readonly (string, string, DateTime?, string, RemindChoice?, TaskPlace) opened;
+    private (string, string, DateTime?, string, RemindChoice?, TaskPlace) Typed => (Title, Notes, Due, Time.Text, Time.Remind, Place);
+
+    internal bool HasTyping => Typed != opened;
+
+    internal void SaveFirst() => Problem = "Save it or Cancel first.";
 
     /// <summary>"From a mail from Thandi Mokoena", under the heading.</summary>
     public string From => start.From;

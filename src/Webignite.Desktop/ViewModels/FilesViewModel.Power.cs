@@ -199,7 +199,7 @@ public sealed partial class FilesViewModel
             return;
         }
         var others = FileOps.List(folder).Select(e => e.Name).ToList();
-        BulkRename = new BulkRenameViewModel([.. picked.Select(r => r.Entry.Path)], others, ApplyBulkRename, () => BulkRename = null);
+        BulkRename = new BulkRenameViewModel([.. picked.Select(r => r.Entry.Path)], [.. picked.Where(r => r.Entry.IsFolder).Select(r => r.Name)], others, ApplyBulkRename, () => BulkRename = null);
     }
 
     private void ApplyBulkRename(IReadOnlyList<(string From, string To)> renames)
@@ -220,7 +220,9 @@ public sealed partial class FilesViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            BulkRename?.Failed(e.Message);
+            BulkRename?.Failed(e);
+            if (e is RenameStuckException)
+                Load(keepSelection: true); // so the list shows the names they have now
         }
     }
 
@@ -258,11 +260,14 @@ public sealed partial class FilesViewModel
             return;
         if (job.State == CopyState.Done && job.Pairs.Count > 0)
         {
-            Record(job.Move ? new FileChange.Moved(job.Pairs) : new FileChange.Made([.. job.Pairs.Select(p => p.To)]));
-            Say((job.Move ? "Moved " : "Copied ") + (job.Pairs.Count == 1 ? Path.GetFileName(job.Pairs[0].To) : $"{job.Pairs.Count} items") + ".", problem: false);
+            // Undo of a move needs the old place free, so there is none when something stayed there.
+            if (!job.LeftBehind)
+                Record(job.Move ? new FileChange.Moved(job.Pairs) : new FileChange.Made([.. job.Pairs.Select(p => p.To)]));
+            Say((job.Move ? "Moved " : "Copied ") + (job.Pairs.Count == 1 ? Path.GetFileName(job.Pairs[0].To) : $"{job.Pairs.Count} items") + "."
+                + (job.LeftBehind ? " Files saved or changed there meanwhile were left where they were." : ""), problem: job.LeftBehind);
         }
         if (!IsGathered)
-            Load(keepSelection: true);
+            Reread();
     }
 }
 
@@ -270,13 +275,15 @@ public sealed partial class FilesViewModel
 public sealed partial class BulkRenameViewModel : ViewModelBase
 {
     private readonly IReadOnlyList<string> paths;
+    private readonly HashSet<string> folders;
     private readonly IReadOnlyList<string> others;
     private readonly Action<IReadOnlyList<(string From, string To)>> apply;
     private readonly Action cancel;
 
-    public BulkRenameViewModel(IReadOnlyList<string> paths, IReadOnlyList<string> others, Action<IReadOnlyList<(string From, string To)>> apply, Action cancel)
+    public BulkRenameViewModel(IReadOnlyList<string> paths, IEnumerable<string> folders, IReadOnlyList<string> others, Action<IReadOnlyList<(string From, string To)>> apply, Action cancel)
     {
         this.paths = paths;
+        this.folders = folders.ToHashSet(StringComparer.OrdinalIgnoreCase);
         this.others = others;
         this.apply = apply;
         this.cancel = cancel;
@@ -323,7 +330,7 @@ public sealed partial class BulkRenameViewModel : ViewModelBase
             StartAt = (int)Math.Clamp(StartAt, 0, 100_000),
             Digits = (int)Math.Clamp(Digits, 1, 6),
         };
-        Changes = Webignite.Core.Files.BulkRename.Plan([.. paths.Select(p => Path.GetFileName(p.TrimEnd('\\', '/')))], options, others);
+        Changes = Webignite.Core.Files.BulkRename.Plan([.. paths.Select(p => Path.GetFileName(p.TrimEnd('\\', '/')))], options, others, folders);
         CanApply = Webignite.Core.Files.BulkRename.CanApply(Changes);
         Problem = Changes.FirstOrDefault(c => c.Problem is not null)?.Problem ?? "";
     }
@@ -341,5 +348,5 @@ public sealed partial class BulkRenameViewModel : ViewModelBase
     [RelayCommand]
     private void Cancel() => cancel();
 
-    internal void Failed(string why) => Problem = "Nothing was renamed: " + why;
+    internal void Failed(Exception e) => Problem = e is RenameStuckException ? e.Message : "Nothing was renamed: " + e.Message;
 }

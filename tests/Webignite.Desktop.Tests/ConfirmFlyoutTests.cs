@@ -122,8 +122,9 @@ public sealed class ConfirmFlyoutTests
     {
         var button = new Button { Content = "More", Flyout = new MenuFlyout { Placement = PlacementMode.Top, Items = { new MenuItem { Header = "Open" } } } };
         var window = new Window { Width = 600, Height = 400, Content = new StackPanel { Margin = new Avalonia.Thickness(0, 200, 0, 0), Children = { button } } };
-        window.Classes.Add("motion-full");
         window.Show();
+        // Set here, not through the setting: that follows Windows, which may have animations switched off.
+        Moves(window, true);
         button.Flyout!.ShowAt(button);
         Dispatcher.UIThread.RunJobs();
         var menu = window.GetVisualDescendants().OfType<MenuFlyoutPresenter>().Single();
@@ -135,6 +136,7 @@ public sealed class ConfirmFlyoutTests
         var still = new Button { Content = "Still", Flyout = new Flyout { Content = new TextBlock { Text = "Hello" } } };
         var quiet = new Window { Content = still };
         quiet.Show();
+        Moves(quiet, false);
         still.Flyout!.ShowAt(still);
         Dispatcher.UIThread.RunJobs();
         var presenter = quiet.GetVisualDescendants().OfType<FlyoutPresenter>().Single();
@@ -144,6 +146,12 @@ public sealed class ConfirmFlyoutTests
         window.Close();
         quiet.Close();
     });
+
+    private static void Moves(Window window, bool full)
+    {
+        window.Classes.Set("motion-full", full);
+        window.Classes.Set("motion-reduced", false);
+    }
 
     [Fact]
     public void Away_from_Windows_glass_is_never_asked_for()

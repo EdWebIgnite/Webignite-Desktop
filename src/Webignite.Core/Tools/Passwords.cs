@@ -10,6 +10,10 @@ public sealed record PasswordOptions(int Length = 20, bool Numbers = true, bool 
 /// </summary>
 public static class Passwords
 {
+    /// <summary>From here a password is fair, and from <see cref="StrongBits"/> strong; the same for words and characters.</summary>
+    public const int FairBits = 45;
+    public const int StrongBits = 60;
+
     public const int MinLength = 8;
     public const int MaxLength = 64;
 
@@ -55,8 +59,8 @@ public static class Passwords
 
     public static string Strength(int bits) => bits switch
     {
-        < 60 => "Weak",
-        < 80 => "Fair",
+        < FairBits => "Weak",
+        < StrongBits => "Fair",
         < 110 => "Strong",
         _ => "Very strong",
     };

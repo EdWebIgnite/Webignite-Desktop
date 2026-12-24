@@ -89,7 +89,7 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
             var settings = services.Settings.Snooze;
             services.Settings.Snooze = settings with { Snoozed = [.. settings.Snoozed, .. snoozed] };
             page.RemovedAndReload(moved);
-            page.SetStatus($"Snoozed {MailViewModel.Count(moved.Count)} {Snooze.Until(until, DateTimeOffset.Now)}."
+            page.SetStatus($"Snoozed {MailViewModel.Count(moved.Count)} {Snooze.Until(until, DateTimeOffset.Now)}. Ignis on this PC brings {(moved.Count == 1 ? "it" : "them")} back."
                 + (skipped > 0 ? $" {MailViewModel.Count(skipped)} couldn't be snoozed, as the mail server gave no ID to find it again by." : ""), false);
         }
         else if (skipped > 0)

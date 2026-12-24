@@ -55,10 +55,15 @@ public sealed partial class TimerClock : ObservableObject
     {
         if (Running is not { } running)
             return null;
+        var ran = DateTimeOffset.Now - running.Started;
         var entry = TimeRules.Stop(running with { Note = running.Note.Length > 0 ? running.Note : note }, DateTimeOffset.Now);
         Stop();
         if (entry is not null)
+        {
             services.Store.SaveTime(entry);
+            if (TimeRules.LeftRunning(ran, entry.Minutes) is { } said)
+                services.ShowNote?.Invoke("Was the timer left running?", said, () => services.Go.To(Page.Time));
+        }
         return entry;
     }
 

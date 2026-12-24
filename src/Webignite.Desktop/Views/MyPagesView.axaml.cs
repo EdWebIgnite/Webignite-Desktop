@@ -136,7 +136,7 @@ public partial class MyPagesView : UserControl
         if (sender is MenuItem { Tag: Webignite.Core.Layout.WidgetSize size, DataContext: WidgetViewModel widget } && Pages is { } pages)
         {
             var (width, height) = Webignite.Core.Layout.MyPages.Preset(widget.Kind, size);
-            pages.ResizeTo(widget, width, height);
+            pages.SetSize(widget, width, height);
         }
     }
 

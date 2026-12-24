@@ -16,7 +16,7 @@ Bring data over with a backup from the PC (Settings, Backups, Restore a backup),
 
 | On Windows | On the Mac |
 | --- | --- |
-| Credential Manager and DPAPI | One key in the Keychain ("Webignite Desktop", "Key"). It locks the database key (`vault.key`) and `secrets.bin`, the file with the passwords and sign-ins (`LockedSecretStore`). One entry, so the Mac asks at most once. |
+| Credential Manager and DPAPI | One key in the Keychain ("Webignite Desktop", "Key"). It locks the database key (`vault.key`) and `secrets.bin`, the file with the passwords and sign-ins (`LockedSecretStore`). One entry, so the Mac asks at most once. If that key is gone, Ignis offers to start empty, with the old data put aside, so a backup can be restored. |
 | WebView2 in the browser and phone preview | WebKit, the Mac's own (`MacWebCore`, `MacWebEngine`). Pages lay out at the device's width and are told its name; there is no touch, and the screen's real density isn't copied. Pictures and PDFs of a page aren't offered. |
 | Recycle Bin, Explorer, notifications, the taskbar | The Bin, Finder, Notification Centre, the Dock (`Files/MacFiles.cs`, `MacNotifier.cs`, `MacDesk.cs`) |
 | Windows' spell checker | The Mac's own (`Core/Mac/MacSpelling.cs`). A language it lacks, such as Afrikaans, is added as two files in `~/Library/Spelling`: `af_ZA.aff` and `af_ZA.dic`, as LibreOffice uses. |

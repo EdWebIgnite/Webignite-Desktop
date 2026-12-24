@@ -17,7 +17,7 @@
   Done is a muted green (#3B7A57) that sits with the blues; red and green mean problem and done only.
   Readability tints, the only exceptions to "the same hex in both modes": here, the Accounts area's icons use a
   slightly deeper tangerine, #D2632F, so they read on the light ribbon band (3.3 to 1; Tangerine itself is 2.1),
-  while flags and fills keep #F68E5F. In the dark palette, the Mail and Planner icons and the accent as words
+  and flags one a little lighter, #DB6A32 (3.4 to 1 on white), while fills keep #F68E5F. In the dark palette, the Mail and Planner icons and the accent as words
   (PrimaryText, InvoiceText) use light tints of the blues. Problem, done and quote words are derived as above.
   Neutrals are cool greys with a touch of the blues in them; words are a deep navy grey.
 -->
@@ -68,6 +68,8 @@
   <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
   <!-- The accent as words and small icons (a like, a pinned tool, a link-like line): the same as Primary, except in
        Webignite dark, where Smart Blue words would vanish on graphite, so a light tint of it is used. -->
+  <!-- The accent as an outline or a small mark: focus rings, the picked day, what is new. Primary itself, except where that is too near the page. -->
+  <SolidColorBrush x:Key="PrimaryLine" Color="#586BA4" />
   <SolidColorBrush x:Key="PrimaryText" Color="#586BA4" />
 
   <!-- A problem: Vibrant Coral for edges, a soft coral tint behind, and words in the deeper coral derived from it. -->
@@ -103,7 +105,7 @@
   <SolidColorBrush x:Key="CategoryBrown" Color="#A2845E" />
   <SolidColorBrush x:Key="CategoryGrey" Color="#8E8E93" />
   <SolidColorBrush x:Key="CategoryGraphite" Color="#545458" />
-  <SolidColorBrush x:Key="Important" Color="#F68E5F" />
+  <SolidColorBrush x:Key="Important" Color="#DB6A32" />
 
   <!-- Project squares: Asana's 16 project colours, the same in light and dark, with a near-black picture on top.
        Red and green appear here only as a project's own colour; they still mean problem and done everywhere else. -->

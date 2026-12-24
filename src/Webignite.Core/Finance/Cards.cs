@@ -35,7 +35,7 @@ public sealed record BudgetState(Budget Budget, string Title, decimal Spent)
     /// <summary>Past 80%, so worth a look before it runs over.</summary>
     public bool Close => !Over && Budget.Monthly > 0 && Spent >= Budget.Monthly * 0.8m;
 
-    public double Share => Budget.Monthly <= 0 ? 1 : (double)Math.Min(1m, Spent / Budget.Monthly);
+    public double Share => Budget.Monthly <= 0 ? 1 : (double)Math.Clamp(Spent / Budget.Monthly, 0m, 1m);
 }
 
 /// <summary>A spend still without its receipt, and how long is left of its 24 hours.</summary>
@@ -85,7 +85,7 @@ public static class Cards
 
     /// <summary>Card spends with no receipt, the latest-to-be-late last: the clock runs from the start of the day of the spend.</summary>
     public static IReadOnlyList<ReceiptDue> ReceiptsDue(CardSettings settings, IEnumerable<MoneyEntry> entries, DateTimeOffset now) =>
-        [.. entries.Where(e => e.Kind == EntryKind.Expense && e.Receipt is null && e.BillId is null && e.CardId is not null && e.Category != Personal)
+        [.. entries.Where(e => e.Kind == EntryKind.Expense && e.Amount > 0 && e.Receipt is null && e.BillId is null && e.CardId is not null && e.Category != Personal)
             .Select(e => new ReceiptDue(e, Of(settings, e.CardId), e.Date.ToDateTime(TimeOnly.MinValue) + ReceiptWithin - now.LocalDateTime))
             .OrderBy(d => d.Left)];
 
@@ -138,7 +138,7 @@ public static class Cards
         var byParty = history.Where(e => e.Kind == EntryKind.Expense && e.Party is not null && e.CompanyId is not null)
             .GroupBy(e => Key(e.Party!)).ToDictionary(g => g.Key, g => g.GroupBy(e => e.CompanyId!).ToDictionary(c => c.Key, c => c.Count()));
         var flags = new List<WrongCompany>();
-        foreach (var spend in recent.Where(e => e.Kind == EntryKind.Expense && e.Party is not null && e.CompanyId is not null && e.Category != Personal))
+        foreach (var spend in recent.Where(e => e.Kind == EntryKind.Expense && e.Amount > 0 && e.Party is not null && e.CompanyId is not null && e.Category != Personal))
         {
             if (!byParty.TryGetValue(Key(spend.Party!), out var counts))
                 continue;
@@ -157,14 +157,16 @@ public static class Cards
     /// (the same amount within a few days) and not brought in before. The category and name come from what was
     /// learned for those words (<see cref="BankMatching"/>), else Other with the statement's words. When a rule gives
     /// the spend another name, the statement's words are kept as <see cref="MoneyEntry.Original"/>, never lost.
-    /// Repayments and refunds (money in) are left out.
+    /// A refund (<see cref="IsRefund"/>) comes in as an expense of less than nothing, so it comes off the spending and its
+    /// budget; what was paid onto the card is left out.
     /// </summary>
     public static IReadOnlyList<MoneyEntry> FromStatement(IEnumerable<BankLine> lines, Card card, IReadOnlyList<BankRule> rules,
         IReadOnlyList<MoneyEntry> entered, DateTimeOffset now)
     {
         // Each spend already entered stands for one line only, so two equal spends a few days apart both come in.
         var made = new List<MoneyEntry>();
-        foreach (var (line, match) in BankMatching.SuggestAll(lines.Where(l => !l.IsIn), [], [], entered, rules))
+        var all = lines.ToList();
+        foreach (var (line, match) in BankMatching.SuggestAll(all.Where(l => !l.IsIn), [], [], entered, rules))
         {
             if (match.Kind == BankMatchKind.AlreadyEntered)
                 continue;
@@ -174,7 +176,47 @@ public static class Cards
                 Party = match.Party ?? line.Description, Original = MoneyEntry.OriginalFor(line.Description, match.Party ?? line.Description), Category = match.Category ?? "Other", Note = card.Name, Created = now,
             }, card));
         }
+        // Against the spends of this statement and the ones already on the card, for the shop and its kind of expense.
+        var spends = entered.Where(e => e.Kind == EntryKind.Expense && e.CardId == card.Id && e.Amount > 0).Concat(made).ToList();
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in all.Where(l => l.IsIn).OrderBy(l => l.Date))
+        {
+            if (!IsRefund(line, spends, out var of))
+                continue;
+            if (entered.FirstOrDefault(e => e.Kind == EntryKind.Expense && e.Amount == -line.Amount && Math.Abs(e.Date.DayNumber - line.Date.DayNumber) <= BankMatching.DaysApart
+                    && !taken.Contains(e.Id)) is { } already)
+            {
+                taken.Add(already.Id);
+                continue;
+            }
+            var party = of?.Party ?? line.Description;
+            made.Add(OnCard(new MoneyEntry
+            {
+                Id = MoneyEntry.NewId(), Kind = EntryKind.Expense, Date = line.Date, Amount = -line.Amount, Party = party,
+                Original = MoneyEntry.OriginalFor(line.Description, party), Category = of?.Category ?? "Other", Note = "Refund, " + card.Name, Created = now,
+            }, card));
+        }
         return made;
+    }
+
+    /// <summary>
+    /// Whether money in on a card is a shop giving money back, not a payment onto the card: it says so (refund,
+    /// reversal), or it is from a shop the card was used at. <paramref name="of"/> is the spend it is from, when known.
+    /// </summary>
+    public static bool IsRefund(BankLine line, IEnumerable<MoneyEntry> spends, out MoneyEntry? of)
+    {
+        of = null;
+        if (!line.IsIn)
+            return false;
+        var shop = BankMatching.Key(line.Description);
+        var words = shop.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var says = words.Any(w => w is "refund" or "refunds" or "refunded" or "reversal" or "reversed" or "chargeback");
+        var named = string.Join(' ', words.Where(w => w is not ("refund" or "refunds" or "refunded" or "reversal" or "reversed" or "chargeback" or "from" or "for")));
+        if (named.Length > 0)
+            of = spends.Where(e => e.Date <= line.Date && BankMatching.Key(e.AsOnStatement ?? "") == named)
+                .OrderByDescending(e => e.Amount == line.Amount).ThenByDescending(e => e.Date).FirstOrDefault();
+        // "Payment received, thank you" is money put on the card, even when a spend was worded the same.
+        return says || of is not null && !words.Any(w => w is "payment" or "repayment" or "transfer" or "thank");
     }
 
     /// <summary>A shop's name squashed to letters and digits, lower case, so "Pret A Manger" and "PRET A MANGER" are one shop.</summary>
