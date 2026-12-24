@@ -7,7 +7,7 @@ The same app, built from the same code, for macOS 14 or newer. There are two bui
 1. From the release called "Ignis for the Mac", download `WebigniteDesktop-osx-Portable.zip` for an Intel Mac or `WebigniteDesktop-osx-arm64-Portable.zip` for an Apple chip (the Apple menu, About This Mac, says which) and open it. Safari may have unzipped it already.
 2. Drag Ignis into Applications, and open it from there. Updates need it to be in a folder you may change.
 3. The Mac says it can't check the app. Click Done, then open System Settings, Privacy & Security, scroll down and click Open Anyway next to Ignis. This is once.
-4. If it asks to use "Webignite Desktop" in your keychain, type the Mac's password and click Always Allow. It may ask again after an update, as each build has a new signature. Without a yes Ignis can't open its data; nothing is lost, start it again and allow it.
+4. If it asks to use "Webignite Desktop" in your keychain, type the Mac's password and click Always Allow. It may ask again after an update, as each build has a new signature. Without a yes Ignis can't open its data; nothing is lost, start it again and allow it. It asks the same once more when Claude or ChatGPT first works with Ignis, as the connector is a program of its own.
 5. To have text snippets pasted straight into other programs, switch Ignis on in System Settings, Privacy & Security, Accessibility. Without it a snippet is copied and you press Cmd+V. An update can undo this: take Ignis off that list and add it again.
 
 Bring data over with a backup from the PC (Settings, Backups, Restore a backup), or sign in under Account and sync.
