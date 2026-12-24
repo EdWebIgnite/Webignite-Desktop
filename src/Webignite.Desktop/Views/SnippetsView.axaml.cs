@@ -16,7 +16,7 @@ public partial class SnippetsView : UserControl
 
     public SnippetsView() => InitializeComponent();
 
-    /// <summary>The window of the other program to paste into, when opened by the shortcut. Windows only.</summary>
+    /// <summary>The other program to paste into, when opened by the shortcut: its window on Windows, its number on a Mac.</summary>
     public IntPtr PasteInto { get; set; }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -49,13 +49,27 @@ public partial class SnippetsView : UserControl
         if (top?.Clipboard is not { } clipboard)
             return "";
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
-        if (!OperatingSystem.IsWindows() || PasteInto == IntPtr.Zero)
+        if (PasteInto == IntPtr.Zero)
             return "Copied. Paste it where you need it.";
         // Out of the way first, so the other program is in front when Ctrl+V is pressed.
         var target = PasteInto;
         (top as Window)?.Close();
-        if (!await PasteElsewhere.PasteAsync(target))
+        if (OperatingSystem.IsMacOS())
+            await PasteOnMacAsync((int)target);
+        else if (OperatingSystem.IsWindows() && !await PasteElsewhere.PasteAsync(target))
             App.Services?.ShowNote?.Invoke("Snippet copied", "It couldn't be pasted where you were. It is on the clipboard: press Ctrl+V.", null);
         return "";
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private static async Task PasteOnMacAsync(int program)
+    {
+        var inFront = await MacPaste.BringForwardAsync(program);
+        if (inFront && MacPaste.MayPressKeys())
+            MacPaste.PressPaste();
+        else
+            App.Services?.ShowNote?.Invoke("Snippet copied", inFront
+                ? "It is on the clipboard: press Cmd+V. To have Ignis paste for you, switch it on in System Settings, Privacy & Security, Accessibility."
+                : "It couldn't be pasted where you were. It is on the clipboard: press Cmd+V.", null);
     }
 }

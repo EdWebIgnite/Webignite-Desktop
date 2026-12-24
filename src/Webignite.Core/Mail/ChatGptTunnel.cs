@@ -49,12 +49,13 @@ public static partial class ChatGptTunnel
     }
 
     /// <summary>
-    /// Which file of a tunnel-client release to download for this PC: the plain client for Windows on this processor
+    /// Which file of a tunnel-client release to download for this computer: the plain client for its system and processor
     /// (not the runtime builds), e.g. tunnel-client-v0.0.12-windows-amd64.zip. Null when the release has none.
     /// </summary>
-    public static string? PickDownload(IEnumerable<string> assetNames, bool arm64)
+    public static string? PickDownload(IEnumerable<string> assetNames, bool arm64, bool mac = false)
     {
-        var platform = arm64 ? "windows-arm64" : "windows-amd64";
+        // Go, which OpenAI writes it in, calls a Mac "darwin".
+        var platform = (mac ? "darwin-" : "windows-") + (arm64 ? "arm64" : "amd64");
         var fits = assetNames
             .Where(n => n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                 && n.Contains(platform, StringComparison.OrdinalIgnoreCase)

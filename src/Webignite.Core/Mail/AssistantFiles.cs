@@ -14,7 +14,7 @@ public sealed record AssistantFolders
 /// Rules for Claude and ChatGPT handling attachments: reading what a mail carries, saving it, and putting files on
 /// the drafts they save. Files on the PC are reached only inside the folders Eddie chose (and the client folders),
 /// so a mail with hidden instructions can't get an assistant to attach something from elsewhere or drop a program
-/// where Windows would run it.
+/// where the computer would run it.
 /// </summary>
 public static class AssistantFiles
 {
@@ -51,6 +51,9 @@ public static class AssistantFiles
         ".exe", ".com", ".scr", ".pif", ".msi", ".msp", ".msix", ".appx", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe",
         ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".url", ".dll", ".sys", ".cpl", ".reg", ".jar", ".scf", ".inf",
         ".application", ".gadget", ".iso", ".img", ".vhd", ".vhdx", ".docm", ".xlsm", ".pptm", ".dotm", ".xltm",
+        // The same on a Mac.
+        ".app", ".command", ".tool", ".terminal", ".sh", ".zsh", ".dmg", ".pkg", ".mpkg", ".scpt", ".scptd", ".applescript",
+        ".workflow", ".action", ".mobileconfig", ".webloc", ".fileloc", ".inetloc",
     };
 
     /// <summary>What a file holds, from its name, or its type when the name says nothing.</summary>
@@ -231,11 +234,11 @@ public static class AssistantFiles
     public static string Cut(string text) =>
         text.Length <= MostText ? text : text[..MostText] + $"\n\n[Cut here: the attachment has {text.Length.ToString("N0", CultureInfo.InvariantCulture)} characters in all.]";
 
-    private static StringComparison PathCase => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static StringComparison PathCase => PathRules.Case;
 
     private static string Normal(string path)
     {
-        var full = Path.GetFullPath(path.Trim());
+        var full = PathRules.OneName(Path.GetFullPath(path.Trim()));
         var root = Path.GetPathRoot(full) ?? "";
         return full.Length > root.Length ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
     }

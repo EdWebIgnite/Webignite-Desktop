@@ -36,6 +36,9 @@ public sealed partial class CrawlerViewModel(AppServices services) : ViewModelBa
     /// <summary>Read each page through a browser, after its scripts ran. Slower, and only needed for sites built by JavaScript.</summary>
     [ObservableProperty] public partial bool RunScripts { get; set; }
 
+    /// <summary>The browser that reads those pages is Windows' own; the Mac's is only used where a person looks at the page.</summary>
+    public static bool CanRunScripts => !Here.IsMac;
+
     private Web.IPageReader? reader;
 
     [ObservableProperty]

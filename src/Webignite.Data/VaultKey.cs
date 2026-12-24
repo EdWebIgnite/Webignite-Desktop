@@ -5,12 +5,14 @@ namespace Webignite.Data;
 
 /// <summary>
 /// Where the database key comes from. On Windows it is a random key kept in a file that only the
-/// signed-in Windows user can unlock (DPAPI). WEBIGNITE_VAULT_KEY (base64, 32 bytes) overrides it,
+/// signed-in Windows user can unlock (DPAPI); on a Mac the same file is locked through the Keychain
+/// (<see cref="MacLock"/>). WEBIGNITE_VAULT_KEY (base64, 32 bytes) overrides it,
 /// for tests and for moving to another machine.
 /// </summary>
 public static class VaultKey
 {
     public const string EnvironmentVariable = "WEBIGNITE_VAULT_KEY";
+    private const string MacContext = "vault";
     private static readonly byte[] Entropy = "Webignite Desktop vault v1"u8.ToArray();
 
     public static byte[] Load(string dataDirectory)
@@ -20,13 +22,19 @@ public static class VaultKey
             var key = Convert.FromBase64String(fromEnvironment);
             return key.Length == 32 ? key : throw new InvalidOperationException($"{EnvironmentVariable} must be 32 bytes, base64 encoded.");
         }
-        if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException($"Set {EnvironmentVariable} to run outside Windows.");
-        return LoadWithDpapi(Path.Combine(dataDirectory, "vault.key"));
+        if (!CanLock)
+            throw new PlatformNotSupportedException($"Set {EnvironmentVariable} to run outside Windows and macOS.");
+        return LoadOrCreate(Path.Combine(dataDirectory, "vault.key"), Path.Combine(dataDirectory, "webignite.db"), Protect, Unprotect);
     }
 
-    /// <summary>Replaces the key, e.g. after restoring a backup. Only on Windows; tests pass their own.</summary>
+    /// <summary>Whether this computer can lock a key to the signed-in person. Linux, where tests run, can't.</summary>
+    [SupportedOSPlatformGuard("windows")]
+    [SupportedOSPlatformGuard("macos")]
+    public static bool CanLock => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
+    /// <summary>Replaces the key, e.g. after restoring a backup. Tests pass their own.</summary>
     [SupportedOSPlatform("windows")]
+    [SupportedOSPlatform("macos")]
     public static void Save(string dataDirectory, byte[] key)
     {
         if (key.Length != 32)
@@ -36,17 +44,18 @@ public static class VaultKey
         File.WriteAllBytes(path, Protect(key));
     }
 
-    /// <summary>Locks a key to the signed-in Windows user, e.g. a restored key waiting for the next start.</summary>
+    /// <summary>Locks a key to the signed-in person, e.g. a restored key waiting for the next start.</summary>
     [SupportedOSPlatform("windows")]
-    public static byte[] Protect(byte[] key) => ProtectedData.Protect(key, Entropy, DataProtectionScope.CurrentUser);
+    [SupportedOSPlatform("macos")]
+    public static byte[] Protect(byte[] key) => OperatingSystem.IsMacOS()
+        ? MacLock.Protect(key, MacContext)
+        : ProtectedData.Protect(key, Entropy, DataProtectionScope.CurrentUser);
 
     [SupportedOSPlatform("windows")]
-    public static byte[] Unprotect(byte[] stored) => ProtectedData.Unprotect(stored, Entropy, DataProtectionScope.CurrentUser);
-
-    [SupportedOSPlatform("windows")]
-    private static byte[] LoadWithDpapi(string path) => LoadOrCreate(path,
-        Path.Combine(Path.GetDirectoryName(path)!, "webignite.db"),
-        Protect, Unprotect);
+    [SupportedOSPlatform("macos")]
+    public static byte[] Unprotect(byte[] stored) => OperatingSystem.IsMacOS()
+        ? MacLock.Unprotect(stored, MacContext)
+        : ProtectedData.Unprotect(stored, Entropy, DataProtectionScope.CurrentUser);
 
     /// <summary>
     /// Reads the key file, or makes a key the very first time. A database without its key file is never given a

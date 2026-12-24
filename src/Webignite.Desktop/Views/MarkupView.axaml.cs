@@ -94,7 +94,7 @@ public partial class MarkupView : UserControl
     // Ctrl+V pastes a screenshot, unless the cursor is in a text box. Ctrl+Z undoes the last mark.
     private void Keys(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.Control || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox)
+        if (e.KeyModifiers != Here.MainKey || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox)
             return;
         if (e.Key == Key.V)
         {

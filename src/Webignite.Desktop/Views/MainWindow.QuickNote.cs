@@ -7,8 +7,8 @@ namespace Webignite.Desktop.Views;
 
 /// <summary>
 /// The quick note: a shortcut from any program opens a small box, and what is typed goes into Notes. Pressing
-/// the shortcut again while the box is open brings it to the front. The shortcut is Windows only; the box
-/// itself works anywhere.
+/// the shortcut again while the box is open brings it to the front. The box
+/// itself opens without the shortcut too.
 /// </summary>
 public partial class MainWindow
 {

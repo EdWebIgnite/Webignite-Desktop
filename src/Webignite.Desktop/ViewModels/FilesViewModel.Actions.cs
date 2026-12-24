@@ -260,6 +260,8 @@ public sealed partial class FilesViewModel
         {
             if (OperatingSystem.IsWindows())
                 WindowsShell.ShowInExplorer(path);
+            else if (OperatingSystem.IsMacOS())
+                MacFiles.ShowInFinder(path);
         }, "Couldn't open Explorer");
     }
 

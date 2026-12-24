@@ -332,7 +332,7 @@ public sealed partial class AssistantTools
             FileSystemInfo info = Directory.Exists(at) ? new DirectoryInfo(at) : new FileInfo(at);
             if (info.Exists && info.LinkTarget is not null)
                 throw new AssistantException($"{at} is a link to somewhere else, which assistants don't follow.");
-            if (roots.Any(r => string.Equals(Path.GetFullPath(r), Path.GetFullPath(at), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
+            if (roots.Any(r => string.Equals(PathRules.OneName(Path.GetFullPath(r)), PathRules.OneName(Path.GetFullPath(at)), PathRules.Case)))
                 return;
         }
     }

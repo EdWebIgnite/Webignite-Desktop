@@ -14,6 +14,12 @@ public partial class UpdateViewModel : ViewModelBase
 {
     public const string Repository = Webignite.Core.Accounts.InvitePackage.Releases;
 
+    /// <summary>
+    /// The Mac's versions are kept apart, all on one release tagged "mac", as they come out less often than the ones
+    /// for Windows: each may make the Mac ask about the Keychain again (docs/mac.md).
+    /// </summary>
+    public const string MacVersions = Repository + "/releases/download/mac";
+
     private UpdateManager? manager;
     private UpdateInfo? ready;
 
@@ -61,7 +67,7 @@ public partial class UpdateViewModel : ViewModelBase
         LastCheck = DateTimeOffset.Now;
         try
         {
-            manager ??= new UpdateManager(new GithubSource(Repository, null, false));
+            manager ??= new UpdateManager(OperatingSystem.IsMacOS() ? new SimpleWebSource(MacVersions) : new GithubSource(Repository, null, false));
             if (!manager.IsInstalled)
                 return Found.NotInstalled; // Running from an unzipped folder or in development: nothing to update.
             CanUpdate = true;

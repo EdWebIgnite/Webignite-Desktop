@@ -6,7 +6,7 @@ using Webignite.Core.Writing;
 
 namespace Webignite.Desktop.ViewModels;
 
-// Settings, Mail, Spelling: on or off, and which of Windows' languages to check in, several at once. British
+// Settings, Mail, Spelling: on or off, and which of the computer's languages to check in, several at once. British
 // English, South African English and Afrikaans are the usual three; the first ticked gives suggestions first.
 public sealed partial class SettingsSpellingViewModel : ViewModelBase
 {
@@ -35,6 +35,8 @@ public sealed partial class SettingsSpellingViewModel : ViewModelBase
         var settings = services.Settings.SpellCheck;
         SpellCheckOn = settings.On;
         var available = new List<string>();
+        if (OperatingSystem.IsMacOS())
+            available = [.. Webignite.Core.Mac.MacSpelling.Languages()];
         if (OperatingSystem.IsWindows())
         {
             try
@@ -56,8 +58,9 @@ public sealed partial class SettingsSpellingViewModel : ViewModelBase
             SpellLanguages.Add(new SpellLanguageRow(tag, Name(tag), onPc, wanted.Contains(tag, StringComparer.OrdinalIgnoreCase), this));
         }
         var missing = Spelling.Missing(wanted, available);
-        SpellLanguageMissing = OperatingSystem.IsWindows() && missing.Count > 0;
-        SpellNote = !OperatingSystem.IsWindows() ? "Spell check uses Windows' own checker, so it works on Windows only."
+        SpellLanguageMissing = (OperatingSystem.IsWindows() || Here.IsMac) && missing.Count > 0;
+        SpellNote = Here.IsMac ? MacNote(missing)
+            : !OperatingSystem.IsWindows() ? "Spell check uses the computer's own checker, so it works on Windows and a Mac only."
             : available.Count == 0 ? "Windows has no spelling languages on this PC. Add one under Windows Settings, Time and language, Language and region."
             : missing.Count > 0
                 ? $"{string.Join(" and ", missing.Select(m => ShortName(m)))} isn't on this PC yet, so it can't be checked. Add it in Windows (Time and language, Language and region, Add a language) and it's checked here too."
@@ -78,10 +81,27 @@ public sealed partial class SettingsSpellingViewModel : ViewModelBase
         services.ResetSpelling();
     }
 
-    /// <summary>Opens Windows' language settings, to add Afrikaans or another language to check in.</summary>
+    private static string MacNote(IReadOnlyList<string> missing) => missing.Count > 0
+        ? $"{string.Join(" and ", missing.Select(ShortName))} isn't on this Mac, so it can't be checked. A Mac takes a dictionary as two files, such as af_ZA.aff and af_ZA.dic from LibreOffice: put them in the Spelling folder and open Ignis again."
+        : "A word is marked only when none of the ticked languages knows it. Words you add are kept by the Mac, for its other apps too.";
+
+    /// <summary>What the button that adds a missing language says.</summary>
+    public string AddLanguageText => Here.IsMac ? "Open the Spelling folder" : "Add a language in Windows";
+
+    /// <summary>
+    /// The way to add Afrikaans or another language to check in: Windows' language settings, or the folder a Mac
+    /// reads dictionaries from.
+    /// </summary>
     [RelayCommand]
-    private void OpenWindowsLanguages()
+    private void AddLanguage()
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Spelling");
+            Directory.CreateDirectory(folder);
+            Files.FileOps.Open(folder);
+            return;
+        }
         if (!OperatingSystem.IsWindows())
             return;
         try

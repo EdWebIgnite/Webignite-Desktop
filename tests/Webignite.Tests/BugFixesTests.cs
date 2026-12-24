@@ -311,6 +311,15 @@ public sealed class BugFixesTests
             Assert.False(File.Exists(Path.Combine(folder, "webignite.db")));
             Assert.Equal("locked", File.ReadAllText(Path.Combine(aside, "webignite.db")));
             Assert.Equal("key", File.ReadAllText(Path.Combine(aside, "vault.key")));
+
+            // The passwords stay, unless they can't be opened either, as on a Mac whose Keychain lost Ignis's key.
+            var passwords = Path.Combine(folder, "secrets.bin");
+            File.WriteAllText(passwords, "passwords");
+            Webignite.Data.LockedData.PutAside(folder, Now.AddSeconds(1));
+            Assert.True(File.Exists(passwords));
+            aside = Webignite.Data.LockedData.PutAside(folder, Now.AddSeconds(2), withPasswords: true);
+            Assert.False(File.Exists(passwords));
+            Assert.Equal("passwords", File.ReadAllText(Path.Combine(aside, "secrets.bin")));
         }
         finally
         {

@@ -74,7 +74,7 @@ public partial class MailView : FullBleedView
 
     private void MessageKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt) || Mail is not { } mail)
+        if (e.KeyModifiers.HasFlag(Here.MainKey) || e.KeyModifiers.HasFlag(KeyModifiers.Alt) || Mail is not { } mail)
             return;
         if (mail.HandleKey(e.Key.ToString(), e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
             e.Handled = true;
@@ -199,7 +199,7 @@ public partial class MailView : FullBleedView
             return null;
         try
         {
-            return KeyGesture.Parse(text);
+            return Here.Keys(text);
         }
         catch (ArgumentException)
         {
@@ -221,7 +221,7 @@ public partial class MailView : FullBleedView
             return;
         }
         if (Mail is not { } mail || !e.GetCurrentPoint(MessageList).Properties.IsLeftButtonPressed
-            || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            || e.KeyModifiers.HasFlag(Here.MainKey) || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             return;
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not MailRowViewModel row)
             return;

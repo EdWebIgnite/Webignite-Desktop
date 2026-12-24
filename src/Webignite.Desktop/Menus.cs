@@ -109,7 +109,7 @@ public static class Menus
             if (line.Tip is { } tip)
                 ToolTip.SetTip(item, tip);
             if (line.Shortcut is { } keys)
-                item.InputGesture = KeyGesture.Parse(keys);
+                item.InputGesture = Here.Keys(keys);
             if (line.Run is { } run)
                 item.Click += (_, _) => run();
             if (line.Items.Count > 0)

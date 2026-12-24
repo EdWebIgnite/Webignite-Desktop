@@ -5,6 +5,9 @@ namespace Webignite.Desktop;
 /// <summary>Connecting Claude Desktop and ChatGPT to the Webignite connector on this PC.</summary>
 public static class AssistantSetup
 {
+    /// <summary>Whether the connector and ChatGPT's tunnel are run here: on Windows and Macs, not on Linux, where tests and screenshots run.</summary>
+    public static bool CanRunPrograms => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
     /// <summary>The connector program, shipped next to Webignite.exe.</summary>
     public static string ConnectorPath() =>
         Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Webignite.Connector.exe" : "Webignite.Connector");
@@ -22,7 +25,7 @@ public static class AssistantSetup
     {
         var stopped = 0;
         var inside = Path.GetFullPath(folder);
-        foreach (var running in System.Diagnostics.Process.GetProcessesByName(name))
+        foreach (var running in Named(name))
         {
             using (running)
             {
@@ -41,6 +44,23 @@ public static class AssistantSetup
             }
         }
         return stopped;
+    }
+
+    // A Mac may cut a running program's name short, so there a match on the start is enough: its folder decides.
+    private static IEnumerable<System.Diagnostics.Process> Named(string name)
+    {
+        if (OperatingSystem.IsWindows())
+            return System.Diagnostics.Process.GetProcessesByName(name);
+        var start = name[..Math.Min(name.Length, 15)];
+        var found = new List<System.Diagnostics.Process>();
+        foreach (var running in System.Diagnostics.Process.GetProcesses())
+        {
+            if (running.ProcessName.StartsWith(start, StringComparison.Ordinal))
+                found.Add(running);
+            else
+                running.Dispose();
+        }
+        return found;
     }
 
     /// <summary>Every place Claude Desktop may keep its settings file on this PC (rules in ClaudeDesktopConfig.Paths).</summary>

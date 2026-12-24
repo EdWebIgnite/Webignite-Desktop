@@ -44,6 +44,9 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
 
     [ObservableProperty] public partial bool CaptureNeedsWebView2 { get; set; }
 
+    /// <summary>The browser can save the page as a PDF or a picture. On a Mac it only shows it.</summary>
+    [ObservableProperty] public partial bool CanSavePage { get; private set; } = !Here.IsMac;
+
     /// <summary>A page is open and nothing is being saved, so it can be saved.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SavePagePdfCommand), nameof(SavePagePicturesCommand), nameof(MarkUpPageCommand))]
@@ -171,6 +174,14 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         }
         if (browser is not { } open || CaptureWorking)
             return;
+        if (ActiveDevice is { } shown && shown.Screen(CaptureSideways) is var (wide, high)
+            ? open.ShowAs(shown, CaptureSideways, Devices.Fit(wide, high, roomWidth, roomHeight))
+            : open.ShowAs(null, false, 1))
+        {
+            if (reload && capturePage is not null)
+                open.Reload();
+            return;
+        }
         if (ActiveDevice is { } device)
         {
             var (width, height) = device.Screen(CaptureSideways);
@@ -209,6 +220,7 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         made.Titled += OnCaptureTitled;
         made.Shortcut += OnShortcut;
         CaptureView = made.View;
+        CanSavePage = !made.OnlyShows;
         CaptureNote = "Starting the browser…";
         try
         {
@@ -221,7 +233,7 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
                 shownAs = null;
                 ShowAsDevice(reload: false);
             }
-            CaptureNote = "Type a web address and press Enter. Once the page is open, close any cookie banner in it before saving.";
+            CaptureNote = "Type a web address and press Enter." + (CanSavePage ? " Once the page is open, close any cookie banner in it before saving." : "");
             if (capturePage is null && PageCapture.Address(CaptureAddress) is not null)
                 OpenCapturePage();
         }

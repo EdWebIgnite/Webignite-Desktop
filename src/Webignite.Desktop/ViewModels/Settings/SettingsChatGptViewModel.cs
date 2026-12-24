@@ -73,9 +73,9 @@ public sealed partial class SettingsChatGptViewModel : ViewModelBase
             SayChatGpt(problem, problem: true);
             return;
         }
-        if (!OperatingSystem.IsWindows())
+        if (!AssistantSetup.CanRunPrograms)
         {
-            SayChatGpt("ChatGPT's tunnel runs on Windows.", problem: true);
+            SayChatGpt("ChatGPT's tunnel runs on Windows and Macs.", problem: true);
             return;
         }
         ChatGptBusy = true;

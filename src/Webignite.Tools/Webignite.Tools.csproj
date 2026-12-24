@@ -16,6 +16,7 @@
     <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="bblanchon.PDFium.Win32" />
     <PackageReference Include="bblanchon.PDFium.Linux" />
+    <PackageReference Include="bblanchon.PDFium.macOS" />
     <PackageReference Include="QRCoder" />
     <PackageReference Include="Svg.Skia" />
     <!-- Only the wrapper (Microsoft.Web.WebView2.Core.dll) and its small loader are wanted. The package's own build

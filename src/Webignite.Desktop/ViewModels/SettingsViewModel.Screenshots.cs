@@ -40,7 +40,7 @@ public partial class SettingsViewModel
 
     /// <summary>Why these keys can't be used for this shortcut, when another one has them.</summary>
     private string? Clash(Hotkey keys, GlobalShortcut wanted) =>
-        GlobalShortcuts.TakenBy(keys, services.Settings.Screenshots, services.Settings.Notes.QuickShortcut, wanted) is { } taken
+        GlobalShortcuts.TakenBy(keys, services.Settings.Screenshots, services.Settings.Notes.QuickShortcut, wanted, Here.Shortcuts) is { } taken
             ? GlobalShortcuts.Clash(taken, wanted)
             : null;
 
@@ -63,7 +63,7 @@ public partial class SettingsViewModel
         }
         KeepShortcut(which, hotkey.ToString());
         var taken = services.ApplyShortcut?.Invoke(which);
-        SayShortcut(which, taken ?? GlobalShortcuts.SetHint(which, hotkey), taken is not null);
+        SayShortcut(which, taken ?? Here.KeyNames(GlobalShortcuts.SetHint(which, hotkey)), taken is not null);
     }
 
     [RelayCommand]
@@ -91,7 +91,7 @@ public partial class SettingsViewModel
     private void ShowShortcut(GlobalShortcut which)
     {
         var keys = GlobalShortcuts.Keys(which, services.Settings.Screenshots, services.Settings.Notes.QuickShortcut);
-        var shown = keys.Length > 0 ? keys : "Off";
+        var shown = keys.Length > 0 ? Here.KeyNames(keys) : "Off";
         switch (which)
         {
             case GlobalShortcut.Screenshot: ScreenshotShortcut = shown; break;

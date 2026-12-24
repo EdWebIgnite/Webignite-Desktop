@@ -52,7 +52,7 @@ public partial class ComposeView : UserControl
         Editor.SelectionChanged += (_, _) => ShowFormat();
         Editor.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.K && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            if (e.Key == Key.K && e.KeyModifiers.HasFlag(Here.MainKey))
             {
                 LinkClicked(null, new RoutedEventArgs());
                 e.Handled = true;

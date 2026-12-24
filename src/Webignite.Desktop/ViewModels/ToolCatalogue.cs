@@ -42,7 +42,14 @@ public static class ToolCatalogue
     private const string Sites = "Web pages";
     private const string Brand = "Pictures and brand";
 
-    public static IReadOnlyList<AppEntry> All { get; } =
+    /// <summary>
+    /// Whether this computer has a tool. A Mac leaves out those that work on the whole screen and saving a page as a
+    /// PDF or picture, which its own browser isn't used for.
+    /// </summary>
+    public static bool IsHere(ToolKind kind) => !Here.IsMac || kind is not (ToolKind.Ruler or ToolKind.ScreenText or ToolKind.PageCapture);
+
+    // Every tool there is, on any computer. It has to stand above All, which is made from it.
+    private static readonly IReadOnlyList<AppEntry> Every =
     [
         new("Mail", "Mail", AppArea.Mail, "Mail", "Every mailbox in one place.", Page: Page.Mail, Starts: true),
 
@@ -80,6 +87,8 @@ public static class ToolCatalogue
         new("Social images", "Social", AppArea.Tools, Brand, "Pictures cut to the right size for each social network.", ToolKind.Social),
         new("Colours", "Palette", AppArea.Tools, Brand, "Pick a colour from the screen and get its codes, shades and what goes with it.", ToolKind.Colours),
     ];
+
+    public static IReadOnlyList<AppEntry> All { get; } = [.. Every.Where(e => e.Kind is not { } kind || IsHere(kind))];
 
     /// <summary>The tabs across the top, in order: Mail, Planner, Accounts, Computer, Tools.</summary>
     public static readonly IReadOnlyList<AppArea> TabOrder = [AppArea.Mail, AppArea.Planner, AppArea.Business, AppArea.Computer, AppArea.Tools];
@@ -146,7 +155,7 @@ public static class ToolCatalogue
         };
     }
 
-    public static AppEntry Of(ToolKind kind) => All.First(t => t.Kind == kind);
+    public static AppEntry Of(ToolKind kind) => Every.First(t => t.Kind == kind);
 
     public static AppEntry Of(Page page) => All.First(t => t.Page == page);
 

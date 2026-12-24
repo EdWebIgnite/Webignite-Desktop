@@ -283,7 +283,7 @@ public partial class MyPagesView : UserControl
     public Control ColourPicture(WidgetViewModel widget) => ColourPicker(widget, () => { });
 
     private Control ColourPicker(WidgetViewModel widget, Action close) =>
-        TilePicker.Build(widget.Look, widget.Wear, close, Pages is { } pages ? pages.PickFromScreen : null);
+        TilePicker.Build(widget.Look, widget.Wear, close, Here.HasScreenTools && Pages is { } pages ? pages.PickFromScreen : null);
 
     // The Files widget
 

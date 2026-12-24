@@ -18,6 +18,9 @@ public static class SecretClipboard
     private static readonly DataFormat<byte[]> InHistory = DataFormat.CreateBytesPlatformFormat("CanIncludeInClipboardHistory");
     private static readonly DataFormat<byte[]> ToCloud = DataFormat.CreateBytesPlatformFormat("CanUploadToCloudClipboard");
 
+    // The mark clipboard managers on a Mac agree to leave out of their history.
+    private static readonly DataFormat<byte[]> Concealed = DataFormat.CreateBytesPlatformFormat("org.nspasteboard.ConcealedType");
+
     public static async Task CopyAsync(IClipboard clipboard, string secret)
     {
         var item = new DataTransferItem();
@@ -28,6 +31,8 @@ public static class SecretClipboard
             item.Set(InHistory, [0, 0, 0, 0]);
             item.Set(ToCloud, [0, 0, 0, 0]);
         }
+        else if (OperatingSystem.IsMacOS())
+            item.Set(Concealed, [0]);
         var data = new DataTransfer();
         data.Add(item);
         await clipboard.SetDataAsync(data);

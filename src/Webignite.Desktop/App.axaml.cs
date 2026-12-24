@@ -15,6 +15,8 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        if (Here.IsMac)
+            MacMenu.Fill(this);
         // A button that shows only an icon has no words for a screen reader, so its tooltip is read out as its name.
         Avalonia.Controls.ToolTip.TipProperty.Changed.AddClassHandler<Avalonia.Controls.Button>((button, e) =>
         {
@@ -63,6 +65,8 @@ public partial class App : Application
             main.WatchMail();
             desktop.MainWindow = window;
             var services = Services;
+            if (OperatingSystem.IsMacOS())
+                OpenFromFinder(window, services);
             window.Opened += (_, _) =>
             {
                 // Started from a picture in Explorer: show it. Later starts hand theirs over here.
@@ -157,6 +161,23 @@ public partial class App : Application
         }
     }
 
+    // On a Mac a picture opened with Ignis, and a click on its Dock icon, come to the copy already running.
+    private void OpenFromFinder(MainWindow window, AppServices services)
+    {
+        if (this.TryGetFeature<IActivatableLifetime>() is not { } activated)
+            return;
+        activated.Activated += (_, e) =>
+        {
+            var file = (e as FileActivatedEventArgs)?.Files.Select(f => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(f)).FirstOrDefault(p => p is not null);
+            if (file is null && e.Kind != ActivationKind.Reopen)
+                return;
+            if (window.IsVisible)
+                OpenedAgain(window, services, file ?? "");
+            else
+                StartPicture = file;
+        };
+    }
+
     // Webignite started again while running: come to the front, and show the picture it was opened with.
     private static void OpenedAgain(MainWindow window, AppServices services, string opening)
     {
@@ -187,7 +208,8 @@ public partial class App : Application
         }
         catch (DataLockedException e) when (Program.AskToStartEmpty(e))
         {
-            var aside = LockedData.PutAside(DataPaths.Root(), DateTimeOffset.Now);
+            var aside = LockedData.PutAside(DataPaths.Root(), DateTimeOffset.Now,
+                withPasswords: OperatingSystem.IsMacOS() && !LockedSecretStore.OnThisMac().Opens());
             AppLog.Write($"The data couldn't be unlocked and was put aside in {aside}", e);
             return LocalStore.OpenDefault();
         }
@@ -195,12 +217,12 @@ public partial class App : Application
 
     private static void ApplyRestoredBackup()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!VaultKey.CanLock)
             return;
         var root = DataPaths.Root();
         try
         {
-            RestoredAtStart = Backups.ApplyPending(root, key => { if (OperatingSystem.IsWindows()) VaultKey.Save(root, key); }, DateTimeOffset.Now, VaultKey.Unprotect);
+            RestoredAtStart = Backups.ApplyPending(root, key => { if (VaultKey.CanLock) VaultKey.Save(root, key); }, DateTimeOffset.Now, VaultKey.Unprotect);
         }
         catch (Exception e)
         {

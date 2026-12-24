@@ -33,14 +33,14 @@ public sealed partial class SnippetsToolViewModel : ViewModelBase
     public string SnippetHint => SnippetsPaste
         ? "Type a name or code and press Enter, or click one. It is pasted where you were typing."
         : "Click one to copy it. " + (services.Settings.Screenshots.SnippetShortcut is { Length: > 0 } keys
-            ? $"{keys} opens this from any program and pastes where you were typing."
+            ? $"{Here.KeyNames(keys)} opens this from any program and pastes where you were typing."
             : "No shortcut opens this from other programs yet.");
 
     /// <summary>Set up in Settings: the Screenshots section, where this tool's shortcut is chosen.</summary>
     [RelayCommand]
     private void OpenSettings()
     {
-        services.Go.Settings("screenshots");
+        services.Go.Settings(Here.Shortcuts.First(s => s.Shortcut == Webignite.Core.Tools.GlobalShortcut.Snippets).Section);
         services.Go.MainToFront();
     }
 

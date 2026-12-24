@@ -1,0 +1,130 @@
+name: Mac
+
+# Ignis for the Mac (docs/mac.md), built and tried on both kinds GitHub has: Intel and Apple chip. A push to a working
+# branch builds and tries it, and the app can be downloaded from the run. Started by hand on main (Run workflow), it
+# also puts the version out: installed copies find it on the release tagged "mac" and offer a restart.
+on:
+  push:
+    branches: ["claude/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # What only a real Mac can try: the Keychain, the Bin, the PDF library, the browser.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: intel, runner: macos-15-intel, rid: osx-x64, channel: osx }
+          - { kind: apple-chip, runner: macos-15, rid: osx-arm64, channel: osx-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet publish tools/MacCheck -c Release -r ${{ matrix.rid }} --self-contained -o publish/check
+      - run: tools/mac/bundle.sh publish/check IgnisMacCheck "Ignis Mac check" co.za.webignite.maccheck 1.0.0 publish
+      # A small dictionary of our own, to see that a language the Mac lacks can be added as docs/mac.md says.
+      - name: Give the Mac some Afrikaans
+        run: |
+          mkdir -p "$HOME/Library/Spelling"
+          printf 'SET UTF-8\nTRY aeinrsdtlogk\n' > "$HOME/Library/Spelling/af_ZA.aff"
+          printf '3\nkoffie\nwinkel\nvandag\n' > "$HOME/Library/Spelling/af_ZA.dic"
+      - name: Try each part
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "publish/Ignis Mac check.app/Contents/MacOS/IgnisMacCheck" check "$PWD/report"
+      # Each report is one note on the run, so it can be read without downloading anything.
+      - name: Show the report
+        if: always()
+        run: tools/mac/note.sh "Mac check (${{ matrix.kind }})" report/report.txt
+      - name: Try an update without Apple's paid signature
+        if: ${{ !cancelled() }}
+        run: |
+          app="publish/Ignis Mac check.app"
+          for v in 1.0.0 1.0.1; do tools/mac/pack.sh "$app" IgnisMacCheck IgnisMacCheck $v feed "Ignis Mac check" ${{ matrix.channel }}; [ $v = 1.0.0 ] && cp feed/*Portable.zip first.zip; done
+          mkdir -p "$HOME/Applications" && ditto -x -k first.zip "$HOME/Applications"
+          installed=$(ls -d "$HOME"/Applications/*.app | head -1)
+          codesign --verify --deep "$installed" && echo "signed before the update" > update.txt
+          "$installed/Contents/MacOS/IgnisMacCheck" update "$PWD/feed" "$PWD/update.txt"
+          for i in $(seq 30); do grep -q "running 1.0.1" update.txt && break; sleep 2; done
+          sleep 5
+          if codesign --verify --deep -vv "$installed" 2> signed.txt; then echo "still signed after the update" >> update.txt; else cat signed.txt >> update.txt; fi
+          echo "still at $(ls "$HOME/Applications")" >> update.txt
+          grep -q "running 1.0.1, installed: True" update.txt
+      - name: Show how the update went
+        if: always()
+        run: tools/mac/note.sh "Mac update (${{ matrix.kind }})" update.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac-check-${{ matrix.kind }}
+          path: report
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: intel, runner: macos-15-intel, rid: osx-x64, channel: osx }
+          - { kind: apple-chip, runner: macos-15, rid: osx-arm64, channel: osx-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Put the Mac's words in
+        run: dotnet run --project tools/MacWords -- src
+      - name: Publish both programs into one folder
+        run: |
+          v="0.3.${{ github.run_number }}"
+          echo "v=$v" >> "$GITHUB_ENV"
+          dotnet publish src/Webignite.Desktop -c Release -r ${{ matrix.rid }} --self-contained -p:Version=$v -o publish/ignis
+          dotnet publish src/Webignite.Connector -c Release -r ${{ matrix.rid }} --self-contained -p:Version=$v -o publish/ignis
+          rm -f publish/ignis/*.pdb
+      - name: Make the app
+        run: |
+          tools/mac/icon.sh src/Webignite.Desktop/Assets/ignis.ico app.icns
+          tools/mac/bundle.sh publish/ignis Webignite Ignis co.za.webignite.ignis "$v" publish app.icns
+          tools/mac/pack.sh publish/Ignis.app Webignite WebigniteDesktop "$v" releases Ignis ${{ matrix.channel }}
+          mkdir packed && ditto -x -k releases/*Portable.zip packed
+          ls -la releases packed
+      - name: Start it
+        run: tools/mac/smoke.sh "$(ls -d packed/*.app | head -1)" "$PWD/smoke"
+      - name: Show how it went
+        if: always()
+        run: tools/mac/note.sh "Ignis on the Mac (${{ matrix.kind }})" smoke/smoke.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-${{ matrix.kind }}
+          path: |
+            smoke/*.png
+            smoke/*.txt
+            smoke/*.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ignis-mac-${{ matrix.kind }}
+          path: releases/*Portable.zip
+      - name: Put it out
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Marked a pre-release, so it is never "latest", which is where people get the Windows installer.
+          gh release view mac > /dev/null 2>&1 || gh release create mac --prerelease --title "Ignis for the Mac" --notes "WebigniteDesktop-osx-arm64-Portable.zip is for an Apple chip (M1 and newer), WebigniteDesktop-osx-Portable.zip for Intel. How to open it the first time is in docs/mac.md." || gh release view mac > /dev/null
+          gh release upload mac releases/* --clobber

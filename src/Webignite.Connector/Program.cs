@@ -17,7 +17,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 
 builder.Services.AddSingleton(_ => LocalStore.OpenDefault());
-builder.Services.AddSingleton<ISecretStore>(_ => OperatingSystem.IsWindows() ? new WindowsSecretStore() : new MemorySecretStore());
+builder.Services.AddSingleton<ISecretStore>(_ => SecretStores.ForThisComputer());
 builder.Services.AddSingleton(sp => new MailService(sp.GetRequiredService<LocalStore>(), sp.GetRequiredService<ISecretStore>()));
 builder.Services.AddSingleton(sp => new AssistantDocuments(sp.GetRequiredService<LocalStore>()));
 builder.Services.AddSingleton(sp => new AssistantTasks(sp.GetRequiredService<LocalStore>()));
@@ -27,10 +27,10 @@ builder.Services.AddSingleton(sp => new AssistantPa(sp.GetRequiredService<LocalS
 builder.Services.AddSingleton(sp => new AssistantTools(sp.GetRequiredService<LocalStore>(), sp.GetRequiredService<MailService>(), files: new FileHelp()));
 
 // The instructions name the person whose PC this is, as Settings has it.
-builder.Services.AddOptions<McpServerOptions>().Configure<LocalStore>((options, store) =>
+builder.Services.AddOptions<McpServerOptions>().Configure<IServiceProvider>((options, services) =>
 {
     options.ServerInfo = new Implementation { Name = "webignite", Title = "Ignis", Version = "1.0.0" };
-    options.ServerInstructions = Instructions.For(store.GetSetting<TeamSettings>("team")?.Me?.Name);
+    options.ServerInstructions = Instructions.For(OperatingSystem.IsMacOS() ? NameIfSoon(services) : Name(services));
 });
 
 builder.Services
@@ -64,6 +64,25 @@ builder.Services
     .WithTools<PaTools>();
 
 await builder.Build().RunAsync();
+
+static string? Name(IServiceProvider services) => services.GetRequiredService<LocalStore>().GetSetting<TeamSettings>("team")?.Me?.Name;
+
+// The first time, a Mac asks the person whether the connector may use Ignis's key, and opening the data waits for the
+// answer. Claude gives up on a connector that says nothing meanwhile, so it answers without the name. What comes
+// after that needs the data (which tools are on, and the tools themselves) and waits for the yes.
+static string? NameIfSoon(IServiceProvider services)
+{
+    var name = Task.Run(() => Name(services));
+    try
+    {
+        return name.Wait(TimeSpan.FromSeconds(3)) ? name.Result : null;
+    }
+    catch (AggregateException e)
+    {
+        Console.Error.WriteLine($"The data couldn't be opened: {e.InnerException?.Message}");
+        return null;
+    }
+}
 
 static bool PaOn(IServiceProvider? services) => services?.GetService<LocalStore>()?.GetSetting<bool?>(PaSwitch.SettingName) == true;
 

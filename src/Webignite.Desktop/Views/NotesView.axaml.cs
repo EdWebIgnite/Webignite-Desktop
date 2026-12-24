@@ -204,7 +204,7 @@ public partial class NotesView : FullBleedView
 
     private void PageKeys(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
+        if (e.Key == Key.F && e.KeyModifiers == Here.MainKey)
         {
             SearchBox.Focus();
             SearchBox.SelectAll();
@@ -249,7 +249,7 @@ public partial class NotesView : FullBleedView
 
     private void EditorKeys(object? sender, KeyEventArgs e)
     {
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = e.KeyModifiers.HasFlag(Here.MainKey);
         if (ctrl && e.Key == Key.K)
         {
             LinkClicked(null, new RoutedEventArgs());

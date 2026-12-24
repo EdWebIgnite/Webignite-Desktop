@@ -178,19 +178,19 @@
           <Button Classes="ext" Classes.on="{Binding ShowsDevices}" Command="{Binding ToggleDevicesCommand}" ToolTip.Tip="Phone and tablet viewer: see the page on a device">
             <c:Icon Data="{StaticResource Icon.Phone}" Size="16" />
           </Button>
-          <Button Classes="ext" Command="{Binding Page.SavePagePicturesCommand}" CommandParameter="{Binding $self}" ToolTip.Tip="Take pictures of this page">
+          <Button Classes="ext" Command="{Binding Page.SavePagePicturesCommand}" IsVisible="{Binding Page.CanSavePage}" CommandParameter="{Binding $self}" ToolTip.Tip="Take pictures of this page">
             <c:Icon Data="{StaticResource Icon.Camera}" Size="16" />
           </Button>
-          <Button Classes="ext" Command="{Binding Page.SavePagePdfCommand}" CommandParameter="{Binding $self}" ToolTip.Tip="Save this page as a PDF">
+          <Button Classes="ext" Command="{Binding Page.SavePagePdfCommand}" IsVisible="{Binding Page.CanSavePage}" CommandParameter="{Binding $self}" ToolTip.Tip="Save this page as a PDF">
             <c:Icon Data="{StaticResource Icon.PdfFile}" Size="16" />
           </Button>
-          <Button Classes="ext" Command="{Binding Page.MarkUpPageCommand}" ToolTip.Tip="Open a picture of this page in Mark-up to draw on">
+          <Button Classes="ext" Command="{Binding Page.MarkUpPageCommand}" IsVisible="{Binding Page.CanSavePage}" ToolTip.Tip="Open a picture of this page in Mark-up to draw on">
             <c:Icon Data="{StaticResource Icon.Markup}" Size="16" />
           </Button>
           <Button Classes="ext" Command="{Binding Page.CheckThisSiteCommand}" ToolTip.Tip="Look this site over in Site check">
             <c:Icon Data="{StaticResource Icon.SiteCheck}" Size="16" />
           </Button>
-          <Button Classes="ext" Command="{Binding Page.PickPageColourCommand}" ToolTip.Tip="Pick a colour off the page">
+          <Button Classes="ext" Command="{Binding Page.PickPageColourCommand}" IsVisible="{x:Static vm:PageCaptureToolViewModel.CanPickColour}" ToolTip.Tip="Pick a colour off the page">
             <c:Icon Data="{StaticResource Icon.Pipette}" Size="16" />
           </Button>
           <Border Width="1" Height="18" Background="{DynamicResource Line}" Margin="4,0" VerticalAlignment="Center" />

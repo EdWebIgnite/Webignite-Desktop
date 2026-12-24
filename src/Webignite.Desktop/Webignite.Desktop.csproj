@@ -7,6 +7,8 @@
     <AssemblyTitle>Ignis</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\ignis.ico</ApplicationIcon>
+    <!-- Only for the Mac parts, which hand the Mac functions to call. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Kept light on memory. Background GC holds extra heap for an app that is mostly idle; without it the app
          runs about 30 MB smaller, and its pauses are still far too short to notice. ConserveMemory has the GC

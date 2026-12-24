@@ -52,6 +52,8 @@ public sealed partial class PageCaptureToolViewModel
             services.Go.SiteCheck(address.Host);
     }
 
+    public static bool CanPickColour => Here.HasScreenTools;
+
     /// <summary>Freezes the screen to pick a colour off the page; its code is copied.</summary>
     [RelayCommand]
     private void PickPageColour() => services.Go.PickColour();

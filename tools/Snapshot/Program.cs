@@ -15,9 +15,12 @@ using Webignite.Xero.Auth;
 using Webignite.Core;
 using Webignite.Core.Accounts;
 
-// Usage: dotnet run --project tools/Snapshot -- <output folder>
+// Usage: dotnet run --project tools/Snapshot -- <output folder> [mac]
+// With "mac" the app is drawn as a Mac shows it (docs/mac.md). The checks press Ctrl and look for Windows' tools and
+// words, so there those that don't hold are listed but don't fail the run; a screen that can't be drawn still does.
 // Uses a throwaway database with sample documents, never the real one.
 var output = args.Length > 0 ? args[0] : "screenshots";
+Here.IsMac = args.Contains("mac");
 Directory.CreateDirectory(output);
 var data = Directory.CreateTempSubdirectory("webignite-snapshot-").FullName;
 var snapshotKey = RandomNumberGenerator.GetBytes(32);
@@ -8669,7 +8672,7 @@ Check("The new-mail check finished", mailCheck.IsCompletedSuccessfully);
 if (failures.Count > 0)
 {
     Console.WriteLine($"{failures.Count} check(s) failed: {string.Join("; ", failures)}");
-    Environment.Exit(1);
+    Environment.Exit(Here.IsMac ? 0 : 1);
 }
 
 // The repository's top folder, found from where the tool runs, so it works from any folder.

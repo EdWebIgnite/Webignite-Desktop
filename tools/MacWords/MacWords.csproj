@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rewords a copy of the source for the Mac app: dotnet run in tools/MacWords, given the folder. See docs/mac.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MacWordsTool</RootNamespace>
+    <AssemblyName>MacWordsTool</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Webignite.Core\Webignite.Core.csproj" />
+  </ItemGroup>
+</Project>

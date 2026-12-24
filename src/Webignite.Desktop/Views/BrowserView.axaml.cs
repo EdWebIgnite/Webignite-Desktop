@@ -51,7 +51,7 @@ public partial class BrowserView : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && e.Key == Key.L && e.KeyModifiers == KeyModifiers.Control)
+        if (!e.Handled && e.Key == Key.L && e.KeyModifiers == Here.MainKey)
         {
             ToAddress();
             e.Handled = true;

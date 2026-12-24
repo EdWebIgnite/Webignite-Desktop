@@ -359,7 +359,7 @@ public sealed partial class RichTextEditor
         }
         if (!point.Properties.IsLeftButtonPressed)
             return;
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.ClickCount == 1 && LinkAt(at) is { } link && LinkOpened is { } open)
+        if (e.KeyModifiers.HasFlag(Here.MainKey) && e.ClickCount == 1 && LinkAt(at) is { } link && LinkOpened is { } open)
         {
             open(link);
             e.Handled = true;
@@ -548,7 +548,7 @@ public sealed partial class RichTextEditor
 
     private static MenuItem Item(string header, string? keys, bool enabled, Action action)
     {
-        var item = new MenuItem { Header = header, InputGesture = keys is null ? null : KeyGesture.Parse(keys), IsEnabled = enabled };
+        var item = new MenuItem { Header = header, InputGesture = keys is null ? null : Here.Keys(keys), IsEnabled = enabled };
         item.Click += (_, _) => action();
         return item;
     }

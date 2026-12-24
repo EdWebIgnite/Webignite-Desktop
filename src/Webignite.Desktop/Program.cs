@@ -23,7 +23,7 @@ internal sealed class Program
         // The demo walkthrough is a copy of its own, beside the one running, on a throwaway demo.
         App.StartWalkthrough = args.Contains(App.WalkthroughSwitch, StringComparer.OrdinalIgnoreCase);
         // A second start hands over to the copy already running (and what it was asked to open) and stops here.
-        if (OperatingSystem.IsWindows() && !App.StartWalkthrough && !SingleCopy.Claim(args))
+        if (AssistantSetup.CanRunPrograms && !App.StartWalkthrough && !SingleCopy.Claim(args))
             return;
         App.CleanTour = args.Contains("--clean", StringComparer.OrdinalIgnoreCase);
         App.StartPicture = Webignite.Core.Files.PictureAssociation.PictureFrom(args, File.Exists);
@@ -81,12 +81,11 @@ internal sealed class Program
             return;
         crashReported = true;
         AppLog.Write(what, error);
-        if (OperatingSystem.IsWindows())
-        {
-            var text = $"Something went wrong and Ignis has to close.\n\nWhat happened is written in\n{AppLog.CurrentFile(DateTimeOffset.Now)}\n\n{error.GetType().Name}: {error.Message}";
-            if (MessageBoxW(IntPtr.Zero, text, "Ignis", 0x10 /* MB_ICONERROR */) == 0)
-                AppLog.Write("The crash message couldn't be shown", error);
-        }
+        var text = $"Something went wrong and Ignis has to close.\n\nWhat happened is written in\n{AppLog.CurrentFile(DateTimeOffset.Now)}\n\n{error.GetType().Name}: {error.Message}";
+        if (OperatingSystem.IsWindows() && MessageBoxW(IntPtr.Zero, text, "Ignis", 0x10 /* MB_ICONERROR */) == 0)
+            AppLog.Write("The crash message couldn't be shown", error);
+        if (OperatingSystem.IsMacOS())
+            Files.MacDesk.Alert("Ignis has to close", text);
     }
 
     /// <summary>
@@ -96,11 +95,11 @@ internal sealed class Program
     internal static bool AskToStartEmpty(DataLockedException error)
     {
         AppLog.Write("The data couldn't be unlocked", error);
-        if (!OperatingSystem.IsWindows())
-            return false;
         var text = error.Message + "\n\nStart Ignis empty now, so you can restore a backup? Then open Settings, Backups and pick Restore a backup.\n\n"
             + "What is on this PC isn't deleted: it is moved to a folder of its own in\n" + DataPaths.Root();
-        return MessageBoxW(IntPtr.Zero, text, "Ignis", 0x34 /* MB_YESNO | MB_ICONWARNING */) == 6 /* IDYES */;
+        if (OperatingSystem.IsMacOS())
+            return Files.MacDesk.Ask("Ignis can't open its data", text, yes: "Start empty", no: "Close Ignis");
+        return OperatingSystem.IsWindows() && MessageBoxW(IntPtr.Zero, text, "Ignis", 0x34 /* MB_YESNO | MB_ICONWARNING */) == 6 /* IDYES */;
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

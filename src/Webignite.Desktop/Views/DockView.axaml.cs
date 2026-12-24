@@ -200,7 +200,7 @@ public partial class DockView : UserControl
             main.OpenInWindow(page);
             e.Handled = true;
         }
-        else if (point.IsLeftButtonPressed && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        else if (point.IsLeftButtonPressed && e.KeyModifiers.HasFlag(Here.MainKey))
         {
             main.OpenInNewTab(page);
             e.Handled = true;

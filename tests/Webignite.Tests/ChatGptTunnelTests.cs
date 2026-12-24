@@ -44,6 +44,8 @@ public sealed class ChatGptTunnelTests
         Assert.Equal("tunnel-client-v0.0.12-windows-amd64.zip", ChatGptTunnel.PickDownload(assets, arm64: false));
         Assert.Equal("tunnel-client-v0.0.12-windows-arm64.zip", ChatGptTunnel.PickDownload(assets, arm64: true));
         Assert.Null(ChatGptTunnel.PickDownload(["tunnel-client-v0.0.12-linux-amd64.zip"], arm64: false));
+        Assert.Equal("tunnel-client-v0.0.12-darwin-amd64.zip", ChatGptTunnel.PickDownload([.. assets, "tunnel-client-v0.0.12-darwin-amd64.zip"], arm64: false, mac: true));
+        Assert.Null(ChatGptTunnel.PickDownload(["tunnel-client-v0.0.12-windows-amd64.zip"], arm64: false, mac: true));
     }
 
     [Fact]

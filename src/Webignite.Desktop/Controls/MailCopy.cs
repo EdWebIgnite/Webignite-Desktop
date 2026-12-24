@@ -21,7 +21,7 @@ public static class MailCopy
         panel.IsContextMenuEnabled = false;
         panel.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            var copy = (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Control) || (e.Key == Key.Insert && e.KeyModifiers == KeyModifiers.Control);
+            var copy = (e.Key == Key.C && e.KeyModifiers == Here.MainKey) || (e.Key == Key.Insert && e.KeyModifiers == Here.MainKey);
             if (!copy)
                 return;
             e.Handled = true;
@@ -29,7 +29,7 @@ public static class MailCopy
         }, RoutingStrategies.Tunnel);
         panel.ContextRequested += (_, e) =>
         {
-            var copy = new MenuItem { Header = "Copy", InputGesture = new KeyGesture(Key.C, KeyModifiers.Control), IsEnabled = !string.IsNullOrEmpty(panel.SelectedText) };
+            var copy = new MenuItem { Header = "Copy", InputGesture = new KeyGesture(Key.C, Here.MainKey), IsEnabled = !string.IsNullOrEmpty(panel.SelectedText) };
             copy.Click += (_, _) => CopyAsync(panel).Forget("Copying from a mail", tell: true);
             new ContextMenu { ItemsSource = new[] { copy } }.Open(panel);
             e.Handled = true;

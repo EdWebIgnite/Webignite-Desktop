@@ -61,7 +61,7 @@ public partial class PictureWindow : Window
             return; // typing a size in the resize boxes
         }
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = e.KeyModifiers.HasFlag(Here.MainKey);
         System.Windows.Input.ICommand? command = e.Key switch
         {
             Key.Right or Key.PageDown or Key.Space when !ctrl => Picture.NextCommand,

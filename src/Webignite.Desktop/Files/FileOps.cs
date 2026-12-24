@@ -94,7 +94,14 @@ public static class FileOps
             {
                 if (!drive.IsReady || drive.DriveType is DriveType.Ram or DriveType.Unknown)
                     continue;
-                if (!OperatingSystem.IsWindows() && drive.RootDirectory.FullName != "/")
+                // A Mac's other disks (a USB stick, a shared drive) are under /Volumes; the rest there is its own housekeeping.
+                var root = drive.RootDirectory.FullName;
+                if (OperatingSystem.IsMacOS() && root.StartsWith("/Volumes/", StringComparison.Ordinal))
+                {
+                    drives.Add((Path.GetFileName(root.TrimEnd('/')), root));
+                    continue;
+                }
+                if (!OperatingSystem.IsWindows() && root != "/")
                     continue;
                 var label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? drive.DriveType == DriveType.Removable ? "USB drive" : "Local disk" : drive.VolumeLabel;
                 drives.Add(OperatingSystem.IsWindows() ? ($"{label} ({drive.Name.TrimEnd('\\')})", drive.Name) : ("Computer", "/"));
@@ -267,7 +274,7 @@ public static class FileOps
     /// <summary>
     /// Deletes files and folders: to the Recycle Bin, so they can be got back from there. Where there is no bin (a
     /// network folder, a USB stick) Windows asks first, as they go for good, and says so. Returns what became of them.
-    /// Outside Windows (for the screenshot tool) they go to the desktop's Trash folder instead.
+    /// On a Mac they go to its Bin, and on Linux (for the screenshot tool) to the desktop's Trash folder.
     /// </summary>
     public static Deleted Delete(IEnumerable<string> paths)
     {
@@ -285,6 +292,11 @@ public static class FileOps
         }
         foreach (var path in all)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                MacFiles.Bin(path);
+                continue;
+            }
             var trash = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash", "files");
             Directory.CreateDirectory(trash);
             var name = Path.GetFileName(path.TrimEnd('/'));
