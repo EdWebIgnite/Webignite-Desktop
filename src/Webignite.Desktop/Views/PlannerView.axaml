@@ -51,7 +51,7 @@
                 <ItemsControl ItemsSource="{Binding AllDay}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:AgendaItemViewModel">
-                      <c:AgendaChip Padding="6,3" Margin="0,0,0,3" PointerPressed="ChipPressed" PointerMoved="ChipMoved" Cursor="Hand">
+                      <c:AgendaChip Padding="6,3" Margin="0,0,0,3" c:TextPick.Off="True" PointerPressed="ChipPressed" PointerMoved="ChipMoved" Cursor="Hand">
                         <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" />
                       </c:AgendaChip>
                     </DataTemplate>
@@ -99,7 +99,7 @@
                   </ItemsControl.Styles>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TimedItem">
-                      <Panel ToolTip.Tip="{Binding Tip}" ClipToBounds="True" PointerPressed="ChipPressed" PointerMoved="ChipMoved" Cursor="Hand">
+                      <Panel ToolTip.Tip="{Binding Tip}" ClipToBounds="True" c:TextPick.Off="True" PointerPressed="ChipPressed" PointerMoved="ChipMoved" Cursor="Hand">
                         <c:AgendaChip DataContext="{Binding Item}" Padding="5,2">
                           <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap">
                             <Run Text="{Binding Time}" FontSize="{DynamicResource Text11}" Foreground="{DynamicResource Muted}" />

@@ -188,7 +188,7 @@
                     ToolTip.Tip="{Binding Sidebar.ToggleTip}">
               <c:Icon Data="{StaticResource Icon.SidebarHide}" Size="18" />
             </Button>
-            <TextBlock Text="Ignis" FontSize="{DynamicResource Text20}" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
+            <TextBlock Text="Ignis" c:TextPick.Off="True" FontSize="{DynamicResource Text20}" FontWeight="Bold" Foreground="{DynamicResource NavText}" />
           </DockPanel>
           <TextBlock Text="Quotes, invoices and more" FontSize="{DynamicResource Text12}" Foreground="{DynamicResource NavMuted}" />
           <Button Classes="navsearch" Margin="0,12,0,0" HorizontalAlignment="Stretch" Command="{Binding Search.ShowCommand}">
@@ -544,7 +544,7 @@
         <!-- A page narrower than it can be laid out in (one side of a split) scrolls sideways rather than squash. -->
         <DockPanel x:Name="MainPane" Grid.Column="0">
           <!-- When split, each side has a header: drag it to the other side to swap, or out of the window to pop it out. -->
-          <Border x:Name="MainHeader" DockPanel.Dock="Top" Classes="sidehead" IsVisible="{Binding IsSplit}"
+          <Border x:Name="MainHeader" DockPanel.Dock="Top" Classes="sidehead" c:TextPick.Off="True" IsVisible="{Binding IsSplit}"
                   ToolTip.Tip="Drag to the other side to swap, or out of the window to open it in a window of its own">
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
@@ -585,7 +585,7 @@
         </DockPanel>
         <GridSplitter x:Name="Divider" Grid.Column="1" Classes="divider" IsVisible="{Binding IsSplit}" ResizeDirection="Columns" />
         <DockPanel x:Name="BesidePane" Grid.Column="2" IsVisible="{Binding IsSplit}">
-          <Border x:Name="BesideHeader" DockPanel.Dock="Top" Classes="sidehead"
+          <Border x:Name="BesideHeader" DockPanel.Dock="Top" Classes="sidehead" c:TextPick.Off="True"
                   ToolTip.Tip="Drag to the other side to swap, onto the tabs to make it a tab again, or out of the window to open it in a window of its own">
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">

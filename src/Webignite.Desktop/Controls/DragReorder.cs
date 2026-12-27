@@ -41,7 +41,12 @@ public sealed class DragReorder
     }
 
     /// <summary>Makes a control's rows draggable, by the rules given.</summary>
-    public static DragReorder Attach(Control host, DragRules rules) => new(host, rules);
+    public static DragReorder Attach(Control host, DragRules rules)
+    {
+        // A drag moves the row, so it can't pick the row's words as well.
+        TextPick.SetOff(host, true);
+        return new(host, rules);
+    }
 
     /// <summary>True while something is being dragged in this host.</summary>
     public bool IsDragging => drag is not null;

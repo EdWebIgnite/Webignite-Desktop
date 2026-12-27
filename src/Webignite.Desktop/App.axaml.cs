@@ -17,6 +17,8 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
         if (Here.IsMac)
             MacMenu.Fill(this);
+        // The words on a page can be picked with the mouse and copied.
+        Controls.TextPick.Watch();
         // A button that shows only an icon has no words for a screen reader, so its tooltip is read out as its name.
         Avalonia.Controls.ToolTip.TipProperty.Changed.AddClassHandler<Avalonia.Controls.Button>((button, e) =>
         {

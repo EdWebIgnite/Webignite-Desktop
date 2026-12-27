@@ -1822,6 +1822,22 @@ vm.Mail.StatusIsProblem = false;
 var opened = vm.Mail.Messages.First(m => m.Summary.Uid == 41);
 Wait(vm.Mail.Select(opened), "The mail opened");
 Save("mail");
+// The words on a page can be picked with the mouse: the subject of the open mail, by dragging over it.
+{
+    var subject = window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().First(t => t.IsEffectivelyVisible && t.Classes.Contains("readersubject"));
+    var from = subject.TranslatePoint(new Point(1, 8), window)!.Value;
+    var to = from + new Point(subject.TextLayout.WidthIncludingTrailingWhitespace, 0);
+    window.MouseMove(from);
+    window.MouseDown(from, Avalonia.Input.MouseButton.Left);
+    for (var step = 1; step <= 4; step++)
+        window.MouseMove(from + (to - from) * (step / 4.0), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+    window.MouseUp(to, Avalonia.Input.MouseButton.Left);
+    Check("Dragging over a mail's subject picks its words", TextPick.Picked == opened.Summary.Subject);
+    Save("mail-subject-picked");
+    TextPick.Clear();
+    window.MouseMove(new Point(-10, -10));
+    Dispatcher.UIThread.RunJobs();
+}
 // A narrow window, snapped beside another on a laptop: Mail's folders fold to their strip by themselves so the
 // reader keeps room to read, the page is never wider than the window, and they come back when it widens.
 {
