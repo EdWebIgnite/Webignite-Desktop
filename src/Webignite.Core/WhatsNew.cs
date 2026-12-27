@@ -32,6 +32,7 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-27-drafts", [], [Mail]),
         new("2026-12-23-mac",
         [
             "Ignis runs on a Mac too (macOS 14 or newer, Intel or Apple chip), with your mail, clients, quotes, invoices, planner, files and the browser with its phone preview. Screenshots, recording and the other tools that work on the whole screen stay on Windows.",

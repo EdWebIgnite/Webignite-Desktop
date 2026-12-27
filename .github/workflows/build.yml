@@ -25,6 +25,18 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
       - run: dotnet build Webignite.slnx -c Release
       - run: dotnet test --solution Webignite.slnx -c Release --no-build
+      # A drafted mail in a real window, with Windows' own spell checker, mouse wheel and keys. The pictures are of the
+      # screen itself, so a window that stops drawing fails it.
+      - run: dotnet build tools/WinCheck -c Release
+      - run: tools/WinCheck/bin/Release/net10.0/IgnisWinCheck.exe wincheck
+        shell: bash
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wincheck
+          path: wincheck/
+          retention-days: 14
 
   # The tests again on Linux, then every screen drawn by the screenshot tool. A screen that fails to load,
   # or a check in the tool that fails, fails the run. The pictures are kept with the run to look at.

@@ -22,6 +22,9 @@ public interface ISpelling
 
     /// <summary>Goes up when a word is added or ignored, so marks drawn before are worked out again.</summary>
     int Revision { get; }
+
+    /// <summary>Whether words are to be checked away from the screen's thread (Windows' checker, see <c>BackgroundSpelling</c>).</summary>
+    bool OffScreen => false;
 }
 
 /// <summary>A word marked as misspelt: where it starts in the paragraph, and how long it is.</summary>
@@ -85,6 +88,14 @@ public static partial class Spelling
     /// </summary>
     public static IReadOnlyList<Misspelt> Mistakes(string text, ISpelling checker, int? typingAt = null) =>
         [.. Words(text).Where(w => !(typingAt is { } at && at >= w.Start && at <= w.Start + w.Length)).Where(w => checker.IsWrong(w.Word))];
+
+    /// <summary>
+    /// The marks from the paragraph's last check that still hold in its text as it is now, to show until it is checked
+    /// again: a word that has moved or changed since loses its mark.
+    /// </summary>
+    public static IReadOnlyList<Misspelt> StillThere(IReadOnlyList<Misspelt> before, string text) =>
+        [.. before.Where(w => w.Start + w.Length <= text.Length && string.CompareOrdinal(text, w.Start, w.Word, 0, w.Length) == 0
+            && (w.Start + w.Length == text.Length || !char.IsLetter(text[w.Start + w.Length])))];
 
     /// <summary>The misspelt word at a place in a paragraph, if there is one.</summary>
     public static Misspelt? At(string text, int offset, ISpelling checker) =>

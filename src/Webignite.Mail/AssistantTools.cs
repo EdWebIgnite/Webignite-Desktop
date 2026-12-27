@@ -220,7 +220,7 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
         message.Headers.Add(MailComposer.DraftedByHeader, draftedBy);
         // A second go at the same mail replaces the first, so Drafts doesn't fill with copies of one reply.
         var earlier = await EarlierAssistantDraftsAsync(account, draft, cancel);
-        await mail.SaveDraftAsync(account, message, earlier.FirstOrDefault(), cancel);
+        await mail.SaveDraftAsync(account, message, earlier.Count > 0 ? earlier[0] : null, cancel);
         foreach (var older in earlier.Skip(1))
         {
             try { await mail.DeleteDraftAsync(account, older, cancel); }
