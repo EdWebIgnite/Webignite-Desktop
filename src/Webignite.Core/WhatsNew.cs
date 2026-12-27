@@ -32,6 +32,7 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-27-drafts", [], [Mail]),
         new("2026-12-27-copy-text",
         [
             "Pick and copy almost any words on a page: a mail's subject, a client's details, an invoice number, a total, a message. Drag over them, double-click a word or click three times for the lot, then Ctrl+C or right-click, Copy. In a list a click still opens the row.",

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tries what only a real Windows PC can: a mail Claude drafted, opened in its own window with Windows' spell checker on,
+    scrolled with the mouse wheel and typed in with real key presses. Run by GitHub's Windows machine (build.yml).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>WinCheck</RootNamespace>
+    <AssemblyName>IgnisWinCheck</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Webignite.Desktop\Webignite.Desktop.csproj" />
+  </ItemGroup>
+</Project>

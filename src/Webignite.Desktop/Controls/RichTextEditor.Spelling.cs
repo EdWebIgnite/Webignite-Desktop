@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Webignite.Core.Writing;
 using TextBlock = Webignite.Core.Writing.TextBlock;
 
@@ -27,19 +28,70 @@ public sealed partial class RichTextEditor
         }
     }
 
-    /// <summary>The misspelt words in a paragraph, worked out once for each version of its text.</summary>
+    /// <summary>
+    /// The misspelt words to mark in a paragraph, from its last check. Never asks the checker: this is called while the
+    /// window is being drawn, and Windows' checker is another program, so while it was asked Windows let other work
+    /// in. That broke the drawing and the window never showed another change (a draft opened full of text looked frozen).
+    /// A paragraph not checked since it changed is checked once the drawing is done.
+    /// </summary>
     private IReadOnlyList<Misspelt> MistakesIn(TextBlock block)
     {
         if (spelling is not { } checker || block.IsSignature)
             return [];
         var text = block.Text;
-        if (mistakes.TryGetValue(block, out var known) && known.Text == text && known.Revision == checker.Revision)
+        var checkedBefore = mistakes.TryGetValue(block, out var known);
+        if (checkedBefore && known.Text == text && known.Revision == checker.Revision)
             return known.Found;
-        if (mistakes.Count > 2000)
-            mistakes.Clear();
-        var found = Webignite.Core.Writing.Spelling.Mistakes(text, checker);
-        mistakes[block] = (text, checker.Revision, found);
-        return found;
+        if (!checkWaiting)
+        {
+            checkWaiting = true;
+            Dispatcher.UIThread.Post(() => CheckAsync().Forget("Checking spelling"), DispatcherPriority.Background);
+        }
+        return checkedBefore && known.Revision == checker.Revision ? Webignite.Core.Writing.Spelling.StillThere(known.Found, text) : [];
+    }
+
+    // A check is asked for or running; one at a time.
+    private bool checkWaiting;
+
+    // Checks every paragraph that changed since its last check, then draws the marks. Typing goes on meanwhile: what
+    // changed during the check is found by the drawing that follows it.
+    private async Task CheckAsync()
+    {
+        try
+        {
+            if (spelling is not { } checker || Document is not { } document)
+                return;
+            var revision = checker.Revision;
+            var changed = RichEditing.Slots(document).Select(s => s.Text).OfType<TextBlock>().Where(b => !b.IsSignature)
+                .Select(b => (Block: b, b.Text))
+                .Where(b => !(mistakes.TryGetValue(b.Block, out var known) && known.Text == b.Text && known.Revision == revision)).ToList();
+            if (changed.Count == 0)
+                return;
+            List<IReadOnlyList<Misspelt>> Look() => [.. changed.Select(b => Webignite.Core.Writing.Spelling.Mistakes(b.Text, checker))];
+            List<IReadOnlyList<Misspelt>> found;
+            try
+            {
+                found = checker.OffScreen ? await Task.Run(Look) : Look();
+            }
+            catch (Exception)
+            {
+                // A checker that fails is left alone in this editor, rather than asked again at every drawing.
+                if (ReferenceEquals(spelling, checker))
+                    Spelling = null;
+                throw;
+            }
+            if (!ReferenceEquals(spelling, checker))
+                return;
+            if (mistakes.Count > 2000)
+                mistakes.Clear();
+            for (var i = 0; i < changed.Count; i++)
+                mistakes[changed[i].Block] = (changed[i].Text, revision, found[i]);
+        }
+        finally
+        {
+            checkWaiting = false;
+            InvalidateVisual();
+        }
     }
 
     private void DrawMistakes(DrawingContext context, Placed p, int slot)

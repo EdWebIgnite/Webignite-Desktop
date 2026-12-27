@@ -7,7 +7,8 @@ namespace Webignite.Desktop;
 
 /// <summary>
 /// Windows' own spell checker (the one Word and Edge use), so words added in one are known in the others.
-/// Made the first time a mail is written, never at start-up. Answers are kept, so each word is asked once.
+/// Made the first time a mail is written, never at start-up. Answers are kept, so each word is asked once. Only used
+/// away from the screen's thread, through <see cref="BackgroundSpelling"/>.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsSpelling : ISpelling, IDisposable
@@ -27,7 +28,9 @@ public sealed class WindowsSpelling : ISpelling, IDisposable
     public int Revision { get; private set; }
 
     /// <summary>The languages Windows can check on this PC.</summary>
-    public static IReadOnlyList<string> Languages()
+    public static IReadOnlyList<string> Languages() => Task.Run(ReadLanguages).GetAwaiter().GetResult();
+
+    private static List<string> ReadLanguages()
     {
         var factory = Factory();
         try

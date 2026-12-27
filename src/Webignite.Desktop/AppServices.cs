@@ -1030,7 +1030,7 @@ public sealed class AppServices : IDisposable
                 try
                 {
                     var wanted = Webignite.Core.Writing.Spelling.Wanted(Settings.SpellCheck);
-                    spelling = OperatingSystem.IsWindows() ? WindowsSpelling.Open(wanted)
+                    spelling = OperatingSystem.IsWindows() ? new BackgroundSpelling(() => OperatingSystem.IsWindows() ? WindowsSpelling.Open(wanted) : null)
                         : OperatingSystem.IsMacOS() ? Webignite.Core.Mac.MacSpelling.Open(wanted) : null;
                 }
                 catch (Exception e) when (e is COMException or InvalidCastException or TypeLoadException)

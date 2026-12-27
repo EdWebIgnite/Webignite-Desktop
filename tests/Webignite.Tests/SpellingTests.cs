@@ -49,6 +49,17 @@ public sealed class SpellingTests
     }
 
     [Fact]
+    public void Until_it_is_checked_again_a_paragraph_keeps_only_the_marks_that_still_hold()
+    {
+        var before = Spelling.Mistakes("Thanks for teh paymnet", new Dictionary("thanks", "for"));
+
+        Assert.Equal(["teh", "paymnet"], Spelling.StillThere(before, "Thanks for teh paymnet, Thandi").Select(w => w.Word));
+        Assert.Equal(["teh"], Spelling.StillThere(before, "Thanks for teh paymnets").Select(w => w.Word));
+        Assert.Empty(Spelling.StillThere(before, "Many thanks for teh paymnet"));
+        Assert.Empty(Spelling.StillThere(before, "Thanks"));
+    }
+
+    [Fact]
     public void The_word_being_typed_is_left_alone()
     {
         var text = "Thanks for the paym";
