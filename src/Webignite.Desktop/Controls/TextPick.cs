@@ -44,6 +44,7 @@ public static class TextPick
     private static TextBlock? pressed;
     private static Point pressedAt;
     private static PickedText? current;
+    private static readonly ClickRun Clicks = new();
 
     /// <summary>The words picked now, or empty.</summary>
     public static string Picked => current?.Words ?? "";
@@ -110,10 +111,11 @@ public static class TextPick
             return;
         pressed = text;
         pressedAt = e.GetPosition(text);
-        if (inRow || e.ClickCount < 2)
+        var clicks = Clicks.Count(text, e);
+        if (inRow || clicks < 2)
             return;
         // Whoever listens for a double click on the page still gets it; nothing is held back here.
-        if (Begin(text, pressedAt, e.ClickCount == 2 ? Step.Words : Step.All) is { } picked)
+        if (Begin(text, pressedAt, clicks == 2 ? Step.Words : Step.All) is { } picked)
             e.Pointer.Capture(picked);
     }
 
