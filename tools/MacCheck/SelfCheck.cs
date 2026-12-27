@@ -85,7 +85,11 @@ internal static class SelfCheck
             window.Page.Core.Dispose();
             await Task.Delay(TimeSpan.FromSeconds(10));
             var after = Processes();
-            Say(Pages(after) < Pages(before), $"closing the page ends its process ({Pages(before)} page processes before, {Pages(after)} after)");
+            // The list is of the whole Mac, and its own programs start page processes when they like, so only the ones
+            // that were there before count: how many of those are left.
+            var were = Pages(before);
+            var left = were.Intersect(Pages(after)).Count();
+            Say(left < were.Count, $"closing the page ends its process ({were.Count} page processes before, {left} of them left after)");
             report.AppendLine($"      WebKit's processes before closing the page:\n{before}\n      and 10 s after:\n{after}");
         }
 #pragma warning disable CA1031 // Whatever went wrong belongs in the report.
@@ -117,7 +121,9 @@ internal static class SelfCheck
         return next;
     }
 
-    private static int Pages(string processes) => processes.Split("WebKit.WebContent").Length - 1;
+    // The numbers of the processes that draw a page.
+    private static HashSet<string> Pages(string processes) => [.. processes.Split('\n')
+        .Where(l => l.Contains("WebKit.WebContent", StringComparison.Ordinal)).Select(l => l.Trim().Split(' ')[0])];
 
     private static string Processes()
     {
