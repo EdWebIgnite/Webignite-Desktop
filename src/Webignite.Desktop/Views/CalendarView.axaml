@@ -104,7 +104,7 @@
                       <ItemsControl ItemsSource="{Binding Items}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:AgendaItemViewModel">
-                            <c:AgendaChip Padding="4,1" Margin="0,0,0,2" PointerPressed="ChipPressed">
+                            <c:AgendaChip Padding="4,1" Margin="0,0,0,2" c:TextPick.Off="True" PointerPressed="ChipPressed">
                               <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text11}" TextTrimming="CharacterEllipsis" />
                             </c:AgendaChip>
                           </DataTemplate>

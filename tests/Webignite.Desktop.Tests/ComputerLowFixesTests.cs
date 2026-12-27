@@ -142,21 +142,28 @@ public sealed class ComputerLowFixesTests : IDisposable
         using var app = new TestApp();
         Put("shared/plan.pdf");
         var shared = Path.Combine(root, "shared");
-        // Held back until the window was looked at: a read that is done at once shows its files at once.
+        // Held back until the window was looked at: a read that is done at once shows its files at once. With no time
+        // limit, as a wait with one can be over at once under the faked clock of the tests on other days.
         using var looked = new ManualResetEventSlim();
         using var files = new FilesViewModel(app.Services, root)
         {
             SlowToRead = path => path == shared,
             ReadSlowly = path =>
             {
-                looked.Wait(TimeSpan.FromSeconds(10));
+                looked.Wait();
                 return Webignite.Desktop.Files.FileOps.List(path);
             },
         };
-        files.GoTo(shared);
-        Assert.Empty(files.Items);
-        Assert.Equal("Reading the folder…", files.Message);
-        looked.Set();
+        try
+        {
+            files.GoTo(shared);
+            Assert.Empty(files.Items);
+            Assert.Equal("Reading the folder…", files.Message);
+        }
+        finally
+        {
+            looked.Set();
+        }
         for (var i = 0; i < 50 && files.Items.Count == 0; i++)
             await Task.Delay(50);
         Assert.Equal("plan.pdf", files.Items.OfType<FileRowViewModel>().Single().Name);
