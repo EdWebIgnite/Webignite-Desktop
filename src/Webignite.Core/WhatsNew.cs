@@ -32,6 +32,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-27-copy-text",
+        [
+            "Pick and copy almost any words on a page: a mail's subject, a client's details, an invoice number, a total, a message. Drag over them, double-click a word or click three times for the lot, then Ctrl+C or right-click, Copy. In a list a click still opens the row.",
+            "Right-click a mail in the list, More options, to copy its subject.",
+        ],
+        []),
         new("2026-12-23-mac",
         [
             "Ignis runs on a Mac too (macOS 14 or newer, Intel or Apple chip), with your mail, clients, quotes, invoices, planner, files and the browser with its phone preview. Screenshots, recording and the other tools that work on the whole screen stay on Windows.",

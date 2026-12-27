@@ -95,6 +95,9 @@ public partial class MailViewModel
                 reader.OfferMeetingCommand.Execute(null);
                 return Task.CompletedTask;
             }) { Icon = "Calendar" };
+        // In the list a drag moves the mail, so its subject is copied from here.
+        if (!string.IsNullOrWhiteSpace(mail.Subject) && CopyText is { } copy)
+            yield return new("Copy the subject", () => copy(mail.Subject)) { Icon = "Copy" };
         yield return new("Save as a file…", () => SaveAsFile(mail)) { Icon = "Download" };
     }
 

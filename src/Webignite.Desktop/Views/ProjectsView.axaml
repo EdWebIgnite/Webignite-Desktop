@@ -509,6 +509,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     </Style>
     <Style Selector="Border.matrixcard">
+      <Setter Property="c:TextPick.Off" Value="True" />
       <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="10,7" />

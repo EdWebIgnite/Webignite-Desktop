@@ -160,6 +160,11 @@ public sealed class MailFeaturesTests
         await mail.Select(row);
         Assert.True(mail.Reader!.CanSummarise);
         Assert.Contains(mail.MessageMenu(), i => i.Header == "Summarise this conversation");
+        // In the list a drag moves the mail, so its subject is copied from the menu.
+        string? copied = null;
+        mail.CopyText = text => Task.FromResult(copied = text);
+        mail.MessageMenu().Single(i => i.Header == "Copy the subject").Run!().GetAwaiter().GetResult();
+        Assert.Equal(mail.Reader!.Summary.Subject, copied);
 
         await mail.SummaryPart.Summarise();
 

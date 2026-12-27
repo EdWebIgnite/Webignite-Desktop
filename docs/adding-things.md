@@ -74,6 +74,13 @@ Use `c:FreshMenu` with `Filling="…"`, not a `MenuFlyout` filled in `Opening`: 
 
 Attach `DragReorder` to the items control with `DragRules`: what can be picked up, where it can land (above or below another item, or into one with `IsInto`), what dropping does (a view model method that changes the record as stored now), and the words on the card. Put the ordering rule in Core with tests, as `Sidebar.MoveTo` and `ProjectLooks.PlaceAt` are. For a list box, set `Click` so a press only picks the row when it wasn't a drag. To take things dragged from another list, add a `DropZone`.
 
+## Words the person can pick and copy
+
+Nothing to do: every `TextBlock` can be picked with the mouse and copied (`TextPick`, watching from `App.Initialize`), so don't use a `SelectableTextBlock` for that. Left out by themselves are the words of buttons, tick boxes, menus, tabs, drop-downs and lists. Two things to say yourself:
+
+- Where a drag moves something, or a Border does a tab's or menu's work, set `c:TextPick.Off="True"` on it. `DragReorder.Attach` does it for its list.
+- A button that is a line of a list or a figure rather than a command keeps its click and lets a drag pick its words when its class is in `TextPick.RowButtons`; a list that only shows results, when its class is in `TextPick.ReadingLists`.
+
 ## Folding rows on a page
 
 To keep a page calm, put its extra blocks in one card as folding rows rather than a stack of cards (the client page is the example). In the view: `<c:FoldList Sections="{Binding Sections}">` with a `<c:FoldSection Key="mail" Title="Mail" Icon="{StaticResource Icon.Mail}" Summary="{Binding MailSummary}">` per block. In the view model: `Sections = new SectionsViewModel(services.Settings, "page-name", keys, openAtFirst)` and a short summary string for each row, raised when what it sums up changes. Order and what's open are saved per page.
