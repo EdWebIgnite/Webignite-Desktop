@@ -85,9 +85,19 @@ public sealed partial class RecordingViewModel : ViewModelBase, IDisposable
 
     private (TimeSpan Start, TimeSpan End) Kept() => Recordings.Trim(TimeSpan.FromSeconds(Start), TimeSpan.FromSeconds(End), Length);
 
-    partial void OnStartChanged(double value) => ShowFrame(TimeSpan.FromSeconds(value));
+    partial void OnStartChanged(double value) => Cut(value);
 
-    partial void OnEndChanged(double value) => ShowFrame(TimeSpan.FromSeconds(value));
+    partial void OnEndChanged(double value) => Cut(value);
+
+    private (TimeSpan Start, TimeSpan End) saved;
+
+    // Cut differently than what was saved, it isn't saved any more: a mail takes the new cut, and closing asks.
+    private void Cut(double at)
+    {
+        if (SavedPath is not null && Kept() != saved)
+            SavedPath = null;
+        ShowFrame(TimeSpan.FromSeconds(at));
+    }
 
     // The frame at the handle last moved, drawn off the screen's thread; a newer move wins over an older one.
     private void ShowFrame(TimeSpan at)
@@ -125,7 +135,8 @@ public sealed partial class RecordingViewModel : ViewModelBase, IDisposable
                 else
                     File.Copy(Path, target, overwrite: true);
             });
-            SavedPath = target;
+            saved = (start, end);
+            SavedPath = Kept() == saved ? target : null; // the handles may have moved while it was saving
             owner.Say($"Saved {System.IO.Path.GetFileName(target)} in {System.IO.Path.GetDirectoryName(target)}.");
             return true;
         }
@@ -145,9 +156,18 @@ public sealed partial class RecordingViewModel : ViewModelBase, IDisposable
     private async Task Save()
     {
         var folder = owner.SaveFolder();
-        Directory.CreateDirectory(folder);
-        var name = Webignite.Core.Files.FileNames.Unique(Recordings.FileName(owner.Client?.Name, DateTime.Now), false,
-            Directory.EnumerateFileSystemEntries(folder).Select(System.IO.Path.GetFileName).OfType<string>());
+        string name;
+        try
+        {
+            Directory.CreateDirectory(folder);
+            name = Webignite.Core.Files.FileNames.Unique(Recordings.FileName(owner.Client?.Name, DateTime.Now), false,
+                Directory.EnumerateFileSystemEntries(folder).Select(System.IO.Path.GetFileName).OfType<string>());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            owner.Say($"Couldn't save it in {folder}: {e.Message} Use Save as to put it somewhere else.", problem: true);
+            return;
+        }
         await SaveTo(System.IO.Path.Combine(folder, name));
     }
 

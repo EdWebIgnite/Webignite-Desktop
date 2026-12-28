@@ -71,6 +71,37 @@ public static class FolderOffers
         });
     }
 
+    /// <summary>
+    /// After files or folders were renamed or moved in the app: tags, clients' folders and linked files, project folders and
+    /// Favourites all point at where they are now.
+    /// </summary>
+    public static void Moved(AppServices services, IReadOnlyList<(string From, string To)> moves)
+    {
+        if (moves.Count == 0)
+            return;
+        services.FileTags.Moved(moves);
+        var settings = services.Settings.Files;
+        // Where clients' folders are looked for by name: directly in the main client folder, or the one for direct clients.
+        var root = FileOps.ClientRoot(settings) ?? settings.ClientRoot;
+        var direct = root is null ? null : WorkFolders.DirectPath(root, settings);
+        var clients = services.Clients.List();
+        foreach (var (from, to) in moves)
+        {
+            services.Settings.Files = WorkFolders.Moved(services.Settings.Files, from, to);
+            var holdsClients = (root is not null && FilePaths.IsIn(from, root)) || (direct is not null && FilePaths.IsIn(from, direct));
+            foreach (var client in clients)
+            {
+                var wasTheirs = holdsClients && Directory.Exists(to) && string.IsNullOrWhiteSpace(client.Folder)
+                    && ClientFolders.For(client, [from]).Fit == ClientFolders.Fit.Sure
+                    && !(FilePaths.Parent(to) == FilePaths.Parent(from) && ClientFolders.For(client, [to]).Fit == ClientFolders.Fit.Sure);
+                if (WorkFolders.Moved(client, from, to, wasTheirs) != client)
+                    services.Clients.Change(client.Id, c => WorkFolders.Moved(c, from, to, wasTheirs));
+            }
+            if (moves.Count > 1)
+                clients = services.Clients.List();
+        }
+    }
+
     private static string? Move(AppServices services, string from, string to)
     {
         try
@@ -78,8 +109,7 @@ public static class FolderOffers
             if (Directory.Exists(to))
                 return $"There is a folder called {Path.GetFileName(to)} there already.";
             Directory.Move(from, to);
-            services.Settings.Files = WorkFolders.Moved(services.Settings.Files, from, to);
-            services.FileTags.Moved(from, to);
+            Moved(services, [(from, to)]);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

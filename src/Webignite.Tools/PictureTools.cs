@@ -16,6 +16,49 @@ public static class PictureTools
             ? (h, w) : (w, h);
     }
 
+    /// <summary>Whether a camera kept the picture on its side (or mirrored) and wrote in the file which way is up.</summary>
+    public static bool IsTurned(string path)
+    {
+        using var codec = SKCodec.Create(path);
+        return codec is not null && codec.EncodedOrigin != SKEncodedOrigin.TopLeft;
+    }
+
+    public static bool IsTurned(byte[] data)
+    {
+        using var stream = new SKMemoryStream(data);
+        using var codec = SKCodec.Create(stream);
+        return codec is not null && codec.EncodedOrigin != SKEncodedOrigin.TopLeft;
+    }
+
+    /// <summary>The picture the right way up as BGRA pixels, this wide (its own size when no width is given).</summary>
+    public static (byte[] Pixels, int Width, int Height) UprightPixels(string path, int? width)
+    {
+        using var codec = SKCodec.Create(path) ?? throw new IOException($"{Path.GetFileName(path)} isn't a picture Ignis can read.");
+        return UprightPixels(codec, width);
+    }
+
+    public static (byte[] Pixels, int Width, int Height) UprightPixels(byte[] data, int? width)
+    {
+        using var stream = new SKMemoryStream(data);
+        using var codec = SKCodec.Create(stream) ?? throw new IOException("It isn't a picture Ignis can read.");
+        return UprightPixels(codec, width);
+    }
+
+    private static (byte[] Pixels, int Width, int Height) UprightPixels(SKCodec codec, int? width)
+    {
+        var onSide = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var (shownWidth, shownHeight) = onSide ? (codec.Info.Height, codec.Info.Width) : (codec.Info.Width, codec.Info.Height);
+        var scale = width is { } wanted ? wanted / (double)shownWidth : 1;
+        // A photo is read near the size it is wanted, so a small copy of a big one doesn't take the memory of all of it.
+        var read = scale < 1 ? codec.GetScaledDimensions((float)scale) : new SKSizeI(codec.Info.Width, codec.Info.Height);
+        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(read.Width, read.Height, SKColorType.Bgra8888, SKAlphaType.Premul))
+            ?? throw new IOException("Couldn't read the picture.");
+        using var upright = ImageShrinker.Upright(decoded, codec.EncodedOrigin);
+        var size = new SKImageInfo(width ?? shownWidth, Math.Max(1, (int)Math.Round(shownHeight * scale)), SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var sized = upright.Resize(size, new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? throw new IOException("Couldn't read the picture.");
+        return (sized.Bytes, sized.Width, sized.Height);
+    }
+
     /// <summary>A PNG's pixels as BGRA (four bytes a pixel, top row first), for putting on a PDF page.</summary>
     public static (byte[] Pixels, int Width, int Height) Bgra(byte[] png)
     {
@@ -111,7 +154,6 @@ public static class PictureTools
         return (shown.Bytes, shown.Width, shown.Height, fullWidth, fullHeight);
     }
 
-    /// <summary>The picture decoded and turned the way the camera meant it.</summary>
     /// <summary>
     /// A picture made fit for Claude or ChatGPT to look at: turned the right way, at most <paramref name="longest"/>
     /// pixels on its longer side, as a JPEG (a PNG when it has see-through parts). One already small enough in a format
@@ -148,6 +190,7 @@ public static class PictureTools
         return encoded is null ? null : (encoded.ToArray(), clear ? "image/png" : "image/jpeg");
     }
 
+    /// <summary>The picture decoded and turned the way the camera meant it.</summary>
     internal static SKBitmap Upright(string path)
     {
         using var codec = SKCodec.Create(path) ?? throw new IOException($"{Path.GetFileName(path)} isn't a picture Ignis can read.");

@@ -90,14 +90,23 @@ public sealed partial class FilesViewModel
         return total == 0 ? 0 : (double)SizeOf(entry) / total;
     }
 
-    /// <summary>Adds up the folders shown, off the screen's thread, biggest-looking last; the list re-sorts as each is done.</summary>
+    // Counted before, and changed since: the old size shows till the new one is there.
+    private readonly HashSet<string> recount = new(StringComparer.OrdinalIgnoreCase);
+
+    private List<string> ToCount() => [.. entries.Where(e => e.IsFolder && (!folderSizes.ContainsKey(e.Path) || recount.Contains(e.Path))).Select(e => e.Path)];
+
+    /// <summary>
+    /// Adds up the folders shown, off the screen's thread; the list re-sorts as each is done. Asked again while it runs (the
+    /// folder changed), it carries on and takes the new ones as it gets there.
+    /// </summary>
     private void CountSizes()
     {
-        StopCounting();
         if (!ShowingSpace)
+        {
+            StopCounting();
             return;
-        var folders = entries.Where(e => e.IsFolder && !folderSizes.ContainsKey(e.Path)).Select(e => e.Path).ToList();
-        if (folders.Count == 0)
+        }
+        if (counting is not null || ToCount() is not { Count: > 0 } folders)
         {
             UpdateStatus();
             return;
@@ -107,13 +116,14 @@ public sealed partial class FilesViewModel
         foldersToCount = folders.Count;
         foldersCounted = 0;
         UpdateStatus();
-        CountSizesAsync(folders, stop).Forget("Adding up folder sizes");
+        CountSizesAsync(stop).Forget("Adding up folder sizes");
     }
 
-    private async Task CountSizesAsync(IReadOnlyList<string> folders, CancellationTokenSource stop)
+    private async Task CountSizesAsync(CancellationTokenSource stop)
     {
-        foreach (var folder in folders)
+        while (ToCount() is [var folder, ..])
         {
+            recount.Remove(folder);
             long size;
             try
             {
@@ -121,13 +131,19 @@ public sealed partial class FilesViewModel
             }
             catch (OperationCanceledException)
             {
+                recount.Add(folder);
                 return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                size = 0; // gone, or not ours to read
             }
             if (counting != stop)
                 return;
             folderSizes[folder] = size;
             foldersCounted++;
-            Lay(SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase));
+            foldersToCount = foldersCounted + ToCount().Count;
+            LayAgain();
         }
         if (counting == stop)
         {
@@ -192,8 +208,8 @@ public sealed partial class FilesViewModel
             StartRename();
             return;
         }
-        var folder = Path.GetDirectoryName(picked[0].Entry.Path.TrimEnd('\\', '/')) ?? "";
-        if (picked.Any(r => !FileTags.Same(Path.GetDirectoryName(r.Entry.Path.TrimEnd('\\', '/')) ?? "", folder)))
+        var folder = FilePaths.Parent(picked[0].Entry.Path) ?? "";
+        if (picked.Any(r => !FilePaths.IsIn(r.Entry.Path, folder)))
         {
             Say("Pick files from one folder to rename them together.", problem: false);
             return;
@@ -207,22 +223,21 @@ public sealed partial class FilesViewModel
         try
         {
             FileOps.RenameMany(renames);
-            foreach (var (from, to) in renames)
-                services.FileTags.Moved(from, to);
+            Followed(renames);
             Record(new FileChange.RenamedMany(renames));
             BulkRename = null;
             Say($"Renamed {renames.Count} items.", problem: false);
-            Load(keepSelection: false);
+            ReadAgain();
             var renamed = renames.Select(r => r.To).ToHashSet(StringComparer.OrdinalIgnoreCase);
             Selected = [.. Items.OfType<FileRowViewModel>().Where(r => renamed.Contains(r.Entry.Path))];
-            Restored?.Invoke(Selected);
+            Restored?.Invoke(Selected, true);
             PickChanged();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             BulkRename?.Failed(e);
             if (e is RenameStuckException)
-                Load(keepSelection: true); // so the list shows the names they have now
+                ReadAgain(keepSelection: true); // so the list shows the names they have now
         }
     }
 
@@ -235,7 +250,7 @@ public sealed partial class FilesViewModel
     {
         var anyFolder = paths.Any(Directory.Exists);
         var bytes = paths.Where(File.Exists).Sum(p => new FileInfo(p).Length);
-        var sameDrive = paths.All(p => string.Equals(Path.GetPathRoot(p), Path.GetPathRoot(into), StringComparison.OrdinalIgnoreCase));
+        var sameDrive = paths.All(p => FileOps.SameDrive(p, into));
         return CopyRules.Queue(anyFolder, bytes, move, sameDrive);
     }
 
@@ -264,10 +279,11 @@ public sealed partial class FilesViewModel
             if (!job.LeftBehind)
                 Record(job.Move ? new FileChange.Moved(job.Pairs) : new FileChange.Made([.. job.Pairs.Select(p => p.To)]));
             Say((job.Move ? "Moved " : "Copied ") + (job.Pairs.Count == 1 ? Path.GetFileName(job.Pairs[0].To) : $"{job.Pairs.Count} items") + "."
-                + (job.LeftBehind ? " Files saved or changed there meanwhile were left where they were." : ""), problem: job.LeftBehind);
+                + (job.LeftBehind ? " " + FileMoves.LeftBehind : ""), problem: job.LeftBehind);
+            if (job.Move)
+                HitsFollow(job.Pairs);
         }
-        if (!IsGathered)
-            Reread();
+        Reread();
     }
 }
 

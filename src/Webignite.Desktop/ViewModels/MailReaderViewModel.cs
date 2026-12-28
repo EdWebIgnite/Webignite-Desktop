@@ -120,8 +120,7 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     {
         if (Webignite.Core.Mail.ClientMail.For(services.Clients.List(), Summary.From?.Address) is not { } client)
             return null;
-        var root = Files.FileOps.ClientRoot(services.Settings.Files);
-        var match = Webignite.Core.Files.ClientFolders.For(client, root is null ? [] : Files.FileOps.Folders(root));
+        var match = Files.FolderOffers.Of(services, client);
         return match.Fit == Webignite.Core.Files.ClientFolders.Fit.Sure && match.Folder is { } folder && Directory.Exists(folder) ? folder : null;
     }
 

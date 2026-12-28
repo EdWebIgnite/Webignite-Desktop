@@ -355,8 +355,7 @@ public sealed partial class ChatBubble : ObservableObject, IDisposable
             return null;
         try
         {
-            using var stream = new MemoryStream(data);
-            return Bitmap.DecodeToWidth(stream, width);
+            return Desktop.Files.UprightPicture.ToWidth(data, width);
         }
 #pragma warning disable CA1031 // Whatever is wrong with the picture, it simply isn't shown.
         catch (Exception)
@@ -440,9 +439,8 @@ public sealed partial class ChatFileRow : IDisposable
         {
             try
             {
-                using var stream = new MemoryStream(data);
                 // Twice the width it is shown at, so it is sharp on a screen set to 150 or 200 percent.
-                Picture = Bitmap.DecodeToWidth(stream, 640);
+                Picture = Desktop.Files.UprightPicture.ToWidth(data, 640);
             }
 #pragma warning disable CA1031 // Whatever is wrong with the picture (cut short, a kind this PC can't read), it is shown as a file to open instead.
             catch (Exception)

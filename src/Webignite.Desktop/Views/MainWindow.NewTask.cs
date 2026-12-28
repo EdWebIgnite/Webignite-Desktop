@@ -20,7 +20,7 @@ public partial class MainWindow
         {
             if (newTask is { } open)
             {
-                open.Activate();
+                Front.Bring(open);
                 return;
             }
             var box = new NewTaskWindow(new NewTaskPart(services, start, undone));

@@ -157,6 +157,7 @@ public partial class MainWindow : Window
         {
             preparing = false;
         }
+        await SecretClipboard.ClearNowAsync();
         readyToClose = true;
         Close();
     }
@@ -394,9 +395,7 @@ public partial class MainWindow : Window
     // From a click on a Windows notification: the window comes back from the taskbar and to the front.
     private void BringForward()
     {
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
+        Front.Bring(this);
     }
 
     private void ShowNote(string title, string text, Action? onClick)
@@ -416,9 +415,7 @@ public partial class MainWindow : Window
         (DataContext as MainViewModel)?.KeepNote(title, text, onClick);
         notes.Show(new Notification(title, text, NotificationType.Information, NoteShows, onClick: () =>
         {
-            if (WindowState == WindowState.Minimized)
-                WindowState = WindowState.Normal;
-            Activate();
+            Front.Bring(this);
             onClick?.Invoke();
         }));
     }

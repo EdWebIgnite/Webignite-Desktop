@@ -18,6 +18,8 @@ public static class PdfEdit
         lock (PdfPages.Gate)
         {
             Pdfium.Start();
+            if (Whole(files, pages, stamps) is { } whole)
+                return whole;
             var opened = new List<Pdfium.Document>();
             var target = Pdfium.FPDF_CreateNewDocument();
             try
@@ -27,21 +29,10 @@ public static class PdfEdit
                 for (var i = 0; i < pages.Count; i++)
                 {
                     var page = pages[i];
+                    Pdfium.Flatten(opened[page.Source], page.Page);
                     if (!Pdfium.FPDF_ImportPages(target, opened[page.Source].Handle, (page.Page + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), i))
                         throw new IOException($"Page {page.Page + 1} couldn't be copied.");
-                    var loaded = Pdfium.FPDF_LoadPage(target, i);
-                    try
-                    {
-                        var turns = (Pdfium.FPDFPage_GetRotation(loaded) + page.Turns) % 4;
-                        Pdfium.FPDFPage_SetRotation(loaded, turns);
-                        var onPage = stamps.Where(s => s.Page == i).ToList();
-                        if (onPage.Count > 0)
-                            Stamp(target, loaded, onPage, turns);
-                    }
-                    finally
-                    {
-                        Pdfium.FPDF_ClosePage(loaded);
-                    }
+                    TurnAndStamp(target, i, page.Turns, stamps);
                 }
                 return Pdfium.Save(target);
             }
@@ -51,6 +42,77 @@ public static class PdfEdit
                 foreach (var document in opened)
                     document.Dispose();
             }
+        }
+    }
+
+    /// <summary>
+    /// What a new PDF of these pages leaves behind: the workings of a form (what was typed stays, as part of the page) and
+    /// the bookmarks. Nothing when the pages are all of one file in their own order, as that file itself is then kept.
+    /// </summary>
+    public static (bool Form, bool Bookmarks) LeavesBehind(IReadOnlyList<byte[]> files, IReadOnlyList<PdfPage> pages)
+    {
+        lock (PdfPages.Gate)
+        {
+            var (form, bookmarks) = (false, false);
+            foreach (var source in pages.Select(p => p.Source).Distinct())
+            {
+                using var document = Open(files[source]);
+                if (PdfPlan.IsWhole(pages, document.PageCount))
+                    return (false, false);
+                var has = Pdfium.Workings(document);
+                form |= has.Form;
+                bookmarks |= has.Bookmarks;
+            }
+            return (form, bookmarks);
+        }
+    }
+
+    // Every page of one file in its own order: turned and written on in the file itself, which keeps its form and bookmarks.
+    // Null when it isn't that, or when what came out can't be read back, so the pages are copied into a new one instead.
+    private static byte[]? Whole(IReadOnlyList<byte[]> files, IReadOnlyList<PdfPage> pages, IReadOnlyList<PdfStamp> stamps)
+    {
+        if (pages.Count == 0)
+            return null;
+        using var document = Open(files[pages[0].Source]);
+        if (!PdfPlan.IsWhole(pages, document.PageCount))
+            return null;
+        try
+        {
+            for (var i = 0; i < pages.Count; i++)
+            {
+                if (pages[i].Turns == 0 && stamps.All(s => s.Page != i))
+                    continue;
+                // Words put over a form's box would sit under it, so on this page the boxes become part of the page.
+                if (stamps.Any(s => s.Page == i))
+                    Pdfium.Flatten(document, i);
+                TurnAndStamp(document.Handle, i, pages[i].Turns, stamps);
+            }
+            var made = Pdfium.Save(document.Handle);
+            using var check = Pdfium.Open(made);
+            return check.PageCount == pages.Count ? made : null;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static void TurnAndStamp(IntPtr document, int index, int turn, IReadOnlyList<PdfStamp> stamps)
+    {
+        var loaded = Pdfium.FPDF_LoadPage(document, index);
+        if (loaded == IntPtr.Zero)
+            throw new IOException($"Page {index + 1} couldn't be read.");
+        try
+        {
+            var turns = (Pdfium.FPDFPage_GetRotation(loaded) + turn) % 4;
+            Pdfium.FPDFPage_SetRotation(loaded, turns);
+            var onPage = stamps.Where(s => s.Page == index).ToList();
+            if (onPage.Count > 0)
+                Stamp(document, loaded, onPage, turns);
+        }
+        finally
+        {
+            Pdfium.FPDF_ClosePage(loaded);
         }
     }
 

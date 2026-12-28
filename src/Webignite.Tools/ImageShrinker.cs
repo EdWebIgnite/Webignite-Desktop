@@ -25,6 +25,8 @@ public static class ImageShrinker
             using var codec = SKCodec.Create(path);
             if (codec is null)
                 return Failed("It isn't an image Ignis can read.");
+            if (codec.FrameCount > 1)
+                return Failed("It's a moving picture, and a copy would stand still.");
             using var decoded = SKBitmap.Decode(codec);
             if (decoded is null)
                 return Failed("Couldn't read the picture in it.");

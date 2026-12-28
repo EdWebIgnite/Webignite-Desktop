@@ -14,6 +14,9 @@ public partial class MainWindow
 {
     private bool grabbing;
 
+    /// <summary>A frozen screen is up already (a screenshot, the ruler, the colour picker, text off the screen): one at a time.</summary>
+    private bool ScreenIsFrozen => grabbing || measuring || pickingColour || readingScreen;
+
     private void WireScreenshots(MainViewModel main, AppServices services)
     {
         services.Go.ScreenshotAction = hideApp => TakeScreenshot(main, hideApp).Forget("Taking a screenshot", tell: true);
@@ -23,7 +26,7 @@ public partial class MainWindow
     /// <summary>Takes the keys in Settings for the shortcut. Returns why not, when it can't.</summary>
     private async Task TakeScreenshot(MainViewModel main, bool hideApp)
     {
-        if (!OperatingSystem.IsWindows() || grabbing)
+        if (!OperatingSystem.IsWindows() || ScreenIsFrozen)
             return;
         grabbing = true;
         var before = WindowState;

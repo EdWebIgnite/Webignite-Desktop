@@ -22,7 +22,7 @@ public partial class MainWindow
                 return false;
             if (composing.FirstOrDefault(w => w.Composer == composer) is { } open)
             {
-                open.Activate();
+                Front.Bring(open);
                 return true;
             }
             // A window of its own, not owned by this one: on Windows an owned window didn't lay itself out again when
@@ -41,9 +41,7 @@ public partial class MainWindow
         {
             if (composing.FirstOrDefault(w => w.Composer == composer) is not { } open)
                 return false;
-            if (open.WindowState == Avalonia.Controls.WindowState.Minimized)
-                open.WindowState = Avalonia.Controls.WindowState.Normal;
-            open.Activate();
+            Front.Bring(open);
             return true;
         };
         services.HideComposer = composer => composing.FirstOrDefault(w => w.Composer == composer)?.Leave();

@@ -137,7 +137,11 @@ public sealed partial class SnippetsToolViewModel : ViewModelBase
             services.OfferUndo($"Removed the snippet {gone.Name}", () =>
             {
                 services.Settings.Snippets = new SnippetSettings { Items = Snippets.Save(services.Settings.Snippets.Items, gone) };
-                CloseSnippetEditor("");
+                // One being written meanwhile stays open.
+                if (IsEditingSnippet)
+                    LoadSnippets();
+                else
+                    CloseSnippetEditor("");
             });
     }
 

@@ -57,7 +57,8 @@ public sealed partial class FilesViewModel
 
     private void ShowTabOnScreen()
     {
-        Show(folderTabs.Shown.Location);
+        // A tag's tab whose tag has been taken off the list has nothing left to show.
+        Show(StillThere(folderTabs.Shown.Location) ? folderTabs.Shown.Location : DefaultStart());
         ListTabs();
     }
 

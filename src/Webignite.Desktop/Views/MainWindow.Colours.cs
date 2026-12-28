@@ -22,7 +22,7 @@ public partial class MainWindow
 
     private async Task PickColour(AppServices services, Action<string>? picked)
     {
-        if (!OperatingSystem.IsWindows() || pickingColour)
+        if (!OperatingSystem.IsWindows() || ScreenIsFrozen)
             return;
         pickingColour = true;
         var pickers = new List<ColourPickWindow>();

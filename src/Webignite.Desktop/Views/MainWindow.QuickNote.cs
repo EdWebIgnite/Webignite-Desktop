@@ -26,7 +26,7 @@ public partial class MainWindow
     {
         if (quickNote is { } open)
         {
-            open.Activate();
+            Front.Bring(open);
             return;
         }
         var box = new QuickNoteWindow(services);

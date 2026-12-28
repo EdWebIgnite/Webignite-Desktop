@@ -56,6 +56,11 @@ public partial class SettingsViewModel
             SayShortcut(which, problem!, true);
             return;
         }
+        if (hotkey.Everyday() is { } everyday)
+        {
+            SayShortcut(which, Here.KeyNames(everyday), true);
+            return;
+        }
         if (Clash(hotkey, which) is { } clash)
         {
             SayShortcut(which, clash, true);

@@ -22,7 +22,7 @@ public partial class MainWindow
         if (pictureWindow is { } open)
         {
             open.Picture.Show(path);
-            open.Activate();
+            Front.Bring(open);
             return open;
         }
         PictureWindow? window = null;

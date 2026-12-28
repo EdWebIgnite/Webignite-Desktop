@@ -2746,7 +2746,7 @@ Save("client-mail");
     Check("The saved PDF has its pages and the words typed on", PdfPageCount(signed) == 2 && signedText.Contains("Approved by Peter Walsh", StringComparison.Ordinal)
         && signedText.Contains(DateTime.Today.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
     Wait(pdf.SavePicturesCommand.ExecuteAsync(null), "Saving the pages as pictures");
-    Check("The pages can be saved as pictures", Directory.GetFiles(Path.Combine(site, "Quote QU-0042 pages"), "*.png").Length == 2);
+    Check("The pages can be saved as pictures, beside the PDF saved last", Directory.GetFiles(Path.Combine(data, "signed pages"), "*.png").Length == 2);
     Wait(pdf.MakeSmallerCommand.ExecuteAsync(null), "Making a smaller copy");
     Check("Make smaller says what it did", pdf.Message.Length > 0 && !pdf.MessageIsProblem);
     Open(Page.Files);

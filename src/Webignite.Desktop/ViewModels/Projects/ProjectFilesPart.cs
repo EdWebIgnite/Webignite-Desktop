@@ -99,8 +99,7 @@ public sealed partial class ProjectFilesPart(AppServices services, ProjectsViewM
         {
             try
             {
-                using var stream = File.OpenRead(path);
-                return Bitmap.DecodeToWidth(stream, width, BitmapInterpolationMode.MediumQuality);
+                return Files.UprightPicture.ToWidth(path, width);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException)
             {

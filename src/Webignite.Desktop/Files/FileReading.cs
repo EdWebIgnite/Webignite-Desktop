@@ -1,4 +1,4 @@
-using System.Text;
+using Webignite.Core;
 using Webignite.Core.Files;
 
 namespace Webignite.Desktop.Files;
@@ -21,9 +21,18 @@ public static class FileReading
             string text;
             if (FileSearch.IsPlainText(name))
             {
-                using var reader = new StreamReader(path, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-                var buffer = new char[Math.Min(most, (int)Math.Min(size, int.MaxValue))];
-                text = new string(buffer, 0, reader.ReadBlock(buffer, 0, buffer.Length));
+                // Rich text is mostly codes, so it is read whole; the rest only as far as is wanted.
+                var rich = Path.GetExtension(name).Equals(".rtf", StringComparison.OrdinalIgnoreCase);
+                var bytes = new byte[rich ? size : Math.Min(size, most * 4L)];
+                using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    var read = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+                    if (read < bytes.Length)
+                        bytes = bytes[..read];
+                }
+                text = bytes.Length < size ? TextFiles.DecodeStart(bytes) : TextFiles.Decode(bytes);
+                if (rich && RtfText.Is(text))
+                    text = RtfText.Read(text);
             }
             else if (FileSearch.IsWord(name))
             {

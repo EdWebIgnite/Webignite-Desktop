@@ -58,8 +58,7 @@ public partial class AttachmentPreviewViewModel : ViewModelBase
         {
             if (kind == PreviewKind.Picture)
             {
-                using var stream = new MemoryStream(data);
-                Keep(new Bitmap(stream));
+                Keep(Files.UprightPicture.Read(data));
             }
             else
             {

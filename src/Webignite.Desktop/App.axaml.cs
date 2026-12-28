@@ -34,6 +34,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Front.Watch();
             if (Services is null)
             {
                 if (StartWalkthrough)
@@ -183,9 +184,7 @@ public partial class App : Application
     // Webignite started again while running: come to the front, and show the picture it was opened with.
     private static void OpenedAgain(MainWindow window, AppServices services, string opening)
     {
-        if (window.WindowState == Avalonia.Controls.WindowState.Minimized)
-            window.WindowState = Avalonia.Controls.WindowState.Normal;
-        window.Activate();
+        Front.Bring(window);
         if (Webignite.Core.Files.PictureAssociation.PictureFrom([opening], File.Exists) is { } picture)
             services.Go.Picture(picture);
     }

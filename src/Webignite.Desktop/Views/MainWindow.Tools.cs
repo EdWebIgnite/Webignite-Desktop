@@ -14,7 +14,15 @@ public partial class MainWindow
     {
         var typingIn = OperatingSystem.IsWindows() ? Files.PasteElsewhere.WindowInFront() : OperatingSystem.IsMacOS() ? Files.MacPaste.ProgramInFront() : IntPtr.Zero;
         if (toolWindows.TryGetValue(ToolKind.Snippets, out var already))
+        {
+            // One being written there isn't thrown away: the window comes forward with it.
+            if (already.Tools.Snippets.IsEditingSnippet)
+            {
+                Front.Bring(already);
+                return;
+            }
             already.Close();
+        }
         var window = ShowTool(ToolKind.Snippets, services, owned: false);
         if (window.View is SnippetsView view)
             view.PasteInto = typingIn;
@@ -28,7 +36,7 @@ public partial class MainWindow
         services.Go.CompareAction = (left, right) => ShowTool(ToolKind.Compare, services).Tools.Compare.StartCompare(left, right);
         services.Go.DuplicatesAction = folder => ShowTool(ToolKind.Duplicates, services).Tools.Duplicates.StartDuplicates(folder);
         services.Go.DesignAction = kind => ShowTool(ToolKind.Design, services).Tools.Design.ShowKindCommand.Execute(kind);
-        services.Go.MainToFrontAction = Activate;
+        services.Go.MainToFrontAction = () => Front.Bring(this);
         OnShortcut(Webignite.Core.Tools.GlobalShortcut.Snippets, () => ShowSnippetsFromAnywhere(services));
         services.Go.OpenToolAction = kind => ShowTool(kind, services);
         Closing += (_, _) =>
@@ -43,7 +51,7 @@ public partial class MainWindow
     {
         if (toolWindows.TryGetValue(kind, out var open))
         {
-            open.Activate();
+            Front.Bring(open);
             return open;
         }
         var window = new ToolWindow(kind, new ToolsViewModel(services));

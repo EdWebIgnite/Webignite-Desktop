@@ -28,10 +28,19 @@ public static class WhatsNew
     // The areas fixes are named by.
     public const string Mail = "Mail", Billing = "Quotes and invoices", Clients = "Clients", Planner = "Planner",
         Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app",
-        Overview = "Overview";
+        Overview = "Overview", Tools = "PDFs, pictures, Mark-up and recording";
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-30-computer-fixes",
+        [
+            "What was typed in a PDF form shows everywhere, and stays when you turn pages, take some out or put PDFs together.",
+            "After Save as, the PDF tools go on with the new file and leave the first one alone.",
+            "Phone photos stand upright in previews, chat, projects and Mark-up.",
+            "Rename or move a client's folder in Files and the client, projects, Favourites and tags follow.",
+            "Cut in Files and paste in File Explorer, or the other way round, moves the files.",
+            "Rich text files (.rtf) show their words.",
+        ], [Files, Tools]),
         new("2026-12-29-planner-fixes",
         [
             "Words typed and not sent yet, such as a comment, a new task's name or a message, stay with their task or project, also after the app closes.",

@@ -159,8 +159,7 @@ public sealed class MonthEndRunner(AppServices services)
     {
         if (company?.Folder is { Length: > 0 } own)
             return own;
-        if (!services.IsDemo && Files.FileOps.ClientRoot(services.Settings.Files) is { } root
-            && Webignite.Core.Files.ClientFolders.Find([name], Files.FileOps.Folders(root)) is { Fit: Webignite.Core.Files.ClientFolders.Fit.Sure, Folder: { } found })
+        if (!services.IsDemo && Webignite.Core.Files.ClientFolders.Find([name], Files.FileOps.ClientFolderChoices(services.Settings.Files)) is { Fit: Webignite.Core.Files.ClientFolders.Fit.Sure, Folder: { } found })
             return found;
         return Path.Combine(DataPaths.Root(), "Companies", MonthEnd.SafeName(name, "Company"));
     }
