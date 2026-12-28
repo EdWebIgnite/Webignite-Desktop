@@ -54,6 +54,18 @@ for n in range(1, mail):
 PY
 }
 
+# A mail has its words within ten seconds of being looked at. How long it took is said, so a slow machine and a viewer
+# that stays blank are told apart.
+shown() {
+  local since=$SECONDS
+  until body "$1"; do
+    if [ $((SECONDS - since)) -ge 10 ]; then return 1; fi
+    echo "Not yet, after $((SECONDS - since)) s"
+    sleep 1
+  done
+  echo "Shown within $((SECONDS - since)) s of looking"
+}
+
 # Android's own programs can stand still on a slow emulator just after it starts, and the note about that would lie over
 # Ignis. The notes are left out; whether Ignis ever stood still is read from Android's log (running).
 adb root > /dev/null && adb wait-for-device
@@ -91,12 +103,12 @@ running "The list scrolls"
 for _ in 1 2 3 4 5 6 7; do adb shell input swipe $middle $((high / 3)) $middle $((high * 3 / 4)) 120; done
 sleep 2
 
-# Each mail uses the same viewer again: the pictures show whose mail is in it.
+# Each mail has a viewer of its own, made ahead: the pictures show whose mail is in it.
 for n in 1 2 3; do
   adb shell input tap $middle $((high * (20 + n * 12) / 100))
   show "3-mail-$n" 3
   running "Mail $n opens"
-  if ! body "$n"; then
+  if ! shown "$n"; then
     stuck
     # Where Android has the viewer, and how big.
     adb shell dumpsys activity top | grep -E "WebView|FrameLayout|Avalonia" | tail -n 20
@@ -122,7 +134,7 @@ sleep 1
 adb shell am start -W -n "$screen" > /dev/null
 show 5-came-back 3
 running "It comes back with the mail still open"
-body 4
+shown 4
 echo "OK   The mail can still be read"
 
 # The made-up mailbox has no server to tell that a mail was read, which Ignis notes, rightly.

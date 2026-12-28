@@ -49,15 +49,6 @@ public sealed class MainActivity : AvaloniaMainActivity
         window.Attributes = looks;
     }
 
-    private sealed class WhenIdle(Action act) : Java.Lang.Object, MessageQueue.IIdleHandler
-    {
-        public bool QueueIdle()
-        {
-            act();
-            return false;
-        }
-    }
-
     // Out of sight and the phone is short of memory: what can be made again is let go of.
     public override void OnTrimMemory(TrimMemory level)
     {
@@ -105,6 +96,16 @@ public sealed class MainActivity : AvaloniaMainActivity
             Showing = null;
         AndroidMailViewer.LetGo();
         base.OnDestroy();
+    }
+}
+
+/// <summary>Something for when the screen has nothing else to do, once.</summary>
+internal sealed class WhenIdle(Action act) : Java.Lang.Object, MessageQueue.IIdleHandler
+{
+    public bool QueueIdle()
+    {
+        act();
+        return false;
     }
 }
 
