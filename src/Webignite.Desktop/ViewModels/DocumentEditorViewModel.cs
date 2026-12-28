@@ -265,7 +265,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
             SaveState = "Add a customer or a line first.";
             return;
         }
-        var sheet = DocumentSheets.Build(current, services.Settings.BrandFor(CompanyIdNow), services.Clients.Find(current.Document.Customer.Name), services.CompanyOf(current.Document.CompanyId)?.VatNumber);
+        var sheet = services.SheetOf(current with { Document = current.Document with { CompanyId = CompanyIdNow } });
         try
         {
             var pdf = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
@@ -277,6 +277,10 @@ public partial class DocumentEditorViewModel : ViewModelBase
             SaveState = "Couldn't make the PDF: " + e.Message;
         }
     }
+
+    /// <summary>Opens the tool that lays out quotes and invoices, on this kind.</summary>
+    [RelayCommand]
+    private void ChangeDesign() => services.Go.Design(Kind);
 
     /// <summary>
     /// Saves what was typed before the editor goes away for any reason: another document opened over it, another

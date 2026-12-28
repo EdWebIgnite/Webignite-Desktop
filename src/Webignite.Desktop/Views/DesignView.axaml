@@ -1,0 +1,221 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:docs="using:Webignite.Core.Documents"
+             x:Class="Webignite.Desktop.Views.DesignView"
+             x:DataType="vm:DesignToolViewModel">
+  <UserControl.Resources>
+    <!-- A colour: its name, a tick when it can be left out, and the pill that picks it. -->
+    <DataTemplate x:Key="ColourRow" x:DataType="vm:DesignColour">
+      <DockPanel MinHeight="36">
+        <c:ColourButton DockPanel.Dock="Right" Code="{Binding Code}" ShowAlpha="False" ShowText="False" PickCommand="{Binding PickCommand}" IsVisible="{Binding IsOn}" VerticalAlignment="Center" />
+        <Panel VerticalAlignment="Center">
+          <CheckBox IsChecked="{Binding IsOn}" Content="{Binding Label}" IsVisible="{Binding CanBeNone}" />
+          <TextBlock Text="{Binding Label}" IsVisible="{Binding !CanBeNone}" />
+        </Panel>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <!-- Which design, and saving it -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="quiet" Content="Undo" Command="{Binding UndoCommand}" />
+        <Button Classes="quiet" Content="Redo" Command="{Binding RedoCommand}" />
+        <Button Classes="quiet" Content="See as PDF" Command="{Binding SeePdfCommand}" ToolTip.Tip="Opens this sample as a real PDF. Nothing is sent." />
+        <Button Classes="quiet" Content="Put back" Command="{Binding PutBackCommand}" ToolTip.Tip="Back to how it was last saved." />
+        <Button Classes="primary" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="segments" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <Button Classes="segment" Classes.on="{Binding IsInvoice}" Content="Invoices" Command="{Binding ShowKindCommand}" CommandParameter="{x:Static docs:DocumentKind.Invoice}" />
+            <Button Classes="segment" Classes.on="{Binding IsQuote}" Content="Quotes" Command="{Binding ShowKindCommand}" CommandParameter="{x:Static docs:DocumentKind.Quote}" />
+          </StackPanel>
+        </Border>
+        <ComboBox ItemsSource="{Binding Companies}" SelectedItem="{Binding Company}" DisplayMemberBinding="{Binding Label}" MinWidth="190" IsVisible="{Binding HasCompanies}"
+                  VerticalAlignment="Center" ToolTip.Tip="Each company can have its own design; until it does, it uses the shared one." />
+      </StackPanel>
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Top" Classes="muted" Classes.problem="{Binding Problem}" Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,8"
+               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+    <Grid ColumnDefinitions="180,16,*,16,300">
+      <!-- What can be added -->
+      <ScrollViewer Grid.Column="0">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="Drag onto the page" />
+          <ItemsControl ItemsSource="{Binding Parts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DesignPart">
+                <Button Classes="quiet" Content="{Binding Label}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6"
+                        Command="{Binding $parent[UserControl].((vm:DesignToolViewModel)DataContext).AddPartCommand}" CommandParameter="{Binding}"
+                        ToolTip.Tip="Drag it where you want it, or click to add it." />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                     Text="Click anything on the page to change it, and drag it to move it. Let go at the side of something to put them next to each other. Delete takes it off." />
+          <CheckBox Content="Show with many lines" IsChecked="{Binding RunsOver}" ToolTip.Tip="See how it runs onto a second page." />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- The page -->
+      <Border Grid.Column="2" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <c:DesignCanvas x:Name="Page" />
+        </ScrollViewer>
+      </Border>
+
+      <!-- What is picked -->
+      <ScrollViewer Grid.Column="4">
+        <StackPanel Spacing="14" Margin="0,0,14,0">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="link" Content="Whole page" Command="{Binding PickPageCommand}" IsVisible="{Binding !IsPage}" VerticalAlignment="Center" />
+            <TextBlock Classes="h2" Text="{Binding SelectedTitle}" />
+          </DockPanel>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+
+          <!-- A block -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsBlock}">
+            <StackPanel IsVisible="{Binding HasText}">
+              <TextBlock Classes="label" Text="{Binding TextLabel}" />
+              <TextBox Text="{Binding BlockText}" PlaceholderText="{Binding TextUsual}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding HasHeading}">
+              <TextBlock Classes="label" Text="Small heading above it (empty for none)" />
+              <TextBox Text="{Binding BlockHeading}" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding HasAlign}">
+              <TextBlock Classes="label" Text="Lined up" />
+              <Border Classes="segments" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <Button Classes="segment" Classes.on="{Binding AlignLeft}" Content="Left" Command="{Binding AlignCommand}" CommandParameter="{x:Static docs:DesignAlign.Left}" />
+                  <Button Classes="segment" Classes.on="{Binding AlignCentre}" Content="Middle" Command="{Binding AlignCommand}" CommandParameter="{x:Static docs:DesignAlign.Centre}" />
+                  <Button Classes="segment" Classes.on="{Binding AlignRight}" Content="Right" Command="{Binding AlignCommand}" CommandParameter="{x:Static docs:DesignAlign.Right}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel IsVisible="{Binding HasLetters}">
+              <TextBlock Classes="label" Text="Size of the letters" />
+              <NumericUpDown Value="{Binding BlockSize}" Minimum="5" Maximum="72" Increment="0.5" FormatString="0.#" Width="120" HorizontalAlignment="Left" />
+            </StackPanel>
+            <CheckBox Content="Bold" IsChecked="{Binding BlockBold}" IsVisible="{Binding HasBold}" />
+            <CheckBox Content="Side by side" IsChecked="{Binding BlockAcross}" IsVisible="{Binding HasAcross}" />
+            <StackPanel IsVisible="{Binding HasHeight}">
+              <TextBlock Classes="label" Text="{Binding HeightLabel}" />
+              <Slider Minimum="{Binding HeightLeast}" Maximum="{Binding HeightMost}" Value="{Binding BlockHeight}" />
+            </StackPanel>
+            <ContentControl Content="{Binding BlockColour}" ContentTemplate="{StaticResource ColourRow}" IsVisible="{Binding HasColour}" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="quiet" Content="Move up" Command="{Binding NudgeCommand}" CommandParameter="-1" />
+              <Button Classes="quiet" Content="Move down" Command="{Binding NudgeCommand}" CommandParameter="1" />
+              <Button Classes="quiet" Content="Take off" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+            </WrapPanel>
+          </StackPanel>
+
+          <!-- The table of lines -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsLines}">
+            <TextBlock FontWeight="SemiBold" Text="Columns" />
+            <ItemsControl ItemsSource="{Binding Columns}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DesignColumnRow">
+                  <Grid ColumnDefinitions="116,*,Auto,Auto" MinHeight="38">
+                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsShown}" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding Heading}" PlaceholderText="{Binding Usual}" IsVisible="{Binding IsShown}" VerticalAlignment="Center" ToolTip.Tip="Its heading" />
+                    <Button Grid.Column="2" Classes="link" Command="{Binding MoveLeftCommand}" IsVisible="{Binding IsShown}" VerticalAlignment="Center" Margin="6,0,0,0"
+                            ToolTip.Tip="Move to the left" AutomationProperties.Name="Move to the left">
+                      <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="14" />
+                    </Button>
+                    <Button Grid.Column="3" Classes="link" Command="{Binding MoveRightCommand}" IsVisible="{Binding IsShown}" VerticalAlignment="Center" Margin="6,0,0,0"
+                            ToolTip.Tip="Move to the right" AutomationProperties.Name="Move to the right">
+                      <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="14" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding TableColours}" ItemTemplate="{StaticResource ColourRow}" />
+            <CheckBox Content="A thin line under each" IsChecked="{Binding TableRules}" />
+          </StackPanel>
+
+          <!-- Its row -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsRow}">
+            <TextBlock FontWeight="SemiBold" Text="The row it is in" IsVisible="{Binding IsBlock}" />
+            <ContentControl Content="{Binding RowColour}" ContentTemplate="{StaticResource ColourRow}" />
+            <CheckBox Content="Colour to the edges of the page" IsChecked="{Binding RowEdge}" IsVisible="{Binding RowHasFill}" />
+            <StackPanel IsVisible="{Binding RowHasColumns}">
+              <TextBlock Classes="label" Text="Columns next to each other sit at the" />
+              <Border Classes="segments" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <Button Classes="segment" Classes.on="{Binding PlaceTop}" Content="Top" Command="{Binding PlaceCommand}" CommandParameter="{x:Static docs:DesignPlace.Top}" />
+                  <Button Classes="segment" Classes.on="{Binding PlaceMiddle}" Content="Middle" Command="{Binding PlaceCommand}" CommandParameter="{x:Static docs:DesignPlace.Middle}" />
+                  <Button Classes="segment" Classes.on="{Binding PlaceBottom}" Content="Bottom" Command="{Binding PlaceCommand}" CommandParameter="{x:Static docs:DesignPlace.Bottom}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Spacing="12" IsVisible="{Binding !IsPage}">
+            <StackPanel>
+              <TextBlock Classes="label" Text="Room under the row" />
+              <Slider Minimum="0" Maximum="80" Value="{Binding RowGap}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="quiet" Content="Row up" Command="{Binding MoveRowCommand}" CommandParameter="-1" />
+              <Button Classes="quiet" Content="Row down" Command="{Binding MoveRowCommand}" CommandParameter="1" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- The whole page -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsPage}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="label" Text="Start from" />
+              <ItemsControl ItemsSource="{Binding Presets}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="docs:DesignPreset">
+                    <Button Classes="quiet" Content="{Binding Name}" ToolTip.Tip="{Binding About}"
+                            Command="{Binding $parent[UserControl].((vm:DesignToolViewModel)DataContext).StartFromCommand}" CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="link" Content="{Binding MatchLabel}" Command="{Binding MatchOtherCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Classes="label" Text="Colours" />
+              <ItemsControl ItemsSource="{Binding PageColours}" ItemTemplate="{StaticResource ColourRow}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="Letters" />
+              <ComboBox ItemsSource="{Binding Fonts}" SelectedItem="{Binding Font}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding FontNote}" IsVisible="{Binding HasFontNote}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="Size of the letters" />
+              <NumericUpDown Value="{Binding TextSize}" Minimum="6" Maximum="14" Increment="0.5" FormatString="0.#" Width="120" HorizontalAlignment="Left" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="Room at the sides" />
+              <Slider Minimum="18" Maximum="90" Value="{Binding Margin}" />
+            </StackPanel>
+            <CheckBox Content="Words at the foot of each page" IsChecked="{Binding ShowFooter}" />
+            <TextBox Text="{Binding Footer}" PlaceholderText="Thank you for your business." IsVisible="{Binding ShowFooter}" />
+            <StackPanel Spacing="4" IsVisible="{Binding UsesXero}">
+              <CheckBox Content="Use my design for Xero too" IsChecked="{Binding InsteadOfXero}" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                         Text="Quotes and invoices in Xero are then mailed with this PDF instead of Xero's own. This counts straight away, without Save." />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Classes="pending" IsVisible="{Binding HasMissing}">
+            <TextBlock TextWrapping="Wrap" FontSize="{DynamicResource Text12}" Text="{Binding MissingText}" />
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

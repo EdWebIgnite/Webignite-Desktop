@@ -38,6 +38,7 @@ public sealed class ToolWindow : Window
             ToolKind.Duplicates => 900,
             ToolKind.Logos => 640,
             ToolKind.Social => 700,
+            ToolKind.Design => 1240,
             _ => 640,
         };
         MinWidth = 340;
@@ -73,6 +74,7 @@ public sealed class ToolWindow : Window
             ToolKind.Duplicates => new DuplicatesView(),
             ToolKind.Logos => new LogosView(),
             ToolKind.Social => new SocialView(),
+            ToolKind.Design => new DesignView(),
             _ => new ImagesView(),
         };
         view.Margin = new Thickness(18, 16);
@@ -100,7 +102,7 @@ public sealed class ToolWindow : Window
     public Control View { get; }
 
     /// <summary>True for a tool that needs room (a web page, two files side by side, a long list): it fills a big window that stands on its own.</summary>
-    public bool Fills => Kind is ToolKind.PageCapture or ToolKind.Browser or ToolKind.Compare or ToolKind.Duplicates;
+    public bool Fills => Kind is ToolKind.PageCapture or ToolKind.Browser or ToolKind.Compare or ToolKind.Duplicates or ToolKind.Design;
 
     public ToolsViewModel Tools { get; }
 
