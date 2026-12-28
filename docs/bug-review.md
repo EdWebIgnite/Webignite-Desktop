@@ -6,7 +6,7 @@ Each finding was found by reading the code and was not reproduced in the running
 "Plausible" means the code allows it but one link in the chain was not traced.
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
-at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with Business, Mail, Planner and Computer done so far.
+at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with Business, Mail, Planner, Computer and Tools done so far.
 
 ## Business
 
@@ -1229,9 +1229,76 @@ first pass. What only runs on Windows or a Mac was read, not run.
 - **C62. Small ones.** The queue shows Pause on jobs that are waiting or over. A new folder doesn't show while the list is filtered. The number beside a tag counts files since
   deleted. Going back to a removed tag does nothing. A zip of the folder "2024.03 Shoot" is called "2024". "Moved 0 items here". A moving GIF shrinks to a still picture. On a Mac, a big move to
   another disk holds the window up.
+- **C63. Blur in Mark-up covers the wrong thing.** On a picture saved at another resolution than 96 dots an inch, as many scans and photos are, the blurred spot shows
+  another part of the picture, or black. Shown.
 
 #### Checked and fine
 
 The first pass's Computer fixes hold, except the parts named above. Also colours of iPhone photos after turning, a photo as a PDF page, camera details kept, blurring, the ruler and its lines, the
 colour picker, the calculator, passwords and passphrases, snippets and their fill-ins, trimming and reading a video, the screenshot picker, pasting into another program, AltGr with the
 global shortcuts, receipts, clearing old files and temporary files, file tags in Settings, the shortcut list, and the Mac's Keychain, spelling, notifications, Bin and shortcuts.
+
+### Tools, second pass
+
+Read: everything the first pass read, line by line, with every layout, the browser wrappers for Windows and the Mac, the colour picker and the shared colour list, and the Tools
+fixes from the first pass. The browser itself only runs on Windows or a Mac, so its part was read, not run.
+
+#### Medium
+
+- **T11. "Add to the palette" can wipe the saved palette.** Open Colours, pick a colour and add it before opening the Palette part, and only that one colour is saved. The rest go,
+  with no Undo (`ColoursToolViewModel.AddToPalette` works from rows that aren't loaded yet). Shown.
+- **T12. One link can lose a whole crawl.** A link that sends visitors on to an app (WhatsApp, an app store) stops the crawl with an error and no results, after every page was read
+  (`SiteCrawler.CheckAsync`). Shown.
+- **T13. Working sites are called broken or down.** A site that only lives on www is "down" in the watch and "doesn't point anywhere" in Site check, as only the bare name is asked
+  (`Domains.Of`). A site only on the newer kind of address (IPv6) doesn't point anywhere either, and one whose https hangs isn't tried on http.
+- **T14. A lookup that fails reads as a missing record.** When the name server answers with an error, Site check says in red that the domain doesn't point anywhere and mail bounces
+  (`DomainReport.DnsAnswers`). A record sent without quote marks is read as empty, so SPF and DMARC show as "Missing". Shown for both answers.
+- **T15. Esc in the Browser's address box closes the Browser** with all its tabs (`ToolWindow.OnKeyDown`). Shown.
+- **T16. The second logo keeps the first one's name.** Open another client's logo in the same window and its files are named after the first client (`LogosToolViewModel.OpenLogoAsync`). Shown.
+- **T17. Pictures made much smaller come out rough.** Fine lines turn jagged when a big photo is made small, or a big logo becomes a favicon, as most of the picture is skipped
+  over (`ImageShrinker`, `LogoMaker`). Shown with stripes.
+- **T18. iPhone photos lose colour** in Smaller pictures and Social images. The photo's own colour range is dropped rather than converted, so reds and greens come out duller. Shown.
+
+#### Low
+
+- **T19. The crawler's own pages.** One that turns robots away (401, 403 or 429) is "broken", and counts as a broken link on each page that links to it, while the same answer from another
+  site is fine. A robots.txt that redirects, as from the bare name to www, is not kept to. Both shown.
+- **T20. The end of a big crawl freezes the window.** With 2 000 pages the sums at the end took over 20 seconds here, on the screen's thread (`SiteCrawler.CrawlAsync`). Shown.
+- **T21. More on the crawler.** A link whose server drops the first, short question is called broken without being asked properly. A page that stops half way is waited for with no
+  limit. The page's own note of its letters is ignored, so an older page's é can go wrong. The results go when the page is let go. The
+  spreadsheet is named after what is in the box now. With JavaScript on, the page after a slow one can be skipped (plausible).
+- **T22. A stray "<" in a page's words** hides the next link or tag from the crawler (`HtmlFacts.Read`). Shown.
+- **T23. Site check buttons.** Type another address while one check runs and the other button stays grey after it ends, until you type again. Shown.
+- **T24. Site check on a subdomain** asks the registry for the subdomain, doesn't look at the main domain's DMARC, and shows no mail server as a problem. A .com nobody has registered reads
+  "this registry doesn't publish expiry dates". A domain that says it takes no mail shows "Goes to" and nothing (shown).
+- **T25. The mail record checks.** A 1024-bit DKIM key "looks right" and the newer short kind (Ed25519) is called a weak one (shown). SPF lookups inside an include aren't counted, so a record over ten
+  passes. DMARC reports to an address on another domain need a record there too, and nothing says so.
+- **T26. The site watch.** A site shows "down for 3 days" when the PC was off for most of it. "All up" shows when the PC is offline, and "Checked every 15 minutes" when the watch is off. An expired
+  certificate "runs out soon". Stop watching drops the 30 days with no Undo. The speed history mixes different pages of one site.
+- **T27. Is a domain free, offline,** says "None of these is free" above rows that say "Not sure". Shown.
+- **T28. DNS records.** After a new name fails, or the DKIM selector changes, the old rows and the old verdict stay. On a network that answers DNS itself, "has it spread" can take an old answer for the
+  true one (plausible).
+- **T29. What the Browser takes for an address.** localhost, with or without http, and names with accents such as münchen.de go to a Google search, while node.js and R3.50 are opened as sites. Shown.
+- **T30. The Browser's address box** doesn't follow a site that changes page without loading, so the star, Site check and Open in my browser use the old page. Reload does nothing after a page that failed. A
+  download shows as "The site couldn't be reached" (plausible).
+- **T31. The Browser's tabs.** A link meant for a new tab opens over the page you are on, and sign-in pop-ups can lose their way back. AltGr with W, T, D or L in a page closes or opens a tab.
+  If Windows' browser part crashes, nothing says so. On a Mac there are no page messages, file choosing or downloads.
+- **T32. Bookmarks.** The 201st isn't kept and nothing says so (shown). Undo puts a removed one at the end. The star keeps what is typed in the box, not the page on screen.
+- **T33. Nothing clears the Browser's cookies and sign-ins,** and pictures sent to Mark-up stay in the temp folder for good (`TemporaryFiles` doesn't know that folder).
+- **T34. From the Browser, Mark-up and Site check open behind it,** as the main window isn't brought forward.
+- **T35. JSON tidier.** Half an emoji code (\ud83d by itself) raises an error (shown). JSON nested more than 64 deep is called not valid (shown).
+- **T36. Sentence case** puts a capital after every dot: "R3.50 Per cup", "karoocoffee.Co.Za". Slugs drop letters: København gives "k-benhavn" and Straße "stra-e". Shown.
+- **T37. Links with another address inside them** (site.co.za/go?to=https://...) are refused by the campaign link maker, and a QR code made from one is plain text, not a link. A mailto link in a QR code
+  gets https:// put in front. A phone QR with no digits is still made, with nothing in it. Shown.
+- **T38. Smaller CSS** changes spaces inside some quoted url("...") pictures, which can break them. Shown.
+- **T39. The brand sheet.** "Prepared by" can't be left empty, as it fills again each time the window comes forward. A missing logo ruins the sheet already saved there and gets the
+  wrong message (shown). A long name runs off the page.
+- **T40. Logos and colours.** A small logo is enlarged into favicons without a word. A logo with rounded corners counts as see-through (shown). From an SVG, links such as url(#abc) are read as colours
+  (shown), while named colours and ones with see-through are missed.
+- **T41. Closing Smaller pictures** doesn't stop the batch it is busy with.
+
+#### Checked and fine
+
+The first pass's Tools fixes hold, except the parts named above. Also typing a colour and clicking away, picking a colour off several screens, the shared colour list and its Undo, writing on colours, the
+contrast sums, shades and palettes for the web, Wi-Fi and contact QR codes, long QR text, social sizes and cropping, file names that are taken, page to PDF, phone preview sizes, the
+crawler's spreadsheet, robots rules, watching and stopping a site, bookmarks between windows, and closing the browser with its window.
