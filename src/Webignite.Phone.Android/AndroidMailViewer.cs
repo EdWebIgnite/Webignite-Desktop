@@ -1,4 +1,6 @@
+using Android.App;
 using Android.Content;
+using Android.Views;
 using Android.Webkit;
 using Avalonia.Android;
 using Avalonia.Controls;
@@ -8,10 +10,15 @@ namespace Webignite.Phone.Android;
 
 /// <summary>
 /// A mail shown in Android System WebView, the viewer Gmail and Outlook use on Android, so it adds nothing to the app.
-/// Scripts are off and links open in the phone's browser. Freed when the reader closes.
+/// Scripts are off and links open in the phone's browser. Starting one takes the phone a while, so it is started once
+/// Ignis has settled (<see cref="Ready"/>), and the next mail uses the same one again, emptied in between. It is freed
+/// when the app closes, and when the phone wants the memory while Ignis is out of sight (<see cref="LetGo"/>).
 /// </summary>
 internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) : IMailViewer
 {
+    // The one not in use now, with the screen it was made for: Android ties it to that.
+    private static (Context For, WebView Web)? kept;
+
     private readonly Host host = new(context, openLink);
 
     public Control View => host;
@@ -19,6 +26,72 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
     public void Show(string html, bool pictures) => host.Show(html, pictures);
 
     public void Dispose() => host.Free();
+
+    /// <summary>Starts the viewer ahead of the first mail, when the screen has nothing else to do.</summary>
+    public static void Ready(Context context)
+    {
+        if (kept is null)
+            kept = (context, Make(context));
+    }
+
+    public static void LetGo()
+    {
+        if (kept is not { } spare)
+            return;
+        kept = null;
+        End(spare.Web);
+    }
+
+    private static WebView Take(Context context)
+    {
+        if (kept is not { } spare || spare.For != context)
+        {
+            LetGo();
+            return Make(context);
+        }
+        kept = null;
+        return spare.Web;
+    }
+
+    private static void GiveBack(Context context, WebView web)
+    {
+        (web.Parent as ViewGroup)?.RemoveView(web);
+        web.StopLoading();
+        web.SetWebViewClient(new WebViewClient());
+        if (kept is not null || context is Activity { IsDestroyed: true } or Activity { IsFinishing: true })
+        {
+            End(web);
+            return;
+        }
+        // Emptied, so the next mail never starts with a glimpse of this one, and nothing of it is kept.
+        web.Settings.BlockNetworkLoads = true;
+        web.LoadUrl("about:blank");
+        web.ClearHistory();
+        web.ClearCache(false);
+        kept = (context, web);
+    }
+
+    private static void End(WebView web)
+    {
+        web.StopLoading();
+        web.Destroy();
+        web.Dispose();
+    }
+
+    private static WebView Make(Context context)
+    {
+        var web = new WebView(context);
+        var settings = web.Settings;
+        settings.JavaScriptEnabled = false;
+        settings.AllowFileAccess = false;
+        settings.AllowContentAccess = false;
+        settings.LoadWithOverviewMode = true;
+        settings.UseWideViewPort = true;
+        settings.BuiltInZoomControls = true;
+        settings.DisplayZoomControls = false;
+        settings.BlockNetworkLoads = true;
+        return web;
+    }
 
     private sealed class Host(Context context, Action<Uri> openLink) : NativeControlHost, IDisposable
     {
@@ -45,35 +118,24 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
 
         public void Free()
         {
-            web?.StopLoading();
-            web?.Destroy();
-            web?.Dispose();
+            if (web is not { } used)
+                return;
             web = null;
+            GiveBack(context, used);
         }
 
         public void Dispose() => Free();
 
         protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
         {
-            web = new WebView(context);
-            var settings = web.Settings;
-            settings.JavaScriptEnabled = false;
-            settings.AllowFileAccess = false;
-            settings.AllowContentAccess = false;
-            settings.LoadWithOverviewMode = true;
-            settings.UseWideViewPort = true;
-            settings.BuiltInZoomControls = true;
-            settings.DisplayZoomControls = false;
+            web = Take(context);
             web.SetWebViewClient(new Links(openLink));
             Load();
             return new AndroidViewControlHandle(web);
         }
 
-        protected override void DestroyNativeControlCore(IPlatformHandle control)
-        {
-            Free();
-            base.DestroyNativeControlCore(control);
-        }
+        // Not handed to the base, which would end it: it is kept for the next mail.
+        protected override void DestroyNativeControlCore(IPlatformHandle control) => Free();
     }
 
     /// <summary>A tapped link goes to the phone's browser, never inside the mail.</summary>

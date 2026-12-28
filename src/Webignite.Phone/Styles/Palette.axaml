@@ -15,6 +15,8 @@
       <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Surface2" Color="#F7F9F8" />
       <SolidColorBrush x:Key="Line" Color="#E1E6E3" />
+      <!-- A row under a finger. -->
+      <SolidColorBrush x:Key="Pressed" Color="#ECF0EE" />
       <SolidColorBrush x:Key="Text" Color="#1F2A26" />
       <SolidColorBrush x:Key="Muted" Color="#5F6B66" />
       <SolidColorBrush x:Key="Bar" Color="#1C1D21" />
@@ -42,6 +44,7 @@
       <SolidColorBrush x:Key="Surface" Color="#2A2C31" />
       <SolidColorBrush x:Key="Surface2" Color="#31343A" />
       <SolidColorBrush x:Key="Line" Color="#3A3D44" />
+      <SolidColorBrush x:Key="Pressed" Color="#363941" />
       <SolidColorBrush x:Key="Text" Color="#E8E9EC" />
       <SolidColorBrush x:Key="Muted" Color="#A3A7B0" />
       <SolidColorBrush x:Key="Bar" Color="#141518" />

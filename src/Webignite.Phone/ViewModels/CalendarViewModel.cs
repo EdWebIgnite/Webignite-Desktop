@@ -84,25 +84,33 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
 
     public string EmptyText { get; private set; } = "";
 
-    protected override void Reload()
+    /// <summary>The day it was when the calendar was last read, to move on with it when the app stays open overnight.</summary>
+    private DateOnly readOn;
+
+    protected override Action Read()
     {
-        if (!started)
-        {
-            Picked = Today;
-            Look = Enum.TryParse<CalendarLook>(Services.Store.GetSetting<string>(LookName), out var kept) ? kept : CalendarLook.Month;
-            started = true;
-        }
+        var kept = Services.Store.GetSetting<string>(LookName);
         var copy = Services.MyCalendar();
-        IsLocked = copy is null && Services.CalendarLocked;
-        entries = copy ?? [];
-        IsEmpty = copy is null;
-        EmptyText = IsLocked
-            ? "Your calendar came over, but this phone can't open it: it was signed in before Ignis sent calendars. In Settings, sign out on this phone, then sign in from the PC again."
-            : "Your calendar hasn't come over yet. On your PC, open Settings, Account and sync, and choose Put Ignis on a phone once more; your calendar then comes with each sync.";
-        OnPropertyChanged(nameof(IsLocked));
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(EmptyText));
-        Show();
+        var locked = copy is null && Services.CalendarLocked;
+        return () =>
+        {
+            if (!started && Enum.TryParse<CalendarLook>(kept, out var look))
+                Look = look;
+            if (!started || Picked == readOn)
+                Picked = Today;
+            started = true;
+            readOn = Today;
+            IsLocked = locked;
+            entries = copy ?? [];
+            IsEmpty = copy is null;
+            EmptyText = IsLocked
+                ? "Your calendar came over, but this phone can't open it: it was signed in before Ignis sent calendars. In Settings, sign out on this phone, then sign in from the PC again."
+                : "Your calendar hasn't come over yet. On your PC, open Settings, Account and sync, and choose Put Ignis on a phone once more; your calendar then comes with each sync.";
+            OnPropertyChanged(nameof(IsLocked));
+            OnPropertyChanged(nameof(IsEmpty));
+            OnPropertyChanged(nameof(EmptyText));
+            Show();
+        };
     }
 
     private void Show()
@@ -110,10 +118,11 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
         var today = Today;
         var busy = entries.Select(e => e.Date).ToHashSet();
         var (from, to) = MyCalendarViews.Covered(today);
-        CalendarCell Cell(DateOnly d) => new(d, d.Day.ToString(Culture), MyCalendarViews.WeekdayNames(FirstDay, Culture)[((int)d.DayOfWeek - (int)FirstDay + 7) % 7],
+        var weekdays = MyCalendarViews.WeekdayNames(FirstDay, Culture);
+        CalendarCell Cell(DateOnly d) => new(d, d.Day.ToString(Culture), weekdays[((int)d.DayOfWeek - (int)FirstDay + 7) % 7],
             d.Month == Picked.Month, d == today, d == Picked, busy.Contains(d), d >= from && d <= to);
         Heading = MyCalendarViews.Heading(Look, Picked, today, FirstDay, Culture);
-        WeekdayNames = MyCalendarViews.WeekdayNames(FirstDay, Culture);
+        WeekdayNames = weekdays;
         MonthCells = IsMonth ? [.. MyCalendarViews.MonthDays(Picked, FirstDay).Select(Cell)] : [];
         WeekCells = IsWeek ? [.. MyCalendarViews.WeekDays(Picked, FirstDay).Select(Cell)] : [];
 

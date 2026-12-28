@@ -24,6 +24,7 @@ public sealed class PhoneServices : IAsyncDisposable
         Directory.CreateDirectory(phone.DataFolder);
         Store = new LocalStore(Path.Combine(phone.DataFolder, "ignis-phone.db"), new Vault(phone.VaultKey()), Clock);
         Mail = new MailService(Store, phone.Secrets);
+        reading = new MailService(Store, phone.Secrets);
         Account = new AccountClient(Store, phone.Secrets, syncHandler);
         Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes };
     }
@@ -32,6 +33,68 @@ public sealed class PhoneServices : IAsyncDisposable
     public TimeProvider Clock { get; }
     public LocalStore Store { get; }
     public MailService Mail { get; }
+
+    // Opening a mail has its own line to the mail server, so it never waits for a check of the folders to finish.
+    private readonly MailService reading;
+
+    /// <summary>
+    /// Mail work, away from the thread that draws the screen: reading what the server says, unlocking and saving it
+    /// would otherwise hold up every tap and every step of a scroll.
+    /// </summary>
+    public Task<T> MailAsync<T>(Func<MailService, Task<T>> work) => Task.Run(() => work(Mail));
+
+    /// <inheritdoc cref="MailAsync{T}"/>
+    public Task MailAsync(Func<MailService, Task> work) => Task.Run(() => work(Mail));
+
+    /// <summary>A whole mail, from the phone when it was fetched before, otherwise from the server.</summary>
+    public Task<byte[]> ReadMailAsync(MailAccount account, string folder, uint uid, CancellationToken cancel = default) =>
+        Task.Run(() => reading.GetMessageAsync(account, folder, uid, cancel), cancel);
+
+    /// <summary>Takes a mailbox and its mail off the phone; nothing changes on the server.</summary>
+    public Task RemoveMailboxAsync(MailAccount account) => Task.Run(async () =>
+    {
+        await reading.RemoveAccountAsync(account);
+        await Mail.RemoveAccountAsync(account);
+    });
+
+    /// <summary>What was just done to mail that the server hasn't answered to yet.</summary>
+    public MailPending Pending { get; } = new();
+
+    /// <summary>How many of the newest mails are fetched whole ahead of being opened, and how big one may be, to go easy on data.</summary>
+    public const int AheadCount = 15;
+    public const long AheadBytes = 300 * 1024;
+
+    private int fetchingAhead;
+
+    /// <summary>
+    /// Fetches the newest mail whole while nobody is waiting for it, so a tap opens it at once, with or without a
+    /// signal. One run at a time; it stops quietly when the server can't be reached.
+    /// </summary>
+    public async Task FetchAheadAsync(IReadOnlyList<(MailAccount Account, MailSummary Mail)> newest, CancellationToken cancel = default)
+    {
+        if (Interlocked.Exchange(ref fetchingAhead, 1) == 1)
+            return;
+        try
+        {
+            await Task.Run(async () =>
+            {
+                foreach (var (account, mail) in newest.Where(m => m.Mail.Size <= AheadBytes).Take(AheadCount))
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    if (!Store.HasMailBody(account.Id, mail.Folder, mail.Uid))
+                        await reading.GetMessageAsync(account, mail.Folder, mail.Uid, cancel);
+                }
+            }, cancel);
+        }
+        catch (Exception e) when (e is MailException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Only a head start: opening the mail fetches it then, and says what's wrong if it can't.
+        }
+        finally
+        {
+            Volatile.Write(ref fetchingAhead, 0);
+        }
+    }
 
     /// <summary>The sign-in to the sync server, as on the PC; the phone signs in from the PC's QR code, never with the password.</summary>
     public AccountClient Account { get; }
@@ -52,7 +115,7 @@ public sealed class PhoneServices : IAsyncDisposable
         // One at a time: asked again meanwhile (pulling the list down while it runs), the same one is waited for.
         if (syncing is { IsCompleted: false } running)
             return running;
-        return syncing = SyncNowAsync(cancel);
+        return syncing = Task.Run(() => SyncNowAsync(cancel), CancellationToken.None);
     }
 
     private Task<SyncResult>? syncing;
@@ -93,7 +156,7 @@ public sealed class PhoneServices : IAsyncDisposable
         var cameBefore = Store.GetSetting<List<string>>(MailboxesFromPcName) ?? [];
         var changes = MyMailboxes.Plan(Store.ListMailAccounts(), a => Phone.Secrets.Read(MailService.SecretName(a)), fromPc, cameBefore);
         foreach (var account in changes.Remove)
-            await Mail.RemoveAccountAsync(account);
+            await RemoveMailboxAsync(account);
         foreach (var (account, password) in changes.Change)
         {
             Store.SaveMailAccount(account);
@@ -169,6 +232,7 @@ public sealed class PhoneServices : IAsyncDisposable
         await SettleAsync();
         Sync.Dispose();
         Account.Dispose();
+        await reading.DisposeAsync();
         await Mail.DisposeAsync();
         Store.Dispose();
     }

@@ -32,6 +32,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-28-phone-speed",
+        [
+            "Ignis on Android is much quicker: it opens faster, lists scroll smoothly, a mail opens at the tap, and going back or changing tabs shows the screen as you left it.",
+            "Archive or delete a mail on the phone and you're back in the list straight away, with Undo, while the mail server catches up. Scroll down for older mail and it keeps coming.",
+        ],
+        [Phone]),
         new("2026-12-28-mail-layouts",
         [
             "Mail that came up blank, jumbled or off to one side now shows as it was sent: newsletters, invitations, invoices and receipts, with their columns, buttons and cards in the right place.",

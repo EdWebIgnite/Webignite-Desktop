@@ -109,6 +109,8 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
 
         shell.ShowClientsCommand.Execute(null);
         var clients = Assert.IsType<ClientsViewModel>(shell.Current);
+        // Read from the phone away from the screen.
+        await clients.Reading;
         Assert.True(shell.OnClients);
         Assert.Equal(["Fynbos Physio", "Karoo Coffee Roasters"], clients.Clients.Select(c => c.Name));
         Assert.Equal("2 clients, " + Money.Show(2725m) + " owed by 1", clients.Headline);
@@ -127,6 +129,7 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         // A client's page: call or mail them in one tap, their people, and what they owe.
         clients.OpenCommand.Execute(karoo);
         var client = Assert.IsType<ClientViewModel>(shell.Current);
+        await client.Reading;
         Assert.False(shell.ShowsTabs);
         Assert.Equal("Karoo Coffee Roasters", client.Title);
         Assert.Equal(Money.Show(2725m) + " owed, " + Money.Show(2725m) + " of it overdue", client.Owed);
@@ -164,6 +167,8 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         // Billing: invoices first, quotes a tap away.
         shell.ShowBillingCommand.Execute(null);
         var billing = Assert.IsType<BillingViewModel>(shell.Current);
+        // Read from the phone away from the screen.
+        await billing.Reading;
         Assert.Equal(["INV-0107", "INV-0100"], billing.Documents.Select(d => d.Number));
         Assert.Equal("2 invoices, " + Money.Show(2725m) + " owed, 1 overdue", billing.Headline);
         Assert.True(billing.Documents[0].IsOverdue);
@@ -181,6 +186,8 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
         shell.ShowClientsCommand.Execute(null);
         clients = Assert.IsType<ClientsViewModel>(shell.Current);
+        // Read from the phone away from the screen.
+        await clients.Reading;
         await clients.Refresh();
         Assert.Equal("Pieter", clients.Clients[0].Detail);
 
@@ -230,6 +237,8 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
         shell.ShowMyDayCommand.Execute(null);
         var myDay = Assert.IsType<MyDayViewModel>(shell.Current);
+        // Read from the phone away from the screen.
+        await myDay.Reading;
         await myDay.Refresh();
         Assert.True(shell.OnMyDay);
         Assert.True(myDay.IsEmpty);
@@ -278,6 +287,8 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.StartsWith("1 thing in your calendar today", myDay.TodayLine, StringComparison.Ordinal);
         shell.ShowCalendarCommand.Execute(null);
         var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        // Read from the phone away from the screen.
+        await calendar.Reading;
         await calendar.ShownAsync();
         Assert.True(shell.OnCalendar);
         Assert.True(calendar.IsMonth);
@@ -335,6 +346,8 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.True(shell.Services.CalendarLocked);
         shell.ShowCalendarCommand.Execute(null);
         var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        // Read from the phone away from the screen.
+        await calendar.Reading;
         await calendar.ShownAsync();
         Assert.True(calendar.IsLocked);
         Assert.True(calendar.IsEmpty);

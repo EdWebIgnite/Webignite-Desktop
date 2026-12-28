@@ -30,50 +30,23 @@
       </StackPanel>
       <!-- Pull the list down to check for mail. -->
       <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
-      <ScrollViewer>
+      <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
+          <!-- Only the mails in view have a row; a row scrolled off is used again for the next one. -->
           <ItemsControl ItemsSource="{Binding Mail}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel CacheLength="0.5" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MailRow">
                 <!-- Swipe right to archive, left to Trash; tap to open. -->
-                <c:SwipeRow SwipedRight="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).ArchiveRowCommand}"
+                <c:SwipeRow TapCommand="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).OpenCommand}"
+                            SwipedRight="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).ArchiveRowCommand}"
                             SwipedLeft="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).TrashRowCommand}"
                             Parameter="{Binding}">
-                <Panel>
-                  <Border Background="{DynamicResource SwipeArchive}" IsVisible="{Binding $parent[c:SwipeRow].IsSwipingRight}" Padding="20,0">
-                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                      <Path Classes="icon" Data="{StaticResource Icon.Archive}" Stroke="{DynamicResource OnSwipe}" />
-                      <TextBlock Text="Archive" Foreground="{DynamicResource OnSwipe}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Border>
-                  <Border Background="{DynamicResource SwipeTrash}" IsVisible="{Binding $parent[c:SwipeRow].IsSwipingLeft}" Padding="20,0">
-                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
-                      <TextBlock Text="Trash" Foreground="{DynamicResource OnSwipe}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                      <Path Classes="icon" Data="{StaticResource Icon.Trash}" Stroke="{DynamicResource OnSwipe}" />
-                    </StackPanel>
-                  </Border>
-                </Panel>
-                <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).OpenCommand}"
-                        CommandParameter="{Binding}">
-                  <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,12,16,12">
-                    <Grid ColumnDefinitions="22,*">
-                      <Ellipse Width="8" Height="8" Fill="{DynamicResource Unread}" VerticalAlignment="Top" Margin="0,7,0,0"
-                               IsVisible="{Binding Unread}" />
-                      <StackPanel Grid.Column="1" Spacing="2">
-                        <Grid ColumnDefinitions="*,Auto,Auto">
-                          <TextBlock Text="{Binding From}" FontSize="{DynamicResource Text16}" TextTrimming="CharacterEllipsis"
-                                     FontWeight="Normal" Classes.unread="{Binding Unread}" />
-                          <Path Grid.Column="1" Classes="icon" Data="{StaticResource Icon.Paperclip}" Stroke="{DynamicResource Muted}"
-                                RenderTransform="scale(0.6)" Width="18" Height="18" Margin="4,0" IsVisible="{Binding HasAttachments}" />
-                          <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding When}" VerticalAlignment="Center" />
-                        </Grid>
-                        <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" Classes.unread="{Binding Unread}" />
-                        <TextBlock Classes="muted small" Text="{Binding FolderName}" IsVisible="{Binding ShowsFolder}" FontWeight="SemiBold" />
-                        <TextBlock Classes="muted small" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
-                      </StackPanel>
-                    </Grid>
-                  </Border>
-                </Button>
+                  <c:MailLine Row="{Binding}" IsPressed="{Binding $parent[c:SwipeRow].IsPressed}" />
                 </c:SwipeRow>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -94,8 +67,26 @@
     </Button>
   </Panel>
   <UserControl.Styles>
-    <Style Selector="TextBlock.unread">
-      <Setter Property="FontWeight" Value="SemiBold" />
+    <Style Selector="c|SwipeRow">
+      <Setter Property="RightFill" Value="{DynamicResource SwipeArchive}" />
+      <Setter Property="LeftFill" Value="{DynamicResource SwipeTrash}" />
+      <Setter Property="RightIcon" Value="{StaticResource Icon.Archive}" />
+      <Setter Property="LeftIcon" Value="{StaticResource Icon.Trash}" />
+      <Setter Property="RightText" Value="Archive" />
+      <Setter Property="LeftText" Value="Trash" />
+      <Setter Property="Ink" Value="{DynamicResource OnSwipe}" />
+    </Style>
+    <Style Selector="c|MailLine">
+      <Setter Property="Fill" Value="{DynamicResource Surface}" />
+      <Setter Property="PressedFill" Value="{DynamicResource Pressed}" />
+      <Setter Property="Ink" Value="{DynamicResource Text}" />
+      <Setter Property="Muted" Value="{DynamicResource Muted}" />
+      <Setter Property="Dot" Value="{DynamicResource Unread}" />
+      <Setter Property="Line" Value="{DynamicResource Line}" />
+      <Setter Property="ClipIcon" Value="{StaticResource Icon.Paperclip}" />
+      <Setter Property="Big" Value="{DynamicResource Text16}" />
+      <Setter Property="Normal" Value="{DynamicResource Text14}" />
+      <Setter Property="Small" Value="{DynamicResource Text12}" />
     </Style>
   </UserControl.Styles>
 </UserControl>

@@ -20,11 +20,52 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         Showing = this;
         base.OnCreate(savedInstanceState);
+        DrawAsFastAsTheScreen();
         Opened(Intent);
+        // Once the first screen is up and nothing is moving, the viewer mail opens in is made ready.
+        new Handler(Looper.MainLooper!).PostDelayed(() => Looper.MyQueue().AddIdleHandler(new WhenIdle(() =>
+        {
+            if (Showing == this && !IsFinishing)
+                AndroidMailViewer.Ready(this);
+        })), 1500);
         // Android 13 and newer ask the person once whether Ignis may say when new mail comes.
         if (OperatingSystem.IsAndroidVersionAtLeast(33)
             && CheckSelfPermission(global::Android.Manifest.Permission.PostNotifications) != Permission.Granted)
             RequestPermissions([global::Android.Manifest.Permission.PostNotifications], 1);
+    }
+
+    // Many phones can draw 90 or 120 times a second, but only do for an app that asks. Same size, just the quickest.
+    private void DrawAsFastAsTheScreen()
+    {
+        var display = OperatingSystem.IsAndroidVersionAtLeast(30) ? Display : WindowManager?.DefaultDisplay;
+        if (Window is not { Attributes: { } looks } window || display?.GetMode() is not { } now)
+            return;
+        var best = (display.GetSupportedModes() ?? [])
+            .Where(m => m.PhysicalWidth == now.PhysicalWidth && m.PhysicalHeight == now.PhysicalHeight)
+            .MaxBy(m => m.RefreshRate);
+        if (best is null || best.ModeId == now.ModeId)
+            return;
+        looks.PreferredDisplayModeId = best.ModeId;
+        window.Attributes = looks;
+    }
+
+    private sealed class WhenIdle(Action act) : Java.Lang.Object, MessageQueue.IIdleHandler
+    {
+        public bool QueueIdle()
+        {
+            act();
+            return false;
+        }
+    }
+
+    // Out of sight and the phone is short of memory: what can be made again is let go of.
+    public override void OnTrimMemory(TrimMemory level)
+    {
+        base.OnTrimMemory(level);
+        if (level < TrimMemory.Background)
+            return;
+        AndroidMailViewer.LetGo();
+        PhoneApp.Shell?.LetGoOfUnused();
     }
 
     // Already open, a tapped notification arrives here instead.
@@ -62,6 +103,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         if (Showing == this)
             Showing = null;
+        AndroidMailViewer.LetGo();
         base.OnDestroy();
     }
 }
@@ -71,9 +113,14 @@ public sealed class MainApplication(IntPtr handle, JniHandleOwnership ownership)
 {
     public override void OnCreate()
     {
-        PhoneApp.Phone = new AndroidPhone(this, () => MainActivity.Showing);
+        var phone = new AndroidPhone(this, () => MainActivity.Showing);
+#if TRYOUT
+        TryOut.Fill(phone);
+#endif
+        PhoneApp.Phone = phone;
         base.OnCreate();
-        MailCheckWorker.Schedule(this);
+        // Off to the side, so the first screen doesn't wait for it.
+        Task.Run(() => MailCheckWorker.Schedule(this)).Forget("Asking Android to look for new mail");
     }
 
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => base.CustomizeAppBuilder(builder).WithInterFont();

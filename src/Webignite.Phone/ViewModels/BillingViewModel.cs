@@ -18,7 +18,7 @@ public sealed partial class BillingViewModel(PhoneShell shell) : BusinessPage(sh
 
     public bool ShowsInvoices => !ShowsQuotes;
 
-    partial void OnShowsQuotesChanged(bool value) => Reload();
+    partial void OnShowsQuotesChanged(bool value) => Filter();
 
     [RelayCommand]
     private void ShowInvoices() => ShowsQuotes = false;
@@ -32,7 +32,7 @@ public sealed partial class BillingViewModel(PhoneShell shell) : BusinessPage(sh
 
     public bool IsSearching => Search.Trim().Length > 0;
 
-    partial void OnSearchChanged(string value) => Reload();
+    partial void OnSearchChanged(string value) => Filter();
 
     [RelayCommand]
     private void ClearSearch() => Search = "";
@@ -41,23 +41,51 @@ public sealed partial class BillingViewModel(PhoneShell shell) : BusinessPage(sh
 
     public string Headline { get; private set; } = "";
 
-    public bool IsEmpty => Documents.Count == 0;
+    public bool IsEmpty => read && Documents.Count == 0;
 
     public string EmptyText => IsSearching ? "Nothing matches that."
         : ShowsQuotes ? "No quotes have come over from the PC yet." : "No invoices have come over from the PC yet.";
 
-    protected override void Reload()
+    private sealed record Kept(IReadOnlyList<DocumentRow> Rows, string Headline)
+    {
+        public static readonly Kept None = new([], "");
+    }
+
+    private Kept invoices = Kept.None;
+    private Kept quotes = Kept.None;
+    private bool read;
+
+    protected override Action Read()
     {
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
-        var kind = ShowsQuotes ? DocumentKind.Quote : DocumentKind.Invoice;
         var own = Services.Store.GetSetting<DocumentSettings>("documents")?.MakeInWebignite ?? false;
-        var all = Services.Store.List(kind);
-        Headline = all.Count == 0 ? "" : DocumentHeadline.For(kind, all, today, own);
+        Kept Of(DocumentKind kind)
+        {
+            var all = Services.Store.List(kind);
+            return new([.. all.OrderByDescending(d => d.Document.Date ?? DateOnly.MinValue).ThenByDescending(d => d.Updated)
+                .Select(d => new DocumentRow(d, today))], all.Count == 0 ? "" : DocumentHeadline.For(kind, all, today, own));
+        }
+        var (bills, offers) = (Of(DocumentKind.Invoice), Of(DocumentKind.Quote));
+        return () =>
+        {
+            (invoices, quotes, read) = (bills, offers, true);
+            Filter();
+        };
+    }
+
+    // Switching between invoices and quotes, and typing, only pick from what is already read.
+    private void Filter()
+    {
+        var kept = ShowsQuotes ? quotes : invoices;
+        Headline = kept.Headline;
+        var today = DateOnly.FromDateTime(Services.Now.DateTime);
         var filter = new DocumentFilter(Search);
-        Documents = [.. all.Where(d => filter.Matches(d, today))
-            .OrderByDescending(d => d.Document.Date ?? DateOnly.MinValue).ThenByDescending(d => d.Updated)
-            .Select(d => new DocumentRow(d, today))];
-        OnPropertyChanged(nameof(Documents));
+        IReadOnlyList<DocumentRow> found = IsSearching ? [.. kept.Rows.Where(d => filter.Matches(d.Stored, today))] : kept.Rows;
+        if (!ShownRows.Same(Documents, found, d => (d.Stored.Id, d.Heading, d.Subheading, d.Total, d.Status, d.Detail)))
+        {
+            Documents = found;
+            OnPropertyChanged(nameof(Documents));
+        }
         OnPropertyChanged(nameof(Headline));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));

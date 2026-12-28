@@ -31,6 +31,7 @@ dotnet test --solution Webignite.slnx --no-build
 tests/Webignite.Tests/bin/Debug/net10.0/Webignite.Tests -class Webignite.Tests.SomeTests   # one class, fast
 timeout 1500 dotnet run --project tools/Snapshot --no-build -- /tmp/claude-0/snapN > /tmp/claude-0/snapN.log 2>&1
 dotnet run --project tools/PhoneSnapshot -- /tmp/claude-0/phone   # prints "All phone checks passed."
+dotnet run --project tools/PhoneSnapshot -c Release -- speed   # how long the phone's screen is held up by each step
 dotnet run --project tools/Showcase -- /tmp/claude-0/showcase     # pictures for the website, made-up sample data; run by hand, not in CI
 dotnet run --project tools/Measure -c Release   # as CI runs it; the limits are for Release
 ```
@@ -38,7 +39,7 @@ dotnet run --project tools/Measure -c Release   # as CI runs it; the limits are 
 - Without `DOTNET_ROOT` the test executables fail to start ("app-launch-failed").
 - Snapshot (PC, about 20 minutes): grep the log for `^FAIL`, `check(s) failed` and `Unhandled`. Don't rebuild while it runs.
 - Measure limits are in `tools/Measure/limits.json`. CI fails on them, so run it before pushing anything that touches styles or animations.
-- CI checks on a PR: windows, screens, dates (the tests as if today were each awkward day of the next week), apk (the Android build) and image (the sync server). Image sometimes fails on Docker Hub's rate limit (429) through no fault of the PR: re-run the failed job (`gh api -X POST repos/EdWebIgnite/Webignite-Desktop/actions/runs/{run_id}/rerun-failed-jobs`).
+- CI checks on a PR: windows, screens, dates (the tests as if today were each awkward day of the next week), apk (the Android build), trimmed (the phone's tests and screens with unused code left out, as in the APK), starts (the app on an emulated phone) and image (the sync server). Image sometimes fails on Docker Hub's rate limit (429) through no fault of the PR: re-run the failed job (`gh api -X POST repos/EdWebIgnite/Webignite-Desktop/actions/runs/{run_id}/rerun-failed-jobs`).
 - Releases are automatic: every merge to main makes a PC release (`v0.2.<run>`, `release.yml`) and a phone release (`phone-<run>`, `android.yml`). So merging is releasing. The phone APK link is `https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/phone-<run>/za.co.webignite.ignis-Signed.apk`; give Eddie the full link, not the release page.
 
 ## What Ignis is now
@@ -75,6 +76,7 @@ Built in parts, all merged (#444 to #460):
    - The mail certificate fix above (#485): Android often couldn't check whether a certificate was withdrawn and refused the mailbox.
    - Calendar shows a month, a week or a day with its hours, picked at the top; swipe or the arrows go back or on. It goes from a month back to two months ahead (the PC sends that range, so the PC needs the update too). (#486)
    - Updating the phone no longer signs it out. The cause was the app and the background mail check renewing the sync sign-in at the same moment; the server took the second renewal as a stolen token. Renewals now take turns across the app (#486, `AccountClient`).
+   - Speed (28 Dec 2026): compiled ahead of time, lists that only build what's in view, tabs kept, and archive, delete and flag shown before the server answers. Eddie asked for the whole app to feel smooth and fast; next is a fresher look with movement (sender circles, cleaner mail rows, lighter bar, rounded sheets), then what the phone can do.
 - The phone only reads from the sync server; it sends nothing. No Xero on the phone.
 - The newest phone release is phone-112 (17 Dec 2026). Eddie's phone is signed in from his PC.
 

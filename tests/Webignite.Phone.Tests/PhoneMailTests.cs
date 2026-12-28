@@ -264,12 +264,22 @@ public sealed class PhoneMailTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Archiving_without_a_connection_says_so_and_stays_on_the_mail()
+    public async Task Archiving_goes_back_to_the_list_at_once_and_without_a_connection_the_mail_comes_back_with_why()
     {
-        var reader = await Read(7);
-        await reader.ArchiveCommand.ExecuteAsync(null);
-        Assert.Same(reader, shell.Current);
-        Assert.True(reader.MessageIsProblem);
+        shell.ShowFolder(account, "INBOX");
+        var list = await Settled();
+        await list.OpenCommand.ExecuteAsync(list.Mail.First(m => m.Summary.Uid == 7));
+        var reader = Assert.IsType<ReaderViewModel>(shell.Current);
+
+        // The list is back, without the mail, before the server has answered.
+        var archiving = reader.ArchiveCommand.ExecuteAsync(null);
+        Assert.Same(list, shell.Current);
+        await archiving;
+
+        Assert.True(shell.Note?.IsProblem);
+        Assert.EndsWith("The mail is back where it was.", shell.Note?.Text, StringComparison.Ordinal);
+        await list.MailChanged();
+        Assert.Contains(list.Mail, m => m.Summary.Uid == 7);
     }
 
     [Fact]
@@ -311,7 +321,7 @@ public sealed class PhoneMailTests : IAsyncDisposable
 
         await list.ArchiveRowCommand.ExecuteAsync(row);
         Assert.Contains(list.Mail, m => m.Summary.Uid == 7);
-        Assert.True(list.MessageIsProblem);
+        Assert.True(shell.Note?.IsProblem);
 
         await list.TrashRowCommand.ExecuteAsync(list.Mail.First(m => m.Summary.Uid == 7));
         Assert.Contains(list.Mail, m => m.Summary.Uid == 7);
@@ -387,5 +397,91 @@ public sealed class PhoneMailTests : IAsyncDisposable
     {
         public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.CreateCustomTimeZone("SAST", TimeSpan.FromHours(2), "SAST", "SAST");
+    }
+
+    /// <summary>The open list, once its first look at the server (which fails here, as nothing listens) is over.</summary>
+    private async Task<MailListViewModel> Settled()
+    {
+        var list = Assert.IsType<MailListViewModel>(shell.Current);
+        await list.MailChanged();
+        while (list.IsBusy)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        return list;
+    }
+
+    [Fact]
+    public async Task Tabs_and_the_list_are_kept_as_they_were_left()
+    {
+        shell.Home();
+        var list = await Settled();
+        var row = list.Mail[0];
+        var gone = new List<PhonePage>();
+        shell.Gone += gone.Add;
+
+        await list.OpenCommand.ExecuteAsync(row);
+        var reader = shell.Current!;
+        Assert.True(shell.Back());
+        Assert.Same(list, shell.Current);
+        Assert.Equal([reader], gone);
+        // The same row, not a new one in its place, so the list doesn't blink or lose its place.
+        await list.MailChanged();
+        Assert.Same(row, list.Mail[0]);
+
+        shell.ShowBillingCommand.Execute(null);
+        var billing = Assert.IsType<BillingViewModel>(shell.Current);
+        shell.ShowMailCommand.Execute(null);
+        Assert.Same(list, shell.Current);
+        shell.ShowBillingCommand.Execute(null);
+        Assert.Same(billing, shell.Current);
+        Assert.Equal([reader], gone);
+
+        // Short of memory, the phone gets back what isn't on the screen, and the tab opens anew next time.
+        shell.LetGoOfUnused();
+        Assert.Equal([reader, list], gone);
+        shell.ShowMailCommand.Execute(null);
+        Assert.NotSame(list, Assert.IsType<MailListViewModel>(shell.Current));
+    }
+
+    [Fact]
+    public async Task Back_from_another_folder_goes_to_the_inbox_before_it_closes_the_app()
+    {
+        shell.ShowFolder(account, "INBOX/Clients");
+        await Settled();
+        Assert.True(shell.Back());
+        Assert.Equal("INBOX", Assert.IsType<MailListViewModel>(shell.Current).Path);
+        Assert.False(shell.Back());
+    }
+
+    [Fact]
+    public async Task Scrolling_on_reaches_mail_past_the_first_few_hundred()
+    {
+        shell.Services.Store.SaveMailSummaries([.. Enumerable.Range(100, 700).Select(n =>
+            Summary("INBOX", (uint)n, "Sender " + n, "sender@example.com", "Mail " + n))]);
+        shell.ShowFolder(account, "INBOX");
+        var list = await Settled();
+        Assert.Equal(300, list.Mail.Count);
+        await list.MoreAsync();
+        Assert.Equal(600, list.Mail.Count);
+        await list.MoreAsync();
+        Assert.Equal(702, list.Mail.Count);
+        Assert.Equal(702, list.Mail.Select(m => m.Summary.Uid).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task A_mail_opened_shows_read_in_the_list_straight_away()
+    {
+        shell.Services.Store.SaveMailSummaries([Summary("INBOX", 9, "Bank", "bank@bank.example", "Statement") with { Seen = false }]);
+        shell.ShowFolder(account, "INBOX");
+        var list = await Settled();
+        var row = list.Mail.First(m => m.Summary.Uid == 9);
+        Assert.True(row.Unread);
+        using (shell.Services.Pending.Set(row.Summary, seen: true))
+        {
+            await list.MailChanged();
+            Assert.False(row.Unread);
+        }
+        // The server said no: unread again.
+        await list.MailChanged();
+        Assert.True(row.Unread);
     }
 }

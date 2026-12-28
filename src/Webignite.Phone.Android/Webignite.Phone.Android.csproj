@@ -17,12 +17,28 @@
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
-    <!-- Not trimmed: the store and the mail code read and write JSON by reflection, which trimming switches off.
-         Trimming saves a few megabytes; it can come back once that JSON is generated at build time. -->
-    <PublishTrimmed>false</PublishTrimmed>
-    <RunAOTCompilation>false</RunAOTCompilation>
+    <!-- To try a release on an emulator: -p:PhoneChip=android-x64 -->
+    <PhoneChip Condition="'$(PhoneChip)' == ''">android-arm64</PhoneChip>
+    <RuntimeIdentifiers>$(PhoneChip)</RuntimeIdentifiers>
+    <!-- Compiled to machine code when it's built (AOT). Without this every screen, list and tap is compiled on the
+         phone the first time it is used, which makes the app slow to open and stutter. All of it, not only what
+         Microsoft's profile calls common, as that profile knows nothing of Avalonia or Ignis. -->
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <!-- .NET only does that together with trimming. Partial: only libraries that say they can be trimmed are, so
+         Ignis's own code, which reads and writes JSON by reflection, stays whole; and that way of reading JSON,
+         which trimming switches off, is kept on. The android workflow runs the phone's screens trimmed the same way. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
+  <!-- Made-up mail to try a build on an emulator with; never in an app people get. -->
+  <PropertyGroup Condition="'$(TryOut)' == 'true'">
+    <DefineConstants>$(DefineConstants);TRYOUT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TryOut)' != 'true'">
+    <Compile Remove="TryOut.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />
     <PackageReference Include="Xamarin.AndroidX.Biometric" />
