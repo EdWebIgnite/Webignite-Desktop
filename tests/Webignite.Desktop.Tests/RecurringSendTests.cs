@@ -38,13 +38,9 @@ public sealed class RecurringSendTests
         return (main, (RetainersViewModel)main.Current.Page);
     }
 
-    // Made final in Ignis; a Payfast link fills the online link the mail's wording asks for.
-    private static void MadeHere(TestApp app, bool payLink = true)
-    {
-        app.Services.Settings.Documents = app.Services.Settings.Documents with { MakeInWebignite = true };
-        if (payLink)
-            app.Services.Settings.MailBrand = app.Services.Settings.MailBrand with { PayFastMerchantId = "10000100" };
-    }
+    // Xero switched off, and no Payfast link.
+    private static void MadeHere(TestApp app) =>
+        app.Services.Settings.Documents = app.Services.Settings.Documents with { UseXero = false };
 
     [Fact]
     public Task Picking_a_day_moves_only_the_next_invoice_and_can_be_undone() => Ui.Run(() =>
@@ -88,6 +84,8 @@ public sealed class RecurringSendTests
 
         var invoice = Assert.Single(app.Store.List(DocumentKind.Invoice));
         Assert.Equal((DocumentStatus.Issued, Today), (invoice.Status, invoice.Document.Date!.Value));
+        Assert.Contains("gets its number", row.SendDetail, StringComparison.Ordinal);
+        Assert.DoesNotContain("Xero", row.SendDetail, StringComparison.Ordinal);
         // Sent, as Send would: in its Undo wait, and marked emailed only once it has gone.
         Assert.True(main.Mail.SendingPart.HasPendingSend, page.Message + main.Invoices.Editor?.XeroMessage + main.Mail.Composer?.Message);
         Assert.Null(invoice.Delivery.Emailed);
@@ -120,13 +118,14 @@ public sealed class RecurringSendTests
     public Task A_mail_with_something_left_to_fill_in_stays_open_and_is_not_sent() => Ui.Run(async () =>
     {
         using var app = new TestApp();
-        MadeHere(app, payLink: false);
+        MadeHere(app);
+        app.Services.Settings.EmailTemplates = app.Services.Settings.EmailTemplates with { Invoice = new("Invoice [Invoice Number]", "Our terms: [Payment Terms]") };
         var (main, page) = Open(app);
 
         await page.Rows.Single().SendNowCommand.ExecuteAsync(null);
 
         Assert.False(main.Mail.SendingPart.HasPendingSend);
-        Assert.Contains("[Online Invoice Link]", main.Mail.Composer!.Message, StringComparison.Ordinal);
+        Assert.Contains("[Payment Terms]", main.Mail.Composer!.Message, StringComparison.Ordinal);
         Assert.Equal(Page.Mail, main.Selected.Key);
         Assert.Empty(page.Message);
     });

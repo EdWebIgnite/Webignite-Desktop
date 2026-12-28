@@ -37,7 +37,7 @@ public static class WhatsNew
             "On Recurring, pick another day for a client's next invoice right in the list. Only that one moves; the months after it stay on their usual day.",
             "Send now on a recurring invoice makes it final and emails it there and then, and it doesn't go again on its usual day.",
         ],
-        []),
+        [Billing]),
         new("2026-12-28-mail-layouts",
         [
             "Mail that came up blank, jumbled or off to one side now shows as it was sent: newsletters, invitations, invoices and receipts, with their columns, buttons and cards in the right place.",
