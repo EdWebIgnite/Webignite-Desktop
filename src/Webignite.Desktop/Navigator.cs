@@ -100,6 +100,24 @@ public sealed class Navigator
         Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = null) =>
         ComposeMailAction?.Invoke(mail, note, afterSent, beforeSend) ?? false;
 
+    internal Func<bool>? SendWritingAction { get; set; }
+
+    /// <summary>Presses Send on the mail being written. False when it isn't on its way, e.g. it has a problem, and stays open.</summary>
+    public bool SendWriting() => SendWritingAction?.Invoke() ?? false;
+
+    internal Func<bool>? IsWritingAction { get; set; }
+
+    /// <summary>A mail is open and being written, so another can't be opened.</summary>
+    public bool IsWriting => IsWritingAction?.Invoke() ?? false;
+
+    internal Func<StoredDocument, Task<string?>>? SendInvoiceAction { get; set; }
+
+    /// <summary>
+    /// Opens a draft invoice, makes it final (or approves it in Xero) and mails it, for a person who said yes to all of
+    /// that. Returns what happened once it is on its way, or null when it stopped and is left open with the reason.
+    /// </summary>
+    public Task<string?> SendInvoice(StoredDocument draft) => SendInvoiceAction?.Invoke(draft) ?? Task.FromResult<string?>(null);
+
     internal Action? ShowWritingAction { get; set; }
 
     /// <summary>Goes to the mail being written: the Mail page, with the mail's own window brought to the front.</summary>

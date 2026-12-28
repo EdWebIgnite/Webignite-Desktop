@@ -3,7 +3,7 @@ using Webignite.Data;
 
 namespace Webignite.Desktop;
 
-/// <summary>A mail prepared for the person to read, change and send. Nothing is sent from here.</summary>
+/// <summary>A mail prepared for the person to read, change and send.</summary>
 public sealed record MailDraft(MailAccount From, string? To, string Subject, string Body)
 {
     public IReadOnlyList<OutgoingAttachment> Attachments { get; init; } = [];
@@ -109,6 +109,18 @@ public sealed class MailDrafts(AppServices services)
                 AppLog.Write("Clearing an old attachment", e);
             }
         }
+    }
+
+    /// <summary>
+    /// Opens the draft in Mail and presses Send for the person, who already said yes to sending it (Send now on a
+    /// recurring invoice). The usual Undo wait follows. A mail with something to put right first stays open instead.
+    /// </summary>
+    public (bool Opened, bool Going) OpenAndSend(MailDraft draft)
+    {
+        if (!Open(draft))
+            return (false, false);
+        var ready = Recipients.Parse(draft.To).People.Count > 0 && draft.Unfilled.Count == 0;
+        return (true, ready && services.Go.SendWriting());
     }
 
     /// <summary>Opens the draft in Mail. False when another mail with changes is still open there.</summary>

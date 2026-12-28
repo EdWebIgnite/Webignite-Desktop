@@ -1624,6 +1624,20 @@ store.SaveRetainer(new Webignite.Core.Retainers.Retainer
 Open(Page.Retainers);
 Save("retainers");
 var retainersPage = (RetainersViewModel)vm.Current.Page;
+{
+    // One moved to another day this once, one with its draft still waiting, and what Send now asks.
+    var usual = month.AddMonths(1);
+    retainersPage.Rows.Single(r => r.Client == "Fairfield Physio").NextDay = usual.AddDays(4).ToDateTime(TimeOnly.MinValue);
+    Check("A recurring invoice's next day moves without changing its day of the month", store.GetRetainer("ret1") is { DayOfMonth: 1, Moved.Count: 1 });
+    Save("retainers-moved");
+    var sendNow = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.IsEffectivelyVisible && b.Content is "Send now");
+    sendNow.Flyout!.ShowAt(sendNow);
+    Dispatcher.UIThread.RunJobs();
+    Save("retainers-send-now");
+    sendNow.Flyout.Hide();
+    services.Undo.UndoLast();
+    retainersPage.Refresh();
+}
 retainersPage.Edit(seo);
 Save("retainer-editor");
 retainersPage.Editor!.CancelCommand.Execute(null);
