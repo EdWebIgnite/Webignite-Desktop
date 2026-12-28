@@ -72,16 +72,22 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          # Said out loud, as the two tools otherwise each look in a folder of their own.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_5
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator=$!
+          sleep 10
+          kill -0 $emulator || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
       - run: dotnet workload install android
       - run: dotnet build src/Webignite.Phone.Android -c Release -p:PhoneChip=android-x64 -p:TryOut=true
       - name: Try it
         timeout-minutes: 15
         run: |
-          adb wait-for-device
+          timeout 240 adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
           tools/PhoneStart/check.sh "$(ls src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk | head -n 1)" pictures
       - if: failure()
