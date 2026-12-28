@@ -32,25 +32,15 @@
       <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
       <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
-          <!-- Only the mails in view have a row; a row scrolled off is used again for the next one. -->
-          <ItemsControl ItemsSource="{Binding Mail}">
-            <ItemsControl.ItemsPanel>
+          <!-- Only the mails in view have a row. Swipe right to archive, left to Trash; tap to open. -->
+          <c:MailRows ItemsSource="{Binding Mail}" Open="{Binding OpenCommand}" SwipedRight="{Binding ArchiveRowCommand}"
+                      SwipedLeft="{Binding TrashRowCommand}">
+            <c:MailRows.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel CacheLength="0.5" />
               </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:MailRow">
-                <!-- Swipe right to archive, left to Trash; tap to open. -->
-                <c:SwipeRow TapCommand="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).OpenCommand}"
-                            SwipedRight="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).ArchiveRowCommand}"
-                            SwipedLeft="{Binding $parent[UserControl].((vm:MailListViewModel)DataContext).TrashRowCommand}"
-                            Parameter="{Binding}">
-                  <c:MailLine Row="{Binding}" IsPressed="{Binding $parent[c:SwipeRow].IsPressed}" />
-                </c:SwipeRow>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+            </c:MailRows.ItemsPanel>
+          </c:MailRows>
           <Button Classes="link" HorizontalAlignment="Center" Content="Load older mail" Command="{Binding OlderCommand}"
                   IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsSearching}" Margin="0,8,0,96" />
         </StackPanel>

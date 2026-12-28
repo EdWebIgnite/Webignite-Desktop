@@ -84,9 +84,10 @@ internal static class Speed
                 list.RefreshCommand.Execute(null);
             }, quiet);
             var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.Extent.Height > 3000);
-            Steps("Scroll 40 steps down the list", [.. Enumerable.Range(1, 40).Select(i => (Action)(() =>
+            // Some 50 points a frame is a quick flick.
+            Steps("Flick 200 frames down the list", [.. Enumerable.Range(1, 200).Select(i => (Action)(() =>
             {
-                scroll.Offset = new Vector(0, i * 220);
+                scroll.Offset = new Vector(0, i * 50);
                 Pump();
             })), () => scroll.Offset = default], quiet);
             Time("Clients", () => shell.ShowClientsCommand.Execute(null), quiet);

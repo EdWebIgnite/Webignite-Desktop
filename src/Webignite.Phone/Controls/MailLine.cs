@@ -141,9 +141,12 @@ public sealed class MailLine : Control
             From = Text(row.From, row.Unread ? strong : plain, Big, Ink, room - beside),
             Subject = Text(row.Subject, row.Unread ? strong : plain, Normal, Ink, room),
             Folder = row.FolderName is { } folder ? Text(folder, strong, Small, Muted, room) : null,
-            Preview = row.Preview.Length > 0 ? Text(row.Preview, plain, Small, Muted, room, lines: 2) : null,
+            Preview = row.Preview.Length > 0 ? Text(Start(row.Preview), plain, Small, Muted, room, lines: 2) : null,
         };
     }
+
+    // Two lines hold far less than this; laying out words nobody sees is most of what a long preview costs.
+    private static string Start(string preview) => preview.Length <= 200 ? preview : preview[..200] + "…";
 
     protected override Size MeasureOverride(Size availableSize)
     {
