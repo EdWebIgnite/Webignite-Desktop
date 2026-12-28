@@ -84,15 +84,21 @@ for n in 1 2 3; do
 done
 
 # Out of sight and short of memory, then back.
-adb shell input tap $middle $((high * 32 / 100))
+adb shell input tap $middle $((high * 68 / 100))
 sleep 2
 adb shell input keyevent HOME
-sleep 1
-adb shell am send-trim-memory $app COMPLETE
+# Android only asks an app it has put in the background, which takes it a moment.
+for try in $(seq 30); do
+  if refused=$(adb shell am send-trim-memory $app COMPLETE 2>&1); then break; fi
+  if [ "$try" = 30 ]; then echo "$refused"; echo "FAIL Android never put Ignis in the background"; exit 1; fi
+  sleep 1
+done
 sleep 1
 adb shell am start -W -n "$screen" > /dev/null
 show 5-came-back 3
 running "It comes back with the mail still open"
+body 4
+echo "OK   The mail can still be read"
 
 if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION"; then
   echo "FAIL Something went wrong along the way (above)"
