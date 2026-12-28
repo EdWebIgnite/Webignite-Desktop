@@ -32,6 +32,10 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-28-one-restart",
+        [
+            "An update now always takes you to the newest version in one restart, even when another came out after Ignis had one ready.",
+        ], []),
         new("2026-12-28-mail-layouts",
         [
             "Mail that came up blank, jumbled or off to one side now shows as it was sent: newsletters, invitations, invoices and receipts, with their columns, buttons and cards in the right place.",

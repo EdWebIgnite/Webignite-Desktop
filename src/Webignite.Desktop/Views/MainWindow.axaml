@@ -256,7 +256,7 @@
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Background="{DynamicResource NavSelected}" Foreground="{DynamicResource NavText}" IsVisible="{Binding Updates.IsReady}"
                   Command="{Binding Updates.RestartCommand}"
-                  Content="{Binding Updates.ReadyVersion, StringFormat='Update to {0}: restart'}" />
+                  Content="{Binding Updates.RestartText}" />
           <!-- Background work, e.g. checking mail, so it's clear something is happening. -->
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0" IsVisible="{Binding Work.IsWorking}">
             <c:Spinner Size="12" Foreground="{DynamicResource NavText}" VerticalAlignment="Center" />
