@@ -1,34 +1,44 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Velopack;
-using Velopack.Sources;
 
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
 /// Looks for a newer version on GitHub when the app starts and then every hour (or at once from Check for
-/// updates under the version), downloads it quietly, and offers a restart.
+/// updates under the version), downloads it quietly, and offers a restart. It keeps looking while one is ready, and
+/// looks once more when the restart is clicked, so one restart always ends on the newest version.
 /// Your data lives in a separate folder, so updating never touches it.
 /// </summary>
 public partial class UpdateViewModel : ViewModelBase
 {
-    public const string Repository = Webignite.Core.Accounts.InvitePackage.Releases;
+    /// <summary>How long a restart may wait for a version newer than the one already downloaded.</summary>
+    public static readonly TimeSpan LastLook = TimeSpan.FromSeconds(45);
 
-    /// <summary>
-    /// The Mac's versions are kept apart, all on one release tagged "mac", as they come out less often than the ones
-    /// for Windows: each may make the Mac ask about the Keychain again (docs/mac.md).
-    /// </summary>
-    public const string MacVersions = Repository + "/releases/download/mac";
+    private readonly Func<IUpdateFeed> connect;
+    private IUpdateFeed? feed;
+    private Task<Found>? looking;
 
-    private UpdateManager? manager;
-    private UpdateInfo? ready;
+    public UpdateViewModel()
+        : this(() => new GitHubUpdates())
+    {
+    }
+
+    public UpdateViewModel(Func<IUpdateFeed> connect) => this.connect = connect;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsReady))]
+    [NotifyPropertyChangedFor(nameof(IsReady), nameof(RestartText))]
     [NotifyCanExecuteChangedFor(nameof(CheckNowCommand))]
     public partial string? ReadyVersion { get; set; }
 
     public bool IsReady => ReadyVersion is not null;
+
+    /// <summary>The restart was clicked, and it is looking for anything newer before it closes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RestartText))]
+    public partial bool Restarting { get; private set; }
+
+    /// <summary>The words on the update button.</summary>
+    public string RestartText => Restarting ? "Getting the newest version…" : $"Update to {ReadyVersion}: restart";
 
     public string VersionText { get; private set; } = "Test build";
 
@@ -47,7 +57,7 @@ public partial class UpdateViewModel : ViewModelBase
     /// <summary>Never looks and never offers: the demo walkthrough, which runs beside the real copy.</summary>
     public bool IsOff { get; set; }
 
-    public bool CheckDue(DateTimeOffset now) => !IsOff && !IsReady && !Checking && now - LastCheck >= CheckEvery;
+    public bool CheckDue(DateTimeOffset now) => !IsOff && !Checking && !Restarting && now - LastCheck >= CheckEvery;
 
     /// <summary>Installed with Setup, so it can update itself; a test build or unzipped copy can't, and hides the link.</summary>
     [ObservableProperty] public partial bool CanUpdate { get; private set; }
@@ -57,30 +67,32 @@ public partial class UpdateViewModel : ViewModelBase
     /// <summary>Looks for a newer version and downloads it quietly, saying nothing if it can't (tried again within the hour).</summary>
     public async Task CheckAsync() => await Look();
 
-    private async Task<Found> Look()
+    // One look at a time: whoever asks while one is going waits for that one.
+    private Task<Found> Look(CancellationToken cancel = default)
     {
         if (IsOff)
-            return Found.NotInstalled;
-        if (Checking)
-            return IsReady ? Found.Ready : Found.Nothing;
+            return Task.FromResult(Found.NotInstalled);
+        return looking is { IsCompleted: false } going ? going.WaitAsync(cancel) : looking = LookNow(cancel);
+    }
+
+    private async Task<Found> LookNow(CancellationToken cancel)
+    {
         Checking = true;
         LastCheck = DateTimeOffset.Now;
         try
         {
-            manager ??= new UpdateManager(OperatingSystem.IsMacOS() ? new SimpleWebSource(MacVersions) : new GithubSource(Repository, null, false));
-            if (!manager.IsInstalled)
+            feed ??= connect();
+            if (!feed.IsInstalled)
                 return Found.NotInstalled; // Running from an unzipped folder or in development: nothing to update.
             CanUpdate = true;
-            VersionText = "Version " + manager.CurrentVersion;
+            VersionText = "Version " + feed.Version;
             OnPropertyChanged(nameof(VersionText));
-            if (await manager.CheckForUpdatesAsync() is not { } update)
+            if (await feed.GetNewestAsync(cancel) is not { } newest)
                 return Found.Nothing;
-            await manager.DownloadUpdatesAsync(update);
-            ready = update;
-            ReadyVersion = update.TargetFullRelease.Version.ToString();
+            ReadyVersion = newest;
             return Found.Ready;
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or TaskCanceledException)
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or OperationCanceledException)
         {
             Webignite.Data.AppLog.Write("Checking for an update", e);
             return Found.Unreachable;
@@ -115,15 +127,31 @@ public partial class UpdateViewModel : ViewModelBase
     public Action? BeforeRestart { get; set; }
 
     [RelayCommand]
-    private void Restart()
+    private async Task Restart()
     {
-        if (manager is null || ready is null)
+        if (feed is null || !IsReady)
             return;
+        Restarting = true;
+        try
+        {
+            // Another version may have come out since this one was downloaded.
+            using var limit = new CancellationTokenSource(LastLook);
+            await Look(limit.Token);
+        }
+        catch (Exception e)
+        {
+            // Whatever went wrong, the version already downloaded still goes in.
+            Webignite.Data.AppLog.Write("Looking for a newer version before restarting", e);
+        }
+        finally
+        {
+            Restarting = false;
+        }
         // The usual way out first, so open work is saved and a mail on its way goes; then the updater takes over.
         void HandOver()
         {
             BeforeRestart?.Invoke();
-            manager.ApplyUpdatesAndRestart(ready);
+            feed.Install();
         }
         if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
         {

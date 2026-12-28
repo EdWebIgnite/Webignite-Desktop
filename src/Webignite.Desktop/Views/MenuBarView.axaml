@@ -50,7 +50,7 @@
           <TextBlock x:Name="WorkWord" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Work.Text}" VerticalAlignment="Center" />
         </StackPanel>
         <Button Classes="primary" Padding="12,6" IsVisible="{Binding Updates.IsReady}" Command="{Binding Updates.RestartCommand}"
-                Content="{Binding Updates.ReadyVersion, StringFormat='Update to {0}: restart'}" />
+                Content="{Binding Updates.RestartText}" />
         <Button Classes="barbutton" IsVisible="{Binding Timer.IsRunning}" Command="{Binding OpenTimeCommand}" ToolTip.Tip="Timer running. Click to open Time.">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Data="{StaticResource Icon.Time}" Size="15" VerticalAlignment="Center" />
