@@ -116,6 +116,17 @@ public static partial class DomainAvailability
         }
     }
 
+    /// <summary>What came of it over all the names: how many are free, and how many nobody could say about.</summary>
+    public static string Summary(IReadOnlyList<DomainCheck> checks)
+    {
+        var free = checks.Count(c => c.CanBeHad);
+        var unsure = checks.Count(c => c.State == DomainState.Unsure);
+        if (unsure == checks.Count)
+            return "Couldn't find out about any of these. Check the internet connection and try again.";
+        var words = free == 0 ? (unsure == 0 ? "None of these is free." : "None of these is free as far as can be told.") : free == 1 ? "1 of these is free." : $"{free} of these are free.";
+        return words + (unsure == 0 ? "" : unsure == 1 ? " 1 couldn't be checked." : $" {unsure} couldn't be checked.");
+    }
+
     public static DomainCheck Judge(DomainFacts facts)
     {
         if (facts.RegistryJson is not null)

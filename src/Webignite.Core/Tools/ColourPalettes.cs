@@ -116,16 +116,45 @@ public static partial class ColourPalettes
 
     private static double Distance(Rgb a, Rgb b) => Math.Sqrt(Math.Pow(a.R - b.R, 2) + Math.Pow(a.G - b.G, 2) + Math.Pow(a.B - b.B, 2));
 
-    [GeneratedRegex(@"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)")]
+    // A code (#abc, with or without see-through at the end), rgb( ) or rgba( ), or a name where a colour is expected.
+    // Not a code: the number of a letter (&#8217;) and the name of a part in a stylesheet (#abc { }).
+    [GeneratedRegex(@"(?<!&)#(?<hex>[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])(?!\s*\{)"
+        + @"|rgba?\(\s*(?<r>[\d.]+)(?<percent>%?)[\s,]+(?<g>[\d.]+)%?[\s,]+(?<b>[\d.]+)%?(?:\s*[,/]\s*(?<a>[\d.]+)%?)?\s*\)"
+        + @"|(?:fill|stroke|stop-color|flood-color|lighting-color|(?<![\w-])color)\s*[:=]\s*[""']?\s*(?<name>[a-z]+)(?![\w(-])", RegexOptions.IgnoreCase)]
     private static partial Regex ColourCode();
+
+    // Pointers to other parts of the drawing, whose names can look just like a colour's code.
+    [GeneratedRegex(@"url\([^)]*\)|href\s*=\s*(""[^""]*""|'[^']*')", RegexOptions.IgnoreCase)]
+    private static partial Regex Pointer();
+
+    // Null for one that can't be seen at all, and for words that are no colour (none, currentColor).
+    private static Rgb? Written(Match match)
+    {
+        if (match.Groups["hex"] is { Success: true, Value: var hex })
+        {
+            var single = hex.Length < 6;
+            var clear = single ? hex.Length == 4 && hex[3] == '0' : hex.Length == 8 && hex[6..] == "00";
+            return clear ? null : Colours.Parse(hex[..(single ? 3 : 6)]);
+        }
+        if (match.Groups["name"] is { Success: true, Value: var name })
+        {
+            var known = System.Drawing.Color.FromName(name.Replace("grey", "gray", StringComparison.OrdinalIgnoreCase));
+            return known is { IsKnownColor: true, IsSystemColor: false, A: 255 } ? new Rgb(known.R, known.G, known.B) : null;
+        }
+        double Part(string part) => double.TryParse(match.Groups[part].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) ? number : 0;
+        if (match.Groups["a"].Success && Part("a") == 0)
+            return null;
+        var whole = match.Groups["percent"].Value.Length > 0 ? 100 : 255;
+        return new Rgb(Channel(Part("r") * 255 / whole), Channel(Part("g") * 255 / whole), Channel(Part("b") * 255 / whole));
+    }
 
     /// <summary>The colours written in an SVG (a logo's fills and strokes), in the order they first appear, each once.</summary>
     public static IReadOnlyList<Rgb> FromSvg(string svg, int count = Most)
     {
         var found = new List<Rgb>();
-        foreach (Match match in ColourCode().Matches(svg))
+        foreach (Match match in ColourCode().Matches(Pointer().Replace(svg, "")))
         {
-            if (Colours.Parse(match.Value) is { } colour && !found.Contains(colour))
+            if (Written(match) is { } colour && !found.Contains(colour))
                 found.Add(colour);
             if (found.Count == count)
                 break;
@@ -149,7 +178,7 @@ public static partial class ColourPalettes
     public static string CssName(string name)
     {
         var text = new StringBuilder();
-        foreach (var c in name.Trim())
+        foreach (var c in Writing.PlainText.PlainLetters(name.Trim()))
         {
             if (char.IsAsciiLetterOrDigit(c))
                 text.Append(char.ToLowerInvariant(c));

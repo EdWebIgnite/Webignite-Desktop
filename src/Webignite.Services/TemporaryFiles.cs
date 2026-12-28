@@ -21,6 +21,9 @@ public static class TemporaryFiles
     /// <summary>The folder PDFs opened from mail or a quote are put in, each in a folder of its own.</summary>
     public const string Pdfs = "Webignite PDFs";
 
+    /// <summary>The folder pictures of web pages are put in on their way to Mark-up.</summary>
+    public static readonly string Pages = Path.Combine("Webignite", "pages");
+
     /// <summary>What the folder of an attachment opened from a mail starts with.</summary>
     public const string Attachments = "webignite-attachment-";
 
@@ -62,11 +65,14 @@ public static class TemporaryFiles
                      .Concat(Directory.Exists(Path.Combine(temporary, Pdfs)) ? Directory.EnumerateDirectories(Path.Combine(temporary, Pdfs)) : [])))
             if (Directory.GetLastWriteTimeUtc(folder) < before && !(IsOpened(folder) && Changed(folder)))
                 gone += Try(() => Directory.Delete(folder, recursive: true));
-        var recordings = Path.Combine(temporary, Recordings);
-        if (Directory.Exists(recordings))
-            foreach (var file in List(() => Directory.EnumerateFiles(recordings, "*.mp4")))
-                if (File.GetLastWriteTimeUtc(file) < before)
-                    gone += Try(() => File.Delete(file));
+        foreach (var (name, files) in new[] { (Recordings, "*.mp4"), (Pages, "*.png") })
+        {
+            var folder = Path.Combine(temporary, name);
+            if (Directory.Exists(folder))
+                foreach (var file in List(() => Directory.EnumerateFiles(folder, files)))
+                    if (File.GetLastWriteTimeUtc(file) < before)
+                        gone += Try(() => File.Delete(file));
+        }
         return gone;
     }
 

@@ -27,7 +27,7 @@ public static class ImageShrinker
                 return Failed("It isn't an image Ignis can read.");
             if (codec.FrameCount > 1)
                 return Failed("It's a moving picture, and a copy would stand still.");
-            using var decoded = SKBitmap.Decode(codec);
+            using var decoded = PictureTools.Decoded(codec);
             if (decoded is null)
                 return Failed("Couldn't read the picture in it.");
             using var upright = Upright(decoded, codec.EncodedOrigin);
@@ -39,7 +39,8 @@ public static class ImageShrinker
             var canvas = surface.Canvas;
             // JPEG has no see-through parts, so those turn white rather than black.
             canvas.Clear(format == ImageFormat.Jpeg ? SKColors.White : SKColors.Transparent);
-            using (var source = SKImage.FromBitmap(upright))
+            using var nearer = PictureTools.Stepped(upright, Math.Max(width / (double)upright.Width, height / (double)upright.Height));
+            using (var source = SKImage.FromBitmap(nearer ?? upright))
                 canvas.DrawImage(source, new SKRect(0, 0, width, height), new SKSamplingOptions(SKCubicResampler.Mitchell));
             using var image = surface.Snapshot();
             using var data = image.Encode(format switch

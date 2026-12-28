@@ -12,38 +12,99 @@ namespace Webignite.Services;
 /// and Google's PageSpeed test. Read-only; nothing is changed anywhere. Tests hand in their own
 /// <see cref="HttpClient"/> over a fake handler; the app uses <see cref="Default"/>.
 /// </summary>
-public sealed class SiteChecker(HttpClient http)
+public sealed class SiteChecker(HttpClient http, Func<string, CancellationToken, Task<(DateTimeOffset? Expires, string? Issuer, string? Problem)>>? certificate = null)
 {
+    private readonly Func<string, CancellationToken, Task<(DateTimeOffset? Expires, string? Issuer, string? Problem)>> certificate = certificate ?? CertificateAsync;
+
     public static SiteChecker Default { get; } = new(new HttpClient { Timeout = TimeSpan.FromSeconds(100) });
 
     public async Task<IReadOnlyList<DomainFinding>> DomainAsync(string domain, CancellationToken cancel = default)
     {
-        var a = DnsAsync(domain, "A", 1, cancel);
+        var main = Domains.Main(domain);
+        var inside = main != domain;
+        var where = AddressesAsync(domain, inside, cancel);
         var ns = NameServersAsync(domain, cancel);
-        var mx = DnsAsync(domain, "MX", 15, cancel);
-        var txt = DnsAsync(domain, "TXT", 16, cancel);
-        var dmarc = DnsAsync("_dmarc." + domain, "TXT", 16, cancel);
-        var rdap = RdapAsync(domain, cancel);
-        var cert = CertificateAsync(domain, cancel);
+        var mx = TryDnsAsync(domain, "MX", 15, cancel);
+        var txt = TryDnsAsync(domain, "TXT", 16, cancel);
+        var dmarc = TryDnsAsync("_dmarc." + domain, "TXT", 16, cancel);
+        var mainDmarc = inside ? TryDnsAsync("_dmarc." + main, "TXT", 16, cancel) : dmarc;
+        var rdap = RdapAsync(main, cancel);
+        var cert = OnceKnownAsync();
         var dkim = DkimAsync(domain, cancel);
-        await Task.WhenAll(a, ns, mx, txt, dmarc, rdap, cert, dkim);
+        await Task.WhenAll(where, ns, mx, txt, dmarc, mainDmarc, rdap, cert, dkim);
+
+        var failed = new HashSet<string>();
+        foreach (var (name, came) in new[] { ("A", where.Result.Own), ("MX", mx.Result), ("TXT", txt.Result), ("DMARC", dmarc.Result ?? (inside ? null : mainDmarc.Result)) })
+            if (came is null)
+                failed.Add(name);
+        // One answer that didn't come is a line saying so; when nothing could be read there is no report to give.
+        if (failed.Contains("A") && failed.Contains("MX") && failed.Contains("TXT"))
+            throw new HttpRequestException("The domain's name servers answered with an error, so nothing could be looked up. Try again in a minute. If it keeps on, whoever runs its DNS needs to look.");
+
+        var ownDmarc = dmarc.Result ?? [];
+        var fromMain = inside && !ownDmarc.Any(MailRecords.IsDmarc);
+        var (lookups, refused) = await MailRecords.LookDeeperAsync(fromMain ? main : domain, txt.Result ?? [], fromMain ? mainDmarc.Result ?? [] : ownDmarc,
+            name => DnsAsync(name, "TXT", 16, cancel));
 
         return DomainReport.Build(new DomainLookup
         {
             Domain = domain,
             Today = DateOnly.FromDateTime(DateTime.Today),
-            Addresses = a.Result,
+            Addresses = where.Result.Own ?? [],
+            WwwAddresses = where.Result.Www,
+            Failed = failed,
             NameServers = ns.Result,
-            MailServers = mx.Result,
-            Txt = txt.Result,
-            DmarcTxt = dmarc.Result,
+            MailServers = mx.Result ?? [],
+            Txt = txt.Result ?? [],
+            DmarcTxt = ownDmarc,
+            MainDmarcTxt = mainDmarc.Result ?? [],
+            SpfLookups = lookups,
+            ReportsRefused = refused,
             RdapJson = rdap.Result.Json,
             RdapProblem = rdap.Result.Problem,
+            NotRegistered = rdap.Result.SaysNone,
             CertificateExpires = cert.Result.Expires,
             CertificateIssuer = cert.Result.Issuer,
             CertificateProblem = cert.Result.Problem,
             Dkim = dkim.Result,
         });
+
+        // The certificate is on whichever name the site answers on.
+        async Task<(DateTimeOffset? Expires, string? Issuer, string? Problem)> OnceKnownAsync()
+        {
+            var (own, www) = await where;
+            return await certificate(own is { Count: 0 } && www.Count > 0 ? "www." + domain : domain, cancel);
+        }
+    }
+
+    // Where the name points, on either kind of address (A and the newer AAAA), and where www does when the name itself
+    // points nowhere. Null when the name servers couldn't say.
+    private async Task<(IReadOnlyList<string>? Own, IReadOnlyList<string> Www)> AddressesAsync(string domain, bool inside, CancellationToken cancel)
+    {
+        var own = await BothAsync(domain);
+        return (own, own is { Count: 0 } && !inside ? await BothAsync("www." + domain) ?? [] : []);
+
+        async Task<IReadOnlyList<string>?> BothAsync(string name)
+        {
+            var older = TryDnsAsync(name, "A", 1, cancel);
+            var newer = TryDnsAsync(name, "AAAA", 28, cancel);
+            await Task.WhenAll(older, newer);
+            IReadOnlyList<string> all = [.. older.Result ?? [], .. newer.Result ?? []];
+            return all.Count == 0 && (older.Result is null || newer.Result is null) ? null : all;
+        }
+    }
+
+    // Null when the name servers answered with an error, which says nothing about whether there is a record.
+    private async Task<IReadOnlyList<string>?> TryDnsAsync(string name, string type, int code, CancellationToken cancel)
+    {
+        try
+        {
+            return await DnsAsync(name, type, code, cancel);
+        }
+        catch (DnsFailedException)
+        {
+            return null;
+        }
     }
 
     // Tries the usual DKIM selector names. A failed lookup just counts as nothing found there.
@@ -68,8 +129,8 @@ public sealed class SiteChecker(HttpClient http)
     {
         for (var name = domain; name.Contains('.'); name = name[(name.IndexOf('.') + 1)..])
         {
-            var found = await DnsAsync(name, "NS", 2, cancel);
-            if (found.Count > 0)
+            var found = await TryDnsAsync(name, "NS", 2, cancel);
+            if (found is { Count: > 0 })
                 return found;
         }
         return [];
@@ -77,6 +138,7 @@ public sealed class SiteChecker(HttpClient http)
 
     private async Task<IReadOnlyList<string>> DnsAsync(string name, string type, int code, CancellationToken cancel)
     {
+        var failed = false;
         foreach (var server in new[] { "https://cloudflare-dns.com/dns-query", "https://dns.google/resolve" })
         {
             try
@@ -84,15 +146,19 @@ public sealed class SiteChecker(HttpClient http)
                 using var request = new HttpRequestMessage(HttpMethod.Get, $"{server}?name={Uri.EscapeDataString(name)}&type={type}");
                 request.Headers.Accept.ParseAdd("application/dns-json");
                 using var response = await http.SendAsync(request, cancel);
-                if (response.IsSuccessStatusCode)
-                    return DomainReport.DnsAnswers(await response.Content.ReadAsStringAsync(cancel), code);
+                if (!response.IsSuccessStatusCode)
+                    continue;
+                var json = await response.Content.ReadAsStringAsync(cancel);
+                if (!DomainReport.DnsFailed(json))
+                    return DomainReport.DnsAnswers(json, code);
+                failed = true;
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException && !cancel.IsCancellationRequested)
             {
                 // Try the next server.
             }
         }
-        throw new HttpRequestException("Couldn't look up the domain. Check the internet connection.");
+        throw failed ? new DnsFailedException() : new HttpRequestException("Couldn't look up the domain. Check the internet connection.");
     }
 
     /// <summary>
@@ -144,8 +210,7 @@ public sealed class SiteChecker(HttpClient http)
             using var response = await http.GetAsync("https://rdap.org/domain/" + Uri.EscapeDataString(domain), cancel);
             if (response.IsSuccessStatusCode)
                 return (await response.Content.ReadAsStringAsync(cancel), false);
-            var passedOn = response.RequestMessage?.RequestUri?.Host is { } host && !host.Equals("rdap.org", StringComparison.OrdinalIgnoreCase);
-            return (null, response.StatusCode == HttpStatusCode.NotFound && passedOn);
+            return (null, response.StatusCode == HttpStatusCode.NotFound && PassedOn(response));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
         {
@@ -153,22 +218,25 @@ public sealed class SiteChecker(HttpClient http)
         }
     }
 
-    private async Task<(string? Json, string? Problem)> RdapAsync(string domain, CancellationToken cancel)
+    private async Task<(string? Json, string? Problem, bool SaysNone)> RdapAsync(string domain, CancellationToken cancel)
     {
         try
         {
             using var response = await http.GetAsync("https://rdap.org/domain/" + Uri.EscapeDataString(domain), cancel);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return (null, "The registry for this domain ending doesn't publish expiry dates. Check with the registrar.");
+                return (null, "The registry for this domain ending doesn't publish expiry dates. Check with the registrar.", PassedOn(response));
             if (!response.IsSuccessStatusCode)
-                return (null, "The registry didn't answer. Try again later.");
-            return (await response.Content.ReadAsStringAsync(cancel), null);
+                return (null, "The registry didn't answer. Try again later.", false);
+            return (await response.Content.ReadAsStringAsync(cancel), null, false);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
         {
-            return (null, "The registry didn't answer. Try again later.");
+            return (null, "The registry didn't answer. Try again later.", false);
         }
     }
+
+    private static bool PassedOn(HttpResponseMessage response) =>
+        response.RequestMessage?.RequestUri?.Host is { } host && !host.Equals("rdap.org", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<(DateTimeOffset? Expires, string? Issuer, string? Problem)> CertificateAsync(string domain, CancellationToken cancel)
     {
@@ -255,9 +323,36 @@ public sealed class SiteChecker(HttpClient http)
     }
 
     /// <summary>
+    /// Asks for a home page the ways a visitor would reach it: https, http when that gets nothing, and the same on www
+    /// when the bare name doesn't answer at all. When nothing answers, what went wrong on the bare name is thrown.
+    /// </summary>
+    public static async Task<(int Status, bool Secure, bool OnWww)> AskHomeAsync(string domain, Func<Uri, CancellationToken, Task<int>> get, CancellationToken cancel = default)
+    {
+        Exception? first = null;
+        foreach (var www in domain.StartsWith("www.", StringComparison.Ordinal) ? [false] : new[] { false, true })
+        {
+            foreach (var secure in new[] { true, false })
+            {
+                try
+                {
+                    return (await get(new Uri($"{(secure ? "https" : "http")}://{(www ? "www." : "")}{domain}/"), cancel), secure, www);
+                }
+                catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException && !cancel.IsCancellationRequested)
+                {
+                    first ??= e;
+                    // No such name: http won't find it either.
+                    if (e.InnerException is SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.NoData })
+                        break;
+                }
+            }
+        }
+        throw first!;
+    }
+
+    /// <summary>
     /// One visit to a site's home page for the uptime watch: did it answer, how fast, and when the certificate
-    /// runs out. A server error (500 and up) a home page that isn't there, or no answer within 20 seconds counts as down; a
-    /// site without https is asked again over http.
+    /// runs out. A server error (500 and up), a home page that isn't there, or no answer within 20 seconds counts as down; a
+    /// site without https is asked again over http, and one that doesn't answer on its bare name on www.
     /// </summary>
     public static async Task<UptimePing> PingAsync(string domain, CancellationToken cancel = default)
     {
@@ -293,36 +388,29 @@ public sealed class SiteChecker(HttpClient http)
         var at = DateTimeOffset.UtcNow;
         try
         {
-            var secure = true;
-            HttpResponseMessage response;
-            try
+            var (status, secure, onWww) = await AskHomeAsync(domain, async (address, stop) =>
             {
-                response = await client.GetAsync("https://" + domain + "/", HttpCompletionOption.ResponseHeadersRead, cancel);
-            }
-            catch (HttpRequestException e) when (e.InnerException is not SocketException { SocketErrorCode: SocketError.HostNotFound })
-            {
-                // A site without https still opens in a browser.
-                secure = false;
-                response = await client.GetAsync("http://" + domain + "/", HttpCompletionOption.ResponseHeadersRead, cancel);
-            }
-            using (response)
-            {
-                var status = (int)response.StatusCode;
-                var (up, problem) = Uptime.Read(status, secure, trusted);
-                return new(at, up, status, (int)started.ElapsedMilliseconds, expires, problem);
-            }
+                started.Restart();
+                using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, stop);
+                return (int)response.StatusCode;
+            }, cancel);
+            var (up, problem) = Uptime.Read(status, secure, trusted);
+            return new(at, up, status, (int)started.ElapsedMilliseconds, expires, problem ?? (onWww ? $"Only www.{domain} answers. Someone who leaves out the www gets nothing." : null));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
         {
             if (cancel.IsCancellationRequested)
                 throw;
             var problem = e is TaskCanceledException ? "The site took longer than 20 seconds to answer."
-                : e.InnerException is SocketException { SocketErrorCode: SocketError.HostNotFound } ? "The domain doesn't point anywhere."
+                : e.InnerException is SocketException { SocketErrorCode: SocketError.HostNotFound or SocketError.NoData } ? "The domain doesn't point anywhere."
                 : "The site didn't answer.";
             return new(at, false, null, (int)started.ElapsedMilliseconds, expires, problem);
         }
     }
 }
+
+/// <summary>The name servers answered, but with an error, so whether there is a record isn't known.</summary>
+public sealed class DnsFailedException() : HttpRequestException("The domain's name servers answered with an error. Try again in a minute.");
 
 /// <summary>Google refused the speed test for want of allowance: with no key that is the usual case, and a key fixes it.</summary>
 public sealed class SpeedQuotaException(string message) : HttpRequestException(message);

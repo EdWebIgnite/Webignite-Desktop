@@ -37,7 +37,7 @@ public static class LogoPack
     public static string Stem(string? name)
     {
         var text = new StringBuilder();
-        foreach (var c in (name ?? "").Trim())
+        foreach (var c in Writing.PlainText.PlainLetters((name ?? "").Trim()))
         {
             if (char.IsAsciiLetterOrDigit(c))
                 text.Append(char.ToLowerInvariant(c));
@@ -61,16 +61,17 @@ public static class LogoPack
 
     /// <summary>
     /// Every file in the pack. The all-white and all-black versions are only made when the master has a
-    /// see-through background: without one they would be plain rectangles.
+    /// see-through background: without one they would be plain rectangles. One on a tile with rounded corners
+    /// (<paramref name="clearEdges"/>) keeps its clear corners in colour, but gets no one-colour versions either.
     /// </summary>
-    public static IReadOnlyList<LogoFile> Plan(string? name, int masterWidth, bool vector, bool seeThrough)
+    public static IReadOnlyList<LogoFile> Plan(string? name, int masterWidth, bool vector, bool seeThrough, bool clearEdges = false)
     {
         var stem = Stem(name);
         var files = new List<LogoFile>();
         foreach (var width in WidthsFor(masterWidth, vector))
         {
             var px = width.ToString(CultureInfo.InvariantCulture) + "px";
-            if (seeThrough)
+            if (seeThrough || clearEdges)
             {
                 files.Add(new LogoFile($"Colour/{stem}-{px}.png", LogoInk.Colour, LogoBack.Transparent, width, "png"));
                 files.Add(new LogoFile($"Colour/{stem}-{px}.webp", LogoInk.Colour, LogoBack.Transparent, width, "webp"));
@@ -90,18 +91,20 @@ public static class LogoPack
     }
 
     /// <summary>What the person should know about the master before sending the pack, or null when it is fine.</summary>
-    public static string? Warning(int masterWidth, bool vector, bool seeThrough)
+    public static string? Warning(int masterWidth, bool vector, bool seeThrough, bool clearEdges = false)
     {
         var notes = new List<string>();
         if (!vector && masterWidth < Widths[0])
             notes.Add($"The logo is {masterWidth:N0} pixels wide, so nothing bigger than that was made. For print sizes, start from an SVG or a picture at least {Widths[0]:N0} wide.");
-        if (!seeThrough)
+        if (!seeThrough && clearEdges)
+            notes.Add("It sits on a tile of its own, so the all-white and all-black versions, which would be plain tiles, were left out. A logo saved without the tile gives the full pack.");
+        else if (!seeThrough)
             notes.Add("It has no see-through background, so the all-white and all-black versions were left out. A logo saved without a background gives the full pack.");
         return notes.Count == 0 ? null : string.Join(" ", notes);
     }
 
     /// <summary>The note that goes in the pack, telling the client which file to use where.</summary>
-    public static string ReadMe(string? name, bool vectorIncluded, bool seeThrough)
+    public static string ReadMe(string? name, bool vectorIncluded, bool seeThrough, bool clearEdges = false)
     {
         var text = new StringBuilder();
         text.AppendLine((string.IsNullOrWhiteSpace(name) ? "Your" : name.Trim()) + " logo files");
@@ -110,7 +113,7 @@ public static class LogoPack
         text.AppendLine();
         if (vectorIncluded)
             text.AppendLine("Vector folder: the SVG. Give this to printers, signwriters and designers. It stays sharp at any size.");
-        if (seeThrough)
+        if (seeThrough || clearEdges)
             text.AppendLine("Colour folder, PNG: the logo with a see-through background, for websites, documents and presentations. WebP is the same, smaller, for websites.");
         text.AppendLine("Colour folder, JPG on white: for places that need a plain picture, like some forms and directories.");
         if (seeThrough)
@@ -151,6 +154,15 @@ public static class Favicons
         new("android-chrome-512x512.png", 512, false),
         new("maskable-512x512.png", 512, true),
     ];
+
+    /// <summary>What to say about icons made from a small picture, which had to be enlarged. Null when none were.</summary>
+    public static string? Warning(float width, float height, bool vector)
+    {
+        var biggest = Files.Max(f => f.Size);
+        var longest = (int)Math.Max(width, height);
+        return vector || longest >= biggest ? null
+            : $"The logo is only {longest} pixels across, so the icons bigger than that were enlarged and look soft. For sharp ones, start from an SVG or a picture at least {biggest} across.";
+    }
 
     /// <summary>How much of a filled icon's square is left clear round the logo, each side. Android may crop up to a tenth.</summary>
     public const double FilledMargin = 0.14;

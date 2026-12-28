@@ -80,7 +80,7 @@ public static class PageCapture
     private static string Slug(string words)
     {
         var text = new StringBuilder();
-        foreach (var c in words)
+        foreach (var c in Writing.PlainText.PlainLetters(words))
         {
             if (char.IsAsciiLetterOrDigit(c))
                 text.Append(char.ToLowerInvariant(c));
@@ -125,7 +125,9 @@ public static class PageCapture
         {
             "HostNameNotResolved" => "There is no site at that address. Check the spelling.",
             "Timeout" => "The site took too long to answer.",
-            "Disconnected" or "CannotConnect" or "ConnectionAborted" or "ConnectionReset" => "The site couldn't be reached. Check the internet connection.",
+            // What the browser says for a page broken off, and for an address that turned out to be a file.
+            "ConnectionAborted" => "The page was broken off before it opened. If it was a file, look in your downloads.",
+            "Disconnected" or "CannotConnect" or "ConnectionReset" => "The site couldn't be reached. Check the internet connection.",
             "CertificateCommonNameIsIncorrect" or "CertificateExpired" or "CertificateRevoked" or "CertificateIsInvalid" or "ClientCertificateContainsErrors"
                 => "The site's security certificate isn't right, so it wasn't opened.",
             "OperationCanceled" => "Opening the page was stopped.",
@@ -133,6 +135,14 @@ public static class PageCapture
             _ => $"The page didn't open ({browserSaid}).",
         };
     }
+
+    /// <summary>What to say when a page that was open stops working.</summary>
+    public static string Trouble(PageTrouble trouble) => trouble switch
+    {
+        PageTrouble.BrowserGone => "The browser stopped working. Load the page again (F5) to start it again.",
+        PageTrouble.NotAnswering => "This page has stopped answering. Wait a little, or load it again (F5).",
+        _ => "This page stopped working. Load it again (F5).",
+    };
 
     /// <summary>
     /// Takes a picture of the page a browser has open: lays it out at the screen's size, scrolls it through once

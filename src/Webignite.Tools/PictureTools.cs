@@ -51,11 +51,10 @@ public static class PictureTools
         var scale = width is { } wanted ? wanted / (double)shownWidth : 1;
         // A photo is read near the size it is wanted, so a small copy of a big one doesn't take the memory of all of it.
         var read = scale < 1 ? codec.GetScaledDimensions((float)scale) : new SKSizeI(codec.Info.Width, codec.Info.Height);
-        using var decoded = SKBitmap.Decode(codec, new SKImageInfo(read.Width, read.Height, SKColorType.Bgra8888, SKAlphaType.Premul))
-            ?? throw new IOException("Couldn't read the picture.");
+        using var decoded = Decoded(codec, read) ?? throw new IOException("Couldn't read the picture.");
         using var upright = ImageShrinker.Upright(decoded, codec.EncodedOrigin);
         var size = new SKImageInfo(width ?? shownWidth, Math.Max(1, (int)Math.Round(shownHeight * scale)), SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var sized = upright.Resize(size, new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? throw new IOException("Couldn't read the picture.");
+        using var sized = Sized(upright, size) ?? throw new IOException("Couldn't read the picture.");
         return (sized.Bytes, sized.Width, sized.Height);
     }
 
@@ -70,7 +69,7 @@ public static class PictureTools
     /// <summary>Turns a picture a quarter to the right (90) or left (-90), saving it in place in the same format.</summary>
     public static void Rotate(string path, int degrees)
     {
-        using var upright = Upright(path);
+        using var upright = Upright(path, asWritten: true);
         using var turned = new SKBitmap(upright.Height, upright.Width, upright.ColorType, upright.AlphaType);
         using (var canvas = new SKCanvas(turned))
         {
@@ -84,7 +83,7 @@ public static class PictureTools
     /// <summary>Flips a picture left to right (or top to bottom), saving it in place.</summary>
     public static void Flip(string path, bool topToBottom)
     {
-        using var upright = Upright(path);
+        using var upright = Upright(path, asWritten: true);
         using var flipped = new SKBitmap(upright.Width, upright.Height, upright.ColorType, upright.AlphaType);
         using (var canvas = new SKCanvas(flipped))
         {
@@ -97,7 +96,7 @@ public static class PictureTools
     /// <summary>Keeps only this part of the picture, in its own pixels (as it shows, the right way up), saved in place.</summary>
     public static void Crop(string path, int x, int y, int width, int height)
     {
-        using var upright = Upright(path);
+        using var upright = Upright(path, asWritten: true);
         var area = SKRectI.Intersect(new SKRectI(x, y, x + width, y + height), new SKRectI(0, 0, upright.Width, upright.Height));
         if (area.Width < 1 || area.Height < 1)
             throw new ArgumentException("Pick a part of the picture to keep.");
@@ -111,8 +110,8 @@ public static class PictureTools
     /// <summary>Makes the picture this many pixels across and down, saved in place.</summary>
     public static void Resize(string path, int width, int height)
     {
-        using var upright = Upright(path);
-        using var resized = upright.Resize(new SKImageInfo(width, height, upright.ColorType, upright.AlphaType), new SKSamplingOptions(SKCubicResampler.Mitchell))
+        using var upright = Upright(path, asWritten: true);
+        using var resized = Sized(upright, new SKImageInfo(width, height, upright.ColorType, upright.AlphaType))
             ?? throw new IOException("Couldn't resize it.");
         SaveInPlace(resized, path);
     }
@@ -148,7 +147,7 @@ public static class PictureTools
         var scale = Math.Min(1.0, (double)largest / Math.Max(fullWidth, fullHeight));
         var info = new SKImageInfo(Math.Max(1, (int)(fullWidth * scale)), Math.Max(1, (int)(fullHeight * scale)), SKColorType.Bgra8888, SKAlphaType.Premul);
         // Resized even at full size, so the pixels always come out as premultiplied BGRA, as the screen wants them.
-        using var shown = upright.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell));
+        using var shown = Sized(upright, info);
         if (shown is null)
             throw new IOException($"Couldn't show the picture in {Path.GetFileName(path)}.");
         return (shown.Bytes, shown.Width, shown.Height, fullWidth, fullHeight);
@@ -175,14 +174,13 @@ public static class PictureTools
         };
         if (kept is not null && Math.Max(w, h) <= longest && data.LongLength <= mostBytes && codec.EncodedOrigin == SKEncodedOrigin.TopLeft)
             return (data, kept);
-        using var decoded = SKBitmap.Decode(codec);
+        using var decoded = Decoded(codec);
         if (decoded is null)
             return null;
         using var upright = ImageShrinker.Upright(decoded, codec.EncodedOrigin);
         var scale = Math.Min(1.0, longest / (double)Math.Max(upright.Width, upright.Height));
         using var sized = scale < 1
-            ? upright.Resize(new SKImageInfo(Math.Max(1, (int)(upright.Width * scale)), Math.Max(1, (int)(upright.Height * scale)), upright.ColorType, upright.AlphaType),
-                new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? throw new IOException("Couldn't make the picture smaller.")
+            ? Sized(upright, new SKImageInfo(Math.Max(1, (int)(upright.Width * scale)), Math.Max(1, (int)(upright.Height * scale)), upright.ColorType, upright.AlphaType)) ?? throw new IOException("Couldn't make the picture smaller.")
             : upright.Copy();
         using var image = SKImage.FromBitmap(sized);
         var clear = codec.Info.AlphaType != SKAlphaType.Opaque && codec.EncodedFormat == SKEncodedImageFormat.Png;
@@ -190,11 +188,56 @@ public static class PictureTools
         return encoded is null ? null : (encoded.ToArray(), clear ? "image/png" : "image/jpeg");
     }
 
-    /// <summary>The picture decoded and turned the way the camera meant it.</summary>
-    internal static SKBitmap Upright(string path)
+    /// <summary>
+    /// The picture in the colours screens and websites take for granted (sRGB). Phones save photos in a wider range and
+    /// say so in the file; read without a thought for that, their reds and greens come out dull.
+    /// </summary>
+    internal static SKBitmap? Decoded(SKCodec codec, SKSizeI? size = null)
+    {
+        var (width, height) = size is { } wanted ? (wanted.Width, wanted.Height) : (codec.Info.Width, codec.Info.Height);
+        using var usual = SKColorSpace.CreateSrgb();
+        var alpha = codec.Info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul;
+        return SKBitmap.Decode(codec, new SKImageInfo(width, height, SKColorType.Bgra8888, alpha, usual))
+            ?? (size is null ? SKBitmap.Decode(codec) : SKBitmap.Decode(codec, new SKImageInfo(width, height, SKColorType.Bgra8888, alpha)));
+    }
+
+    /// <summary>
+    /// The picture halved until it is less than twice the size it will be drawn at, or null when it is that already.
+    /// Drawn much smaller in one go only a few of its dots are looked at, and fine lines turn jagged.
+    /// </summary>
+    internal static SKBitmap? Stepped(SKBitmap picture, double scale)
+    {
+        SKBitmap? now = null;
+        while (scale <= 0.5)
+        {
+            var from = now ?? picture;
+            if (from.Width < 2 || from.Height < 2)
+                break;
+            var half = from.Resize(from.Info.WithSize(from.Width / 2, from.Height / 2), new SKSamplingOptions(SKFilterMode.Linear));
+            if (half is null)
+                break;
+            now?.Dispose();
+            now = half;
+            scale *= 2;
+        }
+        return now;
+    }
+
+    /// <summary>The picture at another size, smooth however much smaller that is.</summary>
+    internal static SKBitmap? Sized(SKBitmap picture, SKImageInfo size)
+    {
+        using var nearer = Stepped(picture, Math.Max(size.Width / (double)picture.Width, size.Height / (double)picture.Height));
+        return (nearer ?? picture).Resize(size, new SKSamplingOptions(SKCubicResampler.Mitchell));
+    }
+
+    /// <summary>
+    /// The picture decoded and turned the way the camera meant it. <paramref name="asWritten"/> leaves the colours as the
+    /// file has them, for one saved back with its own colour profile.
+    /// </summary>
+    internal static SKBitmap Upright(string path, bool asWritten = false)
     {
         using var codec = SKCodec.Create(path) ?? throw new IOException($"{Path.GetFileName(path)} isn't a picture Ignis can read.");
-        using var decoded = SKBitmap.Decode(codec) ?? throw new IOException($"Couldn't read the picture in {Path.GetFileName(path)}.");
+        using var decoded = (asWritten ? SKBitmap.Decode(codec) : Decoded(codec)) ?? throw new IOException($"Couldn't read the picture in {Path.GetFileName(path)}.");
         return ImageShrinker.Upright(decoded, codec.EncodedOrigin);
     }
 }

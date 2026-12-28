@@ -69,8 +69,11 @@ public static class SocialImages
         var cut = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
         using var canvas = new SKCanvas(cut);
         canvas.Clear(SKColors.White);
-        using var image = SKImage.FromBitmap(picture);
-        canvas.DrawImage(image, SKRect.Create(x, y, keepWidth, keepHeight), SKRect.Create(0, 0, width, height), new SKSamplingOptions(SKCubicResampler.Mitchell));
+        using var nearer = PictureTools.Stepped(picture, Math.Max(width / (double)keepWidth, height / (double)keepHeight));
+        using var image = SKImage.FromBitmap(nearer ?? picture);
+        // The part kept, as it lies in the smaller copy.
+        var (across, down) = (image.Width / (float)picture.Width, image.Height / (float)picture.Height);
+        canvas.DrawImage(image, SKRect.Create(x * across, y * down, keepWidth * across, keepHeight * down), SKRect.Create(0, 0, width, height), new SKSamplingOptions(SKCubicResampler.Mitchell));
         return cut;
     }
 }

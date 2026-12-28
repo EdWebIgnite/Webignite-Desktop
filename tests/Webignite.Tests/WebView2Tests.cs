@@ -163,6 +163,105 @@ public class WebView2Tests
         }
     }
 
+    /// <summary>
+    /// The Browser's own needs: an address that changes without a page loading is told, a window a page asks for keeps
+    /// its way back to that page and can close itself, and a file is a download, not a page that failed.
+    /// </summary>
+    [Fact]
+    public void A_moved_address_a_wanted_window_and_a_download_are_told()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        Assert.SkipWhen(WebView2Core.InstalledVersion() is null, "This PC has no WebView2.");
+
+        var folder = Path.Combine(Path.GetTempPath(), "webignite-webview2-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var page = Path.Combine(folder, "first.html");
+        File.WriteAllText(page, "<html><head><title>First</title></head><body><h1>First</h1></body></html>");
+        File.WriteAllText(Path.Combine(folder, "second.html"), "<html><head><title>Second</title></head><body><script>document.title = 'Second, asked by ' + (window.opener ? 'a page' : 'nobody');</script></body></html>");
+        try
+        {
+            var seen = Browse(folder, page);
+
+            Assert.EndsWith("#menu", seen.Moved, StringComparison.Ordinal);
+            Assert.EndsWith("second.html", seen.Asked, StringComparison.Ordinal);
+            Assert.Equal("Second, asked by a page", seen.Title);
+            Assert.True(seen.Closed, "The window should be able to say that it is done");
+            Assert.Equal("notes.txt", seen.Download);
+            Assert.Equal(0, seen.Failed);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // As above.
+            }
+        }
+    }
+
+    private sealed record Browsed(string Moved, string Asked, string Title, bool Closed, string Download, int Failed);
+
+    [SupportedOSPlatform("windows")]
+    private static Browsed Browse(string folder, string page) => OnAWindowThread(window => BrowseAsync(window, folder, page));
+
+    [SupportedOSPlatform("windows")]
+    private static async Task<Browsed> BrowseAsync(IntPtr window, string folder, string page)
+    {
+        static async Task<T> Soon<T>(TaskCompletionSource<T> told, string what) =>
+            await Task.WhenAny(told.Task, Task.Delay(TimeSpan.FromSeconds(30))) == told.Task ? await told.Task : throw new TimeoutException("Never told of " + what);
+        // As if the person clicked: a page may only open a window then.
+        static Task<string> Click(WebView2Core core, string script) =>
+            core.DevToolsAsync("Runtime.evaluate", System.Text.Json.JsonSerializer.Serialize(new { expression = script, userGesture = true }));
+
+        using var core = await WebView2Core.StartAsync(window, Path.Combine(folder, "browser"));
+        core.Resize(800, 600);
+        var failed = 0;
+        var opened = new TaskCompletionSource<PageOpened>();
+        core.Opened += result =>
+        {
+            opened.TrySetResult(result);
+            if (!result.Ok)
+                failed++;
+        };
+        core.Open(new Uri(page));
+        await Soon(opened, "the page");
+
+        var moved = new TaskCompletionSource<Uri>();
+        core.Moved += address => moved.TrySetResult(address);
+        await Click(core, "history.pushState({}, '', '#menu'); 0");
+        var movedTo = await Soon(moved, "the new address");
+
+        var asked = new TaskCompletionSource<WantedWindow>();
+        core.WindowWanted += wanted => asked.TrySetResult(wanted);
+        await Click(core, "window.open('second.html', '_blank'); 0");
+        var forPage = (WebView2Window)await Soon(asked, "the window");
+        using var second = await WebView2Core.StartAsync(window, Path.Combine(folder, "browser"), forPage);
+        var secondOpened = new TaskCompletionSource<PageOpened>();
+        var closed = new TaskCompletionSource<bool>();
+        second.Opened += result =>
+        {
+            if (result.Address.IsFile)
+                secondOpened.TrySetResult(result);
+        };
+        second.CloseWanted += () => closed.TrySetResult(true);
+        forPage.Give(second);
+        var shown = await Soon(secondOpened, "the page in the window");
+        await Click(second, "window.close(); 0");
+        await Soon(closed, "the window closing");
+
+        var download = new TaskCompletionSource<string>();
+        core.Downloading += (name, _) => download.TrySetResult(name);
+        core.SaveDownloadsIn(folder);
+        await Click(core, "const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob(['words'])); link.download = 'notes.txt'; link.click(); 0");
+        var file = await Soon(download, "the download");
+        await Task.Delay(500);
+        return new Browsed(movedTo.AbsoluteUri, forPage.Address?.AbsoluteUri ?? "", shown.Title, true, file, failed);
+    }
+
     [SupportedOSPlatform("windows")]
     private static (string? Html, string? Missing) ReadBuilt(string folder, string page) => OnAWindowThread(async _ =>
     {

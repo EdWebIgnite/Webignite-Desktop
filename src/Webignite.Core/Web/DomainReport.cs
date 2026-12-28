@@ -12,12 +12,30 @@ public sealed record DomainLookup
     public required string Domain { get; init; }
     public required DateOnly Today { get; init; }
     public IReadOnlyList<string> Addresses { get; init; } = [];
+
+    /// <summary>Where www. points, looked up only when the bare name points nowhere.</summary>
+    public IReadOnlyList<string> WwwAddresses { get; init; } = [];
+
+    /// <summary>The lookups the name servers answered with an error ("A", "MX", "TXT", "DMARC"): what they would have said isn't known.</summary>
+    public IReadOnlySet<string> Failed { get; init; } = new HashSet<string>();
     public IReadOnlyList<string> NameServers { get; init; } = [];
     public IReadOnlyList<string> MailServers { get; init; } = [];
     public IReadOnlyList<string> Txt { get; init; } = [];
     public IReadOnlyList<string> DmarcTxt { get; init; } = [];
+
+    /// <summary>For a name inside a domain, the domain's own DMARC, which holds for it when it has none.</summary>
+    public IReadOnlyList<string> MainDmarcTxt { get; init; } = [];
+
+    /// <summary>How many lookups the SPF record needs, with those inside its includes. Null when that wasn't counted.</summary>
+    public int? SpfLookups { get; init; }
+
+    /// <summary>The domains DMARC reports are sent to that haven't said they take them.</summary>
+    public IReadOnlyList<string> ReportsRefused { get; init; } = [];
     public string? RdapJson { get; init; }
     public string? RdapProblem { get; init; }
+
+    /// <summary>The ending's own registry was asked and has no such name.</summary>
+    public bool NotRegistered { get; init; }
     public DateTimeOffset? CertificateExpires { get; init; }
     public string? CertificateIssuer { get; init; }
     public string? CertificateProblem { get; init; }
@@ -34,6 +52,21 @@ public static class DomainReport
     public const int CertificateWarnDays = 14;
     public const int RegistrationWarnDays = 30;
 
+    /// <summary>
+    /// The server couldn't find out (its own trouble, or the domain's name servers don't answer), so having no answer
+    /// says nothing about the domain. No such name (3) is an answer.
+    /// </summary>
+    public static bool DnsFailed(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("Status", out var status) && status.TryGetInt32(out var code) && code is not (0 or 3);
+    }
+
+    /// <summary>Whether a domain's MX records name a server. A lone "0 ." says the opposite: it takes no mail at all.</summary>
+    public static bool TakesMail(IReadOnlyList<string> mailServers) => mailServers.Any(m => !IsNoMail(m));
+
+    private static bool IsNoMail(string server) => server.Trim().TrimEnd('.').TrimEnd() is "0" or "";
+
     /// <summary>The answers in a DNS-over-HTTPS JSON reply, of one record type (1 A, 2 NS, 15 MX, 16 TXT).</summary>
     public static IReadOnlyList<string> DnsAnswers(string json, int type)
     {
@@ -49,19 +82,26 @@ public static class DomainReport
         return list;
     }
 
-    // TXT records arrive quoted, sometimes split into several quoted pieces; MX as "10 mail.example.com.".
+    // TXT records arrive quoted, sometimes split into several quoted pieces, and from some servers with no quotes; MX as "10 mail.example.com.".
     private static string Clean(string data, int type)
     {
         if (type == 16)
-            return string.Concat(data.Split('"').Where((_, i) => i % 2 == 1));
+            return !data.Contains('"') ? data.Trim() : string.Concat(data.Split('"').Where((_, i) => i % 2 == 1));
         return data.TrimEnd('.');
     }
 
     public static IReadOnlyList<DomainFinding> Build(DomainLookup look)
     {
         var findings = new List<DomainFinding>();
+        const string failed = "The name servers answered with an error, so this couldn't be read. Try again in a minute.";
+        var main = Domains.Main(look.Domain);
+        var inside = !string.Equals(main, look.Domain, StringComparison.OrdinalIgnoreCase);
 
-        if (look.Addresses.Count == 0)
+        if (look.Addresses.Count == 0 && look.WwwAddresses.Count > 0)
+            findings.Add(new("Website", $"Only www.{look.Domain} points anywhere ({string.Join(", ", look.WwwAddresses)}). Someone who leaves out the www gets nothing.", true));
+        else if (look.Addresses.Count == 0 && look.Failed.Contains("A"))
+            findings.Add(new("Website", failed));
+        else if (look.Addresses.Count == 0)
             findings.Add(new("Website", "The domain doesn't point anywhere. No website will load.", true));
         else
             findings.Add(new("Website", "Points to " + string.Join(", ", look.Addresses)));
@@ -78,28 +118,45 @@ public static class DomainReport
                     (days <= CertificateWarnDays ? " It should renew by itself soon; check if it doesn't." : ""), days <= CertificateWarnDays));
         }
 
-        findings.AddRange(Registration(look));
+        // The registry only knows the domain itself, so for a name inside it that is what was asked about.
+        findings.AddRange(Registration(look).Select(f => inside ? f with { Value = $"{main}: {f.Value}" } : f));
 
         findings.Add(look.NameServers.Count == 0
             ? new("DNS is at", "No name servers found.", true)
             : new("DNS is at", string.Join(", ", look.NameServers.Order(StringComparer.Ordinal)) + Host(look.NameServers)));
 
-        if (look.MailServers.Count == 0)
-            findings.Add(new("Mail", "No mail servers, so mail to this domain bounces.", true));
+        var hasMail = TakesMail(look.MailServers);
+        if (look.MailServers.Count == 0 && look.Failed.Contains("MX"))
+            findings.Add(new("Mail", failed));
+        else if (look.MailServers.Count == 0)
+            findings.Add(inside ? new("Mail", $"None of its own, which is fine unless mail is sent to addresses ending in @{look.Domain}.")
+                : new("Mail", "No mail servers, so mail to this domain bounces.", true));
+        else if (!hasMail)
+            findings.Add(new("Mail", "It says it takes no mail at all, which is right for a domain used only for a website."));
         else
         {
-            var servers = look.MailServers.Select(m => m.Split(' ', 2) is [var pref, var host] && int.TryParse(pref, out var p) ? (p, host) : (0, m))
+            var servers = look.MailServers.Where(m => !IsNoMail(m)).Select(m => m.Split(' ', 2) is [var pref, var host] && int.TryParse(pref, out var p) ? (p, host) : (0, m))
                 .OrderBy(m => m.Item1).Select(m => m.Item2).ToList();
             findings.Add(new("Mail", "Goes to " + string.Join(", ", servers) + Host(servers)));
         }
 
-        findings.AddRange(MailAuth(look.Txt, look.DmarcTxt, look.MailServers.Count > 0, look.Dkim));
+        var ownDmarc = look.DmarcTxt.Any(MailRecords.IsDmarc) || !inside;
+        var auth = MailAuth(look.Txt, ownDmarc ? look.DmarcTxt : look.MainDmarcTxt, hasMail, look.Dkim, look.SpfLookups, ownDmarc ? null : main, look.ReportsRefused);
+        findings.AddRange(auth.Select(f => f.Label switch
+        {
+            "SPF" when look.Failed.Contains("TXT") => f with { Value = failed, Problem = false },
+            "DMARC" when look.Failed.Contains("DMARC") => f with { Value = failed, Problem = false },
+            _ => f,
+        }));
         return findings;
     }
 
     /// <summary>SPF and DMARC: what decides whether this domain's mail is trusted or sent to spam.</summary>
+    /// <param name="spfLookups">The lookups SPF needs with those inside its includes, when they were counted.</param>
+    /// <param name="dmarcFrom">The domain the DMARC record is from, when it is not this name's own.</param>
+    /// <param name="reportsRefused">The domains DMARC reports go to that haven't said they take them.</param>
     public static IReadOnlyList<DomainFinding> MailAuth(IReadOnlyList<string> txt, IReadOnlyList<string> dmarcTxt, bool hasMail,
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? dkim = null)
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? dkim = null, int? spfLookups = null, string? dmarcFrom = null, IReadOnlyList<string>? reportsRefused = null)
     {
         var findings = new List<DomainFinding>();
         var spf = txt.Where(t => t.StartsWith("v=spf1", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -111,13 +168,12 @@ public static class DomainReport
         {
             var record = spf[0];
             var ending = record.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
-            var lookups = record.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Count(p => p.StartsWith("include:", StringComparison.OrdinalIgnoreCase) || p is "a" or "mx" || p.StartsWith("a:", StringComparison.OrdinalIgnoreCase)
-                    || p.StartsWith("mx:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("redirect=", StringComparison.OrdinalIgnoreCase) || p.StartsWith("exists:", StringComparison.OrdinalIgnoreCase));
+            var own = MailRecords.Lookups(record);
+            var lookups = Math.Max(own, spfLookups ?? 0);
             if (ending is "+all" or "all")
                 findings.Add(new("SPF", record + ". It ends in +all, which lets anyone send as this domain. Use ~all.", true));
-            else if (lookups > 10)
-                findings.Add(new("SPF", record + $". It has {lookups} lookups; more than 10 makes it fail.", true));
+            else if (lookups > MailRecords.MostLookups)
+                findings.Add(new("SPF", record + $". It has {lookups} lookups{(lookups > own ? ", counting those inside the services it includes" : "")}; more than {MailRecords.MostLookups} makes it fail.", true));
             else
                 findings.Add(new("SPF", record));
         }
@@ -125,18 +181,22 @@ public static class DomainReport
         if (dkim is not null)
             findings.Add(Dkim(dkim, hasMail));
 
-        var dmarc = dmarcTxt.FirstOrDefault(t => t.StartsWith("v=DMARC1", StringComparison.OrdinalIgnoreCase));
+        var dmarc = dmarcTxt.FirstOrDefault(MailRecords.IsDmarc);
         if (dmarc is null)
             findings.Add(new("DMARC", hasMail ? "Missing. Gmail and Outlook trust mail more with one. Start with v=DMARC1; p=none" : "None.", hasMail));
         else
         {
-            var policy = dmarc.Split(';').Select(p => p.Trim()).FirstOrDefault(p => p.StartsWith("p=", StringComparison.OrdinalIgnoreCase))?[2..].ToLowerInvariant();
-            findings.Add(new("DMARC", dmarc + policy switch
+            string? Tag(string name) => dmarc.Split(';').Select(p => p.Split('=', 2)).FirstOrDefault(p => p.Length == 2 && p[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))?[1].Trim().ToLowerInvariant();
+            // A domain can ask for something else for the names inside it (sp=).
+            var policy = (dmarcFrom is null ? null : Tag("sp")) ?? Tag("p");
+            var refused = reportsRefused is { Count: > 0 } r ? r[0] : null;
+            findings.Add(new("DMARC", (dmarcFrom is null ? "" : $"Goes by the one on {dmarcFrom}: ") + dmarc + policy switch
             {
                 "none" => ". Watching only; fine to start, move to quarantine once reports look clean.",
                 "quarantine" or "reject" => "",
                 _ => ". It has no p= policy, so it does nothing.",
-            }, policy is not ("none" or "quarantine" or "reject")));
+            } + (refused is null ? "" : $"{(policy is "quarantine" or "reject" ? "." : "")} The reports to {refused} don't arrive, as {refused} has no record saying it takes them."),
+                policy is not ("none" or "quarantine" or "reject") || refused is not null));
         }
         return findings;
     }
@@ -183,6 +243,11 @@ public static class DomainReport
 
     private static IEnumerable<DomainFinding> Registration(DomainLookup look)
     {
+        if (look.RdapJson is null && look.NotRegistered)
+        {
+            yield return new("Registration", "Nobody has registered it: the registry has no such name.", true);
+            yield break;
+        }
         if (look.RdapJson is null)
         {
             yield return new("Registration", look.RdapProblem ?? "The registry didn't say when it expires. Check with the registrar.");

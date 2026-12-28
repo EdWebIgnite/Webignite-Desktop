@@ -28,10 +28,20 @@ public static class WhatsNew
     // The areas fixes are named by.
     public const string Mail = "Mail", Billing = "Quotes and invoices", Clients = "Clients", Planner = "Planner",
         Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app",
-        Overview = "Overview", Tools = "PDFs, pictures, Mark-up and recording";
+        Overview = "Overview", Tools = "PDFs, pictures, Mark-up and recording",
+        Web = "the web tools";
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-31-tools-fixes",
+        [
+            "A link meant for a new tab opens in its own tab in the Browser, next to the page you were on, and sign-in windows find their way back.",
+            "Clear what sites keep in the Browser, such as cookies and sign-ins, from the address bar.",
+            "Site check tells a site that is only on www, and a lookup that failed, from one that is down or a record that is missing.",
+            "Taking a site off the watch can be undone, with its 30 days.",
+            "DNS records counts the lookups inside an SPF record, and says when DMARC reports to another domain won't arrive.",
+            "Smaller pictures, social images and logos come out smooth, and phone photos keep their colours.",
+        ], [Web, Tools]),
         new("2026-12-30-computer-fixes",
         [
             "What was typed in a PDF form shows everywhere, and stays when you turn pages, take some out or put PDFs together.",

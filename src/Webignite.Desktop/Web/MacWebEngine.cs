@@ -32,6 +32,29 @@ public sealed class MacWebEngine : IWebEngine
 
     public event Action<string>? Shortcut;
 
+    public event Action<Uri>? Moved;
+
+    public event Action<WantedWindow>? WindowWanted;
+
+    public event Action? CloseWanted;
+
+    public event Action<string, Uri?>? Downloading;
+
+    public event Action<string?>? Downloaded;
+
+    public event Action<PageTrouble>? Trouble;
+
+    private WantedWindow? wanted;
+
+    public void BeFor(WantedWindow wanted) => this.wanted = wanted;
+
+    // WebKit keeps no passwords of its own here: those are the Mac's.
+    public async Task<bool> ForgetAsync(bool passwords)
+    {
+        await MacWebCore.ForgetAsync();
+        return true;
+    }
+
     public Task StartAsync() => pane.Shown.Task;
 
     public void Open(Uri address) => core?.Open(address);
@@ -65,6 +88,7 @@ public sealed class MacWebEngine : IWebEngine
     public void Dispose()
     {
         disposed = true;
+        wanted?.Refuse();
         core?.Dispose();
         core = null;
         pane.Shown.TrySetCanceled();
@@ -73,11 +97,19 @@ public sealed class MacWebEngine : IWebEngine
     private IntPtr Start()
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        core = new MacWebCore();
+        core = (wanted as MacWebWindow)?.Take() ?? new MacWebCore();
         core.Loading += address => Loading?.Invoke(address);
         core.Opened += page => Opened?.Invoke(page);
         core.Titled += title => Titled?.Invoke(title);
         core.Shortcut += keys => Shortcut?.Invoke(keys);
+        core.Moved += address => Moved?.Invoke(address);
+        core.CloseWanted += () => CloseWanted?.Invoke();
+        core.Downloading += (name, still) => Downloading?.Invoke(name, still);
+        core.Downloaded += path => Downloaded?.Invoke(path);
+        core.Trouble += what => Trouble?.Invoke(what);
+        // With nobody to give it a tab, a link for a new window opens in the page itself.
+        if (WindowWanted is not null)
+            core.WindowWanted += window => WindowWanted?.Invoke(window);
         return core.View;
     }
 

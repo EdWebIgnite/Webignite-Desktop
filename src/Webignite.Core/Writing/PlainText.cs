@@ -20,6 +20,27 @@ public static class PlainText
     /// <summary>The text with its accents apart from their letters, ready to drop. Half an emoji becomes a question mark box.</summary>
     public static string Decomposed(string text) => Whole(text).Normalize(NormalizationForm.FormD);
 
+    /// <summary>
+    /// The text in plain letters, for a web address or a file name: "København Straße" is "Kobenhavn Strasse". Letters
+    /// that are not an accent on another one (ø, ß, æ) are written the way they usually are without them.
+    /// </summary>
+    public static string PlainLetters(string text)
+    {
+        var plain = new StringBuilder(text.Length);
+        foreach (var c in Decomposed(text))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+                continue;
+            plain.Append(c switch
+            {
+                'ø' => "o", 'Ø' => "O", 'ß' => "ss", 'ẞ' => "SS", 'æ' => "ae", 'Æ' => "Ae", 'œ' => "oe", 'Œ' => "Oe", 'ł' => "l", 'Ł' => "L",
+                'đ' or 'ð' => "d", 'Đ' or 'Ð' => "D", 'þ' => "th", 'Þ' => "Th", 'ı' => "i", 'ħ' => "h", 'Ħ' => "H", 'ŋ' => "n", 'Ŋ' => "N", 'ŧ' => "t", 'Ŧ' => "T",
+                _ => c.ToString(),
+            });
+        }
+        return plain.ToString().Normalize(NormalizationForm.FormC);
+    }
+
     /// <summary>One character without its accent; half an emoji is left as it is.</summary>
     public static char WithoutAccent(char c) =>
         c < 128 || char.IsSurrogate(c) ? c : c.ToString().Normalize(NormalizationForm.FormD)[0];

@@ -887,7 +887,7 @@ public partial class MainViewModel : ViewModelBase
     public int ReleaseIdle(TimeSpan idle)
     {
         var now = DateTimeOffset.Now;
-        return Open.Count(h => h != Current && !IsElsewhere(h) && h.IsBuilt && now - h.LastSeen >= idle && h.Release());
+        return Open.Count(h => h != Current && !IsElsewhere(h) && h.IsBuilt && now - h.LastSeen >= idle && h.Page is not IHoldsWork { WorthKeeping: true } && h.Release());
     }
 
     public QuickSearchViewModel Search { get; }

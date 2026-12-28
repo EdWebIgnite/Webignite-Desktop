@@ -29,7 +29,7 @@ public sealed record CrawledPage
 /// <summary>A link or file that was only checked, not read: does it answer?</summary>
 public sealed record CheckedLink(Uri Url, int Status, string? Problem)
 {
-    public bool Broken => Status is 0 or >= 400;
+    public bool Broken => SiteCrawl.IsBroken(Status);
 }
 
 /// <summary>A row of the crawler's table: a page, and what is wrong with it.</summary>
@@ -69,10 +69,19 @@ public sealed record RobotsRules(IReadOnlyList<string> Disallowed, IReadOnlyList
 /// The site crawler's decisions: which addresses belong to the site, which are pages worth reading, what counts
 /// as a problem, and the spreadsheet. Pure; the fetching is in Services (SiteCrawler).
 /// </summary>
-public static class SiteCrawl
+public static partial class SiteCrawl
 {
     public const int UsualPages = 200;
     public const int MostPages = 2000;
+
+    /// <summary>
+    /// Answers sites give to anything that isn't a person in a browser: sign in first, not allowed, too many
+    /// requests (999 is LinkedIn's own). The page is there, so it isn't broken.
+    /// </summary>
+    public static bool TurnedAway(int status) => status is 401 or 403 or 429 or 999;
+
+    /// <summary>No answer, or an error a visitor would get as well.</summary>
+    public static bool IsBroken(int status) => status is 0 or >= 400 && !TurnedAway(status);
 
     /// <summary>Google shows about this much of a title and of a description before cutting them off.</summary>
     public const int TitleLength = 60;
@@ -84,16 +93,45 @@ public static class SiteCrawl
         ".ppt", ".pptx", ".mp3", ".mp4", ".mov", ".avi", ".webm", ".wav", ".css", ".js", ".json", ".xml", ".txt", ".csv", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".exe", ".dmg", ".apk",
     };
 
-    /// <summary>Where to start from what was typed: "karoocoffee.co.za/menu" becomes https://karoocoffee.co.za/menu.</summary>
+    // Names of files, as typed on their own ("node.js", "menu.pdf"), that no website's name ends in.
+    private static readonly HashSet<string> FileEndings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "js", "ts", "jsx", "tsx", "css", "scss", "html", "htm", "php", "txt", "json", "xml", "yaml", "yml", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv",
+        "png", "jpg", "jpeg", "gif", "svg", "webp", "exe", "msi", "dll", "cs", "vb", "sql", "ini", "log", "config", "csproj", "sln",
+    };
+
+    /// <summary>
+    /// Where to start from what was typed: "karoocoffee.co.za/menu" becomes https://karoocoffee.co.za/menu. A site on
+    /// this PC or the network counts too (localhost:3000, 192.168.1.10), over http unless https is typed. Null for what
+    /// isn't an address, such as a price or the name of a file.
+    /// </summary>
     public static Uri? Start(string? typed)
     {
         var text = (typed ?? "").Trim();
         if (text.Length == 0 || text.Contains(' '))
             return null;
-        if (!text.Contains("://", StringComparison.Ordinal))
-            text = "https://" + text;
-        return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && Domains.Of(uri.Host) is not null ? Clean(uri) : null;
+        var whole = AddressText.IsWhole(text);
+        var name = (whole ? text[(text.IndexOf("://", StringComparison.Ordinal) + 3)..] : text).Split('/', '?', '#')[0];
+        var bare = name.Split(':')[0];
+        var here = bare.Equals("localhost", StringComparison.OrdinalIgnoreCase) || bare.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) || FourNumbers().IsMatch(bare);
+        if (!whole)
+        {
+            // info@karoocoffee.co.za is somebody to write to, not a site.
+            if (name.Contains('@') || (name == text && FileEndings.Contains(name[(name.LastIndexOf('.') + 1)..])))
+                return null;
+            text = (here ? "http://" : "https://") + text;
+        }
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return null;
+        if (here)
+            return Clean(uri);
+        // A name in other letters (münchen.de) has a spelling in plain ones, which is what is looked up.
+        var ending = Domains.Of(uri.IdnHost) is { } site ? site[(site.LastIndexOf('.') + 1)..] : "";
+        return ending.StartsWith("xn--", StringComparison.Ordinal) || (ending.Length >= 2 && ending.All(char.IsAsciiLetter)) ? Clean(uri) : null;
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\d{1,3}(\.\d{1,3}){3}$")]
+    private static partial System.Text.RegularExpressions.Regex FourNumbers();
 
     /// <summary>An address as the crawler remembers it: no #part, so the same page isn't fetched twice.</summary>
     public static Uri Clean(Uri uri) => uri.Fragment.Length == 0 ? uri : new UriBuilder(uri) { Fragment = "" }.Uri;
@@ -161,10 +199,14 @@ public static class SiteCrawl
         var problems = new List<string>();
         if (page.Status == 0)
             problems.Add("No answer: " + (page.Problem ?? "the server didn't reply") + ".");
+        else if (page.Status == 401)
+            problems.Add("Asks for a sign-in, so it wasn't read.");
+        else if (TurnedAway(page.Status))
+            problems.Add(string.Create(CultureInfo.InvariantCulture, $"Turned the crawler away ({page.Status} {StatusWords(page.Status)}), so it wasn't read. Open it in a browser to see whether visitors get in."));
         else if (page.Status >= 400)
             problems.Add(string.Create(CultureInfo.InvariantCulture, $"The page itself is broken ({page.Status} {StatusWords(page.Status)})."));
         if (page.RedirectedTo is { } to)
-            problems.Add($"Sends visitors on to {to}. Link straight to that address instead.");
+            problems.Add(to.Scheme is "http" or "https" ? $"Sends visitors on to {to}. Link straight to that address instead." : $"Sends visitors on to an app: {to}.");
         if (page.Facts is not { } facts || !page.Ok)
             return problems;
 

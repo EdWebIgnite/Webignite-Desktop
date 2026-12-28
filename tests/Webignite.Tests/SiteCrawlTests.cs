@@ -78,7 +78,8 @@ public sealed class SiteCrawlTests
         Assert.Null(SiteCrawl.Start(""));
         Assert.Null(SiteCrawl.Start("two words"));
         Assert.Null(SiteCrawl.Start("ftp://karoo.co.za"));
-        Assert.Null(SiteCrawl.Start("localhost"));
+        // A site being built on this PC.
+        Assert.Equal("http://localhost/", SiteCrawl.Start("localhost")!.ToString());
 
         var page = new Uri("https://karoo.co.za/menu/drinks");
         Assert.Equal("https://karoo.co.za/about", SiteCrawl.Resolve(page, "/about")!.ToString());
