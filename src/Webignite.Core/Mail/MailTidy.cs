@@ -18,7 +18,9 @@ namespace Webignite.Core.Mail;
 ///   also when the look comes from the mail's style sheet (class="btn") or from the cell around the link;
 /// - colours given in the short form (background: #ff6a00), which the viewer skips, leaving white words on white;
 /// - room above and below words in a line (a coloured label), which the viewer draws out of place, cutting the
-///   words off at the top.
+///   words off at the top;
+/// - boxes side by side, boxes dressed as tables and cards held to a width, which mail builders lay their mail out
+///   with and the viewer can't, so the mail was blank or its words lay on top of each other (<see cref="MailBoxes"/>).
 /// </summary>
 public static partial class MailTidy
 {
@@ -44,10 +46,10 @@ public static partial class MailTidy
     private static partial Regex WordParagraphMarks();
 
     // Notes meant for Outlook alone. The "if !mso" kind holds what everyone else should see, so its content stays.
-    [GeneratedRegex(@"<!--\[if\s+(?!\s*!mso)[^\]]*\]>(?!\s*<!-->).*?<!\[endif\]-->", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex(@"<!--\[if\s+(?!\s*!)[^\]]*\]>(?!\s*<!--\s*-->).*?<!\[endif\]-->", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex OutlookOnly();
 
-    [GeneratedRegex(@"<!--\[if[^\]]*\]>\s*<!-->|<!--\[if[^\]]*\]>|<!--\s*<!\[endif\]-->|<!\[endif\]-->", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"<!--\[if[^\]]*\]>\s*<!--\s*-->|<!--\[if[^\]]*\]>\s*<!-->|<!--\[if[^\]]*\]>|<!--\s*<!\[endif\]-->|<!\[endif\]-->", RegexOptions.IgnoreCase)]
     private static partial Regex ConditionMarks();
 
     [GeneratedRegex(@"<(?<tag>img|table|td|th)\b(?<rest>[^>]*)>|(?<end></table\s*>)", RegexOptions.IgnoreCase)]
@@ -73,6 +75,7 @@ public static partial class MailTidy
         tidy = ConditionMarks().Replace(tidy, "");
         tidy = WordParagraphMarks().Replace(tidy, "");
         tidy = BlankParagraphs().Replace(tidy, "${open}<br>${close}");
+        tidy = MailBoxes.Arrange(tidy);
         tidy = WithBackgroundColours(tidy);
         var classes = LinkClasses(tidy);
         tidy = ButtonLinks().Replace(tidy, link => AsButton(link, classes));
@@ -94,8 +97,25 @@ public static partial class MailTidy
                 tables.Push(gaveWay);
             return before + "<" + m.Groups["tag"].Value + attributes + ">" + after;
         });
-        return sized.Contains(PictureWrapper, StringComparison.Ordinal) ? BlocksAroundPictures(sized) : sized;
+        return WithRoundCorners(sized.Contains(PictureWrapper, StringComparison.Ordinal) ? BlocksAroundPictures(sized) : sized);
     }
+
+    /// <summary>The viewer rounds by one radius, and one bigger than half a box's height is drawn wrong, so round ends stop here.</summary>
+    public const int RoundestCorner = 16;
+
+    [GeneratedRegex(@"(?<![\w-])border-radius\s*:\s*(?<v>[0-9.]+(?:px)?)(?![\w.%])", RegexOptions.IgnoreCase)]
+    private static partial Regex Radius();
+
+    // A tag in a line is drawn with its corners turned inside out, so only boxes are rounded.
+    [GeneratedRegex(@"<(?:table|td|th|div|p|h[1-6])\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex BoxTags();
+
+    // The viewer has its own name for rounded corners. Written beside the usual one, on the tags themselves.
+    private static string WithRoundCorners(string html) =>
+        html.Contains("border-radius", StringComparison.OrdinalIgnoreCase)
+            ? BoxTags().Replace(html, m => Radius().Replace(m.Value, r => PixelsOf(r.Groups["v"].Value) is > 0 and var radius
+                ? r.Value + ";corner-radius:" + Px(Math.Min(radius, RoundestCorner)) : r.Value))
+            : html;
 
     // The start of the wrapper a wide picture is put in to shrink with the pane.
     private const string PictureWrapper = "<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:";
@@ -212,10 +232,12 @@ public static partial class MailTidy
         cell.AddRange(parts.Where(d => d.Name.StartsWith("padding-", StringComparison.Ordinal) || d.Name is "border" or "border-radius").Select(d => d.Name + ":" + d.Value));
         var text = string.Join(";", parts.Where(d => !boxOnly.Contains(d.Name) && !d.Name.StartsWith("padding-", StringComparison.Ordinal) && !d.Name.StartsWith("margin-", StringComparison.Ordinal))
             .Select(d => d.Name + ":" + d.Value));
+        // At the top of its cell, which is only as high as the button: words in the middle of a cell inside other tables
+        // are drawn too low, and cut off.
         var size = PixelsOf(Value("width")) is >= 24 and var width ? $" width=\"{Math.Round(width).ToString(CultureInfo.InvariantCulture)}\"" : "";
         // Its class is taken off once its look is written out, or the style sheet would put the room back inside the cell.
         var rest = StyleAttribute().Replace(fromClasses.Length > 0 ? ClassAttribute().Replace(attributes, "") : attributes, "").TrimEnd();
-        return $"<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\"{size} style=\"{string.Join(";", cell).Replace("\"", "'", StringComparison.Ordinal)}\">"
+        return $"<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"top\"{size} style=\"{string.Join(";", cell).Replace("\"", "'", StringComparison.Ordinal)}\">"
             + $"<a{rest}{(text.Length > 0 ? " style=\"" + text.Replace("\"", "'", StringComparison.Ordinal) + "\"" : "")}>{link.Groups["inner"].Value}</a></td></tr></table>";
     }
 
