@@ -117,7 +117,7 @@ public sealed class BusinessSecondPassTests : IDisposable
     [Fact] // B45
     public void Drafts_made_by_themselves_belong_to_the_company()
     {
-        var store = Store();
+        using var store = Store();
         store.SetSetting("companies", new CompanySettings { Companies = [new Company("za", "Karoo Studio", "blue") { VatRegistered = true }] });
         store.SaveRetainer(new Retainer { Id = "r", ClientName = "Karoo Coffee", Title = "Hosting", Lines = [Samples.Priced("Hosting", 1, 450m)], DayOfMonth = 1, Starts = new DateOnly(2026, 11, 1) });
         store.DraftRetainerInvoices(Samples.Settings, Today);
@@ -372,7 +372,7 @@ public sealed class BusinessSecondPassTests : IDisposable
     [Fact] // B76
     public void A_renewal_an_assistant_adds_goes_by_its_kind()
     {
-        var store = Store();
+        using var store = Store();
         var business = new AssistantBusiness(store, new FixedClock(Now));
         business.AddRenewal("Office lease", "2027-03-01", kind: "contract", remindDaysBefore: 60);
         var lease = Assert.Single(store.ListRenewals());
