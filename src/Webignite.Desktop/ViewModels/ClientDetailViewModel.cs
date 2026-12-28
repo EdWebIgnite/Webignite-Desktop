@@ -485,7 +485,7 @@ public partial class ClientDetailViewModel : ViewModelBase
             MailLoaded = LoadMail();
             MailLoaded.Forget("Reading the client's mail");
             var summary = ClientDirectory.Summarise(client, services.Documents.List(), services.Store.ListTasks(),
-                services.Store.ListEvents(Today, Today.AddDays(90)), Today);
+                services.Store.ListEvents(Today, Today.AddDays(90)), Today, services.Clients.List());
             foreach (var doc in summary.Documents)
                 Documents.Add(new DocumentRow(doc, Today) { UsesXero = services.UsesXero });
             foreach (var task in summary.OpenTasks)
@@ -494,7 +494,7 @@ public partial class ClientDetailViewModel : ViewModelBase
                 Tasks.Add(new ClientTaskViewModel(task, project, this));
             foreach (var ev in summary.UpcomingEvents)
                 Events.Add(new ClientEventViewModel(ev, this));
-            Owed = summary.Owed == 0 ? "" : $"{Money.Show(summary.Owed)} invoiced and not yet marked paid";
+            Owed = summary.Owed == 0 ? "" : $"{summary.OwedShown} invoiced and not yet marked paid";
             LoadMoney(summary.Documents);
         }
         else

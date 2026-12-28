@@ -99,8 +99,12 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     public void SetPaused(Retainer retainer, bool paused)
     {
-        services.Store.SaveRetainer(RetainerSchedule.SetPaused(retainer, paused, Today));
-        services.CatchUpNow();
+        // As it is stored now: its lines or client may have been changed on the other PC since this was shown.
+        if (services.Store.GetRetainer(retainer.Id) is { } now)
+        {
+            services.Store.SaveRetainer(RetainerSchedule.SetPaused(now, paused, Today));
+            services.CatchUpNow();
+        }
         Refresh();
     }
 
@@ -115,6 +119,7 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     public void Stop(Retainer retainer)
     {
+        retainer = services.Store.GetRetainer(retainer.Id) ?? retainer;
         services.Store.DeleteRetainer(retainer.Id);
         Refresh();
         services.OfferUndo($"Stopped {retainer.Title} for {retainer.ClientName}. Drafted invoices stay", () =>
@@ -203,6 +208,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
             ClientName = existing.ClientName;
             RetainerTitle = existing.Title;
             Day = existing.DayOfMonth.ToString();
+            Ends = existing.Ends?.ToDateTime(TimeOnly.MinValue);
             foreach (var line in existing.Lines)
                 Lines.Add(LineRowViewModel.From(line, Recalculate));
         }
@@ -225,6 +231,8 @@ public partial class RetainerEditorViewModel : ViewModelBase
     [ObservableProperty] public partial string RetainerTitle { get; set; } = "";
     [ObservableProperty] public partial string Day { get; set; } = "1";
     [ObservableProperty] public partial StartChoice Start { get; set; }
+    /// <summary>The last month it is invoiced in; empty for one that goes on. Cleared or moved on, one that ended starts again.</summary>
+    [ObservableProperty] public partial DateTime? Ends { get; set; }
     [ObservableProperty] public partial string Total { get; set; } = "";
     [ObservableProperty] public partial string Preview { get; set; } = "";
 
@@ -233,6 +241,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
     partial void OnClientNameChanged(string value) => Recalculate();
     partial void OnRetainerTitleChanged(string value) => Recalculate();
     partial void OnDayChanged(string value) => Recalculate();
+    partial void OnEndsChanged(DateTime? value) => Recalculate();
     partial void OnStartChanged(StartChoice value) => Recalculate();
 
     [RelayCommand]
@@ -251,7 +260,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         Recalculate();
     }
 
-    private Retainer Build(Retainer? now = null) => (now ?? existing ?? new Retainer
+    private Retainer Build(Retainer? now = null) => RetainerSchedule.WithEnd((now ?? existing ?? new Retainer
     {
         Id = Retainer.NewId(),
         ClientName = "",
@@ -265,7 +274,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         Title = RetainerTitle.Trim(),
         DayOfMonth = int.TryParse(Day.Trim(), out var day) ? day : 0,
         Lines = Lines.Select(row => row.ToLine()).OfType<Line>().ToList(),
-    };
+    }, Ends is { } ends ? DateOnly.FromDateTime(ends) : null, Today);
 
     private void Recalculate()
     {

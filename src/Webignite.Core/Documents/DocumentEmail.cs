@@ -108,7 +108,7 @@ public sealed record DocumentEmailValues
     public string? OnlineLink { get; init; }
     public required string TradingName { get; init; }
 
-    /// <summary>For reminders: how many days past the due date.</summary>
+    /// <summary>For reminders: how many days past the due date (<see cref="DocumentEmail.DaysOverdue"/>).</summary>
     public int? DaysOverdue { get; init; }
 
     /// <summary>For statements: the unpaid invoices as text, and the date it's made.</summary>
@@ -117,10 +117,32 @@ public sealed record DocumentEmailValues
 }
 
 /// <summary>A filled-in email, and any placeholder that couldn't be filled.</summary>
-public sealed record FilledEmail(string Subject, string Body, IReadOnlyList<string> Unfilled);
+public sealed record FilledEmail(string Subject, string Body, IReadOnlyList<string> Unfilled)
+{
+    /// <summary>
+    /// For a mail that goes by itself, with nobody to put it right: without the lines that still have a placeholder in
+    /// them, such as the pay online line when there is no link. In the subject only the placeholder goes.
+    /// </summary>
+    public FilledEmail WithoutUnfilled()
+    {
+        if (Unfilled.Count == 0)
+            return this;
+        bool Has(string line) => Unfilled.Any(p => line.Contains(p, StringComparison.Ordinal));
+        var lines = new List<string>();
+        foreach (var line in Body.Split('\n').Where(l => !Has(l)))
+            if (line.Trim().Length > 0 || lines.Count > 0 && lines[^1].Trim().Length > 0)
+                lines.Add(line);
+        var subject = Unfilled.Aggregate(Subject, (s, p) => s.Replace(p, "", StringComparison.Ordinal));
+        return new FilledEmail(string.Join(' ', subject.Split(' ', StringSplitOptions.RemoveEmptyEntries)), string.Join('\n', lines).Trim(), []);
+    }
+}
 
 public static partial class DocumentEmail
 {
+    /// <summary>How many days an invoice is past its due date, 0 when it isn't; null for a quote or without a date.</summary>
+    public static int? DaysOverdue(DocumentKind kind, DateOnly? due, DateOnly today) =>
+        kind == DocumentKind.Invoice && due is { } day ? Math.Max(0, today.DayNumber - day.DayNumber) : null;
+
     /// <summary>
     /// The placeholders offered for quote and invoice mail, as Xero names them. Replace also accepts a few more:
     /// [Organisation Name] (the same as [Trading Name]), [Online Quote Link], and [Statement Lines] and

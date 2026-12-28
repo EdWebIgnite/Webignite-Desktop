@@ -13,13 +13,25 @@ public static class ClientNames
     }
 
     /// <summary>
+    /// The names of a client as compared (<see cref="ClientDirectory.Key"/>): now and before, without one another client
+    /// has now. What names a customer is this client's when its key is among them.
+    /// </summary>
+    public static IReadOnlySet<string> Keys(IEnumerable<Client> clients, Client client) =>
+        Keys(clients.Where(c => c.Id != client.Id).Select(c => ClientDirectory.Key(c.Name)).ToHashSet(StringComparer.Ordinal), client);
+
+    /// <summary>The same with the names clients have now worked out once, for many clients.</summary>
+    public static IReadOnlySet<string> Keys(IReadOnlySet<string> taken, Client client) =>
+        client.FormerNames.Select(ClientDirectory.Key).Where(k => !taken.Contains(k)).Prepend(ClientDirectory.Key(client.Name))
+            .Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
     /// Every name the client with this name (now or before) goes by, leaving out one that another client has now. Just
     /// the name when no client has it.
     /// </summary>
     public static IReadOnlyList<string> All(IReadOnlyCollection<Client> clients, string name)
     {
         var key = ClientDirectory.Key(name);
-        var client = ClientDirectory.Find(clients, name) ?? clients.FirstOrDefault(c => c.FormerNames.Any(n => ClientDirectory.Key(n) == key));
+        var client = ClientDirectory.Find(clients, name);
         if (client is null || key.Length == 0)
             return [name];
         var others = clients.Where(c => c.Id != client.Id).Select(c => ClientDirectory.Key(c.Name)).ToHashSet(StringComparer.Ordinal);

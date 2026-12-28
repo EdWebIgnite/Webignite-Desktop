@@ -110,7 +110,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         AssistantLog.Add(store, clock.GetUtcNow(), Who(source), "documents", stored.Id, $"Prepared a {kind.Trim().ToLowerInvariant()} for {document.Customer.Name}");
         AssistantSignal.Touch(store, "documents", clock);
         return new Prepared(stored.Id, kind.Trim().ToLowerInvariant(), document.Customer.Name, document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-            document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(document.Total ?? 0), problems,
+            document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(document.Total ?? 0, document.Currency), problems,
             "Saved in Ignis under To approve for the user to check. Nothing has gone to Xero, and it is not sent to the customer."
             + (notes2.Count > 0 ? " " + string.Join(" ", notes2) : "")
             + (problems.Count > 0 ? " It still needs: " + string.Join(" ", problems) : ""));
@@ -161,7 +161,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             // goes to Xero only when he clicks Update draft in Xero.
             if (xeroDraft && current.Xero.State != XeroWriteState.Editing)
                 current = XeroEdits.StartChanging(current)!;
-            var document = current.Document;
+            var document = DocumentDefaults.TakenInHand(current.Document);
             if (lines is not null)
                 document = document with { Lines = KeepExtras(document.Lines, Lines(lines)) };
             if (reference is not null)
@@ -180,7 +180,8 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
                 document = document with { DueOrExpiryDate = picked };
             // The totals are kept on the document, so they are worked out again from the lines and the discount.
             document = DocumentDefaults.Complete(document with { Subtotal = null, Total = null },
-                store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings(), DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
+                store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings(), DateOnly.FromDateTime(clock.GetLocalNow().DateTime),
+                store.CompanyFor(document.Customer.Name, document.CompanyId));
             return xeroDraft
                 ? current with { Document = document, Source = source, OffApprovals = null, ChangedByAssistant = clock.GetUtcNow() }
                 : current with
@@ -197,7 +198,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             $"Changed the {Word(saved)} for {saved.Document.Customer.Name}" + (saved.Xero.Number is { } n ? $" ({n})" : ""));
         AssistantSignal.Touch(store, "documents", clock);
         return new Prepared(saved.Id, Word(saved), saved.Document.Customer.Name, saved.Document.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
-            saved.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(saved.Document.Total ?? 0), problems,
+            saved.Document.DueOrExpiryDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", Money.Show(saved, saved.Document.Total ?? 0), problems,
             (xeroDraft
                 ? $"Changed in Ignis. Xero still has the old copy of draft {saved.Xero.Number}: it waits under To approve for the user to check, then they click Update draft in Xero (or Discard changes to keep Xero's). It is not sent to the customer."
                 : "Changed in Ignis. It waits under To approve for the user to check, marked as changed. Nothing has gone to Xero, and it is not sent to the customer.")
@@ -233,7 +234,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
         if (found.Document.Kind == DocumentKind.Invoice && to == DocumentKind.Quote)
             throw new ArgumentException("An invoice can be copied to another invoice, not to a quote.");
         var settings = store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
-        var copy = DocumentCopies.Copy(found, to, settings, DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
+        var copy = DocumentCopies.Copy(found, to, settings, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), store.CompanyFor(found.Document.Customer.Name, found.Document.CompanyId));
         var stored = store.Save(copy with { Status = DocumentStatus.AwaitingApproval, Source = source });
         var problems = DocumentValidator.Validate(stored.Document);
         var what = to == DocumentKind.Quote ? "quote" : "invoice";

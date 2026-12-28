@@ -91,7 +91,7 @@ public partial class ApprovalRowViewModel(WaitingItem item, ApprovalsViewModel o
     public bool IsQuote => item.Stored.Document.Kind == DocumentKind.Quote;
     public string Title => (OwnInvoicing.NumberOf(item.Stored) is { } n ? n + "  ·  " : "")
         + (string.IsNullOrWhiteSpace(item.Stored.Document.Customer.Name) ? "No customer yet" : item.Stored.Document.Customer.Name);
-    public string Total => Money.Show(item.Stored.Document.Total ?? 0);
+    public string Total => Money.Show(item.Stored, item.Stored.Document.Total ?? 0);
     public string Reason => item.Reason;
     public bool IsProblem => item.Kind == WaitingKind.XeroProblem;
     public bool CanReject => Approvals.CanReject(item);

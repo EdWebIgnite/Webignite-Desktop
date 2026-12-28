@@ -109,13 +109,14 @@ public partial class MoneyViewModel
             var first = Projection.FirstMonth(Today);
             // Retainers and renewals belong to no company, so they count only while every company shows.
             var every = Companies.Passes(null);
-            incomeData = ([.. services.Documents.List(DocumentKind.Invoice).Where(d => Companies.Passes(d.Document.CompanyId))],
-                [.. services.Store.ListEntries(first, first.AddMonths(Projection.MonthCount).AddDays(-1)).Where(e => Companies.Passes(e.CompanyId))],
+            var currency = PageCurrency;
+            incomeData = (MoneyCurrency.In(services.Documents.List(DocumentKind.Invoice).Where(d => Companies.Passes(d.Document.CompanyId)), currency),
+                MoneyCurrency.In(services.Store.ListEntries(first, first.AddMonths(Projection.MonthCount).AddDays(-1)).Where(e => Companies.Passes(e.CompanyId)), services.Settings.Companies, currency),
                 every ? services.Store.ListRetainers() : [], every ? services.Store.ListRenewals() : [], services.Store.DraftsMade().Keys.ToHashSet());
         }
         var (documents, entries, retainers, renewals, drafted) = incomeData.Value;
 
-        var months = Projection.Months(plan, entries, documents, retainers, renewals, drafted, Today);
+        var months = Projection.Months(plan, entries, documents, retainers, renewals, drafted, Today, PageCurrency);
         ProjectionMonths = months;
 
         if (rows)
@@ -133,8 +134,8 @@ public partial class MoneyViewModel
         var current = months.First(m => m.IsCurrent);
         var name = current.Month.ToString("MMMM", CultureInfo.CurrentCulture);
         IncomeSummary = current.Expected is { } expected
-            ? $"{name}: {Money.Show(current.CameIn)} of {Money.Show(expected)} in so far."
-            : $"{name}: {Money.Show(current.CameIn)} in so far. Nothing typed in as expected yet.";
+            ? $"{name}: {Money.Show(current.CameIn, current.Currency)} of {Money.Show(expected, current.Currency)} in so far."
+            : $"{name}: {Money.Show(current.CameIn, current.Currency)} in so far. Nothing typed in as expected yet.";
 
         // What makes up the auto figure for the month shown at the top of the page.
         ExpectedItems.Clear();
@@ -142,7 +143,7 @@ public partial class MoneyViewModel
         if (IsAuto)
         {
             foreach (var item in Projection.ExpectedIn(Month, documents, retainers, renewals, drafted))
-                ExpectedItems.Add(new ExpectedItemRow(item));
+                ExpectedItems.Add(new ExpectedItemRow(item, PageCurrency));
             ExpectedNote = ExpectedItems.Count == 0
                 ? "No invoices due, retainers or charged renewals this month."
                 : "Invoices due this month, plus retainers and renewals still to be invoiced.";
@@ -206,16 +207,16 @@ public partial class IncomeMonthRow : ViewModelBase
     {
         IsCurrent = month.IsCurrent;
         IsFuture = month.IsFuture;
-        Expected = month.Expected is { } e ? Money.Show(e) : "Not set";
-        CameIn = month.IsFuture ? "" : Money.Show(month.CameIn);
+        Expected = month.Expected is { } e ? Money.Show(e, month.Currency) : "Not set";
+        CameIn = month.IsFuture ? "" : Money.Show(month.CameIn, month.Currency);
         IsShort = month.IsShort;
         Gap = month.GapText;
     }
 }
 
-public sealed class ExpectedItemRow(ExpectedItem item)
+public sealed class ExpectedItemRow(ExpectedItem item, string? currency = null)
 {
     public string Date => item.Date.ToString("d MMM", CultureInfo.CurrentCulture);
     public string What => item.What;
-    public string Amount => Money.Show(item.Amount);
+    public string Amount => Money.Show(item.Amount, currency);
 }

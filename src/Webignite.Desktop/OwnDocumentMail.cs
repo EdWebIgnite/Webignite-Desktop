@@ -34,7 +34,7 @@ internal static class OwnDocumentMail
         var kind = stored.Document.Kind;
         var client = services.Clients.Find(stored.Document.Customer.Name);
         var brand = services.Settings.BrandFor(companyId);
-        var sheet = DocumentSheets.Build(stored, brand, client, services.CompanyOf(companyId)?.VatNumber);
+        var sheet = DocumentSheets.Build(stored, brand, client, services.VatNumberFor(companyId));
         var bytes = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
         var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
         var values = new DocumentEmailValues

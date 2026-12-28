@@ -72,7 +72,7 @@ public partial class DocumentEditorViewModel
 
     private bool dueFollows = true;
 
-    public bool CanPickDates => CanType && (stored?.Document.Origin ?? DocumentOrigin.New) == DocumentOrigin.New;
+    public bool CanPickDates => CanType && (stored is null || DocumentDefaults.TakenInHand(stored.Document).Origin == DocumentOrigin.New);
 
     partial void OnDateValueChanged(DateTime? value)
     {

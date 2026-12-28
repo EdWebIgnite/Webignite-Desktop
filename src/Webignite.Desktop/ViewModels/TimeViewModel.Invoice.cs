@@ -42,7 +42,8 @@ public partial class TimeViewModel
         var (from, to) = month == DateOnly.MinValue ? (DateOnly.MinValue, DateOnly.MaxValue) : (month, month.AddMonths(1).AddDays(-1));
         var when = month == DateOnly.MinValue ? "not billed yet" : "in " + InvoiceMonth.Label.ToLowerInvariant();
         var entries = services.Store.ListTime(from, to);
-        var (draft, covers, unpriced) = TimeInvoice.Bill(entries, services.Documents.Get, client, from, to, services.Settings.Documents, Today);
+        var (draft, covers, unpriced) = TimeInvoice.Bill(entries, services.Documents.Get, client, from, to, services.Settings.Documents, Today,
+            services.Store.CompanyFor(client.Name, services.Settings.BillingCompany));
         if (draft is null)
         {
             Say(unpriced > 0

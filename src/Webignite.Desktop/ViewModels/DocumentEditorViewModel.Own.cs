@@ -223,12 +223,13 @@ public partial class DocumentEditorViewModel
             Note = recorded.Own!.Number + (string.IsNullOrWhiteSpace(note) ? "" : ", " + note.Trim()),
             DocumentId = recorded.Id,
             CompanyId = recorded.Document.CompanyId,
+            Currency = recorded.Document.Currency,
             Created = DateTimeOffset.Now,
         });
         if (over > 0)
         {
             services.Documents.KeepCredit(recorded.Document.Customer.Name, over, day!.Value, recorded.Document.CompanyId,
-                $"Paid more than {recorded.Own!.Number} owed", DateTimeOffset.Now);
+                $"Paid more than {recorded.Own!.Number} owed", DateTimeOffset.Now, recorded.Document.Currency);
             ShowXero($"{Shown(amount!.Value)} recorded, and {Shown(over)} more held as credit for {recorded.Document.Customer.Name}. "
                 + (recorded.Settled?.As == Settlement.Paid ? $"{recorded.Own!.Number} is paid." : $"{Shown(OwnInvoicing.Due(recorded))} is still owed."), problem: false);
             AfterOwnChange();
@@ -253,6 +254,8 @@ public partial class DocumentEditorViewModel
             AfterOwnChange();
             return;
         }
+        if (saved.Own?.Voided is not null)
+            services.Documents.Voided(saved);
         stored = saved;
         ShowXero(said(saved), problem: false);
         AfterOwnChange();

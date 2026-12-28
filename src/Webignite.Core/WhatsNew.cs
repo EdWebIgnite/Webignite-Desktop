@@ -32,6 +32,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-28-business-fixes",
+        [
+            "A retainer shows when it ends. Clear the date to let it go on, or to start one again that has ended.",
+            "Undo takes a card statement you brought in out again.",
+            "Money in another currency is shown on its own, never added in with the rest.",
+        ], [Billing, Clients, Overview, Assistants]),
         new("2026-12-28-mail-layouts",
         [
             "Mail that came up blank, jumbled or off to one side now shows as it was sent: newsletters, invitations, invoices and receipts, with their columns, buttons and cards in the right place.",

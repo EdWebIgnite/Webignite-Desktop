@@ -76,8 +76,11 @@ public static class Deposits
     }
 
     /// <summary>The deposit invoices on a quote that count: made final (not voided) or in Xero, and not credited in full.</summary>
-    public static IReadOnlyList<StoredDocument> On(StoredDocument quote, IEnumerable<StoredDocument> all) =>
-        [.. all.Where(d => d.DepositFor == quote.Id && d.Document.Kind == DocumentKind.Invoice
+    public static IReadOnlyList<StoredDocument> On(StoredDocument quote, IEnumerable<StoredDocument> all) => On(quote.Id, all);
+
+    /// <summary>The same by the quote's id, so they are found when the quote itself has been deleted.</summary>
+    public static IReadOnlyList<StoredDocument> On(string quoteId, IEnumerable<StoredDocument> all) =>
+        [.. all.Where(d => d.DepositFor == quoteId && d.Document.Kind == DocumentKind.Invoice
             && (d.Own is { Voided: null } && d.Status == DocumentStatus.Issued || d.Xero.Id is not null && d.Settled?.As is not (Settlement.Voided or Settlement.Deleted))
             && Counts(d) > 0)
             .OrderBy(d => d.Created)];
@@ -97,15 +100,34 @@ public static class Deposits
             : null;
 
     /// <summary>
+    /// Why a quote can't be deleted, or null when nothing stops it: a deposit billed on it comes off the invoice made
+    /// from the quote, and with the quote gone the full price would be asked.
+    /// </summary>
+    public static string? HoldsQuote(StoredDocument quote, IEnumerable<StoredDocument> all)
+    {
+        if (quote.Document.Kind != DocumentKind.Quote)
+            return null;
+        var everything = all as IReadOnlyCollection<StoredDocument> ?? [.. all];
+        return On(quote, everything).FirstOrDefault(d => TakenBy(d, everything) is null) is { } open
+            ? $"{OwnInvoicing.NumberOf(open) ?? "An invoice"} is a deposit on this quote. Make the final invoice from the quote first, which takes the deposit off, or void or credit the deposit."
+            : null;
+    }
+
+    /// <summary>
     /// A final invoice from the quote, with the quote's deposits to take off: those no other live invoice takes already,
     /// each for what it stands for (<see cref="Counts"/>), and never more in all than the invoice's total.
     /// </summary>
-    public static StoredDocument Take(StoredDocument invoice, StoredDocument quote, IEnumerable<StoredDocument> all)
+    public static StoredDocument Take(StoredDocument invoice, StoredDocument quote, IEnumerable<StoredDocument> all) => Take(invoice, quote.Id, all);
+
+    /// <summary>The same for the quote the invoice was made from, whether or not that is still here.</summary>
+    public static StoredDocument Take(StoredDocument invoice, IEnumerable<StoredDocument> all) => invoice.FromQuote is { } quoteId ? Take(invoice, quoteId, all) : invoice;
+
+    private static StoredDocument Take(StoredDocument invoice, string quoteId, IEnumerable<StoredDocument> all)
     {
         var everything = all as IReadOnlyCollection<StoredDocument> ?? [.. all];
         var room = Math.Max(0, invoice.Document.Total ?? 0);
         var taken = new List<DepositTaken>();
-        foreach (var d in On(quote, everything).Where(d => TakenBy(d, everything.Where(o => o.Id != invoice.Id)) is null))
+        foreach (var d in On(quoteId, everything).Where(d => TakenBy(d, everything.Where(o => o.Id != invoice.Id)) is null))
         {
             var amount = Math.Min(Counts(d), room);
             if (amount <= 0)

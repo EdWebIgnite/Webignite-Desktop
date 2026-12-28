@@ -39,22 +39,28 @@ public static partial class BankMatching
     /// <summary>How far apart a statement line and an entry typed in by hand can be and still be the same money.</summary>
     public const int DaysApart = 4;
 
+    /// <param name="owes">What an invoice still owes; its own figure when left out.</param>
     public static BankMatch Suggest(BankLine line, IReadOnlyList<StoredDocument> documents, IReadOnlyList<SupplierBill> bills,
-        IReadOnlyList<MoneyEntry> entries, IReadOnlyList<BankRule> rules)
+        IReadOnlyList<MoneyEntry> entries, IReadOnlyList<BankRule> rules, Func<StoredDocument, decimal>? owes = null)
     {
+        owes ??= Receivables.Outstanding;
         var amount = Math.Abs(line.Amount);
         if (line.IsIn)
         {
-            var open = documents.Where(d => Receivables.Outstanding(d) > 0).ToList();
+            var open = documents.Where(d => owes(d) > 0).ToList();
             // The longest number first, so INV-123 in the line is never taken for INV-12.
-            if (open.Where(d => OwnInvoicing.NumberOf(d) is { } n && Names(line.Description, n))
-                    .OrderByDescending(d => Squeeze(OwnInvoicing.NumberOf(d)!).Length).FirstOrDefault() is { } named)
+            var named = open.Where(d => OwnInvoicing.NumberOf(d) is { } n && Names(line.Description, n))
+                .OrderByDescending(d => Squeeze(OwnInvoicing.NumberOf(d)!).Length).FirstOrDefault();
+            // A number that is only digits ("214") can be part of anything the bank writes, so it is sure only when the amount fits too.
+            if (named is not null && (OwnInvoicing.NumberOf(named)!.Any(char.IsLetter) || owes(named) == amount))
                 return new BankMatch(BankMatchKind.Invoice, named.Id, Label(named), Sure: true);
             if (Entered(line, entries, EntryKind.Received) is { } same)
                 return new BankMatch(BankMatchKind.AlreadyEntered, same.Id, $"Already in: {same.Party ?? "money in"}", Sure: true);
-            var owingThat = open.Where(d => Receivables.Outstanding(d) == amount).ToList();
+            var owingThat = open.Where(d => owes(d) == amount).ToList();
             if (owingThat.Count == 1)
                 return new BankMatch(BankMatchKind.Invoice, owingThat[0].Id, Label(owingThat[0]), Sure: false);
+            if (named is not null)
+                return new BankMatch(BankMatchKind.Invoice, named.Id, Label(named), Sure: false);
             return new BankMatch(BankMatchKind.NewIncome, null, "Money in", Sure: false, Party: Learnt(line, rules)?.Party);
         }
 
@@ -75,21 +81,35 @@ public static partial class BankMatching
     /// <summary>
     /// What each of a statement's lines is, as <see cref="Suggest"/>, oldest line first, with each entry already on the
     /// money page standing for one line only: two equal payments a few days apart and one typed in by hand are one
-    /// already in and one new, not both already in.
+    /// already in and one new, not both already in. A bill is paid by one line, and an invoice by lines up to what it
+    /// owes; the lines that name one go before those that only fit its amount.
     /// </summary>
     public static IReadOnlyList<(BankLine Line, BankMatch Match)> SuggestAll(IEnumerable<BankLine> lines, IReadOnlyList<StoredDocument> documents,
         IReadOnlyList<SupplierBill> bills, IReadOnlyList<MoneyEntry> entries, IReadOnlyList<BankRule> rules)
     {
         var left = entries.ToList();
-        var matched = new List<(BankLine, BankMatch)>();
-        foreach (var line in lines.OrderBy(l => l.Date))
-        {
-            var match = Suggest(line, documents, bills, left, rules);
-            if (match.Kind == BankMatchKind.AlreadyEntered)
-                left.RemoveAll(e => e.Id == match.Id);
-            matched.Add((line, match));
-        }
-        return matched;
+        var owed = bills.ToList();
+        var paid = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        decimal Owes(StoredDocument d) => Receivables.Outstanding(d) - paid.GetValueOrDefault(d.Id);
+        var ordered = lines.OrderBy(l => l.Date).ToList();
+        var found = new BankMatch?[ordered.Count];
+        foreach (var naming in new[] { true, false })
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                if (found[i] is not null)
+                    continue;
+                var match = Suggest(ordered[i], documents, owed, left, rules, Owes);
+                if (naming && match is not { Sure: true, Kind: BankMatchKind.Invoice or BankMatchKind.Bill })
+                    continue;
+                found[i] = match;
+                if (match is { Kind: BankMatchKind.AlreadyEntered })
+                    left.RemoveAll(e => e.Id == match.Id);
+                else if (match is { Kind: BankMatchKind.Bill })
+                    owed.RemoveAll(b => b.Id == match.Id);
+                else if (match is { Kind: BankMatchKind.Invoice, Id: { } id })
+                    paid[id] = paid.GetValueOrDefault(id) + Math.Abs(ordered[i].Amount);
+            }
+        return [.. ordered.Select((line, i) => (line, found[i]!))];
     }
 
     /// <summary>
@@ -112,7 +132,9 @@ public static partial class BankMatching
         entries.Where(e => e.Kind == kind && e.Amount == Math.Abs(line.Amount) && Math.Abs(e.Date.DayNumber - line.Date.DayNumber) <= DaysApart)
             .OrderBy(e => Math.Abs(e.Date.DayNumber - line.Date.DayNumber)).FirstOrDefault();
 
-    private static string Label(StoredDocument d) => $"{OwnInvoicing.NumberOf(d) ?? "Invoice"}, {d.Document.Customer.Name}";
+    // An invoice in Xero is paid there: Ignis only notes the money, so the line says so.
+    private static string Label(StoredDocument d) => $"{OwnInvoicing.NumberOf(d) ?? "Invoice"}, {d.Document.Customer.Name}"
+        + (d.Status == DocumentStatus.Issued ? "" : ". Xero isn't told, so record it there too");
 
     // Bank fees say so; anything else is left for the person (or a rule) to say.
     private static string? Guess(string description) =>

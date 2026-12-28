@@ -66,7 +66,7 @@ public sealed partial class ContactsViewModel
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (person.ClientId is { } clientId && services.Clients.Get(clientId) is { } client)
         {
-            var summary = ClientDirectory.Summarise(client, services.Documents.List(), [], [], today);
+            var summary = ClientDirectory.Summarise(client, services.Documents.List(), [], [], today, services.Clients.List());
             foreach (var doc in summary.Documents.Take(6))
                 TheirDocuments.Add(new DocumentRow(doc, today) { UsesXero = services.UsesXero });
         }

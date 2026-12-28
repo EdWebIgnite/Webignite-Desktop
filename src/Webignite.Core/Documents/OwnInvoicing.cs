@@ -252,8 +252,8 @@ public static partial class OwnInvoicing
 
     /// <summary>Why a credit can't be made as typed, or null when it can. No amount means all that's still owed.</summary>
     public static string? CheckCredit(StoredDocument s, decimal? amount) =>
-        amount is <= 0 ? $"Type an amount above {Money.Show(0)}, or leave it empty to credit all that's owed."
-        : amount > Due(s) ? $"That's more than the {Money.Show(Due(s))} still owed."
+        amount is <= 0 ? $"Type an amount above {Money.Show(s, 0)}, or leave it empty to credit all that's owed."
+        : amount > Due(s) ? $"That's more than the {Money.Show(s, Due(s))} still owed."
         : null;
 
     /// <summary>
@@ -279,11 +279,21 @@ public static partial class OwnInvoicing
     /// <summary>
     /// A quote made here, once an invoice made from it is made final: marked invoiced, so it leaves the quotes waiting
     /// on the client and is counted as won. Null when there's nothing to change (made in Xero, which marks its own;
-    /// declined or invoiced already).
+    /// declined or invoiced already). The day the client accepted it is kept.
     /// </summary>
     public static StoredDocument? MarkInvoiced(StoredDocument quote, DateTimeOffset now) =>
         quote.Document.Kind == DocumentKind.Quote && quote.Status == DocumentStatus.Issued && quote.Settled?.As is null or Settlement.Accepted
-            ? quote with { Settled = new SettledState { On = now, As = Settlement.Invoiced } }
+            ? quote with { Settled = quote.Settled is { } accepted ? accepted with { As = Settlement.Invoiced } : new SettledState { On = now, As = Settlement.Invoiced } }
+            : null;
+
+    /// <summary>
+    /// The quote once the invoice made from it is voided or deleted: accepted again, so another invoice or a deposit can
+    /// be made from it. Null when there's nothing to change, as when another live invoice was made from it too.
+    /// </summary>
+    public static StoredDocument? FreeQuote(StoredDocument quote, IEnumerable<StoredDocument> all) =>
+        quote.Document.Kind == DocumentKind.Quote && quote is { Status: DocumentStatus.Issued, Settled: { As: Settlement.Invoiced } settled }
+        && !all.Any(i => i.FromQuote == quote.Id && i.Own is { Voided: null } && i.Status == DocumentStatus.Issued)
+            ? quote with { Settled = settled with { As = Settlement.Accepted } }
             : null;
 
     /// <summary>

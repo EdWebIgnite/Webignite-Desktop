@@ -25,7 +25,7 @@ public sealed partial class ContactsViewModel
             var text = await Webignite.Core.TextFiles.ReadAsync(path);
             var now = DateTimeOffset.UtcNow;
             var read = Path.GetExtension(path).Equals(".csv", StringComparison.OrdinalIgnoreCase)
-                ? ContactFiles.FromCsv(text, now)
+                ? ContactFiles.FromCsv(text, now, services.Clients.List())
                 : ContactFiles.FromVCard(text, now);
             if (read.Count == 0)
             {
@@ -53,7 +53,8 @@ public sealed partial class ContactsViewModel
         var text = kind == ContactFileKind.Csv ? ContactFiles.ToCsv(people, ClientName) : ContactFiles.ToVCard(people, ClientName);
         try
         {
-            await File.WriteAllTextAsync(path, text);
+            // A spreadsheet needs telling the file is UTF-8, or accents in names come out wrong; a vCard says so itself.
+            await (kind == ContactFileKind.Csv ? File.WriteAllTextAsync(path, text, System.Text.Encoding.UTF8) : File.WriteAllTextAsync(path, text));
             FileMessage = (people.Count == 1 ? "1 person" : $"{people.Count} people") + $" saved to {Path.GetFileName(path)}.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

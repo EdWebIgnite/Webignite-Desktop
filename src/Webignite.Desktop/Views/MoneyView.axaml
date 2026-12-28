@@ -140,7 +140,7 @@
           </StackPanel>
         </DockPanel>
         <Border Classes="pending" IsVisible="{Binding DraftingBill}">
-          <StackPanel Spacing="10">
+          <StackPanel Spacing="10" c:FormKeys.Enter="{Binding DraftBillCommand}">
             <DockPanel>
               <c:Spinner DockPanel.Dock="Right" IsVisible="{Binding BillBusy}" Size="14" Foreground="{DynamicResource Muted}" />
               <TextBlock FontWeight="SemiBold" Text="{Binding BillFileName, StringFormat='Bill from {0}'}" />
@@ -152,9 +152,9 @@
               <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding BillNumber}" />
               <TextBlock Grid.Column="4" Classes="label" Text="Date" />
               <c:DateBox Grid.Row="1" Grid.Column="4" SelectedDate="{Binding BillDate}" HorizontalAlignment="Stretch" />
-              <TextBlock Grid.Column="6" Classes="label" Text="DUE" />
+              <TextBlock Grid.Column="6" Classes="label" Text="Due" />
               <c:DateBox Grid.Row="1" Grid.Column="6" SelectedDate="{Binding BillDue}" HorizontalAlignment="Stretch" />
-              <TextBlock Grid.Row="3" Classes="label" Text="WHAT IT'S FOR" />
+              <TextBlock Grid.Row="3" Classes="label" Text="What it's for" />
               <TextBox Grid.Row="4" Text="{Binding BillDescription}" />
               <TextBlock Grid.Row="3" Grid.Column="2" Classes="label" Text="Expense account" IsVisible="{Binding ShowXeroBills}" />
               <TextBlock Grid.Row="3" Grid.Column="2" Classes="label" Text="What kind" IsVisible="{Binding OwnBills}" />
@@ -168,7 +168,7 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
-              <TextBlock Grid.Row="3" Grid.Column="4" Classes="label" Text="AMOUNT" />
+              <TextBlock Grid.Row="3" Grid.Column="4" Classes="label" Text="Amount" />
               <TextBox Grid.Row="4" Grid.Column="4" Text="{Binding BillTotal}" />
             </Grid>
             <TextBlock TextWrapping="Wrap" FontSize="{DynamicResource Text12}" Text="{Binding BillMessage}" Classes.problem="{Binding BillMessageIsProblem}"
@@ -377,6 +377,7 @@
                   <StackPanel Grid.Column="0" Spacing="1">
                     <TextBlock Text="{Binding Name}" Classes.muted="{Binding IsPaused}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                    <ContentControl Content="{Binding Badge}" />
                   </StackPanel>
                   <TextBlock Grid.Column="1" Classes="amount" Classes.muted="{Binding IsPaused}" Text="{Binding Amount}" />
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
@@ -389,7 +390,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Grid ColumnDefinitions="*,8,130,8,Auto,12,200,8,Auto" Margin="20,12,20,8">
+        <Grid ColumnDefinitions="*,8,130,8,Auto,12,200,8,Auto" Margin="20,12,20,8" c:FormKeys.Enter="{Binding AddRecurringCommand}">
           <TextBox Grid.Column="0" Text="{Binding RecName}" PlaceholderText="What it is, e.g. xneelo server" />
           <TextBox Grid.Column="2" Text="{Binding RecAmount}" PlaceholderText="Amount" />
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">

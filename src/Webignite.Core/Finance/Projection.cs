@@ -61,6 +61,9 @@ public sealed record IncomePlan
 /// <summary>One month of the projection. Expected is null when it is manual and nothing was typed.</summary>
 public sealed record ProjectionMonth(DateOnly Month, decimal? Expected, decimal CameIn, bool IsPast, bool IsCurrent)
 {
+    /// <summary>The currency the amounts are in; null for the app's.</summary>
+    public string? Currency { get; init; }
+
     public bool IsFuture => !IsPast && !IsCurrent;
 
     /// <summary>Expected less what came in. Positive means still to come, or short for a past month.</summary>
@@ -71,8 +74,8 @@ public sealed record ProjectionMonth(DateOnly Month, decimal? Expected, decimal 
 
     /// <summary>"R 1 200.00 short", "R 800.00 to come", "R 300.00 more" or "On target". Empty with nothing expected, or ahead.</summary>
     public string GapText => Expected is not > 0 || IsFuture ? ""
-        : Gap > 0 ? (IsPast ? $"{Money.Show(Gap)} short" : $"{Money.Show(Gap)} to come")
-        : Gap < 0 ? $"{Money.Show(-Gap)} more"
+        : Gap > 0 ? (IsPast ? $"{Money.Show(Gap, Currency)} short" : $"{Money.Show(Gap, Currency)} to come")
+        : Gap < 0 ? $"{Money.Show(-Gap, Currency)} more"
         : "On target";
 }
 
@@ -116,8 +119,10 @@ public static class Projection
                 continue;
             if ((d.Document.DueOrExpiryDate ?? d.Document.Date) is not { } due || !Ledger.InMonth(due, first))
                 continue;
-            // A final invoice that takes deposits off brings in only the rest: the deposits are their own invoices.
-            var total = (d.Document.Total ?? Money.Cents(d.Document.NetSubtotal() + (d.Document.TaxTotal ?? 0))) - Webignite.Core.Documents.Deposits.Taken(d);
+            // A final invoice that takes deposits off brings in only the rest: the deposits are their own invoices. What a
+            // credit note took off isn't coming either.
+            var total = (d.Document.Total ?? Money.Cents(d.Document.NetSubtotal() + (d.Document.TaxTotal ?? 0))) - Webignite.Core.Documents.Deposits.Taken(d)
+                - (d.Own is not null ? Webignite.Core.Documents.OwnInvoicing.Credited(d) : d.CreditNotes.Sum(c => c.Amount));
             if (total > 0)
                 items.Add(new ExpectedItem(due, Name(d.Document.Customer.Name, Webignite.Core.Documents.OwnInvoicing.NumberOf(d) ?? d.Document.Reference), total));
         }
@@ -150,18 +155,22 @@ public static class Projection
         return items.OrderBy(i => i.Date).ToList();
     }
 
-    /// <summary>What came in during a month, from Money received or from Xero payments.</summary>
+    /// <summary>
+    /// What came in during a month, from Money received or from invoices paid: each payment recorded here on its own day,
+    /// parts of an invoice too, and what Xero says was paid on the day it was paid off.
+    /// </summary>
     public static decimal CameIn(DateOnly month, CameInSource source, IEnumerable<MoneyEntry> entries, IEnumerable<StoredDocument> documents) =>
         source == CameInSource.Money
             ? Ledger.Sum(entries.Where(e => Ledger.InMonth(e.Date, month)), EntryKind.Received)
             : documents
-                .Where(d => d.Document.Kind == DocumentKind.Invoice && d.Xero.PaidOn is { } paid && Ledger.InMonth(paid, month))
-                .Sum(Receivables.PaidAmount);
+                .Where(d => d.Document.Kind == DocumentKind.Invoice)
+                .Sum(d => d.Own is { } own ? own.Payments.Where(p => Ledger.InMonth(p.Date, month)).Sum(p => p.Amount)
+                    : d.Xero.PaidOn is { } paid && Ledger.InMonth(paid, month) ? Receivables.PaidAmount(d) : 0);
 
     /// <summary>The 12 months the chart and table show, oldest first.</summary>
     public static IReadOnlyList<ProjectionMonth> Months(IncomePlan plan, IEnumerable<MoneyEntry> entries,
         IEnumerable<StoredDocument> documents, IEnumerable<Retainer> retainers, IEnumerable<Renewal> renewals,
-        IReadOnlySet<string> drafted, DateOnly today)
+        IReadOnlySet<string> drafted, DateOnly today, string? currency = null)
     {
         var docs = documents.ToList();
         var money = entries.ToList();
@@ -175,7 +184,7 @@ public static class Projection
                     ? plan.Manual.TryGetValue(Key(m), out var typed) ? typed : null
                     : ExpectedIn(m, docs, ret, ren, drafted).Sum(e => e.Amount),
                 m > current ? 0 : CameIn(m, plan.CameIn, money, docs),
-                m < current, m == current))
+                m < current, m == current) { Currency = currency })
             .ToList();
     }
 

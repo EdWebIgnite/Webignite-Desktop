@@ -22,6 +22,9 @@ public sealed class UptimeWatch(
 
     public DateTimeOffset? LastRun { get; private set; }
 
+    /// <summary>The sites were looked at and what was found is saved, so a page showing them can show it.</summary>
+    public event Action? Checked;
+
     public bool Running => running;
 
     public bool Due(DateTimeOffset now) => Uptime.Due(settings(), LastRun, now);
@@ -68,6 +71,7 @@ public sealed class UptimeWatch(
                     alerts.Add(alert);
             }
             save(current with { Sites = sites });
+            Checked?.Invoke();
             return alerts;
         }
         finally

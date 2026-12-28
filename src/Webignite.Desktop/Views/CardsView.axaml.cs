@@ -55,7 +55,7 @@ public partial class CardsView : UserControl
     {
         if (await Picker.Save(this, "Save the personal spending sheet", cards.PersonalSheetName, ["*.csv"]) is { } path)
         {
-            await File.WriteAllTextAsync(path, cards.PersonalSheet());
+            await File.WriteAllTextAsync(path, cards.PersonalSheet(), System.Text.Encoding.UTF8);
             cards.Message = $"Saved {Path.GetFileName(path)}.";
         }
     }

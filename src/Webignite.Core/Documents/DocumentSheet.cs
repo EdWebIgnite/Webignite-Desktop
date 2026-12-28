@@ -120,11 +120,11 @@ public static class DocumentSheets
             Bank = quote ? [] : Lines(brand.BankDetails),
             PayLink = quote || due <= 0 || draft || number is null || !PayFast.Takes(doc.Currency) ? null : PayFast.Link(brand.PayFastMerchantId, due, "Invoice " + number, number),
             Footer = Blank(brand.CompanyName) is { } name ? "Thank you for your business. " + name : null,
-            Stamp = voided ? "VOID" : own && due <= 0 && paid > 0 ? "PAID" : null,
+            Stamp = voided ? "VOID" : own && due <= 0 && (paid > 0 || deposits.Count > 0) ? "PAID" : null,
         };
     }
 
-    /// <summary>Who it's to: the company with "Attention" for the person when the client has both, then the address.</summary>
+    /// <summary>Who it's to: the company with "Attention" for the person when the client has both, then the address and their VAT number.</summary>
     public static IReadOnlyList<string> Addressed(Customer customer, Client? client)
     {
         var lines = new List<string>();
@@ -147,6 +147,8 @@ public static class DocumentSheets
             lines.Add(town);
         if (Blank(customer.Country) is { } country)
             lines.Add(country);
+        if (Blank(customer.VatNumber ?? client?.VatNumber) is { } vat)
+            lines.Add("VAT number " + vat);
         return lines;
     }
 
@@ -156,9 +158,10 @@ public static class DocumentSheets
             ? product + "\n" + line.Description.Trim() : line.Description.Trim();
         if (!line.IsPriced)
             return new SheetRow(words, null, null, null);
-        var discount = line.DiscountPercent is { } percent && percent != 0 ? $"\nLess {percent.ToString("0.##", CultureInfo.InvariantCulture)}%" : "";
-        return new SheetRow(words + discount, line.Quantity!.Value.ToString("0.##", CultureInfo.InvariantCulture),
-            line.UnitPrice is { } price ? Money.Show(price, currency) : null, Money.Show(line.Amount(), currency));
+        var discount = (line.DiscountPercent is { } percent && percent != 0 ? $"\nLess {percent.ToString("0.##", CultureInfo.InvariantCulture)}%" : "")
+            + (line.DiscountAmount is { } off && off != 0 ? $"\nLess {Money.Show(off, currency)}" : "");
+        return new SheetRow(words + discount, line.Quantity!.Value.ToString("0.####", CultureInfo.InvariantCulture),
+            line.UnitPrice is { } price ? Money.ShowPrice(price, currency) : null, Money.Show(line.Amount(), currency));
     }
 
     private static string Day(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);

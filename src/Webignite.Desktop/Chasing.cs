@@ -70,7 +70,7 @@ public static class Chasing
             var kind = stored.Document.Kind;
             var client = services.Clients.Find(stored.Document.Customer.Name);
             var brand = services.Settings.BrandFor(companyId);
-            var sheet = DocumentSheets.Build(stored, brand, client, services.CompanyOf(companyId)?.VatNumber);
+            var sheet = DocumentSheets.Build(stored, brand, client, services.VatNumberFor(companyId));
             var bytes = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
             var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
             var values = new DocumentEmailValues
@@ -83,6 +83,7 @@ public static class Chasing
                 Total = stored.Document.Total ?? 0,
                 AmountDue = kind == DocumentKind.Invoice ? OwnInvoicing.Due(stored) : null,
                 DueOrExpiryDate = stored.Document.DueOrExpiryDate,
+                DaysOverdue = DocumentEmail.DaysOverdue(kind, stored.Document.DueOrExpiryDate, DateOnly.FromDateTime(DateTime.Today)),
                 Reference = stored.Document.Reference,
                 OnlineLink = sheet.PayLink,
                 TradingName = services.SenderName(companyId),

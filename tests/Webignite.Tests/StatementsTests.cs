@@ -42,7 +42,7 @@ public sealed class StatementsTests
         };
         var due = Statements.Due(documents, new Dictionary<string, DateOnly>(), Today);
         Assert.Equal(2, due.Count);
-        Assert.Equal(("Karoo Coffee", 1500m), due[0]);
+        Assert.Equal(("Karoo Coffee", 1500m), (due[0].Customer, due[0].Open));
 
         var sent = Statements.MarkSent(new Dictionary<string, DateOnly>(), "Karoo Coffee", Today);
         Assert.Equal("Lerato Designs", Assert.Single(Statements.Due(documents, sent, Today)).Customer);

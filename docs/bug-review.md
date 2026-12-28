@@ -888,98 +888,98 @@ company, or one company besides the settings, is set up.
 
 #### Medium
 
-- **B36. A long description is cut off on the PDF.** A line is drawn in one piece and only moved to a new page, never
+- **B36 (fixed). A long description is cut off on the PDF.** A line is drawn in one piece and only moved to a new page, never
   split (`DocumentPdfMaker.Lines`). One taller than a page runs over the footer and off the paper, and page one is left
   empty. Shown with 80 short lines: 58 to 80 were missing. A long web address with no spaces prints over the quantity and price.
-- **B37. Deleting a quote after billing a deposit makes the final invoice ask for the full price.** The deposits are
+- **B37 (fixed). Deleting a quote after billing a deposit makes the final invoice ask for the full price.** The deposits are
   found through the quote (`WithDeposits`), and nothing warns when it goes. Shown: R 500 deposit, R 1 000 still asked.
-- **B38. Every reminder for an invoice made in Ignis says "is now [Days Overdue] overdue".** `Chasing.DraftOwnAsync` never
+- **B38 (fixed). Every reminder for an invoice made in Ignis says "is now [Days Overdue] overdue".** `Chasing.DraftOwnAsync` never
   fills in the days; the route through Xero does. The mail warns above it, but it has to be typed each time. Shown.
-- **B39. An invoice that waited for signal goes out with "[Online Invoice Link]" in the text** when no PayFast merchant ID
+- **B39 (fixed). An invoice that waited for signal goes out with "[Online Invoice Link]" in the text** when no PayFast merchant ID
   is set. It is sent by itself, so nobody sees the warning the mail window would give (`SignalQueue.Send`). Shown for the text.
-- **B40. A draft from a spreadsheet can't be finished.** The editor drops its currency and totals and doesn't work them out
+- **B40 (fixed). A draft from a spreadsheet can't be finished.** The editor drops its currency and totals and doesn't work them out
   again, as the document counts as imported (`DocumentEditorViewModel.Build`, `DocumentDefaults.Complete`). It shows
   R 0.00 with two problems nobody can fix, and typing anything saves it that way. The assistants' change does the same. Shown.
-- **B41. Editing a draft throws its terms away.** `Build` doesn't carry `Terms`, which is printed on the PDF and sent to Xero.
+- **B41 (fixed). Editing a draft throws its terms away.** `Build` doesn't carry `Terms`, which is printed on the PDF and sent to Xero.
   Happens on a copy of, or a draft from Xero or an assistant, that has terms. Shown.
-- **B42. Searching an invoice by the digits of its number finds nothing.** "0042" and "INV 0042" are read as an amount
+- **B42 (fixed). Searching an invoice by the digits of its number finds nothing.** "0042" and "INV 0042" are read as an amount
   (`DocumentFilter.AsAmount`); only "INV-0042" works. Shown.
-- **B43. The Time page forgets the project whenever it refreshes.** The client stays, the project goes back to "No project"
+- **B43 (fixed). The Time page forgets the project whenever it refreshes.** The client stays, the project goes back to "No project"
   (`TimeViewModel.OnClientChoiceChanged`), so the next time added goes on no project, at the client's rate rather than
   the project's. Shown.
-- **B44. Pointing at the right edge of the Expected chart gives an error.** At exactly the last pixel it asks for a month
+- **B44 (fixed). Pointing at the right edge of the Expected chart gives an error.** At exactly the last pixel it asks for a month
   past the end (`IncomeChart.OnPointerMoved`). The sum is wrong at every width tried.
-- **B45. With companies: drafts Ignis makes by itself belong to no company.** Retainers, renewals and logged time
+- **B45 (fixed). With companies: drafts Ignis makes by itself belong to no company.** Retainers, renewals and logged time
   (`RetainerSchedule`, `RenewalRules`, `TimeInvoice`) miss the company's VAT, currency and numbers, and vanish from the
   list when that company is picked. It happens even with only one company set up. Shown for retainers.
-- **B46. With companies: quotes and invoices brought in from Xero never get a company**, so they vanish when one is picked.
+- **B46 (fixed). With companies: quotes and invoices brought in from Xero never get a company**, so they vanish when one is picked.
   Typed money does the same with "All companies" showing: `AddReceived`, `AddExpense` and `KeepOwnBill` don't fall back to the
   only company as the bank import does.
-- **B47. With companies: money with no company is counted in every company's books** (`BookExport.For`). Monthly expenses have
+- **B47 (fixed). With companies: money with no company is counted in every company's books** (`BookExport.For`). Monthly expenses have
   no company at all, so all of them are in each one. Shown.
-- **B48. With companies: an assistant's copy keeps the old VAT.** A copy of an invoice from before VAT registration has none
+- **B48 (fixed). With companies: an assistant's copy keeps the old VAT.** A copy of an invoice from before VAT registration has none
   (`DocumentCopies.Copy` isn't given the company). In the editor it is put right.
 
 #### Low
 
-- **B49. The daily catch-up is ticked off before it runs.** If one step fails, the rest (renewals, lapsed discounts, taking
+- **B49 (fixed). The daily catch-up is ticked off before it runs.** If one step fails, the rest (renewals, lapsed discounts, taking
   over from Xero) waits until tomorrow or a restart (`AppServices.CatchUpNow`).
-- **B50. If Ignis closes between numbering a waiting invoice and mailing it**, the invoice is final, was never mailed, and
+- **B50 (fixed). If Ignis closes between numbering a waiting invoice and mailing it**, the invoice is final, was never mailed, and
   nothing says so (`SignalQueue.TryOne`).
-- **B51. Your VAT number isn't printed when no company is set up**, only when VAT registered: the number in Settings is never
+- **B51 (fixed). Your VAT number isn't printed when no company is set up**, only when VAT registered: the number in Settings is never
   passed on. The client's VAT number is never printed, though the settings say it is (`DocumentSheets.Addressed`).
-- **B52. Prices with four decimals.** Leaving the price box rounds to cents, which can move the total of an invoice from
+- **B52 (fixed). Prices with four decimals.** Leaving the price box rounds to cents, which can move the total of an invoice from
   logged time by a few cents (`LineRowViewModel.Settle`). The PDF shows such a price to cents and the quantity to two
   decimals, and doesn't show an amount taken off a line, so a row may not add up to the eye.
-- **B53. A final invoice's editor works its totals out again with today's VAT settings.** Only what is shown; the PDF is right.
-- **B54. Wrong currency in places.** A dollar invoice shows as Rand in some messages, the lines' amounts, the headline
+- **B53 (fixed). A final invoice's editor works its totals out again with today's VAT settings.** Only what is shown; the PDF is right.
+- **B54 (fixed). Wrong currency in places.** A dollar invoice shows as Rand in some messages, the lines' amounts, the headline
   figures, the client page, Overview, reminders and the assistants' replies, and is added to Rand totals as if it were Rand,
   also in the books and expected income. Bank matching ignores the currency too.
-- **B55. "Not sent yet" on the quotes page counts drafts in Xero**, but clicking it leaves them out.
-- **B56. "Accepted in this month" goes by the day it was invoiced**, as invoicing replaces the accepted date.
-- **B57. An invoice wholly covered by deposits has no PAID stamp.**
-- **B58. Voiding or deleting the final invoice leaves its quote as Invoiced**, so no deposit can be billed on it again.
-- **B59. Statements with companies.** A statement covers one company but marks the client as sent for all of them, and
+- **B55 (fixed). "Not sent yet" on the quotes page counts drafts in Xero**, but clicking it leaves them out.
+- **B56 (fixed). "Accepted in this month" goes by the day it was invoiced**, as invoicing replaces the accepted date.
+- **B57 (fixed). An invoice wholly covered by deposits has no PAID stamp.**
+- **B58 (fixed). Voiding or deleting the final invoice leaves its quote as Invoiced**, so no deposit can be billed on it again.
+- **B59 (fixed). Statements with companies.** A statement covers one company but marks the client as sent for all of them, and
   whether one is due counts all of them.
-- **B60. Switching Xero off while a draft was half written to Xero** leaves the draft in that state with Xero's buttons hidden,
+- **B60 (fixed). Switching Xero off while a draft was half written to Xero** leaves the draft in that state with Xero's buttons hidden,
   so it can't be changed or deleted (`XeroSwitch.CanTakeOver`, `Approvals.CanDeleteHere`).
-- **B61. Quotes Xero refuses to give are skipped without a word**, also when the reason is a lost sign-in or too many
+- **B61 (fixed). Quotes Xero refuses to give are skipped without a word**, also when the reason is a lost sign-in or too many
   requests (`XeroStandings.QuotesAsync`).
-- **B62. Connecting Xero again always takes the first organisation shared**, even if another was in use (`SettingsViewModel`).
-- **B63. Undo on a dismissed reminder** in Needs you doesn't bring its to-do back.
-- **B64. The Money page puts its two date boxes back to today each time it refreshes**, so after a date is picked the entry can
+- **B62 (fixed). Connecting Xero again always takes the first organisation shared**, even if another was in use (`SettingsViewModel`).
+- **B63 (fixed). Undo on a dismissed reminder** in Needs you doesn't bring its to-do back.
+- **B64 (fixed). The Money page puts its two date boxes back to today each time it refreshes**, so after a date is picked the entry can
   land on the wrong day. Shown. Its Cards tab isn't refreshed with the rest.
-- **B65. Starting a new supplier bill keeps what was in the boxes from the last one**, and with companies the list of accounts
+- **B65 (fixed). Starting a new supplier bill keeps what was in the boxes from the last one**, and with companies the list of accounts
   stays the first company's.
-- **B66. Reports and Money count credit held for a client as income**, and credit paid back as an expense. The form says it
+- **B66 (fixed). Reports and Money count credit held for a client as income**, and credit paid back as an expense. The form says it
   isn't counted, and the books leave it out.
-- **B67. Undo saves an older copy back** on the Cards page (moving a spend, removing a card), shops, paying or removing a bill,
+- **B67 (fixed). Undo saves an older copy back** on the Cards page (moving a spend, removing a card), shops, paying or removing a bill,
   and renewals; pausing a retainer and Renewed do it too. Anything changed in between is lost.
-- **B68. Replacing a receipt deletes the old file before the new one is written** (`ReceiptFiles`), so a full disk loses both.
-- **B69. Bringing in a card statement has no Undo.**
-- **B70. Bank matching.** Two equal lines can both be matched to one invoice or bill, and only the first pays it. An invoice in Xero is
+- **B68 (fixed). Replacing a receipt deletes the old file before the new one is written** (`ReceiptFiles`), so a full disk loses both.
+- **B69 (fixed). Bringing in a card statement has no Undo.**
+- **B70 (fixed). Bank matching.** Two equal lines can both be matched to one invoice or bill, and only the first pays it. An invoice in Xero is
   said to be paid though Xero isn't told. A plain number like 214 matches any "214" in the bank's text, and is ticked as sure.
-- **B71. Expected income counts a partly credited invoice in full**, and part payments don't count as come in.
-- **B72. The bill reader takes "Invoice notes" as bill number "tes"** (`BillReader.NumberPattern`).
-- **B73. Credit on the client page is for all companies together**, and a refund from there goes on no company.
-- **B74. A retainer that has ended can't be started again.** The end date, set from Xero, isn't shown or cleared.
-- **B75. After renaming a client, their old quotes and invoices leave their page** and what they owe, and Clients offers the old
+- **B71 (fixed). Expected income counts a partly credited invoice in full**, and part payments don't count as come in.
+- **B72 (fixed). The bill reader takes "Invoice notes" as bill number "tes"** (`BillReader.NumberPattern`).
+- **B73 (fixed). Credit on the client page is for all companies together**, and a refund from there goes on no company.
+- **B74 (fixed). A retainer that has ended can't be started again.** The end date, set from Xero, isn't shown or cleared.
+- **B75 (fixed). After renaming a client, their old quotes and invoices leave their page** and what they owe, and Clients offers the old
   name as a new client. B5 fixed retainers, renewals and credit only.
-- **B76. Assistants and renewals.** They can't change a contract or warranty that doesn't renew, a new one is always given 12
+- **B76 (fixed). Assistants and renewals.** They can't change a contract or warranty that doesn't renew, a new one is always given 12
   months, and days to remind is ignored for household kinds without saying so.
-- **B77. A phone number starting with + comes back from Ignis's own contacts CSV with an apostrophe in front.** Shown. The import
+- **B77 (fixed). A phone number starting with + comes back from Ignis's own contacts CSV with an apostrophe in front.** Shown. The import
   also takes the Company column and ignores Client.
-- **B78. A half-filled renewal in the Planner can be lost** when the page is let go: it doesn't say it holds work.
-- **B79. A quote dated ahead reads "sent -3 days ago"** on Overview and My pages.
-- **B80. Removing logged time that is already on an invoice** gives no warning.
-- **B81. Studio.** Work for a client left off the map, or known by an older name, isn't shown. A draft quote in Xero says it is waiting
+- **B78 (fixed). A half-filled renewal in the Planner can be lost** when the page is let go: it doesn't say it holds work.
+- **B79 (fixed). A quote dated ahead reads "sent -3 days ago"** on Overview and My pages.
+- **B80 (fixed). Removing logged time that is already on an invoice** gives no warning.
+- **B81 (fixed). Studio.** Work for a client left off the map, or known by an older name, isn't shown. A draft quote in Xero says it is waiting
   for an answer. While it is open it only updates when a project changes, not when a site goes down.
-- **B82. The personal spending sheet** breaks onto a new row when a note has a line break. Accents can show wrong in Excel, there
+- **B82 (fixed). The personal spending sheet** breaks onto a new row when a note has a line break. Accents can show wrong in Excel, there
   and in the books' files, as Excel isn't told they are UTF-8.
-- **B83. Keyboard and wording.** Enter doesn't add a monthly expense or a supplier bill, a month in Reports opens only with the
+- **B83 (fixed). Keyboard and wording.** Enter doesn't add a monthly expense or a supplier bill, a month in Reports opens only with the
   mouse, and some headings are in capitals while the ones beside them aren't.
-- **B84. Spotting money mail checks every invoice number one by one for each mail**, which gets slow with thousands of invoices.
-- **B85. A void merged with an older copy from the other PC brings its lapsed discount back** (`SharedRecords.Own`), so the books show it as
+- **B84 (fixed). Spotting money mail checks every invoice number one by one for each mail**, which gets slow with thousands of invoices.
+- **B85 (fixed). A void merged with an older copy from the other PC brings its lapsed discount back** (`SharedRecords.Own`), so the books show it as
   owed on a void invoice until the next day's check puts it right.
 
 #### Checked and fine

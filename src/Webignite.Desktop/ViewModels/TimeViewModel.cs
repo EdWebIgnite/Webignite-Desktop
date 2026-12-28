@@ -128,13 +128,17 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
 
     partial void OnClientChoiceChanged(Choice<Client?>? value)
     {
+        var picked = ProjectChoice?.Project?.Id;
         ProjectChoices.Clear();
         ProjectChoices.Add(new ProjectChoice("No project", null));
         foreach (var project in value?.Value?.Projects.Where(p => !p.Finished) ?? [])
             ProjectChoices.Add(new ProjectChoice(project.Name, project));
-        ProjectChoice = ProjectChoices[0];
+        // The same client again, as when the page refreshes: the project picked stays.
+        PickProject(picked);
         OnPropertyChanged(nameof(HasProjects));
     }
+
+    private void PickProject(string? id) => ProjectChoice = ProjectChoices.FirstOrDefault(p => p.Project is not null && p.Project.Id == id) ?? ProjectChoices[0];
 
     partial void OnPeriodChanged(Choice<TimeRules.Period> value) => Refresh();
 
@@ -200,10 +204,11 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
 
     public void Delete(TimeEntry entry)
     {
+        var billed = TimeInvoice.OnInvoice(services.Store.ListTime(entry.Date, entry.Date).FirstOrDefault(t => t.Id == entry.Id) ?? entry, services.Documents.Get);
         services.Store.DeleteTime(entry.Id);
-        Say($"Removed {TimeRules.Format(entry.Minutes)} from {entry.Date:d MMM}.");
+        Say($"Removed {TimeRules.Format(entry.Minutes)} from {entry.Date:d MMM}." + (billed.Length > 0 ? " " + billed : ""));
         Refresh();
-        services.OfferUndo($"Removed {TimeRules.Format(entry.Minutes)}", () =>
+        services.OfferUndo($"Removed {TimeRules.Format(entry.Minutes)}" + (billed.Length > 0 ? ". " + billed.TrimEnd('.') : ""), () =>
         {
             services.Store.SaveTime(entry);
             Say("");
@@ -226,9 +231,12 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
     {
         CatchUpDays();
         clients = services.Clients.ForTime();
+        // The boxes let go of what was picked as their lists are built again, so both are put back from here.
+        var (client, project) = (ClientChoice, ProjectChoice?.Project?.Id);
         ClientChoices = ClientPicker.Choices(TimeRules.NoClient, clients);
         OnPropertyChanged(nameof(ClientChoices));
-        ClientChoice = ClientPicker.Keep(ClientChoices, ClientChoice);
+        ClientChoice = ClientPicker.Keep(ClientChoices, client);
+        PickProject(project);
         LoadInvoiceChoices(clients);
 
         var (from, to) = Range();

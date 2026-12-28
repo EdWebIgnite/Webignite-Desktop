@@ -13,6 +13,9 @@ public static class DocumentPdfMaker
     private const float PageWidth = 595, PageHeight = 842, Margin = 48, Bottom = PageHeight - 64;
     private const float AmountRight = PageWidth - Margin, PriceRight = AmountRight - 92, QuantityRight = PriceRight - 86, DescriptionWidth = QuantityRight - 50 - Margin;
 
+    // Where the rows start on a page after the first: under the line saying which page it is and the headings.
+    private const float AfterHead = Margin + 24 + 24;
+
     private static readonly SKColor Ink = new(28, 29, 33);
     private static readonly SKColor Muted = new(110, 114, 122);
     private static readonly SKColor Rule = new(222, 225, 229);
@@ -78,26 +81,40 @@ public static class DocumentPdfMaker
             foreach (var row in sheet.Rows)
             {
                 var words = row.Description.Split('\n').SelectMany(l => Wrap(l, plain, 9.5f, row.Amount is null ? AmountRight - Margin : DescriptionWidth)).ToList();
-                var height = Math.Max(1, words.Count) * 13 + 12;
-                if (y + height > Bottom)
+                // A row that fits on a page is kept whole. One longer than a page starts where it is and carries on over the next.
+                var whole = Math.Max(1, words.Count) * 13 + 12;
+                if (y + whole > Bottom && (whole <= Bottom - AfterHead || y + 3 * 13 + 12 > Bottom))
                 {
                     Turn();
                     TableHead();
                 }
-                var baseline = y + 16;
-                foreach (var line in words)
-                {
-                    Text(line, plain, 9.5f, Ink, Margin, baseline);
-                    baseline += 13;
-                }
+                var fits = Math.Min(words.Count, (int)((Bottom - y - 12) / 13));
+                Words(words.Take(fits));
                 if (row.Amount is not null)
                 {
                     RightAt(row.Quantity ?? "", plain, 9.5f, Ink, QuantityRight, y + 16);
                     RightAt(row.Price ?? "", plain, 9.5f, Ink, PriceRight, y + 16);
                     RightAt(row.Amount, plain, 9.5f, Ink, AmountRight, y + 16);
                 }
-                y += height;
+                y += Math.Max(1, fits) * 13 + 12;
+                foreach (var rest in words.Skip(fits).Chunk((int)((Bottom - AfterHead - 12) / 13)))
+                {
+                    Turn();
+                    TableHead();
+                    Words(rest);
+                    y += rest.Length * 13 + 12;
+                }
                 Line(y, Rule);
+            }
+
+            void Words(IEnumerable<string> lines)
+            {
+                var baseline = y + 16;
+                foreach (var line in lines)
+                {
+                    Text(line, plain, 9.5f, Ink, Margin, baseline);
+                    baseline += 13;
+                }
             }
         }
 
@@ -288,7 +305,7 @@ public static class DocumentPdfMaker
         using var font = new SKFont(face, size);
         var lines = new List<string>();
         var line = "";
-        foreach (var word in words.Split(' '))
+        foreach (var word in words.Split(' ').SelectMany(w => Pieces(w, font, width)))
         {
             var longer = line.Length == 0 ? word : line + " " + word;
             if (line.Length > 0 && font.MeasureText(longer) > width)
@@ -304,5 +321,22 @@ public static class DocumentPdfMaker
         if (line.Length > 0)
             lines.Add(line);
         return lines;
+    }
+
+    // A word wider than the column, such as a long web address, in pieces that fit; any other as it is.
+    private static IEnumerable<string> Pieces(string word, SKFont font, float width)
+    {
+        while (word.Length > 1 && font.MeasureText(word) > width)
+        {
+            var fits = word.Length - 1;
+            while (fits > 1 && font.MeasureText(word.AsSpan(0, fits)) > width)
+                fits--;
+            // Never through the middle of an emoji.
+            if (fits > 1 && char.IsHighSurrogate(word[fits - 1]))
+                fits--;
+            yield return word[..fits];
+            word = word[fits..];
+        }
+        yield return word;
     }
 }

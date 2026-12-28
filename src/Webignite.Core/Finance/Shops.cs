@@ -243,6 +243,36 @@ public static partial class Shops
     public static ShopSettings Remove(ShopSettings shops, string name) =>
         shops with { Shops = [.. shops.Shops.Where(s => !string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase))] };
 
+    /// <summary>
+    /// The shops with one change taken back, for Undo: what went from <paramref name="before"/> to
+    /// <paramref name="after"/> goes the other way on the shops as they are <paramref name="now"/>, so a shop or
+    /// spelling added since (on the other PC, say) stays.
+    /// </summary>
+    public static ShopSettings TakeBack(ShopSettings now, ShopSettings before, ShopSettings after)
+    {
+        var same = StringComparer.OrdinalIgnoreCase;
+        var shops = now.Shops.ToList();
+        foreach (var name in before.Shops.Concat(after.Shops).Select(s => s.Name).Distinct(same))
+        {
+            var was = Named(before, name);
+            var made = Named(after, name);
+            IReadOnlyList<string> had = was?.Spellings ?? [], got = made?.Spellings ?? [];
+            if (was is not null && made is not null && had.SequenceEqual(got, StringComparer.Ordinal))
+                continue;
+            var at = shops.FindIndex(s => same.Equals(s.Name, name));
+            IReadOnlyList<string> has = at < 0 ? [] : shops[at].Spellings;
+            // Those it had before, in their old order, then what was added since.
+            List<string> spellings = [.. had.Where(s => has.Contains(s, same) || !got.Contains(s, same)), .. has.Where(s => !had.Contains(s, same) && !got.Contains(s, same))];
+            if (at >= 0 && was is null && spellings.Count == 0)
+                shops.RemoveAt(at);
+            else if (at >= 0)
+                shops[at] = shops[at] with { Spellings = spellings };
+            else if (was is not null)
+                shops.Insert(Math.Min(before.Shops.ToList().IndexOf(was), shops.Count), was with { Spellings = made is null ? had : spellings });
+        }
+        return now with { Shops = shops };
+    }
+
     /// <summary>How many of these spends are at the shop (by its spellings, so not those another shop's longer spelling takes).</summary>
     public static int Count(Shop shop, ShopSettings shops, IEnumerable<MoneyEntry> spends) =>
         spends.Count(e => e.Kind == EntryKind.Expense && Find(e.Party, shops) is { } found && string.Equals(found.Name, shop.Name, StringComparison.OrdinalIgnoreCase));

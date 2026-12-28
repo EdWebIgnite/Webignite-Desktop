@@ -149,6 +149,15 @@ public static class RenewalRules
             : IsWebsite(renewal.Kind) ? [renewal.RemindDaysBefore]
             : [30, 7]).Where(d => d >= 0).Distinct().OrderDescending()];
 
+    /// <summary>
+    /// The renewal reminded this many days before, kept where its kind keeps it: one number for the website kinds, the
+    /// first of its reminders for the rest. As it is with nothing given.
+    /// </summary>
+    public static Renewal RemindAt(Renewal renewal, int? days) =>
+        days is not { } before ? renewal
+        : IsWebsite(renewal.Kind) ? renewal with { RemindDaysBefore = before }
+        : renewal with { RemindDays = [before] };
+
     /// <summary>"Every year", "Every 10 years", "Every month", "Once".</summary>
     public static string Repeats(int months) => months switch
     {
@@ -217,6 +226,22 @@ public static class RenewalRules
 
     /// <summary>Whether the kind runs out (a passport, a warranty, a licence) rather than renewing by itself.</summary>
     public static bool Expires(RenewalKind kind) => kind is RenewalKind.Passport or RenewalKind.DrivingLicence or RenewalKind.Warranty or RenewalKind.Contract;
+
+    /// <summary>
+    /// A change taken back, for Undo: each thing it changed goes back where it still is what the change made it, on the
+    /// renewal as it is <paramref name="now"/>. A file kept with it or a renewal marked since stays.
+    /// </summary>
+    public static Renewal TakeBack(Renewal now, Renewal before, Renewal after)
+    {
+        T Back<T>(Func<Renewal, T> of) => EqualityComparer<T>.Default.Equals(of(now), of(after)) ? of(before) : of(now);
+        return now with
+        {
+            Kind = Back(r => r.Kind), Name = Back(r => r.Name), ClientName = Back(r => r.ClientName), For = Back(r => r.For), CompanyId = Back(r => r.CompanyId),
+            RenewsOn = Back(r => r.RenewsOn), OnDay = Back(r => r.OnDay), PeriodMonths = Back(r => r.PeriodMonths), Cost = Back(r => r.Cost), Price = Back(r => r.Price),
+            Provider = Back(r => r.Provider), Notes = Back(r => r.Notes), RemindDaysBefore = Back(r => r.RemindDaysBefore),
+            RemindDays = (now.RemindDays ?? []).SequenceEqual(after.RemindDays ?? []) ? before.RemindDays : now.RemindDays,
+        };
+    }
 
     /// <summary>
     /// Renewed: on to the next date, a period on from the date it was due (not from today, so a late renewal keeps its
@@ -362,8 +387,8 @@ public static class RenewalRules
             })
             .ToList();
 
-    /// <summary>The invoice for one renewal period, dated today so it reaches the client before the renewal.</summary>
-    public static Document InvoiceFor(Renewal renewal, DocumentSettings settings, DateOnly today) =>
+    /// <summary>The invoice for one renewal period, dated today so it reaches the client before the renewal, from its company when known.</summary>
+    public static Document InvoiceFor(Renewal renewal, DocumentSettings settings, DateOnly today, People.Company? company = null) =>
         DocumentDefaults.Complete(new Document
         {
             Kind = DocumentKind.Invoice,
@@ -379,18 +404,18 @@ public static class RenewalRules
                     UnitPrice = renewal.Price,
                 },
             ],
-        }, settings, today);
+        }, settings, today, company);
 
     /// <summary>
     /// Renewals the client pays for, inside the reminder window and not invoiced yet for this date,
-    /// as (key, draft invoice) pairs.
+    /// as (key, draft invoice) pairs. <paramref name="companyFor"/> gives the company that bills it.
     /// </summary>
     public static IReadOnlyList<(string Key, Document Invoice)> InvoicesDue(IEnumerable<Renewal> renewals, IReadOnlySet<string> drafted,
-        DocumentSettings settings, DateOnly today) =>
+        DocumentSettings settings, DateOnly today, Func<Renewal, People.Company?>? companyFor = null) =>
         renewals
             .Where(r => r.Price > 0 && !string.IsNullOrWhiteSpace(r.ClientName))
             .Where(r => State(r, today) != RenewalState.Fine && !IsInvoiced(r, drafted))
-            .Select(r => (InvoiceKey(r), InvoiceFor(r, settings, today)))
+            .Select(r => (InvoiceKey(r), InvoiceFor(r, settings, today, companyFor?.Invoke(r))))
             .ToList();
 
     /// <summary>
@@ -421,12 +446,17 @@ public static class RenewalRules
             problems.Add("Give it a name, like the domain.");
         if (renewal.PeriodMonths is < 1 or > 120)
             problems.Add("Choose how often it renews.");
-        if (renewal.Cost < 0 || renewal.Price < 0)
+        if (renewal.Cost < 0)
             problems.Add($"Amounts can't be less than {Money.Show(0)}.");
-        if (renewal.Price > 0 && ClientDirectory.Key(renewal.ClientName).Length == 0)
-            problems.Add("Choose the client to charge, or leave the charge empty.");
+        problems.AddRange(CheckCharge(renewal));
         if (renewal.RemindDaysBefore is < 0 or > 365)
             problems.Add("Remind between 0 and 365 days before.");
         return problems;
     }
+
+    /// <summary>What's wrong with what a client is charged for it; empty when nothing is charged or it's fine.</summary>
+    public static IReadOnlyList<string> CheckCharge(Renewal renewal) =>
+        renewal.Price < 0 ? [$"Amounts can't be less than {Money.Show(0)}."]
+        : renewal.Price > 0 && ClientDirectory.Key(renewal.ClientName).Length == 0 ? ["Choose the client to charge, or leave the charge empty."]
+        : [];
 }

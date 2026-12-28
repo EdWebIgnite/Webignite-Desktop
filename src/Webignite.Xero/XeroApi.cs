@@ -9,7 +9,14 @@ using Webignite.Xero.Auth;
 namespace Webignite.Xero;
 
 /// <summary>A Xero problem worded for a person.</summary>
-public class XeroException(string message, Exception? inner = null) : Exception(message, inner);
+public class XeroException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>
+    /// Set when Xero turned down just the one thing asked for (gone, or not in this organisation), not the sign-in, too
+    /// many requests or trouble at Xero: asking for the next one still makes sense.
+    /// </summary>
+    public bool OnlyThisOne { get; init; }
+}
 
 /// <summary>The connection broke during a write: it may or may not have reached Xero. Never retried.</summary>
 public sealed class XeroUncertainException(string message, Exception? inner = null) : XeroException(message, inner);
@@ -348,7 +355,7 @@ public sealed class XeroApi(XeroSession session, HttpClient http, string tenantI
         {
             // Not JSON; the status code is enough.
         }
-        throw new XeroException(messages.Count > 0 ? "Xero said: " + string.Join(" ", messages.Distinct()) : $"Xero turned the request down ({code}).");
+        throw new XeroException(messages.Count > 0 ? "Xero said: " + string.Join(" ", messages.Distinct()) : $"Xero turned the request down ({code}).") { OnlyThisOne = code is 400 or 404 or 410 };
     }
 
     private static async Task<JsonObject> Json(HttpResponseMessage response, CancellationToken cancel) =>

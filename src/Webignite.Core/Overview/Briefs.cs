@@ -125,8 +125,8 @@ public static class Briefs
         var overdue = Receivables.Overdue(facts.Documents, meeting);
         var money = new List<string>
         {
-            $"Owed to us: {Money.Show(Receivables.Owed(facts.Documents))}" + (overdue > 0 ? $", of which {Money.Show(overdue)} is overdue" : ""),
-            $"Quotes out: {Money.Show(Receivables.QuotesOut(facts.Documents, meeting))}",
+            $"Owed to us: {Money.ShowSum(facts.Documents, Receivables.Outstanding)}" + (overdue > 0 ? $", of which {Money.ShowSum(facts.Documents.Where(d => Receivables.IsOverdue(d, meeting)), Receivables.Outstanding)} is overdue" : ""),
+            $"Quotes out: {Money.ShowSum(facts.Documents.Where(d => Receivables.IsOpenQuote(d, meeting)), d => d.Document.Total ?? 0)}",
         };
         money.AddRange(Cards.Budgets(facts.Cards, facts.Entries, meeting).Where(b => b.Over).Select(b => $"Over budget: {b.Title}, {Money.Show(b.Spent)} of {Money.Show(b.Budget.Monthly)}"));
         var receipts = Cards.ReceiptsDue(facts.Cards, facts.Entries, new DateTimeOffset(meeting.ToDateTime(new TimeOnly(9, 0)))).Count(r => r.Late);

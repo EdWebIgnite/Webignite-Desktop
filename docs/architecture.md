@@ -173,7 +173,7 @@ flowchart LR
         documents["Documents<br/>Document, Line, Money, Receivables,<br/>Chasers, DocumentHeadline, Validator, Json"]
         clients["Clients<br/>Client, ClientSummary, Onboarding,<br/>ClientRecords, Monogram, SiteLogins, PeopleNotes"]
         mailc["Mail<br/>MailThreads, ThreadSummaries, MailRules, Snooze, SendLater,<br/>SavedReplies, ClientMail, NewMail, Outgoing"]
-        finance["Finance<br/>Ledger, Projection, Trends,<br/>RecurringExpenses"]
+        finance["Finance<br/>Ledger, Projection, Trends,<br/>RecurringExpenses, MoneyCurrency"]
         books["Books<br/>Accounts, ChartOfAccounts, Journal,<br/>BookReports, TaxYears"]
         time["Time<br/>TimeRules, TimeRates, TimeInvoice"]
         tasks["Tasks<br/>TaskGroups, AutomaticTasks, DueFromText"]

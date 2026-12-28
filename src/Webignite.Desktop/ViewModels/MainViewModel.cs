@@ -1124,6 +1124,8 @@ public partial class MainViewModel : ViewModelBase
             problem ??= recurring.Keep();
         foreach (var domains in Built<DomainsViewModel>(Page.Domains))
             problem ??= domains.Unsaved();
+        foreach (var renewals in Built<RenewalsViewModel>(Page.Renewals))
+            problem ??= renewals.Unsaved();
         // These are saved where the person says, so they are asked about, not saved for them.
         foreach (var pdf in Built<PdfViewModel>(Page.Pdf))
             if (pdf.HoldsWork)

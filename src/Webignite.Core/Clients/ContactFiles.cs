@@ -233,21 +233,23 @@ public static class ContactFiles
     }
 
     /// <summary>The people in a CSV file, by the headers Webignite, Outlook and Google Contacts write.</summary>
-    public static IReadOnlyList<Person> FromCsv(string text, DateTimeOffset now)
+    /// <param name="clients">The clients, to link each person to the one in the Client column.</param>
+    public static IReadOnlyList<Person> FromCsv(string text, DateTimeOffset now, IReadOnlyList<Client>? clients = null)
     {
         var rows = ReadCsv(text);
         if (rows.Count < 2)
             return [];
         var head = rows[0].Select(h => h.Trim().ToLowerInvariant()).ToList();
         int Col(params string[] names) => names.Select(n => head.IndexOf(n)).FirstOrDefault(i => i >= 0, -1);
-        string Get(IReadOnlyList<string> row, int col) => col >= 0 && col < row.Count ? row[col].Trim() : "";
+        string Get(IReadOnlyList<string> row, int col) => col >= 0 && col < row.Count ? Plain(row[col].Trim()) : "";
         IEnumerable<string> All(IReadOnlyList<string> row, Func<string, bool> header) =>
             head.Select((h, i) => (h, i)).Where(x => header(x.h)).Select(x => Get(row, x.i)).Where(v => v.Length > 0);
 
         var name = Col("name", "full name", "display name");
         var first = Col("first name", "given name");
         var last = Col("last name", "family name", "surname");
-        var company = Col("company", "organisation", "organization", "organization 1 - name", "client");
+        var company = Col("company", "organisation", "organization", "organization 1 - name");
+        var client = Col("client");
         var role = Col("role", "job title", "title", "organization 1 - title");
         var notes = Col("notes");
         var groups = Col("groups", "categories", "group membership");
@@ -267,11 +269,14 @@ public static class ContactFiles
                 full = emails.FirstOrDefault()?.Value ?? "";
             if (full.Length == 0)
                 continue;
+            var works = Get(row, company);
+            var billed = Get(row, client);
             people.Add(new Person
             {
                 Id = Person.NewId(),
                 Name = full,
-                Company = Get(row, company) is { Length: > 0 } c ? c : null,
+                ClientId = billed.Length > 0 ? ClientDirectory.Find(clients ?? [], billed)?.Id : null,
+                Company = works.Length > 0 ? works : billed.Length > 0 ? billed : null,
                 Role = Get(row, role) is { Length: > 0 } r ? r : null,
                 Notes = Get(row, notes) is { Length: > 0 } nt ? nt : null,
                 Emails = emails,
@@ -284,6 +289,9 @@ public static class ContactFiles
         }
         return people;
     }
+
+    // The apostrophe Cell puts in front of what would run as a formula ("'+27 82 555 0101") comes off again.
+    private static string Plain(string text) => text.Length > 1 && text[0] == '\'' && "=+-@".Contains(text[1], StringComparison.Ordinal) ? text[1..] : text;
 
     private static List<IReadOnlyList<string>> ReadCsv(string text) => Webignite.Core.Files.Csv.Read(text);
 
@@ -314,8 +322,7 @@ public static class ContactFiles
                 emails.Add(email.Value);
             if (person.Emails.Count == 0)
                 names.Add(ClientDirectory.Key(person.Name));
-            var client = ClientDirectory.Find(clients, person.Company);
-            add.Add(ContactRules.Tidy(person with { ClientId = client?.Id }));
+            add.Add(ContactRules.Tidy(person with { ClientId = person.ClientId ?? ClientDirectory.Find(clients, person.Company)?.Id }));
         }
         return new ImportPlan(add, already);
     }

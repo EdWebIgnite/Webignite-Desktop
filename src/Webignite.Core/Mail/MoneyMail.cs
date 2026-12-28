@@ -138,7 +138,7 @@ public static partial class MoneyMail
         if (Reply().IsMatch(mail.Subject))
             return null;
         var text = mail.Subject + "\n" + mail.Preview;
-        if (ownNumbers.Any(n => n.Length >= 3 && Regex.IsMatch(text, $@"(?<![\w-]){Regex.Escape(n)}(?![\w-])", RegexOptions.IgnoreCase)))
+        if (NamesOurs(text, ownNumbers))
             return null;
         // Words in the subject are enough; in the preview only with something attached, as a signature or a footer
         // can mention an invoice.
@@ -149,6 +149,19 @@ public static partial class MoneyMail
         if (settings.Senders.TryGetValue(from, out var learned))
             return KindOfWord(learned) is { } kind && (byWords is not null || mail.HasAttachments) ? kind : null;
         return byWords is MoneyKind.Invoice or MoneyKind.Statement && isClient?.Invoke(from) == true ? null : byWords;
+    }
+
+    [GeneratedRegex(@"[\w-]+")]
+    private static partial Regex Pieces();
+
+    // One of our numbers, on its own, in the text. Each word is looked up among the numbers, so thousands of invoices take
+    // no longer than ten; only a number with something else in it, such as a slash, is looked for on its own.
+    private static bool NamesOurs(string text, IReadOnlyCollection<string> ownNumbers)
+    {
+        var ours = ownNumbers as HashSet<string> ?? ownNumbers.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Pieces().Matches(text).Any(m => m.Length >= 3 && ours.Contains(m.Value))
+            || ours.Any(n => n.Length >= 3 && n.Any(c => !char.IsLetterOrDigit(c) && c is not ('-' or '_'))
+                && Regex.IsMatch(text, $@"(?<![\w-]){Regex.Escape(n)}(?![\w-])", RegexOptions.IgnoreCase));
     }
 
     private static string? Sender(MailSummary mail) =>

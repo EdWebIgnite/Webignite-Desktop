@@ -53,7 +53,7 @@ public sealed class ClientTests : IDisposable
                 new CalendarEvent { Id = "e1", Title = "Visit", Date = Today.AddDays(2), Customer = "Karoo Coffee Roasters" },
                 new CalendarEvent { Id = "e2", Title = "Past", Date = Today.AddDays(-2), Customer = "Karoo Coffee Roasters" },
             ],
-            Today);
+            Today, [Karoo]);
 
         Assert.Equal(2, summary.Documents.Count);
         Assert.Equal(450m, summary.Owed); // only the one in Xero
@@ -84,7 +84,7 @@ public sealed class ClientTests : IDisposable
         Assert.Equal(3, together.Count);
         foreach (var summary in together)
         {
-            var alone = ClientDirectory.Summarise(summary.Client, documents, tasks, events, Today);
+            var alone = ClientDirectory.Summarise(summary.Client, documents, tasks, events, Today, [.. together.Select(t => t.Client)]);
             Assert.Equal(alone.Documents.Select(d => d.Id), summary.Documents.Select(d => d.Id));
             Assert.Equal(alone.OpenTasks.Select(t => t.Id), summary.OpenTasks.Select(t => t.Id));
             Assert.Equal(alone.UpcomingEvents.Select(e => e.Id), summary.UpcomingEvents.Select(e => e.Id));

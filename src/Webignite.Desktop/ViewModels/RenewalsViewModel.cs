@@ -16,8 +16,18 @@ namespace Webignite.Desktop.ViewModels;
 /// date), each with Undo. Kept in the encrypted <c>renewals</c> table, on this PC (Webignite's dormant renewals, with
 /// the household's kinds added); the sweep reminds of them at their days before.
 /// </summary>
-public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable
+public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 {
+    /// <summary>One is being changed, or something was typed for a new one, so the page stays while it is there.</summary>
+    public bool HoldsWork => IsEditing || Typed;
+
+    // The name is filled in with the kind by itself, so on its own that isn't typing.
+    private bool Typed => Date is not null || Cost.Trim().Length > 0 || Provider.Trim().Length > 0 || Notes.Trim().Length > 0
+        || Name.Trim().Length > 0 && Kinds.All(k => k.Label != Name);
+
+    /// <summary>What the form holds that isn't saved, in words for the note on closing; null when nothing.</summary>
+    internal string? Unsaved() => HoldsWork ? $"{(Name.Trim().Length > 0 ? Name.Trim() : "A renewal")} in Renewals isn't saved." : null;
+
     private readonly AppServices services;
 
     public RenewalsViewModel(AppServices services)
@@ -159,7 +169,7 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable
             if (before is null)
                 services.Store.DeleteRenewal(renewal.Id);
             else
-                services.Store.SaveRenewal(before);
+                services.Store.UndoRenewalChange(before, renewal);
             Changed();
         });
     }
@@ -196,6 +206,13 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable
     /// <summary>Renewed: on to its next date, with Undo. One that happens once is taken off instead.</summary>
     internal void Renewed(Renewal renewal)
     {
+        // As it is stored now; renewed on the other PC already, or gone, there is nothing to do twice.
+        if (Stored(renewal) is not { } now || now.RenewsOn != renewal.RenewsOn)
+        {
+            Refresh();
+            return;
+        }
+        renewal = now;
         if (renewal.PeriodMonths <= 0)
         {
             Remove(renewal);
@@ -206,13 +223,16 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable
         Changed();
         services.OfferUndo($"{renewal.Name} renewed, next on {next.RenewsOn.ToString("d MMM yyyy", CultureInfo.CurrentCulture)}", () =>
         {
-            services.Store.SaveRenewal(renewal);
+            services.Store.UndoRenewed(renewal, null);
             Changed();
         });
     }
 
+    private Renewal? Stored(Renewal renewal) => services.Store.ListRenewals().FirstOrDefault(r => r.Id == renewal.Id);
+
     internal void Remove(Renewal renewal)
     {
+        renewal = Stored(renewal) ?? renewal;
         services.Store.DeleteRenewal(renewal.Id);
         Changed();
         services.OfferUndo($"Took {renewal.Name} off", () =>
