@@ -19,6 +19,28 @@ running() {
   echo "OK   $1"
 }
 
+# The words the open mail's viewer shows, read the way a screen reader does.
+words() {
+  for _ in 1 2 3 4 5; do
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    adb exec-out cat /sdcard/screen.xml > "$pictures/screen.xml" 2> /dev/null || true
+    python3 - "$pictures/screen.xml" <<'PY' && return 0
+import re, sys, xml.etree.ElementTree as tree
+try:
+    screen = tree.parse(sys.argv[1])
+except tree.ParseError:
+    sys.exit(1)
+said = " ".join(n.get(k) or "" for web in screen.iter("node") if web.get("class") == "android.webkit.WebView"
+                for n in web.iter("node") for k in ("text", "content-desc"))
+found = re.search(r"Mail number \d+", said) if "Words to scroll" in said else None
+print(found.group() if found else "")
+sys.exit(0 if found else 1)
+PY
+    sleep 1
+  done
+  return 1
+}
+
 adb install -r "$apk" > /dev/null
 adb shell pm grant $app android.permission.POST_NOTIFICATIONS || true
 screen=$(adb shell cmd package resolve-activity --brief $app | tail -n 1 | tr -d '\r')
@@ -47,6 +69,14 @@ for n in 1 2 3; do
   adb shell input tap $middle $((high * (20 + n * 12) / 100))
   show "3-mail-$n" 3
   running "Mail $n opens"
+  shown=$(words | tail -n 1) || true
+  if [ -z "$shown" ] || [[ " ${seen:-} " == *"[$shown]"* ]]; then
+    echo "FAIL Mail $n shows '${shown}' (before it: ${seen:-none})"
+    grep -oE 'class="[^"]*(Web|Avalonia)[^"]*"|text="[^"]{1,60}"' "$pictures/screen.xml" | head -n 40
+    exit 1
+  fi
+  seen="${seen:-}[$shown]"
+  echo "OK   It shows its own words: $shown"
   adb shell input keyevent BACK
   show "4-back-$n"
   running "Back from mail $n"

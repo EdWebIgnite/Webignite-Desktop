@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Android.Views;
 using Android.Webkit;
+using Android.Widget;
 using Avalonia.Android;
 using Avalonia.Controls;
 using Avalonia.Platform;
@@ -131,10 +132,14 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
             web = Take(context);
             web.SetWebViewClient(new Links(openLink));
             Load();
-            return new AndroidViewControlHandle(web);
+            // Avalonia ends the view it is given once this leaves the screen, so it gets a frame of its own each time
+            // and the viewer inside is taken out first, for the next mail.
+            var frame = new FrameLayout(context);
+            frame.AddView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+            return new AndroidViewControlHandle(frame);
         }
 
-        // Not handed to the base, which would end it: it is kept for the next mail.
+        // Before the frame goes, as what is still inside would go with it.
         protected override void DestroyNativeControlCore(IPlatformHandle control) => Free();
     }
 
