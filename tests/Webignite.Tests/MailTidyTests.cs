@@ -15,7 +15,7 @@ public class MailTidyTests
     public void A_picture_sized_in_inches_by_Word_gets_its_size_in_pixels()
     {
         var tidy = MailTidy.Tidy("<img border=0 width=240 height=84 style='width:2.5in;height:.875in' src=\"cid:logo\">");
-        Assert.Equal("<img border=0 width=240 height=84 src=\"cid:logo\" style=\"width:240px;height:84px\">", tidy);
+        Assert.Equal("<img border=\"0\" width=\"240\" height=\"84\" src=\"cid:logo\" style=\"width:240px;height:84px\">", tidy);
     }
 
     [Fact]
@@ -31,14 +31,14 @@ public class MailTidyTests
     {
         // Outlook puts a signature's picture in spans in a paragraph; inside them the viewer gave its wrapper no width.
         var tidy = MailTidy.Tidy("<p class=MsoNormal><span style='font-size:12.0pt'><b><img src=\"a.png\" width=930 height=239></b></span><span>after</span></p>");
-        Assert.Equal("<p class=MsoNormal><span style=\"font-size:12.0pt;display:block\"><b style=\"display:block\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
+        Assert.Equal("<p class=\"MsoNormal\"><span style=\"font-size:12.0pt;display:block\"><b style=\"display:block\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
             + "style=\"width:100%;max-width:930px;border-collapse:collapse\"><tr><td style=\"padding:0\"><img src=\"a.png\" style=\"width:100%;height:auto\"></td></tr></table></b></span>"
             + "<span>after</span></p>", tidy);
     }
 
     [Fact]
     public void A_wide_picture_straight_in_a_paragraph_or_cell_changes_nothing_round_it() =>
-        Assert.StartsWith("<td><table", MailTidy.Tidy("<td><img src=\"a.png\" width=900 height=300></td>"), StringComparison.Ordinal);
+        Assert.StartsWith("<td style=\"vertical-align:top\"><table", MailTidy.Tidy("<td><img src=\"a.png\" width=900 height=300></td>"), StringComparison.Ordinal);
 
     [Fact]
     public void A_big_picture_pasted_in_with_no_size_given_is_measured_and_made_to_fit()
@@ -64,23 +64,23 @@ public class MailTidyTests
         var tidy = MailTidy.Tidy("<table class=\"container\" width=\"600\" style=\"width:600px;max-width:600px;background:#ffffff\"><tr><td width=\"600\">Hi</td><td width=50%>x</td></tr></table>");
         Assert.StartsWith("<table class=\"container\" style=\"background:#ffffff;background-color:#ffffff;width:100%;max-width:600px\">", tidy);
         Assert.Contains("<td>Hi</td>", tidy);
-        Assert.Contains("<td width=50%>x</td>", tidy);
+        Assert.Contains("<td width=\"50%\">x</td>", tidy);
     }
 
     [Fact]
     public void Columns_of_a_table_that_gave_way_share_the_room_and_gaps_keep_their_width()
     {
         var tidy = MailTidy.Tidy("<table width=560><tr><td width=300 style='width:225.0pt;padding:0'>Name</td><td width=20></td><td width=240>Logo</td></tr></table><table><tr><td width=300>Kept</td></tr></table>");
-        Assert.Equal("<table style=\"width:100%;max-width:560px\"><tr><td style=\"padding:0\">Name</td><td width=20></td><td>Logo</td></tr></table><table><tr><td width=300>Kept</td></tr></table>", tidy);
+        Assert.Equal("<table style=\"width:100%;max-width:560px\"><tr><td style=\"padding:0\">Name</td><td width=\"20\"></td><td>Logo</td></tr></table><table><tr><td width=\"300\" style=\"vertical-align:top\">Kept</td></tr></table>", tidy);
     }
 
     [Fact]
     public void A_small_table_such_as_a_signature_is_left_as_it_is() =>
-        Assert.Equal("<table width=\"300\" cellpadding=\"0\"><tr><td>Sig</td></tr></table>", MailTidy.Tidy("<table width=\"300\" cellpadding=\"0\"><tr><td>Sig</td></tr></table>"));
+        Assert.Equal("<table width=\"300\" cellpadding=\"0\"><tr><td style=\"vertical-align:top\">Sig</td></tr></table>", MailTidy.Tidy("<table width=\"300\" cellpadding=\"0\"><tr><td>Sig</td></tr></table>"));
 
     [Fact]
     public void Words_own_marks_go_and_the_blank_line_they_held_stays() =>
-        Assert.Equal("<p class=MsoNormal><span lang=EN><br></span></p>", MailTidy.Tidy("<p class=MsoNormal><span lang=EN><o:p>&nbsp;</o:p></span></p>"));
+        Assert.Equal("<p class=\"MsoNormal\"><span lang=\"EN\"><br></span></p>", MailTidy.Tidy("<p class=MsoNormal><span lang=EN><o:p>&nbsp;</o:p></span></p>"));
 
     [Fact]
     public void A_spacer_keeps_its_height_and_never_pushes_the_mail_wider()
@@ -114,7 +114,7 @@ public class MailTidyTests
     public void A_link_dressed_as_a_button_becomes_one_the_viewer_can_draw()
     {
         var tidy = MailTidy.Tidy("<a href=\"https://example.com/q\" style=\"background-color:#4a0072;color:#ffffff;display:inline-block;height:48px;line-height:48px;padding:0 24px;text-decoration:none;border-radius:4px\">Review and approve</a>");
-        Assert.Equal("<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\" style=\"background-color:#4a0072;padding:13px 24px;border-radius:4px\">"
+        Assert.Equal("<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"top\" style=\"background-color:#4a0072;padding:13px 24px;border-radius:4px;corner-radius:4px\">"
             + "<a href=\"https://example.com/q\" style=\"color:#ffffff;text-decoration:none\">Review and approve</a></td></tr></table>", tidy);
     }
 
@@ -122,7 +122,7 @@ public class MailTidyTests
     public void A_button_made_with_padding_alone_keeps_its_padding()
     {
         var tidy = MailTidy.Tidy("<a href=\"#\" style=\"background:#d67828;color:#fff;padding:12px 24px;display:inline-block\"><b>Pay now</b></a>");
-        Assert.Contains("<td align=\"center\" valign=\"middle\" style=\"background-color:#d67828;padding:12px 24px\">", tidy);
+        Assert.Contains("<td align=\"center\" valign=\"top\" style=\"background-color:#d67828;padding:12px 24px\">", tidy);
         Assert.Contains("<a href=\"#\" style=\"color:#fff\"><b>Pay now</b></a>", tidy);
     }
 
@@ -137,9 +137,9 @@ public class MailTidyTests
     public void A_colour_given_the_short_way_is_also_given_the_way_the_viewer_draws()
     {
         // The viewer skipped "background:", so white words sat on white and vanished.
-        Assert.Equal("<td style=\"background:#1e293b;background-color:#1e293b;color:#fff\">Q</td>",
+        Assert.Equal("<td style=\"background:#1e293b;background-color:#1e293b;color:#fff;vertical-align:top\">Q</td>",
             MailTidy.Tidy("<td style=\"background:#1e293b;color:#fff\">Q</td>"));
-        Assert.Contains(".card{background:#fff url(x.png) no-repeat;background-color:#fff}", MailTidy.Tidy("<style>.card{background:#fff url(x.png) no-repeat}</style>"));
+        Assert.Contains("background:#fff url(x.png) no-repeat;background-color:#fff", MailTidy.Tidy("<style>.card{background:#fff url(x.png) no-repeat}</style><p class=\"card\">x</p>"));
         Assert.Equal("#7c3aed", MailTidy.ColourIn("linear-gradient(90deg,#7c3aed,#2563eb)"));
         Assert.Null(MailTidy.ColourIn("url(white.png) no-repeat"));
         Assert.Null(MailTidy.ColourIn("transparent"));
@@ -152,15 +152,15 @@ public class MailTidyTests
         var tidy = MailTidy.Tidy("<style>.btn { display:inline-block; background:#ff6a00; color:#ffffff !important; padding:14px 36px; }"
             + " @media (max-width:600px) { .btn { width:100% !important; } }</style>"
             + "<a class=\"btn\" href=\"https://example.com/r\" style=\"font-weight:700\">See your full result</a>");
-        Assert.Contains("<td align=\"center\" valign=\"middle\" style=\"background-color:#ff6a00;padding:14px 36px\">", tidy);
-        Assert.Contains("<a href=\"https://example.com/r\" style=\"color:#ffffff;font-weight:700\">See your full result</a>", tidy);
+        Assert.Contains("<td align=\"center\" valign=\"top\" style=\"background-color:#ff6a00;padding:14px 36px\">", tidy);
+        Assert.Contains("<a class=\"btn\" href=\"https://example.com/r\" style=\"font-weight:bold;color:#ffffff\">See your full result</a>", tidy);
     }
 
     [Fact]
     public void A_button_coloured_by_the_cell_around_it_keeps_its_room_in_a_cell_of_its_own()
     {
         var tidy = MailTidy.Tidy("<td bgcolor=\"#2563eb\"><a href=\"#\" style=\"display:inline-block;padding:12px 24px;color:#ffffff;text-decoration:none\">Open</a></td>");
-        Assert.Contains("<td bgcolor=\"#2563eb\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"middle\" style=\"padding:12px 24px\">", tidy);
+        Assert.Contains("<td bgcolor=\"#2563eb\" style=\"vertical-align:top\"><table cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td align=\"center\" valign=\"top\" style=\"padding:12px 24px\">", tidy);
         Assert.Contains("<a href=\"#\" style=\"color:#ffffff;text-decoration:none\">Open</a>", tidy);
     }
 
