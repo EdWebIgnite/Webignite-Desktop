@@ -75,17 +75,41 @@ public static class MailAccounts
     /// </summary>
     public static MailAccount Suggest(string address, string displayName)
     {
-        var domain = address.Contains('@') ? address[(address.LastIndexOf('@') + 1)..].Trim().ToLowerInvariant() : "";
+        var domain = Domain(address);
+        var known = Known.FirstOrDefault(k => k.Domains.Contains(domain));
         return new MailAccount
         {
             Id = MailAccount.NewId(),
             DisplayName = displayName.Trim(),
             Address = address.Trim().ToLowerInvariant(),
-            ImapHost = domain.Length == 0 ? "" : "mail." + domain,
-            SmtpHost = domain.Length == 0 ? "" : "smtp." + domain,
+            ImapHost = known.Imap ?? (domain.Length == 0 ? "" : "mail." + domain),
+            SmtpHost = known.Smtp ?? (domain.Length == 0 ? "" : "smtp." + domain),
+            SmtpPort = known.SmtpPort is > 0 and var port ? port : 465,
             SendsInvoices = address.Trim().StartsWith("accounts@", StringComparison.OrdinalIgnoreCase),
         };
     }
+
+    // The big mail services, whose servers aren't named after the address.
+    private static readonly (string[] Domains, string? Imap, string? Smtp, int SmtpPort)[] Known =
+    [
+        (["gmail.com", "googlemail.com"], "imap.gmail.com", "smtp.gmail.com", 465),
+        (["outlook.com", "hotmail.com", "live.com", "msn.com", "outlook.co.za", "hotmail.co.za", "live.co.za"], "outlook.office365.com", "smtp-mail.outlook.com", 587),
+        (["yahoo.com", "ymail.com", "yahoo.co.za", "yahoo.co.uk"], "imap.mail.yahoo.com", "smtp.mail.yahoo.com", 465),
+        (["icloud.com", "me.com", "mac.com"], "imap.mail.me.com", "smtp.mail.me.com", 587),
+    ];
+
+    private static string Domain(string address) => address.Contains('@') ? address[(address.LastIndexOf('@') + 1)..].Trim().ToLowerInvariant() : "";
+
+    /// <summary>What to know before typing the password of a mailbox at one of the big services; null for any other.</summary>
+    public static string? SignInNote(string address) => Domain(address) switch
+    {
+        "gmail.com" or "googlemail.com" => "Gmail takes an app password here, made in the Google account under Security. The usual password isn't accepted.",
+        "icloud.com" or "me.com" or "mac.com" => "iCloud takes an app-specific password here, made in the Apple account. The usual password isn't accepted.",
+        "yahoo.com" or "ymail.com" or "yahoo.co.za" or "yahoo.co.uk" => "Yahoo takes an app password here, made in the Yahoo account under Security. The usual password isn't accepted.",
+        "outlook.com" or "hotmail.com" or "live.com" or "msn.com" or "outlook.co.za" or "hotmail.co.za" or "live.co.za" =>
+            "Microsoft no longer lets mail programs sign in with a password, so this mailbox will probably be refused.",
+        _ => null,
+    };
 
     public static IReadOnlyList<string> Check(MailAccount account, IEnumerable<MailAccount> others)
     {

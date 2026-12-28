@@ -37,7 +37,48 @@ public sealed record MeetingInvite
 
     /// <summary>The invite itself gave the day and time, so they can be trusted; otherwise they were guessed from the mail's words.</summary>
     public bool FromInvite { get; init; }
+
+    /// <summary>The invite's version: its SEQUENCE, which goes up as the meeting changes, and when this one was written (its DTSTAMP).</summary>
+    public int? Sequence { get; init; }
+    public DateTimeOffset? Stamp { get; init; }
+
+    /// <summary>
+    /// Whether this invite is a later word on the meeting than what the calendar has it as. One added before versions were
+    /// kept is only known not to be behind the very mail it was added from.
+    /// </summary>
+    public bool IsNewerThan(CalendarEvent entry, string mailKey)
+    {
+        if (entry.InviteSequence is null && entry.InviteStamp is null)
+            return entry.MailId != mailKey;
+        var had = entry.InviteSequence ?? 0;
+        var says = Sequence ?? 0;
+        return says != had ? says > had : entry.InviteStamp is { } then && Stamp is { } now && now > then;
+    }
+
+    /// <summary>What a newer invite says otherwise than the calendar: another day or start, else another end or place. A repeating one is <see cref="RepeatsChanged"/>'s.</summary>
+    public InviteChange ChangeFrom(CalendarEvent entry, string mailKey)
+    {
+        if (!FromInvite || Cancelled || Repeats is not null || Date is not { } day || entry.InviteId is null || !IsNewerThan(entry, mailKey))
+            return InviteChange.None;
+        if (entry.Date != day || entry.Start != Start)
+            return InviteChange.When;
+        // Without a version there is no telling whether the end or the place was changed by the person.
+        if (entry.InviteSequence is null && entry.InviteStamp is null)
+            return InviteChange.None;
+        return End is { } end && entry.End is { } ends && end != ends ? InviteChange.End
+            : Location is { Length: > 0 } place && !string.Equals(place.Trim(), entry.Location?.Trim(), StringComparison.OrdinalIgnoreCase) ? InviteChange.Place
+            : InviteChange.None;
+    }
+
+    /// <summary>Whether a newer repeating invite falls on other days or times, from today on, than the calendar has.</summary>
+    public bool RepeatsChanged(IReadOnlyList<CalendarEvent> entries, IReadOnlyList<DateOnly> days, DateOnly today, string mailKey) =>
+        FromInvite && !Cancelled && Repeats is not null && days.Count > 0 && entries.Count > 0
+        && entries.All(e => (e.InviteSequence is not null || e.InviteStamp is not null) && IsNewerThan(e, mailKey))
+        && !days.Where(d => d >= today).Select(d => (d, Start)).ToHashSet().SetEquals(entries.Where(e => e.Date >= today).Select(e => (e.Date, e.Start)));
 }
+
+/// <summary>What a newer invite changed about a meeting in the calendar.</summary>
+public enum InviteChange { None, When, End, Place }
 
 /// <summary>
 /// Finds the meeting in a mail, so it can be added to the calendar with one click: from the calendar invite Outlook,
@@ -186,6 +227,10 @@ public static partial class MeetingInvites
             JoinLink = link,
             FromInvite = true,
             InviteId = Text("UID"),
+            Sequence = int.TryParse(Text("SEQUENCE"), NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : null,
+            Stamp = fields.TryGetValue("DTSTAMP", out var stamp)
+                && DateTime.TryParseExact(stamp.Value.Trim().TrimEnd('Z'), "yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var written)
+                ? new DateTimeOffset(DateTime.SpecifyKind(written, DateTimeKind.Unspecified), TimeSpan.Zero) : null,
             IsAnswer = invite.Method is "REPLY" or "COUNTER" or "REFRESH" or "DECLINECOUNTER",
             Organiser = InviteAnswers.Organiser(invite),
             Cancelled = invite.Method == "CANCEL" || Text("STATUS")?.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase) == true,

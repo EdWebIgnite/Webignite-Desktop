@@ -32,6 +32,14 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-28-mail-fixes",
+        [
+            "Click an email address in a mail to write to it here.",
+            "Mail moved from Important, a category or a search stays on that list.",
+            "When a mail changes a meeting's end or place, or the dates of one that repeats, it offers to change it in your calendar.",
+            "Going through mail one at a time shows each mail's files, to open with a click.",
+            "A mailbox whose password was refused is tried less and less often, so the mail host doesn't block your PC. Type the password again to try at once.",
+        ], [Mail, Clients, Assistants]),
         new("2026-12-28-business-fixes",
         [
             "A retainer shows when it ends. Clear the date to let it go on, or to start one again that has ended.",

@@ -174,10 +174,11 @@ public sealed partial class RichTextEditor : Control
         var content = Math.Max(width - Padding.Left - Padding.Right, 40);
         var y = Padding.Top;
         var slotIndex = 0;
-        var numbers = new Dictionary<int, int>();
+        var numbers = new ListNumbers();
         TextBlock? previous = null;
         foreach (var block in document.Blocks)
         {
+            var number = numbers.Next(block);
             switch (block)
             {
                 case TextBlock paragraph:
@@ -200,25 +201,16 @@ public sealed partial class RichTextEditor : Control
                     TextLayout? marker = null;
                     var markerAt = default(Point);
                     Rect? box = null;
-                    if (paragraph.List == ListKind.None)
+                    if (paragraph.List == ListKind.Check)
                     {
-                        numbers.Clear();
-                    }
-                    else if (paragraph.List == ListKind.Check)
-                    {
-                        numbers.Remove(paragraph.Indent);
                         var lineHeight = layout.TextLines.Count > 0 ? layout.TextLines[0].Height : 16;
                         box = new Rect(origin.X - ListGap + 2, origin.Y + Math.Max((lineHeight - CheckSize) / 2, 0), CheckSize, CheckSize);
                     }
-                    else
+                    else if (paragraph.List != ListKind.None)
                     {
-                        foreach (var deeper in numbers.Keys.Where(k => k > paragraph.Indent).ToList())
-                            numbers.Remove(deeper);
                         var label = paragraph.List == ListKind.Bullet
                             ? (paragraph.Indent % 3) switch { 0 => "•", 1 => "◦", _ => "▪" }
-                            : (numbers[paragraph.Indent] = numbers.GetValueOrDefault(paragraph.Indent) + 1).ToString(CultureInfo.InvariantCulture) + ".";
-                        if (paragraph.List == ListKind.Bullet)
-                            numbers.Remove(paragraph.Indent);
+                            : (number ?? 1).ToString(CultureInfo.InvariantCulture) + ".";
                         var first = paragraph.Runs.Count > 0 ? paragraph.Runs[0].Format : default;
                         marker = new TextLayout(label, new Typeface(Body), Pixels(first.Size), Brush("PaperText"));
                         markerAt = new Point(origin.X - ListGap + 4, origin.Y);
@@ -243,7 +235,6 @@ public sealed partial class RichTextEditor : Control
                     y += 4;
                     placed.Add(new Placed(slot, new Rect(x, y, Math.Max(w, 8), Math.Max(h, 8)), Kind: "picture"));
                     y += Math.Max(h, 8) + 4;
-                    numbers.Clear();
                     previous = null;
                     break;
                 }
@@ -252,7 +243,6 @@ public sealed partial class RichTextEditor : Control
                     var slot = slots[slotIndex++];
                     placed.Add(new Placed(slot, new Rect(left, y, content, 17), Kind: "rule"));
                     y += 17;
-                    numbers.Clear();
                     previous = null;
                     break;
                 }
@@ -276,7 +266,6 @@ public sealed partial class RichTextEditor : Control
                     }
                     placed.Add(new Placed(null, new Rect(left, top, cellWidth * columns, y - top), Kind: "table"));
                     y += 4;
-                    numbers.Clear();
                     previous = null;
                     break;
                 }

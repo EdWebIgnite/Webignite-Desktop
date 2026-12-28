@@ -70,7 +70,7 @@ public sealed class MorningSweeper(AppServices services)
         if (settings.GoneQuiet || settings.KeepInTouch)
             await services.MailBeyond.LookAsync(now);
         var looked = await Task.Run(() => Look(settings, now, readPdf: true));
-        result = Keep(result, looked);
+        result = Keep(result, looked).After(services.Settings.Morning);
         services.Settings.Morning = result;
         Changed?.Invoke();
         TellIfReady(now);

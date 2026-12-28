@@ -25,6 +25,7 @@ public partial class MailViewModel
             SetStatus("Everything in the inbox is in a group already.", false);
             return;
         }
+        SetStatus("", false);
         var sorted = new List<(string Keyword, IReadOnlyList<MailSummary> Mail)>();
         foreach (var group in toSort.GroupBy(s => s.Group))
         {
@@ -32,11 +33,15 @@ public partial class MailViewModel
             if (await SetCategory(keyword, true, [.. group.Select(s => s.Mail)], learn: false) is { Count: > 0 } done)
                 sorted.Add((keyword, done));
         }
-        SetStatus($"Sorted {Count(toSort.Count)}: " + string.Join(", ", toSort.GroupBy(s => s.Group).OrderByDescending(g => g.Count())
-            .Select(g => $"{g.Count()} {Triage.Name(g.Key, MailTriage.Groups(services))}")) + ". Move any that are wrong and it learns.", false);
+        var changed = sorted.Sum(s => s.Mail.Count);
+        var problem = StatusIsProblem ? Status : null;
+        if (changed == 0)
+            return; // what the server said is showing
+        SetStatus($"Sorted {(changed == toSort.Count ? Count(changed) : $"{changed} of {toSort.Count} messages")}: "
+            + string.Join(", ", sorted.OrderByDescending(s => s.Mail.Count).Select(s => $"{s.Mail.Count} {Triage.Name(s.Keyword, MailTriage.Groups(services))}"))
+            + (problem is null ? ". Move any that are wrong and it learns." : $". The rest: {problem}"), problem is not null);
         // Sorting by itself learns nothing, so Undo only has to take off the groups this run put on.
-        if (sorted.Count > 0)
-            services.OfferUndo($"Sorted {Count(sorted.Sum(s => s.Mail.Count))} into groups", () => Unsort(sorted).Forget("Taking mail out of the groups", tell: true));
+        services.OfferUndo($"Sorted {Count(changed)} into groups", () => Unsort(sorted).Forget("Taking mail out of the groups", tell: true));
     }
 
     // Undo for Sort into groups: each mail comes out of the group this run put it in, if it is still in it

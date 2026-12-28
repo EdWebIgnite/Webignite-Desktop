@@ -27,9 +27,29 @@ public partial class MailReaderViewModel
     public bool MeetingCancelled => meeting is { Cancelled: true };
     public bool CanTakeOutMeeting => MeetingCancelled && MeetingAdded;
 
-    /// <summary>The invite now says another day, time or place than what is in the calendar.</summary>
-    public bool MeetingHasChanged => MeetingAdded && meeting is { FromInvite: true, Cancelled: false, Repeats: null, Date: not null } now
-        && addedMeeting!.InviteId is not null && (addedMeeting.Date != now.Date || addedMeeting.Start != now.Start);
+    /// <summary>The invite is newer than what is in the calendar and says another day, time or place, or other dates for a repeating one.</summary>
+    public bool MeetingHasChanged => Change != InviteChange.None || DatesChanged;
+
+    private InviteChange Change => addedMeeting is { } had && meeting is { } now ? now.ChangeFrom(had, MeetingKey) : InviteChange.None;
+
+    private bool DatesChanged => meeting is { Repeats: not null } now && now.RepeatsChanged(addedAll, MeetingDays, DateOnly.FromDateTime(DateTime.Today), MeetingKey);
+
+    // The dates of a repeating meeting kept in Google are Google's to change; those kept here can be put right from here.
+    private bool DatesInGoogle => DatesChanged && addedAll.Any(e => e.GoogleId is not null);
+
+    /// <summary>Whether the button that puts the calendar right is offered.</summary>
+    public bool CanMoveMeeting => MeetingHasChanged && !DatesInGoogle;
+
+    // "This meeting changed to Friday, 9 October at 10:00. Your calendar still has ...", by what the newer invite changed.
+    private string ChangedText => Change switch
+    {
+        InviteChange.When => $"This meeting changed to {When(meeting!.Date!.Value, meeting.Start)}. Your calendar still has {When(addedMeeting!.Date, addedMeeting.Start)}.",
+        InviteChange.End => $"This meeting now ends at {Clock(meeting!.End!.Value)}. Your calendar still has {Clock(addedMeeting!.End!.Value)}.",
+        InviteChange.Place => $"This meeting is now at {meeting!.Location}." + (addedMeeting!.Location is { Length: > 0 } place ? $" Your calendar still has {place}." : " Your calendar has no place for it."),
+        _ => "The dates of this repeating meeting changed. Your calendar still has the old ones." + (DatesInGoogle ? " Change them in Google Calendar." : ""),
+    };
+
+    private static string Clock(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>The days a repeating invite would add, this one included; one when it doesn't repeat.</summary>
     private IReadOnlyList<DateOnly> MeetingDays => meeting is { Repeats: { } rule, Date: { } first }
@@ -69,7 +89,7 @@ public partial class MailReaderViewModel
 
     public string MeetingLead => MeetingCancelled
             ? addedMeeting is { } off ? $"This meeting was cancelled. It is still in your calendar {(AddedDates > 1 ? $"on {AddedDates} dates, next" : "for")} {When(off.Date, off.Start)}." : "This meeting was cancelled. It isn't in your calendar."
-        : MeetingHasChanged ? $"This meeting changed to {When(meeting!.Date!.Value, meeting.Start)}. Your calendar still has {When(addedMeeting!.Date, addedMeeting.Start)}."
+        : MeetingHasChanged ? ChangedText
         : addedMeeting is { } added
         ? AddedDates > 1 ? $"In your calendar on {AddedDates} dates, next {When(added.Date, added.Start)}." : $"In your calendar for {When(added.Date, added.Start)}."
         : meeting is { Repeats: not null } && MeetingDays.Count < 2 ? "This mail is an invite to a meeting that repeats. Ignis can only add this one date."
@@ -88,6 +108,7 @@ public partial class MailReaderViewModel
     private int AddedDates => addedAll.Select(e => e.Date).Distinct().Count();
 
     private string bodyText = "";
+    private bool lookedForMeeting;
 
     /// <summary>The open mail's words as plain text, for reading a booking or a date out of it.</summary>
     internal string BodyText => bodyText;
@@ -100,6 +121,10 @@ public partial class MailReaderViewModel
 
     private void FindMeeting(Webignite.Core.Mail.MailBody body)
     {
+        // Shown again with its pictures: the bar stays as the person has it.
+        if (lookedForMeeting)
+            return;
+        lookedForMeeting = true;
         var received = DateOnly.FromDateTime(Summary.Date.LocalDateTime);
         bodyText = body.Text;
         calendarText = body.Calendar;
@@ -152,7 +177,7 @@ public partial class MailReaderViewModel
     {
         foreach (var name in new[] { nameof(HasMeeting), nameof(CanOfferMeeting), nameof(MeetingAdded), nameof(MeetingCanBeAdded), nameof(MeetingLink), nameof(CanJoinMeeting), nameof(MeetingLead),
             nameof(MeetingDiaries), nameof(CanPickDiary), nameof(CanAnswerMeeting), nameof(MeetingAnswerText),
-            nameof(MeetingCancelled), nameof(CanTakeOutMeeting), nameof(MeetingHasChanged), nameof(MeetingRepeats), nameof(MeetingRepeatsText) })
+            nameof(MeetingCancelled), nameof(CanTakeOutMeeting), nameof(MeetingHasChanged), nameof(CanMoveMeeting), nameof(MeetingRepeats), nameof(MeetingRepeatsText) })
             OnPropertyChanged(name);
     }
 
@@ -168,7 +193,7 @@ public partial class MailReaderViewModel
     {
         var (made, note) = await services.GoogleDiaries.PutInviteAsync(meeting!, entries, MeetingDiary, answer, ShowMeetingAgain);
         addedAll = made;
-        addedMeeting = made[0];
+        addedMeeting = made.Count > 0 ? made[0] : null;
         MeetingChanged();
         MeetingMessage = note ?? "";
     }
@@ -218,6 +243,8 @@ public partial class MailReaderViewModel
             TimeZone = meeting.TimeZone,
             MailId = MeetingKey,
             InviteId = meeting.InviteId,
+            InviteSequence = meeting.FromInvite ? meeting.Sequence : null,
+            InviteStamp = meeting.Stamp,
             Calendar = MeetingDiary?.Key,
             Attendees = meeting.Organiser is { } organiser ? [organiser.Display] : [],
             Customer = ClientMail.For(services.Clients.List(), Summary.From?.Address)?.Name,
@@ -311,17 +338,46 @@ public partial class MailReaderViewModel
     [RelayCommand]
     private async Task MoveMeeting()
     {
-        if (!MeetingHasChanged || addedMeeting is not { } was || meeting is not { Date: { } day } now)
+        if (!CanMoveMeeting || addedMeeting is not { } was || meeting is not { Date: { } day } now)
             return;
+        if (DatesChanged)
+        {
+            ChangeDates(was, now);
+            return;
+        }
         var problem = await services.GoogleDiaries.MoveInviteAsync(was, was with
         {
             Date = day, Start = now.Start, End = now.Start is { } start ? now.End ?? CalendarEvents.EndOf(start) : null,
-            Location = now.Location ?? was.Location, JoinLink = now.JoinLink ?? was.JoinLink,
+            Location = now.Location ?? was.Location, JoinLink = now.JoinLink ?? was.JoinLink, InviteSequence = now.Sequence, InviteStamp = now.Stamp,
         });
         ShowMeetingAgain();
         MeetingMessage = problem ?? "";
         if (problem is null)
             services.OfferUndo($"Moved {was.Title}", () => PutBackAsync(was).Forget("Putting the meeting back", tell: true));
+    }
+
+    // A repeating meeting kept on this PC takes its new dates: those from today on go, and the invite's come in their place.
+    private void ChangeDates(CalendarEvent was, MeetingInvite now)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var before = addedAll;
+        List<CalendarEvent> going = [.. addedAll.Where(e => e.Date >= today)];
+        List<CalendarEvent> coming = [.. MeetingDays.Where(d => d >= today).Select(d => was with
+        {
+            Id = CalendarEvent.NewId(), Date = d, Start = now.Start, End = now.Start is { } start ? now.End ?? CalendarEvents.EndOf(start) : null,
+            Location = now.Location ?? was.Location, JoinLink = now.JoinLink ?? was.JoinLink, InviteSequence = now.Sequence, InviteStamp = now.Stamp,
+        })];
+        void Swap(IEnumerable<CalendarEvent> gone, IEnumerable<CalendarEvent> come, IReadOnlyList<CalendarEvent> all)
+        {
+            foreach (var entry in gone)
+                services.Store.DeleteEvent(entry.Id);
+            foreach (var entry in come)
+                services.Store.SaveEvent(entry);
+            addedAll = all;
+            ShowMeetingAgain();
+        }
+        Swap(going, coming, [.. before.Except(going), .. coming]);
+        services.OfferUndo($"Changed the dates of {was.Title}", () => Swap(coming, going, before));
     }
 
     private async Task PutBackAsync(CalendarEvent was)

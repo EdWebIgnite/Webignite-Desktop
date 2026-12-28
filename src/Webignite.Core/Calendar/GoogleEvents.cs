@@ -45,6 +45,7 @@ public static class GoogleEvents
             GoogleId = id,
             GoogleCalendarId = googleCalendarId,
             InviteId = Str(e["iCalUID"]),
+            InviteSequence = e["sequence"] is JsonValue version && version.TryGetValue<int>(out var sequence) ? sequence : null,
             TaskId = Str(e["extendedProperties"]?["private"]?[TaskProperty]),
             Private = Str(e["visibility"]) is "private" or "confidential",
             // Shown as free there, or one of the entries Google makes that take no time: a birthday, where someone works.
@@ -124,6 +125,8 @@ public static class GoogleEvents
         }
         var body = New(entry, zone, []);
         body["iCalUID"] = inviteId;
+        if (made.InviteSequence is { } version)
+            body["sequence"] = version;
         if (repeats is null)
             return body;
         var by = entry.Date.DayNumber - made.Date.DayNumber;
@@ -200,7 +203,8 @@ public static class GoogleEvents
         var gone = stored.Where(e => e.GoogleCalendarId == googleCalendarId && e.Date >= from && e.Date <= to && !readIds.Contains(e.Id)).Select(e => e.Id).ToList();
         var byId = stored.ToDictionary(e => e.Id, StringComparer.Ordinal);
         // An event read again keeps what only Webignite knows about it: the mail it came from, its zone and the customer.
-        var save = read.Select(e => byId.TryGetValue(e.Id, out var was) ? e with { MailId = was.MailId, Customer = was.Customer, TaskId = e.TaskId ?? was.TaskId, InviteId = e.InviteId ?? was.InviteId, TimeZone = was.TimeZone } : e)
+        var save = read.Select(e => byId.TryGetValue(e.Id, out var was) ? e with { MailId = was.MailId, Customer = was.Customer, TaskId = e.TaskId ?? was.TaskId, InviteId = e.InviteId ?? was.InviteId, TimeZone = was.TimeZone,
+                InviteStamp = was.InviteStamp, InviteSequence = e.InviteSequence is { } now && was.InviteSequence is { } had ? Math.Max(now, had) : e.InviteSequence ?? was.InviteSequence } : e)
             .Where(e => !byId.TryGetValue(e.Id, out var was) || was != e).ToList();
         return (save, gone);
     }

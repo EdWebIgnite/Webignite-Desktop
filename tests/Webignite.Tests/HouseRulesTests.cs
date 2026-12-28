@@ -148,6 +148,22 @@ public sealed partial class HouseRulesTests
             "Pages read and change quotes, invoices and clients through services.Documents and services.Clients, never the store.");
     }
 
+    [GeneratedRegex("(?:Static|Dynamic)Resource (Icon\\.\\w+)|x:Key=\"(Icon\\.\\w+)\"")]
+    private static partial Regex IconName();
+
+    [Fact]
+    public void Every_icon_a_page_names_is_there()
+    {
+        // One that isn't draws nothing and says nothing.
+        foreach (var app in new[] { "Webignite.Desktop", "Webignite.Phone" })
+        {
+            var names = Files("*.axaml", Path.Combine(Src, app)).SelectMany(f => IconName().Matches(File.ReadAllText(f))).ToList();
+            var made = names.Select(m => m.Groups[2].Value).ToHashSet(StringComparer.Ordinal);
+            Assert.NotEmpty(made);
+            None([.. names.Select(m => m.Groups[1].Value).Where(n => n.Length > 0 && !made.Contains(n)).Distinct()], $"An icon named in {app} that isn't among its icons.");
+        }
+    }
+
     [Fact]
     public void Heavy_libraries_stay_in_Tools()
     {

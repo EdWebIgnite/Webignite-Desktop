@@ -4,7 +4,7 @@ using Webignite.Core.Mail;
 namespace Webignite.Mail;
 
 /// <summary>Turns a raw message into what the reader shows, and gets attachments out of it.</summary>
-public static class MailReader
+public static partial class MailReader
 {
     /// <summary>The message, taken apart. Throws <see cref="MailUnreadableException"/> when it isn't written as mail is.</summary>
     public static MimeMessage Parse(byte[] mime)
@@ -98,9 +98,9 @@ public static class MailReader
     /// </summary>
     internal static IReadOnlyList<MimeEntity> Files(MimeMessage message)
     {
-        var html = message.HtmlBody ?? "";
+        var shown = PicturesIn(message.HtmlBody ?? "");
         return [.. message.Attachments, .. message.BodyParts.OfType<MimePart>().Where(p => !p.IsAttachment && !string.IsNullOrWhiteSpace(p.FileName)
-            && !(p.ContentId is { Length: > 0 } id && html.Contains("cid:" + id, StringComparison.OrdinalIgnoreCase)))];
+            && !(p.ContentId is { Length: > 0 } id && shown.Contains(id)))];
     }
 
     public static IReadOnlyList<MailAttachment> Attachments(MimeMessage message) =>
@@ -154,16 +154,47 @@ public static class MailReader
     /// <summary>Pictures sent inside the mail (cid: links) are shown from the message itself.</summary>
     internal static string InlineImages(MimeMessage message, string html)
     {
+        var pictures = new Dictionary<string, MimePart>(StringComparer.OrdinalIgnoreCase);
         foreach (var part in message.BodyParts.OfType<MimePart>())
+            if (part.ContentId is { Length: > 0 } id && part.Content is not null && part.ContentType.MediaType.Equals("image", StringComparison.OrdinalIgnoreCase))
+                pictures.TryAdd(id, part);
+        if (pictures.Count == 0)
+            return html;
+        var read = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        return PictureLink().Replace(html, m =>
         {
-            if (string.IsNullOrEmpty(part.ContentId) || part.Content is null
-                || !part.ContentType.MediaType.Equals("image", StringComparison.OrdinalIgnoreCase))
-                continue;
-            using var data = new MemoryStream();
-            part.Content.DecodeTo(data);
-            var uri = $"data:{part.ContentType.MimeType};base64,{Convert.ToBase64String(data.ToArray())}";
-            html = html.Replace("cid:" + part.ContentId, uri, StringComparison.OrdinalIgnoreCase);
-        }
-        return html;
+            var id = PictureId(m);
+            if (!pictures.TryGetValue(id, out var part))
+                return m.Value;
+            if (!read.TryGetValue(id, out var uri))
+            {
+                using var data = new MemoryStream();
+                part.Content!.DecodeTo(data);
+                read[id] = uri = $"data:{part.ContentType.MimeType};base64,{Convert.ToBase64String(data.ToArray())}";
+            }
+            return m.Groups["before"].Value + uri;
+        });
     }
+
+    /// <summary>The names of the pictures some HTML shows from the mail itself, whole: "image1" isn't in one that shows only "image10".</summary>
+    internal static IReadOnlySet<string> PicturesIn(string html) =>
+        PictureLink().Matches(html).Select(PictureId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // The name as it stands in the message: a link writes "@" as "%40" and "&" as "&amp;".
+    private static string PictureId(System.Text.RegularExpressions.Match link)
+    {
+        var written = System.Net.WebUtility.HtmlDecode(link.Groups["id"].Value).Trim();
+        try
+        {
+            return Uri.UnescapeDataString(written).Trim('<', '>');
+        }
+        catch (UriFormatException)
+        {
+            return written;
+        }
+    }
+
+    // In quotes a name runs to the closing quote; without them (or in a style's url()) to the first space or bracket.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<before>"")cid:(?<id>[^""]+)|(?<before>')cid:(?<id>[^']+)|(?<before>)\bcid:(?<id>[^\s""'<>()]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex PictureLink();
 }

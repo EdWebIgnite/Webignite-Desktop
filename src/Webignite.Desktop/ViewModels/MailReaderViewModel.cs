@@ -29,7 +29,7 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     public bool CanWrite => mime is not null;
 
     /// <summary>The whole conversation this mail is in, oldest first. Just this mail when there is no conversation.</summary>
-    public IReadOnlyList<MailSummary> Thread { get; init; } = [summary];
+    public IReadOnlyList<MailSummary> Thread { get; internal set; } = [summary];
 
     public bool HasThread => Thread.Count > 1;
 
@@ -198,6 +198,14 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
         RefreshCategories();
     }
 
+    /// <summary>Mail in the open conversation moved to another folder: the reader goes on with it there.</summary>
+    internal void Follow(IReadOnlyDictionary<(string, string, uint), MailSummary> moved)
+    {
+        Thread = [.. Thread.Select(m => moved.GetValueOrDefault(MailViewModel.Key(m), m))];
+        if (moved.TryGetValue(MailViewModel.Key(Summary), out var now))
+            Update(now);
+    }
+
     internal void RefreshCategories()
     {
         OnPropertyChanged(nameof(Categories));
@@ -206,6 +214,9 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
 
     [RelayCommand]
     private void Reply() => Write(all: false);
+
+    /// <summary>Opens a reply, for Focus. False when another mail is being written.</summary>
+    internal bool StartReply() => Write(all: false);
 
     [RelayCommand]
     private void ReplyAll() => Write(all: true);
@@ -220,13 +231,16 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
 
     public bool HasRepliesElsewhere => RepliesElsewhere.Length > 0;
 
-    private void Write(bool all)
+    private bool Write(bool all)
     {
         if (mime is null)
-            return;
+            return false;
         var mine = owner.Accounts.Select(a => a.Address).ToList();
-        if (owner.Compose(MailComposer.Reply(mime, account, mine, all), source: null, answering: Summary) && HasRepliesElsewhere && owner.Composer is { } reply)
+        if (!owner.Compose(MailComposer.Reply(mime, account, mine, all), source: null, answering: Summary))
+            return false;
+        if (HasRepliesElsewhere && owner.Composer is { } reply)
             reply.Message = RepliesElsewhere;
+        return true;
     }
 
     [RelayCommand]
@@ -273,11 +287,9 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
             owner.ShowWriting();
             return;
         }
-        // Saving the edited draft makes a new one, so a send set for this one would find nothing: it is taken off,
-        // but only once the editor has opened it (it refuses while another mail is being written).
-        var scheduled = Scheduled is not null;
-        if (owner.Compose(MailComposer.FromDraft(mime, account, Summary.Uid), source: mime) && scheduled)
-            owner.SendingPart.Unschedule(account.Id, Summary.Uid);
+        // A send set for it is only taken off once the editor has opened it (it refuses while another mail is being written).
+        if (owner.Compose(MailComposer.FromDraft(mime, account, Summary.Uid), source: mime))
+            owner.SendingPart.EditorOpened(account.Id, Summary.Uid);
     }
 
     /// <summary>The send set for this draft, if it is one waiting to go later.</summary>
@@ -297,8 +309,14 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     [RelayCommand]
     private void SaveAll()
     {
-        var saved = Attachments.Select(a => a.SaveToDownloads()).OfType<string>().ToList();
-        AttachmentMessage = saved.Count == 0 ? "" : $"Saved {saved.Count} file{(saved.Count == 1 ? "" : "s")} to Downloads.";
+        var problems = new List<string>();
+        var saved = 0;
+        foreach (var attachment in Attachments)
+            if (attachment.SaveToDownloads() is not null)
+                saved++;
+            else
+                problems.Add(AttachmentMessage);
+        AttachmentMessage = string.Join(" ", [.. problems.Where(p => p.Length > 0), .. saved == 0 ? (string[])[] : [$"Saved {saved} file{(saved == 1 ? "" : "s")} to Downloads."]]);
     }
 
     internal bool Copy(MailAttachment attachment, Stream into)
@@ -384,7 +402,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
             if (reader.Save(attachment, Path.GetDirectoryName(path)!, Path.GetFileName(path)) is { } saved)
                 reader.Said($"Saved {Path.GetFileName(saved)}.");
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             reader.Said($"Couldn't save {Name}: {e.Message}");
         }
@@ -406,7 +424,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
                 reader.Services.Go.ShowFile(path);
             }
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             reader.Said($"Couldn't save {Name}: {e.Message}");
         }
@@ -469,7 +487,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
         {
             return reader.Save(attachment, AppServices.DownloadsFolder());
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             reader.Said($"Couldn't save {Name}: {e.Message}");
             return null;
@@ -502,7 +520,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
             else
                 AppServices.OpenFile(path);
         }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             reader.Said($"Couldn't open {Name}: {e.Message}");
         }

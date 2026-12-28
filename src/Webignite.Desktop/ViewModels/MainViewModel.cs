@@ -1174,7 +1174,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>A mail is waiting to go, on its way or being written.</summary>
-    public bool HasMailGoing => Built<MailViewModel>(Page.Mail).Any(m => m.HoldsWork);
+    public bool HasMailGoing => Built<MailViewModel>(Page.Mail).Any(m => m.HasMailGoing);
 
     /// <summary>Sends the mail that waits and saves the one being written. Returns what couldn't be done, or null.</summary>
     public async Task<string?> FinishMailAsync()

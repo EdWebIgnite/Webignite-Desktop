@@ -60,40 +60,54 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
     [RelayCommand]
     private void CancelSnoozePick() => PickingSnooze = false;
 
-    /// <summary>Moves the mail to the Snoozed folder of its mailbox, making the folder the first time.</summary>
-    internal async Task SnoozeUntil(DateTimeOffset until, IReadOnlyList<MailSummary> mail)
+    /// <summary>Moves the mail to the Snoozed folder of its mailbox, making the folder the first time. True when all of it is snoozed.</summary>
+    internal async Task<bool> SnoozeUntil(DateTimeOffset until, IReadOnlyList<MailSummary> mail)
     {
         var withId = mail.Where(m => !string.IsNullOrWhiteSpace(m.MessageId)).ToList();
         var skipped = mail.Count - withId.Count;
         var snoozed = new List<SnoozedMail>();
         var moved = new List<MailSummary>();
-        foreach (var (account, list) in page.ByMailbox(withId))
+        string? partly = null;
+        foreach (var (account, all) in page.ByMailbox(withId))
         {
-            var ok = await page.Run(async () =>
+            // Mail already in Snoozed stays there and only gets another time.
+            var folders = services.Store.ListMailFolders(account.Id);
+            var there = folders.FirstOrDefault(Snooze.IsSnoozeFolder)?.Path;
+            var list = all.Where(m => m.Folder != there).ToList();
+            var ok = list.Count == 0 || await page.Run(async () =>
             {
                 var folder = services.Store.ListMailFolders(account.Id).FirstOrDefault(Snooze.IsSnoozeFolder)
                     ?? (services.IsDemo ? new MailFolder { AccountId = account.Id, Path = Snooze.FolderName, Name = Snooze.FolderName }
                         : await services.Mail.CreateFolderAsync(account, null, Snooze.FolderName));
-                await page.MoveMailAsync(account, list, folder.Path);
+                try
+                {
+                    await page.MoveMailAsync(account, list, folder.Path);
+                }
+                catch (MailPartlyMovedException e)
+                {
+                    (list, partly) = ([.. e.Gone], e.Message);
+                }
             }, quiet: true);
             if (!ok)
                 continue;
             moved.AddRange(list);
-            snoozed.AddRange(list.Select(m => new SnoozedMail
+            var known = services.Settings.Snooze.Snoozed;
+            snoozed.AddRange(list.Concat(all.Where(m => m.Folder == there)).Select(m => new SnoozedMail
             {
-                AccountId = account.Id, MessageId = m.MessageId!.Trim(), BackTo = m.Folder, Until = until, Subject = m.Subject,
+                AccountId = account.Id, MessageId = m.MessageId!.Trim(), BackTo = Snooze.ComesFrom(m, known, folders), Until = until, Subject = m.Subject,
             }));
         }
         if (snoozed.Count > 0)
         {
             var settings = services.Settings.Snooze;
-            services.Settings.Snooze = settings with { Snoozed = [.. settings.Snoozed, .. snoozed] };
+            services.Settings.Snooze = settings with { Snoozed = Snooze.With(settings.Snoozed, snoozed) };
             page.RemovedAndReload(moved);
-            page.SetStatus($"Snoozed {MailViewModel.Count(moved.Count)} {Snooze.Until(until, DateTimeOffset.Now)}. Ignis on this PC brings {(moved.Count == 1 ? "it" : "them")} back."
-                + (skipped > 0 ? $" {MailViewModel.Count(skipped)} couldn't be snoozed, as the mail server gave no ID to find it again by." : ""), false);
+            page.SetStatus($"Snoozed {MailViewModel.Count(snoozed.Count)} {Snooze.Until(until, DateTimeOffset.Now)}. Ignis on this PC brings {(snoozed.Count == 1 ? "it" : "them")} back."
+                + (partly is null ? "" : " " + partly) + (skipped > 0 ? $" {MailViewModel.Count(skipped)} couldn't be snoozed, as the mail server gave no ID to find it again by." : ""), partly is not null);
         }
         else if (skipped > 0)
             page.SetStatus("This mail can't be snoozed: the mail server gave no ID to find it again by.", true);
+        return snoozed.Count == mail.Count;
     }
 
     /// <summary>When a mail counts as arriving for the list's order: mail back from snooze counts from when it came back.</summary>

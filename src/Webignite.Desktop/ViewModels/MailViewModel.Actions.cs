@@ -113,22 +113,45 @@ public partial class MailViewModel
     }
 
     [RelayCommand]
-    private Task Archive() => ArchiveMail(Targets());
+    private async Task Archive() => await ArchiveMail(Targets());
 
-    /// <summary>Archives this mail, with Undo (from the note or Ctrl+Z).</summary>
-    internal async Task ArchiveMail(IReadOnlyList<MailSummary> mail)
+    /// <summary>Archives this mail, with Undo (from the note or Ctrl+Z). True when all of it went.</summary>
+    internal async Task<bool> ArchiveMail(IReadOnlyList<MailSummary> mail)
     {
-        if (mail.Count == 0)
-            return;
+        var (gone, moved, problem) = await MoveEach(mail, ArchiveMailAsync);
+        if (gone.Count == 0)
+            return false;
+        RemovedAndReload(gone);
+        Said(MailMoves.Said("Archived", gone.Count), moved, problem: problem);
+        return gone.Count == mail.Count;
+    }
+
+    // Moves mail one mailbox at a time. What did move is told and can be undone, also when a mailbox stopped part way or refused.
+    private async Task<(IReadOnlyList<MailSummary> Gone, IReadOnlyList<MailMoved> Moved, string? Problem)> MoveEach(IReadOnlyList<MailSummary> mail,
+        Func<MailAccount, IReadOnlyList<MailSummary>, Task<IReadOnlyList<MailMoved>>> move)
+    {
         var gone = new List<MailSummary>();
         var moved = new List<MailMoved>();
+        var problems = new List<string>();
         foreach (var (account, group) in ByMailbox(mail))
-            if (await Run(async () => moved.AddRange(await ArchiveMailAsync(account, group)), quiet: true))
-                gone.AddRange(group);
-        if (gone.Count == 0)
-            return;
-        RemovedAndReload(gone);
-        Said(MailMoves.Said("Archived", gone.Count), moved);
+            await Run(async () =>
+            {
+                try
+                {
+                    moved.AddRange(await move(account, group));
+                    gone.AddRange(group);
+                }
+                catch (MailPartlyMovedException e)
+                {
+                    moved.AddRange(e.Moved);
+                    gone.AddRange(e.Gone);
+                    problems.Add(e.Message);
+                }
+            }, quiet: true, onError: problems.Add);
+        var problem = problems.Count == 0 ? null : string.Join(" ", problems.Distinct());
+        if (problem is not null && gone.Count == 0)
+            SetStatus(problem, true);
+        return (gone, moved, problem);
     }
 
     [RelayCommand]
@@ -167,17 +190,11 @@ public partial class MailViewModel
 
     private async Task DeleteNow(IReadOnlyList<MailSummary> mail)
     {
-        if (mail.Count == 0)
-            return;
-        var gone = new List<MailSummary>();
-        var moved = new List<MailMoved>();
-        foreach (var (account, group) in ByMailbox(mail))
-            if (await Run(async () => moved.AddRange(await DeleteMailAsync(account, group)), quiet: true))
-                gone.AddRange(group);
+        var (gone, moved, problem) = await MoveEach(mail, DeleteMailAsync);
         if (gone.Count == 0)
             return;
         RemovedAndReload(gone);
-        Said(MailMoves.Said("Deleted", gone.Count), moved);
+        Said(MailMoves.Said("Deleted", gone.Count), moved, problem: problem);
     }
 
     /// <summary>
@@ -188,6 +205,12 @@ public partial class MailViewModel
     {
         if (folder.Kind != FolderKind.Folder)
             return;
+        // Nothing brings mail back out of Snoozed unless it was snoozed.
+        if (Snooze.IsSnoozeFolder(folder.Folder))
+        {
+            SetStatus($"Mail in {folder.Name} comes back at a time. Use Snooze to pick when.", true);
+            return;
+        }
         var all = mail ?? Targets();
         var moving = all.Where(m => m.AccountId == folder.Mailbox.Id && m.Folder != folder.Path).ToList();
         if (moving.Count == 0)
@@ -196,14 +219,35 @@ public partial class MailViewModel
                 SetStatus("Mail can only move to a folder in its own mailbox.", true);
             return;
         }
-        IReadOnlyList<MailMoved> moved = [];
-        if (!await Run(async () => moved = await MoveMailAsync(folder.Mailbox, moving, folder.Path), quiet: true))
+        var (gone, moved, problem) = await MoveEach(moving, (account, group) => MoveMailAsync(account, group, folder.Path));
+        if (gone.Count == 0)
             return;
-        RemovedAndReload(moving);
-        LearnMoney(folder.Mailbox, moving, folder.Name);
+        // Important, a category and a search show mail wherever it is, so there it stays on the list, in its new folder.
+        var stays = ShowsEveryFolder && folder.Role is not (FolderRole.Trash or FolderRole.Junk) ? moved : [];
+        FollowMoved(stays);
+        var kept = stays.Select(m => Key(m.Was)).ToHashSet();
+        RemovedAndReload([.. gone.Where(m => !kept.Contains(Key(m)))]);
+        LearnMoney(folder.Mailbox, gone, folder.Name);
         var stayed = all.Count(m => m.AccountId != folder.Mailbox.Id);
-        Said(MailMoves.Said("Moved", moving.Count, folder.Name), moved,
-            stayed > 0 ? $" {Count(stayed)} from another mailbox stayed where it was." : "");
+        Said(MailMoves.Said("Moved", gone.Count, folder.Name), moved,
+            stayed > 0 ? $" {Count(stayed)} from another mailbox stayed where it was." : "", problem);
+    }
+
+    // A list of mail from any folder: Important, a category or project, or what a search found.
+    private bool ShowsEveryFolder => Filter != MailFilter.Waiting && (Search.Trim().Length > 0 || CurrentCategory is not null || CurrentFolder is { Kind: FolderKind.Important });
+
+    // Mail that moved but stays on the list: its rows, the open mail and what the server found point at where it is now.
+    private void FollowMoved(IReadOnlyList<MailMoved> moved)
+    {
+        if (moved.Count == 0)
+            return;
+        var now = moved.GroupBy(m => Key(m.Was)).ToDictionary(g => g.Key, g => g.Last().Now);
+        foreach (var row in Messages.Where(r => r.Thread.Any(m => now.ContainsKey(Key(m)))))
+            row.Update(now);
+        if (Reader is { } reader)
+            reader.Follow(now);
+        ServerFindsChanged(now);
+        AdjustCounts(moved.Where(m => !m.Was.Seen).SelectMany(m => new[] { (m.Was.AccountId, m.Was.Folder, -1), (m.Now.AccountId, m.Now.Folder, 1) }), []);
     }
 
     // Mail dragged out of a money folder teaches Ignis to leave that sender alone; into one, to sort them there.
@@ -219,9 +263,9 @@ public partial class MailViewModel
     }
 
     // Says what was done, with Undo (from the note or Ctrl+Z) when the server said where the mail went.
-    private void Said(string done, IReadOnlyList<MailMoved> moved, string more = "")
+    private void Said(string done, IReadOnlyList<MailMoved> moved, string more = "", string? problem = null)
     {
-        SetStatus(done + "." + more, false);
+        SetStatus(problem ?? done + "." + more, problem is not null);
         if (moved.Count > 0)
             services.OfferUndo(done, () => PutBack(moved).Forget("Putting mail back", tell: true));
     }
@@ -413,7 +457,7 @@ public partial class MailViewModel
         var here = mail.Select(m => m.Folder).Distinct().ToList();
         return Mailboxes.SelectMany(m => m.Folders)
             .Where(f => f.Kind == FolderKind.Folder && f.Mailbox.Id == mailboxes[0] && f.Role != FolderRole.Drafts
-                && !(here.Count == 1 && here[0] == f.Path))
+                && !Snooze.IsSnoozeFolder(f.Folder) && !(here.Count == 1 && here[0] == f.Path))
             .Select(f => new MailMenuItem(new string(' ', f.Depth * 4) + f.Name, () => MoveTo(f, mail)) { Icon = f.Icon })
             .ToList();
     }

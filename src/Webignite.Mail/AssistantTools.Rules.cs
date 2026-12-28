@@ -150,6 +150,8 @@ public sealed partial class AssistantTools
             throw new AssistantException(folder.Role is FolderRole.Trash or FolderRole.Junk
                 ? $"An assistant's rule can't move mail to {folder.Name}: deleting is the user's. They can make that rule themselves in Mail, Rules."
                 : $"A rule can't move mail to {folder.Name}. Pick another folder, or make one with create_mail_folder.");
+        if (Snooze.IsSnoozeFolder(folder))
+            throw new AssistantException($"{folder.Name} is where Ignis keeps mail put away until later, and nothing would bring this back. Pick another folder.");
         return folder.Path;
     }
 

@@ -11,6 +11,10 @@ namespace Webignite.Desktop;
 public sealed class MailCheck(AppServices services)
 {
     private bool running;
+    private TaskCompletionSource? finishing;
+
+    /// <summary>Done when the check running now is; done already when none is.</summary>
+    public Task Running => finishing?.Task ?? Task.CompletedTask;
 
     // Mail set for later that couldn't go, already told about, so the note isn't shown at every check.
     private readonly HashSet<string> toldNotSent = new(StringComparer.Ordinal);
@@ -27,6 +31,7 @@ public sealed class MailCheck(AppServices services)
         if (running)
             return null;
         running = true;
+        finishing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
             var accounts = services.Store.ListMailAccounts();
@@ -49,6 +54,7 @@ public sealed class MailCheck(AppServices services)
         finally
         {
             running = false;
+            finishing.TrySetResult();
         }
     }
 
@@ -79,6 +85,9 @@ public sealed class MailCheck(AppServices services)
         foreach (var item in due)
         {
             var account = accounts.FirstOrDefault(a => a.Id == item.AccountId);
+            // Its password was refused a moment ago: it goes when that is put right, and the check says so already.
+            if (account is not null && services.Mail.WaitsForPassword(account) is not null)
+                continue;
             var drafts = account is null ? null : services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Drafts);
             var sent = false;
             string? mayHaveGone = null;
@@ -98,6 +107,8 @@ public sealed class MailCheck(AppServices services)
                         message.Date = DateTimeOffset.Now;
                         await services.Mail.SendAsync(account!, message, null, item.DraftUid);
                         sent = true;
+                        if (item.Nudge && message.MessageId is { Length: > 0 } id)
+                            services.Settings.Waiting = Unanswered.Nudge(services.Settings.Waiting, id, Unanswered.DefaultDays, DateTimeOffset.Now);
                     }
                 }
                 catch (MailMayHaveGoneException e)
@@ -193,7 +204,7 @@ public sealed class MailCheck(AppServices services)
         var settings = services.Settings.MailRules;
         var marks = settings.RanUpTo.ToDictionary();
         var lookedAt = settings.LookedAt.ToDictionary();
-        var ranOn = settings.RanOn;
+        var looked = new Dictionary<string, IReadOnlyList<MailSummary>>();
         var outcomes = new List<RuleOutcome>();
         var money = services.Settings.MoneySort;
         var spotted = new List<(MailAccount Account, MailSummary Mail, MoneySortKind Kind)>();
@@ -215,7 +226,8 @@ public sealed class MailCheck(AppServices services)
             if (Unanswered.Answered(waiting, fresh) is var answered && !ReferenceEquals(answered, waiting))
                 services.Settings.Waiting = answered;
             marks[account.Id] = ranUpTo;
-            (fresh, ranOn) = MailRules.NotRunOn(fresh, ranOn);
+            fresh = MailRules.NotRunOn(fresh, settings.RanOn).Fresh;
+            looked[account.Id] = fresh;
             var ruled = MailRules.Apply(settings.Rules, fresh);
             outcomes.AddRange(ruled);
             if (!money.On || fresh.Count == 0)
@@ -228,9 +240,30 @@ public sealed class MailCheck(AppServices services)
                     spotted.Add((account, mail, sort));
         }
         outcomes.AddRange(await MoneyOutcomes(spotted, failed));
-        services.Settings.ChangeMailRules(now => now with { RanUpTo = marks, RanOn = ranOn, LookedAt = lookedAt });
-        if (outcomes.Count > 0)
-            await CarryAsync(Possible(outcomes, failed.Add), e => failed.Add("A mail rule couldn't finish: " + e));
+        var possible = Possible(outcomes, failed.Add);
+        var done = possible.Count == 0 ? [] : await CarryAsync(possible, e => failed.Add("A mail rule couldn't finish: " + e));
+        // A mailbox where the server didn't do all of it is looked at again from the same place at the next check.
+        var whole = done.Where(d => d.Whole).Select(d => MailViewKey(d.Did.Mail)).ToHashSet();
+        foreach (var again in possible.Where(o => !whole.Contains(MailViewKey(o.Mail))).Select(o => o.Mail.AccountId).Distinct().ToList())
+        {
+            looked.Remove(again);
+            Restore(marks, settings.RanUpTo, again);
+            Restore(lookedAt, settings.LookedAt, again);
+        }
+        services.Settings.ChangeMailRules(now => now with
+        {
+            RanUpTo = marks, LookedAt = lookedAt, RanOn = MailRules.NotRunOn([.. looked.Values.SelectMany(m => m)], now.RanOn).RanOn,
+        });
+    }
+
+    private static (string, string, uint) MailViewKey(MailSummary mail) => (mail.AccountId, mail.Folder, mail.Uid);
+
+    private static void Restore<T>(Dictionary<string, T> now, IReadOnlyDictionary<string, T> before, string id)
+    {
+        if (before.TryGetValue(id, out var was))
+            now[id] = was;
+        else
+            now.Remove(id);
     }
 
     /// <summary>What can be done of what the rules decided: a move into a folder that is gone is left out and told.</summary>
@@ -276,8 +309,9 @@ public sealed class MailCheck(AppServices services)
     }
 
     /// <summary>
-    /// Does what the rules decided, one mailbox at a time: marks and categories first, then the moves. Returns each with
-    /// the mail where it is now, for <see cref="PutBackAsync"/>.
+    /// Does what the rules decided, one mailbox at a time: marks and categories first, then the moves. Returns what was
+    /// done, each with the mail where it is now, for <see cref="PutBackAsync"/>: when the server stopped part way, only
+    /// what it did, not <see cref="RuleDone.Whole"/>.
     /// </summary>
     public async Task<IReadOnlyList<RuleDone>> CarryAsync(IReadOnlyList<RuleOutcome> outcomes, Action<string> onError)
     {
@@ -289,24 +323,61 @@ public sealed class MailCheck(AppServices services)
                 continue;
             var list = group.ToList();
             var now = list.ToDictionary(o => (o.Mail.Folder, o.Mail.Uid), o => (MailSummary?)o.Mail);
+            // What has been done to each so far.
+            var did = list.ToDictionary(o => (o.Mail.Folder, o.Mail.Uid), o => new RuleOutcome(o.Mail, null, [], false, false));
+            void Did(IEnumerable<MailSummary> mail, Func<RuleOutcome, RuleOutcome> change)
+            {
+                foreach (var m in mail)
+                    did[(m.Folder, m.Uid)] = change(did[(m.Folder, m.Uid)]);
+            }
+            void Moved(IReadOnlyList<MailSummary> gone, IReadOnlyList<MailMoved> moved, string to)
+            {
+                Did(gone, d => d with { MoveTo = to });
+                foreach (var m in gone)
+                    now[(m.Folder, m.Uid)] = null; // not said where it went
+                foreach (var m in moved)
+                    now[(m.Was.Folder, m.Was.Uid)] = m.Now;
+            }
             await Try(async () =>
             {
                 if (list.Where(o => o.MarkRead).Select(o => o.Mail).ToList() is { Count: > 0 } read)
+                {
                     await services.Mail.MarkAsync(account, read, MailMark.Read, true);
+                    Did(read, d => d with { MarkRead = true });
+                }
                 if (list.Where(o => o.MarkImportant).Select(o => o.Mail).ToList() is { Count: > 0 } important)
+                {
                     await services.Mail.MarkAsync(account, important, MailMark.Important, true);
+                    Did(important, d => d with { MarkImportant = true });
+                }
                 foreach (var keyword in list.SelectMany(o => o.Categories).Distinct(StringComparer.OrdinalIgnoreCase))
-                    await services.Mail.SetCategoryAsync(account, list.Where(o => o.Categories.Contains(keyword, StringComparer.OrdinalIgnoreCase)).Select(o => o.Mail).ToList(), keyword, true);
+                {
+                    var into = list.Where(o => o.Categories.Contains(keyword, StringComparer.OrdinalIgnoreCase)).Select(o => o.Mail).ToList();
+                    await services.Mail.SetCategoryAsync(account, into, keyword, true);
+                    Did(into, d => d with { Categories = [.. d.Categories, keyword] });
+                }
                 foreach (var move in list.Where(o => o.MoveTo is not null).GroupBy(o => o.MoveTo!))
                 {
-                    var moved = await services.Mail.MoveAsync(account, move.Select(o => o.Mail).ToList(), move.Key);
-                    foreach (var o in move)
-                        now[(o.Mail.Folder, o.Mail.Uid)] = null; // not said where it went
-                    foreach (var m in moved)
-                        now[(m.Was.Folder, m.Was.Uid)] = m.Now;
+                    var moving = move.Select(o => o.Mail).ToList();
+                    try
+                    {
+                        Moved(moving, await services.Mail.MoveAsync(account, moving, move.Key), move.Key);
+                    }
+                    catch (MailPartlyMovedException e)
+                    {
+                        Moved(e.Gone, e.Moved, move.Key);
+                        throw;
+                    }
                 }
             }, onError);
-            done.AddRange(list.Select(o => new RuleDone(o, now[(o.Mail.Folder, o.Mail.Uid)])));
+            foreach (var o in list)
+            {
+                var done1 = did[(o.Mail.Folder, o.Mail.Uid)];
+                var whole = done1.MarkRead == o.MarkRead && done1.MarkImportant == o.MarkImportant && done1.MoveTo == o.MoveTo
+                    && o.Categories.All(c => done1.Categories.Contains(c, StringComparer.OrdinalIgnoreCase));
+                if (done1.DoesAnything)
+                    done.Add(new RuleDone(done1, now[(o.Mail.Folder, o.Mail.Uid)], whole));
+            }
         }
         return done;
     }

@@ -16,7 +16,10 @@ namespace Webignite.Desktop.ViewModels;
 /// </summary>
 public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisposable, IGoesBack
 {
-    public bool HoldsWork => Composer is not null || SendingPart.HasPendingSend || SendingPart.IsSending;
+    public bool HoldsWork => HasMailGoing || ShowSetup && Setup.HasTyped;
+
+    /// <summary>A mail is being written or is on its way.</summary>
+    public bool HasMailGoing => Composer is not null || SendingPart.HasPendingSend || SendingPart.IsSending;
 
     /// <summary>A line of each mail under its subject in the list; off by default, so a row is just sender and subject.</summary>
     public bool ShowPreview
@@ -411,7 +414,8 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     {
         Composer?.LookForNewerVersion();
         accounts = services.Store.ListMailAccounts();
-        var currentKey = CurrentCategory?.Key ?? CurrentFolder?.Key;
+        var before = CurrentCategory;
+        var currentKey = before?.Key ?? CurrentFolder?.Key;
         Mailboxes.Clear();
         Mailboxes.Add(MailboxNodeViewModel.Smart(this, accounts.Count > 1
             ? accounts.Sum(a => services.Store.ListMailFolders(a.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Unread ?? 0)
@@ -436,7 +440,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         LoadClientChoices();
 
         var folders = Mailboxes.SelectMany(m => m.Folders).ToList();
-        CurrentCategory = KeywordNodes.FirstOrDefault(c => c.Key == currentKey);
+        // A project opened from its own page needn't be on the list to stay open.
+        CurrentCategory = KeywordNodes.FirstOrDefault(c => c.Key == currentKey)
+            ?? (before is { ProjectId: { } project } && services.Projects.Get(project) is not null ? before : null);
         CurrentFolder = CurrentCategory is not null ? null
             : folders.FirstOrDefault(f => f.Key == currentKey)
               ?? folders.FirstOrDefault(f => f.Kind == FolderKind.AllInboxes)
@@ -445,7 +451,8 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         // The folder counts just read are the ones Mail in the sidebar should show too.
         services.MailCountsChanged?.Invoke();
         ShowSetup = accounts.Count == 0 || ShowSetup && Setup.IsOpen;
-        if (accounts.Count == 0)
+        // A first mailbox half typed stays as it is.
+        if (accounts.Count == 0 && (!Setup.IsOpen || Setup.IsEditing))
             Setup.StartNew();
         ShowCurrent();
     }
@@ -599,8 +606,27 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             ShowMessages();
     }
 
-    private void ShowMessages(IReadOnlyList<MailSummary>? searched = null)
+    // Waiting for a reply reads the words of the mail sent, which takes a moment, so it is found off the screen's thread.
+    private async Task FindWaiting()
     {
+        var found = await Task.Run(() => MailWaiting.Find(services, DateTimeOffset.Now).Select(u => u.Mail).ToList());
+        waitingFound = found;
+        if (Filter == MailFilter.Waiting && !letGo)
+            ShowMessages(waitingRead: true);
+    }
+
+    private IReadOnlyList<MailSummary> waitingFound = [];
+
+    /// <summary>Done once Waiting for a reply shows what was found, for tests and the screenshot tool.</summary>
+    public Task FindingWaiting { get; private set; } = Task.CompletedTask;
+
+    private void ShowMessages(IReadOnlyList<MailSummary>? searched = null, bool waitingRead = false)
+    {
+        if (Filter == MailFilter.Waiting && !waitingRead)
+        {
+            FindingWaiting = FindWaiting();
+            FindingWaiting.Forget("Finding mail waiting for a reply");
+        }
         var picked = PickedRows.Select(r => Key(r.Summary)).ToHashSet();
         if (picked.Count == 0 && Reader is { } reader)
             picked.Add(Key(reader.Summary));
@@ -609,7 +635,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         IEnumerable<MailSummary> list;
         var ids = accounts.Select(a => a.Id).ToList();
         if (Filter == MailFilter.Waiting)
-            list = MailWaiting.Find(services, DateTimeOffset.Now).Select(u => u.Mail); // sent mail from every mailbox, whatever folder is open
+            list = waitingFound; // sent mail from every mailbox, whatever folder is open
         else if (Search.Trim().Length > 0)
             list = WithServerFinds(searched ?? services.Store.SearchMail(ids, Search.Trim()));
         else if (CurrentCategory is { } category)
@@ -741,8 +767,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         var reader = new MailReaderViewModel(summary, account, services, this) { Thread = thread };
         Reader = reader;
         await reader.Load();
-        // A draft Claude or ChatGPT saved opens straight into the editor with one click.
-        if (Reader == reader && reader is { IsDraft: true, HasDraftedBy: true } && SelectedCount <= 1)
+        // A draft Claude or ChatGPT saved opens straight into the editor with one click, unless it is set to go later:
+        // editing takes that off, so it shows with its time and is only changed when asked.
+        if (Reader == reader && reader is { IsDraft: true, HasDraftedBy: true, IsScheduled: false } && SelectedCount <= 1)
             reader.EditDraftCommand.Execute(null);
         var unread = thread.Where(m => !m.Seen).ToList();
         if (unread.Count > 0 && Reader == reader)
@@ -764,13 +791,13 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     [RelayCommand]
     private Task Refresh() => SyncAll();
 
-    /// <summary>A new mail from the mailbox you're looking at, or the first one.</summary>
+    /// <summary>A new mail from the mailbox you're looking at, or the everyday one from a list of them all.</summary>
     [RelayCommand]
     private void Write()
     {
         if (accounts.Count == 0)
             return;
-        var from = CurrentFolder is { Kind: FolderKind.Folder } folder ? folder.Mailbox : accounts[0];
+        var from = CurrentFolder is { Kind: FolderKind.Folder } folder ? folder.Mailbox : Webignite.Core.Mail.MailAccounts.ForEveryday(accounts)!;
         Compose(new OutgoingMail { AccountId = from.Id });
     }
 
@@ -781,6 +808,16 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             return;
         var from = Webignite.Core.Mail.MailAccounts.ForEveryday(accounts)!;
         Compose(new OutgoingMail { AccountId = from.Id, To = to });
+    }
+
+    /// <summary>An address clicked in a mail: a new mail to it, from the mailbox that mail came to. True when the link was one.</summary>
+    public bool WriteToLink(string link)
+    {
+        if (MailtoLink.Parse(link) is not { } asked || accounts.Count == 0)
+            return false;
+        var from = Reader?.Account ?? MailAccounts.ForEveryday(accounts)!;
+        Compose(new OutgoingMail { AccountId = from.Id, To = asked.To, Cc = asked.Cc, Subject = asked.Subject, Body = asked.Body });
+        return true;
     }
 
     /// <summary>Shows one mail, opening its folder first. Used from client pages.</summary>
@@ -845,7 +882,14 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         try
         {
             IsBusy = true;
-            var failed = (await services.MailCheck.RunAsync())?.ToList() ?? [];
+            var ran = await services.MailCheck.RunAsync();
+            while (ran is null)
+            {
+                // One was going already, and may have passed what this was asked for: it finishes, then all is checked.
+                await services.MailCheck.Running;
+                ran = await services.MailCheck.RunAsync();
+            }
+            var failed = ran.ToList();
             IsBusy = false;
             if (CurrentFolder is { Kind: FolderKind.Folder } folder && folder.Role is not (FolderRole.Inbox or FolderRole.Sent or FolderRole.Drafts))
                 await Run(() => services.Mail.SyncFolderAsync(folder.Mailbox, folder.Path), quiet: true, onError: e => failed.Add(e));
@@ -859,7 +903,14 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         {
             syncing = false;
         }
+        if (checkAgain && !letGo)
+        {
+            checkAgain = false;
+            await SyncAll();
+        }
     }
+
+    private bool checkAgain; // a mailbox was added or changed while a check ran
 
     private const int MailShown = 500;
     private const int OlderStep = 300; // what one Load older fetches
@@ -897,6 +948,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     {
         ShowSetup = false;
         Reload();
+        checkAgain = changed && syncing;
         if (changed)
             SyncAll().Forget("Checking mail");
     }
@@ -905,6 +957,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     internal void Removed(IReadOnlyCollection<MailSummary> gone)
     {
         var keys = gone.Select(Key).ToHashSet();
+        ServerFindsGone(keys);
         // A conversation goes when all its mail has gone; otherwise it keeps what is left.
         foreach (var row in Messages.Where(r => r.Thread.Count > 1 && r.Thread.Any(m => keys.Contains(Key(m)))).ToList())
         {
@@ -941,6 +994,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
         if (changed.Count == 0)
             return;
         var byKey = changed.ToDictionary(Key);
+        ServerFindsChanged(byKey);
         // How each mail was before, from the list, so the unread counts move by the difference.
         var before = Messages.SelectMany(r => r.Thread).Where(m => byKey.ContainsKey(Key(m)))
             .GroupBy(Key).ToDictionary(g => g.Key, g => g.First());

@@ -169,7 +169,8 @@ public sealed partial class RichTextEditor
         if (Document is not { } document || e.Handled)
             return;
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        // Windows says AltGr is Ctrl and Alt together. With Alt down it is a letter being typed (á, ú), never one of these.
+        var ctrl = !e.KeyModifiers.HasFlag(KeyModifiers.Alt) && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta));
         var slots = RichEditing.Slots(document);
         var slot = slots[caret.Slot];
         e.Handled = true;
@@ -434,7 +435,9 @@ public sealed partial class RichTextEditor
         // writing with its formatting is kept here beside it, and used when the same text is pasted back into
         // the app: a format of the app's own on the clipboard made copies go missing from it.
         var text = RichText.ToText(piece);
-        if (!await ClipboardText.SetTextAsync(clipboard, text))
+        // A picture by itself has no words to go by, so the picture is what goes.
+        var alone = text.Trim().Length == 0 ? piece.Blocks.OfType<PictureBlock>().FirstOrDefault() : null;
+        if (alone is not null ? !await ClipboardText.SetPictureAsync(clipboard, alone.Data) : !await ClipboardText.SetTextAsync(clipboard, text))
         {
             App.Services?.ShowNote?.Invoke("Not copied", "Windows' clipboard is being used by another program. Try again in a moment.", null);
             return;

@@ -31,6 +31,7 @@ public sealed class AddressBox : Border
     private readonly WrapPanel panel;
     private List<string> chips = [];
     private bool updating;
+    private bool wasEmpty = true;
 
     public AddressBox()
     {
@@ -43,6 +44,8 @@ public sealed class AddressBox : Border
         Box.TextChanged += (_, _) => Typed();
         // The text box keeps Backspace to itself, so listen even to keys it has handled.
         Box.AddHandler(KeyDownEvent, Keys, RoutingStrategies.Bubble, handledEventsToo: true);
+        // By then the letter it took is gone, so whether the box was empty is noted before.
+        Box.AddHandler(KeyDownEvent, (_, _) => wasEmpty = string.IsNullOrEmpty(Box.Text), RoutingStrategies.Tunnel);
         // Leaving the box makes a finished address a chip; half a word stays, for a suggestion to finish it.
         Box.LostFocus += (_, _) =>
         {
@@ -138,7 +141,7 @@ public sealed class AddressBox : Border
             case Key.Tab when typed.Trim().Length > 0:
                 Commit();
                 break;
-            case Key.Back when typed.Length == 0 && chips.Count > 0:
+            case Key.Back when wasEmpty && typed.Length == 0 && chips.Count > 0:
                 Edit(chips.Count - 1);
                 e.Handled = true;
                 break;

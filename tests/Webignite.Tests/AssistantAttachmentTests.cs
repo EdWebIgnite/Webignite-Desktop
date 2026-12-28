@@ -181,12 +181,12 @@ public sealed class AssistantAttachmentTests : IDisposable
     }
 
     [Fact]
-    public async Task All_the_files_on_one_draft_come_to_25_MB_at_most()
+    public async Task All_the_files_on_one_draft_come_to_18_MB_at_most()
     {
         var thirteen = new string('x', 13 * 1024 * 1024);
         var problem = await Assert.ThrowsAsync<AssistantException>(() => tools.DraftFilesAsync(
             [new() { Name = "a.txt", Text = thirteen }, new() { Name = "b.txt", Text = thirteen }], TestContext.Current.CancellationToken));
-        Assert.Contains("25", problem.Message);
+        Assert.Contains("18", problem.Message);
     }
 
     [Fact]

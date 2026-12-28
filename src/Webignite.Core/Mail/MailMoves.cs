@@ -9,6 +9,9 @@ public sealed record MailMoved(MailSummary Was, MailSummary Now);
 /// </summary>
 public static class MailMoves
 {
+    /// <summary>What is said when only some of the mail moved before the server stopped: "Only 3 of 5 moved. The connection dropped."</summary>
+    public static string Partly(int moved, int asked, string why) => $"Only {moved} of {asked} moved. {why}";
+
     /// <summary>The mail as it is now, grouped by mailbox and the folder each goes back to.</summary>
     public static IReadOnlyList<(string AccountId, string Folder, IReadOnlyList<MailSummary> Mail)> PutBack(IEnumerable<MailMoved> moved) =>
         [.. moved.GroupBy(m => (m.Was.AccountId, m.Was.Folder))

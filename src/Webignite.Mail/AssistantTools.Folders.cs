@@ -53,17 +53,14 @@ public sealed partial class AssistantTools
         var account = OneMailbox(mailbox);
         var target = OwnFolder(account, folder, "renamed");
         var folders = store.ListMailFolders(account.Id);
-        if ((FolderNames.Check(name ?? "", FolderNames.Children(folders, FolderNames.Parent(target.Path)), target.Name) ?? AssistantMailMoves.CheckFolderName(name)) is { } problem)
+        if ((FolderNames.Check(name ?? "", FolderNames.Children(folders, FolderNames.Parent(target.Path, target.Separator)), target.Name) ?? AssistantMailMoves.CheckFolderName(name)) is { } problem)
             throw new AssistantException(problem);
         var wanted = name!.Trim();
         if (wanted == target.Name)
             return new FolderRenamed(account.Address, target.Name, wanted, target.Path, 0);
         await mail.RenameFolderAsync(account, target.Path, wanted, cancel);
-        var path = FolderNames.Renamed(target.Path, wanted);
-        var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
-        var following = MailRules.MovingInto(rules.Rules, account.Id, target.Path).Count;
-        if (following > 0)
-            ChangeRules(now => MailRules.FolderRenamed(now, account.Id, target.Path, path));
+        var path = FolderNames.Renamed(target.Path, wanted, target.Separator);
+        var following = FolderFollowers.Follow(store, account.Id, target.Path, path, target.Separator);
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Renamed the mail folder {target.Name} to {wanted} in {account.Address}",
             field: AssistantMailMoves.FolderRenamedField, before: AssistantMailMoves.KeepFolder(path, target.Name));
         AssistantSignal.Touch(store, "mail", clock);
@@ -87,14 +84,11 @@ public sealed partial class AssistantTools
             throw new AssistantException($"{target.Name} is where Ignis keeps snoozed mail, so folders don't go inside it.");
         if (AssistantMailMoves.CheckFolderMove(moving, target, folders) is { } problem)
             throw new AssistantException(problem);
-        var wasIn = FolderNames.Parent(moving.Path);
+        var wasIn = FolderNames.Parent(moving.Path, moving.Separator);
         if (wasIn == target.Path)
             return new FolderMoved(account.Address, moving.Name, wasIn, moving.Path, 0);
         var path = await mail.MoveFolderAsync(account, moving.Path, target.Path, cancel);
-        var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
-        var following = MailRules.MovingInto(rules.Rules, account.Id, moving.Path).Count;
-        if (following > 0)
-            ChangeRules(now => MailRules.FolderRenamed(now, account.Id, moving.Path, path));
+        var following = FolderFollowers.Follow(store, account.Id, moving.Path, path, moving.Separator);
         AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Moved the mail folder {moving.Name} into {target.Name} in {account.Address}",
             field: AssistantMailMoves.FolderMovedField, before: AssistantMailMoves.KeepFolder(path, wasIn));
         AssistantSignal.Touch(store, "mail", clock);
@@ -110,11 +104,11 @@ public sealed partial class AssistantTools
         var account = OneMailbox(mailbox);
         var target = OwnFolder(account, folder, "removed");
         var folders = store.ListMailFolders(account.Id);
-        if (folders.Any(f => f.Path != target.Path && FolderNames.IsAtOrInside(f.Path, target.Path)))
+        if (folders.Any(f => f.Path != target.Path && FolderNames.IsAtOrInside(f.Path, target.Path, target.Separator)))
             throw new AssistantException($"{target.Name} has folders inside it. Only an empty folder with nothing inside it can be removed.");
         // Whether it is empty is asked of the mail server itself, as the count here can be a few minutes old.
         var rules = store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
-        if (MailRules.MovingInto(rules.Rules, account.Id, target.Path).Count is > 0 and var count)
+        if (MailRules.MovingInto(rules.Rules, account.Id, target.Path, target.Separator).Count is > 0 and var count)
             throw new AssistantException($"{count} mail rule{(count == 1 ? "" : "s")} move{(count == 1 ? "s" : "")} mail into {target.Name}, so it stays. "
                 + "The user can change or remove the rule in Mail, Rules first.");
         await mail.DeleteFolderAsync(account, target.Path, cancel);
@@ -153,7 +147,18 @@ public sealed partial class AssistantTools
         var target = await TargetAsync(account, folder, cancel);
         var mailToMove = found.Select(f => f.Summary).Where(m => m.Folder != target.Path).ToList();
         var alreadyThere = found.Count - mailToMove.Count;
-        var moved = mailToMove.Count == 0 ? [] : await mail.MoveAsync(account, mailToMove, target.Path, cancel);
+        IReadOnlyList<MailMoved> moved = [];
+        MailPartlyMovedException? partly = null;
+        try
+        {
+            if (mailToMove.Count > 0)
+                moved = await mail.MoveAsync(account, mailToMove, target.Path, cancel);
+        }
+        catch (MailPartlyMovedException e)
+        {
+            // What did move is written down with Put back, and then the problem is told.
+            (partly, moved, mailToMove) = (e, e.Moved, [.. e.Gone]);
+        }
         if (mailToMove.Count > 0)
         {
             var said = AssistantMailMoves.Said(mailToMove.Count, target.Name, account.Address);
@@ -164,6 +169,8 @@ public sealed partial class AssistantTools
                 AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, said);
             AssistantSignal.Touch(store, "mail", clock);
         }
+        if (partly is not null)
+            throw partly;
         var check = mailToMove.Count == 0 ? null : AssistantMailMoves.Checked(await CheckAsync(account, mailToMove, moved, target.Path, cancel), target.Name);
         var note = moved.Count < mailToMove.Count
             ? $"The mail server didn't say the new number of {mailToMove.Count - moved.Count}, so search {target.Name} again to find them."

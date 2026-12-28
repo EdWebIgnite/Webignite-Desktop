@@ -997,82 +997,82 @@ from #518, contacts, meeting briefs, approvals, the mail tools Claude and ChatGP
 
 #### Medium
 
-- **M28. One click on a mail set for later takes it off the schedule**, when Claude or ChatGPT drafted it. Clicking it in
+- **M28 (fixed). One click on a mail set for later takes it off the schedule**, when Claude or ChatGPT drafted it. Clicking it in
   Drafts, or Ignis picking it after a delete, opens the editor, which cancels the time. Opened from the assistants' list
   (`MailAssistantsPart.Open`) it does the opposite: the time stays, and the old text goes out while it is being changed.
-- **M29. Words typed while a draft is saving can be lost.** The editor stays open for typing, but what is there when the
+- **M29 (fixed). Words typed while a draft is saving can be lost.** The editor stays open for typing, but what is there when the
   save ends counts as saved (`ComposeViewModel.SaveDraft`), so closing drops the last words without asking.
-- **M30. "Send without" sends straight away on a mail set for later.** Pick a time on a mail that mentions an attachment
+- **M30 (fixed). "Send without" sends straight away on a mail set for later.** Pick a time on a mail that mentions an attachment
   and has none, and the question's button runs the normal send (`SendAnyway`).
-- **M31. Opening an old invite offers to move the meeting back.** Nothing compares which invite is newer, so the first
+- **M31 (fixed). Opening an old invite offers to move the meeting back.** Nothing compares which invite is newer, so the first
   one says the meeting changed to the old day, with a button to move it there. Shown.
-- **M32. Contacts from Outlook and Google come in wrong.** Outlook's "E-mail Display Name" column is taken for a second
+- **M32 (fixed). Contacts from Outlook and Google come in wrong.** Outlook's "E-mail Display Name" column is taken for a second
   address, which isn't valid, so the person is skipped while the note counts them as added. Google's present file loses
   the company, role and groups, and the word "Mobile" becomes a phone number (`ContactFiles.FromCsv`). Reading shown for both.
-- **M33. Pictures inside a mail can be the wrong one.** With pictures named image1 and image10, the second shows as the
+- **M33 (fixed). Pictures inside a mail can be the wrong one.** With pictures named image1 and image10, the second shows as the
   first or broken, and names with an encoded @ don't show at all (`MailReader.InlineImages`). Shown.
-- **M34. A folder of your own called Archive, Sent, Trash, Bin, Drafts or Spam is taken for the mailbox's own**, also inside
+- **M34 (fixed). A folder of your own called Archive, Sent, Trash, Bin, Drafts or Spam is taken for the mailbox's own**, also inside
   a client's folder, when the server doesn't say which is which (`MailFolders.Guess`). It can't be renamed or removed, and mail may be
   filed there. Ignis lets you make one. Shown for the guess.
-- **M35. Typing á with AltGr wipes the mail.** On a keyboard set to US International, Windows reports AltGr as Ctrl and Alt
+- **M35 (fixed). Typing á with AltGr wipes the mail.** On a keyboard set to US International, Windows reports AltGr as Ctrl and Alt
   together, and the editor looks only at Ctrl. AltGr+A picks everything and the á replaces it; AltGr+Z undoes, AltGr+I and U
   turn italic and underline on. Undo brings it back. Notes and task descriptions use the same editor. Shown.
-- **M36. A numbered list starts at 1 again after an indented point** in the mail as sent. The editor shows 1, 2, 3; the client
+- **M36 (fixed). A numbered list starts at 1 again after an indented point** in the mail as sent. The editor shows 1, 2, 3; the client
   gets 1, 1, 2 (`RichHtml`, `RichText.ToText`). Shown.
 
 #### Low
 
-- **M37. Send later and "Nudge me if no reply" together: the nudge is never set.**
-- **M38. A rule that couldn't move a mail as it arrived isn't tried again.** The mail counts as done before the move
+- **M37 (fixed). Send later and "Nudge me if no reply" together: the nudge is never set.**
+- **M38 (fixed). A rule that couldn't move a mail as it arrived isn't tried again.** The mail counts as done before the move
   (`MailCheck.RunRulesOnArrival`).
-- **M39. Told it worked when it didn't.** "Save as a file" says saved when the mail couldn't be fetched, "Sort into groups" and "Run
+- **M39 (fixed). Told it worked when it didn't.** "Save as a file" says saved when the mail couldn't be fetched, "Sort into groups" and "Run
   the rules now" count mail the server refused, and Save all says it saved the files over the message about one that failed.
-- **M40. One mail at a time (Focus).** Archive and Snooze count a mail as done when the server refused, and so does Reply while
+- **M40 (fixed). One mail at a time (Focus).** Archive and Snooze count a mail as done when the server refused, and so does Reply while
   another mail is being written, with no reply opened. It doesn't show that a mail has attachments, or why one didn't open.
-- **M41. Mail found on the server comes back** in the list after being archived or deleted, or loses its mark, at the next
+- **M41 (fixed). Mail found on the server comes back** in the list after being archived or deleted, or loses its mark, at the next
   refresh while that search is showing.
-- **M42. Moving mail from Important, a category or a search takes it off that list**, though it still belongs there.
-- **M43. A new mail from All inboxes goes from the first mailbox added**, not the everyday one, so it can go from accounts@.
-- **M44. Backspace on the last letter in To turns the person before it back into text.** Shown.
-- **M45. A meeting's new end time or place isn't offered**, only a new day or start. Changes to a repeating one aren't offered at all.
-- **M46. Show pictures empties what was typed in the meeting bar.**
-- **M47. Snoozing a mail that is already in the Snoozed folder leaves it there for good**, as that is where it goes back to. Assistants and
+- **M42 (fixed). Moving mail from Important, a category or a search takes it off that list**, though it still belongs there.
+- **M43 (fixed). A new mail from All inboxes goes from the first mailbox added**, not the everyday one, so it can go from accounts@.
+- **M44 (fixed). Backspace on the last letter in To turns the person before it back into text.** Shown.
+- **M45 (fixed). A meeting's new end time or place isn't offered**, only a new day or start. Changes to a repeating one aren't offered at all.
+- **M46 (fixed). Show pictures empties what was typed in the meeting bar.**
+- **M47 (fixed). Snoozing a mail that is already in the Snoozed folder leaves it there for good**, as that is where it goes back to. Assistants and
   rules can also move mail into Snoozed, where nothing brings it back.
-- **M48. Removing a mailbox leaves its watch running until the next mail check**, and its rules, mails set for later and snoozes stay
+- **M48 (fixed). Removing a mailbox leaves its watch running until the next mail check**, and its rules, mails set for later and snoozes stay
   in the settings.
-- **M49. A half-typed first mailbox is emptied** when you go to another page and back.
-- **M50. A mailbox added while mail is being checked stays empty until the next check**, and it says "Up to date".
-- **M51. A wrong password is tried again at every check, without end.** Some hosts block the PC for that.
-- **M52. When a mail couldn't be sent and its mailbox was then removed, the mail is dropped without a word** (`MailsOnTheirWay`).
-- **M53. An assistant renaming or moving a folder only takes the rules along.** Snoozed mail and the money folders lose their way back;
+- **M49 (fixed). A half-typed first mailbox is emptied** when you go to another page and back.
+- **M50 (fixed). A mailbox added while mail is being checked stays empty until the next check**, and it says "Up to date".
+- **M51 (fixed). A wrong password is tried again at every check, without end.** Some hosts block the PC for that.
+- **M52 (fixed). When a mail couldn't be sent and its mailbox was then removed, the mail is dropped without a word** (`MailsOnTheirWay`).
+- **M53 (fixed). An assistant renaming or moving a folder only takes the rules along.** Snoozed mail and the money folders lose their way back;
   Ignis's own rename does all three. Put back of a removed top folder makes it inside the inbox.
-- **M54. Removing a category leaves the rules that give it.**
-- **M55. "Add as a client" from a mail doesn't look for a client with that name.**
-- **M56. Saving an attachment to a folder Windows doesn't allow** gives a general error, not the reason. The signature picture does the same.
-- **M57. An assistant can save a draft with 25 MB of files, but Ignis sends 18 MB at most.** Pictures put in the text have no limit of
+- **M54 (fixed). Removing a category leaves the rules that give it.**
+- **M55 (fixed). "Add as a client" from a mail doesn't look for a client with that name.**
+- **M56 (fixed). Saving an attachment to a folder Windows doesn't allow** gives a general error, not the reason. The signature picture does the same.
+- **M57 (fixed). An assistant can save a draft with 25 MB of files, but Ignis sends 18 MB at most.** Pictures put in the text have no limit of
   their own. The lists of risky file types for assistants and for the preview also differ.
-- **M58. An email address clicked in a mail opens Windows' mail program**, not a new mail in Ignis.
-- **M59. A mail with its text inside a form shows blank** (`MailHtml.Sanitise`).
-- **M60. The editor.** A picture, table or line put in over picked words doesn't replace them. Double spaces are lost when a mail is sent
+- **M58 (fixed). An email address clicked in a mail opens Windows' mail program**, not a new mail in Ignis.
+- **M59 (fixed). A mail with its text inside a form shows blank** (`MailHtml.Sanitise`).
+- **M60 (fixed). The editor.** A picture, table or line put in over picked words doesn't replace them. Double spaces are lost when a mail is sent
   or a draft opened again. Pictures and lists inside a table are lost when it is read back. Cutting a picture by itself may leave nothing to paste
   (not tested on Windows).
-- **M61. Waiting for a reply.** A mail of your own with a word like "newsletter" in it is never counted. A question quoted under
+- **M61 (fixed). Waiting for a reply.** A mail of your own with a word like "newsletter" in it is never counted. A question quoted under
   your reply counts as yours when the mail came from a program that doesn't mark quotes with ">". The filter reads the mails while
   the screen waits.
-- **M62. Sorting groups with an accent in the name** give the server a keyword it may refuse (`Triage.OwnKeyword`). The keyword is
+- **M62 (fixed). Sorting groups with an accent in the name** give the server a keyword it may refuse (`Triage.OwnKeyword`). The keyword is
   shown; no server was asked.
-- **M63. Mark all read only marks mail kept on this PC**, so the count comes back. Marks changed elsewhere are picked up only for the newest 500 of
+- **M63 (fixed). Mark all read only marks mail kept on this PC**, so the count comes back. Marks changed elsewhere are picked up only for the newest 500 of
   a folder.
-- **M64. A dot in a folder's name is taken as a folder inside a folder** on servers that use a slash, such as a Gmail label "webignite.co.za".
-- **M65. Moving mail from several folders at once**: when the second fails, the first has moved but isn't told, and has no Undo.
-- **M66. Folders are not checked for having been renumbered** by the server before marking, moving or deleting. Rare, but it would hit another mail.
-- **M67. Contacts files leave out birthdays, preferences and the assistant's details.** Notes starting with a dash come back with an apostrophe, like
+- **M64 (fixed). A dot in a folder's name is taken as a folder inside a folder** on servers that use a slash, such as a Gmail label "webignite.co.za".
+- **M65 (fixed). Moving mail from several folders at once**: when the second fails, the first has moved but isn't told, and has no Undo.
+- **M66 (fixed). Folders are not checked for having been renumbered** by the server before marking, moving or deleting. Rare, but it would hit another mail.
+- **M67 (fixed). Contacts files leave out birthdays, preferences and the assistant's details.** Notes starting with a dash come back with an apostrophe, like
   the phone numbers in B77.
-- **M68. A project's mail opened from the project page jumps to All inboxes** at the next refresh, when that project isn't on Mail's list.
-- **M69. An answer to an invite can put the meeting in twice** when Google took it but Ignis couldn't keep it (`GoogleDiaries.PutInviteAsync`).
-- **M70. Mailbox settings suggested for Gmail and Outlook addresses are made up** (mail.gmail.com and the like) and don't exist.
-- **M71. The morning sweep run by hand forgets the first run's Undo** (only with the personal assistant tools on).
-- **M72. Small ones.** The rules form can't tell two folders with one name apart. "Thanks" on the first line ends a conversation's summary there. The mail's
+- **M68 (fixed). A project's mail opened from the project page jumps to All inboxes** at the next refresh, when that project isn't on Mail's list.
+- **M69 (fixed). An answer to an invite can put the meeting in twice** when Google took it but Ignis couldn't keep it (`GoogleDiaries.PutInviteAsync`).
+- **M70 (fixed). Mailbox settings suggested for Gmail and Outlook addresses are made up** (mail.gmail.com and the like) and don't exist.
+- **M71 (fixed). The morning sweep run by hand forgets the first run's Undo** (only with the personal assistant tools on).
+- **M72 (fixed). Small ones.** The rules form can't tell two folders with one name apart. "Thanks" on the first line ends a conversation's summary there. The mail's
   subject has a typed font size. Enter in the search box saves an open folder or category form (not tested).
 
 #### Checked and fine

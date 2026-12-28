@@ -27,6 +27,18 @@ public sealed record MailFolder
     public uint UidValidity { get; init; }
 
     public DateTimeOffset? Synced { get; init; }
+
+    /// <summary>What the server puts between a folder and one inside it, "." or "/"; null when it isn't known yet.</summary>
+    public string? Separator { get; init; }
+
+    /// <summary>The server itself says this is its Sent, Trash and so on, rather than Ignis going by the name.</summary>
+    public bool ServerSays { get; init; }
+
+    /// <summary>
+    /// Which of the mail past the newest few hundred was unread or flagged at the last check, boiled down to one value, so
+    /// marks changed elsewhere on older mail are noticed without reading all of it every time.
+    /// </summary>
+    public string? OlderMarks { get; init; }
 }
 
 public sealed record MailPerson(string? Name, string Address)

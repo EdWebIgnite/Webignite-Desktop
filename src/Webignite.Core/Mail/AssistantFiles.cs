@@ -21,8 +21,8 @@ public static class AssistantFiles
     /// <summary>The setting that holds <see cref="AssistantFolders"/>.</summary>
     public const string SettingName = "assistant-folders";
 
-    /// <summary>All the files on one draft together, as most mail servers (Gmail among them) take no more.</summary>
-    public const long MostPerMail = 25L * 1024 * 1024;
+    /// <summary>All the files on one draft together, the most Ignis sends, so a draft can go as it is.</summary>
+    public const long MostPerMail = OutgoingRules.MaxAttachmentBytes;
 
     /// <summary>The longest text an assistant gets back from one attachment.</summary>
     public const int MostText = 60_000;
@@ -45,15 +45,10 @@ public static class AssistantFiles
         ".txt", ".md", ".csv", ".log", ".html", ".htm", ".json", ".xml", ".ics", ".vcf", ".eml",
     };
 
-    // Programs, scripts and shortcuts: nothing an assistant has any business saving or attaching.
-    private static readonly HashSet<string> Risky = new(StringComparer.OrdinalIgnoreCase)
+    // Files with macros, which with programs, scripts and shortcuts (AttachmentPreview.IsProgram) an assistant has no business saving or attaching.
+    private static readonly HashSet<string> Macros = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".exe", ".com", ".scr", ".pif", ".msi", ".msp", ".msix", ".appx", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe",
-        ".js", ".jse", ".wsf", ".wsh", ".hta", ".lnk", ".url", ".dll", ".sys", ".cpl", ".reg", ".jar", ".scf", ".inf",
-        ".application", ".gadget", ".iso", ".img", ".vhd", ".vhdx", ".docm", ".xlsm", ".pptm", ".dotm", ".xltm",
-        // The same on a Mac.
-        ".app", ".command", ".tool", ".terminal", ".sh", ".zsh", ".dmg", ".pkg", ".mpkg", ".scpt", ".scptd", ".applescript",
-        ".workflow", ".action", ".mobileconfig", ".webloc", ".fileloc", ".inetloc",
+        ".docm", ".xlsm", ".pptm", ".dotm", ".xltm",
     };
 
     /// <summary>What a file holds, from its name, or its type when the name says nothing.</summary>
@@ -83,7 +78,7 @@ public static class AssistantFiles
 
     /// <summary>A program, script, shortcut or file with macros: never saved or attached by an assistant.</summary>
     public static bool IsRisky(string fileName) =>
-        Risky.Contains(Path.GetExtension(fileName.TrimEnd('.', ' ')));
+        AttachmentPreview.IsProgram(fileName) || Macros.Contains(Path.GetExtension(fileName.Trim().TrimEnd('.', ' ')));
 
     /// <summary>The folders an assistant may use: the ones Eddie chose and the main client folder, without repeats.</summary>
     public static IReadOnlyList<string> Roots(AssistantFolders chosen, string? clientRoot)

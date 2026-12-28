@@ -29,6 +29,13 @@ public partial class MailViewModel
     private IReadOnlyList<MailSummary> WithServerFinds(IReadOnlyList<MailSummary> here) =>
         AskedServer ? MailSearch.Newest([.. here, .. onServer.Mail]) : here;
 
+    // What the servers found follows what is done to it here, so it doesn't come back or lose its mark when the list shows again.
+    private void ServerFindsChanged(IReadOnlyDictionary<(string, string, uint), MailSummary> changed) =>
+        onServer = (onServer.Query, [.. onServer.Mail.Select(m => changed.GetValueOrDefault(Key(m), m))]);
+
+    private void ServerFindsGone(HashSet<(string, string, uint)> gone) =>
+        onServer = (onServer.Query, [.. onServer.Mail.Where(m => !gone.Contains(Key(m)))]);
+
     [RelayCommand]
     private async Task SearchServer()
     {
