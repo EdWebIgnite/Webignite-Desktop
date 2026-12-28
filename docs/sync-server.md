@@ -89,7 +89,7 @@ Docker on the office Synology NAS at `https://sync.greatgraphicgroup.synology.me
 
 ## Settings both PCs share
 
-- **Which.** The business's own setup (`SharedSettings.Names` in Core): how long quotes and invoices run, the email
+- **Which.** The business's own setup (`SharedSettings.Names` in Core): how long quotes and invoices run, how they are laid out, the email
   wording, the look of quote and invoice mails (logo, details, banking details), the price list, project templates, the income plan, the Xero app with its sales account and branding
   theme, the companies and their brands, how mail is sorted into groups and what it has learned, money mail sorting,
   cards, shops, the colours offered and what is colour-coded, and when old files are cleared from the server.

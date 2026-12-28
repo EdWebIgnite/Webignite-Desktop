@@ -4,7 +4,25 @@ using Webignite.Core.Clients;
 namespace Webignite.Core.Documents;
 
 /// <summary>One line of a quote or invoice as printed. A line with no amount is words only.</summary>
-public sealed record SheetRow(string Description, string? Quantity, string? Price, string? Amount);
+public sealed record SheetRow(string Description, string? Quantity, string? Price, string? Amount)
+{
+    /// <summary>The item on its own, for a design with a column for it.</summary>
+    public string? Item { get; init; }
+
+    /// <summary>The words without the item in front, when they have one.</summary>
+    public string? WithoutItem { get; init; }
+
+    /// <summary>What was taken off the line ("10%"), for a design with a column for it.</summary>
+    public string? Discount { get; init; }
+
+    /// <summary>The words for the description column, less what has a column of its own.</summary>
+    public string Words(bool hasItem, bool hasDiscount)
+    {
+        var less = Discount is null ? "" : "\nLess " + Discount;
+        var words = hasItem && WithoutItem is not null ? WithoutItem : Description[..^less.Length];
+        return hasDiscount ? words : words + less;
+    }
+}
 
 /// <summary>A figure under the lines: "Subtotal", "Total".</summary>
 public sealed record SheetTotal(string Label, string Value, bool Strong = false);
@@ -34,6 +52,12 @@ public sealed record DocumentSheet
     /// <summary>"PAID" or "VOID" under the number, for an invoice made in Webignite that has been paid off or voided.</summary>
     public string? Stamp { get; init; }
 
+    /// <summary>What the button on <see cref="PayLink"/> says.</summary>
+    public string PayLabel { get; init; } = "Pay now with PayFast";
+
+    /// <summary>How it is laid out; none for the one Ignis comes with.</summary>
+    public DocumentDesign? Design { get; init; }
+
     public string FileName => $"{(Title == "QUOTE" ? "Quote" : "Invoice")} {Number}.pdf";
 }
 
@@ -42,9 +66,10 @@ public static class DocumentSheets
     /// <summary>
     /// The sheet for a stored quote or invoice. A client known by a company is addressed as the company, attention
     /// the person; otherwise as the customer on the document. Fields of Eddie's own (Project) print after the
-    /// reference, unless set up as for us only.
+    /// reference, unless set up as for us only. <paramref name="design"/> is how it is laid out, and
+    /// <paramref name="onlineLink"/> Xero's page to pay on, for an invoice in Xero going out as Ignis prints it.
     /// </summary>
-    public static DocumentSheet Build(StoredDocument stored, MailBrand brand, Client? client, string? vatNumber = null)
+    public static DocumentSheet Build(StoredDocument stored, MailBrand brand, Client? client, string? vatNumber = null, DocumentDesign? design = null, string? onlineLink = null)
     {
         var doc = stored.Document;
         string Show(decimal amount) => Money.Show(amount, doc.Currency);
@@ -117,8 +142,11 @@ public static class DocumentSheets
             Totals = totals,
             Notes = Blank(doc.Notes),
             Terms = DiscountTerms.Terms(doc, Blank(doc.Terms) ?? (Blank(brand.TermsLink) is { } link ? "Terms and conditions: " + link : null)),
-            Bank = quote ? [] : Lines(brand.BankDetails),
-            PayLink = quote || due <= 0 || draft || number is null || !PayFast.Takes(doc.Currency) ? null : PayFast.Link(brand.PayFastMerchantId, due, "Invoice " + number, number),
+            // A quote has them only where its design has a place for them, for a deposit say.
+            Bank = quote && design?.Has(DesignBlockKind.Bank) != true ? [] : Lines(brand.BankDetails),
+            PayLabel = Blank(onlineLink) is null ? "Pay now with PayFast" : "View and pay online",
+            Design = design,
+            PayLink = !quote && due > 0 && !draft && Blank(onlineLink) is { } online ? online : quote || due <= 0 || draft || number is null || !PayFast.Takes(doc.Currency) ? null : PayFast.Link(brand.PayFastMerchantId, due, "Invoice " + number, number),
             Footer = Blank(brand.CompanyName) is { } name ? "Thank you for your business. " + name : null,
             Stamp = voided ? "VOID" : own && due <= 0 && (paid > 0 || deposits.Count > 0) ? "PAID" : null,
         };
@@ -158,11 +186,25 @@ public static class DocumentSheets
             ? product + "\n" + line.Description.Trim() : line.Description.Trim();
         if (!line.IsPriced)
             return new SheetRow(words, null, null, null);
-        var discount = (line.DiscountPercent is { } percent && percent != 0 ? $"\nLess {percent.ToString("0.##", CultureInfo.InvariantCulture)}%" : "")
-            + (line.DiscountAmount is { } off && off != 0 ? $"\nLess {Money.Show(off, currency)}" : "");
-        return new SheetRow(words + discount, line.Quantity!.Value.ToString("0.####", CultureInfo.InvariantCulture),
-            line.UnitPrice is { } price ? Money.ShowPrice(price, currency) : null, Money.Show(line.Amount(), currency));
+        string?[] less =
+        [
+            line.DiscountPercent is { } percent && percent != 0 ? percent.ToString("0.##", CultureInfo.InvariantCulture) + "%" : null,
+            line.DiscountAmount is { } off && off != 0 ? Money.Show(off, currency) : null,
+        ];
+        var discount = Blank(string.Join(" and ", less.OfType<string>()));
+        return new SheetRow(discount is null ? words : words + "\nLess " + discount, line.Quantity!.Value.ToString("0.####", CultureInfo.InvariantCulture),
+            line.UnitPrice is { } price ? Money.ShowPrice(price, currency) : null, Money.Show(line.Amount(), currency))
+        {
+            Item = Blank(line.Product),
+            WithoutItem = Blank(line.Product) is null ? null : WithoutItem(line.Description.Trim(), line.Product!.Trim()),
+            Discount = discount,
+        };
     }
+
+    // "Website care: monthly" under the item "Website care" is "monthly".
+    private static string WithoutItem(string words, string item) =>
+        words.StartsWith(item, StringComparison.OrdinalIgnoreCase) && (words.Length == item.Length || !char.IsLetterOrDigit(words[item.Length]))
+            ? words[item.Length..].TrimStart(' ', ':', ',', '-', '\n', '\r') : words;
 
     private static string Day(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
 

@@ -318,7 +318,7 @@ public partial class DocumentEditorViewModel
     }
 }
 
-/// <summary>Emailing the document from Webignite's own invoice mailbox, with Xero's PDF attached.</summary>
+/// <summary>Emailing the document from Webignite's own invoice mailbox, with {(services.Settings.DocumentDesigns.InsteadOfXero ? "the PDF" : "Xero's PDF")} attached.</summary>
 public partial class DocumentEditorViewModel
 {
     [ObservableProperty]
@@ -398,7 +398,7 @@ public partial class DocumentEditorViewModel
         {
             var ready = await sending.PrepareAsync(stored, services.SenderName(CompanyIdNow), brandingThemeId: services.Settings.Xero.BrandingThemeId);
             stored = ready.Stored;
-            var pdf = await services.Drafts.AttachAsync(ready.PdfName, ready.Pdf);
+            var pdf = await services.Drafts.AttachAsync(ready.PdfName, await services.PdfForXero(ready.Stored, ready.Pdf, ready.Values.OnlineLink));
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(Kind), ready.Values);
             var stamped = stored;
             var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Invoices);
@@ -416,7 +416,7 @@ public partial class DocumentEditorViewModel
                 },
                 // A quote is marked sent in Xero only as its mail goes, and Xero's PDF fetched again then, so it
                 // says QUOTE rather than DRAFT QUOTE. Closing the mail unsent leaves Xero as it was.
-                BeforeSend = Kind == DocumentKind.Quote ? mail => SendingQuote(sending, stamped, pdf, mail, services.Settings.Documents.QuoteExpiryDays) : null,
+                BeforeSend = Kind == DocumentKind.Quote ? mail => SendingQuote(services, sending, stamped, pdf, mail, services.Settings.Documents.QuoteExpiryDays) : null,
                 Note = BrandedNote,
                 // The branded layout, with the quote's expiry as it is once marked sent.
                 Layout = () => DocumentMailLayout.Build(
@@ -441,10 +441,12 @@ public partial class DocumentEditorViewModel
 
     // The quote marked sent and its PDF, now saying QUOTE, put in the mail in place of the draft one. If the
     // person took the PDF off the mail, it stays off.
-    private static async Task<Webignite.Core.Mail.OutgoingMail> SendingQuote(XeroSending sending, StoredDocument quote, Webignite.Core.Mail.OutgoingAttachment draftPdf, Webignite.Core.Mail.OutgoingMail mail,
+    private static async Task<Webignite.Core.Mail.OutgoingMail> SendingQuote(AppServices services, XeroSending sending, StoredDocument quote, Webignite.Core.Mail.OutgoingAttachment draftPdf, Webignite.Core.Mail.OutgoingMail mail,
         int expiryDays)
     {
-        var pdf = await sending.QuoteSentPdfAsync(quote, expiryDays);
+        var xeros = await sending.QuoteSentPdfAsync(quote, expiryDays);
+        // Read again: marking it sent can move how long it's valid.
+        var pdf = await services.PdfForXero(services.Documents.Get(quote.Id) ?? quote, xeros, null);
         if (draftPdf.FilePath is not { } path || !mail.Attachments.Any(a => a.FilePath == path))
             return mail;
         await File.WriteAllBytesAsync(path, pdf);

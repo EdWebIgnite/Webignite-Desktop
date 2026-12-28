@@ -884,6 +884,29 @@ public sealed class AppServices : IDisposable
     /// <summary>The VAT number for a company's documents, or the one in Settings for a document with no company.</summary>
     public string? VatNumberFor(string? companyId) => CompanyBilling.VatNumber(Settings.Companies, companyId, Settings.Documents);
 
+    /// <summary>
+    /// A quote or invoice as Ignis prints it: the branding, client and VAT number that go with it, laid out by the
+    /// design picked for its kind and company. <paramref name="onlineLink"/> is Xero's page to pay on, if it has one.
+    /// </summary>
+    public DocumentSheet SheetOf(StoredDocument stored, string? onlineLink = null)
+    {
+        var companyId = stored.Document.CompanyId;
+        return DocumentSheets.Build(stored, Settings.BrandFor(companyId), Clients.Find(stored.Document.Customer.Name), VatNumberFor(companyId),
+            Settings.DocumentDesigns.For(stored.Document.Kind, companyId), onlineLink);
+    }
+
+    /// <summary>
+    /// The PDF to mail for a quote or invoice in Xero: Xero's own, or Ignis's while Settings, Quotes and invoices says
+    /// to use the design made here.
+    /// </summary>
+    public Task<byte[]> PdfForXero(StoredDocument stored, byte[] xeros, string? onlineLink)
+    {
+        if (!Settings.DocumentDesigns.InsteadOfXero)
+            return Task.FromResult(xeros);
+        var sheet = SheetOf(stored, onlineLink);
+        return Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
+    }
+
     /// <summary>Whether Xero is used at all (Settings, Xero, Use Xero). Off, nothing reaches Xero and its parts are hidden.</summary>
     public bool UsesXero => Settings.UsesXero;
 
