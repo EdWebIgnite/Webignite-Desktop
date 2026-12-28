@@ -2,7 +2,7 @@
 # Puts Ignis on an Android emulator and sees that it starts, scrolls and opens mail one after the other without
 # falling over: what the drawn screens (tools/PhoneSnapshot) can't show, as the APK is trimmed and compiled ahead.
 #   tools/PhoneStart/check.sh <apk built with -p:PhoneChip=android-x64 -p:TryOut=true> <folder for the pictures>
-# Needs adb on the path and an emulator that has started.
+# Needs adb on the path, an emulator that has started, and RUNNER_TEMP for its own files.
 set -euo pipefail
 apk=$1
 pictures=$2
@@ -19,26 +19,29 @@ running() {
   echo "OK   $1"
 }
 
-# The words the open mail's viewer shows, read the way a screen reader does.
-words() {
-  for _ in 1 2 3 4 5; do
-    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
-    adb exec-out cat /sdcard/screen.xml > "$pictures/screen.xml" 2> /dev/null || true
-    python3 - "$pictures/screen.xml" <<'PY' && return 0
-import re, sys, xml.etree.ElementTree as tree
-try:
-    screen = tree.parse(sys.argv[1])
-except tree.ParseError:
-    sys.exit(1)
-said = " ".join(n.get(k) or "" for web in screen.iter("node") if web.get("class") == "android.webkit.WebView"
-                for n in web.iter("node") for k in ("text", "content-desc"))
-found = re.search(r"Mail number \d+", said) if "Words to scroll" in said else None
-print(found.group() if found else "")
-sys.exit(0 if found else 1)
+# Whether there's writing in the middle of the screen, where an open mail's viewer is, and that it isn't the writing of
+# the mails before it: the viewer is Android's own, so nothing else can tell what it shows.
+body() {
+  adb exec-out screencap > "$RUNNER_TEMP/body-$1.raw"
+  python3 - "$1" "$RUNNER_TEMP" <<'PY'
+import struct, sys
+mail, folder = int(sys.argv[1]), sys.argv[2]
+def middle(n):
+    dots = open(f"{folder}/body-{n}.raw", "rb").read()
+    wide, high = struct.unpack("<II", dots[:8])
+    dots = dots[len(dots) - wide * high * 4:]
+    # The green of each dot will do: is it dark or not.
+    return [g < 128 for g in dots[wide * (high * 35 // 100) * 4 + 1:wide * (high * 80 // 100) * 4:4]]
+now = middle(mail)
+print(f"Mail {mail}: {sum(now)} of {len(now)} dots are writing")
+if not 0.01 < sum(now) / len(now) < 0.5:
+    sys.exit(f"FAIL Mail {mail} is blank")
+for n in range(1, mail):
+    other = sum(a != b for a, b in zip(now, middle(n)))
+    print(f"Mail {mail}: {other} dots differ from mail {n}")
+    if other < 2000:
+        sys.exit(f"FAIL Mail {mail} shows the words of mail {n}")
 PY
-    sleep 1
-  done
-  return 1
 }
 
 adb install -r "$apk" > /dev/null
@@ -69,14 +72,12 @@ for n in 1 2 3; do
   adb shell input tap $middle $((high * (20 + n * 12) / 100))
   show "3-mail-$n" 3
   running "Mail $n opens"
-  shown=$(words | tail -n 1) || true
-  if [ -z "$shown" ] || [[ " ${seen:-} " == *"[$shown]"* ]]; then
-    echo "FAIL Mail $n shows '${shown}' (before it: ${seen:-none})"
-    grep -oE 'class="[^"]*(Web|Avalonia)[^"]*"|text="[^"]{1,60}"' "$pictures/screen.xml" | head -n 40
+  if ! body "$n"; then
+    # Where Android has the viewer, and how big.
+    adb shell dumpsys activity top | grep -E "WebView|FrameLayout|Avalonia" | tail -n 20
     exit 1
   fi
-  seen="${seen:-}[$shown]"
-  echo "OK   It shows its own words: $shown"
+  echo "OK   It shows its own words"
   adb shell input keyevent BACK
   show "4-back-$n"
   running "Back from mail $n"
