@@ -36,6 +36,7 @@ public static class WhatsNew
         [
             "Mail that came up blank, jumbled or off to one side now shows as it was sent: newsletters, invitations, invoices and receipts, with their columns, buttons and cards in the right place.",
         ], [Mail]),
+        new("2026-12-27-three-clicks", [], [Mail]),
         new("2026-12-27-drafts", [], [Mail]),
         new("2026-12-27-copy-text",
         [

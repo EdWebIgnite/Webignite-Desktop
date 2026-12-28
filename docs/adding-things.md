@@ -78,6 +78,7 @@ Attach `DragReorder` to the items control with `DragRules`: what can be picked u
 
 Nothing to do: every `TextBlock` can be picked with the mouse and copied (`TextPick`, watching from `App.Initialize`), so don't use a `SelectableTextBlock` for that. Left out by themselves are the words of buttons, tick boxes, menus, tabs, drop-downs and lists. Two things to say yourself:
 
+- Count clicks on text with `ClickRun`, not `e.ClickCount`, which starts again when the hand moves more than two pixels. The body of a mail (`HtmlPanel`) knows no triple click of its own; `MailCopy.Attach` adds it (`MailParagraph`, through the library's insides, so look at its tests when Avalonia.HtmlRenderer is updated).
 - Where a drag moves something, or a Border does a tab's or menu's work, set `c:TextPick.Off="True"` on it. `DragReorder.Attach` does it for its list.
 - A button that is a line of a list or a figure rather than a command keeps its click and lets a drag pick its words when its class is in `TextPick.RowButtons`; a list that only shows results, when its class is in `TextPick.ReadingLists`.
 

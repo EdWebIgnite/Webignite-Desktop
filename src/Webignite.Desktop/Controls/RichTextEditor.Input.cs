@@ -23,6 +23,7 @@ public sealed partial class RichTextEditor
 
     private double? desiredX;
     private bool dragging;
+    private readonly ClickRun clicks = new();
 
     /// <summary>The selection, start first.</summary>
     public (DocPosition Start, DocPosition End) Selection => (DocPosition.Min(caret, anchor), DocPosition.Max(caret, anchor));
@@ -359,7 +360,8 @@ public sealed partial class RichTextEditor
         }
         if (!point.Properties.IsLeftButtonPressed)
             return;
-        if (e.KeyModifiers.HasFlag(Here.MainKey) && e.ClickCount == 1 && LinkAt(at) is { } link && LinkOpened is { } open)
+        var inARow = clicks.Count(this, e);
+        if (e.KeyModifiers.HasFlag(Here.MainKey) && inARow == 1 && LinkAt(at) is { } link && LinkOpened is { } open)
         {
             open(link);
             e.Handled = true;
@@ -376,13 +378,13 @@ public sealed partial class RichTextEditor
             return;
         }
         var slots = RichEditing.Slots(Document);
-        if (e.ClickCount == 2 && slots[at.Slot].Text is { } word)
+        if (inARow == 2 && slots[at.Slot].Text is { } word)
         {
             var (from, to) = RichEditing.WordAt(word.Text, at.Offset);
             anchor = at with { Offset = from };
             MoveTo(at with { Offset = to }, extend: true);
         }
-        else if (e.ClickCount >= 3)
+        else if (inARow >= 3)
         {
             anchor = at with { Offset = 0 };
             MoveTo(at with { Offset = slots[at.Slot].Length }, extend: true);

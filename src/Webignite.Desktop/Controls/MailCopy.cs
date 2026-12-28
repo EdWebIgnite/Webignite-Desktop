@@ -19,6 +19,7 @@ public static class MailCopy
     public static void Attach(HtmlPanel panel)
     {
         panel.IsContextMenuEnabled = false;
+        MailParagraph.Attach(panel);
         panel.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
             var copy = (e.Key == Key.C && e.KeyModifiers == Here.MainKey) || (e.Key == Key.Insert && e.KeyModifiers == Here.MainKey);

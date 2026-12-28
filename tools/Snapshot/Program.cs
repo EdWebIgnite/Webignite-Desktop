@@ -1834,6 +1834,25 @@ Save("mail");
     window.MouseUp(to, Avalonia.Input.MouseButton.Left);
     Check("Dragging over a mail's subject picks its words", TextPick.Picked == opened.Summary.Subject);
     Save("mail-subject-picked");
+    // Three clicks by a hand that moves a little pick all of the subject, and in the mail its paragraph.
+    void ClickThree(Point at)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            var place = at + new Point(i * 4, i % 2 * 3);
+            window.MouseMove(place);
+            window.MouseDown(place, Avalonia.Input.MouseButton.Left);
+            window.MouseMove(place + new Point(1, 1), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+            window.MouseUp(place + new Point(1, 1), Avalonia.Input.MouseButton.Left);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+    ClickThree(from + new Point(10, 0));
+    Check("Three clicks pick a mail's whole subject", TextPick.Picked == opened.Summary.Subject);
+    var words = OpenMail.Click(window, ClickThree);
+    Check($"Three clicks in a mail pick a paragraph: {words}", words.Contains(' ', StringComparison.Ordinal));
+    Save("mail-paragraph-picked");
+    OpenMail.Clear(window);
     TextPick.Clear();
     window.MouseMove(new Point(-10, -10));
     Dispatcher.UIThread.RunJobs();

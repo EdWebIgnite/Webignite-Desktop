@@ -6,6 +6,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using TheArtOfDev.HtmlRenderer.Avalonia;
 using Webignite.Desktop.Controls;
 
 namespace Webignite.Desktop.Tests;
@@ -87,6 +88,100 @@ public sealed class TextPickTests
             Assert.Equal("QU-1022", TextPick.Picked);
             Click();
             Assert.Equal("QU-1022 for Bosveld", TextPick.Picked);
+            window.Close();
+        });
+    }
+
+    // As a hand clicks: the mouse is a few pixels further each time, and moves a little while the button is down.
+    private static void ClickAbout(Window window, Point at, int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            var place = at + new Point(i * 4, i % 2 * 3);
+            window.MouseMove(place);
+            window.MouseDown(place, MouseButton.Left);
+            window.MouseMove(place + new Point(1, 1), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(place + new Point(1, 1), MouseButton.Left);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public async Task Three_clicks_by_a_hand_that_moves_a_little_still_pick_all_of_it()
+    {
+        await Ui.Run(() =>
+        {
+            var subject = new TextBlock { Text = "QU-1022 for Bosveld", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            var window = Show(subject);
+            ClickAbout(window, In(subject, 6), 3);
+            Assert.Equal("QU-1022 for Bosveld", TextPick.Picked);
+
+            // Three single clicks in three places are not a triple click.
+            foreach (var x in new[] { 5.0, 40, 80 })
+                ClickAbout(window, In(subject, x), 1);
+            Assert.Equal("", TextPick.Picked);
+            window.Close();
+        });
+    }
+
+    private const string TwoParagraphs = "<p>Good morning <b>Eduard</b>, the quote is fine and we would like to go ahead with it as soon as you can start.</p><p>Kind regards</p>";
+
+    [Theory]
+    [InlineData(TwoParagraphs, 1, "")]
+    [InlineData(TwoParagraphs, 2, "morning")]
+    [InlineData(TwoParagraphs, 3, "Good morning Eduard, the quote is fine and we would like to go ahead with it as soon as you can start.")]
+    [InlineData(TwoParagraphs, 4, "Good morning Eduard, the quote is fine and we would like to go ahead with it as soon as you can start.")]
+    [InlineData("<div>Good morning Eduard<br>The quote is fine<br><br>Kind regards</div>", 3, "Good morning Eduard")]
+    [InlineData("<div style='white-space:pre-wrap'>Good morning Eduard\nThe quote is fine\n\nKind regards</div>", 3, "Good morning Eduard")]
+    [InlineData("<table><tr><td>Good morning Eduard</td><td>Second column</td></tr></table>", 3, "Good morning Eduard")]
+    public async Task Clicks_in_a_mail_pick_a_word_and_then_its_paragraph(string html, int times, string picked)
+    {
+        await Ui.Run(() =>
+        {
+            var body = new HtmlPanel { Text = html, Width = 300, Height = 200 };
+            MailCopy.Attach(body);
+            var window = Show(body);
+            // On "morning", the second word of each.
+            var at = body.TranslatePoint(new Point(65, html.StartsWith("<p>", StringComparison.Ordinal) ? 26 : 12), window)!.Value;
+            for (var i = 0; i < times; i++)
+            {
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseMove(at + new Point(1, 0), RawInputModifiers.LeftMouseButton);
+                window.MouseUp(at + new Point(1, 0), MouseButton.Left);
+            }
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(picked, string.Join(' ', (body.SelectedText ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Three_clicks_in_a_mail_by_a_hand_that_moves_a_little_and_after_scrolling()
+    {
+        await Ui.Run(() =>
+        {
+            var html = string.Concat(Enumerable.Range(1, 40).Select(i => $"<p>Paragraph {i} of a long mail</p>"));
+            var body = new HtmlPanel { Text = html, Width = 300, Height = 200 };
+            MailCopy.Attach(body);
+            var window = Show(body);
+            var middle = body.TranslatePoint(new Point(40, 100), window)!.Value;
+            window.MouseWheel(middle, new Vector(0, -4));
+            Settle(window);
+            Assert.True(body.Container.ScrollOffset.Y < 0);
+            // Somewhere in these 30 pixels is a line of words.
+            var found = "";
+            for (var y = 0; y < 30 && found.Length == 0; y += 10)
+            {
+                ClickAbout(window, middle + new Point(0, y), 3);
+                found = body.SelectedText ?? "";
+            }
+            Assert.Matches(@"^Paragraph \d+ of a long mail$", found.Trim());
+            Assert.NotEqual("Paragraph 1 of a long mail", found.Trim());
+
+            // The next click lets it go.
+            window.MouseDown(middle + new Point(150, 0), MouseButton.Left);
+            window.MouseUp(middle + new Point(150, 0), MouseButton.Left);
+            Assert.Equal("", body.SelectedText ?? "");
             window.Close();
         });
     }
