@@ -56,8 +56,17 @@ PY
 
 # Android's own programs can stand still on a slow emulator just after it starts, and the note about that would lie over
 # Ignis. The notes are left out; whether Ignis ever stood still is read from Android's log (running).
+adb root > /dev/null && adb wait-for-device
 adb shell settings put global hide_error_dialogs 1
-sleep 15
+sleep 10
+for _ in $(seq 10); do
+  sleep 5
+  still=$(adb shell dumpsys window | grep mCurrentFocus | grep -oE "Not Responding: [a-z.A-Z0-9]+" | cut -d' ' -f3 || true)
+  [ -n "$still" ] || break
+  # One that was up already goes with the program it is about, which Android starts again.
+  echo "Android's own $still stood still; starting it again"
+  adb shell pkill -f "$still" || true
+done
 
 adb install -r "$apk" > /dev/null
 adb shell pm grant $app android.permission.POST_NOTIFICATIONS || true

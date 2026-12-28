@@ -64,6 +64,9 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-android-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
           restore-keys: nuget-android-
+      - run: dotnet workload install android
+      - run: dotnet build src/Webignite.Phone.Android -c Release -p:PhoneChip=android-x64 -p:TryOut=true
+      # Only once the build is done: started beside it, Android's own screens stand still for want of the machine.
       - name: Start an emulated phone
         run: |
           # The emulator needs the machine's own virtualisation, which is there but closed to this user.
@@ -82,8 +85,6 @@ jobs:
           emulator=$!
           sleep 10
           kill -0 $emulator || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
-      - run: dotnet workload install android
-      - run: dotnet build src/Webignite.Phone.Android -c Release -p:PhoneChip=android-x64 -p:TryOut=true
       - name: Try it
         timeout-minutes: 15
         run: |
