@@ -125,7 +125,8 @@ running "It comes back with the mail still open"
 body 4
 echo "OK   The mail can still be read"
 
-if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION"; then
+# The made-up mailbox has no server to tell that a mail was read, which Ignis notes, rightly.
+if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -v "Ignis: Marking a mail: The password for tryout@"; then
   echo "FAIL Something went wrong along the way (above)"
   exit 1
 fi
