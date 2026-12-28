@@ -10,7 +10,17 @@ app=za.co.webignite.ignis
 mkdir -p "$pictures"
 
 show() { sleep "${2:-1}"; adb exec-out screencap -p > "$pictures/$1.png"; }
+# What stood still too long, Ignis or something of Android's own, and what has the screen now.
+stuck() {
+  adb logcat -d -b all | grep -E "ANR in |am_anr|am_crash" | cut -c1-200 | tail -n 10 || true
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+}
 running() {
+  if adb logcat -d -b all | grep -qE "ANR in $app"; then
+    echo "FAIL Ignis stood still so long that Android said so: $1"
+    adb logcat -d -b all | grep -A 40 "ANR in $app" | cut -c1-200 | head -n 60
+    exit 1
+  fi
   if [ "$(adb shell pidof $app | tr -d '\r')" != "$first" ]; then
     echo "FAIL Ignis stopped $1"
     adb logcat -d | grep -E "FATAL|AndroidRuntime|DOTNET|mono|F DEBUG|Ignis" | tail -n 80
@@ -44,6 +54,11 @@ for n in range(1, mail):
 PY
 }
 
+# Android's own programs can stand still on a slow emulator just after it starts, and the note about that would lie over
+# Ignis. The notes are left out; whether Ignis ever stood still is read from Android's log (running).
+adb shell settings put global hide_error_dialogs 1
+sleep 15
+
 adb install -r "$apk" > /dev/null
 adb shell pm grant $app android.permission.POST_NOTIFICATIONS || true
 screen=$(adb shell cmd package resolve-activity --brief $app | tail -n 1 | tr -d '\r')
@@ -52,7 +67,7 @@ adb shell am start -W -n "$screen" > /dev/null
 sleep 8
 adb shell am force-stop $app
 sleep 2
-adb logcat -c
+adb logcat -b all -c
 adb shell am start -W -n "$screen" | grep -E "Status|TotalTime"
 first=$(adb shell pidof $app | tr -d '\r')
 show 1-inbox 5
@@ -73,6 +88,7 @@ for n in 1 2 3; do
   show "3-mail-$n" 3
   running "Mail $n opens"
   if ! body "$n"; then
+    stuck
     # Where Android has the viewer, and how big.
     adb shell dumpsys activity top | grep -E "WebView|FrameLayout|Avalonia" | tail -n 20
     exit 1
