@@ -1703,6 +1703,15 @@
 
     <Border Classes="card" IsVisible="{Binding ShowDocuments}">
       <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="How they look" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Lay out your quotes and invoices yourself: drag the logo, details, totals and banking details where you want them, choose the columns, and pick the colours and letters." />
+        <Button Classes="quiet" Content="Open the design tool" Command="{Binding OpenDesignCommand}" HorizontalAlignment="Left" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" IsVisible="{Binding ShowDocuments}">
+      <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="New documents" />
         <StackPanel Orientation="Horizontal" Spacing="24">
           <StackPanel>

@@ -38,6 +38,11 @@ public static class WhatsNew
             "Send now on a recurring invoice makes it final and emails it there and then, and it doesn't go again on its usual day.",
         ],
         [Billing]),
+        new("2026-12-28-document-design",
+        [
+            "Lay out your quotes and invoices yourself: drag the logo, details, totals and banking details where you want them, make columns, and pick the colours, letters and table columns on a live page. Open it from Settings, Quotes and invoices, or Change how it looks beside See as PDF.",
+        ],
+        []),
         new("2026-12-28-one-restart",
         [
             "An update now always takes you to the newest version in one restart, even when another came out after Ignis had one ready.",

@@ -371,6 +371,8 @@
           <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                   Content="See as PDF" Command="{Binding SeePdfCommand}"
                   ToolTip.Tip="Ignis's own PDF of this, with your logo and banking details. Nothing is sent." />
+          <Button Classes="link" HorizontalAlignment="Center" Content="Change how it looks" Command="{Binding ChangeDesignCommand}"
+                  ToolTip.Tip="Lay out your quotes and invoices yourself: what goes where, columns, colours and letters." />
           <Grid ColumnDefinitions="*,8,*" IsVisible="{Binding CanDecideQuote}">
             <Button Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Content="Client accepted" Command="{Binding AcceptQuoteCommand}"

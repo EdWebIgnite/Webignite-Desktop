@@ -24,6 +24,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     private DuplicatesToolViewModel? duplicates;
     private LogosToolViewModel? logos;
     private SocialToolViewModel? social;
+    private DesignToolViewModel? design;
 
     public CalculatorToolViewModel Calculator => calculator ??= new(services);
     public PasswordsToolViewModel Passwords => passwords ??= new();
@@ -45,6 +46,9 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     public LogosToolViewModel Logos => logos ??= new(services);
     public SocialToolViewModel Social => social ??= new(services);
 
+    /// <summary>How quotes and invoices are laid out.</summary>
+    public DesignToolViewModel Design => design ??= new(services);
+
     /// <summary>The view model behind a tool's screen.</summary>
     public ViewModelBase For(ToolKind kind) => kind switch
     {
@@ -65,6 +69,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
         ToolKind.Logos => Logos,
         ToolKind.Social => Social,
         ToolKind.Images => Images,
+        ToolKind.Design => Design,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This tool has no view model in ToolsViewModel.For."),
     };
 
@@ -78,5 +83,6 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
         duplicates?.Dispose();
         logos?.Dispose();
         social?.Dispose();
+        design?.Dispose();
     }
 }

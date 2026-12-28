@@ -23,6 +23,7 @@ public enum ToolKind
     Logos,
     Social,
     Domains,
+    Design,
 }
 
 /// <summary>

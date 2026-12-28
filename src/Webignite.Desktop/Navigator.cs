@@ -328,6 +328,11 @@ public sealed class Navigator
     /// <summary>Shows the notes about a project on the Notes page.</summary>
     public void ProjectNotes(string projectId, string projectName) => ProjectNotesAction?.Invoke(projectId, projectName);
 
+    /// <summary>Opens the tool that lays out quotes and invoices, showing this kind.</summary>
+    public void Design(Webignite.Core.Documents.DocumentKind kind) => DesignAction?.Invoke(kind);
+
+    internal Action<Webignite.Core.Documents.DocumentKind>? DesignAction { get; set; }
+
     /// <summary>Opens a small tool (the calculator, the QR codes) in a window of its own.</summary>
     public void Tool(ViewModels.ToolKind kind) => OpenToolAction?.Invoke(kind);
 

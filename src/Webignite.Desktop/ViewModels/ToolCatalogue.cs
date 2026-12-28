@@ -61,6 +61,7 @@ public static class ToolCatalogue
         new("Clients and billing", "Clients", AppArea.Business, Clients, "Clients, their quotes and invoices, money and what recurs, on tabs.",
             Page: Page.Billing, Starts: true),
         new("Studio", "Studio", AppArea.Business, Clients, "How the work links up, from first quote to paid.", Page: Page.Studio),
+        new("Quote and invoice design", "Panels", AppArea.Business, Clients, "Lay out your quotes and invoices yourself: what goes where, columns, colours and letters.", ToolKind.Design),
 
         new("Files", "Folder", AppArea.Computer, Kept, "Your folders and client files, with tags and quick look.", Page: Page.Files, Starts: true),
         new("Notes", "Notes", AppArea.Computer, Kept, "Notebooks, checklists and notes about clients and projects.", Page: Page.Notes, Starts: true),
