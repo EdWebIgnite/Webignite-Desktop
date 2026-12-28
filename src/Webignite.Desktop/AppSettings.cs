@@ -815,6 +815,20 @@ public sealed class AppSettings(LocalStore store)
     public MailBrand BrandFor(string? companyId) =>
         companyId is { Length: > 0 } id && CompanyBrands.TryGetValue(id, out var own) ? own : MailBrand;
 
+    /// <summary>How quotes and invoices are laid out, per kind and company. Shared with the other PC.</summary>
+    public DocumentDesigns DocumentDesigns
+    {
+        get => store.GetSetting<DocumentDesigns>("document-designs") ?? new DocumentDesigns();
+        set => store.SetSetting("document-designs", value);
+    }
+
+    /// <summary>Designs being worked on and not saved yet, by <see cref="DocumentDesigns.Key"/>: on this PC only, and nothing is drawn with them.</summary>
+    public IReadOnlyDictionary<string, DocumentDesign> DesignDrafts
+    {
+        get => store.GetSetting<Dictionary<string, DocumentDesign>>("document-design-drafts") ?? [];
+        set => store.SetSetting("document-design-drafts", value.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal));
+    }
+
     /// <summary>Saves a company's own branding; no company saves the shared one.</summary>
     public void SetBrandFor(string? companyId, MailBrand brand)
     {

@@ -44,6 +44,10 @@ public partial class SettingsViewModel
     /// <summary>Opens a section by its key, e.g. from a "Connect Xero in Settings first" note.</summary>
     public void Open(string key) => Current = Sections.FirstOrDefault(s => s.Key == key) ?? Sections[0];
 
+    /// <summary>Settings, Quotes and invoices, How they look: opens the design tool.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenDesign() => services.Go.Tool(ToolKind.Design);
+
     public bool ShowXero => Current.Key == "xero";
     /// <summary>Settings, Mail, Sorting groups: Webignite's own and the person's own.</summary>
     public SettingsTriageViewModel Triage => triage ??= new SettingsTriageViewModel(services);
