@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -93,6 +94,59 @@ public sealed class PlannerSyncTests : IDisposable
     private static ProjectTask Task(Pc pc, Project project, string title) =>
         pc.Projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, Title = title }).Saved!;
 
+    [Fact] // S23 in the bug review
+    public async Task An_attachment_that_couldnt_be_written_comes_again_with_the_next_sync()
+    {
+        var (owner, member) = await TwoPcs();
+        var task = Task(owner, Shared(owner, "Kloof Street Dental site"), "Send the wireframes");
+        var source = Path.Combine(folder, "wireframes.pdf");
+        await File.WriteAllBytesAsync(source, new byte[AttachmentParts.PartBytes + 10], Cancel);
+        var attached = owner.Projects.Attach(task.Id, source).Saved!.Attachments.Single();
+        await Sync(owner);
+
+        // Something is in the way of the folder, as a full disk or a virus checker can be.
+        var place = member.Sync.AttachmentsFolder!;
+        await File.WriteAllTextAsync(place, "in the way", Cancel);
+        await Sync(member);
+        Assert.NotNull(member.Sync.State.MissedFrom);
+        File.Delete(place);
+        await Sync(member);
+        Assert.Null(member.Sync.State.MissedFrom);
+        Assert.Equal(AttachmentParts.PartBytes + 10, new FileInfo(member.Projects.PathOf(task.Id, attached)).Length);
+    }
+
+    [Fact] // S20 in the bug review
+    public async Task A_setting_from_a_newer_app_is_read_once_this_one_is_updated()
+    {
+        var (owner, member) = await TwoPcs();
+        var json = """{"name":"from-later","value":{"on":true},"updated":"2026-11-02T08:00:00+00:00"}""";
+        Assert.True((await owner.Account.PushAsync([new SyncRecord(SyncKinds.Setting, "from-later", RecordLock.Seal(SyncKinds.Setting, "from-later", json, RecordLock.KeyFrom(owner.Account.WorkspaceKey!)))], Cancel)).Worked);
+        await Sync(member);
+        Assert.Equal(member.Sync.Build, member.Sync.State.LeftUnreadBy);
+        // Updated, it reads from the start again.
+        member.Store.SetSetting("sync", member.Sync.State with { LeftUnreadBy = "the build before" });
+        await Sync(member);
+        Assert.Equal(member.Sync.Build, member.Sync.State.LeftUnreadBy); // still not known to this build, and looked at again
+    }
+
+    [Fact] // S19 in the bug review
+    public async Task Settings_changed_on_both_pcs_come_together()
+    {
+        var (owner, member) = await TwoPcs();
+        Webignite.Core.Documents.DocumentSettings Of(Pc pc) => pc.Store.GetSetting<Webignite.Core.Documents.DocumentSettings>("documents")!;
+        owner.Store.SetSetting("documents", new Webignite.Core.Documents.DocumentSettings());
+        await Sync(owner);
+        await Sync(member);
+        owner.Store.SetSetting("documents", Of(owner) with { NextQuoteNumber = "QU-2000" });
+        clock.Now = clock.Now.AddMinutes(1);
+        member.Store.SetSetting("documents", Of(member) with { NextInvoiceNumber = "INV-3000" });
+        await Sync(owner);
+        await Sync(member);
+        await Sync(owner);
+        await Sync(member);
+        Assert.All([owner, member], pc => Assert.Equal(("QU-2000", "INV-3000"), (Of(pc).NextQuoteNumber, Of(pc).NextInvoiceNumber)));
+    }
+
     [Fact] // P14 in the bug review
     public async Task A_project_its_maker_shared_and_the_other_stops_sharing_stays_with_both_and_can_be_shared_again()
     {
@@ -160,7 +214,7 @@ public sealed class PlannerSyncTests : IDisposable
         await Sync(owner);
         await Sync(owner);
         // As this build left it: read past, not understood.
-        member.Store.SetSetting("sync", member.Sync.State with { Cursor = owner.Sync.State.Cursor, LeftUnreadBy = member.Sync.Build });
+        member.Store.SetSetting("sync", member.Sync.State with { Cursor = owner.Sync.State.Cursor, Mark = owner.Sync.State.Mark, LeftUnreadBy = member.Sync.Build });
         await Sync(member);
         Assert.Null(member.Projects.GetTask(task.Id));
 
@@ -498,7 +552,7 @@ public sealed class PlannerSyncTests : IDisposable
         Assert.True((await stranger.Account.SignUpAsync("someone@example.com", "another long password", "Elsewhere", null, Cancel)).Worked);
 
         Assert.True((await owner.Account.PushAsync([new SyncRecord(SyncKinds.Project, "p1", "bG9ja2Vk")], Cancel)).Worked);
-        var theirs = await stranger.Account.PullAsync(0, Cancel);
+        var theirs = await stranger.Account.PullAsync(0, cancel: Cancel);
         Assert.Empty(theirs.Value!.Records);
 
         // A kind from a newer app goes through; one that isn't small letters doesn't.
@@ -518,16 +572,16 @@ public sealed class PlannerSyncTests : IDisposable
         Assert.True((await owner.Account.PushAsync(batch[..SyncLimits.RecordsPerPush], Cancel)).Worked);
         Assert.True((await owner.Account.PushAsync(batch[SyncLimits.RecordsPerPush..], Cancel)).Worked);
 
-        var first = (await member.Account.PullAsync(0, Cancel)).Value!;
+        var first = (await member.Account.PullAsync(0, cancel: Cancel)).Value!;
         Assert.True(first.More);
         Assert.Equal(SyncLimits.RecordsPerPull, first.Records.Count);
-        var second = (await member.Account.PullAsync(first.Cursor, Cancel)).Value!;
+        var second = (await member.Account.PullAsync(first.Cursor, cancel: Cancel)).Value!;
         Assert.False(second.More);
         Assert.Equal(20, second.Records.Count);
 
         // A record sent again moves to the end, so a PC that already had it gets the new copy.
         Assert.True((await owner.Account.PushAsync([batch[0] with { Payload = "bmV3ZXI=" }], Cancel)).Worked);
-        var third = (await member.Account.PullAsync(second.Cursor, Cancel)).Value!;
+        var third = (await member.Account.PullAsync(second.Cursor, cancel: Cancel)).Value!;
         Assert.Equal("bmV3ZXI=", Assert.Single(third.Records).Payload);
     }
 
@@ -568,5 +622,155 @@ public sealed class PlannerSyncTests : IDisposable
             var person = Assert.Single(pc.Store.GetProject(project.Id)!.People);
             Assert.Equal(("contact-thandi", "Sponsor"), (person.ContactId, person.Role));
         }
+    }
+
+    // A server of its own, that can be stopped and put back
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 28, 9, 0, 0, TimeSpan.Zero);
+
+    private WebApplicationFactory<Program> LostServer()
+    {
+        var server = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Testing");
+            b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Webignite:Database"] = Path.Combine(folder, "lost.db"),
+                ["Webignite:SignInPerMinute"] = "1000",
+            }));
+        });
+        made.Add(server);
+        return server;
+    }
+
+    private (LocalStore Store, MemorySecretStore Secrets, AccountClient Account) PcOn(HttpMessageHandler server, string name)
+    {
+        var store = new LocalStore(Path.Combine(folder, name + ".db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        made.Add(store);
+        var secrets = new MemorySecretStore();
+        var account = new AccountClient(store, secrets, server);
+        made.Add(account);
+        Assert.Null(account.UseServer("http://localhost"));
+        return (store, secrets, account);
+    }
+
+    // The one address the PCs know, whichever server runs behind it.
+    private sealed class Address : HttpMessageHandler
+    {
+        private HttpMessageInvoker? now;
+
+        public void Is(WebApplicationFactory<Program> server) => now = new HttpMessageInvoker(server.Server.CreateHandler());
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel) => now!.SendAsync(request, cancel);
+    }
+
+    [Fact] // S18 in the bug review
+    public async Task A_server_put_back_from_a_backup_gets_what_came_after_it_again()
+    {
+        var database = Path.Combine(folder, "lost.db");
+        var address = new Address();
+        var server = LostServer();
+        address.Is(server);
+        void Stop()
+        {
+            server.Dispose();
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        }
+        void Start()
+        {
+            server = LostServer();
+            address.Is(server);
+        }
+
+        var clock = new ManualClock(Now);
+        var (store, _, account) = PcOn(address, "eddie");
+        store.SetSetting("team", Webignite.Core.Projects.ProjectRules.Ensure(new Webignite.Core.Projects.TeamSettings(), "Eddie"));
+        Assert.True((await account.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, Cancel)).Worked);
+        var invite = await account.InviteAsync(Cancel);
+        var (otherStore, _, other) = PcOn(address, "lize");
+        otherStore.SetSetting("team", Webignite.Core.Projects.ProjectRules.Ensure(new Webignite.Core.Projects.TeamSettings(), "Lize"));
+        Assert.True((await other.SignUpAsync("lize@webignite.co.za", "fynbos table mountain", null, invite.Value!.Code, Cancel)).Worked);
+        using var sync = new SyncService(store, account, clock);
+        using var otherSync = new SyncService(otherStore, other, clock);
+        async Task Both()
+        {
+            foreach (var one in new[] { sync, otherSync, sync, otherSync })
+            {
+                var result = await one.SyncAsync(Cancel);
+                Assert.True(result.Worked, result.Problem);
+            }
+        }
+        var projects = new ProjectService(store, () => "eddie", clock, Path.Combine(folder, "files"));
+        projects.Add(new Webignite.Core.Projects.Project { Id = "before", Name = "Before the backup", Shared = true });
+        await Both();
+        Stop();
+        File.Copy(database, database + ".backup");
+        Start();
+
+        // After the backup: one project both PCs have, and then the server's disk is lost.
+        projects.Add(new Webignite.Core.Projects.Project { Id = "after", Name = "After the backup", Shared = true });
+        await Both();
+        Assert.Contains(otherStore.ListProjects(), p => p.Id == "after");
+        Stop();
+        foreach (var file in Directory.GetFiles(folder, "lost.db-*"))
+            File.Delete(file);
+        File.Copy(database + ".backup", database, overwrite: true);
+        Start();
+
+        // Something new on each side, so the server's own numbers go past the ones the PCs had read to.
+        projects.Add(new Webignite.Core.Projects.Project { Id = "later", Name = "After it was put back", Shared = true });
+        await Both();
+        // A third PC, with nothing of its own, gets all of it.
+        var (thirdStore, _, third) = PcOn(address, "laptop");
+        thirdStore.SetSetting("team", Webignite.Core.Projects.ProjectRules.Ensure(new Webignite.Core.Projects.TeamSettings(), "Eddie"));
+        Assert.True((await third.SignInAsync("eddie@webignite.co.za", "karoo rooibos sunrise", null, Cancel)).Worked);
+        using var thirdSync = new SyncService(thirdStore, third, clock);
+        Assert.True((await thirdSync.SyncAsync(Cancel)).Worked);
+        Assert.Equal(["after", "before", "later"], thirdStore.ListProjects().Select(p => p.Id).Order());
+        Assert.Contains(otherStore.ListProjects(), p => p.Id == "later");
+    }
+
+    // Answers a push with something large in it as a full server does.
+    private sealed class Full(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        public int Refused { get; private set; }
+        public bool IsFull { get; set; } = true;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            if (IsFull && request.RequestUri!.AbsolutePath.EndsWith("/sync/push", StringComparison.Ordinal)
+                && JsonSerializer.Deserialize<JsonElement>(await request.Content!.ReadAsStringAsync(cancel)).GetProperty("records").EnumerateArray()
+                    .Any(r => r.TryGetProperty("payload", out var p) && p.GetString()?.Length > SyncLimits.SmallPayload))
+            {
+                Refused++;
+                return new HttpResponseMessage(HttpStatusCode.InsufficientStorage) { Content = new StringContent("""{"error":"The workspace is full."}""", null, "application/json") };
+            }
+            return await base.SendAsync(request, cancel);
+        }
+    }
+
+    [Fact] // S44 in the bug review
+    public async Task A_full_server_still_takes_the_small_things_and_says_it_is_full()
+    {
+        var server = LostServer();
+        var full = new Full(server.Server.CreateHandler());
+        var (store, _, account) = PcOn(full, "eddie");
+        store.SetSetting("team", Webignite.Core.Projects.ProjectRules.Ensure(new Webignite.Core.Projects.TeamSettings(), "Eddie"));
+        Assert.True((await account.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, Cancel)).Worked);
+        using var sync = new SyncService(store, account, new ManualClock(Now));
+        store.SetSetting("mail-brand", new { logo = new string('x', SyncLimits.SmallPayload) });
+        store.SetSetting("price-list", new { note = new string('y', SyncLimits.SmallPayload) });
+        store.SetSetting("income-plan", new { target = 5 });
+
+        var result = await sync.SyncAsync(Cancel);
+        Assert.NotNull(result.Problem);
+        Assert.Equal(2, full.Refused); // each large one is tried
+        var sent = store.SentFingerprints();
+        Assert.True(sent.ContainsKey((SyncKinds.Setting, "income-plan")));
+        Assert.False(sent.ContainsKey((SyncKinds.Setting, "mail-brand")));
+
+        full.IsFull = false;
+        Assert.Null((await sync.SyncAsync(Cancel)).Problem);
+        Assert.True(store.SentFingerprints().ContainsKey((SyncKinds.Setting, "mail-brand")));
     }
 }

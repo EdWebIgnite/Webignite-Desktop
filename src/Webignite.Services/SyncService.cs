@@ -22,6 +22,12 @@ public sealed record SyncState
     /// </summary>
     public string? LeftUnreadBy { get; init; }
 
+    /// <summary>What the server said about the place in its order this PC has read to, which tells whether it was put back from a backup since.</summary>
+    public string? Mark { get; init; }
+
+    /// <summary>The first record that couldn't be kept here (a full disk, a file held by another program); the next full sync reads from it again.</summary>
+    public long? MissedFrom { get; init; }
+
     /// <summary>On the phone: whose phone it is, by the shared id, so it shows only that person's tasks.</summary>
     public string? Me { get; init; }
 }
@@ -101,7 +107,18 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
     public IReadOnlySet<string>? OnlyTakes { get; init; }
 
     /// <summary>Reads everything on the server again from the start at the next sync: for when kinds skipped before are now taken.</summary>
-    public void StartOver() => Keep(State with { Cursor = 0 });
+    public void StartOver() => Keep(State with { Cursor = 0, Mark = null, MissedFrom = null });
+
+    // The server was put back from a backup: what came after it is gone there, and its numbers start again from an
+    // earlier one. Everything is read again and whatever the server no longer has goes once more.
+    private SyncState ServerPutBack(SyncState state)
+    {
+        AppLog.Write("The sync server was put back from a backup, so everything is compared again");
+        store.SendAgain([SyncKinds.AttachPart, SyncKinds.ChatPart, SyncKinds.Sticker, SyncKinds.Chat, SyncKinds.Activity]);
+        state = state with { Cursor = 0, Mark = null, MissedFrom = null };
+        Keep(state);
+        return state;
+    }
 
     private void Keep(SyncState state) => store.SetSetting(StateName, state);
 
@@ -146,11 +163,19 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         // Something was left unread by the build before this one: read again, as this one may know it.
         if (state.LeftUnreadBy is { } left && left != Build)
         {
-            state = state with { Cursor = 0, LeftUnreadBy = null };
+            state = state with { Cursor = 0, Mark = null, LeftUnreadBy = null };
+            Keep(state);
+        }
+        if (!quick && state.MissedFrom is { } missed)
+        {
+            state = state with { Cursor = Math.Min(state.Cursor, missed - 1), Mark = null, MissedFrom = null };
             Keep(state);
         }
         var key = RecordLock.KeyFrom(workspaceKey);
         var owner = workspace.Role == AccountRoles.Owner;
+
+        if (!quick && OnlyTakes is null)
+            AgreeOnSettings();
 
         // In first: what your partner changed, merged with what's here.
         var changed = 0;
@@ -158,9 +183,14 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         var unreadable = 0;
         for (var page = 0; page < PagesAtMost; page++)
         {
-            var reply = await account.PullAsync(state.Cursor, cancel);
+            var reply = await account.PullAsync(state.Cursor, state.Mark, cancel);
             if (reply.Value is not { } pulled)
                 return new SyncResult(changed, Problem: reply.Problem, Unreadable: unreadable) { Kinds = kinds };
+            if (pulled.PutBack && state.Cursor > 0)
+            {
+                state = ServerPutBack(state);
+                continue;
+            }
             var sent = new List<(string, string, string)>();
             var sentBefore = store.SentFingerprints();
             // The team first, so ids are changed over before the records that use them are merged.
@@ -176,7 +206,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                 }
             }
             store.MarkSent(sent);
-            state = state with { Cursor = pulled.Cursor };
+            state = state with { Cursor = pulled.Cursor, Mark = pulled.Mark };
             Keep(state);
             if (!pulled.More)
                 break;
@@ -201,22 +231,30 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         var already = store.SentFingerprints();
         var changedHere = outgoing.Where(r => !already.TryGetValue((r.Kind, r.Id), out var f) || f != r.Fingerprint).ToList();
         // Locked, a record grows by a third; one too big for the server stays here rather than holding up the rest.
-        var due = changedHere.Where(r => (System.Text.Encoding.UTF8.GetByteCount(r.Json) + 30) / 3 * 4 <= SyncLimits.LargestPayload).ToList();
+        var due = changedHere.Where(r => Locked(r.Json) <= SyncLimits.LargestPayload).ToList();
         var tooBig = changedHere.Count - due.Count;
         // What's taken back is worked out from everything sent before, so only a full sync can tell.
         var takenBack = quick ? [] : TakenBack(outgoing, already);
         due.AddRange(takenBack);
-        // Files last and in goes of their own, so a server with no room left for them has taken the rest already.
-        due = [.. due.OrderBy(r => IsFilePart(r.Kind) ? 1 : 0)];
+        // The large ones after the rest and files last, in goes of their own, so a server with no room left for them has
+        // taken the rest already.
+        due = [.. due.OrderBy(Weight)];
+        string? noRoom = null;
         var count = 0;
         foreach (var batch in Batches(due))
         {
             var locked = batch.Select(r => new SyncRecord(r.Kind, r.Id, RecordLock.Seal(r.Kind, r.Id, r.Json, key))).ToList();
             var reply = await account.PushAsync(locked, cancel);
+            // No room for a large one: the next may only replace what the server has already, so it is still tried.
+            if (reply.Status == NoRoom && Weight(batch[0]) == Large)
+            {
+                noRoom = reply.Problem;
+                continue;
+            }
             if (!reply.Worked)
                 return new SyncResult(changed, count, reply.Problem, unreadable, TooBig: tooBig) { Kinds = kinds };
             store.MarkSent(batch.Select(r => (r.Kind, r.Id, takenBack.Contains(r) ? TakenBackMark + r.Fingerprint : r.Fingerprint)));
-            foreach (var r in batch.Where(r => IsShared(r.Kind)))
+            foreach (var r in batch.Where(r => IsShared(r.Kind) || r.Kind == SyncKinds.Setting))
                 store.KeepAgreed(r.Kind, r.Id, r.Json);
             count += batch.Count;
             if (teamSent is not null && batch.Any(r => r.Kind == SyncKinds.Team))
@@ -225,9 +263,20 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                 Keep(state);
             }
         }
+        if (noRoom is not null)
+            return new SyncResult(changed, count, noRoom, unreadable, TooBig: tooBig) { Kinds = kinds };
         Keep(state with { LastSynced = clock.GetUtcNow() });
         return new SyncResult(changed, count, Unreadable: unreadable, TooBig: tooBig) { Kinds = kinds };
     }
+
+    private const int NoRoom = 507;
+    private const int Large = 1;
+
+    // How long a record is once locked: a third longer.
+    private static int Locked(string json) => (System.Text.Encoding.UTF8.GetByteCount(json) + 30) / 3 * 4;
+
+    // Everyday records go together; a large one goes by itself, as a full server judges what comes together by its largest.
+    private static int Weight(Out record) => IsFilePart(record.Kind) ? 2 : Locked(record.Json) > SyncLimits.SmallPayload ? Large : 0;
 
     private enum Taken { Same, Changed, Unreadable }
 
@@ -275,7 +324,10 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                 case SyncKinds.Person:
                     return TakeInPerson(record.Id, json, fingerprint, sent);
                 case SyncKinds.AttachPart:
-                    return TakeInAttachmentPart(record.Id, json, fingerprint, sent);
+                    var kept = TakeInAttachmentPart(record.Id, json, fingerprint, sent, out var missed);
+                    if (missed)
+                        state = state with { MissedFrom = Math.Min(state.MissedFrom ?? record.Seq, record.Seq) };
+                    return kept;
                 case SyncKinds.MyWork:
                     return TakeInMyWork(record.Id, json);
                 case SyncKinds.MyCalendar:
@@ -283,7 +335,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                 case SyncKinds.MyMailboxes:
                     return TakeInMyMailboxes(record.Id, json);
                 case SyncKinds.Setting:
-                    return TakeInSetting(record.Id, json, fingerprint, owner, sent);
+                    return TakeInSetting(record.Id, json, fingerprint, owner, ref state, sent);
                 case SyncKinds.Document or SyncKinds.Client or SyncKinds.Contact or SyncKinds.Entry or SyncKinds.Bill or SyncKinds.Retainer:
                     return TakeInShared(record.Kind, record.Id, json, fingerprint, sent);
                 case SyncKinds.Team:
@@ -464,7 +516,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         var bytes = 0;
         foreach (var record in due)
         {
-            if (batch.Count > 0 && (batch.Count >= SendAtOnce || bytes + record.Json.Length > BytesAtOnce || IsFilePart(batch[^1].Kind) != IsFilePart(record.Kind)))
+            if (batch.Count > 0 && (batch.Count >= SendAtOnce || bytes + record.Json.Length > BytesAtOnce || Weight(batch[^1]) != Weight(record) || Weight(record) == Large))
             {
                 yield return batch;
                 batch = [];

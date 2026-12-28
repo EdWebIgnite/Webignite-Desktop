@@ -38,11 +38,23 @@ public sealed record Company(string Id, string Name, string Colour)
     /// <summary>The mail account its quotes and invoices are sent from; null for the invoices mailbox in Settings.</summary>
     public string? MailboxId { get; init; }
 
+    /// <summary>That mailbox's address, which finds it on the other PC, where the same mailbox has another id.</summary>
+    public string? MailboxAddress { get; init; }
+
+    /// <summary>The company's own mailbox among the ones on this PC; null when it has none or it isn't here.</summary>
+    public Mail.MailAccount? MailboxAmong(IReadOnlyList<Mail.MailAccount> accounts) =>
+        MailboxId is null ? null
+            : accounts.FirstOrDefault(a => a.Id == MailboxId)
+                ?? accounts.FirstOrDefault(a => MailboxAddress is not null && string.Equals(a.Address, MailboxAddress, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Its accountant, who the month-end pack goes to (a draft, never sent by itself).</summary>
     public string? AccountantName { get; init; }
     public string? AccountantEmail { get; init; }
 
-    /// <summary>Its own folder, where the month-end packs go (in Month-end inside it); null for one in Webignite's data folder.</summary>
+    /// <summary>
+    /// Its own folder as earlier versions kept it, shared with the other PC. A folder picked now is kept on its own PC
+    /// (<c>AppSettings.FolderOf</c>); this one counts only where it exists.
+    /// </summary>
     public string? Folder { get; init; }
 }
 

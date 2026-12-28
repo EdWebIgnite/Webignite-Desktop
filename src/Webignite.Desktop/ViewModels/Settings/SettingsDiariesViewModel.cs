@@ -17,13 +17,25 @@ public sealed partial class SettingsDiariesViewModel : ObservableObject
     {
         this.services = services;
         this.changed = changed;
+        MyName = Diaries = Start = End = ZoneName = "";
+        Boxes = new("your diaries and hours", () => string.Join('\n', MyName, Diaries, Start, End, ZoneName));
+        Refresh();
+    }
+
+    internal TypedBoxes Boxes { get; }
+
+    /// <summary>Reads the saved name, diaries and hours again, unless something typed here isn't saved yet.</summary>
+    public void Refresh() => Boxes.Read(() =>
+    {
         var saved = BusinessDiaries.From(services.Me().Name is "Me" ? "" : services.Me().Name, services.Settings.Diaries, DateOnly.FromDateTime(DateTime.Today));
-        MyName = saved.MyName;
+        MyName = nameRead = saved.MyName;
         Diaries = saved.Diaries;
         Start = saved.Start;
         End = saved.End;
         ZoneName = ZoneChoices.Zones.FirstOrDefault(z => z.Id == saved.Zone).Name ?? "";
-    }
+    });
+
+    private string nameRead = "";
 
     public IReadOnlyList<string> ZoneNames => [.. ZoneChoices.Zones.Select(z => z.Name)];
 
@@ -46,11 +58,17 @@ public sealed partial class SettingsDiariesViewModel : ObservableObject
             Message = problem;
             return;
         }
-        var team = services.Team();
-        services.Settings.Team = team with { Me = team.Me! with { Name = name! } };
+        // The name only when it was changed here: it can be changed under Your organisation too.
+        if (MyName.Trim() != nameRead)
+        {
+            var team = services.Team();
+            services.Settings.Team = team with { Me = team.Me! with { Name = name! } };
+        }
         services.Settings.Diaries = diaries!;
         services.GoogleDiaries.ForgetUnlinked();
         services.TodayChanged();
+        nameRead = MyName.Trim();
+        Boxes.Kept();
         Message = "Saved.";
         changed();
     }

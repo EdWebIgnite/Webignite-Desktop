@@ -366,6 +366,13 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 return;
             }
+            // Bold comes first too, in anything that takes it.
+            if (e.Key == Key.B && keys.MenuPart.IsSidebarMenu && FocusManager?.GetFocusedElement() is not TextBox)
+            {
+                keys.Sidebar.ToggleCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
             // Ctrl+Z that no box or page took (a box undoes its own typing; Files and Mark-up their own changes):
             // the newest change made anywhere, as the note offered.
             if (e.Key == Key.Z && FocusManager?.GetFocusedElement() is not TextBox && keys.UndoLast())

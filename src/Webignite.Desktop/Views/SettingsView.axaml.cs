@@ -67,6 +67,10 @@ public partial class SettingsView : UserControl
             settings.SetShortcut(which, keys);
     }
 
+    private void ShortcutBoxEntered(object? sender, FocusChangedEventArgs e) => (DataContext as SettingsViewModel)?.PickingKeys(true);
+
+    private void ShortcutBoxLeft(object? sender, FocusChangedEventArgs e) => (DataContext as SettingsViewModel)?.PickingKeys(false);
+
     private void QuickNotebookPicked(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is SettingsViewModel settings && (sender as ComboBox)?.SelectedItem is Webignite.Core.Notes.Notebook notebook)

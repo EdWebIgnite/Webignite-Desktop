@@ -69,8 +69,19 @@ public static class AssistantSetup
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         (folder, pattern) => Directory.Exists(folder) ? Directory.GetDirectories(folder, pattern) : []);
 
-    public static bool ClaudeConnected() =>
-        ClaudeConfigPaths().Any(p => File.Exists(p) && ClaudeDesktopConfig.HasConnector(File.ReadAllText(p), ConnectorPath()));
+    /// <summary>Whether Claude Desktop has the connector. A settings file that can't be read just now counts as one without it.</summary>
+    public static bool ClaudeConnected()
+    {
+        try
+        {
+            return ClaudeConfigPaths().Any(p => File.Exists(p) && ClaudeDesktopConfig.HasConnector(File.ReadAllText(p), ConnectorPath()));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Webignite.Data.AppLog.Write("Reading Claude Desktop's settings file", e);
+            return false;
+        }
+    }
 
     /// <summary>Adds the connector to every Claude Desktop install found, keeping a backup of each file. Returns how many.</summary>
     public static int ConnectClaude()

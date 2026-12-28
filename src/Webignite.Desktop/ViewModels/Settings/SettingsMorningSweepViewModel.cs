@@ -73,10 +73,15 @@ public sealed partial class SettingsMorningSweepViewModel : ObservableObject
     }
 
     /// <summary>Days with no answer before a sent mail counts as gone quiet, 1 to 14.</summary>
-    public decimal QuietAfterDays
+    public decimal? QuietAfterDays
     {
         get => Settings.QuietAfterDays;
-        set => Settings = Settings with { QuietAfterDays = (int)Math.Clamp(value, 1, Webignite.Core.Mail.Unanswered.LookBackDays) };
+        set
+        {
+            // Emptied to type another number: the saved one stays until there is one.
+            if (value is { } days)
+                Settings = Settings with { QuietAfterDays = (int)Math.Clamp(days, 1, Webignite.Core.Mail.Unanswered.LookBackDays) };
+        }
     }
 
     public bool DiaryCheck

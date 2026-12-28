@@ -157,7 +157,7 @@ public sealed class MonthEndRunner(AppServices services)
     /// </summary>
     public string CompanyFolder(Company? company, string name)
     {
-        if (company?.Folder is { Length: > 0 } own)
+        if (company is not null && services.Settings.FolderOf(company) is { } own)
             return own;
         if (!services.IsDemo && Webignite.Core.Files.ClientFolders.Find([name], Files.FileOps.ClientFolderChoices(services.Settings.Files)) is { Fit: Webignite.Core.Files.ClientFolders.Fit.Sure, Folder: { } found })
             return found;

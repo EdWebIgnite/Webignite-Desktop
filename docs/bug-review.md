@@ -1311,61 +1311,61 @@ first pass.
 
 #### Medium
 
-- **S18. The sync server put back from its nightly backup leaves the PCs out of step.** New changes get numbers the other PC has already passed, so it never takes them
+- **S18 (fixed). The sync server put back from its nightly backup leaves the PCs out of step.** New changes get numbers the other PC has already passed, so it never takes them
   in, and what was sent after the backup was made is never sent again (`ServerStore.PutRecords`, `SyncService.Run`). Both PCs say "Synced". Shown.
-- **S19. Shared settings travel whole.** If one of you changes the invoice due days and the other the quote days before a sync, one of the two is lost without a word
+- **S19 (fixed). Shared settings travel whole.** If one of you changes the invoice due days and the other the quote days before a sync, one of the two is lost without a word
   (`SharedSettings.TakeArriving`). The same goes for company details, learned senders and colours. Quotes and clients are merged field by field; settings aren't. Shown.
-- **S20. Something a newer Ignis sends is lost to a PC that updates later.** A kind of record or setting this version doesn't know is skipped and never asked for again,
+- **S20 (fixed). Something a newer Ignis sends is lost to a PC that updates later.** A kind of record or setting this version doesn't know is skipped and never asked for again,
   so after the update it stays missing until it is next changed (`SyncService.TakeIn`, `TakeInSetting`).
-- **S21. Connecting Xero again can switch organisation.** It takes the first organisation Xero lists, not the one in use, so with two shared, quotes and invoices go to
+- **S21 (fixed). Connecting Xero again can switch organisation.** It takes the first organisation Xero lists, not the one in use, so with two shared, quotes and invoices go to
   the other one on both PCs, with the old one's account codes (`SettingsViewModel`, `tenants[0]`).
-- **S22. Settings may not open at all because of Claude Desktop's settings file.** One in an odd shape, or held shut by another program, raises an error nobody catches
+- **S22 (fixed). Settings may not open at all because of Claude Desktop's settings file.** One in an odd shape, or held shut by another program, raises an error nobody catches
   while the page is being made (`ClaudeDesktopConfig.HasConnector`, `AssistantSetup.ClaudeConnected`). Shown for the odd shape.
-- **S23. A file on a shared task can go missing on the other PC.** If a part of it can't be written there (a full disk, or a virus scanner holding it), it still counts as
+- **S23 (fixed). A file on a shared task can go missing on the other PC.** If a part of it can't be written there (a full disk, or a virus scanner holding it), it still counts as
   received and never comes again (`SyncService.TakeInAttachmentPart`).
-- **S24. Email wording and branding: picking another company in the list drops what you typed for the first one,** with no question
+- **S24 (fixed). Email wording and branding: picking another company in the list drops what you typed for the first one,** with no question
   (`SettingsMailBrandViewModel.OnBrandForChanged`). Once a company has branding of its own there is also no way back to the shared one. Shown.
 
 #### Low
 
-- **S25. Typing still dropped when you come back to Settings or press F5:** the ChatGPT tunnel id and key, the sync server's address and, while signed in, your name and
+- **S25 (fixed). Typing still dropped when you come back to Settings or press F5:** the ChatGPT tunnel id and key, the sync server's address and, while signed in, your name and
   your partner's name and email. S2's fix missed these, and closing doesn't warn about them. Shown for the first two.
-- **S26. Old names and colours come back.** A company's colour changed under Colours goes back when it is renamed under Companies (shown); a person's too. Your name
+- **S26 (fixed). Old names and colours come back.** A company's colour changed under Colours goes back when it is renamed under Companies (shown); a person's too. Your name
   changed under Your organisation goes back when you save Diaries (shown).
-- **S27. Undo of a removed company or person** puts it at the end of the list. If one with the same name was added meanwhile, there are two with the same id, and a change
+- **S27 (fixed). Undo of a removed company or person** puts it at the end of the list. If one with the same name was added meanwhile, there are two with the same id, and a change
   to one changes both. Shown.
-- **S28. A company's Billing panel closes** and a half-typed VAT number is lost when a setting arrives from the other PC.
-- **S29. Company folder and mailbox are shared, but only mean something on one PC.** On the other, the folder path may not exist and the mailbox isn't found, so invoices
+- **S28 (fixed). A company's Billing panel closes** and a half-typed VAT number is lost when a setting arrives from the other PC.
+- **S29 (fixed). Company folder and mailbox are shared, but only mean something on one PC.** On the other, the folder path may not exist and the mailbox isn't found, so invoices
   go from the usual one with nothing said (`Company.Folder`, `Company.MailboxId`).
-- **S30. Picking an account for bills or payments saves all the Xero settings,** so it can undo the sales account or theme picked on the other PC and not synced yet.
-- **S31. The program behind the ChatGPT tunnel is never updated.** Ignis downloads it once and keeps that copy for good, also when OpenAI puts out a fix
+- **S30 (fixed). Picking an account for bills or payments saves all the Xero settings,** so it can undo the sales account or theme picked on the other PC and not synced yet.
+- **S31 (fixed). The program behind the ChatGPT tunnel is never updated.** Ignis downloads it once and keeps that copy for good, also when OpenAI puts out a fix
   (`ChatGptTunnelRunner.ConnectAsync`).
-- **S32. Backup trouble that isn't.** If an old backup can't be deleted (OneDrive holding it), the new one, which worked, is reported as failed. "Backed up." never shows
+- **S32 (fixed). Backup trouble that isn't.** If an old backup can't be deleted (OneDrive holding it), the new one, which worked, is reported as failed. "Backed up." never shows
   after a password was saved in the same visit.
-- **S33. A PC clock that was once wrong by a year stops backups** until that date comes, and Settings says all is well (`BackupRules.IsDue`). Shown.
-- **S34. Two PCs backing up to the same OneDrive folder** count as one, so each keeps about half its older backups, and the file name doesn't say which PC it is from.
-- **S35. Each restore leaves a full copy of the old data** (before-restore) that nothing ever clears or mentions again.
-- **S36. Messages in the wrong place.** "Client folders are in..." and the one for the screenshots folder show on the Backups card, which may not be on screen.
-- **S37. Shortcuts.** One that Windows refuses, as another program has it, is still saved in place of the one that worked. Pressing a shortcut already in use, to set it,
+- **S33 (fixed). A PC clock that was once wrong by a year stops backups** until that date comes, and Settings says all is well (`BackupRules.IsDue`). Shown.
+- **S34 (fixed). Two PCs backing up to the same OneDrive folder** count as one, so each keeps about half its older backups, and the file name doesn't say which PC it is from.
+- **S35 (fixed). Each restore leaves a full copy of the old data** (before-restore) that nothing ever clears or mentions again.
+- **S36 (fixed). Messages in the wrong place.** "Client folders are in..." and the one for the screenshots folder show on the Backups card, which may not be on screen.
+- **S37 (fixed). Shortcuts.** One that Windows refuses, as another program has it, is still saved in place of the one that worked. Pressing a shortcut already in use, to set it,
   also runs it.
-- **S38. Money sort's folder is saved letter by letter,** so a bill that arrives while you type makes a folder such as "Bi".
-- **S39. Lists read once.** File tags added in Files (shown) and a spelling language added in Windows don't show in Settings until a restart. Google calendars show as
+- **S38 (fixed). Money sort's folder is saved letter by letter,** so a bill that arrives while you type makes a folder such as "Bi".
+- **S39 (fixed). Lists read once.** File tags added in Files (shown) and a spelling language added in Windows don't show in Settings until a restart. Google calendars show as
   codes until "List calendars again". Unticking the last spelling language leaves nothing ticked while the usual three are still checked.
-- **S40. Run now that fails** (morning sweep, Friday reconcile, month-end) stays on "Running...".
-- **S41. ChatGPT.** Stop while it is checking ends on "The tunnel stopped" in red. Each visit to the page starts another 20-second check.
-- **S42. New recovery key and two-factor codes.** Closing Ignis while they are on screen gives no warning. The codes have no Copy or Done and stay there until you sign
+- **S40 (fixed). Run now that fails** (morning sweep, Friday reconcile, month-end) stays on "Running...".
+- **S41 (fixed). ChatGPT.** Stop while it is checking ends on "The tunnel stopped" in red. Each visit to the page starts another 20-second check.
+- **S42 (fixed). New recovery key and two-factor codes.** Closing Ignis while they are on screen gives no warning. The codes have no Copy or Done and stay there until you sign
   out.
-- **S43. Guessing two-factor codes.** The lock after ten wrong tries isn't looked at when a password is reset with the recovery key, or when two-factor is switched off
+- **S43 (fixed). Guessing two-factor codes.** The lock after ten wrong tries isn't looked at when a password is reset with the recovery key, or when two-factor is switched off
   (`AccountService.Reset`, `StopTwoFactor`). Someone would need the recovery key or a signed-in PC first.
-- **S44. A full sync server** still stops everything if one of the changes waiting is large, such as a project with very long notes (`SyncService.Push` judges the lot by
+- **S44 (fixed). A full sync server** still stops everything if one of the changes waiting is large, such as a project with very long notes (`SyncService.Push` judges the lot by
   its largest).
-- **S45. Changing your password** says "Sign in first." when Ignis started without internet. A sign-in that can't open the workspace key leaves a device signed in on the
+- **S45 (fixed). Changing your password** says "Sign in first." when Ignis started without internet. A sign-in that can't open the workspace key leaves a device signed in on the
   server.
-- **S46. The setup guide** jumps a step or two when Use Xero is switched on or off part way. An invite always mentions Xero and ChatGPT, also with Xero off, and only
+- **S46 (fixed). The setup guide** jumps a step or two when Use Xero is switched on or off part way. An invite always mentions Xero and ChatGPT, also with Xero off, and only
   links to the Windows installer.
-- **S47. Words that are out of date.** Account and sync says only shared projects sync, every 15 minutes, though quotes, invoices, clients and the books go too, within
+- **S47 (fixed). Words that are out of date.** Account and sync says only shared projects sync, every 15 minutes, though quotes, invoices, clients and the books go too, within
   seconds. The VAT card says "under People" for what is now Companies. Reset wording says "Xero's standard wording" with Xero off. Ctrl+B isn't in the F1 list.
-- **S48. Smaller things.** Removing a quote field has no Undo. Emptying the box for days in the morning sweep isn't handled (plausible).
+- **S48 (fixed). Smaller things.** Removing a quote field has no Undo. Emptying the box for days in the morning sweep isn't handled (plausible).
 
 #### Checked and fine
 

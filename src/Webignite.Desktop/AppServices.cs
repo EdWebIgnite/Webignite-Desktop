@@ -718,8 +718,8 @@ public sealed class AppServices : IDisposable
             return new(false, Skipped: "A backup is already running. It finishes in a moment.");
         if (Secrets.Read(BackupPasswordName) is not { Length: > 0 } password)
             return new(false, Skipped: "Choose a backup password first.");
-        var settings = Settings.Backups;
         var started = DateTimeOffset.Now;
+        var settings = BackupRules.Believable(Settings.Backups, started);
         if (!now && !BackupRules.IsDue(settings, started))
             return new(false, Skipped: "No backup is due yet.");
         backingUp = true;
@@ -731,7 +731,8 @@ public sealed class AppServices : IDisposable
             var version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
             // Copying the database takes seconds once it is big, so it is done off the screen's thread too.
             var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version,
-                dataRoot: DataPaths.Root(), couldNotRead: (path, e) => AppLog.Write("A file was left out of the backup: " + Path.GetFileName(path), e)));
+                dataRoot: DataPaths.Root(), couldNotRead: (path, e) => AppLog.Write("A file was left out of the backup: " + Path.GetFileName(path), e),
+                pc: Environment.MachineName, couldNotRemove: (path, e) => AppLog.Write("An old backup couldn't be deleted: " + Path.GetFileName(path), e)));
             Settings.Backups = Settings.Backups with { LastBackup = started, LastFile = file, LastProblem = null, LastProblemAt = null };
             return new(true);
         }
@@ -739,7 +740,7 @@ public sealed class AppServices : IDisposable
                                       or System.Security.Cryptography.CryptographicException or PlatformNotSupportedException)
         {
             var problem = e is UnauthorizedAccessException ? "Ignis can't write to the backup folder." : e.Message;
-            Settings.Backups = Settings.Backups with { LastProblem = problem, LastProblemAt = DateTimeOffset.Now };
+            Settings.Backups = BackupRules.Believable(Settings.Backups, started) with { LastProblem = problem, LastProblemAt = DateTimeOffset.Now };
             return new(false, problem);
         }
         finally
@@ -785,6 +786,9 @@ public sealed class AppServices : IDisposable
     /// Returns why not when Windows won't hand them over, as another program has them.
     /// </summary>
     public Func<Webignite.Core.Tools.GlobalShortcut, string?>? ApplyShortcut { get; set; }
+
+    /// <summary>Lets every shortcut that works from any program go while keys are being picked in Settings, and takes them again after.</summary>
+    public Action<bool>? HoldShortcuts { get; set; }
 
     /// <summary>A colour picked from the screen or a picture goes to the top of the recent colours.</summary>
     public void RememberColour(string hex)

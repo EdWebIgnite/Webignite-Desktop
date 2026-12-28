@@ -262,11 +262,23 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             return new Reply<AccountInfo>(default, reply.Problem, reply.Need);
         // The workspace key, unlocked with this password. If it doesn't open, the server handed over something else.
         if (WorkspaceKeys.Unwrap(session.WrappedKey, keys.EncryptionKey, WorkspaceKeys.ForMember) is not { } workspaceKey)
-            return new Reply<AccountInfo>(default, "Signed in, but the workspace key wouldn't open with this password. Nothing was changed.");
+        {
+            await LeaveAsync(session, cancel);
+            return new Reply<AccountInfo>(default, "The password is right, but the workspace key wouldn't open with it, so this PC isn't signed in. Nothing was changed.");
+        }
         Keep(session);
         EncryptionKey = keys.EncryptionKey;
         KeepWorkspaceKey(workspaceKey);
         return new Reply<AccountInfo>(session.Account);
+    }
+
+    // Signed in, but the workspace key didn't come with it: don't stay signed in half way on the server.
+    private async Task LeaveAsync(SessionInfo session, CancellationToken cancel)
+    {
+        accessToken = session.AccessToken;
+        accessExpires = session.AccessExpires;
+        await Send<object>(HttpMethod.Delete, "api/sessions/current", null, signedIn: true, cancel);
+        accessToken = null;
     }
 
     /// <summary>
@@ -307,11 +319,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
                 ? "The sync server needs updating before it can sign a phone in." : reply.Problem, reply.Need, reply.Status);
         if (WorkspaceKeys.Unwrap(session.WrappedKey, handover.TransferKey, WorkspaceKeys.ForPhone) is not { } workspaceKey)
         {
-            // Signed in, but the key didn't come with it: don't stay signed in half way.
-            accessToken = session.AccessToken;
-            accessExpires = session.AccessExpires;
-            await Send<object>(HttpMethod.Delete, "api/sessions/current", null, signedIn: true, cancel);
-            accessToken = null;
+            await LeaveAsync(session, cancel);
             return new Reply<AccountInfo>(default, "The workspace key didn't come through. On the PC, pick Put Ignis on a phone again.");
         }
         Keep(session);
@@ -386,6 +394,9 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     /// </summary>
     public async Task<Reply<bool>> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancel = default)
     {
+        // Started without internet, the account hasn't been read yet, though this PC is signed in.
+        if (Account is null && IsSignedIn && await RefreshAccountAsync(cancel) is { Worked: false } unread)
+            return new Reply<bool>(false, unread.Problem);
         if (Account is not { } account)
             return new Reply<bool>(false, "Sign in first.");
         if (WorkspaceKey is not { } workspaceKey)
@@ -514,8 +525,8 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
         Send<PushReply>(HttpMethod.Post, "api/sync/push", new PushRequest(records), signedIn: true, cancel);
 
     /// <summary>Locked records changed on the server since the cursor.</summary>
-    public Task<Reply<PullReply>> PullAsync(long since, CancellationToken cancel = default) =>
-        Send<PullReply>(HttpMethod.Post, "api/sync/pull", new PullRequest(since), signedIn: true, cancel);
+    public Task<Reply<PullReply>> PullAsync(long since, string? mark = null, CancellationToken cancel = default) =>
+        Send<PullReply>(HttpMethod.Post, "api/sync/pull", new PullRequest(since, Mark: mark), signedIn: true, cancel);
 
     /// <summary>When Ignis was last used on this PC; the server notes too that it's open now.</summary>
     public Task<Reply<object>> SendActivityAsync(DateTimeOffset? lastUsed, CancellationToken cancel = default) =>

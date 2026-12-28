@@ -905,6 +905,13 @@ SetShown(nameof(SettingsAccountViewModel.InviteText), "");
 SetShown(nameof(SettingsAccountViewModel.InviteMessage), "");
 Dispatcher.UIThread.RunJobs();
 SetShown(nameof(SettingsAccountViewModel.IsSignedIn), false);
+// The tunnel's id and the server's address were typed above and never saved: closing says so, and then they go again.
+Check("Closing says what is typed in Settings and not saved", settingsPage.Unsaved() is { } typedThere
+    && typedThere.Contains("the ChatGPT tunnel", StringComparison.Ordinal) && typedThere.Contains("the sync server's address", StringComparison.Ordinal));
+settingsPage.ChatGpt.ChatGptTunnelId = "";
+settingsPage.ChatGpt.ChatGptKey = "";
+settingsPage.Account.SyncServer = SyncAddress.Ours;
+Check("With nothing typed there is nothing to say", settingsPage.Unsaved() is null);
 // The welcome screen: off while testing, so the app opens straight in; on, it asks to sign in when nobody has.
 Check("While testing, the app opens without asking to sign in", !vm.WelcomePart.ShowingWelcome);
 MainWelcomePart.AskToSignInAtStart = true;

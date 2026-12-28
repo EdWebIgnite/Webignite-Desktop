@@ -7,6 +7,10 @@ public sealed record DiaryCalendar(string Key, string Name, string Colour, bool 
 {
     /// <summary>The Google calendar this diary is read from (its id, often an address); null for one kept on this PC only.</summary>
     public string? GoogleId { get; init; }
+
+    /// <summary>What to call a Google calendar whose name isn't known yet: its address when it has one, never its code.</summary>
+    public static string GoogleNameOf(string id) =>
+        id.EndsWith("calendar.google.com", StringComparison.OrdinalIgnoreCase) || !id.Contains('@', StringComparison.Ordinal) ? "A Google calendar" : id;
 }
 
 /// <summary>

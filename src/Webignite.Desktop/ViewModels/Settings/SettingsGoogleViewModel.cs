@@ -65,7 +65,7 @@ public sealed partial class SettingsGoogleViewModel : ObservableObject
         foreach (var diary in services.Settings.Diaries.Calendars)
         {
             if (diary.GoogleId is { } id && choices.All(c => c.Value != id))
-                choices.Add(new Choice<string?>(id, id));
+                choices.Add(new Choice<string?>(Webignite.Core.Calendar.DiaryCalendar.GoogleNameOf(id), id));
             Diaries.Add(new GoogleDiaryRow(diary, choices, this));
         }
     }
@@ -114,9 +114,22 @@ public sealed partial class SettingsGoogleViewModel : ObservableObject
         }
     }
 
+    private bool listedOnce;
+
+    /// <summary>Asks Google for the calendars' names the first time the card shows, so each diary says which it is read from.</summary>
+    public void ListCalendarsOnce()
+    {
+        if (listedOnce || services.IsDemo || !IsConnected)
+            return;
+        listedOnce = true;
+        List(quietly: true).Forget("Listing the Google calendars");
+    }
+
     /// <summary>Lists the Google calendars again, e.g. after one was shared with the account.</summary>
     [RelayCommand]
-    private async Task LoadCalendars()
+    private Task LoadCalendars() => List(quietly: false);
+
+    private async Task List(bool quietly)
     {
         if (services.Google is not { HasSavedSignIn: true } google)
             return;
@@ -126,7 +139,8 @@ public sealed partial class SettingsGoogleViewModel : ObservableObject
         }
         catch (Exception e) when (e is Webignite.Services.Google.GoogleCalendarException or HttpRequestException)
         {
-            Message = e.Message;
+            if (!quietly)
+                Message = e.Message;
         }
     }
 

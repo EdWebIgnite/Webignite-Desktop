@@ -33,6 +33,16 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-01-settings-fixes",
+        [
+            "Settings changed on both PCs come together: each keeps what the other changed, instead of one copy replacing the other.",
+            "If the sync server is ever put back from a backup, your PCs notice and send it what it's missing.",
+            "A company can go back to the shared mail branding with one click, and what you typed for one company stays while you look at another.",
+            "Backups say which PC they're from, so two PCs can share a folder, and Settings shows what an old restore still takes up.",
+            "Copy buttons for your recovery key and two-factor codes, and a warning if you close Ignis before keeping them.",
+            "The program behind the ChatGPT connection updates itself.",
+            "Ctrl+B folds the side menu, as its tip says.",
+        ], [Settings]),
         new("2026-12-31-tools-fixes",
         [
             "A link meant for a new tab opens in its own tab in the Browser, next to the page you were on, and sign-in windows find their way back.",
