@@ -3631,6 +3631,28 @@ SaveWindow(colourWindow, "tools-colours");
     colours.Colours.ShowColourPartCommand.Execute(ColourPart.Colour);
 }
 colourWindow.Close();
+// The quote and invoice design tool: as it opens, a block picked, the table picked, and a design with a coloured band.
+{
+    var designWindow = window.ShowTool(ToolKind.Design, services);
+    var design = designWindow.Tools.Design;
+    SaveWindow(designWindow, "tools-design");
+    Check("The design tool opens on invoices as they look now", design.IsInvoice && design.IsPage && !design.HasChanges && design.Pages.Count == 1);
+    design.Pick("facts");
+    SaveWindow(designWindow, "tools-design-block");
+    design.Pick("lines");
+    design.Columns.First(c => c.Kind == DesignColumnKind.Item).IsShown = true;
+    SaveWindow(designWindow, "tools-design-lines");
+    design.StartFromCommand.Execute(design.Presets.First(p => p.Name == "Banner"));
+    design.Move("bank", DesignSpot.OwnColumn(0, 1));
+    SaveWindow(designWindow, "tools-design-banner");
+    Check("A change waits for Save", design.HasChanges && !services.Settings.DocumentDesigns.HasOwn(DocumentKind.Invoice, null));
+    design.PutBackCommand.Execute(null);
+    design.RunsOver = true;
+    design.ShowKindCommand.Execute(DocumentKind.Quote);
+    SaveWindow(designWindow, "tools-design-quote-long");
+    Check("Many lines run onto more pages", design.IsQuote && design.Pages.Count > 1);
+    designWindow.Close();
+}
 // Logo pack and favicons, from the SVG logo made above.
 {
     var logoWindow = window.ShowTool(ToolKind.Logos, services);

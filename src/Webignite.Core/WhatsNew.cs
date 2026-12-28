@@ -38,6 +38,11 @@ public static class WhatsNew
             "Archive or delete a mail on the phone and you're back in the list straight away, with Undo, while the mail server catches up. Scroll down for older mail and it keeps coming.",
         ],
         [Phone]),
+        new("2026-12-28-document-design",
+        [
+            "Lay out your quotes and invoices yourself: drag the logo, details, totals and banking details where you want them, make columns, and pick the colours, letters and table columns on a live page. Open it from Settings, Quotes and invoices, or Change how it looks beside See as PDF.",
+        ],
+        []),
         new("2026-12-28-one-restart",
         [
             "An update now always takes you to the newest version in one restart, even when another came out after Ignis had one ready.",
