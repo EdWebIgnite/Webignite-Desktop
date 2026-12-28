@@ -159,6 +159,7 @@ public sealed partial class SettingsGoogleViewModel : ObservableObject
     {
         var settings = services.Settings.Diaries;
         services.Settings.Diaries = settings with { Calendars = [.. settings.Calendars.Select(c => c.Key == diary.Key ? c with { GoogleId = googleId } : c)] };
+        services.GoogleDiaries.ForgetUnlinked();
         if (googleId is not null && IsConnected)
             services.GoogleDiaries.ReadAsync(CancellationToken.None).Forget("Reading the diaries from Google", tell: true);
     }

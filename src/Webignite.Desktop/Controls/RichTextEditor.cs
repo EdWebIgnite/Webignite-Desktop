@@ -41,6 +41,11 @@ public sealed partial class RichTextEditor : Control
     /// <summary>Writes in the page's colours (light or dark) instead of on white paper, for writing that isn't a mail.</summary>
     public static readonly StyledProperty<bool> PageColoursProperty = AvaloniaProperty.Register<RichTextEditor, bool>(nameof(PageColours));
 
+    /// <summary>Read, picked and copied from, but not changed: a deleted note.</summary>
+    public static readonly StyledProperty<bool> IsReadOnlyProperty = AvaloniaProperty.Register<RichTextEditor, bool>(nameof(IsReadOnly));
+
+    public bool IsReadOnly { get => GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
+
     public bool PageColours { get => GetValue(PageColoursProperty); set => SetValue(PageColoursProperty, value); }
 
     /// <summary>The caret or selection moved, or the look under it changed: the toolbar refreshes.</summary>

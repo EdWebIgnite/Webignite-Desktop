@@ -16,6 +16,12 @@ public sealed record SyncState
     /// <summary>The owner's ids for the two of you, once they've arrived (on the partner's PC).</summary>
     public TeamRecord? Team { get; init; }
 
+    /// <summary>
+    /// The build of the app that left something from the server unread, as it was made by a newer one. Once this PC has
+    /// another build everything is read again from the start, as the server doesn't send it a second time by itself.
+    /// </summary>
+    public string? LeftUnreadBy { get; init; }
+
     /// <summary>On the phone: whose phone it is, by the shared id, so it shows only that person's tasks.</summary>
     public string? Me { get; init; }
 }
@@ -77,6 +83,9 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
     private const int SendAtOnce = 200;
     private const int BytesAtOnce = 4 * 1024 * 1024;
 
+    /// <summary>Which build of the app this is; another after every update.</summary>
+    public string Build { get; init; } = typeof(SyncService).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly SemaphoreSlim one = new(1, 1);
 
@@ -132,6 +141,12 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         {
             store.ForgetSent();
             state = new SyncState { WorkspaceId = workspace.Id };
+            Keep(state);
+        }
+        // Something was left unread by the build before this one: read again, as this one may know it.
+        if (state.LeftUnreadBy is { } left && left != Build)
+        {
+            state = state with { Cursor = 0, LeftUnreadBy = null };
             Keep(state);
         }
         var key = RecordLock.KeyFrom(workspaceKey);
@@ -279,11 +294,14 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                     sent.Add((SyncKinds.Team, TeamId, fingerprint));
                     return changed ? Taken.Changed : Taken.Same;
                 default:
+                    state = state with { LeftUnreadBy = Build };
                     return Taken.Same; // a kind from a newer version of the app
             }
         }
         catch (JsonException)
         {
+            // Unlocked, but not understood: from a newer version of the app, most likely.
+            state = state with { LeftUnreadBy = Build };
             return Taken.Unreadable;
         }
     }
@@ -421,7 +439,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                 continue;
             if (kind == SyncKinds.Project && store.GetProject(id) is { Deleted: null, Shared: false } project)
                 back.Add(Make(kind, id, project));
-            else if (kind == SyncKinds.Task && store.GetProjectTask(id) is { Deleted: null } task && !already.ContainsKey((SyncKinds.Project, task.ProjectId)))
+            else if (kind == SyncKinds.Task && store.GetProjectTask(id) is { Deleted: null } task && !going.Contains((SyncKinds.Project, task.ProjectId)) && MovedOut(task, already))
                 // Its move is stamped, so the other PC takes the new project too and doesn't send its own copy back.
                 back.Add(Make(kind, id, new ProjectTask
                 {
@@ -431,6 +449,12 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         }
         return back;
     }
+
+    // Moved into a project that isn't shared, rather than in one that was shared and stopped being: that went as a whole.
+    private bool MovedOut(ProjectTask task, IReadOnlyDictionary<(string Kind, string Id), string> already) =>
+        !already.ContainsKey((SyncKinds.Project, task.ProjectId))
+        || (task.Fields.TryGetValue("project", out var moved) && store.GetProject(task.ProjectId) is { } project
+            && project.Fields.TryGetValue("shared", out var stopped) && moved.At > stopped.At);
 
     private static bool IsFilePart(string kind) => kind is SyncKinds.ChatPart or SyncKinds.AttachPart or SyncKinds.Sticker;
 

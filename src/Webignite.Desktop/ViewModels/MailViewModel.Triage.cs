@@ -48,10 +48,13 @@ public partial class MailViewModel
     // (InboxSorting, shared with the morning sweep's Undo).
     private async Task Unsort(IReadOnlyList<(string Keyword, IReadOnlyList<MailSummary> Mail)> sorted)
     {
-        var updated = await InboxSorting.UnsortAsync(services,
+        var (updated, problems) = await InboxSorting.UnsortAsync(services,
             [.. sorted.SelectMany(s => s.Mail.Select(m => new Webignite.Core.Alerts.SortedMail(m.AccountId, m.Folder, m.Uid, s.Keyword)))]);
-        if (!letGo)
-            Updated(updated);
+        if (letGo)
+            return;
+        Updated(updated);
+        if (problems.Count > 0)
+            SetStatus("Some mail is still in its group: " + string.Join(" ", problems), true);
     }
 
     // Putting mail in a group takes it out of the others, and teaches the group for its senders.

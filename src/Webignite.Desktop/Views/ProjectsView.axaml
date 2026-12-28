@@ -209,14 +209,17 @@
       <Setter Property="MinWidth" Value="0" />
       <Setter Property="Padding" Value="4,3" />
     </Style>
-    <!-- The + and the menu at a column's top: there to click, but only drawn while the pointer is over the column. -->
+    <!-- Small quiet buttons: +, take off, the arrows by a month. -->
     <Style Selector="#ProjectArea Button.coltool, #TaskPane Button.coltool">
       <Setter Property="Padding" Value="5" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <!-- The + and the menu at a board column's top: there to click, but only drawn while the pointer is over the column. -->
+    <Style Selector="#ProjectArea Border.boardcolumn Button.coltool">
       <Setter Property="Opacity" Value="0" />
     </Style>
-    <Style Selector="#ProjectArea Border.boardcolumn:pointerover Button.coltool, #ProjectArea Button.coltool:focus-visible, #TaskPane Button.coltool:focus-visible, #ProjectArea Button.coltool:flyout-open, #TaskPane Button.coltool:flyout-open">
+    <Style Selector="#ProjectArea Border.boardcolumn:pointerover Button.coltool, #ProjectArea Border.boardcolumn Button.coltool:focus-visible, #ProjectArea Border.boardcolumn Button.coltool:flyout-open">
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="#ProjectArea TextBlock.columncount">
@@ -1773,7 +1776,8 @@
                   <!-- Enter adds; the button only shows once something is typed. -->
                   <Button DockPanel.Dock="Right" Classes="link" Content="Add" Command="{Binding AddCommand}" Margin="8,0,0,0"
                           IsVisible="{Binding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <TextBox Classes="inline addtaskbox" Text="{Binding Title}" PlaceholderText="Add task…" KeyDown="AddTaskKey" />
+                  <TextBox Classes="inline addtaskbox" Text="{Binding Title}" PlaceholderText="Add task…" KeyDown="AddTaskKey"
+                           GotFocus="AddBoxEntered" LostFocus="AddBoxLeft" Loaded="AddBoxLoaded" />
                 </DockPanel>
               </DataTemplate>
             </ItemsControl.DataTemplates>
@@ -2094,7 +2098,7 @@
                         <TextBlock Classes="columncount" Text="{Binding Section.Total}" />
                       </DockPanel>
                       <TextBox Classes="cardbox" Text="{Binding Add.Title}" PlaceholderText="Write a task name" IsVisible="{Binding Add.IsTypingTop}"
-                               KeyDown="AddCardKey" LostFocus="CardBoxLeft" Loaded="CardBoxLoaded" Margin="0,4" />
+                               KeyDown="AddCardKey" GotFocus="AddBoxEntered" LostFocus="CardBoxLeft" Loaded="CardBoxLoaded" Margin="0,4" />
                       <ItemsControl ItemsSource="{Binding Cards}" ClipToBounds="False">
                         <ItemsControl.ItemTemplate>
                           <!-- A card, kept to few parts as there are many: what a task may have but often hasn't (a cover, a
@@ -2127,7 +2131,7 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
                       <TextBox Classes="cardbox" Text="{Binding Add.Title}" PlaceholderText="Write a task name" IsVisible="{Binding Add.IsTypingBottom}"
-                               KeyDown="AddCardKey" LostFocus="CardBoxLeft" Loaded="CardBoxLoaded" Margin="0,4" />
+                               KeyDown="AddCardKey" GotFocus="AddBoxEntered" LostFocus="CardBoxLeft" Loaded="CardBoxLoaded" Margin="0,4" />
                       <Button Classes="quiet addcard" Click="AddCardClicked" IsVisible="{Binding Add.ShowsAddButton}" ToolTip.Tip="Add a task to this heading">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <c:Icon Data="{StaticResource Icon.Plus}" Size="12" VerticalAlignment="Center" />

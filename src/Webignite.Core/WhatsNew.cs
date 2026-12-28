@@ -32,6 +32,15 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-29-planner-fixes",
+        [
+            "Words typed and not sent yet, such as a comment, a new task's name or a message, stay with their task or project, also after the app closes.",
+            "Meetings that repeat by Outlook's rules, or every year, go into the calendar on every date.",
+            "Calendar and Find a time read Google as far ahead as you look, and a time taken since it was offered is said before you book it.",
+            "Your own to-dos show in the My tasks widget on My pages, and at their time on the calendar.",
+            "Undo puts back a file taken off a task, a link taken off a project, and a to-do ticked off or moved.",
+            "A deleted note's words can be picked and copied.",
+        ], [Planner, Overview, Assistants]),
         new("2026-12-28-mail-fixes",
         [
             "Click an email address in a mail to write to it here.",

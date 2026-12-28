@@ -112,6 +112,7 @@ public partial class DiaryViewModel : ViewModelBase, IRefreshable, IHoldsWork
         KeepHalfTyped(Left);
         KeepHalfTyped(Right);
         var right = left.AddDays(1);
+        services.GoogleDiaries.LookAt(left, right);
         var items = Agenda.Build(left, right, services.Store.ListEvents(left, right), services.Store.ListTasks(), services.Documents.List(),
             [.. services.Projects.Agenda(left, right, services.Me().Id), .. Diary.MoneyDates(left, right, services.Store.ListRenewals(), services.Store.ListRetainers())]);
         Zones = AttendeeZones.Of(services);
@@ -241,20 +242,7 @@ public partial class DiaryPageViewModel : ViewModelBase
 
     internal void Delete(DiaryEntryViewModel entry)
     {
-        if (services.Store.GetEvent(entry.Item.SourceId) is not { } gone)
-            return;
-        if (gone.GoogleId is not null)
-        {
-            services.ShowNote?.Invoke("Not deleted", AgendaMoves.InGoogle(gone, "deleted"), null);
-            return;
-        }
-        services.Store.DeleteEvent(gone.Id);
-        diary.Refresh();
-        services.OfferUndo($"Deleted {gone.Title}", () =>
-        {
-            services.Store.SaveEvent(gone);
-            diary.Refresh();
-        });
+        AgendaMoves.Delete(services, entry.Item.SourceId, $"Deleted {entry.Title}", diary.Refresh);
     }
 
     /// <summary>Opens what an entry is about: the task in its project, the invoice or quote, the retainers page.</summary>

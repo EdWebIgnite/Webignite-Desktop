@@ -5,7 +5,8 @@ namespace Webignite.Desktop;
 
 /// <summary>
 /// The diaries read from Google Calendar: each diary given a Google calendar (Settings, Diaries and hours) is read
-/// into the Calendar every 15 minutes, a week back and four weeks ahead, and a change the person clicks (a
+/// into the Calendar every 15 minutes, a week back and four weeks ahead, six months ahead every three hours, and any other days
+/// when they are looked at (<see cref="LookAt"/>). A change the person clicks (a
 /// proposal on Overview, <see cref="DiaryProposals"/>) is written back to Google with Undo, as are new entries the
 /// person clicks for (Plan my day's task blocks, Find a time's Book this, <see cref="AddAsync"/>, and meetings from
 /// invites, <see cref="PutInviteAsync"/>). Nothing else is ever written to Google. Off in the demo, whose diaries stay on this PC.
@@ -17,6 +18,16 @@ public sealed partial class GoogleDiaries(AppServices services)
 
     private DateTimeOffset lastRead = DateTimeOffset.MinValue;
     private Task? reading;
+
+    /// <summary>How often the months ahead are read, not only the weeks that change most.</summary>
+    private static readonly TimeSpan FarEvery = TimeSpan.FromHours(3);
+    private DateTimeOffset lastFar = DateTimeOffset.MinValue;
+
+    // Days outside the usual read, looked at on a page: when each stretch was last read.
+    private readonly Dictionary<(DateOnly, DateOnly), DateTimeOffset> lookedAt = [];
+
+    /// <summary>The last day read this time Ignis is open; the four weeks until the first read is done.</summary>
+    public DateOnly ReadTo { get; private set; } = DateOnly.FromDateTime(DateTime.Today).AddDays(DaysAhead);
 
     /// <summary>When the diaries were last read, and what was wrong if that failed.</summary>
     public DateTimeOffset? LastRead { get; private set; }
@@ -34,19 +45,62 @@ public sealed partial class GoogleDiaries(AppServices services)
         if (!IsOn || now - lastRead < Every || reading is { IsCompleted: false })
             return;
         lastRead = now;
-        reading = ReadAsync(CancellationToken.None);
+        reading = Tick(now - lastFar >= FarEvery, now);
         reading.Forget("Reading the diaries from Google");
     }
 
-    /// <summary>Reads every diary given a Google calendar now. Returns a problem to show, or null.</summary>
-    public async Task<string?> ReadAsync(CancellationToken cancel)
+    private async Task Tick(bool far, DateTimeOffset now)
+    {
+        if (await ReadAsync(CancellationToken.None, far ? DateOnly.FromDateTime(DateTime.Today).AddMonths(InviteRepeats.MonthsAhead) : null) is null && far)
+            lastFar = now;
+    }
+
+    /// <summary>
+    /// Days a page is showing: read now when they lie outside what is read by itself, once every 15 minutes at most. The page
+    /// shows them when <see cref="Changed"/> says so.
+    /// </summary>
+    public void LookAt(DateOnly from, DateOnly to)
+    {
+        if (!IsOn || (from >= DateOnly.FromDateTime(DateTime.Today).AddDays(-DaysBack) && to <= ReadTo)
+            || (lookedAt.TryGetValue((from, to), out var last) && DateTimeOffset.Now - last < Every))
+            return;
+        lookedAt[(from, to)] = DateTimeOffset.Now;
+        ReadBetweenAsync(from, to, CancellationToken.None).Forget("Reading other days of the diaries from Google");
+    }
+
+    /// <summary>Reads every diary given a Google calendar now, a week back to four weeks ahead or as far as is asked. Returns a problem to show, or null.</summary>
+    public async Task<string?> ReadAsync(CancellationToken cancel, DateOnly? upTo = null)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var to = upTo is { } far && far > today.AddDays(DaysAhead) ? far : today.AddDays(DaysAhead);
+        ForgetUnlinked();
+        var problem = await ReadBetweenAsync(today.AddDays(-DaysBack), to, cancel);
+        if (problem is null && to > ReadTo)
+            ReadTo = to;
+        return problem;
+    }
+
+    /// <summary>
+    /// Meetings of a Google calendar no diary is read from any more go, from a week back on: they would stay as they were for
+    /// good. Older ones stay, as a record.
+    /// </summary>
+    public void ForgetUnlinked()
+    {
+        var read = services.Settings.Diaries.Calendars.Select(c => c.GoogleId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var gone = services.Store.ListEvents(DateOnly.FromDateTime(DateTime.Today).AddDays(-DaysBack), DateOnly.MaxValue)
+            .Where(e => e.GoogleCalendarId is { } calendar && !read.Contains(calendar)).ToList();
+        foreach (var e in gone)
+            services.Store.DeleteEvent(e.Id);
+        if (gone.Count > 0)
+            Changed?.Invoke();
+    }
+
+    private async Task<string?> ReadBetweenAsync(DateOnly from, DateOnly to, CancellationToken cancel)
     {
         if (services.Google is not { } google)
             return "Connect Google first.";
         var settings = services.Settings.Diaries;
         var zone = Zone(settings.TheirZone);
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var (from, to) = (today.AddDays(-DaysBack), today.AddDays(DaysAhead));
         try
         {
             foreach (var diary in settings.Calendars.Where(c => c.GoogleId is { Length: > 0 }))
@@ -62,14 +116,18 @@ public sealed partial class GoogleDiaries(AppServices services)
             LastRead = DateTimeOffset.Now;
             Problem = null;
         }
-        catch (Exception e) when (e is GoogleCalendarException or HttpRequestException or Webignite.Xero.XeroException)
+        catch (Exception e) when (IsGoogles(e) && !cancel.IsCancellationRequested)
         {
-            Problem = e is HttpRequestException ? "Google couldn't be reached. It will try again in 15 minutes." : e.Message;
+            Problem = Unreached(e) ? "Google couldn't be reached. It will try again in 15 minutes." : e.Message;
             Webignite.Data.AppLog.Write("Reading the diaries from Google", e);
         }
         Changed?.Invoke();
         return Problem;
     }
+
+    // What goes wrong on the way to Google and back; an answer that never came ends as a cancelled wait.
+    private static bool IsGoogles(Exception e) => e is GoogleCalendarException or HttpRequestException or Webignite.Xero.XeroException or TaskCanceledException;
+    private static bool Unreached(Exception e) => e is HttpRequestException or TaskCanceledException;
 
     /// <summary>
     /// Makes a proposed change: in Google first for an event read from there, then here, and offers Undo, which puts
@@ -102,14 +160,14 @@ public sealed partial class GoogleDiaries(AppServices services)
             {
                 try
                 {
-                    var reply = await google.InsertEventAsync(calendar, GoogleEvents.New(entry, settings.TheirZone, invite), CancellationToken.None);
+                    var reply = await google.InsertEventAsync(calendar, GoogleEvents.New(GoogleEvents.WithLink(entry), settings.TheirZone, invite), CancellationToken.None);
                     if ((string?)reply["id"] is { Length: > 0 } googleId)
                         saved = entry with { Id = GoogleEvents.LocalId(calendar, googleId), GoogleId = googleId, GoogleCalendarId = calendar };
                 }
-                catch (Exception e) when (e is GoogleCalendarException or HttpRequestException or Webignite.Xero.XeroException)
+                catch (Exception e) when (IsGoogles(e))
                 {
                     Webignite.Data.AppLog.Write("Adding an entry in Google", e);
-                    problem = e is HttpRequestException ? "Google couldn't be reached, so the rest weren't added." : e.Message;
+                    problem = !Unreached(e) ? e.Message : made.Count > 0 ? "Google couldn't be reached, so the rest weren't added." : "Google couldn't be reached, so it wasn't added.";
                     break;
                 }
             }
@@ -141,23 +199,27 @@ public sealed partial class GoogleDiaries(AppServices services)
 
     private async Task<string?> WriteAsync(CalendarEvent changed)
     {
+        var was = services.Store.GetEvent(changed.Id);
         if (changed.GoogleId is { } googleId && changed.GoogleCalendarId is { } calendar)
         {
             if (services.Google is not { HasSavedSignIn: true } google)
                 return "This meeting is in Google Calendar. Connect Google in Settings, Diaries and hours to change it.";
             try
             {
-                await google.PatchEventAsync(calendar, googleId, GoogleEvents.Patch(changed, services.Settings.Diaries.TheirZone), CancellationToken.None);
+                // Only what is changed here goes: its title, place or notes may have been changed there since the last read.
+                var zone = services.Settings.Diaries.TheirZone;
+                if ((was is null ? GoogleEvents.Patch(changed, zone) : GoogleEvents.Patch(was, changed, zone)) is { } fields)
+                    await google.PatchEventAsync(calendar, googleId, fields, CancellationToken.None);
             }
-            catch (Exception e) when (e is GoogleCalendarException or HttpRequestException or Webignite.Xero.XeroException)
+            catch (Exception e) when (IsGoogles(e))
             {
                 Webignite.Data.AppLog.Write("Changing a meeting in Google", e);
-                return e is HttpRequestException ? "Google couldn't be reached, so nothing was changed." : e.Message;
+                return Unreached(e) ? "Google couldn't be reached, so nothing was changed." : e.Message;
             }
         }
         services.Store.SaveEvent(changed);
         // Its other days moved with it in Google: read again so they show where they are now.
-        if (changed.Span is not null)
+        if (changed.Span is not null || was?.Span is not null)
             lastRead = DateTimeOffset.MinValue;
         Changed?.Invoke();
         return null;

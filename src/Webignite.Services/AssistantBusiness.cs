@@ -416,11 +416,14 @@ public sealed class AssistantBusiness
         // refused, as the app refuses the same move. Whose client it is for is kept here only.
         if (found.GoogleId is not null && (title ?? date ?? start ?? end ?? location ?? notes) is not null)
             throw new ArgumentException($"{found.Title} is in Google Calendar, so it is changed there. Here only its client can be set; propose_meeting_move can prepare a new time to be confirmed in Ignis.");
+        // One over several days is kept as a part for each day: all of them change, and its days only in the Calendar.
+        if (found.Span is not null && (date ?? start ?? end) is not null)
+            throw new ArgumentException($"{found.Title} is over several days. Its days and times are changed in the Calendar in Ignis; its title, place, notes and client can be changed here.");
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != notes.Trim())
             KeepOld("calendar", found.Id, $"Replaced the notes on {found.Title}", "event-notes", found.Notes);
         var day = date is { Length: > 0 } ? RequiredDate(date, "date") : found.Date;
         var (from, until) = Times(start, end, found.Start, found.End);
-        var saved = store.SaveEvent(found with
+        var changed = found with
         {
             Title = string.IsNullOrWhiteSpace(title) ? found.Title : title.Trim(),
             Date = day,
@@ -430,9 +433,11 @@ public sealed class AssistantBusiness
             Notes = notes is null ? found.Notes : Blank(notes),
             Customer = client is not { Length: > 0 } ? found.Customer
                 : client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Name,
-        });
+        };
+        foreach (var part in found.GoogleId is null ? EventDays.Changed(changed) : [changed])
+            store.SaveEvent(part);
         Changed("calendar");
-        return Line(saved);
+        return Line(changed);
     }
 
     private static (TimeOnly? Start, TimeOnly? End) Times(string? start, string? end, TimeOnly? oldStart, TimeOnly? oldEnd)

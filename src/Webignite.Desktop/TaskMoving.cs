@@ -51,7 +51,8 @@ public static class TaskMoving
         var todo = services.Store.SaveTask(NewTasks.ToTodo(current, customer, DateTimeOffset.UtcNow, TaskItem.NewId()));
         var gone = services.Projects.DeleteTask(current.Id);
         TodosChanged(services);
-        services.OfferOpen(NewTasks.Moved(current.Title, "My tasks"), () => services.Go.MyTasks(), () =>
+        var left = NewTasks.LeftBehind(current);
+        services.OfferOpen(NewTasks.Moved(current.Title, "My tasks") + (left.Length > 0 ? ". " + left : ""), () => services.Go.MyTasks(), () =>
         {
             services.Store.DeleteTask(todo.Id);
             if (gone is not null)

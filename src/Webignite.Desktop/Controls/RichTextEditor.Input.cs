@@ -39,7 +39,7 @@ public sealed partial class RichTextEditor
     /// <summary>Makes a change with undo, then lays out and moves the caret.</summary>
     private void Change(Func<RichDocument, DocPosition> edit, bool typing = false)
     {
-        if (Document is not { } document)
+        if (Document is not { } document || IsReadOnly)
             return;
         if (!typing || !typingGroup)
         {
@@ -59,7 +59,7 @@ public sealed partial class RichTextEditor
     /// <summary>Changes the selection's look or paragraphs without moving it.</summary>
     private void Restyle(Action<RichDocument, DocPosition, DocPosition> edit)
     {
-        if (Document is not { } document)
+        if (Document is not { } document || IsReadOnly)
             return;
         undo.Push((document.Clone(), caret, anchor));
         redo.Clear();
@@ -94,7 +94,7 @@ public sealed partial class RichTextEditor
 
     private void Swap(Stack<(RichDocument Document, DocPosition Caret, DocPosition Anchor)> from, Stack<(RichDocument Document, DocPosition Caret, DocPosition Anchor)> to)
     {
-        if (Document is not { } document || from.Count == 0)
+        if (Document is not { } document || from.Count == 0 || IsReadOnly)
             return;
         to.Push((document.Clone(), caret, anchor));
         var (saved, savedCaret, savedAnchor) = from.Pop();
@@ -527,7 +527,7 @@ public sealed partial class RichTextEditor
     private void ShowMenu(object? sender, ContextRequestedEventArgs e)
     {
         var link = LinkOpened is null ? null : LinkAt(caret);
-        var items = SpellingMenu();
+        var items = IsReadOnly ? [] : SpellingMenu();
         if (link is not null)
         {
             items.Add(Item("Open link (Ctrl+click)", null, true, () => LinkOpened?.Invoke(link)));
@@ -535,10 +535,10 @@ public sealed partial class RichTextEditor
         }
         items.AddRange(
         [
-            Item("Cut", "Ctrl+X", HasSelection, () => CopyAsync(cut: true).Forget("Cutting")),
+            Item("Cut", "Ctrl+X", HasSelection && !IsReadOnly, () => CopyAsync(cut: true).Forget("Cutting")),
             Item("Copy", "Ctrl+C", HasSelection, () => CopyAsync(cut: false).Forget("Copying")),
-            Item("Paste", "Ctrl+V", true, () => PasteAsync().Forget("Pasting")),
-            Item("Paste as plain text", "Ctrl+Shift+V", true, () => PasteAsync(plain: true).Forget("Pasting")),
+            Item("Paste", "Ctrl+V", !IsReadOnly, () => PasteAsync().Forget("Pasting")),
+            Item("Paste as plain text", "Ctrl+Shift+V", !IsReadOnly, () => PasteAsync(plain: true).Forget("Pasting")),
             new Separator(),
             Item("Select all", "Ctrl+A", true, () =>
             {

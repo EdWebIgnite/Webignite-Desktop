@@ -59,8 +59,17 @@ public sealed partial class ProjectFilesPart(AppServices services, ProjectsViewM
 
     internal void Detach(AttachmentRow row)
     {
-        page.Ours(() => services.Projects.Detach(row.Task.Id, row.Attachment.Id));
+        var before = services.Projects.GetTask(row.Task.Id);
+        var at = before?.Attachments.ToList().FindIndex(a => a.Id == row.Attachment.Id) ?? -1;
+        var gone = page.Ours(() => services.Projects.Detach(row.Task.Id, row.Attachment.Id));
         AfterFilesChanged(row.Task.Id);
+        if (gone is null || at < 0)
+            return;
+        services.OfferUndo($"Took {row.Name} off {row.TaskTitle}", () =>
+        {
+            page.Ours(() => services.Projects.Reattach(row.Task.Id, row.Attachment, at, before!.CoverId == row.Attachment.Id));
+            AfterFilesChanged(row.Task.Id);
+        });
     }
 
     internal void SetCover(AttachmentRow row, bool cover)
@@ -141,7 +150,8 @@ public sealed partial class AttachmentRow : ObservableObject
         if (attachment.IsPicture)
         {
             Picture = page.FilesPart.Thumbnail(Path, pictureWidth);
-            if (Picture is null)
+            // One still on its way from the other PC has nothing to show yet, which is no error.
+            if (Picture is null && Arrived)
                 LoadPicture(pictureWidth).Forget("Showing an attached picture");
         }
     }

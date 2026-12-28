@@ -123,6 +123,17 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
     /// <summary>Opens a to-do's details, on its day: from its reminder. Nothing happens if it's gone.</summary>
     public void EditToDo(string id)
     {
+        // Something half-typed in the drawer isn't let go for it.
+        if (Adding is { HasTyping: true } adding)
+        {
+            adding.SaveFirst();
+            return;
+        }
+        if (Editing is { HasTyping: true } editing)
+        {
+            editing.SaveFirst();
+            return;
+        }
         if (services.Store.ListTasks().FirstOrDefault(t => t.Id == id && !t.Done) is not { } todo)
             return;
         if (todo.Due is { } due)

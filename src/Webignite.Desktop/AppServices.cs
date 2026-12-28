@@ -106,6 +106,31 @@ public sealed class AppServices : IDisposable
     /// <summary>Projects, headings and tasks, stamped with who changed them (<see cref="Me"/>) and when.</summary>
     public ProjectService Projects => projects ??= WithUndo(new ProjectService(Store, () => Me().Id));
 
+    private const string HalfTypedName = "half-typed";
+    private Webignite.Core.Projects.HalfTyped? halfTyped;
+
+    /// <summary>Words left in a box on a project or task, not sent or added yet (<see cref="Webignite.Core.Projects.HalfTyped"/>).</summary>
+    public string HalfTyped(string box) => (halfTyped ??= Store.GetSetting<Webignite.Core.Projects.HalfTyped>(HalfTypedName) ?? new())[box];
+
+    /// <summary>What a box holds now; written down by <see cref="KeepHalfTyped"/>, not at each letter.</summary>
+    public void SetHalfTyped(string box, string text)
+    {
+        _ = HalfTyped(box); // read first
+        var next = halfTyped!.With(box, text);
+        halfTypedChanged |= !ReferenceEquals(next, halfTyped);
+        halfTyped = next;
+    }
+
+    private bool halfTypedChanged;
+
+    public void KeepHalfTyped()
+    {
+        if (!halfTypedChanged)
+            return;
+        halfTypedChanged = false;
+        Store.SetSetting(HalfTypedName, halfTyped!);
+    }
+
     // A task ticked off, dated, given to someone or moved can be undone, from the note or with Ctrl+Z.
     private ProjectService WithUndo(ProjectService service)
     {

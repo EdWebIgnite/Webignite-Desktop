@@ -27,16 +27,16 @@ public sealed partial class GoogleDiaries
     /// Puts a meeting from a mail in the calendar, in Google too for a diary read from there. When Google can't take it,
     /// it is kept on this PC and that is said. <paramref name="entries"/> is every date of it, the first one first.
     /// </summary>
+    /// <param name="everyDate">Whether a repeating one goes in on all its dates; Google works them out from its rule, also one not understood here.</param>
     /// <param name="answer">What the person said to it, put on the meeting when Google has it already; null when they only added it.</param>
-    public async Task<(IReadOnlyList<CalendarEvent> Made, string? Note)> PutInviteAsync(MeetingInvite invite, IReadOnlyList<CalendarEvent> entries, DiaryCalendar? diary, InviteAnswer? answer, Action? undone = null)
+    public async Task<(IReadOnlyList<CalendarEvent> Made, string? Note)> PutInviteAsync(MeetingInvite invite, IReadOnlyList<CalendarEvent> entries, DiaryCalendar? diary, InviteAnswer? answer, Action? undone = null, bool everyDate = true)
     {
         var first = entries[0];
         string? note = null;
         if (IsOn && diary?.GoogleId is { Length: > 0 } calendar && services.Google is { } google)
         {
-            // Google keeps no link of ours on an entry, so it goes in the notes, where it is read back from.
             var taken = false;
-            var there = first.JoinLink is { } link && MeetingInvites.JoinLink(first.Notes) is null ? first with { Notes = string.Join("\n\n", new[] { first.Notes, link }.OfType<string>()) } : first;
+            var there = GoogleEvents.WithLink(first);
             try
             {
                 var zoneId = services.Settings.Diaries.TheirZone;
@@ -47,7 +47,7 @@ public sealed partial class GoogleDiaries
                         ? await google.PatchEventAsync(calendar, (string)one["id"]!, change, CancellationToken.None, tell: false) : one);
                 if (had.Count == 0)
                     meetings.Add(invite.InviteId is { } uid
-                        ? await google.ImportEventAsync(calendar, GoogleEvents.Import(there, zoneId, uid, entries.Count > 1 ? invite.Repeats : null, invite.LeftOut), CancellationToken.None)
+                        ? await google.ImportEventAsync(calendar, GoogleEvents.Import(there, zoneId, uid, everyDate ? invite.Repeats : null, invite.LeftOut), CancellationToken.None)
                         : await google.InsertEventAsync(calendar, GoogleEvents.New(there, zoneId, []), CancellationToken.None));
                 taken = true;
                 var kept = await KeepAsync(google, diary, calendar, meetings, there, invite.OneDate);
@@ -151,10 +151,14 @@ public sealed partial class GoogleDiaries
             try
             {
                 var zone = Zone(services.Settings.Diaries.TheirZone);
-                if ((await StandingAsync(google, calendar, uid)).Select(m => GoogleEvents.Read(m, diary, calendar, zone))
-                    .FirstOrDefault(m => m is not null && m.GoogleId == id && m.Date == moved.Date && m.Start == moved.Start) is { } there)
+                var there = (await StandingAsync(google, calendar, uid)).Where(m => (string?)m["id"] == id)
+                    .SelectMany(m => GoogleEvents.ReadDays(m, diary, calendar, zone, DateOnly.MinValue, DateOnly.MaxValue)).ToList();
+                if (there.Count > 0 && EventDays.Starts(there[0]) == EventDays.Starts(moved) && there[0].Span?.To == moved.Span?.To)
                 {
-                    services.Store.SaveEvent(there with { MailId = moved.MailId, Customer = moved.Customer, TimeZone = moved.TimeZone, InviteSequence = moved.InviteSequence, InviteStamp = moved.InviteStamp });
+                    foreach (var part in there)
+                        services.Store.SaveEvent(part with { MailId = moved.MailId, Customer = moved.Customer, TimeZone = moved.TimeZone, InviteSequence = moved.InviteSequence, InviteStamp = moved.InviteStamp });
+                    if (there.Count > 1 || was.Span is not null)
+                        lastRead = DateTimeOffset.MinValue;
                     Told();
                     return null;
                 }

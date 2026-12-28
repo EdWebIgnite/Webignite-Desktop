@@ -193,6 +193,9 @@ public sealed class DateBox : Button
         {
             if (e.Key != Key.Enter)
                 return;
+            // Emptied and Enter is Clear. Emptied and clicked away is left alone: half a date isn't no date.
+            if (string.IsNullOrWhiteSpace(typed?.Text))
+                SelectedDate = null;
             TakeTyped();
             e.Handled = true;
         };

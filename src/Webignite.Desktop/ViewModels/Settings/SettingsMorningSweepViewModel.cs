@@ -124,6 +124,12 @@ public sealed partial class SettingsMorningSweepViewModel : ObservableObject
             var result = services.Settings.Morning;
             Message = MorningLines.HasAnything(result) ? "Done: see Your morning on My day." : "Done: nothing needs you from it.";
         }
+        catch
+        {
+            // The app says what went wrong; this line mustn't go on saying it is running.
+            Message = "It stopped before the end.";
+            throw;
+        }
         finally
         {
             Running = false;

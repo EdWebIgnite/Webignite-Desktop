@@ -42,7 +42,7 @@ public partial class MainViewModel
             var me = services.Me().Id;
             // Events are read each time as well: one added a minute ago for ten minutes' time must not be missed.
             var events = Reminders.InPcTime(services.Store.ListEvents(today.AddDays(-1), today.AddDays(1)), services.Settings.Diaries.TheirZone, TimeZones.Pc);
-            coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me), names, events,
+            coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me, [.. new[] { services.Team().Me?.Id, services.Team().Partner?.Id }.OfType<string>()]), names, events,
                 now, settings.MinutesBefore, LookAhead + ReadEvery, services.Store.ListTasks(), settings.Snoozed);
             comingReadAt = now;
             comingMark = mark;

@@ -68,13 +68,13 @@ public static class Diaries
 
     /// <summary>
     /// What needs fixing between two days, soonest first. With people's zones (<see cref="TimeZones.ByAttendee"/>), a
-    /// meeting outside 08:00 to 20:00 for someone abroad is flagged too.
+    /// meeting outside 08:00 to 20:00 for someone abroad is flagged too. What is marked free (Google's "Free") takes no time, so it is left out.
     /// </summary>
     public static IReadOnlyList<DiaryFlag> Check(IEnumerable<CalendarEvent> events, DiarySettings settings, DateOnly from, DateOnly to,
         IReadOnlyDictionary<string, string>? zones = null)
     {
         var flags = new List<DiaryFlag>();
-        var inRange = events.Where(e => e.Date >= from && e.Date <= to).ToList();
+        var inRange = events.Where(e => !e.Free && e.Date >= from && e.Date <= to).ToList();
         foreach (var day in inRange.Where(IsTimed).GroupBy(e => (e.Date, e.Calendar)))
         {
             var sorted = day.OrderBy(e => e.Start).ToList();

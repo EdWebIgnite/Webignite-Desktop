@@ -1089,65 +1089,65 @@ tools Claude and ChatGPT use, and the Planner fixes from the first pass.
 
 #### Medium
 
-- **P36. Clicking about in the month can move a meeting.** A click on a meeting is remembered as the start of a drag and never let go
+- **P36 (fixed). Clicking about in the month can move a meeting.** A click on a meeting is remembered as the start of a drag and never let go
   (`CalendarView.ChipPressed`). Click another day next, and one pixel of movement picks the old meeting up and drops it there. Shown up to the drag starting.
-- **P37. Some buttons on a project are never seen.** They are drawn only while the mouse is over a board column, but are used elsewhere too:
+- **P37 (fixed). Some buttons on a project are never seen.** They are drawn only while the mouse is over a board column, but are used elsewhere too:
   the month arrows on Calendar, the + for people, links, notes and fields, the X on a person or link, and "Stop waiting on it". They work if you
   click where they should be (`Button.coltool` in `ProjectsView.axaml`). Shown in the pictures.
-- **P38. Two PCs adding to the same task lose one of the two.** Files, tags, links, updates and fields each travel as a whole list, so when both
+- **P38 (fixed). Two PCs adding to the same task lose one of the two.** Files, tags, links, updates and fields each travel as a whole list, so when both
   add one between syncs, only the later list stays (`RecordMerge`). Shown for tags.
-- **P39. Invites lose their length.** One over several days goes in as its first day only, one past midnight loses its end, and so does one that
+- **P39 (fixed). Invites lose their length.** One over several days goes in as its first day only, one past midnight loses its end, and so does one that
   gives a length and no end time (`MeetingInvites.FromCalendar`). Shown.
-- **P40. Outlook's repeating meetings go in once.** Its "day 4 of every month", "first Friday" and yearly meetings aren't understood, so only the
+- **P40 (fixed). Outlook's repeating meetings go in once.** Its "day 4 of every month", "first Friday" and yearly meetings aren't understood, so only the
   first date is added. Google isn't given the rule either, though it would know it (`InviteRepeats.Days`). Shown for the reading.
-- **P41. Find a time offers times it never looked at, and books over others.** Google is read four weeks ahead, but the search can go
+- **P41 (fixed). Find a time offers times it never looked at, and books over others.** Google is read four weeks ahead, but the search can go
   further, and everything beyond shows as free. "Book this" doesn't look whether the time was taken after it was offered.
-- **P42. A reply can pick the wrong time.** "3 pm on Tuesday" picks option 3, "2 December is good" picks option 2, and "Thursday doesn't
+- **P42 (fixed). A reply can pick the wrong time.** "3 pm on Tuesday" picks option 3, "2 December is good" picks option 2, and "Thursday doesn't
   work for me" picks Thursday (`FindTime.Picked`). Shown.
-- **P43. A half-typed task or comment is thrown away.** The new task box on the list or board empties when a sync, an assistant or a tick
+- **P43 (fixed). A half-typed task or comment is thrown away.** The new task box on the list or board empties when a sync, an assistant or a tick
   elsewhere redraws the page. A comment or subtask goes when another task is opened, the pane is closed or the app closes.
-- **P44. Words typed in one project are still there in the next.** A half-written message, update, link, milestone, heading or person stays
+- **P44 (fixed). Words typed in one project are still there in the next.** A half-written message, update, link, milestone, heading or person stays
   in the box when another project is opened, and is posted there.
-- **P45. A repeating task that needs two ticks is checked only the first time.** The check stays on when it comes back, so from the second round
+- **P45 (fixed). A repeating task that needs two ticks is checked only the first time.** The check stays on when it comes back, so from the second round
   one tick finishes it. The same goes for one unticked and ticked again (`BackToday`, `Checked`).
-- **P46. An appointment added on Overview in a Google diary stays on this PC.** It isn't put in Google, nobody is invited, and nothing says so
+- **P46 (fixed). An appointment added on Overview in a Google diary stays on this PC.** It isn't put in Google, nobody is invited, and nothing says so
   (`DiaryEditor.Save`).
-- **P47. Moving a Google meeting puts its old title, place and notes back** if they were changed in Google since the last read, as the whole meeting
+- **P47 (fixed). Moving a Google meeting puts its old title, place and notes back** if they were changed in Google since the last read, as the whole meeting
   is sent. Undo does the same (`GoogleDiaries.WriteAsync`).
 
 #### Low
 
-- **P48. A to-do's time isn't shown** on Calendar, the diary or the two weeks, and dropping one on an hour ignores the hour (`Agenda.Build`).
-- **P49. Old meetings stay when a diary is unlinked from its Google calendar** or linked to another one, and are never read again.
-- **P50. Google meetings more than four weeks ahead aren't on Calendar**, and nothing says so. Later dates of a repeating invite stay as first
+- **P48 (fixed). A to-do's time isn't shown** on Calendar, the diary or the two weeks, and dropping one on an hour ignores the hour (`Agenda.Build`).
+- **P49 (fixed). Old meetings stay when a diary is unlinked from its Google calendar** or linked to another one, and are never read again.
+- **P50 (fixed). Google meetings more than four weeks ahead aren't on Calendar**, and nothing says so. Later dates of a repeating invite stay as first
   added until then, also when moved or cancelled in Google.
-- **P51. Delete in the task pane does nothing** when the task isn't in the list on screen: under a folded heading, filtered out, behind
+- **P51 (fixed). Delete in the task pane does nothing** when the task isn't in the list on screen: under a folded heading, filtered out, behind
   Show more, or waiting for a second tick (`TaskDetail.Delete`).
-- **P52. Moving a project's task to My tasks drops** its priority, tags, start date, fields, what it waits on and the formatting of its notes,
+- **P52 (fixed). Moving a project's task to My tasks drops** its priority, tags, start date, fields, what it waits on and the formatting of its notes,
   without a word (`NewTasks.CannotMoveToMyTasks`).
-- **P53. The Time page.** The project picked goes back to "No project" whenever the page refreshes, so the next time is saved without it or its rate.
+- **P53 (fixed). The Time page.** The project picked goes back to "No project" whenever the page refreshes, so the next time is saved without it or its rate.
   A note changed while the timer runs is ignored and emptied at Stop.
-- **P54. Quick typing of tasks.** "4 Dec 2027" is due in 2026 and leaves "2027" in the title. "Meet Sam at 14 Main Road" is due at 14:00 today as "Meet Sam Main Road".
+- **P54 (fixed). Quick typing of tasks.** "4 Dec 2027" is due in 2026 and leaves "2027" in the title. "Meet Sam at 14 Main Road" is due at 14:00 today as "Meet Sam Main Road".
   "Prepare agenda for Friday" leaves "Prepare agenda for". "Thurs" isn't known. Due times don't take 14h00, which Calendar does. Shown.
-- **P55. When Google is slow to answer**, reading, moving and adding give no reason, and dates already added have no Undo.
-- **P56. Meetings marked Free in Google** still count as a clash, as nobody invited, and as busy hours.
-- **P57. A snoozed meeting reminder comes back** even when the meeting was removed or moved.
-- **P58. Undo missing or wrong.** After dragging a task to another heading it goes back in another place. Nothing to undo for your own to-dos on My day or
+- **P55 (fixed). When Google is slow to answer**, reading, moving and adding give no reason, and dates already added have no Undo.
+- **P56 (fixed). Meetings marked Free in Google** still count as a clash, as nobody invited, and as busy hours.
+- **P57 (fixed). A snoozed meeting reminder comes back** even when the meeting was removed or moved.
+- **P58 (fixed). Undo missing or wrong.** After dragging a task to another heading it goes back in another place. Nothing to undo for your own to-dos on My day or
   Calendar's "No day yet" (other pages aren't told either), a file taken off a task, a link taken off a project, or a tick in a My pages widget. Send back shows two
   notes. Undo of a removed widget loses its last words and puts the whole page back. Undo of the morning sorting says done when a mailbox couldn't be reached.
-- **P59. More typing that can be lost.** A reply on Messages when someone likes one, a project's description in the moment before a tick, a field in a
+- **P59 (fixed). More typing that can be lost.** A reply on Messages when someone likes one, a project's description in the moment before a tick, a field in a
   project's table when you click away, a task being typed in the drawer when a reminder's Open is clicked, and a task's name in a My pages widget at any change.
-- **P60. The My tasks widget on My pages leaves out your own to-dos**, which the My tasks page shows.
-- **P61. Tasks and assistants.** "My day", "waiting on" and the two weeks as Claude and ChatGPT read them take in everybody's tasks and finished projects, and leave out
+- **P60 (fixed). The My tasks widget on My pages leaves out your own to-dos**, which the My tasks page shows.
+- **P61 (fixed). Tasks and assistants.** "My day", "waiting on" and the two weeks as Claude and ChatGPT read them take in everybody's tasks and finished projects, and leave out
   your own to-dos. A task they make for nobody reminds nobody. They are offered the assistant templates while those tools are off.
-- **P62. A template drops** the formatting of descriptions, the minutes planned, and the dates and notes of subtasks.
-- **P63. A task moved from a shared project to one that used to be shared stays on the other PC** (`SyncService.TakenBack`).
-- **P64. Something synced from a newer Ignis that this one can't read is skipped for good**, also after this PC updates, until it changes again.
-- **P65. With two Calendars or My days open side by side**, dragging from one to the other moves the item last clicked, not the one dragged.
-- **P66. All projects stays empty** when it was filtered on a client whose last project is finished: it says "Any client".
-- **P67. Notes.** Renaming a folder to a name that exists does nothing and says nothing. A deleted note can be read but its words can't be picked or copied. The
+- **P62 (fixed). A template drops** the formatting of descriptions, the minutes planned, and the dates and notes of subtasks.
+- **P63 (fixed). A task moved from a shared project to one that used to be shared stays on the other PC** (`SyncService.TakenBack`).
+- **P64 (fixed). Something synced from a newer Ignis that this one can't read is skipped for good**, also after this PC updates, until it changes again.
+- **P65 (fixed). With two Calendars or My days open side by side**, dragging from one to the other moves the item last clicked, not the one dragged.
+- **P66 (fixed). All projects stays empty** when it was filtered on a client whose last project is finished: it says "Any client".
+- **P67 (fixed). Notes.** Renaming a folder to a name that exists does nothing and says nothing. A deleted note can be read but its words can't be picked or copied. The
   message at the bottom never goes away.
-- **P68. Small ones.** "Not reaching" on My tasks reads "until  is shared". Clearing a due date from a mail leaves its time. Moving a meeting out of a clash can
+- **P68 (fixed). Small ones.** "Not reaching" on My tasks reads "until  is shared". Clearing a due date from a mail leaves its time. Moving a meeting out of a clash can
   end past midnight, and so can one added at 23:00 on Overview. "Running…" stays in Settings after an error. Alerts on Overview aren't redrawn when they change but
   their number doesn't. Google meetings with guests are saved again at every read. A picture still on its way logs an error at each redraw. Emptying a typed date and Enter does nothing.
 

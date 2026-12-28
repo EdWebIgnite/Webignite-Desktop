@@ -10,6 +10,10 @@ public sealed record MeetingInvite
     public DateOnly? Date { get; init; }
     public TimeOnly? Start { get; init; }
     public TimeOnly? End { get; init; }
+
+    /// <summary>When all of it ends, for one that runs over midnight or over days: for all day its last day, else the moment. Null for one inside a day.</summary>
+    public DateTime? Ends { get; init; }
+
     public string? Location { get; init; }
     public string? JoinLink { get; init; }
 
@@ -60,11 +64,13 @@ public sealed record MeetingInvite
     {
         if (!FromInvite || Cancelled || Repeats is not null || Date is not { } day || entry.InviteId is null || !IsNewerThan(entry, mailKey))
             return InviteChange.None;
-        if (entry.Date != day || entry.Start != Start)
+        if (EventDays.Starts(entry) != (day, Start))
             return InviteChange.When;
         // Without a version there is no telling whether the end or the place was changed by the person.
         if (entry.InviteSequence is null && entry.InviteStamp is null)
             return InviteChange.None;
+        if (Ends != entry.Span?.To)
+            return InviteChange.End;
         return End is { } end && entry.End is { } ends && end != ends ? InviteChange.End
             : Location is { Length: > 0 } place && !string.Equals(place.Trim(), entry.Location?.Trim(), StringComparison.OrdinalIgnoreCase) ? InviteChange.Place
             : InviteChange.None;
@@ -74,7 +80,7 @@ public sealed record MeetingInvite
     public bool RepeatsChanged(IReadOnlyList<CalendarEvent> entries, IReadOnlyList<DateOnly> days, DateOnly today, string mailKey) =>
         FromInvite && !Cancelled && Repeats is not null && days.Count > 0 && entries.Count > 0
         && entries.All(e => (e.InviteSequence is not null || e.InviteStamp is not null) && IsNewerThan(e, mailKey))
-        && !days.Where(d => d >= today).Select(d => (d, Start)).ToHashSet().SetEquals(entries.Where(e => e.Date >= today).Select(e => (e.Date, e.Start)));
+        && !days.Where(d => d >= today).Select(d => (d, Start)).ToHashSet().SetEquals(entries.Where(e => e.Span is not { Continues: true } && e.Date >= today).Select(e => (e.Date, e.Start)));
 }
 
 /// <summary>What a newer invite changed about a meeting in the calendar.</summary>
@@ -211,7 +217,14 @@ public static partial class MeetingInvites
         }
         if (!fields.TryGetValue("DTSTART", out var starts) || When(starts.Params, starts.Value, zone) is not { } start)
             return null;
-        var end = fields.TryGetValue("DTEND", out var ends) ? When(ends.Params, ends.Value, zone) : null;
+        // Its end, or how long it takes when it says that instead.
+        DateTime? end = fields.TryGetValue("DTEND", out var ends) ? When(ends.Params, ends.Value, zone)?.At
+            : fields.TryGetValue("DURATION", out var takes) && Length(takes.Value) is { } length ? start.At + length : null;
+        // The end is the first moment after: for all day the day after the last, and midnight belongs to the day before.
+        if (start.AllDay)
+            end = end?.Date.AddDays(-1);
+        var startDay = DateOnly.FromDateTime(start.At);
+        var overDays = end is { } stops && DateOnly.FromDateTime(stops.TimeOfDay == TimeSpan.Zero && !start.AllDay ? stops.AddDays(-1) : stops) > startDay;
         string? Text(string name) => fields.TryGetValue(name, out var f) && InviteText.Unescape(f.Value) is { Length: > 0 } t ? t : null;
         var location = Text("LOCATION");
         var link = JoinLink(Text("X-MICROSOFT-SKYPETEAMSMEETINGURL")) ?? JoinLink(Text("URL")) ?? JoinLink(location)
@@ -221,7 +234,8 @@ public static partial class MeetingInvites
             Title = Text("SUMMARY") ?? "",
             Date = DateOnly.FromDateTime(start.At),
             Start = start.AllDay ? null : TimeOnly.FromDateTime(start.At),
-            End = end is { AllDay: false } e && e.At.Date == start.At.Date ? TimeOnly.FromDateTime(e.At) : null,
+            End = overDays || start.AllDay || end is not { } e || e <= start.At ? null : e.Date > start.At.Date ? new TimeOnly(23, 59) : TimeOnly.FromDateTime(e),
+            Ends = overDays ? end : null,
             // A location that is only the meeting's link says nothing the Join button doesn't.
             Location = location is not null && JoinLink(location) is { } l && l.Length >= location.Trim().Length - 2 ? null : location,
             JoinLink = link,
@@ -240,6 +254,16 @@ public static partial class MeetingInvites
             TimeZone = starts.Params.Split(';').FirstOrDefault(p => p.StartsWith("TZID=", StringComparison.OrdinalIgnoreCase))?[5..].Trim('"') is { Length: > 0 } tz
                 && TimeZones.Find(tz) is not null ? tz : null,
         };
+    }
+
+    // "PT1H30M", "P2D", "P1W".
+    private static TimeSpan? Length(string value)
+    {
+        if (Regex.Match(value.Trim(), @"^\+?P(?:(?<w>\d{1,3})W)?(?:(?<d>\d{1,3})D)?(?:T(?:(?<h>\d{1,4})H)?(?:(?<m>\d{1,5})M)?(?:\d{1,6}S)?)?$", RegexOptions.IgnoreCase) is not { Success: true } m)
+            return null;
+        int Part(string name) => m.Groups[name].Success ? int.Parse(m.Groups[name].Value, CultureInfo.InvariantCulture) : 0;
+        var length = new TimeSpan(7 * Part("w") + Part("d"), Part("h"), Part("m"), 0);
+        return length > TimeSpan.Zero ? length : null;
     }
 
     // A calendar file's date: all day (20261114), UTC (…T090000Z), in a named zone (TZID=…) or as it stands.

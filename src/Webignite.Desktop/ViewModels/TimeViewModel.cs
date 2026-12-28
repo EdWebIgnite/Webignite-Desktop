@@ -30,6 +30,9 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
         this.services = services;
         // The running timer and its clock belong to the app, so the sidebar shows them with this page closed.
         services.Timer.PropertyChanged += TimerChanged;
+        // The running timer's note, client and project, so what is changed here is what is kept at Stop.
+        if (services.Timer.Running is { } running)
+            Note = running.Note;
         Period = PeriodChoices[0];
         Refresh();
     }
@@ -90,6 +93,11 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
     public ObservableCollection<TimeDayGroup> Days { get; } = [];
 
     [ObservableProperty] public partial string Note { get; set; } = "";
+
+    private bool noteTyped;
+
+    partial void OnNoteChanged(string value) => noteTyped = Running is { } running && value.Trim() != running.Note;
+
     [ObservableProperty] public partial Choice<Client?>? ClientChoice { get; set; }
     [ObservableProperty] public partial ProjectChoice? ProjectChoice { get; set; }
     [ObservableProperty] public partial string Hours { get; set; } = "";
@@ -162,13 +170,15 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
     {
         if (Running is null)
             return;
-        var entry = services.Timer.StopAndKeep(Note.Trim());
+        // The note as it is on the page now: changed or added while the timer ran, that is what it was for.
+        var entry = services.Timer.StopAndKeep(Note.Trim(), noteIsLatest: noteTyped);
         if (entry is null)
         {
             Say("Stopped within half a minute, so nothing was kept.");
             return;
         }
         Note = "";
+        noteTyped = false;
         Say($"Kept {TimeRules.Format(entry.Minutes)} for {Describe(entry.ClientId, entry.ProjectId)}.");
         Refresh();
     }
@@ -237,6 +247,12 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
         OnPropertyChanged(nameof(ClientChoices));
         ClientChoice = ClientPicker.Keep(ClientChoices, client);
         PickProject(project);
+        // The list puts its own pick right a moment after it is given new choices, which would let the project go.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ProjectChoice?.Project is null && project is not null && ClientChoice?.Value?.Id == client?.Value?.Id)
+                PickProject(project);
+        });
         LoadInvoiceChoices(clients);
 
         var (from, to) = Range();

@@ -49,6 +49,7 @@ public sealed partial class SettingsDiariesViewModel : ObservableObject
         var team = services.Team();
         services.Settings.Team = team with { Me = team.Me! with { Name = name! } };
         services.Settings.Diaries = diaries!;
+        services.GoogleDiaries.ForgetUnlinked();
         services.TodayChanged();
         Message = "Saved.";
         changed();

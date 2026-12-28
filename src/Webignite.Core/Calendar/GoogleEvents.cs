@@ -64,28 +64,15 @@ public static class GoogleEvents
         var (endDay, endTime) = When(item!["end"], zone);
         if (endDay is not { } ends)
             return [first];
-        var allDay = first.Start is null;
-        // Google's end is the first moment after: the day after the last for all day, and midnight belongs to the day before.
-        var last = allDay || endTime == TimeOnly.MinValue ? ends.AddDays(-1) : ends;
-        if (last <= first.Date)
-            return [first.Start is not null && ends > first.Date ? first with { End = new TimeOnly(23, 59) } : first];
-        var start = first.Date.ToDateTime(first.Start ?? TimeOnly.MinValue);
-        var end = allDay ? last.ToDateTime(TimeOnly.MinValue) : ends.ToDateTime(endTime ?? TimeOnly.MinValue);
-        var parts = new List<CalendarEvent>();
-        for (var day = first.Date < from ? from : first.Date; day <= last && day <= to; day = day.AddDays(1))
-        {
-            // Of a timed one the first day runs from its start, the last to its end, and the days between are whole days.
-            var begins = allDay || day != first.Date ? (day == last && !allDay ? TimeOnly.MinValue : (TimeOnly?)null) : first.Start;
-            TimeOnly? stops = begins is null ? null : day == last && endTime is { } t && t > TimeOnly.MinValue ? t : new TimeOnly(23, 59);
-            parts.Add(first with
-            {
-                Id = day == first.Date ? first.Id : LocalId(googleCalendarId, $"{first.GoogleId}/{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"),
-                Date = day, Start = begins, End = stops,
-                Span = new EventSpan(start, end, allDay, day, begins),
-            });
-        }
-        return parts;
+        // Google's end is the first moment after: for all day, the day after the last.
+        var end = first.Start is null ? ends.AddDays(-1).ToDateTime(TimeOnly.MinValue) : ends.ToDateTime(endTime ?? TimeOnly.MinValue);
+        return EventDays.Of(first, end, day => LocalId(googleCalendarId, $"{first.GoogleId}/{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"), from, to);
     }
+
+    /// <summary>An entry as it goes to Google: it keeps no link of ours, so the link to join goes in the notes, where it is read back from.</summary>
+    public static CalendarEvent WithLink(CalendarEvent entry) =>
+        entry.JoinLink is { } link && MeetingInvites.JoinLink(entry.Notes) is null && MeetingInvites.JoinLink(entry.Location) is null
+            ? entry with { Notes = string.Join("\n\n", new[] { entry.Notes, link }.OfType<string>()) } : entry;
 
     /// <summary>Where a task block keeps its task's id in Google, out of sight of everyone else.</summary>
     public const string TaskProperty = "webigniteTask";
@@ -116,7 +103,7 @@ public static class GoogleEvents
     public static JsonObject Import(CalendarEvent made, string zoneId, string inviteId, string? repeats, IReadOnlyList<DateOnly> leftOut)
     {
         var (entry, zone) = (made, zoneId);
-        if (repeats is not null && made is { Start: { } start, TimeZone: { } theirs } && TimeZones.Find(theirs) is { } to && TimeZones.Find(zoneId) is { } from)
+        if (repeats is not null && made is { Span: null, Start: { } start, TimeZone: { } theirs } && TimeZones.Find(theirs) is { } to && TimeZones.Find(zoneId) is { } from)
         {
             var begins = TimeZones.Shift(made.Date.ToDateTime(start), from, to);
             var ends = TimeZones.Shift(made.Date.ToDateTime(made.End ?? CalendarEvents.EndOf(start)), from, to);
@@ -191,6 +178,9 @@ public static class GoogleEvents
         return (null, null);
     }
 
+    // Its guests are a list, which two records only call the same when it is the very same one.
+    private static bool Same(CalendarEvent a, CalendarEvent b) => a.Attendees.SequenceEqual(b.Attendees) && a == b with { Attendees = a.Attendees };
+
     /// <summary>
     /// What to save and what to take away after reading a diary's Google calendar over some days: every event read
     /// is saved, and one read before from that calendar in those days that Google no longer has is taken away.
@@ -205,11 +195,32 @@ public static class GoogleEvents
         // An event read again keeps what only Webignite knows about it: the mail it came from, its zone and the customer.
         var save = read.Select(e => byId.TryGetValue(e.Id, out var was) ? e with { MailId = was.MailId, Customer = was.Customer, TaskId = e.TaskId ?? was.TaskId, InviteId = e.InviteId ?? was.InviteId, TimeZone = was.TimeZone,
                 InviteStamp = was.InviteStamp, InviteSequence = e.InviteSequence is { } now && was.InviteSequence is { } had ? Math.Max(now, had) : e.InviteSequence ?? was.InviteSequence } : e)
-            .Where(e => !byId.TryGetValue(e.Id, out var was) || was != e).ToList();
+            .Where(e => !byId.TryGetValue(e.Id, out var was) || !Same(was, e)).ToList();
         return (save, gone);
     }
 
-    /// <summary>The fields of a change to write back to Google, its times in the diaries' zone.</summary>
+    /// <summary>
+    /// Only what changed about an entry, to write back to Google: a title, place or notes changed there since the last read stay as
+    /// they are there. Null when nothing Google keeps has changed.
+    /// </summary>
+    public static JsonObject? Patch(CalendarEvent was, CalendarEvent changed, string zoneId)
+    {
+        var body = Patch(changed, zoneId);
+        if (was.Title == changed.Title)
+            body.Remove("summary");
+        if ((was.Location ?? "") == (changed.Location ?? ""))
+            body.Remove("location");
+        if ((was.Notes ?? "") == (changed.Notes ?? ""))
+            body.Remove("description");
+        if (was.Date == changed.Date && was.Start == changed.Start && was.End == changed.End && was.Span == changed.Span)
+        {
+            body.Remove("start");
+            body.Remove("end");
+        }
+        return body.Count == 0 ? null : body;
+    }
+
+    /// <summary>The fields of an entry as Google takes them, its times in the diaries' zone.</summary>
     public static JsonObject Patch(CalendarEvent changed, string zoneId)
     {
         JsonObject Time(DateOnly date, TimeOnly time) => new()

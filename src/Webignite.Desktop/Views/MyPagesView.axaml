@@ -77,7 +77,7 @@
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,1">
                   <CheckBox IsChecked="{Binding Done}" VerticalAlignment="Center" Margin="0,0,2,0" ToolTip.Tip="Tick it off" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBox Classes="inline" Text="{Binding EditTitle, UpdateSourceTrigger=LostFocus}" FontSize="{DynamicResource Text13}" KeyDown="TaskNameKey"
+                    <TextBox Classes="inline" Text="{Binding EditTitle, UpdateSourceTrigger=LostFocus}" FontSize="{DynamicResource Text13}" KeyDown="TaskNameKey" GotFocus="TaskBoxEntered" LostFocus="TaskBoxLeft"
                              ToolTip.Tip="Click to rename" />
                     <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding About}" IsVisible="{Binding HasAbout}" Margin="8,-2,0,0"
                                TextTrimming="CharacterEllipsis" />
@@ -86,6 +86,7 @@
                              Classes.problem="{Binding Overdue}" ToolTip.Tip="The day it is due" />
                   <TextBox Grid.Column="3" Classes="inline" Classes.problem="{Binding TimeProblem}" Text="{Binding TimeText, UpdateSourceTrigger=LostFocus}" Width="62"
                            PlaceholderText="Time" IsEnabled="{Binding HasDue}" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" KeyDown="TaskNameKey"
+                           GotFocus="TaskBoxEntered" LostFocus="TaskBoxLeft"
                            ToolTip.Tip="The time it is due by, such as 14:00. Pick a day first." />
                   <Button Grid.Column="4" Classes="quiet format icon" Command="{Binding OpenCommand}" VerticalAlignment="Center" ToolTip.Tip="Open in Projects, for everything else about it">
                     <c:Icon Data="{StaticResource Icon.Forward}" Size="13" />

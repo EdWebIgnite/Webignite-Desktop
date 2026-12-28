@@ -185,14 +185,17 @@ public sealed class MorningSweeper(AppServices services)
     /// <summary>Dismissed for today: the card goes until tomorrow's run.</summary>
     public void Dismiss() => Change(r => r with { Dismissed = true });
 
-    /// <summary>Takes off only the groups this morning's sort put on.</summary>
-    public async Task UndoSortAsync()
+    /// <summary>Takes off only the groups this morning's sort put on. Returns a problem to show, with the sort still there to undo, or null.</summary>
+    public async Task<string?> UndoSortAsync()
     {
         var result = services.Settings.Morning;
         if (result.SortUndone || result.SortedMail.Count == 0)
-            return;
-        await InboxSorting.UnsortAsync(services, result.SortedMail);
+            return null;
+        var (_, problems) = await InboxSorting.UnsortAsync(services, result.SortedMail);
+        if (problems.Count > 0)
+            return "Some mail is still in its group: " + string.Join(" ", problems) + " Click Undo again to try once more.";
         Change(r => r with { SortUndone = true });
+        return null;
     }
 
     /// <summary>Takes off the receipts this morning kept by itself.</summary>

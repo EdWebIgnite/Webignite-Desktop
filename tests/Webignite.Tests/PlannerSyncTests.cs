@@ -125,6 +125,51 @@ public sealed class PlannerSyncTests : IDisposable
         Assert.Equal(2, owner.Projects.AllTasks(project.Id).Count);
     }
 
+    [Fact] // P63 in the bug review
+    public async Task A_task_moved_to_a_project_that_is_no_longer_shared_goes_from_the_other_pc()
+    {
+        var (owner, member) = await TwoPcs();
+        var (site, own) = (Shared(owner, "Kloof Street Dental site"), Shared(owner, "My own admin"));
+        var task = Task(owner, site, "Send the wireframes");
+        await Sync(owner);
+        await Sync(member);
+        clock.Now = clock.Now.AddMinutes(1);
+        owner.Projects.Change(own.Id, p => p with { Shared = false });
+        await Sync(owner);
+        await Sync(member);
+        Assert.Contains(member.Projects.AllTasks(site.Id), t => t.Id == task.Id);
+
+        clock.Now = clock.Now.AddMinutes(1);
+        Assert.NotNull(owner.Projects.MoveTask(task.Id, own.Id).Saved);
+        await Sync(owner);
+        await Sync(member);
+
+        Assert.Empty(member.Projects.AllTasks(site.Id));
+        Assert.Empty(member.Projects.AllTasks(own.Id));
+        Assert.Equal(own.Id, owner.Projects.GetTask(task.Id)!.ProjectId);
+        Assert.Null(owner.Projects.GetTask(task.Id)!.Deleted);
+    }
+
+    [Fact] // P64 in the bug review
+    public async Task What_an_older_build_could_not_read_is_read_after_an_update()
+    {
+        var (owner, member) = await TwoPcs();
+        await Sync(owner);
+        await Sync(member);
+        var task = Task(owner, Shared(owner, "Kloof Street Dental site"), "Send the wireframes");
+        await Sync(owner);
+        await Sync(owner);
+        // As this build left it: read past, not understood.
+        member.Store.SetSetting("sync", member.Sync.State with { Cursor = owner.Sync.State.Cursor, LeftUnreadBy = member.Sync.Build });
+        await Sync(member);
+        Assert.Null(member.Projects.GetTask(task.Id));
+
+        member.Store.SetSetting("sync", member.Sync.State with { LeftUnreadBy = "the build before" });
+        await Sync(member);
+        Assert.Equal("Send the wireframes", member.Projects.GetTask(task.Id)!.Title);
+        Assert.Null(member.Sync.State.LeftUnreadBy);
+    }
+
     [Fact]
     public async Task A_shared_project_made_on_one_pc_shows_on_the_other_and_personal_ones_stay()
     {

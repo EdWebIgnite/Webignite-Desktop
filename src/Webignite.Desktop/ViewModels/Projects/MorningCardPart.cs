@@ -89,7 +89,7 @@ public sealed partial class MorningCardPart : ObservableObject
     private void Dismiss() => services.MorningSweep.Dismiss();
 
     [RelayCommand]
-    private Task UndoSort() => services.MorningSweep.UndoSortAsync();
+    private async Task UndoSort() => Message = await services.MorningSweep.UndoSortAsync() ?? "";
 
     [RelayCommand]
     private void UndoReceipts() => services.MorningSweep.UndoReceipts();

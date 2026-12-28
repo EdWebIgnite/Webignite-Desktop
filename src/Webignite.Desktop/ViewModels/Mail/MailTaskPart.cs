@@ -35,10 +35,10 @@ public sealed partial class MailTaskPart(AppServices services, MailViewModel pag
             return;
         var day = value is { } d ? DateOnly.FromDateTime(d) : (DateOnly?)null;
         if (inProject)
-            services.Projects.ChangeTask(taskId, t => t with { Due = day });
+            services.Projects.ChangeTask(taskId, t => t with { Due = day, DueTime = day is null ? null : t.DueTime });
         else
         {
-            services.Store.ChangeTask(taskId, t => t with { Due = day });
+            services.Store.ChangeTask(taskId, t => t with { Due = day, DueTime = day is null ? null : t.DueTime });
             services.AreasChanged?.Invoke(["todos"]);
         }
     }
