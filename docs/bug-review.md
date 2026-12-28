@@ -6,7 +6,7 @@ Each finding was found by reading the code and was not reproduced in the running
 "Plausible" means the code allows it but one link in the chain was not traced.
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
-at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with Business, Mail and Planner done so far.
+at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with Business, Mail, Planner and Computer done so far.
 
 ## Business
 
@@ -1109,7 +1109,7 @@ tools Claude and ChatGPT use, and the Planner fixes from the first pass.
 - **P44. Words typed in one project are still there in the next.** A half-written message, update, link, milestone, heading or person stays
   in the box when another project is opened, and is posted there.
 - **P45. A repeating task that needs two ticks is checked only the first time.** The check stays on when it comes back, so from the second round
-  one tick finishes it. The same goes for one unticked and ticked again (`BackToday`, `Checked`). Shown by reading.
+  one tick finishes it. The same goes for one unticked and ticked again (`BackToday`, `Checked`).
 - **P46. An appointment added on Overview in a Google diary stays on this PC.** It isn't put in Google, nobody is invited, and nothing says so
   (`DiaryEditor.Save`).
 - **P47. Moving a Google meeting puts its old title, place and notes back** if they were changed in Google since the last read, as the whole meeting
@@ -1157,3 +1157,81 @@ The first pass's Planner fixes hold, except the parts named above. Also typing a
 custom fields and their undo, mentions, the inbox, message threads, attachments and syncing them, the timeline, laying a template, Plan my day,
 person lists, work and calendar copies for the phone, chase to-dos, public holidays, time zones, free time, reminder times, invite answers, meeting briefs, notes saving and
 restoring, time totals and invoices from time, Google sign-in, the Friday, month-end and morning cards, the matrix, sync order and trouble notes, and the quick note box.
+
+### Computer, second pass
+
+Read: everything the first pass read, line by line, with every layout, the calls into Windows and PDFium, the Mac code, and the Computer fixes from the
+first pass. What only runs on Windows or a Mac was read, not run.
+
+#### Medium
+
+- **C24. A filled-in PDF form looks empty.** What was typed into a form's own boxes isn't drawn in the mail preview, Files or the PDF tools
+  (`Pdfium.Draw`). "Make smaller" and "Save as pictures" then leave it out of the copy for good. Shown.
+- **C25. Words on a PDF page can be lost.** Until Done is clicked, words and a signature put on a page don't count as unsaved, so closing Ignis, or leaving the page
+  long enough, drops them without a word (`PdfViewModel.HoldsWork`). Shown.
+- **C26. Save after Save as writes over the original PDF.** Save the signed copy under a new name, change one more thing, press Save, and it goes into the
+  first file, not the copy. Shown.
+- **C27. Bulk rename mixes up tags.** Renaming "scan 1, 2, 3" to "scan 2, 3, 4" leaves the tag from scan 1 on scan 4, as tags follow one file at a time
+  (`ApplyBulkRename`). Undo does the same. Shown.
+- **C28. Dragging a file a little moves it.** In search results, a tag's list or Recent files, a row dropped back on the list is moved out of its own folder
+  into the folder that was open before (`FilesView.DropPlan`). The move was shown, the drag by reading.
+- **C29. The Save box can save in a folder you can't see.** With Recent files, a tag or search results showing, Save and "Use this folder" take the folder that was open
+  before, without saying which. Shown.
+- **C30. Enter with several files picked in the Open box** opens each in its own program instead of picking them. So does Open on the right-click menu
+  (`FilesViewModel.OpenPicked`). Shown.
+- **C31. Renaming or moving a client's folder in Files breaks its link.** The client still points at the old name, and so do Favourites; project links work the same way. Only the offer
+  to rename the folder after a client changes name keeps them right (`FinishRename`, `Bring`). Shown for the client and Favourites.
+- **C32. A move of several files that fails half way** has no Undo for those that did move, and their tags stay behind. Copies are the same (`FilesViewModel.Bring`). Shown.
+- **C33. A big move with one file open in another program** copies everything, then stops at that file: the rest of the originals stay too, the tags don't follow,
+  and the message doesn't say that both are there now (`CopyJob`, `FileMoves.RemoveFile`).
+- **C34. A name being typed in Files is still dropped** when folder sizes come in, or a tag changes, meanwhile. C10 only covered files arriving. Shown for sizes.
+- **C35. Duplicate files can remove the last copy.** It counts on the unticked copy still being there. If that one went since the search, the ticked
+  one goes too, though the page says one always stays. It goes to the Recycle Bin where there is one. Shown.
+- **C36. A recording error with the microphone on can close Ignis.** C22 covered the picture's thread. The sound has its own, where nothing catches
+  an error, such as a full disk (`Microphone.Start`).
+- **C37. Phone photos lie on their side** everywhere but the picture viewer and the shrinking: Mark-up, the mail and Files previews, chat and project pictures, and reading
+  the text in a picture. The turn the phone writes in the file is left out. Shown for the calls they use.
+- **C38. Mark-up takes keys from a mail beside it.** With the two side by side, Ctrl+Z in the mail's text takes a mark off the picture, and Ctrl+V pastes
+  into Mark-up instead of the mail (`MarkupView.Keys`). Shown.
+- **C39. Words typed on a picture are lost** when you click another spot on it before pressing Enter (`MarkupView.AskForText`). Shown.
+
+#### Low
+
+- **C40. Search results in Files go stale.** A deleted file stays in the list and a renamed one drops out of it. Shown.
+- **C41. Network folders.** Show in folder and Up no longer pick the file (shown). F5, renaming, deleting, tagging and Undo still read the folder on the screen's thread, so C20 is
+  half done, and a mapped drive that is off can hold Files up as it opens.
+- **C42. On a drive's own top folder**, cutting and pasting in the same place, or a small drag, renames the file to "(2)".
+- **C43. Folder sizes are counted once.** F5 or a changed folder doesn't count again. Shown.
+- **C44. The side list in Files** loses its mark for where you are, and Windows' own icons, when a tag or favourite changes (the mark was shown). Clients kept in the folder for direct
+  clients aren't listed, and Mark-up doesn't save in their folder either.
+- **C45. The pane beside the files.** A right-click picks a row, but the details, status and buttons stay on the old one. A tag just put on doesn't show there.
+- **C46. The list jumps back to the picked file** each time the folder changes, for instance during a download.
+- **C47. Two panes.** Dragging between them copies where the same drag in one pane moves. Dropped on the same folder, it makes "- Copy".
+- **C48. Cut in Ignis and paste in Explorer**, or the other way round, copies instead of moving.
+- **C49. Files as text.** A CSV or text file in the Windows code page shows é as a broken letter, and an .rtf shows its codes.
+- **C50. The picture viewer.** It offers turn, crop and resize on a .bmp, which can never be saved (shown). A turn or flip that fails says nothing.
+  Ctrl+R and Ctrl+F turn and flip the picture and save it. Dragging a scrollbar moves the picture too.
+- **C51. Turning or shrinking several pictures** stops at the first that fails, and the ones done have no Undo.
+- **C52. PDF tools.** One broken PDF among several hides the buttons and leaves pages without numbers (shown). Words taken off again after a save can't be saved (shown).
+  Save drops the form's workings and the bookmarks without saying so (shown). Take out with many pages makes a name too long for Windows (shown).
+  Changes made while it saves count as saved.
+- **C53. Mark-up.** After Save, taking a mark off or changing a note still counts as saved, so "Make a task" points at the older picture. Save as doesn't count as saved.
+- **C54. A recording trimmed again after saving** is mailed at the old length, while the mail gives the new one. Closing it then drops the original without asking (`RecordingViewModel.Email`). Shown up to the mail.
+- **C55. Recording.** If it can't start, Ignis stays minimised. It comes back smaller if it was maximised. One that stops by itself says nothing until you press Stop. A folder that
+  isn't there gives an error with no way on. Closing the little bar leaves it recording.
+- **C56. Settings takes Ctrl+C or Ctrl+V as a shortcut from any program**, which stops copying or pasting everywhere on the PC. Shown for the check.
+- **C57. Two frozen screens on top of each other.** The screenshot shortcut works while the ruler, the colour picker or "Text from the screen" is still open.
+- **C58. Duplicate files and Compare.** Past 500 sets, or 200 000 files, the rest are left out without a word (the sets were shown). An error stays red after the next one works. A file that can't be
+  read counts as different. Files kept only in OneDrive are all downloaded. Comparing again from Files while one runs mixes the two up.
+- **C59. A minimised window stays minimised** when it is asked for again: a tool, the picture viewer, or Ignis itself from "Show in Files".
+- **C60. A copied password stays on the clipboard** if Ignis closes in the 30 seconds before it is cleared.
+- **C61. Snippets.** The shortcut closes a snippet still being typed, and so does Undo of a removed one.
+- **C62. Small ones.** The queue shows Pause on jobs that are waiting or over. A new folder doesn't show while the list is filtered. The number beside a tag counts files since
+  deleted. Going back to a removed tag does nothing. A zip of the folder "2024.03 Shoot" is called "2024". "Moved 0 items here". A moving GIF shrinks to a still picture. On a Mac, a big move to
+  another disk holds the window up.
+
+#### Checked and fine
+
+The first pass's Computer fixes hold, except the parts named above. Also colours of iPhone photos after turning, a photo as a PDF page, camera details kept, blurring, the ruler and its lines, the
+colour picker, the calculator, passwords and passphrases, snippets and their fill-ins, trimming and reading a video, the screenshot picker, pasting into another program, AltGr with the
+global shortcuts, receipts, clearing old files and temporary files, file tags in Settings, the shortcut list, and the Mac's Keychain, spelling, notifications, Bin and shortcuts.
