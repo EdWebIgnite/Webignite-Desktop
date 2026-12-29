@@ -44,7 +44,7 @@ public sealed partial class TypeMailboxViewModel(PhoneShell shell) : PhonePage(s
         SmtpHost = suggested.SmtpHost;
         SmtpPort = suggested.SmtpPort.ToString(CultureInfo.InvariantCulture);
         var provider = MailProviders.ForAddress(value);
-        Help = MailProviders.HelpFor(provider, value);
+        Help = MailProviders.HelpOnPhone(provider, value);
         PasswordLabel = MailProviders.PasswordLabel(provider);
         PasswordHint = MailProviders.PasswordHint(provider);
     }

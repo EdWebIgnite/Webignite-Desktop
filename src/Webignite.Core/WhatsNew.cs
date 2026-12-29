@@ -32,6 +32,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-29-microsoft-mail",
+        [
+            "Outlook.com, Hotmail, Live and Microsoft 365 mailboxes can now be added. Pick it under Which mail do you use?, click Sign in with Microsoft and sign in on Microsoft's page in your browser. Ignis never sees the password.",
+            "A phone signed in from your PC gets a Microsoft mailbox by itself, like your others.",
+        ],
+        []),
         new("2026-12-29-mail-services",
         [
             "Adding a mailbox now asks which mail you use, and picks it from your address where it can. iCloud, Gmail and Google Workspace, Yahoo, AOL, Fastmail, Zoho, GMX and Mweb get their servers filled in, and where a service wants an app password Ignis says so and links to where you make one.",

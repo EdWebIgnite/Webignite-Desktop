@@ -26,6 +26,12 @@ public sealed record MailAccount
     /// </summary>
     public string? SmtpUserName { get; init; }
 
+    /// <summary>
+    /// Whose own sign-in this mailbox uses where a password isn't taken: <see cref="MicrosoftMail.Name"/>. What is
+    /// kept where the password would be is then the token that sign-in gave. Null: a password or an app password.
+    /// </summary>
+    public string? SignInWith { get; init; }
+
     public string? Signature { get; init; }
 
     /// <summary>A logo or banner shown under the signature in the HTML version of mail sent from here.</summary>
@@ -64,9 +70,12 @@ public static class MailAccounts
 
     private static readonly string[] SentKeepers = ["gmail.com", "googlemail.com", "office365.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "aol.com"];
 
+    /// <summary>Whether the mailbox signs in with a token from its service's own sign-in, not a password.</summary>
+    public static bool UsesToken(MailAccount account) => account.SignInWith == MicrosoftMail.Name;
+
     /// <summary>Whether two versions of a mailbox sign in to incoming mail the same way (the watch and open connections can stay).</summary>
     public static bool SameSignIn(MailAccount a, MailAccount b) =>
-        a.Address == b.Address && a.SignInName == b.SignInName && a.ImapHost == b.ImapHost && a.ImapPort == b.ImapPort;
+        a.Address == b.Address && a.SignInName == b.SignInName && a.ImapHost == b.ImapHost && a.ImapPort == b.ImapPort && a.SignInWith == b.SignInWith;
 
     /// <summary>The mailbox invoices, quotes, reminders and statements go out from. Null when none is ticked.</summary>
     public static MailAccount? ForInvoices(IEnumerable<MailAccount> accounts) => accounts.FirstOrDefault(a => a.SendsInvoices);

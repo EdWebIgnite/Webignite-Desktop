@@ -24,8 +24,10 @@ public sealed class PhoneServices : IAsyncDisposable
         Clock = clock ?? TimeProvider.System;
         Directory.CreateDirectory(phone.DataFolder);
         Store = new LocalStore(Path.Combine(phone.DataFolder, "ignis-phone.db"), new Vault(phone.VaultKey()), Clock);
-        Mail = new MailService(Store, phone.Secrets);
-        reading = new MailService(Store, phone.Secrets);
+        // One for both: a Microsoft mailbox's token is the one the PC sent, and the phone doesn't swap it for its own.
+        mailTokens = new MailTokens(phone.Secrets) { KeepsNewer = false };
+        Mail = new MailService(Store, phone.Secrets, mailTokens);
+        reading = new MailService(Store, phone.Secrets, mailTokens);
         Account = new AccountClient(Store, phone.Secrets, syncHandler);
         Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes, PhoneSends = ToSend };
         Queue = new PhoneQueue(Store, Clock);
@@ -39,6 +41,7 @@ public sealed class PhoneServices : IAsyncDisposable
 
     // Opening a mail has its own line to the mail server, so it never waits for a check of the folders to finish.
     private readonly MailService reading;
+    private readonly MailTokens mailTokens;
 
     /// <summary>
     /// Mail work, away from the thread that draws the screen: reading what the server says, unlocking and saving it
@@ -283,6 +286,7 @@ public sealed class PhoneServices : IAsyncDisposable
         Account.Dispose();
         await reading.DisposeAsync();
         await Mail.DisposeAsync();
+        mailTokens.Dispose();
         Store.Dispose();
     }
 }

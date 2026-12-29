@@ -54,6 +54,23 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
     /// <summary>Whether a sign-in name is let in. Everyone is when null.</summary>
     public Func<string, bool>? LetsIn { get; init; }
 
+    /// <summary>
+    /// Set for a server that takes a token (XOAUTH2), as Microsoft's does: whether this token is let in. The tokens
+    /// that came are in <see cref="Tokens"/>, and their names in <see cref="SignIns"/>.
+    /// </summary>
+    public Func<string, bool>? TakesToken { get; init; }
+
+    public IReadOnlyList<string> Tokens
+    {
+        get
+        {
+            lock (gate)
+                return [.. tokens];
+        }
+    }
+
+    private readonly List<string> tokens = [];
+
     /// <summary>The names that tried to sign in, in order.</summary>
     public IReadOnlyList<string> SignIns
     {
@@ -197,7 +214,7 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         using var stream = client.GetStream();
         using var reader = new StreamReader(stream, Encoding.ASCII);
         using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
-        var capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT" + (Idles ? " IDLE" : "");
+        var capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT" + (Idles ? " IDLE" : "") + (TakesToken is null ? "" : " AUTH=XOAUTH2");
         string? selected = null;
         var said = 0;
         await writer.WriteLineAsync($"* OK [CAPABILITY {capabilities}] Ready");
@@ -231,6 +248,20 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                 {
                     said = await IdleAsync(selected, said, reader, writer, cancel);
                     await writer.WriteLineAsync($"{tag} OK done");
+                    continue;
+                }
+                if (verb == "AUTHENTICATE")
+                {
+                    // XOAUTH2: after the go-ahead comes base64 of "user=" name ^A "auth=Bearer " token ^A ^A.
+                    await writer.WriteLineAsync("+ ");
+                    var parts = Encoding.UTF8.GetString(Convert.FromBase64String(await reader.ReadLineAsync(cancel) ?? "")).Split('\u0001');
+                    var token = parts.ElementAtOrDefault(1)?.Replace("auth=Bearer ", "", StringComparison.Ordinal) ?? "";
+                    lock (gate)
+                    {
+                        signIns.Add(parts[0].Replace("user=", "", StringComparison.Ordinal));
+                        tokens.Add(token);
+                    }
+                    await writer.WriteLineAsync(TakesToken?.Invoke(token) == true ? $"{tag} OK in" : $"{tag} NO [AUTHENTICATIONFAILED] not let in");
                     continue;
                 }
                 lock (gate)
