@@ -106,13 +106,15 @@ public sealed partial class PhoneShell
     /// </summary>
     internal void SayNotDone()
     {
-        if (Services.NotDone is not { Count: > 0 } not)
+        // One at a time: a mail that didn't go is read first, and its OK brings this.
+        if (Services.NotDone is not { Count: > 0 } not || SaysNotSent)
             return;
         Tell(not.Count == 1 ? $"Your PC couldn't change \"{not[0].Name}\". {not[0].Problem}"
             : $"Your PC couldn't do {not.Count} of your changes. The last was \"{not[^1].Name}\": {not[^1].Problem}", problem: true, actionText: "OK", action: () =>
             {
                 Services.ToldNotDone();
                 Note = null;
+                SayNotSent();
                 return Task.CompletedTask;
             }, lasts: TimeSpan.FromMinutes(10));
     }

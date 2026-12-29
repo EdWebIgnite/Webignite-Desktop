@@ -241,8 +241,17 @@ public sealed partial class MailListViewModel : PhonePage
             throw first;
     }
 
-    private MailAccount AccountOf(MailRow row) =>
-        allInboxes ? Services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == row.Summary.AccountId) ?? Account : Account;
+    // The mailbox a row's mail is in. Null once that mailbox is off the phone with its rows still on the list (taken off
+    // on the PC a moment ago): never another mailbox in its place, where the same folder and number are another mail.
+    private MailAccount? AccountOf(MailRow row) =>
+        allInboxes ? Services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == row.Summary.AccountId) : Account;
+
+    // A row of a mailbox that is no longer on the phone was tapped or swiped: said, and the list is put right.
+    private void MailboxGone()
+    {
+        Shell.Tell("That mailbox is no longer on this phone, so nothing was done.", problem: true);
+        ShownAsync().Forget("Taking a mailbox's mail off the list");
+    }
 
     /// <summary>A draft opens to carry on writing it; any other mail opens to read.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -253,7 +262,11 @@ public sealed partial class MailListViewModel : PhonePage
             Pick(row);
             return;
         }
-        var account = AccountOf(row);
+        if (AccountOf(row) is not { } account)
+        {
+            MailboxGone();
+            return;
+        }
         var drafts = Services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Drafts)?.Path;
         if (row.Summary.Folder != drafts)
         {
@@ -305,6 +318,11 @@ public sealed partial class MailListViewModel : PhonePage
     private Task Do(SwipeDoes what, MailRow row)
     {
         var mail = AllOf(row);
+        if (mail.Count == 0)
+        {
+            MailboxGone();
+            return Task.CompletedTask;
+        }
         return what switch
         {
             SwipeDoes.Archive => Shell.ArchiveMail(mail),
@@ -315,12 +333,9 @@ public sealed partial class MailListViewModel : PhonePage
         };
     }
 
-    // A conversation's row stands for every mail of it in this folder.
-    private List<MailAt> AllOf(MailRow row)
-    {
-        var account = AccountOf(row);
-        return [.. row.Conversation.Select(m => new MailAt(account, m))];
-    }
+    // A conversation's row stands for every mail of it in this folder; nothing once its mailbox is off the phone.
+    private List<MailAt> AllOf(MailRow row) =>
+        AccountOf(row) is { } account ? [.. row.Conversation.Select(m => new MailAt(account, m))] : [];
 
     /// <summary>Something was done to mail: a mail leaving goes off the list this very moment, and the rest is read again.</summary>
     internal Task MailChanged()

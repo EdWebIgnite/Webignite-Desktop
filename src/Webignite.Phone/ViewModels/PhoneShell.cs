@@ -19,6 +19,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public PhoneShell(PhoneServices services)
     {
         Services = services;
+        services.MailboxesTaken = MailboxesTaken;
     }
 
     public PhoneServices Services { get; }
@@ -481,6 +482,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         BackToChanges();
         WatchForMail();
         CatchUpAsync().Forget("Mail set for later");
+        SayNotSent();
     }
 
     private CancellationTokenSource? noteTimer;
@@ -503,8 +505,21 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         return note;
     }
 
+    /// <summary>Puts the note away. One about mail that didn't go has been read by then, so it isn't said again.</summary>
     [RelayCommand]
-    private void CloseNote() => Note = null;
+    private void CloseNote()
+    {
+        if (Note is { } note && note == notSentNote)
+            ToldNotSent();
+        Note = null;
+    }
+
+    /// <summary>Takes a note back that turned out wrong, if it is still the one showing.</summary>
+    internal void Unsay(ShellNote note)
+    {
+        if (Note == note)
+            Note = null;
+    }
 
     private async Task HideLater(ShellNote note, TimeSpan after, CancellationToken cancel)
     {
@@ -516,8 +531,11 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         {
             return;
         }
-        if (Note == note)
-            Note = null;
+        if (Note != note)
+            return;
+        Note = null;
+        // A note about mail that didn't go was pushed aside by this one: it is back until it has been read.
+        SayNotSent();
     }
 
     /// <summary>
@@ -564,6 +582,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         Tell("Sending…");
         var (sent, kept, said) = await mail.SendNowAsync();
         Services.Store.SetSetting(SendingName, "");
+        // Its draft is gone from Drafts and it is in Sent, or the other way round: the lists that are open show it.
+        MailChangedElsewhere();
         if (!sent && !kept)
         {
             // With no signal it can neither go nor be put in Drafts: it comes back up rather than being lost.
@@ -572,20 +592,77 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             Note = null;
             return;
         }
-        Tell(said, problem: !sent);
+        if (sent)
+            Tell(said);
+        else
+            NotSent(Named(mail) + ": " + said);
     }
 
     private const string SendingName = "phone-sending";
 
     private static string Named(ComposeViewModel mail) => string.IsNullOrWhiteSpace(mail.Subject) ? "A mail with no subject" : $"\"{mail.Subject.Trim()}\"";
 
-    /// <summary>Ignis was closed before the last mail had gone: says so, as it may only be in Drafts.</summary>
+    /// <summary>
+    /// Ignis was closed before the last mail had gone: says so, as it may only be in Drafts. And what was said of mail
+    /// that didn't go, and nobody has read yet, is said again.
+    /// </summary>
     private void SayIfUnsent()
     {
-        if (Services.Store.GetSetting<string>(SendingName) is not { Length: > 0 } mail)
+        if (Services.Store.GetSetting<string>(SendingName) is { Length: > 0 } mail)
+        {
+            Services.Store.SetSetting(SendingName, "");
+            NotSent($"{mail} was still going when Ignis closed. If it isn't in Sent, it's in Drafts.", now: true);
+        }
+        else
+            SayNotSent(now: true);
+    }
+
+    private const string NotSentName = "phone-not-sent";
+
+    private ShellNote? notSentNote;
+
+    /// <summary>What is still to be read about mail that didn't go, oldest first.</summary>
+    internal IReadOnlyList<string> NotSentYet => Services.Store.GetSetting<List<string>>(NotSentName) ?? [];
+
+    /// <summary>
+    /// A mail didn't go. That is the one thing a note may not say in passing: the phone may be in a pocket by then, and
+    /// the person would take the mail for sent. So it is kept, and stays on the screen until OK is tapped: it comes
+    /// back after any note that takes its place, when Ignis comes back in sight, and the next time it starts.
+    /// </summary>
+    /// <param name="now">As Ignis starts, when no other note has been up yet.</param>
+    private void NotSent(string said, bool now = false)
+    {
+        Services.Store.SetSetting(NotSentName, NotSentYet.Append(said).TakeLast(MostNotSent).ToList());
+        SayNotSent(now);
+    }
+
+    /// <summary>More than this many unread notes about unsent mail and the oldest go: the newest say most.</summary>
+    private const int MostNotSent = 20;
+
+    internal void SayNotSent(bool now = false)
+    {
+        if (closing || NotSentYet is not { Count: > 0 } not)
             return;
-        Services.Store.SetSetting(SendingName, "");
-        Tell($"{mail} was still going when Ignis closed. If it isn't in Sent, it's in Drafts.", problem: true);
+        // Never in place of a note that offers something, such as Undo: this one comes once that has gone.
+        if (!now && Note is { HasAction: true, Taken: false } showing && showing != notSentNote)
+            return;
+        notSentNote = Tell(not.Count == 1 ? not[0] : $"{not.Count} mails didn't go as they should. The last: {not[^1]}", problem: true, actionText: "OK", action: () =>
+        {
+            ToldNotSent();
+            Note = null;
+            // What the PC couldn't do waited its turn behind this.
+            SayNotDone();
+            return Task.CompletedTask;
+        }, lasts: Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>Whether the note showing is the one about mail that didn't go, which nothing but a tap puts away.</summary>
+    private bool SaysNotSent => Note is { Taken: false } note && note == notSentNote;
+
+    private void ToldNotSent()
+    {
+        Services.Store.SetSetting(NotSentName, new List<string>());
+        notSentNote = null;
     }
 
     /// <summary>Set once the app is closing: no screen is put up after that, a mail that couldn't be kept included.</summary>

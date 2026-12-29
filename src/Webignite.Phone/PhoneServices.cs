@@ -251,7 +251,15 @@ public sealed class PhoneServices : IAsyncDisposable
                 PhoneBackground.Note("Fetching the folders of " + account.Address, e);
             }
         }
+        if (changes.Remove.Count > 0 || changes.Change.Count > 0 || added.Count > 0)
+            MailboxesTaken?.Invoke();
     }
+
+    /// <summary>
+    /// Told, on a background thread, when what the PC sent took a mailbox off the phone, put one on or changed one: the
+    /// lists on the screen may still show mail of a mailbox that is gone.
+    /// </summary>
+    public Action? MailboxesTaken { get; set; }
 
     /// <summary>Amounts in the currency picked on the PC (Settings, Quotes and invoices), which comes over with the rest.</summary>
     public void UseCurrency() =>

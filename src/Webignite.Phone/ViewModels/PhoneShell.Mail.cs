@@ -277,6 +277,24 @@ public sealed partial class PhoneShell
             await list.Landed(onScreen: list == Current);
     }
 
+    // Told on a background thread: a mailbox came, went or changed with what the PC sent. The list in sight goes home
+    // when its mailbox is gone, the others drop that mailbox's mail, and the watch follows the mailboxes there are now.
+    private void MailboxesTaken()
+    {
+        void Show()
+        {
+            if (closing)
+                return;
+            foreach (var list in Lists.ToList())
+                (list == Current ? list.ShownAsync() : list.MailChanged()).Forget("Showing the mailboxes as they are now");
+            WatchForMail();
+        }
+        if (screen is { } on)
+            on.Post(_ => Show(), null);
+        else
+            Show();
+    }
+
     /// <summary>A notification's button did something to mail while Ignis was open: the lists show it.</summary>
     public void MailChangedElsewhere() => MailChanged().Forget("Showing what a notification did");
 }
