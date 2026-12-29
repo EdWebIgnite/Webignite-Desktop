@@ -26,7 +26,8 @@ public sealed class MailSetupTests
             },
             (_, _, _) => Task.FromException<byte[]>(new System.Net.Sockets.SocketException()));
         var services = new AppServices(app.Store) { Secrets = new MemorySecretStore(), TokenStore = new MemoryTokenStore(), Dns = dns };
-        var setup = new MailSetupViewModel(services, _ => { }) { LooksUpAfter = TimeSpan.Zero };
+        // No watch on the inbox: a saved mailbox here has a real service's servers, and nothing in a test signs in to those.
+        var setup = new MailSetupViewModel(services, _ => { }) { LooksUpAfter = TimeSpan.Zero, Watch = _ => { } };
         setup.StartNew();
         return (services, setup, asked);
     }

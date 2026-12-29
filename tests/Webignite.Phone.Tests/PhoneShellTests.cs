@@ -327,11 +327,12 @@ public sealed class PhoneShellTests : IAsyncDisposable
     public async Task A_typed_iCloud_mailbox_gets_Apples_servers_and_is_kept_as_it_signed_in()
     {
         shell.Start();
-        // Apple's incoming server took the part before the @, and its outgoing one the whole address.
+        // Apple's incoming server took the part before the @, and its outgoing one the whole address. The mailbox is
+        // kept on a server that isn't there: the phone fetches a new mailbox's folders, and no test signs in to Apple.
         var typed = new TypeMailboxViewModel(shell)
         {
             Test = (account, password) => Task.FromResult(password == "abcd-efgh-ijkl-mnop"
-                ? new MailChecked(account with { UserName = "thandi", SmtpUserName = account.Address })
+                ? new MailChecked(account with { UserName = "thandi", SmtpUserName = account.Address, ImapHost = "127.0.0.1", ImapPort = 1 })
                 : new MailChecked(account, "The mail server didn't accept the password.", Refused: true)),
         };
         shell.Go(typed);

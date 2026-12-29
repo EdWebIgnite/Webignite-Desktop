@@ -142,6 +142,9 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     /// <summary>The lookup of the address's domain, if one is running; done when it has been used or dropped.</summary>
     internal Task LookedUp { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Starts watching the saved mailboxes' inboxes for new mail. Stood in for in tests, which have no mail server to wait on.</summary>
+    internal Action<IReadOnlyList<MailAccount>> Watch { get; set; } = accounts => services.MailWatch.Keep(accounts);
+
     /// <summary>Checks a mailbox with its servers. Stood in for in tests.</summary>
     internal Func<MailAccount, string, Task<MailChecked>> Check { get; set; } = (account, password) => MailService.CheckAsync(account, password);
 
@@ -412,7 +415,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
             services.Store.KeepOnlyMailFolders(account.Id, []);
             services.Settings.ChangeMailRules(rules => rules with { RanUpTo = rules.RanUpTo.Where(r => r.Key != account.Id).ToDictionary(), LookedAt = rules.LookedAt.Where(r => r.Key != account.Id).ToDictionary() });
         }
-        services.MailWatch.Keep(services.Store.ListMailAccounts());
+        Watch(services.Store.ListMailAccounts());
         Password = "";
         IsOpen = false;
         done(true);
