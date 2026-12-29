@@ -14,6 +14,27 @@ public static class PhoneLock
 /// <summary>How the phone's mail list shows when a mail came, in the phone's own region.</summary>
 public static class PhoneDates
 {
+    /// <summary>
+    /// Whether the phone's region tells the time on a 24-hour clock ("14:00") rather than with am and pm ("2:00 PM"),
+    /// from how it writes a short time. A time picker shows the same clock as the times in the lists.
+    /// </summary>
+    public static bool Is24Hour(CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        // What stands between quotes in the pattern is words, not the hour.
+        var quoted = false;
+        foreach (var c in culture.DateTimeFormat.ShortTimePattern)
+        {
+            if (c == '\'')
+                quoted = !quoted;
+            else if (!quoted && c == 'H')
+                return true;
+            else if (!quoted && c == 'h')
+                return false;
+        }
+        return true;
+    }
+
     /// <summary>The time for today, the day and time this week, the date this year, and the full date before that.</summary>
     public static string ForList(DateTimeOffset date, DateTimeOffset now, TimeZoneInfo zone, CultureInfo culture)
     {

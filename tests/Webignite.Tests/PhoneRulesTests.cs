@@ -67,4 +67,27 @@ public sealed class PhoneRulesTests
     [InlineData("+")]
     [InlineData("12")]
     public void What_is_no_number_is_not_dialled(string? written) => Assert.Null(PhoneCalls.Dial(written));
+
+    [Theory] // B15
+    [InlineData("en-ZA", true)]
+    [InlineData("en-GB", true)]
+    [InlineData("de-DE", true)]
+    [InlineData("en-US", false)]
+    public void A_time_picker_shows_the_clock_the_region_tells_the_time_on(string region, bool twentyFour)
+    {
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        // The pattern is what counts, whatever this machine knows of the region.
+        culture.DateTimeFormat.ShortTimePattern = region == "en-US" ? "h:mm tt" : "HH:mm";
+        Assert.Equal(twentyFour, PhoneDates.Is24Hour(culture));
+    }
+
+    [Fact] // B15
+    public void Words_in_quotes_in_a_time_pattern_are_not_the_hour()
+    {
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.DateTimeFormat.ShortTimePattern = "H 'h' mm";
+        Assert.True(PhoneDates.Is24Hour(culture));
+        culture.DateTimeFormat.ShortTimePattern = "'H' h:mm tt";
+        Assert.False(PhoneDates.Is24Hour(culture));
+    }
 }

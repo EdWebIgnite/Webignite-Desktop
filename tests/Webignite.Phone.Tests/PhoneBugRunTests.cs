@@ -23,6 +23,8 @@ public sealed class PhoneBugRunTests : IAsyncDisposable
         phone.Dispose();
     }
 
+    private static string Root([System.Runtime.CompilerServices.CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
+
     private MailAccount Mailbox(string address, bool invoices = false) => shell.Services.Store.SaveMailAccount(new MailAccount
     {
         Id = Guid.NewGuid().ToString("N"), DisplayName = "Webignite", Address = address, ImapHost = "127.0.0.1", ImapPort = 1, SmtpHost = "127.0.0.1", SmtpPort = 1,
@@ -110,5 +112,96 @@ public sealed class PhoneBugRunTests : IAsyncDisposable
         Assert.Equal(depth + 3, shell.Depth);
         Assert.True(shell.Back());
         Assert.IsType<ClientViewModel>(shell.Current);
+    }
+
+    private static readonly DateTime Noon = new(2026, 12, 10, 12, 0, 0);
+    private static readonly DateOnly Day = DateOnly.FromDateTime(Noon);
+
+    [Fact] // B6
+    public void No_reminder_for_a_later_day_of_an_entry_that_carries_on_over_midnight()
+    {
+        Webignite.Core.Calendar.MyCalendarEntry[] entries =
+        [
+            new() { Id = "first", Title = "Night shift", Date = Day, Start = new TimeOnly(22, 0), End = new TimeOnly(23, 59) },
+            new() { Id = "later", Title = "Night shift", Date = Day.AddDays(1), Start = TimeOnly.MinValue, End = new TimeOnly(2, 0), Continues = true },
+            new() { Id = "dentist", Title = "Dentist", Date = Day.AddDays(1), Start = new TimeOnly(9, 0), End = new TimeOnly(10, 0) },
+        ];
+        var said = PhoneReminders.Between(new PhoneReminderSettings { MinutesBefore = 10, Morning = null }, entries, [], Noon, Noon.AddDays(2), CultureInfo.InvariantCulture);
+        Assert.Equal([("Night shift", Day.ToDateTime(new TimeOnly(21, 50))), ("Dentist", Day.AddDays(1).ToDateTime(new TimeOnly(8, 50)))], said.Select(r => (r.Title, r.When)));
+    }
+
+    [Fact] // B6
+    public void A_tasks_own_choice_of_reminder_on_the_pc_counts_on_the_phone()
+    {
+        Webignite.Core.Projects.MyWorkLine Task(string id, int hour, int? own) =>
+            new() { Id = id, Title = id, Due = Day, DueTime = new TimeOnly(hour, 0), RemindBefore = own };
+        Webignite.Core.Projects.MyWorkLine[] lines = [Task("usual", 14, null), Task("none", 15, Webignite.Core.Calendar.Reminders.None), Task("half an hour", 17, 30)];
+        var said = PhoneReminders.Between(new PhoneReminderSettings { MinutesBefore = 10, Morning = null }, [], lines, Noon, Noon.AddDays(1), CultureInfo.InvariantCulture);
+        Assert.Equal([("usual", new TimeOnly(13, 50)), ("half an hour", new TimeOnly(16, 30))], said.Select(r => (r.Title, TimeOnly.FromDateTime(r.When))));
+    }
+
+    [Fact] // B14
+    public void A_new_tasks_name_keeps_its_at_and_hash_words_where_they_were_typed()
+    {
+        var add = new TaskEditViewModel(shell);
+        shell.Go(add);
+        add.Name = "Call @Pieter about #website tomorrow";
+        Assert.Equal("Due tomorrow", add.Understood);
+        add.SaveCommand.Execute(null);
+        var change = Assert.Single(shell.Services.Queue.Waiting());
+        Assert.Equal("Call @Pieter about #website", change.Title);
+        Assert.Equal(DateOnly.FromDateTime(shell.Services.Now.DateTime).AddDays(1), change.Day);
+    }
+
+    [Fact] // B14
+    public void A_number_after_at_is_not_read_as_a_time()
+    {
+        var add = new TaskEditViewModel(shell);
+        shell.Go(add);
+        add.Name = "Look at 5 options";
+        Assert.Equal("", add.Understood);
+        add.SaveCommand.Execute(null);
+        var change = Assert.Single(shell.Services.Queue.Waiting());
+        Assert.Equal(("Look at 5 options", null, null), (change.Title, change.Day, change.Time));
+    }
+
+    [Fact] // B14
+    public void A_page_shared_as_a_task_keeps_its_title_and_gets_no_day_from_it()
+    {
+        Mailbox("eddie@webignite.example");
+        shell.Take(new SharedToIgnis("Top things to do today", "https://news.example/top", []));
+        var share = Assert.IsType<ShareViewModel>(shell.Current);
+        share.TaskCommand.Execute(null);
+        var add = Assert.IsType<TaskEditViewModel>(shell.Current);
+        Assert.Equal("Top things to do today", add.Name);
+        Assert.Equal("", add.Understood);
+        add.SaveCommand.Execute(null);
+        var change = Assert.Single(shell.Services.Queue.Waiting());
+        Assert.Equal(("Top things to do today", null), (change.Title, change.Day));
+    }
+
+    [Fact] // B15
+    public void The_time_pickers_show_the_clock_of_the_phones_region()
+    {
+        var was = CultureInfo.CurrentCulture;
+        try
+        {
+            var region = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            region.DateTimeFormat.ShortTimePattern = "h:mm tt";
+            CultureInfo.CurrentCulture = region;
+            Assert.Equal("12HourClock", PhoneClock.Identifier);
+            region = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            region.DateTimeFormat.ShortTimePattern = "HH:mm";
+            CultureInfo.CurrentCulture = region;
+            Assert.Equal("24HourClock", PhoneClock.Identifier);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = was;
+        }
+        // No picker has a clock of its own written into it.
+        var views = Path.Combine(Root(), "src", "Webignite.Phone", "Views");
+        Assert.DoesNotContain(Directory.GetFiles(views, "*.axaml"), f => File.ReadAllText(f).Contains("HourClock\"", StringComparison.Ordinal));
+        Assert.Contains(Directory.GetFiles(views, "*.axaml"), f => File.ReadAllText(f).Contains("PhoneClock.Identifier", StringComparison.Ordinal));
     }
 }

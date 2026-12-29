@@ -111,4 +111,35 @@ public sealed class TaskTypingTests
         Assert.NotNull(task.Due);
         Assert.Equal(title, task.Title);
     }
+
+    [Theory] // B14: the phone's add box cuts only the day and the time out of the words
+    [InlineData("Call @Pieter about #website Friday", "Call @Pieter about #website", 2, null)]
+    [InlineData("Phone the bank tomorrow 10:00 !", "Phone the bank !", 1, "10:00")]
+    [InlineData("Send the pack by the 12th @Sam", "Send the pack @Sam", 17, null)]
+    [InlineData("Meet Thandi at 3pm", "Meet Thandi", 0, "15:00")]
+    [InlineData("Meet Thandi at 14h30 #Family", "Meet Thandi #Family", 0, "14:30")]
+    public void The_phones_add_box_reads_the_day_and_time_and_leaves_the_rest_where_it_was(string typed, string title, int daysOn, string? time)
+    {
+        var task = TaskTyping.ReadWhen(typed, Today);
+        Assert.Equal(title, task.Title);
+        Assert.Equal(Today.AddDays(daysOn), task.Due);
+        Assert.Equal(time is null ? null : TimeOnly.ParseExact(time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture), task.DueTime);
+        Assert.Empty(task.Tags);
+        Assert.Null(task.AssignedTo);
+        Assert.Null(task.ProjectId);
+        Assert.Equal(TaskPriority.Normal, task.Priority);
+    }
+
+    [Theory] // B14
+    [InlineData("Look at 5 options")]
+    [InlineData("Sell at 20 percent")]
+    public void On_the_phone_a_bare_number_after_at_is_not_a_time(string typed)
+    {
+        var task = TaskTyping.ReadWhen(typed, Today);
+        Assert.Equal(typed, task.Title);
+        Assert.Null(task.Due);
+        Assert.Null(task.DueTime);
+        // The PC's own add box reads it as it always has.
+        Assert.NotNull(Read(typed).DueTime);
+    }
 }

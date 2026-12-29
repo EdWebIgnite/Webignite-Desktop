@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:phone="using:Webignite.Phone"
              x:Class="Webignite.Phone.Views.TaskEditView"
              x:DataType="vm:TaskEditViewModel">
   <ScrollViewer>
@@ -31,7 +32,7 @@
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding HasTime}" OnContent="" OffContent="" />
           </Grid>
           <Panel IsVisible="{Binding HasDay}">
-            <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="24HourClock" MinuteIncrement="5" HorizontalAlignment="Stretch" IsVisible="{Binding HasTime}" />
+            <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" IsVisible="{Binding HasTime}" />
           </Panel>
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CanBeHigh}">
             <TextBlock Text="High priority" VerticalAlignment="Center" />

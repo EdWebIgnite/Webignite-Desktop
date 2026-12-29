@@ -15,13 +15,19 @@ public sealed partial class TaskEditViewModel : PhonePage
 {
     private readonly MyWorkLine? line;
     private readonly string? customer;
+    private readonly bool readsName;
 
     /// <param name="line">The task to change; null for a new to-do.</param>
     /// <param name="customer">The client a new one is for.</param>
-    public TaskEditViewModel(PhoneShell shell, MyWorkLine? line = null, string? customer = null, DateOnly? day = null) : base(shell)
+    /// <param name="readsName">
+    /// Whether a new one's name says when ("Phone the bank Friday 10:00"). Not for a name that wasn't typed here, such
+    /// as a page shared from another app: "Top things to do today" is its title, not when it's due.
+    /// </param>
+    public TaskEditViewModel(PhoneShell shell, MyWorkLine? line = null, string? customer = null, DateOnly? day = null, bool readsName = true) : base(shell)
     {
         this.line = line;
         this.customer = customer;
+        this.readsName = readsName && line is null;
         Name = line?.Title ?? "";
         Day = AsPicked(line is null ? day : line.Due);
         HasTime = line?.DueTime is not null;
@@ -54,7 +60,7 @@ public sealed partial class TaskEditViewModel : PhonePage
     public bool CanBeHigh => line is { Todo: false };
 
     /// <summary>"Due Friday at 10:00", read from a new task's name while no day is picked.</summary>
-    public string Understood => line is null && Day is null && Read() is { Due: { } due } typed
+    public string Understood => readsName && Day is null && Read() is { Due: { } due } typed
         ? "Due " + Lower(ProjectRules.DueLabel(due, Today)) + (typed.DueTime is { } at ? " at " + at.ToString("t", CultureInfo.CurrentCulture) : "")
         : "";
 
@@ -62,7 +68,8 @@ public sealed partial class TaskEditViewModel : PhonePage
 
     private DateOnly Today => DateOnly.FromDateTime(Services.Now.DateTime);
 
-    private TypedTask Read() => TaskTyping.Read(Name, Today, [], []);
+    // Only the day and the time: the phone knows no projects or people, so an @name or a #word stays in the name.
+    private TypedTask Read() => TaskTyping.ReadWhen(Name, Today);
 
     private static DateTimeOffset? AsPicked(DateOnly? day) => day is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue)) : null;
 
@@ -82,8 +89,8 @@ public sealed partial class TaskEditViewModel : PhonePage
         var title = Name.Trim();
         var day = Day is { } picked ? DateOnly.FromDateTime(picked.Date) : (DateOnly?)null;
         var time = day is not null && HasTime && Time is { } at ? TimeOnly.FromTimeSpan(at) : (TimeOnly?)null;
-        if (line is null && day is null && Read() is { Due: not null } typed)
-            (title, day, time) = (TaskTyping.TitleWithoutProject(typed).Trim(), typed.Due, typed.DueTime);
+        if (readsName && day is null && Read() is { Due: not null } typed)
+            (title, day, time) = (typed.Title.Trim(), typed.Due, typed.DueTime);
         if (title.Length == 0)
         {
             Say("Say what the task is first.", problem: true);

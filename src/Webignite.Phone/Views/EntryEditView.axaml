@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:phone="using:Webignite.Phone"
              x:Class="Webignite.Phone.Views.EntryEditView"
              x:DataType="vm:EntryEditViewModel">
   <ScrollViewer>
@@ -27,9 +28,9 @@
           </Grid>
           <StackPanel Spacing="8" IsVisible="{Binding !AllDay}">
             <TextBlock Classes="muted small" Text="From" />
-            <TimePicker SelectedTime="{Binding Start}" ClockIdentifier="24HourClock" MinuteIncrement="5" HorizontalAlignment="Stretch" />
+            <TimePicker SelectedTime="{Binding Start}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" />
             <TextBlock Classes="muted small" Text="To" />
-            <TimePicker SelectedTime="{Binding End}" ClockIdentifier="24HourClock" MinuteIncrement="5" HorizontalAlignment="Stretch" />
+            <TimePicker SelectedTime="{Binding End}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" />
           </StackPanel>
         </StackPanel>
       </Border>
