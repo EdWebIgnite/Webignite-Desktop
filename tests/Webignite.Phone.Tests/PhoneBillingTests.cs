@@ -46,7 +46,7 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         pc = new AccountClient(pcStore, new MemorySecretStore(), server.Server.CreateHandler());
         Assert.Null(pc.UseServer("http://localhost"));
         pcSync = new SyncService(pcStore, pc);
-        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler())) { Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel) };
+        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()) { FetchReleases = _ => Task.FromResult("[]") }) { Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel) };
     }
 
     public async ValueTask DisposeAsync()
@@ -104,6 +104,37 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         billing.ShowsQuotes = quote;
         billing.NewCommand.Execute(null);
         return Assert.IsType<DocumentEditViewModel>(shell.Current);
+    }
+
+    [Fact]
+    public async Task An_invoice_the_pc_made_final_meanwhile_is_not_numbered_and_mailed_again_from_the_phone()
+    {
+        await SignIn(new DocumentSettings { UseXero = false, InvoiceDueDays = 14 });
+        var edit = await New(quote: false);
+        edit.ClientName = "karoo";
+        edit.PickClientCommand.Execute(Assert.Single(edit.Suggestions));
+        edit.AddPriceCommand.Execute(Assert.Single(edit.PriceChoices));
+        edit.SaveCommand.Execute(null);
+        var page = Assert.IsType<DocumentViewModel>(shell.Current);
+        await page.Reading;
+        await Both();
+
+        // Made final at the PC, which this phone hasn't heard of yet.
+        var onPc = Assert.Single(pcStore.List(DocumentKind.Invoice));
+        var settings = pcStore.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
+        pcStore.Update(onPc.Id, s => CompanyBilling.Issue(s, pcStore.List(DocumentKind.Invoice), DateTimeOffset.Now, null,
+            settings.NextNumberFor(DocumentKind.Invoice), settings.QuoteExpiryDays, "INV-0900"));
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+
+        await page.EmailCommand.ExecuteAsync(null);
+        Assert.True(page.AskingToIssue);
+        await page.ConfirmIssueCommand.ExecuteAsync(null);
+
+        // It looked first: no second number, no mail, and the page shows it as it is now.
+        Assert.Same(page, shell.Current);
+        Assert.True(page.MessageIsProblem);
+        Assert.Equal("INV-0900", OwnInvoicing.NumberOf(shell.Services.Store.Get(onPc.Id)!));
+        Assert.False(page.CanChange);
     }
 
     [Fact]
