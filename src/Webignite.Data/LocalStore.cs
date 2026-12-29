@@ -57,6 +57,19 @@ public sealed partial class LocalStore : IDisposable
             Directory.CreateDirectory(folder);
         connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false, DefaultTimeout = 30 }.ToString();
         connections = new ThreadLocal<Held>(() => new Held(OpenConnection(), Environment.CurrentManagedThreadId), trackAllValues: true);
+        try
+        {
+            CreateTables();
+            Upgrade();
+        }
+        catch
+        {
+            Dispose(); // so the file isn't left open, and a restore or a later try can use it
+            throw;
+        }
+    }
+
+    private void CreateTables() =>
         Execute("""
             PRAGMA journal_mode = WAL;
             CREATE TABLE IF NOT EXISTS documents (
@@ -238,16 +251,6 @@ public sealed partial class LocalStore : IDisposable
                 PRIMARY KEY (kind, id)
             );
             """);
-        try
-        {
-            Upgrade();
-        }
-        catch
-        {
-            Dispose(); // so the file isn't left open, and a restore or a later try can use it
-            throw;
-        }
-    }
 
     /// <summary>The layout this version of the app writes. Bump it when a table changes shape, and add the step below.</summary>
     public const int SchemaVersion = 2;
@@ -285,14 +288,22 @@ public sealed partial class LocalStore : IDisposable
     private SqliteConnection OpenConnection()
     {
         var opened = new SqliteConnection(connectionString);
-        opened.Open();
-        using var command = opened.CreateCommand();
-        // With the write-ahead log, NORMAL keeps the database whole through a crash or a power cut and only skips
-        // forcing each save to the disk before carrying on, which made every small save on the screen's thread
-        // wait for the disk. The last save or two could be lost in a power cut, never the database.
-        command.CommandText = "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;";
-        command.ExecuteNonQuery();
-        return opened;
+        try
+        {
+            opened.Open();
+            using var command = opened.CreateCommand();
+            // With the write-ahead log, NORMAL keeps the database whole through a crash or a power cut and only skips
+            // forcing each save to the disk before carrying on, which made every small save on the screen's thread
+            // wait for the disk. The last save or two could be lost in a power cut, never the database.
+            command.CommandText = "PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;";
+            command.ExecuteNonQuery();
+            return opened;
+        }
+        catch
+        {
+            opened.Dispose(); // a damaged file fails here, and mustn't stay open: a backup has to go in its place
+            throw;
+        }
     }
 
     /// <summary>

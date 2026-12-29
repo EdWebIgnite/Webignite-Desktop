@@ -214,8 +214,13 @@ public class WebView2Tests
         static async Task<T> Soon<T>(TaskCompletionSource<T> told, string what) =>
             await Task.WhenAny(told.Task, Task.Delay(TimeSpan.FromSeconds(30))) == told.Task ? await told.Task : throw new TimeoutException("Never told of " + what);
         // As if the person clicked: a page may only open a window then.
-        static Task<string> Click(WebView2Core core, string script) =>
-            core.DevToolsAsync("Runtime.evaluate", System.Text.Json.JsonSerializer.Serialize(new { expression = script, userGesture = true }));
+        static async Task Click(WebView2Core core, string script)
+        {
+            var done = core.DevToolsAsync("Runtime.evaluate", System.Text.Json.JsonSerializer.Serialize(new { expression = script, userGesture = true }));
+            if (await Task.WhenAny(done, Task.Delay(TimeSpan.FromSeconds(30))) != done)
+                throw new TimeoutException("No answer to " + script);
+            await done;
+        }
 
         using var core = await WebView2Core.StartAsync(window, Path.Combine(folder, "browser"));
         core.Resize(800, 600);
@@ -237,7 +242,8 @@ public class WebView2Tests
 
         var asked = new TaskCompletionSource<WantedWindow>();
         core.WindowWanted += wanted => asked.TrySetResult(wanted);
-        await Click(core, "window.open('second.html', '_blank'); 0");
+        // The page waits in window.open until it is given its window, so it only answers after that.
+        var opening = Click(core, "window.open('second.html', '_blank'); 0");
         var forPage = (WebView2Window)await Soon(asked, "the window");
         using var second = await WebView2Core.StartAsync(window, Path.Combine(folder, "browser"), forPage);
         var secondOpened = new TaskCompletionSource<PageOpened>();
@@ -249,6 +255,7 @@ public class WebView2Tests
         };
         second.CloseWanted += () => closed.TrySetResult(true);
         forPage.Give(second);
+        await opening;
         var shown = await Soon(secondOpened, "the page in the window");
         await Click(second, "window.close(); 0");
         await Soon(closed, "the window closing");

@@ -208,9 +208,14 @@ public sealed class ShellSecondPassTests : IDisposable
     public void A_damaged_data_file_offers_the_way_out_with_a_backup()
     {
         var root = Directory.CreateDirectory(Path.Combine(folder, "root")).FullName;
-        File.WriteAllText(Path.Combine(root, "webignite.db"), new string('x', 8192));
+        var file = Path.Combine(root, "webignite.db");
+        File.WriteAllText(file, new string('x', 8192));
         var problem = Assert.Throws<DataLockedException>(() => LocalStore.OpenChecked(root, RandomNumberGenerator.GetBytes(32)));
         Assert.Contains("damaged", problem.Message, StringComparison.Ordinal);
+        // And it's let go of, so the backup can be put in its place. Windows refuses this when it isn't.
+        if (OperatingSystem.IsLinux())
+            Assert.DoesNotContain(file, new DirectoryInfo("/proc/self/fd").GetFiles().Select(f => f.LinkTarget));
+        File.Delete(file);
     }
 
     [Fact] // X57
