@@ -46,7 +46,7 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         pc = new AccountClient(pcStore, new MemorySecretStore(), server.Server.CreateHandler());
         Assert.Null(pc.UseServer("http://localhost"));
         pcSync = new SyncService(pcStore, pc);
-        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler())) { Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel) };
+        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()) { FetchReleases = _ => Task.FromResult("[]") }) { Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel) };
     }
 
     public async ValueTask DisposeAsync()

@@ -32,7 +32,7 @@ public sealed class PhoneSignInTests : IAsyncDisposable
         pcStore = new LocalStore(Path.Combine(folder, "pc.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
         pc = new AccountClient(pcStore, new MemorySecretStore(), server.Server.CreateHandler());
         Assert.Null(pc.UseServer("http://localhost"));
-        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()));
+        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()) { FetchReleases = _ => Task.FromResult("[]") });
     }
 
     public async ValueTask DisposeAsync()

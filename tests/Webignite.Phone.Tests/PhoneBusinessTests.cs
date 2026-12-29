@@ -40,7 +40,7 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         pc = new AccountClient(pcStore, new MemorySecretStore(), server.Server.CreateHandler());
         Assert.Null(pc.UseServer("http://localhost"));
         pcSync = new SyncService(pcStore, pc);
-        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()));
+        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()) { FetchReleases = _ => Task.FromResult("[]") });
     }
 
     public async ValueTask DisposeAsync()
