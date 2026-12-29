@@ -82,6 +82,11 @@ Settle();
 Check("The inbox lists the mail kept on the phone, newest first", list.Mail.Count == 6 && list.Mail[0].Summary.Uid == 46);
 Check("Unread mail is marked", list.Mail.Count(m => m.Unread) == 2);
 Save("inbox");
+list.ChooseOrderCommand.Execute(null);
+Check("The order chip offers newest, oldest, unread first and by sender where the filters were", list.IsSorting && list.SortsNewest);
+Save("inbox-order");
+list.ChooseOrderCommand.Execute(null);
+Settle();
 
 Check("A problem coming up doesn't move the mails under the finger", StaysPut(list));
 list.Message = "Couldn't reach mail.webignite.co.za. Check that the phone is online.";
@@ -169,6 +174,61 @@ bool Same(byte[] one, byte[] other)
         }
     return one.Length == other.Length;
 }
+// While one screen takes the place of another, the one before has faded before the next shows: never one seen through
+// the other. Looked for where only one of the two has writing, with room for the little they slide: there is never
+// writing in both kinds of place at once.
+bool OneAtATime(Action change)
+{
+    const int block = 12, slide = 36, bar = 64;
+    var (wide, high) = ((int)window.ClientSize.Width, (int)window.ClientSize.Height);
+    var (across, down) = (wide / block, (high - bar) / block);
+    // The writing in each block: the dots clearly darker than any background.
+    int[] Ink(byte[] dots)
+    {
+        var ink = new int[across * down];
+        for (var y = bar; y < bar + down * block; y++)
+            for (var x = 0; x < across * block; x++)
+            {
+                var at = (y * wide + x) * 4;
+                if (dots[at] + dots[at + 1] + dots[at + 2] < 600)
+                    ink[(y - bar) / block * across + x / block]++;
+            }
+        return ink;
+    }
+    // The blocks where one has writing and the other has none, also not a slide's width to either side.
+    List<int> Only(int[] one, int[] other)
+    {
+        List<int> only = [];
+        for (var b = 0; b < one.Length; b++)
+            if (one[b] >= 6 && Enumerable.Range(-slide / block, 2 * (slide / block) + 1)
+                    .All(by => b % across + by < 0 || b % across + by >= across || other[b + by] == 0))
+                only.Add(b);
+        return only;
+    }
+    var before = Ink(Picture());
+    change();
+    List<int[]> between = [];
+    var since = System.Diagnostics.Stopwatch.StartNew();
+    while (since.ElapsedMilliseconds < 500)
+    {
+        var running = new DispatcherFrame();
+        using var enough = new Timer(_ => running.Continue = false, null, 15, Timeout.Infinite);
+        Dispatcher.UIThread.PushFrame(running);
+        between.Add(Ink(Now()));
+    }
+    Rest();
+    var after = Ink(Picture());
+    var (old, next) = (Only(before, after), Only(after, before));
+    if (old.Sum(b => before[b]) < 300 || next.Sum(b => after[b]) < 300)
+    {
+        Console.WriteLine("     Too little writing that only one of the two screens has, to tell them apart");
+        return false;
+    }
+    var both = between.Select(ink => Math.Min(old.Sum(b => ink[b]), next.Sum(b => ink[b]))).Max();
+    if (both > 30)
+        Console.WriteLine($"     {both} dots of both screens' writing in one picture, of {between.Count}");
+    return both <= 30;
+}
 void Rest()
 {
     // Longer than any of the movements takes. Run as an app runs, timers too, which RunJobs alone leaves out: the frames
@@ -192,16 +252,31 @@ var openStill = Picture();
 shell.Back();
 Settle();
 Webignite.Phone.Controls.Motion.On = true;
-list.OpenCommand.Execute(list.Mail[3]);
-Dispatcher.UIThread.RunJobs();
-Now();
-Thread.Sleep(30);
-Check("A mail opened slides in", !Same(Now(), openStill));
-Rest();
+// Looked at a moment after the tap; tried again when a busy PC took longer over one picture than the whole change lasts.
+var movedIn = false;
+for (var attempt = 0; attempt < 4 && !movedIn; attempt++)
+{
+    if (attempt > 0)
+    {
+        shell.Back();
+        Rest();
+    }
+    list.OpenCommand.Execute(list.Mail[3]);
+    Dispatcher.UIThread.RunJobs();
+    Now();
+    Thread.Sleep(30);
+    movedIn = !Same(Now(), openStill);
+    Rest();
+}
+Check("A mail opened comes in over a moment, not at once", movedIn);
 Check("Once it lies still it looks the same as without the movement", Same(Picture(), openStill));
 shell.Back();
 Rest();
 Check("Going back ends on the list as it was", Same(Picture(), still));
+Check("A mail opening is never seen through the list it came from", OneAtATime(() => list.OpenCommand.Execute(list.Mail[3])));
+Check("Nor the list through the mail on the way back", OneAtATime(() => shell.Back()));
+Check("Mailboxes come in the same way", OneAtATime(() => shell.OpenMailboxesCommand.Execute(null)));
+Check("And go the same way", OneAtATime(() => shell.Back()) && Same(Picture(), still));
 for (var turn = 0; turn < 6; turn++)
 {
     list.OpenCommand.Execute(list.Mail[3]);
@@ -339,7 +414,7 @@ Check("Move to lists the other folders, Drafts left out", shell.Current is MoveP
 Save("move-to");
 shell.Back();
 
-reader.ReplyCommand.Execute(null);
+Wait(reader.ReplyCommand.ExecuteAsync(null));
 Settle();
 var reply = (ComposeViewModel)shell.Current!;
 Check("Reply goes to the sender, with Re: on the subject", reply.To.Contains("leah@greenway.co.za", StringComparison.Ordinal)
@@ -600,6 +675,10 @@ bool IsReading() => shell.Current switch
 {
     BusinessPage page => !page.Reading.IsCompleted,
     ClientViewModel page => !page.Reading.IsCompleted,
+    MailboxesViewModel page => !page.Reading.IsCompleted,
+    TaskViewModel page => !page.Reading.IsCompleted,
+    EventViewModel page => !page.Reading.IsCompleted,
+    DocumentViewModel page => !page.Reading.IsCompleted,
     _ => false,
 };
 

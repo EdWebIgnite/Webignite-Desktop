@@ -70,20 +70,32 @@ public sealed partial class EventViewModel(PhoneShell shell, string entryId) : P
         }, $"Deleted {entry.Title}");
     }
 
-    public override Task ShownAsync()
+    /// <summary>The last reading; the tests wait for it.</summary>
+    internal Task Reading { get; private set; } = Task.CompletedTask;
+
+    private int reading;
+
+    public override Task ShownAsync() => Reading = ReadAsync();
+
+    // The calendar is unlocked away from the thread that draws the screen.
+    private async Task ReadAsync()
     {
-        Entry = Services.MyCalendar()?.FirstOrDefault(e => e.Id == entryId);
+        var mine = ++reading;
+        var found = await Task.Run(() => Services.MyCalendar()?.FirstOrDefault(e => e.Id == entryId));
+        // A newer reading is on its way.
+        if (mine != reading)
+            return;
+        Entry = found;
         if (Entry is not { } entry)
         {
             Say("This is no longer in your calendar on the PC.", problem: true);
             OnPropertyChanged(string.Empty);
-            return Task.CompletedTask;
+            return;
         }
         var culture = CultureInfo.CurrentCulture;
         var times = MyCalendarCopies.Times(entry, culture);
         When = entry.Date.ToString("dddd d MMMM", culture) + ", " + (entry.Start is null ? "all day" : times);
         OnPropertyChanged(string.Empty);
-        return Task.CompletedTask;
     }
 
     /// <summary>The place in the phone's maps app.</summary>

@@ -21,6 +21,24 @@ public class MyWorkCopyTests
     private static string NameOf(string? id) => id == Partner ? "Hannah" : "Eddie";
 
     [Fact]
+    public void A_reminder_to_chase_an_invoice_goes_to_the_phone_without_what_is_owed()
+    {
+        TaskItem[] todos =
+        [
+            new() { Id = "chase", Title = "Chase overdue INV-0042 for Smith, Jones and Co, R 4 500.00", AutoKey = Webignite.Core.Tasks.AutomaticTasks.ReminderKey + "doc:0", DocumentId = "doc" },
+            new() { Id = "own", Title = "Buy milk, bread, R 60.00 at most" },
+        ];
+
+        var copy = MyWorkCopies.Make(Me, [], [], todos, NameOf);
+
+        // My day, the home screen and the morning's reminder open without the fingerprint.
+        Assert.Equal("Chase overdue INV-0042 for Smith, Jones and Co", copy.Lines.Single(l => l.Id == "chase").Title);
+        Assert.Equal("doc", copy.Lines.Single(l => l.Id == "chase").DocumentId);
+        // What the person typed themselves is theirs to word.
+        Assert.Equal("Buy milk, bread, R 60.00 at most", copy.Lines.Single(l => l.Id == "own").Title);
+    }
+
+    [Fact]
     public void The_copy_holds_what_my_tasks_shows_and_nothing_else()
     {
         Project[] projects = [Project("own", "Website rebuild", client: "kendal"), Project("shared", "SEO"), Project("finished", "Old site", done: true), Project(Everyday.Id, "Everyday")];

@@ -112,7 +112,7 @@ public static class MyWorkCopies
         }).Concat(todos.Where(t => !t.Done).Select(t => new MyWorkLine
         {
             Id = t.Id,
-            Title = t.Title,
+            Title = WithoutAmount(t.Title, t.AutoKey),
             Due = t.Due,
             DueTime = t.Due is null ? null : t.DueTime,
             Notes = Cut(t.Notes),
@@ -120,6 +120,12 @@ public static class MyWorkCopies
             DocumentId = t.DocumentId,
             Customer = string.IsNullOrWhiteSpace(t.Customer) ? null : t.Customer.Trim(),
         }));
+        // The PC's reminder to chase an overdue invoice ends in what is owed. My day, the home screen and the morning's
+        // reminder on the phone open without the fingerprint, so there it goes without: the amount is on the invoice, a tap
+        // away and behind the lock.
+        static string WithoutAmount(string title, string? autoKey) =>
+            autoKey?.StartsWith(Webignite.Core.Tasks.AutomaticTasks.ReminderKey, StringComparison.Ordinal) == true
+            && title.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var at ? title[..at] : title;
         var kept = lines.OrderBy(l => l.Due ?? DateOnly.MaxValue).Take(MostLines).OrderBy(l => l.Id, StringComparer.Ordinal).ToList();
         return new MyWorkCopy(meId, kept);
     }

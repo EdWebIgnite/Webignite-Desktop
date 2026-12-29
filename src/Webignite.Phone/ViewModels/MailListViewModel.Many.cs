@@ -67,6 +67,11 @@ public sealed partial class MailListViewModel
 
     public override bool TakesBack()
     {
+        if (IsSorting)
+        {
+            IsSorting = false;
+            return true;
+        }
         if (IsPicking)
             StopPicking();
         else if (IsSearching)
@@ -149,6 +154,34 @@ public sealed partial class MailListViewModel
 
     [RelayCommand]
     private void ShowOnly(MailFilter filter) => Filter = filter;
+
+    /// <summary>The order of the list, picked above it and kept for every mail list on the phone (<see cref="PhoneMailOrder"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OrderText), nameof(SortsNewest), nameof(SortsOldest), nameof(SortsUnread), nameof(SortsSender))]
+    public partial MailOrder Order { get; private set; }
+
+    public string OrderText => MailOrders.Label(Order);
+    public bool SortsNewest => Order == MailOrder.Newest;
+    public bool SortsOldest => Order == MailOrder.Oldest;
+    public bool SortsUnread => Order == MailOrder.UnreadFirst;
+    public bool SortsSender => Order == MailOrder.Sender;
+
+    /// <summary>The orders are offered where the filters were.</summary>
+    [ObservableProperty] public partial bool IsSorting { get; private set; }
+
+    [RelayCommand]
+    private void ChooseOrder() => IsSorting = !IsSorting;
+
+    [RelayCommand]
+    private async Task SortBy(MailOrder order)
+    {
+        IsSorting = false;
+        if (order == Order)
+            return;
+        PhoneMailOrder.Set(Services, order);
+        noOlder = false;
+        await Reload();
+    }
 
     // What the mail server found that isn't on the phone, for the words now in the search box.
     private IReadOnlyList<MailSummary> serverFound = [];
