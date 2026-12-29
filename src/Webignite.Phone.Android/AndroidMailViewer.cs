@@ -13,8 +13,8 @@ namespace Webignite.Phone.Android;
 /// <summary>
 /// A mail shown in Android System WebView, the viewer Gmail and Outlook use on Android, so it adds nothing to the app.
 /// Scripts are off and links open in the phone's browser. Starting one takes the phone a while, so one is always made
-/// ahead (<see cref="Ready"/>): once Ignis has settled, and again after a mail is closed. Each mail has one of its own, as
-/// one emptied and used again now and then stays blank. The spare is freed when the app closes, and when the phone wants
+/// ahead (<see cref="Ready"/>): once Ignis has settled, and again after a mail is closed. Each mail has one of its own,
+/// so nothing of the mail before is ever in it. The spare is freed when the app closes, and when the phone wants
 /// the memory while Ignis is out of sight (<see cref="LetGo"/>).
 /// </summary>
 internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) : IMailViewer

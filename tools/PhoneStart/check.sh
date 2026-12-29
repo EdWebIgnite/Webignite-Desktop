@@ -66,6 +66,32 @@ shown() {
   echo "Shown within $((SECONDS - since)) s of looking"
 }
 
+# The screen the app says it has up: "Mail number 498", or the name of the screen (TryOut.Follow).
+shows() { adb logcat -d -s IgnisTryOut:I | tr -d '\r' | grep -oE "Shows .*" | tail -n 1 | cut -c7-; }
+until_shows() {
+  local since=$SECONDS
+  until shows | grep -q "$1"; do
+    if [ $((SECONDS - since)) -ge 10 ]; then
+      echo "FAIL $2; the app has $(shows) up"
+      stuck
+      exit 1
+    fi
+    sleep 0.3
+  done
+}
+
+# Until the list has stopped moving: a tap on one that still glides stops it, and lands on another mail.
+still() {
+  local before="" now
+  for _ in $(seq 20); do
+    now=$(adb exec-out screencap | md5sum)
+    if [ "$now" = "$before" ]; then return; fi
+    before=$now
+    sleep 1
+  done
+  echo "The screen never stood still"
+}
+
 # Android's own programs can stand still on a slow emulator just after it starts, and the note about that would lie over
 # Ignis. The notes are left out; whether Ignis ever stood still is read from Android's log (running).
 adb root > /dev/null && adb wait-for-device
@@ -103,21 +129,35 @@ running "The list scrolls"
 for _ in 1 2 3 4 5 6 7; do adb shell input swipe $middle $((high / 3)) $middle $((high * 3 / 4)) 120; done
 sleep 2
 
-# Each mail has a viewer of its own, made ahead: the pictures show whose mail is in it.
-for n in 1 2 3; do
-  adb shell input tap $middle $((high * (20 + n * 12) / 100))
-  show "3-mail-$n" 3
-  running "Mail $n opens"
-  if ! shown "$n"; then
-    stuck
-    # Where Android has the viewer, and how big.
-    adb shell dumpsys activity top | grep -E "WebView|FrameLayout|Avalonia" | tail -n 20
-    exit 1
-  fi
-  echo "OK   It shows its own words"
-  adb shell input keyevent BACK
-  show "4-back-$n"
-  running "Back from mail $n"
+# Four times over the same three mails, as what goes wrong now and then wouldn't show in one. The app says which mail is
+# open; the pictures show that its words are on the screen, and not those of the one before.
+still
+declare -A mails
+for round in 1 2 3 4; do
+  for n in 1 2 3; do
+    adb shell input tap $middle $((high * (20 + n * 12) / 100))
+    until_shows "Mail number" "The tap on mail $n opened nothing"
+    if [ "$round" = 1 ]; then
+      show "3-mail-$n" 3
+      mails[$n]=$(shows)
+    elif [ "$(shows)" != "${mails[$n]}" ]; then
+      echo "FAIL The list moved: where ${mails[$n]} was, $(shows) opened"
+      exit 1
+    fi
+    running "Mail $n opens, ${mails[$n]}, turn $round"
+    if ! shown "$n"; then
+      stuck
+      echo "The app says: $(shows)"
+      # Where Android has the viewer, and how big.
+      adb shell dumpsys activity top | grep -E "WebView|FrameLayout|Avalonia" | tail -n 20
+      exit 1
+    fi
+    echo "OK   It shows its own words"
+    adb shell input keyevent BACK
+    until_shows "MailList" "Back from mail $n did nothing"
+    if [ "$round" = 1 ]; then show "4-back-$n"; fi
+    running "Back from mail $n"
+  done
 done
 
 # Out of sight and short of memory, then back.
