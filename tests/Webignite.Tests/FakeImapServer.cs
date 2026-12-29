@@ -31,9 +31,8 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
     /// <summary>The number the server gives its folders' numbering (UIDVALIDITY): another one means they were numbered afresh.</summary>
     public uint Numbering { get; set; } = 1;
 
-    /// <summary>Says no to every password, and how many times it was asked.</summary>
+    /// <summary>Says no to every password.</summary>
     public bool RefusesPassword { get; set; }
-    public int SignIns { get; private set; }
 
     /// <summary>The numbers of mail not read yet, whatever the folder; marked read, a mail goes from here.</summary>
     public HashSet<uint> Unread { get; } = [];
@@ -64,6 +63,20 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         }
     }
 
+    /// <summary>Whether a sign-in name is let in. Everyone is when null.</summary>
+    public Func<string, bool>? LetsIn { get; init; }
+
+    /// <summary>The names that tried to sign in, in order.</summary>
+    public IReadOnlyList<string> SignIns
+    {
+        get
+        {
+            lock (gate)
+                return [.. signIns];
+        }
+    }
+
+    private readonly List<string> signIns = [];
     private readonly List<string> marked = [];
     private readonly List<(string Folder, string Mail)> added = [];
 
@@ -240,9 +253,10 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             reply.Add($"* CAPABILITY {capabilities}");
                             break;
                         case "LOGIN":
-                            SignIns++;
-                            if (RefusesPassword)
-                                reply.Add($"{tag} NO [AUTHENTICATIONFAILED] wrong password");
+                            var who = Name(Words().Matches(command[6..])[0].Value);
+                            signIns.Add(who);
+                            if (RefusesPassword || LetsIn?.Invoke(who) == false)
+                                reply.Add($"{tag} NO [AUTHENTICATIONFAILED] not let in");
                             break;
                         case "NAMESPACE":
                             reply.Add("* NAMESPACE ((\"INBOX.\" \".\")) NIL NIL");

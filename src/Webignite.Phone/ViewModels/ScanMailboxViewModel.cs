@@ -10,7 +10,7 @@ namespace Webignite.Phone.ViewModels;
 /// </summary>
 public sealed partial class ScanMailboxViewModel(PhoneShell shell) : PhonePage(shell)
 {
-    internal Func<MailAccount, string, Task<string?>>? Test { get; init; }
+    internal Func<MailAccount, string, Task<MailChecked>>? Test { get; init; }
 
     public override string Title => "Scan a mailbox";
 

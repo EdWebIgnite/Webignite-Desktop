@@ -66,6 +66,10 @@ typed.DisplayName = "Eddie, Webignite";
 typed.ShowServers = true;
 Check("The servers are filled in from the address", typed.ImapHost.Length > 0 && typed.SmtpHost.Length > 0);
 Save("type-mailbox");
+typed.Address = "thandi@icloud.com";
+typed.DisplayName = "Thandi, Karoo Coffee";
+Check("An iCloud address gets Apple's servers and says which password Apple wants", typed is { ImapHost: "imap.mail.me.com", SmtpPort: "587", HasHelp: true, PasswordLabel: "App password" });
+Save("type-mailbox-apple");
 
 var seeded = Seed();
 shell.ShowFolder(seeded, "INBOX");

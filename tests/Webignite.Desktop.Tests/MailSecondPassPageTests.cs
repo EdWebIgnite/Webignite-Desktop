@@ -197,7 +197,7 @@ public sealed class MailSecondPassPageTests
         page.Setup.Address = "eddie@gmail.com";
         page.Setup.Password = "half";
         Assert.Equal("imap.gmail.com", page.Setup.ImapHost);
-        Assert.Contains("app password", page.Setup.Message, StringComparison.Ordinal);
+        Assert.Contains("app password", page.Setup.ProviderHelp, StringComparison.Ordinal);
         page.Reload();
         Assert.Equal(("eddie@gmail.com", "half"), (page.Setup.Address, page.Setup.Password));
         Assert.True(page.HoldsWork);

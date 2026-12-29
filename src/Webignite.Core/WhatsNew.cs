@@ -74,6 +74,14 @@ public static class WhatsNew
             "On the phone, a mail address in a mail starts a mail in Ignis, and To suggests your clients and Contacts.",
             "On the phone, a mailbox you take off stays off, and a signature you write there is kept.",
         ], [Mail, Planner, Files, Tools, Web, Settings, Shell, Overview, Clients, Assistants, Phone]),
+        new("2026-12-29-mail-services",
+        [
+            "Adding a mailbox now asks which mail you use, and picks it from your address where it can. iCloud, Gmail and Google Workspace, Yahoo, AOL, Fastmail, Zoho, GMX and Mweb get their servers filled in, and where a service wants an app password Ignis says so and links to where you make one.",
+            "iCloud mailboxes sign in: Apple wants one name for incoming mail and another for sending, and Ignis finds both.",
+            "A mailbox on your own domain is easier to add. Ignis sees when the domain's mail is with Google or Microsoft, and when the usual server names don't answer it tries the others and port 587 before asking you.",
+            "Under Show server settings you can type the sign-in name, and another for sending, for hosts that don't use the email address.",
+        ],
+        []),
         new("2026-12-29-phone",
         [
             "Ignis on Android opens straight on your mail, without a fingerprint. Only quotes, invoices and what's owed ask for it: once, and again after five minutes away.",

@@ -242,9 +242,7 @@ public sealed class MailSecondPassTests : IDisposable
     {
         var gmail = MailAccounts.Suggest("eddie@gmail.com", "Eddie");
         Assert.Equal(("imap.gmail.com", "smtp.gmail.com"), (gmail.ImapHost, gmail.SmtpHost));
-        Assert.Contains("app password", MailAccounts.SignInNote("eddie@gmail.com"), StringComparison.Ordinal);
         Assert.Equal("mail.webignite.co.za", MailAccounts.Suggest("eddie@webignite.co.za", "Eddie").ImapHost);
-        Assert.Null(MailAccounts.SignInNote("eddie@webignite.co.za"));
     }
 
     [Fact] // M71
@@ -271,13 +269,13 @@ public sealed class MailSecondPassTests : IDisposable
             var now = Now;
             mail.Now = () => now;
             await Assert.ThrowsAsync<MailException>(() => mail.SyncAccountAsync(account, Cancel));
-            var asked = imap.SignIns;
+            var asked = imap.SignIns.Count;
             Assert.True(asked > 0);
             Assert.Contains("tries again at", (await Assert.ThrowsAsync<MailException>(() => mail.SyncAccountAsync(account, Cancel))).Message, StringComparison.Ordinal);
-            Assert.Equal(asked, imap.SignIns);
+            Assert.Equal(asked, imap.SignIns.Count);
             now += RefusedSignIn.WaitAfter(1);
             await Assert.ThrowsAsync<MailException>(() => mail.SyncAccountAsync(account, Cancel));
-            Assert.True(imap.SignIns > asked);
+            Assert.True(imap.SignIns.Count > asked);
             // The password typed again is tried at once.
             imap.RefusesPassword = false;
             mail.SavePassword(account, "right");
@@ -285,6 +283,26 @@ public sealed class MailSecondPassTests : IDisposable
             Assert.Null(mail.WaitsForPassword(account));
         }
         Assert.Equal(TimeSpan.FromHours(4), RefusedSignIn.WaitAfter(50));
+    }
+
+    [Fact] // M51
+    public async Task A_no_to_the_name_for_sending_leaves_incoming_mail_alone()
+    {
+        using var store = Store();
+        await using var imap = new FakeImapServer("INBOX");
+        await using var smtp = new FakeSmtpServer { LetsIn = _ => false };
+        var (mail, account) = Open(store, imap);
+        await using (mail)
+        {
+            var note = new OutgoingMail { AccountId = "a", To = [new MailPerson(null, "thandi@karoo.co.za")], Subject = "Site", Body = "Done" };
+            var own = account with { SmtpPort = smtp.Port, SmtpUserName = "wrong" };
+            await Assert.ThrowsAsync<MailException>(() => mail.SendAsync(own, MailComposer.Build(note, own), cancel: Cancel));
+            Assert.Null(mail.WaitsForPassword(own));
+            // The same name for both: the password itself was turned down.
+            var same = own with { SmtpUserName = null };
+            await Assert.ThrowsAsync<MailException>(() => mail.SendAsync(same, MailComposer.Build(note, same), cancel: Cancel));
+            Assert.NotNull(mail.WaitsForPassword(same));
+        }
     }
 
     [Fact] // M65
