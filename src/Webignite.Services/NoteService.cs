@@ -157,13 +157,15 @@ public sealed class NoteService(LocalStore store, TimeProvider? clock = null)
         return name;
     }
 
-    public void RenameFolder(string notebookId, string folder, string typed)
+    /// <summary>Renames a folder. False when the name is empty or another folder has it.</summary>
+    public bool RenameFolder(string notebookId, string folder, string typed)
     {
-        if (store.ListNotebooks().FirstOrDefault(n => n.Id == notebookId) is not { } notebook)
-            return;
+        if (store.ListNotebooks().FirstOrDefault(n => n.Id == notebookId) is not { } notebook || !NoteRules.CanRenameFolder(notebook, folder, typed))
+            return false;
         var (renamed, moved) = NoteRules.RenameFolder(notebook, store.ListNotes(), folder, typed);
         store.SaveNotes(renamed, moved);
         Changed?.Invoke(null);
+        return true;
     }
 
     public void RemoveFolder(string notebookId, string folder)

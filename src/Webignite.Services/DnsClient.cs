@@ -40,18 +40,48 @@ public sealed class DnsClient(
     /// <summary>One lookup, through the first resolver that answers.</summary>
     public async Task<DnsAnswer> LookupAsync(string name, DnsType type, CancellationToken cancel = default)
     {
+        DnsAnswer? refused = null;
         foreach (var resolver in Resolvers.Take(2))
         {
             try
             {
-                return DnsMessage.Read(await overHttps(resolver.Address, DnsMessage.Question(name, type), cancel));
+                var answer = DnsMessage.Read(await overHttps(resolver.Address, DnsMessage.Question(name, type), cancel));
+                if (!answer.Refused)
+                    return answer;
+                // It couldn't find out; the next one may.
+                refused = answer;
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !cancel.IsCancellationRequested)
             {
                 // Try the next resolver.
             }
         }
-        throw new HttpRequestException("Couldn't look that up. Check the internet connection.");
+        return refused ?? throw new HttpRequestException("Couldn't look that up. Check the internet connection.");
+    }
+
+    public const string CouldntRead = "The domain's name servers answered with an error, so that couldn't be read. Try again in a minute.";
+
+    /// <summary>
+    /// What the domain's SPF and DMARC say now, in the site check's words. Throws when the name servers answer with an
+    /// error, as a record that couldn't be read isn't a missing one.
+    /// </summary>
+    public async Task<IReadOnlyList<DomainFinding>> MailRecordsAsync(string domain, CancellationToken cancel = default)
+    {
+        async Task<IReadOnlyList<string>> Read(string name, DnsType type)
+        {
+            var answer = await LookupAsync(name, type, cancel);
+            return answer.Refused ? throw new HttpRequestException(CouldntRead) : answer.Values(type);
+        }
+        var main = Domains.Main(domain);
+        var txt = Read(domain, DnsType.TXT);
+        var own = Read("_dmarc." + domain, DnsType.TXT);
+        var mx = Read(domain, DnsType.MX);
+        var parent = main == domain ? own : Read("_dmarc." + main, DnsType.TXT);
+        await Task.WhenAll(txt, own, mx, parent);
+        var fromMain = main != domain && !own.Result.Any(MailRecords.IsDmarc) && parent.Result.Any(MailRecords.IsDmarc);
+        var dmarc = fromMain ? parent.Result : own.Result;
+        var (lookups, refused) = await MailRecords.LookDeeperAsync(fromMain ? main : domain, txt.Result, dmarc, name => Read(name, DnsType.TXT));
+        return MailRecords.Now(txt.Result, dmarc, DomainReport.TakesMail(mx.Result), lookups, fromMain ? main : null, refused);
     }
 
     /// <summary>Asks the domain's own name servers and each public resolver for the same record, all at once.</summary>
@@ -92,6 +122,8 @@ public sealed class DnsClient(
                     if (addresses.Count == 0 || !IPAddress.TryParse(addresses[0], out var address))
                         return new DnsSighting(server, true, [], "Its address couldn't be found.");
                     var answer = DnsMessage.Read(await direct(address, DnsMessage.Question(name, type, (ushort)Random.Shared.Next(1, ushort.MaxValue), recurse: false), cancel));
+                    if (!answer.Refused && !answer.FromTheSource)
+                        return new DnsSighting(server, true, [], "This network answers DNS questions itself, so the name server couldn't be asked.");
                     if (answer.Records.Count > 0)
                         ttl = answer.Records.Min(r => r.Ttl);
                     return new DnsSighting(server, true, DnsSpread.ValuesOf(answer, type), answer.Refused ? "It wouldn't answer." : null);

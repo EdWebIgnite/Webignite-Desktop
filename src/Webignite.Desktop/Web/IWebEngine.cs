@@ -47,6 +47,57 @@ public interface IWebEngine : IDisposable
         remove { }
     }
 
+    /// <summary>The page went to another address without loading, as sites that are one long script do. A stand-in may never say.</summary>
+    event Action<Uri>? Moved
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
+    /// A page wants a window of its own. Listened for before <see cref="StartAsync"/>; with nobody listening such links
+    /// open in the page itself.
+    /// </summary>
+    event Action<WantedWindow>? WindowWanted
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>The page is done with the window it asked for, as a sign-in is once it worked.</summary>
+    event Action? CloseWanted
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>A file started downloading, with its name and the page that stays on screen meanwhile.</summary>
+    event Action<string, Uri?>? Downloading
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>A download ended, with where the file is, or null when it didn't work. Only said where the browser doesn't show it itself.</summary>
+    event Action<string?>? Downloaded
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>The page or the whole browser stopped working.</summary>
+    event Action<PageTrouble>? Trouble
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>This one is to be the window a page asked for. Said before <see cref="View"/> is shown; it is refused if that never happens.</summary>
+    void BeFor(WantedWindow wanted) => wanted.Refuse();
+
+    /// <summary>Clears what sites kept (cookies, sign-ins, cache), and the passwords it fills in when asked. False when this browser can't.</summary>
+    Task<bool> ForgetAsync(bool passwords) => Task.FromResult(false);
+
     /// <summary>
     /// A step back (-1) or forward (1) through the browser's own history, done straight away. False when this
     /// browser can't, or is at the end, so the caller can go through <see cref="DevToolsAsync"/> instead.

@@ -15,15 +15,28 @@ stuck() {
   adb logcat -d -b all | grep -E "ANR in |am_anr|am_crash" | cut -c1-200 | tail -n 10 || true
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
 }
+# Why Ignis ended, as Android keeps it: a crash, a kill by Android and why, or being short of memory. Without this an app
+# that Android ended leaves nothing in its own log to go on.
+ended() {
+  echo "Its process was $first, and is now: ${1:-none}"
+  sleep 3
+  adb shell dumpsys activity exit-info $app | head -n 40 || true
+  adb logcat -d -b all | grep -E "am_kill|am_proc_died|am_low_memory|Killing |has died|lowmemorykiller|lmkd|Fatal signal|libc *:|WebViewFactory|chromium" \
+    | cut -c1-260 | tail -n 60 || true
+  adb shell cat /proc/meminfo | head -n 3 || true
+}
 running() {
+  local now
   if adb logcat -d -b all | grep -qE "ANR in $app"; then
     echo "FAIL Ignis stood still so long that Android said so: $1"
     adb logcat -d -b all | grep -A 40 "ANR in $app" | cut -c1-200 | head -n 60
     exit 1
   fi
-  if [ "$(adb shell pidof $app | tr -d '\r')" != "$first" ]; then
-    echo "FAIL Ignis stopped $1"
-    adb logcat -d | grep -E "FATAL|AndroidRuntime|DOTNET|mono|F DEBUG|Ignis" | tail -n 80
+  now=$(adb shell pidof $app | tr -d '\r' || true)
+  if [ "$now" != "$first" ]; then
+    echo "FAIL Ignis stopped: $1"
+    ended "$now"
+    adb logcat -d | grep -E "FATAL|AndroidRuntime|DOTNET|mono|F DEBUG|Ignis" | tail -n 80 || true
     exit 1
   fi
   echo "OK   $1"

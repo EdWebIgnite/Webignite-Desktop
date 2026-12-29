@@ -19,6 +19,7 @@ internal static class MailboxAdding
             return problem;
         var kept = services.Store.SaveMailAccount(check.Account);
         services.Mail.SavePassword(kept, password);
+        services.MailboxAdded(kept.Address);
         try
         {
             await services.MailAsync(mail => mail.SyncAccountAsync(kept));

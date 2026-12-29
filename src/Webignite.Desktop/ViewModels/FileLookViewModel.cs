@@ -29,6 +29,9 @@ public sealed partial class FileLookViewModel : ViewModelBase
             IsLoading = FileKinds.CanPreview(entry.Name) || FileSearch.CanLookInside(entry.Name);
     }
 
+    /// <summary>The file as it was when this look at it was made.</summary>
+    public FileEntry Entry => entry;
+
     public string Path => entry.Path;
     public string Name => entry.Name;
     public string KindText => entry.Kind;
@@ -39,7 +42,11 @@ public sealed partial class FileLookViewModel : ViewModelBase
     public string ToneBrush => FileIcons.Brush(FileIcons.For(entry.Name, entry.IsFolder).Tone);
     public string? FillBrush => entry.IsFolder ? "FolderIcon" : null;
     public bool IsFolder => entry.IsFolder;
-    public IReadOnlyList<FileTag> Tags { get; }
+    /// <summary>Its tags, kept in step while it is on screen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTags), nameof(TagText))]
+    public partial IReadOnlyList<FileTag> Tags { get; set; }
+
     public bool HasTags => Tags.Count > 0;
     public string TagText => string.Join(", ", Tags.Select(t => t.Name));
 
@@ -103,11 +110,7 @@ public sealed partial class FileLookViewModel : ViewModelBase
 
     private async Task LoadPicture()
     {
-        var (bitmap, size) = await Task.Run(() =>
-        {
-            using var stream = File.OpenRead(entry.Path);
-            return (Bitmap.DecodeToWidth(stream, big ? 1600 : 520, BitmapInterpolationMode.MediumQuality), PictureSize(entry.Path));
-        });
+        var (bitmap, size) = await Task.Run(() => (Files.UprightPicture.ToWidth(entry.Path, big ? 1600 : 520), PictureSize(entry.Path)));
         if (size is { } known)
             Measure = $"{known.Width} × {known.Height}";
         Keep([bitmap]);

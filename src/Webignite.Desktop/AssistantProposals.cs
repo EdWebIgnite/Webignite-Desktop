@@ -23,7 +23,7 @@ public sealed class AssistantProposals(AppServices services)
 
     private void Forget(string id)
     {
-        services.Store.SetSetting("assistant-proposals", Waiting.Where(p => p.Id != id).ToList());
+        services.Store.ChangeSetting<List<AssistantProposal>>("assistant-proposals", now => [.. (now ?? []).Where(p => p.Id != id)]);
         Changed?.Invoke();
     }
 
@@ -33,7 +33,7 @@ public sealed class AssistantProposals(AppServices services)
         Forget(proposal.Id);
         services.OfferUndo($"Declined: {proposal.Title}", () =>
         {
-            services.Store.SetSetting("assistant-proposals", Proposals.With(Waiting, proposal));
+            services.Store.ChangeSetting<List<AssistantProposal>>("assistant-proposals", now => [.. Proposals.With(now ?? [], proposal)]);
             Changed?.Invoke();
             undone?.Invoke();
         });

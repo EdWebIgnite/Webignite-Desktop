@@ -38,7 +38,7 @@ public partial class PlannerViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     /// <summary>
     /// Something dragged to another day, or to a time in a day's hours: a meeting moves there keeping its length, a
-    /// task gets that day (and that time, for one in a project). Quote and invoice dates aren't moved from here.
+    /// task gets that day and that time. Quote and invoice dates aren't moved from here.
     /// Each move can be undone.
     /// </summary>
     public void Move(AgendaItem item, DateOnly day, TimeOnly? at)
@@ -104,8 +104,14 @@ public partial class PlannerViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     public void Plan(TaskItem task, DateOnly day)
     {
-        services.Store.ChangeTask(task.Id, t => t with { Due = day });
-        Refresh();
+        void Put(DateOnly? due)
+        {
+            services.Store.ChangeTask(task.Id, t => t with { Due = due });
+            Refresh();
+            TaskMoving.TodosChanged(services);
+        }
+        Put(day);
+        services.OfferUndo($"{task.Title} is due {Wording.DayPut(day, Today)}", () => Put(task.Due));
     }
 
     /// <summary>The chips' colours for this showing of the week.</summary>
@@ -114,6 +120,7 @@ public partial class PlannerViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public void Refresh()
     {
         var end = weekStart.AddDays(6);
+        services.GoogleDiaries.LookAt(weekStart, end);
         var tasks = services.Store.ListTasks();
         var items = Agenda.Build(weekStart, end, services.Store.ListEvents(weekStart, end), tasks, services.Documents.List(),
             services.Projects.Agenda(weekStart, end, services.Me().Id)).ToLookup(i => i.Date);

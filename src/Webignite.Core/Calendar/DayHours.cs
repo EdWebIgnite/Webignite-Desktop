@@ -47,6 +47,9 @@ public static class DayHours
         return (to, wrapped > 0 ? new TimeOnly(23, 59) : newEnd);
     }
 
+    /// <summary>When something this long ends: an entry is on one day, so one that would run past midnight stops at the last minute.</summary>
+    public static TimeOnly EndAfter(TimeOnly start, int minutes) => start.Add(TimeSpan.FromMinutes(minutes), out var wrapped) is var end && wrapped > 0 ? new TimeOnly(23, 59) : end;
+
     /// <summary>The end to draw to: its own when it has one after the start, otherwise half an hour on.</summary>
     public static TimeOnly EndOf(TimeOnly start, TimeOnly? end)
     {

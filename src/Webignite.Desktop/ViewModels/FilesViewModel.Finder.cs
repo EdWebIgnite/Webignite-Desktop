@@ -43,7 +43,7 @@ public sealed partial class FilesViewModel
         {
             StopSearch(clear: false);
             GatheredChanged();
-            Load(keepSelection: true);
+            ReadAgain(keepSelection: true);
             return;
         }
         searchSoon.Start();
@@ -92,7 +92,10 @@ public sealed partial class FilesViewModel
                     return;
                 foreach (var hit in hits)
                     searchHits[hit.Entry.Path] = hit;
-                Load(keepSelection: true);
+                if (IsTypingName)
+                    reloadSoon.Start();
+                else
+                    Load(keepSelection: true, scroll: false);
             }, looked =>
             {
                 if (searching != stop)
@@ -147,7 +150,7 @@ public sealed partial class FilesViewModel
     {
         StopSearch(clear: true);
         GatheredChanged();
-        Load(keepSelection: true);
+        ReadAgain(keepSelection: true);
     }
 
     // Recents and Favourites
@@ -180,6 +183,8 @@ public sealed partial class FilesViewModel
     private void PlacesChanged()
     {
         Places = BuildPlaces();
+        MarkPlace();
+        FetchPlaceIcons();
         OnPropertyChanged(nameof(Places));
     }
 
@@ -253,8 +258,11 @@ public sealed partial class FilesViewModel
         if (!ShowDetails)
             return;
         var row = Selected.Count == 1 ? Selected[0] : null;
-        if (row is not null && Details?.Path == row.Entry.Path)
+        if (row is not null && Details is { } shown && shown.Entry == row.Entry)
+        {
+            shown.Tags = row.Tags;
             return;
+        }
         Details?.Free();
         Details = null;
         PickSummary = Selected.Count > 1
@@ -285,8 +293,11 @@ public sealed partial class FilesViewModel
 
     private void OpenQuickLook(FileRowViewModel row)
     {
-        if (QuickLook?.Path == row.Entry.Path)
+        if (QuickLook is { } shown && shown.Path == row.Entry.Path)
+        {
+            shown.Tags = row.Tags;
             return;
+        }
         QuickLook?.Free();
         var look = new FileLookViewModel(row.Entry, big: true, row.Tags, row.Snippet);
         QuickLook = look;
@@ -340,12 +351,7 @@ public sealed partial class FilesViewModel
         if (FilePaths.Parent(Folder) is not { } parent)
             return;
         GoTo(parent);
-        if (Items.OfType<FileRowViewModel>().FirstOrDefault(r => FileTags.Same(r.Entry.Path, from)) is { } row)
-        {
-            Selected = [row];
-            Restored?.Invoke(Selected);
-            PickChanged();
-        }
+        Pick(from);
     }
 
     // Quick actions
@@ -367,10 +373,19 @@ public sealed partial class FilesViewModel
             return;
         await Run("Couldn't turn it", async () =>
         {
-            Record(new FileChange.Rotated(await QuickActionRunner.Rotate(pictures, degrees)));
-            Say(pictures.Count == 1 ? $"Turned {Path.GetFileName(pictures[0])}." : $"Turned {pictures.Count} pictures.", problem: false);
-            Load(keepSelection: true);
+            var (were, problems) = await QuickActionRunner.Rotate(pictures, degrees);
+            if (were.Count > 0)
+                Record(new FileChange.Rotated(were));
+            SayDone(were.Count == 0 ? "" : were.Count == 1 ? $"Turned {Path.GetFileName(were[0].Path)}." : $"Turned {were.Count} pictures.", "Couldn't turn", problems);
+            ReadAgain(keepSelection: true);
         });
+    }
+
+    // What was done, and why for any that couldn't be: one that fails doesn't hide that the others worked.
+    private void SayDone(string done, string couldnt, IReadOnlyList<string> problems)
+    {
+        var failed = problems.Count == 0 ? "" : $"{couldnt} {problems[0]}" + (problems.Count > 1 ? $" And {problems.Count - 1} more." : "");
+        Say((done + " " + failed).Trim(), problem: problems.Count > 0);
     }
 
     [RelayCommand]
@@ -388,7 +403,7 @@ public sealed partial class FilesViewModel
         if (!CanCombine || NotInTagView())
             return Task.CompletedTask;
         var into = Folder;
-        return Made("Couldn't make the PDF", async () => (IReadOnlyList<string>)[await QuickActionRunner.Combine(paths, into)],
+        return Made("Couldn't make the PDF", async () => ([await QuickActionRunner.Combine(paths, into)], []),
             made => $"Put {paths.Count} files into {Path.GetFileName(made[0])}.", rename: true);
     }
 
@@ -399,26 +414,20 @@ public sealed partial class FilesViewModel
         if (paths.Count == 0 || NotInTagView())
             return Task.CompletedTask;
         var into = Folder;
-        return Made("Couldn't zip it", async () => (IReadOnlyList<string>)[await QuickActionRunner.Zip(paths, into)],
+        return Made("Couldn't zip it", async () => ([await QuickActionRunner.Zip(paths, into)], []),
             made => $"Zipped into {Path.GetFileName(made[0])}.");
     }
 
     // A quick action that makes files: recorded so Undo takes them away, then the first is picked (and named, for a new PDF).
-    private Task Made(string problem, Func<Task<IReadOnlyList<string>>> work, Func<IReadOnlyList<string>, string> done, bool rename = false) =>
+    private Task Made(string problem, Func<Task<(IReadOnlyList<string> Made, IReadOnlyList<string> Problems)>> work, Func<IReadOnlyList<string>, string> done, bool rename = false) =>
         Run(problem, async () =>
         {
-            var made = await work();
+            var (made, problems) = await work();
+            SayDone(made.Count == 0 ? "" : done(made), problem, problems);
+            if (made.Count == 0)
+                return;
             Record(new FileChange.Made(made));
-            Say(done(made), problem: false);
-            Load(keepSelection: false);
-            if (Items.OfType<FileRowViewModel>().FirstOrDefault(r => FileTags.Same(r.Entry.Path, made[0])) is { } row)
-            {
-                Selected = [row];
-                Restored?.Invoke(Selected);
-                PickChanged();
-                if (rename)
-                    StartRename(row);
-            }
+            ReadAgain(pick: made[0], rename: rename);
         });
 
     private async Task Run(string problem, Func<Task> work)

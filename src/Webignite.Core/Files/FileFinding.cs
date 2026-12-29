@@ -146,15 +146,22 @@ public static class FileRecents
 /// <summary>Names and checks for the quick actions on right-click.</summary>
 public static class QuickActions
 {
-    private static readonly HashSet<string> Rotatable = new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp", ".bmp" };
+    private static readonly HashSet<string> Still = new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp", ".bmp" };
 
-    public static bool CanRotate(string name) => Rotatable.Contains(Path.GetExtension(name));
+    /// <summary>A still picture Ignis can read, to mark up or put in a PDF. A GIF may be moving.</summary>
+    public static bool IsStillPicture(string name) => Still.Contains(Path.GetExtension(name));
+
+    /// <summary>A picture Ignis can also save again in its own kind, so it can be turned or cropped. A BMP can't be written.</summary>
+    public static bool CanRotate(string name) => IsStillPicture(name) && !Path.GetExtension(name).Equals(".bmp", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>PDFs and pictures can go into one PDF, in the order picked.</summary>
     public static bool CanCombine(IReadOnlyList<string> names) =>
-        names.Count > 1 && names.All(n => FileKinds.IsPdf(n) || CanRotate(n));
+        names.Count > 1 && names.All(n => FileKinds.IsPdf(n) || IsStillPicture(n));
 
-    /// <summary>"Brief.zip" for one item, else the folder's name, e.g. "Bosveld Builders.zip".</summary>
-    public static string ZipName(IReadOnlyList<string> names, string folderName) =>
-        (names.Count == 1 ? Path.GetFileNameWithoutExtension(names[0]) is { Length: > 0 } stem ? stem : names[0] : folderName) + ".zip";
+    /// <summary>
+    /// "Brief.zip" for one item, else the folder's name, e.g. "Bosveld Builders.zip". A folder's own name is kept whole:
+    /// "2024.03 Shoot" has no extension to drop.
+    /// </summary>
+    public static string ZipName(IReadOnlyList<string> names, string folderName, bool isFolder = false) =>
+        (names.Count != 1 ? folderName : !isFolder && Path.GetFileNameWithoutExtension(names[0]) is { Length: > 0 } stem ? stem : names[0]) + ".zip";
 }

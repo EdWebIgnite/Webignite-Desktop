@@ -29,6 +29,7 @@ public partial class MainViewModel
         new("Ctrl+K", "Search clients, people, quotes, invoices, mail, tasks, notes, site logins and files (while writing, it adds a link)", ShortcutList.Everywhere),
         new("Ctrl+N", "New on this page: quote, invoice, client, recurring invoice, mail or note", ShortcutList.Everywhere),
         new("Ctrl+M", "Open or close the menu of every page, tool and project", ShortcutList.Everywhere),
+        new("Ctrl+B", "Fold the side menu to icons, tuck it away, or bring it back (while writing, it makes bold)", ShortcutList.Everywhere),
         new("Ctrl+1 to Ctrl+9", "Jump to a page, in the order the menu lists them", ShortcutList.Everywhere),
         new("Ctrl+Shift+1 to 4", "Show or hide the first, second, third or fourth pane (Mail, Clients, Notes, Files)", ShortcutList.Everywhere),
         new("F5", "Read this page again, or check for mail on Mail", ShortcutList.Everywhere),
@@ -131,10 +132,11 @@ public partial class MainViewModel
     /// a quote opened from a client to the client, Mail rules to the mail), saving what was typed as its Back or Done
     /// does. Never to another page. Returns false when there is nowhere to go back to.
     /// </summary>
-    public bool GoBack() => Current.GoBack();
+    public bool GoBack() => Working.GoBack();
 
+    // The arrow is the main side's.
     [RelayCommand]
-    private void Back() => GoBack();
+    private void Back() => Current.GoBack();
 
     /// <summary>Ctrl+1 to Ctrl+9: the pages in the order the menu lists them.</summary>
     [RelayCommand]
@@ -148,15 +150,23 @@ public partial class MainViewModel
     [RelayCommand]
     private void TogglePane(string number)
     {
-        if (int.TryParse(number, out var n) && Current.Page is IHasPanes page)
-            page.Panels.Toggle(n - 1);
+        if (int.TryParse(number, out var n))
+            TogglePane(Working, n);
+    }
+
+    internal static void TogglePane(PageHost host, int number)
+    {
+        if (host.Page is IHasPanes page)
+            page.Panels.Toggle(number - 1);
     }
 
     /// <summary>Ctrl+N: starts something new on pages that make things.</summary>
     [RelayCommand]
-    private void New()
+    private void New() => New(Working);
+
+    internal static void New(PageHost host)
     {
-        switch (Current.Page)
+        switch (host.Page)
         {
             // Never over the top of something already open, so nothing typed is lost.
             case DocumentsViewModel { Editor: null } documents: documents.NewCommand.Execute(null); break;
@@ -169,11 +179,13 @@ public partial class MainViewModel
 
     /// <summary>F5: reads the page again. On Mail it checks for new mail.</summary>
     [RelayCommand]
-    private async Task RefreshPage()
+    private Task RefreshPage() => RefreshAsync(Working);
+
+    internal async Task RefreshAsync(PageHost host)
     {
-        if (Current.Key == Page.Mail)
+        if (host.Key == Page.Mail)
             await CheckMailAsync();
-        else if (Current.Page is IRefreshable page)
+        else if (host.Page is IRefreshable page)
             page.Refresh();
     }
 }

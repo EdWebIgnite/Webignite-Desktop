@@ -61,13 +61,30 @@ public static class ClipboardText
     /// Sets the clipboard's text. Another program can hold the clipboard for a moment (a clipboard manager, remote
     /// desktop), so it is tried a few times. False when it still couldn't be set.
     /// </summary>
-    public static async Task<bool> SetTextAsync(IClipboard clipboard, string text)
+    public static Task<bool> SetTextAsync(IClipboard clipboard, string text) => TryAsync(() => clipboard.SetTextAsync(text));
+
+    /// <summary>Sets a picture on the clipboard. False when it couldn't be read or set.</summary>
+    public static async Task<bool> SetPictureAsync(IClipboard clipboard, byte[] picture)
+    {
+        try
+        {
+            using var data = new MemoryStream(picture);
+            var bitmap = new Avalonia.Media.Imaging.Bitmap(data); // the clipboard keeps it
+            return await TryAsync(() => clipboard.SetBitmapAsync(bitmap));
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task<bool> TryAsync(Func<Task> set)
     {
         for (var attempt = 0; attempt < 5; attempt++)
         {
             try
             {
-                await clipboard.SetTextAsync(text);
+                await set();
                 return true;
             }
             catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException or TimeoutException)

@@ -144,12 +144,29 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
 
     private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel or TaskViewModel or EventViewModel or TaskEditViewModel or EntryEditViewModel or DocumentEditViewModel;
 
+    /// <summary>
+    /// Opens a link. A mail link starts a mail here, from the mailbox being read or the everyday one; anything else goes
+    /// to the phone's own app for it, and a phone with none for it says so.
+    /// </summary>
+    public void OpenLink(Uri link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        if (MailAccounts.ForEveryday(Services.Store.ListMailAccounts()) is { } first && MailLink.Start(link, first.Id) is { } mail)
+        {
+            var from = Current is ReaderViewModel reading ? reading.Account : first;
+            Go(new ComposeViewModel(this, from, mail with { AccountId = from.Id }));
+            return;
+        }
+        if (!Services.Phone.OpenLink(link))
+            Tell("Nothing on this phone can open that link.", problem: true);
+    }
+
     /// <summary>Rings a number with the phone's own dialler, which asks before it calls.</summary>
     public void Call(string? number)
     {
         var digits = new string((number ?? "").Where(c => char.IsDigit(c) || c == '+').ToArray());
         if (digits.Length > 0)
-            Services.Phone.OpenLink(new Uri("tel:" + digits));
+            OpenLink(new Uri("tel:" + digits));
     }
 
     /// <summary>A new mail to someone, from the first mailbox on the phone; with no mailbox here, the phone's own mail app.</summary>
@@ -161,7 +178,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         if (Services.Store.ListMailAccounts().FirstOrDefault() is { } account)
             Go(new ComposeViewModel(this, account, new OutgoingMail { AccountId = account.Id, To = [to] }));
         else if (Uri.TryCreate("mailto:" + to.Address, UriKind.Absolute, out var link))
-            Services.Phone.OpenLink(link);
+            OpenLink(link);
     }
 
     /// <summary>The lock over the screen; the screen under it stays as it was, so unlocking goes back to it.</summary>
@@ -178,12 +195,16 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         WatchForMail();
         CatchUpAsync().Forget("Mail set for later");
         SayIfUnsent();
+        // One found before Ignis was closed is still offered, in Mailboxes and Settings, without waiting for the next look.
+        if (Services.Store.GetSetting<PhoneRelease>(UpdateFoundName) is { } found && found.Version > Services.Phone.Version)
+            Update = found;
         CheckForUpdateAsync().Forget("Looking for a newer Ignis");
         // What was changed just before Ignis was closed may not have gone.
         BackToChanges();
     }
 
     private const string UpdateCheckedName = "phone-update-checked";
+    private const string UpdateFoundName = "phone-update-found";
 
     /// <summary>A newer Ignis on GitHub, once the update check found one; Mailboxes offers it.</summary>
     [ObservableProperty]
@@ -222,6 +243,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         if (PhoneUpdates.Newest(releases, Services.Phone.Version) is not { } newer)
             return true;
         Update = newer;
+        Services.Store.SetSetting(UpdateFoundName, newer);
         Tell(UpdateText, actionText: "Get it", action: GetUpdate, lasts: TimeSpan.FromSeconds(10));
         return true;
     }
@@ -230,7 +252,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     private Task GetUpdate()
     {
         if (Update is { } update)
-            Services.Phone.OpenLink(update.Download);
+            OpenLink(update.Download);
         return Task.CompletedTask;
     }
 
@@ -386,6 +408,36 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         foreach (var old in going.Distinct())
             LetGo(old);
     }
+
+    /// <summary>
+    /// Work on a screen is done (a mail moved, a draft kept), so it goes, with the folder picker over it. Whatever else
+    /// was opened meanwhile stays where it is.
+    /// </summary>
+    internal void Done(PhonePage page)
+    {
+        var at = stack.IndexOf(page);
+        if (at < 0)
+            return;
+        var gone = at + 1 < stack.Count && stack[at + 1] is MovePickerViewModel ? new[] { stack[at + 1], page } : [page];
+        foreach (var one in gone)
+        {
+            stack.Remove(one);
+            LetGo(one);
+        }
+        if (stack.Count == 0)
+            Home();
+        else if (gone.Contains(Current))
+            Show(stack[^1]);
+        else
+        {
+            OnPropertyChanged(nameof(CanGoBack));
+            OnPropertyChanged(nameof(ShowsMailboxes));
+            OnPropertyChanged(nameof(ShowsTabs));
+        }
+    }
+
+    /// <summary>Whether a screen is still open, on top or under another.</summary>
+    internal bool Has(PhonePage page) => stack.Contains(page);
 
     private void Show(PhonePage page)
     {

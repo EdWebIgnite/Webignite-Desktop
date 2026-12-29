@@ -102,13 +102,36 @@ public static class PdfPlan
             _ => (shownX * storedWidth, (1 - shownY) * storedHeight),
         };
 
+    /// <summary>Whether these are all <paramref name="count"/> pages of one file, in the order it has them (turned or not).</summary>
+    public static bool IsWhole(IReadOnlyList<PdfPage> pages, int count) =>
+        pages.Count == count && pages.Select((p, i) => p.Source == pages[0].Source && p.Page == i).All(same => same);
+
+    /// <summary>What to say, after the file was saved, about what a new PDF of some pages leaves behind. Empty for nothing.</summary>
+    public static string LeftBehind(bool form, bool bookmarks) => (form, bookmarks) switch
+    {
+        (true, true) => " What was typed in the form is part of the page now, so its boxes can't be filled in again, and the bookmarks were left out.",
+        (true, false) => " What was typed in the form is part of the page now, so its boxes can't be filled in again.",
+        (false, true) => " The bookmarks were left out.",
+        _ => "",
+    };
+
     /// <summary>"Quote (pages 1-3).pdf", "Quote (page 2).pdf": the name for pages taken out of a PDF.</summary>
     public static string PartName(string name, IReadOnlyList<int> pages)
     {
         var stem = Path.GetFileNameWithoutExtension(name);
         if (pages.Count == 1)
             return $"{stem} (page {pages[0] + 1}).pdf";
-        var straight = pages.Zip(pages.Skip(1)).All(p => p.Second == p.First + 1);
-        return straight ? $"{stem} (pages {pages[0] + 1}-{pages[^1] + 1}).pdf" : $"{stem} (pages {string.Join(", ", pages.Select(p => p + 1))}).pdf";
+        // Pages that follow on are one run, "1-3, 7"; past a few runs only how many there are, as Windows takes names only so long.
+        var runs = new List<(int From, int To)>();
+        foreach (var page in pages)
+        {
+            if (runs.Count > 0 && runs[^1].To + 1 == page)
+                runs[^1] = (runs[^1].From, page);
+            else
+                runs.Add((page, page));
+        }
+        return runs.Count > 6
+            ? $"{stem} ({pages.Count} pages).pdf"
+            : $"{stem} (pages {string.Join(", ", runs.Select(r => r.From == r.To ? $"{r.From + 1}" : $"{r.From + 1}-{r.To + 1}"))}).pdf";
     }
 }

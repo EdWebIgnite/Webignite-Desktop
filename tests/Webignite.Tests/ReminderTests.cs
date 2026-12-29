@@ -163,7 +163,7 @@ public sealed class ReminderTests
         var madeByMe = Job("made", new TimeOnly(14, 0)) with { Created = new Stamp("eddie", DateTimeOffset.UtcNow) };
         var madeByJaco = Job("jacomade", new TimeOnly(14, 0)) with { Created = new Stamp("jaco", DateTimeOffset.UtcNow) };
         var unknown = Job("old", new TimeOnly(14, 0));
-        Assert.Equal(["mine", "made", "old"], Reminders.ForMe([mine, jacos, madeByMe, madeByJaco, unknown], "eddie").Select(t => t.Id));
+        Assert.Equal(["mine", "made", "old"], Reminders.ForMe([mine, jacos, madeByMe, madeByJaco, unknown], "eddie", ["eddie", "jaco"]).Select(t => t.Id));
         Assert.Equal("Usual (10 minutes before)", Reminders.TaskLeadLabel(null, 10));
         Assert.Equal("No reminder", Reminders.TaskLeadLabel(Reminders.None, 10));
         Assert.Equal("1 day before", Reminders.TaskLeadLabel(1440, 10));

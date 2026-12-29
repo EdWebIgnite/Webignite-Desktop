@@ -72,19 +72,50 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
             TryDelete(folder);
             cleared++;
         }
+        ClearDetachedFiles(before);
         return cleared;
     }
 
-    /// <summary>Takes a file off a task and deletes the copy kept with the app.</summary>
+    // Files taken off a task are kept as long, counted from when they were taken off (Detach marks the folder).
+    private void ClearDetachedFiles(DateTimeOffset before)
+    {
+        foreach (var task in store.ListProjectTasks().Where(t => t.Deleted is null && Webignite.Core.Sync.SyncLimits.IdIsFine(t.Id)))
+        {
+            var folder = new DirectoryInfo(Path.Combine(AttachmentsFolder, task.Id));
+            if (!folder.Exists)
+                continue;
+            foreach (var file in folder.EnumerateDirectories().Where(d => d.LastWriteTimeUtc < before.UtcDateTime && task.Attachments.All(a => a.Id != d.Name)))
+                TryDelete(file.FullName);
+        }
+    }
+
+    /// <summary>Takes a file off a task. The copy kept with the app stays 30 days more, so Undo (<see cref="Reattach"/>) can put it back.</summary>
     public ProjectTask? Detach(string taskId, string attachmentId)
     {
         if (GetTask(taskId) is not { } task || task.Attachments.FirstOrDefault(a => a.Id == attachmentId) is not { } attachment)
             return null;
         var (saved, _) = ChangeTask(taskId, t => Attachments.Remove(t, attachmentId));
         if (saved is not null)
-            TryDelete(Path.GetDirectoryName(PathOf(taskId, attachment))!);
+        {
+            var folder = Path.GetDirectoryName(PathOf(taskId, attachment))!;
+            try
+            {
+                if (Directory.Exists(folder))
+                    Directory.SetLastWriteTimeUtc(folder, clock.GetUtcNow().UtcDateTime);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Write("Marking a file taken off a task", e);
+            }
+        }
         return saved;
     }
+
+    /// <summary>Undo for <see cref="Detach"/>: the file is on the task again, in its place, and its cover if it was.</summary>
+    public ProjectTask? Reattach(string taskId, TaskAttachment attachment, int at, bool wasCover) => ChangeTask(taskId, t => t.Attachments.Any(a => a.Id == attachment.Id) ? t : t with
+    {
+        Attachments = [.. t.Attachments.Take(at), attachment, .. t.Attachments.Skip(at)], CoverId = wasCover ? attachment.Id : t.CoverId,
+    }).Saved;
 
     private static void TryDelete(string folder)
     {
@@ -372,6 +403,9 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         // Unticked by hand, or set to not repeat, while waiting to come back: it is back now, or stays done.
         if ((current.Done && !changed.Done) || changed.Repeat == TaskRepeat.None)
             changed = changed with { BackOn = null };
+        // Ticked again later, a both-tick to-do is checked again.
+        if (current.Done && !changed.Done)
+            changed = changed with { Checked = false };
         var saved = ProjectRules.Stamped(current, TaskTalk.Followed(current, changed, now.By), now);
         store.SaveProjectWork([], [], [saved, .. subtasks]);
         Record(current, saved, now);

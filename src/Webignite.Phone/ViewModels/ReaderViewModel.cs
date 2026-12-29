@@ -249,7 +249,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         IsAskingToDelete = false;
         if (await Busy(() => Services.MailAsync(mail => mail.DeleteAsync(Account, [Summary]))))
         {
-            Shell.Back();
+            Shell.Done(this);
             Shell.Tell("Deleted for good.");
         }
     }

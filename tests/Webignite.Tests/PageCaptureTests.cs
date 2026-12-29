@@ -52,7 +52,7 @@ public class PageCaptureTests
     [InlineData("https://www.karoocoffee.co.za/", "karoocoffee-co-za")]
     [InlineData("https://karoocoffee.co.za/about/our-team/", "karoocoffee-co-za-about-our-team")]
     [InlineData("https://karoocoffee.co.za/menu.html?week=2", "karoocoffee-co-za-menu-html")]
-    [InlineData("https://karoocoffee.co.za/caf%C3%A9%20menu", "karoocoffee-co-za-caf-menu")]
+    [InlineData("https://karoocoffee.co.za/caf%C3%A9%20menu", "karoocoffee-co-za-cafe-menu")]
     public void Files_are_named_after_the_address(string address, string expected) =>
         Assert.Equal(expected, PageCapture.Name(new Uri(address)));
 

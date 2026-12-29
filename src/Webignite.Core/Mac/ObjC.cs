@@ -62,6 +62,9 @@ public static class ObjC
     private static extern IntPtr Message(IntPtr to, IntPtr selector, IntPtr one, IntPtr two, IntPtr three);
 
     [DllImport(Library, EntryPoint = "objc_msgSend")]
+    private static extern IntPtr Message(IntPtr to, IntPtr selector, IntPtr one, IntPtr two, IntPtr three, IntPtr four);
+
+    [DllImport(Library, EntryPoint = "objc_msgSend")]
     private static extern IntPtr Message(IntPtr to, IntPtr selector, Rect one, IntPtr two);
 
     [DllImport(Library, EntryPoint = "objc_msgSend")]
@@ -90,6 +93,8 @@ public static class ObjC
     public static IntPtr Send(IntPtr to, string selector, IntPtr one, IntPtr two) => Message(to, Selector(selector), one, two);
 
     public static IntPtr Send(IntPtr to, string selector, IntPtr one, IntPtr two, IntPtr three) => Message(to, Selector(selector), one, two, three);
+
+    public static IntPtr Send(IntPtr to, string selector, IntPtr one, IntPtr two, IntPtr three, IntPtr four) => Message(to, Selector(selector), one, two, three, four);
 
     public static IntPtr Send(IntPtr to, string selector, Rect one, IntPtr two) => Message(to, Selector(selector), one, two);
 

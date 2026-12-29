@@ -39,7 +39,16 @@ public sealed partial class PdfFillViewModel : ViewModelBase
         SignaturePng = signature;
         foreach (var stamp in placed)
             Stamps.Add(PdfStampRow.From(stamp, this));
+        start = Now();
     }
+
+    // What was on the page when it was opened, to know whether anything was put on, moved, changed or taken off since.
+    private readonly IReadOnlyList<(double X, double Y, double Width, double Height, string Text, byte[]? Png)> start;
+
+    private IReadOnlyList<(double X, double Y, double Width, double Height, string Text, byte[]? Png)> Now() =>
+        [.. Stamps.Where(s => s.IsSignature || s.Text.Trim().Length > 0).Select(s => (s.X, s.Y, s.Width, s.Height, s.Text.TrimEnd(), s.Png))];
+
+    public bool HasChanges => !Now().SequenceEqual(start);
 
     internal double PageHeight => ShownHeight;
 

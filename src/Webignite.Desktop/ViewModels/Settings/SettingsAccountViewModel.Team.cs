@@ -13,13 +13,14 @@ public sealed partial class SettingsAccountViewModel
     [ObservableProperty] public partial string TeamMessage { get; private set; } = "";
     [ObservableProperty] public partial bool TeamProblem { get; private set; }
 
-    public void LoadTeam()
+    /// <summary>Reads the names again, unless something typed there isn't saved yet.</summary>
+    public void LoadTeam() => TeamBoxes.Read(() =>
     {
         var team = services.Team();
         MyName = team.Me!.Name;
         PartnerName = team.Partner!.Name;
         PartnerEmail = team.Partner.Email ?? "";
-    }
+    });
 
     [RelayCommand]
     private void SaveTeam()
@@ -35,6 +36,7 @@ public sealed partial class SettingsAccountViewModel
             return;
         }
         services.Settings.Team = team with { Me = me, Partner = partner };
+        TeamBoxes.Kept();
         ShowMembers(services.Account.IsSignedIn ? services.Account.Account : null);
         TeamMessage = IsSignedIn ? "Saved. Your partner sees your name after the next sync." : "Saved.";
         TeamProblem = false;

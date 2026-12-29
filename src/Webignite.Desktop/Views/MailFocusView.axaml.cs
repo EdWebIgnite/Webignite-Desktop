@@ -20,6 +20,8 @@ public partial class MailFocusView : UserControl
         Body.LinkClicked += (_, e) =>
         {
             e.Event.Handled = true;
+            if (Part?.Mail?.WriteToLink(e.Event.Link) == true)
+                return; // an address: a new mail to it, here
             if (Uri.TryCreate(e.Event.Link, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" or "mailto")
                 AppServices.OpenInBrowser(url).Forget("Opening a link");
         };

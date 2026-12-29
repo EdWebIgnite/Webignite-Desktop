@@ -14,21 +14,26 @@ public static class InvitePackage
     /// <summary>Always the newest installer for Windows.</summary>
     public const string InstallLink = Releases + "/releases/latest/download/WebigniteDesktop-win-Setup.exe";
 
+    /// <summary>Where the version for a Mac is, for either kind of Mac.</summary>
+    public const string MacLink = Releases + "/releases/tag/mac";
+
     public const string Subject = "Your Ignis setup";
 
     /// <summary>The message: install, join with the code, then the guide takes over. Signed with the inviter's name when known.</summary>
-    public static string Message(string code, DateTimeOffset expires, string? from, IFormatProvider culture)
+    public static string Message(string code, DateTimeOffset expires, string? from, IFormatProvider culture, bool xero = true)
     {
         var until = expires.ToLocalTime().ToString("d MMMM", culture);
         var name = string.IsNullOrWhiteSpace(from) ? "" : "\n\n" + from.Trim();
         return $"""
             Hi,
 
-            Here's everything to get Ignis going on your PC.
+            Here's everything to get Ignis going on your computer.
 
             1. Download Ignis and open the file to install it:
             {InstallLink}
             If Windows says it protected your PC, click More info, then Run anyway.
+            On a Mac, get it here instead:
+            {MacLink}
 
             2. When Ignis opens, click Join with an invite code.
 
@@ -36,7 +41,7 @@ public static class InvitePackage
             {code}
             It works once, until {until}.
 
-            4. Choose your own email and password. A short guide then takes you through Xero and ChatGPT, and shows you round.
+            4. Choose your own email and password. A short guide then takes you through {(xero ? "Xero and " : "")}ChatGPT, and shows you round.
 
             Keep this message to yourself: the code also unlocks our shared work.{name}
             """;

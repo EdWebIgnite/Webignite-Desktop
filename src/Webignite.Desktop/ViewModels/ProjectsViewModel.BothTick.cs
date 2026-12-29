@@ -44,7 +44,7 @@ public partial class ProjectsViewModel
     {
         if (Ours(() => services.Projects.ChangeTask(task.Id, t => BothTick.SendBack(t, why))).Saved is null)
             return;
-        services.OfferUndo($"Sent back {task.Title}", () => services.Projects.ChangeTask(task.Id, t => t with { Done = true, SentBack = null }));
+        // Undo is offered by the change itself (TaskUndo).
         ShowMyTasks();
     }
 }

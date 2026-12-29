@@ -107,6 +107,25 @@ public sealed record MorningResult
     public IReadOnlyList<ReceiptFound> Kept { get; init; } = [];
     public bool KeptUndone { get; init; }
 
+    /// <summary>
+    /// This result of a run again on the same day, with what the earlier run sorted and kept and wasn't undone since, so
+    /// Undo still takes all of it off.
+    /// </summary>
+    public MorningResult After(MorningResult earlier)
+    {
+        if (earlier.Day != Day)
+            return this;
+        var sorted = earlier.SortUndone ? SortedMail
+            : [.. earlier.SortedMail.Where(e => !SortedMail.Any(s => (s.AccountId, s.Folder, s.Uid) == (e.AccountId, e.Folder, e.Uid))), .. SortedMail];
+        return this with
+        {
+            Sorted = Sorted || sorted.Count > 0,
+            SortedMail = sorted,
+            Groups = [.. sorted.GroupBy(s => s.Keyword).Select(g => new GroupCount(g.Key, g.Count()))],
+            Kept = earlier.KeptUndone ? Kept : [.. earlier.Kept.Where(e => !Kept.Any(k => k.EntryId == e.EntryId)), .. Kept],
+        };
+    }
+
     /// <summary>Less sure matches, to check with Use this or Not this.</summary>
     public IReadOnlyList<ReceiptFound> ToCheck { get; init; } = [];
 

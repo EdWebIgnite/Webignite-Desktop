@@ -156,6 +156,7 @@ public sealed partial class PictureViewModel
         if (!Webignite.Core.Files.QuickActions.CanRotate(path))
         {
             // A GIF may be moving, and other kinds can't be written: saving one still picture over it would lose it.
+            StopTool();
             services.ShowNote?.Invoke("Not changed", $"Ignis can't save changes to a {System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant()} file. Save it as a JPG or PNG first.", null);
             return;
         }
@@ -174,8 +175,8 @@ public sealed partial class PictureViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            ToolProblem = $"Couldn't do that. {e.Message}";
             Busy = false;
+            Tell($"Couldn't do that. {e.Message}");
             return;
         }
         Busy = false;
@@ -183,7 +184,15 @@ public sealed partial class PictureViewModel
         CropArea = null;
         if (Path == path)
             Load(path);
-        services.OfferUndo($"{what} {System.IO.Path.GetFileName(path)}", () => PutBack(path, backup).Forget("Putting a picture back"));
+        services.OfferUndo($"{what} {System.IO.Path.GetFileName(path)}", () => PutBack(path, backup).Forget("Putting a picture back", tell: true));
+    }
+
+    // Beside the tool in use, when it has a bar to say it on; else as a note, as turning and flipping have none.
+    private void Tell(string problem)
+    {
+        ToolProblem = problem;
+        if (Tool is not (PictureTool.Crop or PictureTool.Resize))
+            services.ShowNote?.Invoke("Pictures", problem, null);
     }
 
     private async Task PutBack(string path, string backup)
@@ -257,13 +266,18 @@ public sealed partial class PictureViewModel
             if (result.Output is { } output)
                 after = await Task.Run(() => PictureTools.ForViewing(output, 1600));
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Tell($"Couldn't make it. {e.Message}");
+            return;
+        }
         finally
         {
             Busy = false;
         }
         if (result.Problem is { } problem || result.Output is null || after is not { } shown)
         {
-            ToolProblem = $"Couldn't make it. {result.Problem}";
+            Tell($"Couldn't make it. {result.Problem}");
             return;
         }
         resultPath = result.Output;
@@ -300,9 +314,9 @@ public sealed partial class PictureViewModel
                 if (System.IO.Path.GetDirectoryName(made) is { } folder && System.IO.Path.GetFileName(folder) == "web" && !Directory.EnumerateFileSystemEntries(folder).Any())
                     Directory.Delete(folder);
             }
-            catch (IOException e)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                ToolProblem = "Couldn't delete it. " + e.Message;
+                Tell("Couldn't delete it. " + e.Message);
                 return;
             }
         }

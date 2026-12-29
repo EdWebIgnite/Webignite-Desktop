@@ -95,6 +95,9 @@ public sealed record MonthPack
 
     /// <summary>The summary PDF is still to be made (the demo makes it when first opened, so nothing heavy loads at start).</summary>
     public bool SummaryToMake { get; init; }
+
+    /// <summary>The files put in it, as "Receipts/name.pdf", so the next run knows which to take out again.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
 }
 
 /// <summary>What the month-end did and found for one month, for My day's card, Overview and the connector.</summary>
@@ -295,6 +298,22 @@ public static class MonthEnd
     {
         var there = new HashSet<string>(existing.Select(e => e.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase);
         return new CopyPlan([.. items.Where(i => !there.Contains(i.Relative))], [.. items.Where(i => there.Contains(i.Relative))]);
+    }
+
+    /// <summary>What an earlier run put in the pack that this month's spends and bills no longer want, as "Receipts/name.pdf".</summary>
+    public static IReadOnlyList<string> NoLongerWanted(IReadOnlyList<PackItem> items, IEnumerable<string> earlier)
+    {
+        var wanted = items.Select(i => i.Relative).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. earlier.Where(e => !wanted.Contains(e) && !e.Contains("..", StringComparison.Ordinal) && !Path.IsPathRooted(e))];
+    }
+
+    /// <summary>Files among the pack's receipts and bills that Ignis didn't put there for this month's, such as one dropped in by hand.</summary>
+    public static IReadOnlyList<string> NotTheirs(IReadOnlyList<PackItem> items, IEnumerable<string> existing)
+    {
+        var wanted = items.Select(i => i.Relative).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. existing.Select(e => e.Replace('\\', '/'))
+            .Where(e => (e.StartsWith(ReceiptsFolder + "/", StringComparison.OrdinalIgnoreCase) || e.StartsWith(BillsFolder + "/", StringComparison.OrdinalIgnoreCase)) && !wanted.Contains(e))
+            .Order(StringComparer.Ordinal)];
     }
 
     /// <summary>Totals per card, then per category, the largest first.</summary>

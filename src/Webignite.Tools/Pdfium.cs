@@ -46,8 +46,29 @@ internal static class Pdfium
     public sealed class Document(IntPtr handle, IntPtr memory) : IDisposable
     {
         private bool closed;
+        private IntPtr form;
+        private IntPtr formInfo;
 
         public IntPtr Handle => handle;
+
+        /// <summary>
+        /// PDFium's own workings for a PDF with boxes to fill in, started when first needed: they draw what was typed into a
+        /// box where the file doesn't hold a drawing of it. Zero when it has no boxes.
+        /// </summary>
+        public IntPtr Form
+        {
+            get
+            {
+                if (form != IntPtr.Zero || FPDF_GetFormType(handle) == 0)
+                    return form;
+                // The version, and no callbacks: nobody types in it here. It is read for as long as the form is open.
+                formInfo = Marshal.AllocHGlobal(FormInfoSize);
+                Marshal.Copy(new byte[FormInfoSize], 0, formInfo, FormInfoSize);
+                Marshal.WriteInt32(formInfo, 1);
+                form = FPDFDOC_InitFormFillEnvironment(handle, formInfo);
+                return form;
+            }
+        }
         public int PageCount => FPDF_GetPageCount(handle);
 
         // Closing native memory twice would bring the whole app down, so a second call does nothing.
@@ -56,11 +77,67 @@ internal static class Pdfium
             if (closed)
                 return;
             closed = true;
+            if (form != IntPtr.Zero)
+                FPDFDOC_ExitFormFillEnvironment(form);
+            if (formInfo != IntPtr.Zero)
+                Marshal.FreeHGlobal(formInfo);
             FPDF_CloseDocument(handle);
             if (memory != IntPtr.Zero)
                 Marshal.FreeHGlobal(memory);
         }
     }
+
+    // Room for every callback there is, all left empty.
+    private const int FormInfoSize = 512;
+
+    /// <summary>
+    /// Makes a page's boxes to fill in part of the page, with what was typed in them, as they'd print. Without this they
+    /// are left out of a drawing, and of a page copied into another PDF. A page without any stays as it is. It changes the
+    /// PDF as it is open here, never the file.
+    /// </summary>
+    public static void Flatten(Document document, int index)
+    {
+        var page = FPDF_LoadPage(document.Handle, index);
+        if (page == IntPtr.Zero)
+            return;
+        try
+        {
+            if (!HasBoxes(page))
+                return;
+            if (document.Form is var form && form != IntPtr.Zero)
+            {
+                FORM_OnAfterLoadPage(page, form);
+                FORM_OnBeforeClosePage(page, form);
+            }
+            if (FPDFPage_Flatten(page, 0) == 0)
+                throw new IOException($"What was filled in on page {index + 1} couldn't be read.");
+        }
+        finally
+        {
+            FPDF_ClosePage(page);
+        }
+    }
+
+    private static bool HasBoxes(IntPtr page)
+    {
+        for (var i = 0; i < FPDFPage_GetAnnotCount(page); i++)
+        {
+            var note = FPDFPage_GetAnnot(page, i);
+            if (note == IntPtr.Zero)
+                continue;
+            var kind = FPDFAnnot_GetSubtype(note);
+            FPDFPage_CloseAnnot(note);
+            if (kind == Widget)
+                return true;
+        }
+        return false;
+    }
+
+    private const int Widget = 20;
+
+    /// <summary>Whether a PDF has boxes to fill in, and whether it has bookmarks.</summary>
+    public static (bool Form, bool Bookmarks) Workings(Document document) =>
+        (FPDF_GetFormType(document.Handle) != 0, FPDFBookmark_GetFirstChild(document.Handle, IntPtr.Zero) != IntPtr.Zero);
 
     /// <summary>
     /// One page drawn on white as four bytes a pixel (blue, green, red, alpha), as big as fits in the box given,
@@ -68,6 +145,7 @@ internal static class Pdfium
     /// </summary>
     public static (byte[] Pixels, int Width, int Height) Draw(Document document, int index, int boxWidth, int boxHeight)
     {
+        Flatten(document, index);
         var page = FPDF_LoadPage(document.Handle, index);
         if (page == IntPtr.Zero)
             throw new InvalidDataException($"Page {index + 1} couldn't be read.");
@@ -83,7 +161,7 @@ internal static class Pdfium
             try
             {
                 FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
-                FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, RenderAnnotations | RenderLcdText);
+                FPDF_RenderPageBitmap(bitmap, page, 0, 0, width, height, 0, RenderAnnotations);
                 var stride = FPDFBitmap_GetStride(bitmap);
                 var buffer = FPDFBitmap_GetBuffer(bitmap);
                 var pixels = new byte[width * height * 4];
@@ -109,6 +187,7 @@ internal static class Pdfium
     /// </summary>
     public static string Text(Document document, int index)
     {
+        Flatten(document, index); // what was typed in a form's boxes is part of what it says
         var page = FPDF_LoadPage(document.Handle, index);
         if (page == IntPtr.Zero)
             return "";
@@ -193,7 +272,6 @@ internal static class Pdfium
     }
 
     private const int RenderAnnotations = 0x01;
-    private const int RenderLcdText = 0x02;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate int WriteBlock(IntPtr self, IntPtr data, uint size);
@@ -218,6 +296,17 @@ internal static class Pdfium
     }
 
     [DllImport(Library)] private static extern void FPDF_InitLibrary();
+    [DllImport(Library)] private static extern int FPDF_GetFormType(IntPtr document);
+    [DllImport(Library)] private static extern IntPtr FPDFDOC_InitFormFillEnvironment(IntPtr document, IntPtr info);
+    [DllImport(Library)] private static extern void FPDFDOC_ExitFormFillEnvironment(IntPtr form);
+    [DllImport(Library)] private static extern void FORM_OnAfterLoadPage(IntPtr page, IntPtr form);
+    [DllImport(Library)] private static extern void FORM_OnBeforeClosePage(IntPtr page, IntPtr form);
+    [DllImport(Library)] private static extern int FPDFPage_Flatten(IntPtr page, int forPrint);
+    [DllImport(Library)] private static extern int FPDFPage_GetAnnotCount(IntPtr page);
+    [DllImport(Library)] private static extern IntPtr FPDFPage_GetAnnot(IntPtr page, int index);
+    [DllImport(Library)] private static extern int FPDFAnnot_GetSubtype(IntPtr note);
+    [DllImport(Library)] private static extern void FPDFPage_CloseAnnot(IntPtr note);
+    [DllImport(Library)] private static extern IntPtr FPDFBookmark_GetFirstChild(IntPtr document, IntPtr parent);
     [DllImport(Library)] private static extern uint FPDF_GetLastError();
     [DllImport(Library)] public static extern IntPtr FPDF_CreateNewDocument();
     [DllImport(Library, CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)] private static extern IntPtr FPDF_LoadMemDocument(IntPtr data, int size, [MarshalAs(UnmanagedType.LPStr)] string? password);

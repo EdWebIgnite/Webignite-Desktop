@@ -28,6 +28,9 @@ public sealed partial class MailFocusPart(AppServices services, MailViewModel pa
     /// <summary>The task just made from a mail, with its due date to change.</summary>
     public MailTaskPart TaskPart => page.TaskPart;
 
+    /// <summary>The page this fills.</summary>
+    public MailViewModel Mail => page;
+
     /// <summary>The mail in front of you.</summary>
     public MailReaderViewModel? Reader => page.Reader;
 
@@ -88,9 +91,17 @@ public sealed partial class MailFocusPart(AppServices services, MailViewModel pa
     {
         if (page.Reader is not { CanWrite: true } reader)
             return;
+        var waited = waitingOnComposer;
         waitingOnComposer = true;
+        if (!reader.StartReply())
+        {
+            // Another mail is still being written: this one isn't answered, so it stays to go through.
+            waitingOnComposer = waited;
+            Message = MailReaderViewModel.WritingElsewhereText;
+            return;
+        }
+        Message = "";
         Visit(reader.Summary);
-        reader.ReplyCommand.Execute(null);
         Changed();
     }
 
@@ -139,15 +150,15 @@ public sealed partial class MailFocusPart(AppServices services, MailViewModel pa
         }
         var first = person.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? person.Name;
         var note = string.IsNullOrWhiteSpace(DelegateNote) ? $"Hi {first},\n\nCould you take this one, please?" : $"Hi {first},\n\n{DelegateNote.Trim()}";
+        var waited = waitingOnComposer;
         waitingOnComposer = true;
-        Visit(reader.Summary);
         if (!reader.ForwardTo(new MailPerson(person.Name, email), note))
         {
-            waitingOnComposer = false;
-            visited.Remove(MailViewModel.Key(reader.Summary));
-            Message = "The mail couldn't be opened to forward. Try again once it has loaded.";
+            waitingOnComposer = waited;
+            Message = reader.CanWrite ? MailReaderViewModel.WritingElsewhereText : "The mail couldn't be opened to forward. Try again once it has loaded.";
             return;
         }
+        Visit(reader.Summary);
         DelegateOpen = false;
         Changed();
     }
@@ -177,9 +188,23 @@ public sealed partial class MailFocusPart(AppServices services, MailViewModel pa
         if (page.Reader is not { } reader)
             return;
         SnoozeOpen = false;
+        await DoneWith(reader, mail => page.SnoozePart.SnoozeUntil(when, mail));
+    }
+
+    // Does it, then the next mail comes up. One the server refused stays in front, with why under it.
+    private async Task DoneWith(MailReaderViewModel reader, Func<IReadOnlyList<MailSummary>, Task<bool>> act)
+    {
+        var before = visited.ToList();
         Visit(reader.Summary);
-        await page.SnoozePart.SnoozeUntil(when, Mail(reader));
-        ShowNext();
+        if (await act(Whole(reader)))
+        {
+            ShowNext();
+            return;
+        }
+        visited.Clear();
+        visited.UnionWith(before);
+        Message = page.Status;
+        Changed();
     }
 
     [RelayCommand]
@@ -187,16 +212,14 @@ public sealed partial class MailFocusPart(AppServices services, MailViewModel pa
     {
         if (page.Reader is not { } reader)
             return;
-        Visit(reader.Summary);
-        await page.ArchiveMail(Mail(reader));
-        ShowNext();
+        await DoneWith(reader, page.ArchiveMail);
     }
 
     [RelayCommand]
     private void Skip() => Next();
 
     // The open mail, or its whole conversation when the row holds one.
-    private IReadOnlyList<MailSummary> Mail(MailReaderViewModel reader) =>
+    private IReadOnlyList<MailSummary> Whole(MailReaderViewModel reader) =>
         page.Messages.FirstOrDefault(r => r.Thread.Any(m => MailViewModel.Key(m) == MailViewModel.Key(reader.Summary)))?.Thread ?? [reader.Summary];
 
     /// <summary>A key pressed while Focus fills the page. Returns whether it was used.</summary>

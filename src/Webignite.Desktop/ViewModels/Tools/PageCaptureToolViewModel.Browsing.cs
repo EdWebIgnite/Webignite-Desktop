@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Web;
 
@@ -10,10 +11,80 @@ public sealed partial class PageCaptureToolViewModel
     /// <summary>True for the Browser tool: words typed in the address box are searched for instead of refused.</summary>
     public bool Browses { get; init; }
 
+    private WantedWindow? wanted;
+
+    /// <summary>This tab is the window a page asked for: it opens by itself what that page wants shown.</summary>
+    public WantedWindow? For
+    {
+        init
+        {
+            wanted = value;
+            if (value?.Address is { } address && IsWeb(address))
+                CaptureAddress = address.AbsoluteUri;
+        }
+    }
+
+    /// <summary>The page wants a window of its own, for the Browser round it to make a tab for.</summary>
+    public event Action<WantedWindow>? WindowWanted;
+
+    /// <summary>The page is done with the tab it asked for.</summary>
+    public event Action? CloseWanted;
+
+    private void OnWindowWanted(WantedWindow window)
+    {
+        if (WindowWanted is { } someone)
+            someone(window);
+        else
+            OpenHere(window);
+    }
+
+    private void OnCloseWanted() => CloseWanted?.Invoke();
+
+    /// <summary>No tab could be made for it, so the link opens over the page that asked.</summary>
+    public void OpenHere(WantedWindow window)
+    {
+        window.Refuse();
+        if (window.Address is { } address && IsWeb(address))
+            browser?.Open(address);
+    }
+
+    /// <summary>Says something in the line under the address.</summary>
+    public void Say(string words, bool problem = false)
+    {
+        CaptureProblem = problem;
+        CaptureNote = words;
+    }
+
+    /// <summary>Esc in the address box: what was typed goes, and the page's own address is back.</summary>
+    public void PutAddressBack()
+    {
+        if (capturePage is not null)
+            CaptureAddress = capturePage.AbsoluteUri;
+    }
+
+    public static bool KeepsPasswords => !Here.IsMac;
+
+    /// <summary>Clear the passwords kept here as well, not only the sign-ins.</summary>
+    [ObservableProperty] public partial bool ForgetPasswords { get; set; }
+
+    /// <summary>Clears the cookies and sign-ins of every site opened in the Browser.</summary>
+    [RelayCommand]
+    private async Task ForgetSites()
+    {
+        if (browser is not { } open || !browserStarted)
+            return;
+        Say(await open.ForgetAsync(ForgetPasswords)
+            ? (ForgetPasswords ? "Cleared the cookies, sign-ins and passwords kept in this Browser." : "Cleared the cookies and sign-ins. You are signed out of every site in this Browser.")
+            : "This browser can't clear them.");
+        ForgetPasswords = false;
+    }
+
     /// <summary>Opens what was typed: the address, or for the Browser tool a search for the words.</summary>
     [RelayCommand]
     private void Browse()
     {
+        if (browserGone)
+            StartAgainAsync().Forget("Starting the browser again", tell: true);
         if (browser is null || CaptureWorking)
             return;
         if (Browsing.Destination(CaptureAddress) is { } address)
@@ -40,7 +111,17 @@ public sealed partial class PageCaptureToolViewModel
     [RelayCommand]
     private async Task Reload()
     {
-        if (browser is { } open && browserStarted && !CaptureWorking && capturePage is not null && !open.Reload())
+        if (browserGone)
+        {
+            await StartAgainAsync();
+            return;
+        }
+        if (browser is not { } open || !browserStarted || CaptureWorking)
+            return;
+        // A page that didn't open is asked for again; the browser itself would load what was there before it.
+        if (failedPage is { } failed)
+            open.Open(failed);
+        else if (capturePage is not null && !open.Reload())
             await open.DevToolsAsync("Page.reload", "{}");
     }
 
@@ -48,8 +129,10 @@ public sealed partial class PageCaptureToolViewModel
     [RelayCommand]
     private void CheckThisSite()
     {
-        if ((capturePage ?? Browsing.Destination(CaptureAddress)) is { } address)
-            services.Go.SiteCheck(address.Host);
+        if ((capturePage ?? Browsing.Destination(CaptureAddress)) is not { } address)
+            return;
+        services.Go.SiteCheck(address.IdnHost);
+        services.Go.MainToFront();
     }
 
     public static bool CanPickColour => Here.HasScreenTools;

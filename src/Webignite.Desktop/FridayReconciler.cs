@@ -31,7 +31,7 @@ public sealed class FridayReconciler(AppServices services)
         // Card spends and receipts are someone else's admin: one of the personal assistant tools.
         if (IsRunning || !services.Settings.PaTools)
             return;
-        if (FridayReconcile.Due(services.Settings.FridayReconcile, services.Settings.FridayLastRun, now))
+        if (tries.MayRun(now) && FridayReconcile.Due(services.Settings.FridayReconcile, services.Settings.FridayLastRun, now))
         {
             running = RunAsync(now, byHand: false);
             running.Forget("Running the Friday reconcile");
@@ -49,7 +49,26 @@ public sealed class FridayReconciler(AppServices services)
         return running;
     }
 
+    private readonly RunTries tries = new();
+
+    // One that fails by itself is tried again later: the week isn't marked as done after all.
     private async Task RunAsync(DateTimeOffset now, bool byHand)
+    {
+        var before = services.Settings.FridayLastRun;
+        try
+        {
+            await RunOnceAsync(now, byHand);
+            tries.Worked();
+        }
+        catch
+        {
+            if (!byHand && tries.Failed(now))
+                services.Settings.FridayLastRun = before;
+            throw;
+        }
+    }
+
+    private async Task RunOnceAsync(DateTimeOffset now, bool byHand)
     {
         var settings = services.Settings.FridayReconcile;
         var today = DateOnly.FromDateTime(now.LocalDateTime);

@@ -7,10 +7,15 @@ public sealed record PushRequest(IReadOnlyList<SyncRecord>? Records);
 
 public sealed record PushReply(long Cursor);
 
-public sealed record PullRequest(long Since, int Limit = 0);
+/// <summary>What changed since a number. Mark is what the server said about that number, so it can tell whether it is still the same one.</summary>
+public sealed record PullRequest(long Since, int Limit = 0, string? Mark = null);
 
-/// <summary>Records changed since the cursor, oldest first; More says there are others still to fetch.</summary>
-public sealed record PullReply(IReadOnlyList<SyncRecord> Records, long Cursor, bool More);
+/// <summary>
+/// Records changed since the cursor, oldest first; More says there are others still to fetch. Mark belongs to the
+/// cursor and goes with it on the next pull. PutBack says the server was put back from a backup since this PC last
+/// read, so its numbers no longer mean what they did: read again from the start. An older server sends neither.
+/// </summary>
+public sealed record PullReply(IReadOnlyList<SyncRecord> Records, long Cursor, bool More, string? Mark = null, bool PutBack = false);
 
 /// <summary>What the server takes, so a mistake or a bad actor can't fill it up in one go.</summary>
 public static class SyncLimits

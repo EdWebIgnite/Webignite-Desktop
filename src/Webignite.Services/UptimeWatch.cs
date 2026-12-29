@@ -22,6 +22,9 @@ public sealed class UptimeWatch(
 
     public DateTimeOffset? LastRun { get; private set; }
 
+    /// <summary>The last round found this PC without internet, so it says nothing about the sites.</summary>
+    public bool WasOffline { get; private set; }
+
     /// <summary>The sites were looked at and what was found is saved, so a page showing them can show it.</summary>
     public event Action? Checked;
 
@@ -54,8 +57,12 @@ public sealed class UptimeWatch(
 
             // A site that didn't answer at all may be this PC's own internet: with none, what was found says nothing
             // about the sites, so it isn't counted against them or announced.
+            WasOffline = false;
             if (pings.Any(p => p.Ping is { Up: false, Status: null }) && !await online(cancel))
+            {
                 pings = [.. pings.Where(p => p.Ping.Up || p.Ping.Status is not null)];
+                WasOffline = pings.Length == 0;
+            }
 
             // Read the settings again: a site may have been added or removed while the visits ran.
             var current = settings();

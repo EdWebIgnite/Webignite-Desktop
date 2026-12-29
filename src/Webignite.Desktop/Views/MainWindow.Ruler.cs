@@ -23,7 +23,7 @@ public partial class MainWindow
 
     private async Task MeasureScreen(AppServices services, Action<string>? measured, bool stepAside = true)
     {
-        if (!OperatingSystem.IsWindows() || measuring)
+        if (!OperatingSystem.IsWindows() || ScreenIsFrozen)
             return;
         measuring = true;
         var steppedAside = new List<(Window Window, WindowState Before)>();

@@ -93,8 +93,14 @@ public partial class SettingsViewModel
 
     internal void RemoveField(FieldDefinition field)
     {
+        var at = services.Settings.Documents.Fields.ToList().IndexOf(field);
         SaveFields([.. services.Settings.Documents.Fields.Where(f => f != field)]);
         FieldMessage = $"Took {field.Name} off. Quotes and invoices that have it keep it.";
+        services.OfferUndo($"Took the field {field.Name} off", () =>
+        {
+            SaveFields(Webignite.Core.Layout.ListUndo.PutBack(services.Settings.Documents.Fields, field, at, f => f.Name.ToUpperInvariant()));
+            FieldMessage = "";
+        });
     }
 
     private void SaveFields(IReadOnlyList<FieldDefinition> fields)

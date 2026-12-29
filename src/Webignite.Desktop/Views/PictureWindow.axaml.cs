@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Views;
@@ -12,6 +13,8 @@ namespace Webignite.Desktop.Views;
 /// </summary>
 public partial class PictureWindow : Window
 {
+    private static readonly Cursor Moving = new(StandardCursorType.SizeAll);
+
     private Point? draggedFrom;
     private Vector offsetAtDrag;
 
@@ -62,6 +65,8 @@ public partial class PictureWindow : Window
         }
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var ctrl = e.KeyModifiers.HasFlag(Here.MainKey);
+        // R, F, E and I by themselves: Ctrl+R and Ctrl+F mean something else everywhere, and these change the file.
+        var plain = (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.None;
         System.Windows.Input.ICommand? command = e.Key switch
         {
             Key.Right or Key.PageDown or Key.Space when !ctrl => Picture.NextCommand,
@@ -70,15 +75,15 @@ public partial class PictureWindow : Window
             Key.OemMinus or Key.Subtract => Picture.ZoomOutCommand,
             Key.D0 or Key.NumPad0 => Picture.FitCommand,
             Key.D1 or Key.NumPad1 => Picture.ActualSizeCommand,
-            Key.R when shift => Picture.TurnLeftCommand,
-            Key.R => Picture.TurnRightCommand,
-            Key.F when shift => Picture.FlipUpDownCommand,
-            Key.F => Picture.FlipAcrossCommand,
-            Key.C when !ctrl => Picture.StartCropCommand,
-            Key.S when !ctrl => Picture.StartResizeCommand,
-            Key.I => Picture.StartPickingCommand,
+            Key.R when plain && shift => Picture.TurnLeftCommand,
+            Key.R when plain => Picture.TurnRightCommand,
+            Key.F when plain && shift => Picture.FlipUpDownCommand,
+            Key.F when plain => Picture.FlipAcrossCommand,
+            Key.C when plain => Picture.StartCropCommand,
+            Key.S when plain => Picture.StartResizeCommand,
+            Key.I when plain => Picture.StartPickingCommand,
             Key.Enter when Picture.Cropping => Picture.ApplyCropCommand,
-            Key.E => Picture.MarkupCommand,
+            Key.E when plain => Picture.MarkupCommand,
             Key.C when ctrl => Picture.CopyCommand,
             Key.Delete => Picture.AskDeleteCommand,
             Key.Enter when Picture.ConfirmingDelete => Picture.DeleteCommand,
@@ -128,7 +133,9 @@ public partial class PictureWindow : Window
 
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(Scroller).Properties.IsLeftButtonPressed)
+        // A press on a scrollbar is the scrollbar's: taken here as well, it moved the picture the other way.
+        if (!e.GetCurrentPoint(Scroller).Properties.IsLeftButtonPressed
+            || (e.Source as Visual)?.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>(includeSelf: true) is not null)
             return;
         if (Picture.Picking)
         {
@@ -168,7 +175,7 @@ public partial class PictureWindow : Window
             return;
         var now = e.GetPosition(this);
         Scroller.Offset = offsetAtDrag - (now - from);
-        Cursor = new Cursor(StandardCursorType.SizeAll);
+        Cursor = Moving;
     }
 
     private void Released(object? sender, PointerReleasedEventArgs e)

@@ -37,6 +37,28 @@ public sealed class WebView2Engine : IWebEngine
 
     public event Action<string>? Shortcut;
 
+    public event Action<Uri>? Moved;
+
+    public event Action<WantedWindow>? WindowWanted;
+
+    public event Action? CloseWanted;
+
+    public event Action<string, Uri?>? Downloading;
+
+    public event Action<PageTrouble>? Trouble;
+
+    private WantedWindow? wanted;
+
+    public void BeFor(WantedWindow wanted) => this.wanted = wanted;
+
+    public async Task<bool> ForgetAsync(bool passwords)
+    {
+        if (core is null)
+            return false;
+        await core.ForgetAsync(passwords);
+        return true;
+    }
+
     public bool Step(int by) => core?.Step(by) ?? false;
 
     public bool Reload()
@@ -52,7 +74,7 @@ public sealed class WebView2Engine : IWebEngine
         if (core is not null || disposed)
             return;
         var window = await pane.Window.Task;
-        var started = await WebView2Core.StartAsync(window, dataFolder);
+        var started = await WebView2Core.StartAsync(window, dataFolder, wanted as WebView2Window);
         if (disposed || core is not null)
         {
             // The window was closed while the browser was starting.
@@ -64,7 +86,15 @@ public sealed class WebView2Engine : IWebEngine
         started.Opened += page => Opened?.Invoke(page);
         started.Titled += title => Titled?.Invoke(title);
         started.Shortcut += keys => Shortcut?.Invoke(keys);
+        started.Moved += address => Moved?.Invoke(address);
+        started.CloseWanted += () => CloseWanted?.Invoke();
+        started.Downloading += (name, still) => Downloading?.Invoke(name, still);
+        started.Trouble += what => Trouble?.Invoke(what);
+        // With nobody to give it a tab, a link for a new window opens in the page itself.
+        if (WindowWanted is not null)
+            started.WindowWanted += window => WindowWanted?.Invoke(window);
         pane.Fit();
+        (wanted as WebView2Window)?.Give(started);
     }
 
     public void Open(Uri address) => core?.Open(address);
@@ -78,6 +108,7 @@ public sealed class WebView2Engine : IWebEngine
     public void Dispose()
     {
         disposed = true;
+        wanted?.Refuse();
         core?.Dispose();
         core = null;
         pane.Window.TrySetCanceled();

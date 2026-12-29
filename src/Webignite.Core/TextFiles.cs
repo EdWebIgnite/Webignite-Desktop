@@ -28,6 +28,22 @@ public static class TextFiles
         }
     }
 
+    /// <summary>
+    /// The start of a file too long to read whole. A letter cut in half at the end is left off, so it doesn't make a
+    /// UTF-8 file look like one that isn't.
+    /// </summary>
+    public static string DecodeStart(byte[] bytes, int? codePage = null)
+    {
+        var end = bytes.Length;
+        // Back over the last letter's later bytes to its first, and drop it when it isn't all there.
+        var first = end - 1;
+        while (first >= 0 && end - first < 4 && (bytes[first] & 0xC0) == 0x80)
+            first--;
+        if (first >= 0 && bytes[first] >= 0xC0 && end - first < (bytes[first] >= 0xF0 ? 4 : bytes[first] >= 0xE0 ? 3 : 2))
+            end = first;
+        return Decode(end == bytes.Length ? bytes : bytes[..end], codePage);
+    }
+
     // A region with no code page of its own (0) gets the Western one, 1252.
     private static Encoding Windows(int codePage) =>
         (codePage > 0 ? CodePagesEncodingProvider.Instance.GetEncoding(codePage) : null) ?? CodePagesEncodingProvider.Instance.GetEncoding(1252) ?? Encoding.Latin1;

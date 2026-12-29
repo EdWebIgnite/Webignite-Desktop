@@ -80,6 +80,16 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
         Message = "";
     }
 
+    /// <summary>
+    /// Where Save puts the file: the folder on screen. Recent files, a tag and search results come from all over, so there
+    /// it's the folder of the one picked, when its name is the name typed; otherwise none, and a folder has to be opened first.
+    /// </summary>
+    private string? SaveFolder =>
+        !Files.IsGathered ? InRealFolder ? Files.Folder : null
+        : Files.Selected is [{ IsFolder: false } one] && string.Equals(one.Name, FileName, StringComparison.OrdinalIgnoreCase) ? FilePaths.Parent(one.Entry.Path)
+        : Files.Selected is [{ IsFolder: true } folder] ? folder.Entry.Path
+        : null;
+
     // Double-click or Enter on a file: that file is the pick (with the others picked alongside it, when several may be).
     private void PickedByOpening(FileRowViewModel row)
     {
@@ -118,15 +128,15 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
                     Finish([picked.Entry.Path]);
                     return;
                 }
-                if (!InRealFolder)
+                if (Files.IsGathered || !InRealFolder)
                 {
-                    Message = "Open a folder first.";
+                    Message = "Open or pick a folder first.";
                     return;
                 }
                 Finish([Files.Folder]);
                 break;
             case PickKind.Save:
-                if (!InRealFolder)
+                if (SaveFolder is not { } into)
                 {
                     Message = "Open the folder to save it in first.";
                     return;
@@ -136,11 +146,11 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
                     Message = "Type a name for the file.";
                     return;
                 }
-                var path = Path.Combine(Files.Folder, name);
+                var path = Path.Combine(into, name);
                 if (File.Exists(path) && !string.Equals(replacing, path, StringComparison.OrdinalIgnoreCase))
                 {
                     replacing = path;
-                    Message = $"There's a file called {name} here already. Press Save again to replace it.";
+                    Message = $"There's a file called {name} {(Files.IsGathered ? "in " + Path.GetFileName(into.TrimEnd('\\', '/')) : "here")} already. Press Save again to replace it.";
                     return;
                 }
                 Finish([path]);

@@ -188,6 +188,27 @@ public sealed class PhoneServices : IAsyncDisposable
     }
 
     private const string MailboxesFromPcName = "mailboxes-from-pc";
+    private const string TakenOffName = "mailboxes-taken-off";
+    private const string OwnSignatureName = "mailboxes-own-signature";
+
+    /// <summary>A mailbox was taken off here, so the PC's copy doesn't put it back.</summary>
+    public void MailboxTakenOff(string address)
+    {
+        Note(TakenOffName, address, on: true);
+        Note(OwnSignatureName, address, on: false);
+    }
+
+    /// <summary>A mailbox was put on the phone by hand, so what was taken off before counts for nothing.</summary>
+    public void MailboxAdded(string address) => Note(TakenOffName, address, on: false);
+
+    /// <summary>A signature was written here, so the PC's doesn't replace it.</summary>
+    public void SignatureWritten(string address) => Note(OwnSignatureName, address, on: true);
+
+    private void Note(string name, string address, bool on) => Store.ChangeSetting<List<string>>(name, now =>
+    {
+        var rest = (now ?? []).Where(a => !a.Equals(address, StringComparison.OrdinalIgnoreCase)).ToList();
+        return on ? [.. rest, address] : rest;
+    });
 
     /// <summary>
     /// Matches the phone's mailboxes to the ones my PC last sent (<see cref="MyMailboxes"/>): new ones are added with
@@ -201,7 +222,8 @@ public sealed class PhoneServices : IAsyncDisposable
             || MyMailboxes.Open(copy, Account.PersonalKey) is not { } fromPc)
             return;
         var cameBefore = Store.GetSetting<List<string>>(MailboxesFromPcName) ?? [];
-        var changes = MyMailboxes.Plan(Store.ListMailAccounts(), a => Phone.Secrets.Read(MailService.SecretName(a)), fromPc, cameBefore);
+        var changes = MyMailboxes.Plan(Store.ListMailAccounts(), a => Phone.Secrets.Read(MailService.SecretName(a)), fromPc, cameBefore,
+            Store.GetSetting<List<string>>(TakenOffName), Store.GetSetting<List<string>>(OwnSignatureName));
         foreach (var account in changes.Remove)
             await RemoveMailboxAsync(account);
         foreach (var (account, password) in changes.Change)

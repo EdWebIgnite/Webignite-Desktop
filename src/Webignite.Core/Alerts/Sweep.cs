@@ -161,7 +161,7 @@ public static class Sweeps
         var late = facts.Entries.Where(e => e.Kind == EntryKind.Expense && e.Receipt is null && e.BillId is null
             && e.Date > today.AddDays(-AssistantCards.ReceiptDays) && now - e.Date.ToDateTime(TimeOnly.MinValue) > AssistantCards.ReceiptWithin).ToList();
         if (late.Count > 0)
-            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"receipts:{late.Count}:{late.Max(e => e.Date):yyyy-MM-dd}"), AlertKind.Receipt,
+            alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"receipts:{string.Join(",", late.Select(e => e.Id).Order(StringComparer.Ordinal))}"), AlertKind.Receipt,
                 Wording.Count(late.Count, "receipt to get in", "receipts to get in"),
                 $"Past the 24 hours: {string.Join(", ", late.OrderBy(e => e.Date).Take(3).Select(e => e.Party ?? "a spend"))}{(late.Count > 3 ? " and more" : "")}.", false));
 
@@ -232,13 +232,32 @@ public static class Sweeps
 
     /// <summary>What to tell now: urgent ones not yet told at any time; at a sweep, everything not yet told. Nothing while quiet.</summary>
     public static IReadOnlyList<SweepAlert> ToTell(IReadOnlyList<SweepAlert> found, IReadOnlyCollection<string> told, bool sweeping, bool quiet) =>
-        quiet ? [] : [.. found.Where(a => (sweeping || a.Urgent) && !told.Contains(a.Key))];
+        quiet ? [] : [.. found.Where(a => (sweeping || a.Urgent) && !IsTold(a.Key, told))];
 
-    /// <summary>The keys to remember as told: those just told, and the ones told before that are still found.</summary>
+    // These name several things in one alert, by their ids. One of them done leaves the others told already.
+    private static readonly string[] Lists = ["receipts:", "invoices:", "tasks:", "wrong:"];
+
+    private static (string List, string[] Ids)? Listed(string key) =>
+        Lists.FirstOrDefault(l => key.StartsWith(l, StringComparison.Ordinal)) is { } list ? (list, key[list.Length..].Split(',')) : null;
+
+    private static HashSet<string> ToldIn(string list, IEnumerable<string> told) =>
+        [.. told.Where(t => t.StartsWith(list, StringComparison.Ordinal)).SelectMany(t => t[list.Length..].Split(','))];
+
+    private static bool IsTold(string key, IReadOnlyCollection<string> told) =>
+        told.Contains(key) || Listed(key) is var (list, ids) && ToldIn(list, told).IsSupersetOf(ids);
+
+    /// <summary>
+    /// The keys to remember as told: those just told, and the ones told before that are still found. Of an alert for several
+    /// things, the ones of them already told that are still there.
+    /// </summary>
     public static IReadOnlyList<string> Remember(IReadOnlyList<SweepAlert> found, IReadOnlyCollection<string> told, IEnumerable<SweepAlert> justTold)
     {
         var still = found.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
-        return [.. told.Where(still.Contains).Concat(justTold.Select(a => a.Key)).Distinct(StringComparer.Ordinal)];
+        var just = justTold.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
+        var partly = still.Where(key => !just.Contains(key)).Select(Listed).OfType<(string List, string[] Ids)>()
+            .Select(l => (l.List, Known: l.Ids.Where(ToldIn(l.List, told).Contains).ToList()))
+            .Where(l => l.Known.Count > 0).Select(l => l.List + string.Join(",", l.Known));
+        return [.. told.Where(still.Contains).Concat(partly).Concat(just).Distinct(StringComparer.Ordinal)];
     }
 
     /// <summary>One note for several things at once: the first named, the rest counted.</summary>

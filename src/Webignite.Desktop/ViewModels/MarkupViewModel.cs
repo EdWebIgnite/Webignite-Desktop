@@ -68,7 +68,10 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     public bool HasUnsavedRecording => Recording is { HasSaved: false };
 
     /// <summary>Notes or drawings on the picture that were never saved.</summary>
-    public bool HasUnsavedMarks => Image is not null && Marks.Count > 0 && SavedPath is null;
+    public bool HasUnsavedMarks => Image is not null && Marks.Count > 0 && (SavedPath is null || notesChanged);
+
+    // A note was typed or changed since the picture was saved. The picture itself is the same, so its file still holds.
+    private bool notesChanged;
 
     // The picture a new one took the place of with its marks unsaved, kept until the next so Undo can bring it back.
     private (Bitmap Image, IReadOnlyList<Mark> Marks)? replaced;
@@ -261,10 +264,15 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
         OnPropertyChanged(nameof(HasPins));
     }
 
-    internal void SetComment(int number, string comment) => Marks = Markup.SetComment(Marks, number, comment);
+    internal void SetComment(int number, string comment)
+    {
+        Marks = Markup.SetComment(Marks, number, comment);
+        notesChanged = true;
+    }
 
     internal void RemovePin(int number)
     {
+        SavedPath = null; // the file has a mark this picture doesn't
         Marks = Markup.RemovePin(Marks, number);
         SyncPins();
     }
@@ -274,6 +282,7 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void Undo()
     {
+        SavedPath = null;
         Marks = Markup.Undo(Marks);
         SyncPins();
     }
@@ -281,6 +290,7 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private void ClearMarks()
     {
+        SavedPath = null;
         Marks = [];
         SyncPins();
     }
@@ -335,8 +345,7 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     {
         if (Client is not { } client)
             return null;
-        var root = Files.FileOps.ClientRoot(services.Settings.Files);
-        var match = Webignite.Core.Files.ClientFolders.For(client, root is null ? [] : Files.FileOps.Folders(root));
+        var match = Files.FolderOffers.Of(services, client);
         return match.Fit == Webignite.Core.Files.ClientFolders.Fit.Sure && match.Folder is { } folder && Directory.Exists(folder) ? folder : null;
     }
 
@@ -367,7 +376,7 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
             var name = Webignite.Core.Files.FileNames.Unique(FileName, false, Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).OfType<string>());
             var path = Path.Combine(folder, name);
             File.WriteAllBytes(path, png);
-            SavedPath = path;
+            SavedAs(path);
             Say($"Saved {name} in {folder}.");
             return path;
         }
@@ -376,6 +385,14 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
             Say("Couldn't save it: " + e.Message, problem: true);
             return null;
         }
+    }
+
+    /// <summary>The picture as it is now is in this file.</summary>
+    public void SavedAs(string path)
+    {
+        SavedPath = path;
+        notesChanged = false;
+        Say($"Saved {Path.GetFileName(path)}.");
     }
 
     [RelayCommand]

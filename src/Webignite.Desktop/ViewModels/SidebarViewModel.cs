@@ -226,9 +226,9 @@ public sealed partial class SidebarViewModel : ObservableObject
 
     internal void Fold(NavGroup group, bool open) => Change(Sidebar.Fold(layout, group.Key, open));
 
-    internal void Move(object item, int by) => Change(Sidebar.Move(layout, defaults, Key(item), by));
+    internal void Move(object item, int by) => Change(Sidebar.Move(layout, defaults, Key(item), by, key => byKey.TryGetValue(key, out var other) && hides(other)));
 
-    internal bool CanMove(object item, int by) => Sidebar.CanMove(layout, defaults, Key(item), by);
+    internal bool CanMove(object item, int by) => Sidebar.CanMove(layout, defaults, Key(item), by, key => byKey.TryGetValue(key, out var other) && hides(other));
 
     /// <summary>True for an entry that can be dragged: a page, a group heading, a tool or a section.</summary>
     public bool CanDrag(object item) => item is NavGroup { CanFold: true } or Module or ToolLink or SectionLink && byKey.ContainsKey(Key(item)) && Key(item) != Sidebar.First;

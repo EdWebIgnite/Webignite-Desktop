@@ -43,11 +43,12 @@ public static class InboxSorting
         return (sorted, problems.Distinct().ToList());
     }
 
-    /// <summary>Undo for a sort: each mail comes out of the group the run put it in, if it is still in it. Returns the mail as it is now.</summary>
-    public static async Task<IReadOnlyList<MailSummary>> UnsortAsync(AppServices services, IEnumerable<SortedMail> sorted)
+    /// <summary>Undo for a sort: each mail comes out of the group the run put it in, if it is still in it. Returns the mail as it is now, and the problems from mailboxes that couldn't be reached.</summary>
+    public static async Task<(IReadOnlyList<MailSummary> Updated, IReadOnlyList<string> Problems)> UnsortAsync(AppServices services, IEnumerable<SortedMail> sorted)
     {
         var mailboxes = services.Store.ListMailAccounts();
         var updated = new List<MailSummary>();
+        var problems = new List<string>();
         foreach (var group in sorted.GroupBy(s => (s.AccountId, s.Folder, s.Keyword)))
         {
             if (mailboxes.FirstOrDefault(a => a.Id == group.Key.AccountId) is not { } account)
@@ -56,10 +57,14 @@ public static class InboxSorting
             var uids = group.Select(m => m.Uid).ToHashSet();
             var now = services.Store.ListMailSummaries(account.Id, group.Key.Folder)
                 .Where(m => uids.Contains(m.Uid) && MailCategories.Has(m, group.Key.Keyword)).ToList();
-            if (now.Count > 0 && await SetAsync(services, account, now, group.Key.Keyword, false) is null)
+            if (now.Count == 0)
+                continue;
+            if (await SetAsync(services, account, now, group.Key.Keyword, false) is { } problem)
+                problems.Add(problem);
+            else
                 updated.AddRange(now.Select(m => MailCategories.With(m, group.Key.Keyword, false)));
         }
-        return updated;
+        return (updated, problems.Distinct().ToList());
     }
 
     /// <summary>
