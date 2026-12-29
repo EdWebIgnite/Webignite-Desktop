@@ -34,6 +34,7 @@ public static class WhatsNew
     [
         new("2026-12-30-phone-fixes",
         [
+            "Swiping a mail on the phone works as in Gmail: a quick flick does it, without dragging the mail a third of the way, and it starts as your thumb moves across even when it drifts down.",
             "An open mail on the phone reads as in Gmail: laid out at the phone's width with writing of a size to read, and darkened in the dark look, instead of a desktop page made small.",
             "The top of an open mail is kept small, so the mail has the screen: the subject, who it's from and when. Tap the sender for their address, everyone it went to and the full date.",
             "A mail you are writing on the phone is kept in Drafts when you switch to another app, and one that can't be sent or kept for want of signal comes back up as you typed it.",

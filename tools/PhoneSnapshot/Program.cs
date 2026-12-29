@@ -304,6 +304,8 @@ void Moves(object? sender, AvaloniaPropertyChangedEventArgs e)
         slid++;
 }
 swipeRow.Child!.PropertyChanged += Moves;
+// The finger comes to rest before it lets go; let go on the move, it would be a flick.
+Thread.Sleep(200);
 window.MouseUp(new Point(grab.X + 100, grab.Y), Avalonia.Input.MouseButton.Left);
 Rest();
 swipeRow.Child!.PropertyChanged -= Moves;
@@ -318,6 +320,21 @@ for (var step = 9; step >= 1; step--)
 window.MouseUp(new Point(grab.X + 20, grab.Y), Avalonia.Input.MouseButton.Left);
 Rest();
 Check("Back under the finger before letting go, nothing happens to the mail", Same(Picture(), still) && list.Mail.Count == 6);
+// A quick flick, as most people swipe: not far, but let go on the move. What it would do is only counted here.
+var flicked = 0;
+swipeRow.SwipedRight = new CommunityToolkit.Mvvm.Input.RelayCommand<object?>(_ => flicked++);
+window.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+for (var step = 1; step <= 4; step++)
+{
+    Thread.Sleep(12);
+    // A thumb's arc: it drifts down as it goes across.
+    window.MouseMove(new Point(grab.X + step * 18, grab.Y + step * 6), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+}
+window.MouseUp(new Point(grab.X + 72, grab.Y + 24), Avalonia.Input.MouseButton.Left);
+Rest();
+swipeRow.SwipedRight = list.SwipedRightCommand;
+Check("A quick flick along a thumb's arc does it too, without going a third of the way", flicked == 1 && buzzes == 2);
+Check("And the row is back in its place for the next mail", Same(Picture(), still));
 Webignite.Phone.Controls.Motion.Buzz = null;
 Webignite.Phone.Controls.Motion.On = false;
 

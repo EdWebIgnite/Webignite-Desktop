@@ -40,11 +40,8 @@ public sealed class SwipeRow : Decorator
     public static readonly DirectProperty<SwipeRow, bool> IsPressedProperty =
         AvaloniaProperty.RegisterDirect<SwipeRow, bool>(nameof(IsPressed), r => r.IsPressed);
 
-    /// <summary>How far the finger moves before it counts as a swipe rather than a tap.</summary>
-    public const double Starts = 12;
-
-    /// <summary>How much of the row's width it has to go to act.</summary>
-    public const double Acts = 0.35;
+    // Where the mail was over the last tenth of a second, to tell how fast the finger leaves.
+    private readonly Queue<(ulong At, double Moved)> lately = new();
 
     private Point? pressedAt;
     private bool swiping;
@@ -163,17 +160,20 @@ public sealed class SwipeRow : Decorator
         var (dx, dy) = (at.X - from.X, at.Y - from.Y);
         if (!swiping)
         {
-            if (Math.Abs(dy) >= Starts && Math.Abs(dy) > Math.Abs(dx))
+            switch (PhoneSwipes.IsSwipe(dx, dy))
             {
-                // Up or down: the list scrolls, this row stays put.
-                pressedAt = null;
-                IsPressed = false;
-                return;
+                case false:
+                    // Up or down: the list scrolls, this row stays put.
+                    pressedAt = null;
+                    IsPressed = false;
+                    return;
+                case null:
+                    return;
             }
-            if (Math.Abs(dx) < Starts || Math.Abs(dx) < 2 * Math.Abs(dy))
-                return;
             swiping = true;
             IsPressed = false;
+            lately.Clear();
+            // From here the finger is this row's: the list under it no longer scrolls.
             e.Pointer.Capture(this);
         }
         // Only the ways that do something move the row.
@@ -183,10 +183,23 @@ public sealed class SwipeRow : Decorator
             < 0 when SwipedLeft is not null => dx,
             _ => 0,
         });
-        var acts = Math.Abs(moved) >= Bounds.Width * Acts;
+        lately.Enqueue((e.Timestamp, moved));
+        while (lately.Count > 1 && e.Timestamp - lately.Peek().At > 100)
+            lately.Dequeue();
+        var acts = PhoneSwipes.Acts(moved, Bounds.Width, 0);
         if (acts != willAct && (willAct = acts))
             Motion.Buzz?.Invoke();
         e.Handled = true;
+    }
+
+    // How fast the mail was going as the finger left, in dots a second; nought when the finger had come to rest.
+    private double Leaving(ulong now)
+    {
+        if (lately.Count == 0)
+            return 0;
+        var (at, was) = lately.Peek();
+        var took = now - at;
+        return took is < 8 or > 160 ? 0 : (moved - was) / took * 1000;
     }
 
     /// <summary>Slides on from where the finger left it, then does what's next.</summary>
@@ -262,7 +275,11 @@ public sealed class SwipeRow : Decorator
         // A swipe, not a tap: the row underneath doesn't see the release.
         e.Handled = true;
         var parameter = Parameter;
-        var command = Math.Abs(moved) >= Bounds.Width * Acts ? moved > 0 ? SwipedRight : SwipedLeft : null;
+        var acts = PhoneSwipes.Acts(moved, Bounds.Width, Leaving(e.Timestamp));
+        // A flick acts without having gone far enough to buzz on the way.
+        if (acts && !willAct)
+            Motion.Buzz?.Invoke();
+        var command = acts ? moved > 0 ? SwipedRight : SwipedLeft : null;
         var off = (moved > 0 ? RightStays : LeftStays) ? 0 : moved > 0 ? Bounds.Width : -Bounds.Width;
         pressedAt = null;
         swiping = false;
