@@ -30,7 +30,8 @@ public sealed partial class EntryEditViewModel : PhonePage
 
     public override string Title => entry is null ? "New in your calendar" : "Change the entry";
 
-    public override object? Shows => entry?.Id ?? "new";
+    // An empty new one twice over is a double tap; one with words in it (typed, or shared from another app) is its own.
+    public override object? Shows => entry?.Id ?? (Name.Length == 0 && Note.Length == 0 ? "new" : null);
 
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial DateTimeOffset? Day { get; set; }

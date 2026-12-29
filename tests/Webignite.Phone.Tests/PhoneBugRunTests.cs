@@ -112,6 +112,12 @@ public sealed class PhoneBugRunTests : IAsyncDisposable
         Assert.Equal(depth + 3, shell.Depth);
         Assert.True(shell.Back());
         Assert.IsType<ClientViewModel>(shell.Current);
+
+        // Something shared as a task while a new task is open is not taken for a second tap: it opens with its words.
+        shell.Go(new TaskEditViewModel(shell));
+        shell.Take(new SharedToIgnis("Read this", "https://news.example/top", []));
+        Assert.IsType<ShareViewModel>(shell.Current).TaskCommand.Execute(null);
+        Assert.Equal("Read this", Assert.IsType<TaskEditViewModel>(shell.Current).Name);
     }
 
     private static readonly DateTime Noon = new(2026, 12, 10, 12, 0, 0);
