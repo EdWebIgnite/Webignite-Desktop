@@ -168,6 +168,9 @@ public sealed class SwipeRow : Decorator
                     IsPressed = false;
                     return;
                 case null:
+                    // Too little to say yet. Until it is said, the list's own scrolling and pull-down don't get to see
+                    // the finger: they would take it for themselves after a few dots up or down, swipe or not.
+                    e.PreventGestureRecognition();
                     return;
             }
             swiping = true;
@@ -176,6 +179,9 @@ public sealed class SwipeRow : Decorator
             // From here the finger is this row's: the list under it no longer scrolls.
             e.Pointer.Capture(this);
         }
+        // A thumb goes across in an arc. Unless told so on every move, the list starts scrolling as soon as the finger
+        // has drifted a little up or down, takes the finger, and the mail springs back.
+        e.PreventGestureRecognition();
         // Only the ways that do something move the row.
         Slide(dx switch
         {
