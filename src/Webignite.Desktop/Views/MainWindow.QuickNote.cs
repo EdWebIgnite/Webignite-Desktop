@@ -19,14 +19,14 @@ public partial class MainWindow
         services.Go.QuickNoteAction = () => ShowQuickNote(services);
         OnShortcut(GlobalShortcut.QuickNote, () => services.Go.QuickNote());
         // The box closes (and keeps what was typed) before the app does.
-        Closing += (_, _) => quickNote?.Close();
+        ClosesAlong(() => quickNote?.Close());
     }
 
     private void ShowQuickNote(AppServices services)
     {
         if (quickNote is { } open)
         {
-            open.Activate();
+            Front.Bring(open);
             return;
         }
         var box = new QuickNoteWindow(services);

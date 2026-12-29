@@ -52,16 +52,36 @@ public partial class ComposeViewModel
         return SendAt(when);
     }
 
+    /// <summary>
+    /// The mail was set to go later and is being changed instead, so that is off: said here, as nothing else would tell,
+    /// and the nudge asked for with it stays asked for.
+    /// </summary>
+    internal void WasScheduled(ScheduledSend item)
+    {
+        NudgeMe = item.Nudge;
+        Say($"This was set to send {SendLater.When(item.SendAt, DateTimeOffset.Now)}. That is off while you change it: set the time again, or send it.", false);
+    }
+
     // The Message-ID of the copy last saved to Drafts, kept with a send set for later.
     private string draftMessageId = "";
 
+    // The time picked while the question about a missing attachment is asked, so "Send without" keeps to it.
+    private DateTimeOffset? laterAsked;
+
     /// <summary>Saves the mail as a draft and sets it to go at that time.</summary>
-    public async Task SendAt(DateTimeOffset when)
+    public Task SendAt(DateTimeOffset when) => SendAt(when, checkAttachment: true);
+
+    private async Task SendAt(DateTimeOffset when, bool checkAttachment)
     {
-        if (!CanSendLater || IsWorking || Ready(checkAttachment: true) is not { } mail)
+        if (!CanSendLater || IsWorking)
             return;
+        if (Ready(checkAttachment) is not { } mail)
+        {
+            laterAsked = AskingAboutAttachment ? when : null;
+            return;
+        }
         await SaveDraft();
-        if (MessageIsProblem || draftUid is not { } uid)
+        if (MessageIsProblem || !await KeepAsync() || draftUid is not { } uid)
             return;
         var settings = services.Settings.SendLater;
         services.Settings.SendLater = settings with
@@ -69,7 +89,7 @@ public partial class ComposeViewModel
             Scheduled = [.. settings.Scheduled, new ScheduledSend
             {
                 Id = ScheduledSend.NewId(), AccountId = From.Id, DraftUid = uid, MessageId = draftMessageId, SendAt = when,
-                To = Recipients.Short(mail.To.Concat(mail.Cc).Concat(mail.Bcc).ToList()), Subject = mail.Subject,
+                To = Recipients.Short(mail.To.Concat(mail.Cc).Concat(mail.Bcc).ToList()), Subject = mail.Subject, Nudge = NudgeMe,
             }],
         };
         owner.Sent(this, $"Set to send to {Recipients.Short(mail.To)} {SendLater.When(when, DateTimeOffset.Now)}. It waits in Drafts until then; Ignis needs to be open, or it goes when Ignis next starts.");

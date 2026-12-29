@@ -37,11 +37,21 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
     [ObservableProperty] public partial bool Working { get; private set; }
     [ObservableProperty] public partial string RangeText { get; set; } = "";
 
-    public bool HoldsWork => Changed;
+    // Counts up with each change, so one made while a save is running still counts as not saved.
+    private int edits;
+
+    private void Touch()
+    {
+        edits++;
+        Changed = true;
+    }
+
+    /// <summary>Changes not saved, words put on a page still open for filling in among them.</summary>
+    public bool HoldsWork => Changed || Filling is { HasChanges: true };
     public bool HasPages => Pages.Count > 0;
     public bool IsEmpty => Pages.Count == 0;
-    public string? TabTitle => sources.Count == 0 ? null : sources[0].Name;
-    public string Title => sources.Count switch
+    public string? TabTitle => Main?.Name;
+    public string Title => savedAs is { } saved ? saved.Name : sources.Count switch
     {
         0 => "PDF tools",
         1 => sources[0].Name,
@@ -50,8 +60,11 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
 
     public string PageCountText => Pages.Count == 1 ? "1 page" : $"{Pages.Count} pages";
 
-    /// <summary>The first file, which Save writes over; a file made from a mail's attachment is saved somewhere new.</summary>
-    public PdfSource? Main => sources.FirstOrDefault();
+    // Where Save as last put it. From then on that is the file being worked on, and Save leaves the one opened alone.
+    private PdfSource? savedAs;
+
+    /// <summary>The file Save writes over: the first one opened, or where Save as put it. A mail's attachment is saved somewhere new.</summary>
+    public PdfSource? Main => savedAs ?? sources.FirstOrDefault();
 
     public bool CanSaveInPlace => Main is { IsTemporary: false, IsPdf: true };
 
@@ -64,16 +77,28 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
     {
         await Busy("Couldn't open it", async () =>
         {
+            var problems = new List<string>();
             foreach (var path in paths)
             {
                 var isPdf = FileKinds.IsPdf(path);
-                if (!isPdf && !QuickActions.CanRotate(path))
+                if (!isPdf && !QuickActions.IsStillPicture(path))
                 {
-                    Say($"{Path.GetFileName(path)} isn't a PDF or a picture.", problem: true);
+                    problems.Add($"{Path.GetFileName(path)} isn't a PDF or a picture.");
                     continue;
                 }
-                var data = await Task.Run(() => isPdf ? File.ReadAllBytes(path) : PictureAsPdf(path));
-                var count = await Task.Run(() => PageCount(data));
+                byte[] data;
+                int count;
+                try
+                {
+                    data = await Task.Run(() => isPdf ? File.ReadAllBytes(path) : PictureAsPdf(path));
+                    count = await Task.Run(() => PageCount(data));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    // One that can't be read doesn't hold the others up.
+                    problems.Add($"Couldn't open {Path.GetFileName(path)}: {e.Message}");
+                    continue;
+                }
                 // A mail's attachment opened here is kept in the app's own temporary folder until saved somewhere.
                 var temporary = path.StartsWith(Path.Combine(Path.GetTempPath(), "Webignite PDFs"), StringComparison.OrdinalIgnoreCase);
                 var source = new PdfSource(path, data, isPdf, temporary);
@@ -84,7 +109,9 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             }
             // Two files together, or pictures, are a new PDF until saved.
             if (sources.Count > 1 || sources.Any(s => !s.IsPdf))
-                Changed = true;
+                Touch();
+            if (problems.Count > 0)
+                Say(string.Join(" ", problems), problem: true);
             Renumber();
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(TabTitle));
@@ -150,7 +177,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         var turned = PdfPlan.Turn(Plan, picked, quarter);
         foreach (var i in picked)
             Pages[i].Page = turned[i];
-        Changed = true;
+        Touch();
     }
 
     [RelayCommand]
@@ -168,7 +195,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             Pages[i].Free();
             Pages.RemoveAt(i);
         }
-        Changed = true;
+        Touch();
         Renumber();
         Say(picked.Count == 1 ? "Took out 1 page." : $"Took out {picked.Count} pages.", problem: false);
     }
@@ -188,7 +215,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         foreach (var row in staying)
             Pages.Add(row);
         Restamp([.. staying.Select(row => rows.IndexOf(row))]);
-        Changed = true;
+        Touch();
         Renumber();
     }
 
@@ -213,7 +240,11 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         }
         return Busy("Couldn't save it", async () =>
         {
-            var built = await Build(Plan, stamps);
+            TakeInFilling();
+            var at = edits;
+            var plan = Plan;
+            var built = await Build(plan, stamps);
+            var left = await LeftBehind(plan);
             var path = main.Path;
             // Written beside it first, so the old file only goes once the new one is safely there.
             var fresh = path + ".saving";
@@ -225,7 +256,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
                 var kept = File.Exists(path) && FileOps.HasBin(path) && FileOps.Delete([path]) == Webignite.Core.Files.Deleted.InBin;
                 oldGone = !File.Exists(path);
                 File.Move(fresh, path, overwrite: true);
-                Saved($"Saved {main.Name}." + (kept ? " The old copy is in the Recycle Bin." : ""));
+                Saved($"Saved {main.Name}." + (kept ? " The old copy is in the Recycle Bin." : "") + left, at);
             }
             catch (Exception e) when (oldGone && File.Exists(fresh) && e is (IOException or UnauthorizedAccessException))
             {
@@ -242,14 +273,46 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
 
     public Task SaveAs(string path) => Busy("Couldn't save it", async () =>
     {
-        await File.WriteAllBytesAsync(path, await Build(Plan, stamps));
-        Saved($"Saved {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}.");
+        TakeInFilling();
+        var at = edits;
+        var plan = Plan;
+        var built = await Build(plan, stamps);
+        var left = await LeftBehind(plan);
+        // Beside it first, so a file already there isn't lost to a save that stops half way.
+        var fresh = path + ".saving";
+        try
+        {
+            await File.WriteAllBytesAsync(fresh, built);
+            File.Move(fresh, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(fresh);
+        }
+        savedAs = new PdfSource(path, built, IsPdf: true, IsTemporary: false);
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(TabTitle));
+        OnPropertyChanged(nameof(CanSaveInPlace));
+        Saved($"Saved {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}." + left, at);
     });
 
-    private void Saved(string message)
+    private void Saved(string message, int at)
     {
-        Changed = false;
+        if (edits == at)
+            Changed = false;
         Say(message, problem: false);
+    }
+
+    private Task<string> LeftBehind(IReadOnlyList<PdfPage> plan)
+    {
+        var files = sources.Select(s => s.Data).ToList();
+        return Task.Run(() => LeftBehindNow(files, plan));
+    }
+
+    private static string LeftBehindNow(List<byte[]> files, IReadOnlyList<PdfPage> plan)
+    {
+        var (form, bookmarks) = Webignite.Tools.PdfEdit.LeavesBehind(files, plan);
+        return PdfPlan.LeftBehind(form, bookmarks);
     }
 
     /// <summary>The picked pages, or those typed as "1-3, 5", into a PDF of their own beside the first file.</summary>
@@ -297,6 +360,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
     [RelayCommand]
     private Task MakeSmaller() => Busy("Couldn't make it smaller", async () =>
     {
+        TakeInFilling();
         var built = await Build(Plan, stamps);
         var smaller = await Task.Run(() => Smaller(built));
         if (smaller.Length >= built.Length)
@@ -313,6 +377,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
     [RelayCommand]
     private Task SavePictures() => Busy("Couldn't save the pictures", async () =>
     {
+        TakeInFilling();
         var built = await Build(Plan, stamps);
         var pictures = await Task.Run(() => Pictures(built));
         var folder = Beside(Path.GetFileNameWithoutExtension(Main!.Name) + " pages");
@@ -327,6 +392,13 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
     {
         if (Main is { IsTemporary: false } main && Path.GetDirectoryName(main.Path) is { } folder)
             services.Go.Folder(folder);
+    }
+
+    // Words put on a page still open for filling in go along with whatever is made of the PDF.
+    private void TakeInFilling()
+    {
+        if (Filling is { HasChanges: true } filling)
+            filling.DoneCommand.Execute(null);
     }
 
     private Task<byte[]> Build(IReadOnlyList<PdfPage> pages, IReadOnlyList<PdfStamp> onPages)
@@ -380,13 +452,15 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
 
     internal void FinishFilling(int page, IReadOnlyList<PdfStamp> placed)
     {
+        // Words taken off again are a change like words put on.
+        var changed = Filling?.HasChanges ?? !stamps.Where(s => s.Page == page).SequenceEqual(placed);
         stamps.RemoveAll(s => s.Page == page);
         stamps.AddRange(placed);
-        if (placed.Count > 0)
-            Changed = true;
+        if (changed)
+            Touch();
         Filling?.Free();
         Filling = null;
-        Say(placed.Count == 0 ? "" : $"Page {page + 1} is filled in. Save to keep it.", problem: false);
+        Say(placed.Count == 0 ? changed ? $"Page {page + 1} has nothing on it any more. Save to keep it so." : "" : $"Page {page + 1} is filled in. Save to keep it.", problem: false);
     }
 
     internal void KeepSignature(byte[] png) => services.Settings.Signature = png;
@@ -425,6 +499,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         Filling?.Free();
         Filling = null;
         sources.Clear();
+        savedAs = null;
     }
 }
 

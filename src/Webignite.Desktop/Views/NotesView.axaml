@@ -267,7 +267,7 @@
         <Border Classes="paper" ClipToBounds="True">
           <ScrollViewer x:Name="BodyScroll" HorizontalScrollBarVisibility="Disabled">
             <c:RichTextEditor x:Name="Editor" Document="{Binding Document}" Revision="{Binding Revision}" Placeholder="Write here"
-                              IsHitTestVisible="{Binding CanEdit}" Focusable="{Binding CanEdit}" Padding="18,14" />
+                              IsReadOnly="{Binding !CanEdit}" Padding="18,14" />
           </ScrollViewer>
         </Border>
       </DockPanel>

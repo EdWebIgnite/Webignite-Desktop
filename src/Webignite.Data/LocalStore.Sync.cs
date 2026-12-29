@@ -28,6 +28,19 @@ public sealed partial class LocalStore
     /// <summary>Forgets what was sent, for a new workspace: everything shared goes again.</summary>
     public void ForgetSent() => Run("DELETE FROM sync_sent; DELETE FROM sync_agreed;");
 
+    /// <summary>
+    /// For a server that lost some of what was sent: everything is compared and sent again where it differs, while
+    /// what was once sent stays known, so something no longer shared is still taken back there. The kinds that go only
+    /// once are forgotten altogether, so they go again unless the server turns out to have them.
+    /// </summary>
+    public void SendAgain(IReadOnlyList<string> onceOnly) => InOneGo(() =>
+    {
+        foreach (var kind in onceOnly)
+            Run("DELETE FROM sync_sent WHERE kind = $kind", ("$kind", kind));
+        Run("UPDATE sync_sent SET fingerprint = ''; DELETE FROM sync_agreed;");
+        return 0;
+    });
+
     private static string AgreedContext(string kind, string id) => $"agreed:{kind}:{id}";
 
     /// <summary>Keeps the copy of a shared record that both PCs have now, as it travelled.</summary>

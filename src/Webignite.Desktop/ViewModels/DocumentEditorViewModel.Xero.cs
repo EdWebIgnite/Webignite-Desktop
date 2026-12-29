@@ -419,7 +419,7 @@ public partial class DocumentEditorViewModel
                 // A quote is marked sent in Xero only as its mail goes, and Xero's PDF fetched again then, so it
                 // says QUOTE rather than DRAFT QUOTE. Closing the mail unsent leaves Xero as it was.
                 BeforeSend = Kind == DocumentKind.Quote ? mail => SendingQuote(services, sending, stamped, pdf, mail, services.Settings.Documents.QuoteExpiryDays) : null,
-                Note = BrandedNote,
+                Note = services.Drafts.WithMailboxNote(CompanyIdNow, BrandedNote),
                 // The branded layout, with the quote's expiry as it is once marked sent.
                 Layout = () => DocumentMailLayout.Build(
                     ready.Values with { DueOrExpiryDate = services.Documents.Get(stamped.Id)?.Document.DueOrExpiryDate ?? ready.Values.DueOrExpiryDate },

@@ -281,6 +281,28 @@ public static class FilePaths
         return crumbs;
     }
 
+    /// <summary>
+    /// Whether a file or folder sits directly in this folder. A drive's own top folder counts however it is written,
+    /// "E:\" or "E:".
+    /// </summary>
+    public static bool IsIn(string path, string folder) =>
+        Parent(path) is { } parent && string.Equals(parent.TrimEnd('\\', '/'), folder.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Where a path is after a file or folder went from one place to another: its new place when it is that item, or
+    /// is inside it; the same path when it has nothing to do with it.
+    /// </summary>
+    public static string Follow(string path, string from, string to)
+    {
+        var moved = from.TrimEnd('\\', '/');
+        var here = path.TrimEnd('\\', '/');
+        if (moved.Length == 0 || !here.StartsWith(moved, StringComparison.OrdinalIgnoreCase))
+            return path;
+        if (here.Length == moved.Length)
+            return to;
+        return here[moved.Length] is '\\' or '/' ? to.TrimEnd('\\', '/') + here[moved.Length..] : path;
+    }
+
     /// <summary>The folder a path is in, or null at the top of a drive.</summary>
     public static string? Parent(string path)
     {
@@ -433,15 +455,41 @@ public static class WorkFolders
         return settings with { ProjectFolders = links };
     }
 
-    /// <summary>The settings after a folder moved: project folders inside it follow.</summary>
+    /// <summary>
+    /// The settings after a folder moved: every place kept in them that is that folder, or inside it, follows (project
+    /// folders, Favourites, the main client folder, the template). The same settings when none was.
+    /// </summary>
     public static FileSettings Moved(FileSettings settings, string from, string to)
     {
-        var inside = from.TrimEnd('\\', '/');
-        string Follow(string path) =>
-            string.Equals(path, inside, StringComparison.OrdinalIgnoreCase) ? to
-            : path.StartsWith(inside + "\\", StringComparison.OrdinalIgnoreCase) || path.StartsWith(inside + "/", StringComparison.OrdinalIgnoreCase) ? to + path[inside.Length..]
-            : path;
-        return settings with { ProjectFolders = settings.ProjectFolders.ToDictionary(p => p.Key, p => Follow(p.Value)) };
+        string Follow(string path) => FilePaths.Follow(path, from, to);
+        string? FollowAny(string? path) => string.IsNullOrWhiteSpace(path) ? path : Follow(path);
+        var after = settings with
+        {
+            ProjectFolders = settings.ProjectFolders.ToDictionary(p => p.Key, p => Follow(p.Value)),
+            Favourites = [.. settings.Favourites.Select(Follow)],
+            ClientRoot = FollowAny(settings.ClientRoot),
+            ProjectTemplate = FollowAny(settings.ProjectTemplate),
+            LastPicked = FollowAny(settings.LastPicked),
+        };
+        return after.ClientRoot == settings.ClientRoot && after.ProjectTemplate == settings.ProjectTemplate && after.LastPicked == settings.LastPicked
+            && after.Favourites.SequenceEqual(settings.Favourites) && after.ProjectFolders.Values.SequenceEqual(settings.ProjectFolders.Values)
+            ? settings
+            : after;
+    }
+
+    /// <summary>
+    /// The client after a file or folder of theirs moved: their folder and their linked files follow. A folder that was
+    /// theirs only by its name is kept on the client once it goes by another. The same client when nothing was theirs.
+    /// </summary>
+    public static Client Moved(Client client, string from, string to, bool wasTheirs = false)
+    {
+        var folder = client.Folder;
+        if (!string.IsNullOrWhiteSpace(folder))
+            folder = FilePaths.Follow(folder, from, to);
+        else if (wasTheirs)
+            folder = to;
+        var files = client.Files.Select(f => FilePaths.Follow(f.Path, from, to) is var now && now == f.Path ? f : f with { Path = now }).ToList();
+        return folder == client.Folder && files.SequenceEqual(client.Files) ? client : client with { Folder = folder, Files = files };
     }
 
     /// <summary>A path as a note shows it: from the main client folder down, e.g. "Clients\G3\Amos".</summary>

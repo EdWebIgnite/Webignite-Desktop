@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Views;
@@ -27,6 +28,7 @@ public partial class PageWindow : Window
     public PageWindow()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, MouseBack, RoutingStrategies.Tunnel);
     }
 
     public PageWindow(PageHost host, MainViewModel main, Func<PixelPoint, bool> overMainTabs) : this()
@@ -41,15 +43,55 @@ public partial class PageWindow : Window
 
     public PageHost? Host => DataContext as PageHost;
 
-    // Ctrl+W closes this window, as it closes a tab in the main one.
+    /// <summary>Ctrl+K here: the search is over the main window, which comes forward with it.</summary>
+    internal event Action? SearchAsked;
+
+    // The keys that work on the page in the main window work here too, once nothing on the page wanted them. Ctrl+W
+    // closes this window, as it closes a tab in the main one.
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (!e.Handled && e.Key == Key.W && e.KeyModifiers == Here.MainKey)
+        if (e.Handled || Host is not { } host || main is null)
+            return;
+        var ctrl = e.KeyModifiers == Here.MainKey;
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+            e.Handled = host.GoBack();
+        else if (e.Key == Key.F5)
+        {
+            main.RefreshAsync(host).Forget("Reading the page again", tell: true);
+            e.Handled = true;
+        }
+        else if (ctrl && e.Key == Key.W)
         {
             Close();
             e.Handled = true;
         }
+        else if (ctrl && e.Key == Key.N)
+        {
+            MainViewModel.New(host);
+            e.Handled = true;
+        }
+        else if (ctrl && e.Key == Key.K)
+        {
+            SearchAsked?.Invoke();
+            e.Handled = true;
+        }
+        else if (ctrl && e.Key == Key.Z && FocusManager?.GetFocusedElement() is not TextBox)
+            e.Handled = main.UndoLast();
+        else if (e.KeyModifiers == (Here.MainKey | KeyModifiers.Shift) && e.Key is >= Key.D1 and <= Key.D4)
+        {
+            MainViewModel.TogglePane(host, e.Key - Key.D0);
+            e.Handled = true;
+        }
+    }
+
+    private void GoBack(object? sender, RoutedEventArgs e) => Host?.GoBack();
+
+    // The mouse's back button, wherever it is pressed.
+    private void MouseBack(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed && Host?.GoBack() == true)
+            e.Handled = true;
     }
 
     private void PutBack(object? sender, RoutedEventArgs e)
@@ -61,7 +103,9 @@ public partial class PageWindow : Window
     // The header moves the window by hand, so where it is let go is known and can put the page back.
     private void HeaderPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || WindowState != WindowState.Normal)
+        // The buttons on the header do their own thing.
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || WindowState != WindowState.Normal
+            || (e.Source as Avalonia.Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
             return;
         dragging = true;
         dragFrom = this.PointToScreen(e.GetPosition(this));

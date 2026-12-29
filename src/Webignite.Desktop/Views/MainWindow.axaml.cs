@@ -28,8 +28,10 @@ public partial class MainWindow : Window
 
     private void MouseBack(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed
-            && DataContext is MainViewModel main && main.GoBack())
+        if (DataContext is not MainViewModel main)
+            return;
+        PickSide(main, e.Source);
+        if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed && main.GoBack())
             e.Handled = true;
     }
 
@@ -57,6 +59,9 @@ public partial class MainWindow : Window
         };
         WhatsNew();
         main.WindowIsActive = () => IsActive && WindowState != WindowState.Minimized;
+        main.PageInFront = () => popOuts.FirstOrDefault(p => p.Value.IsActive && p.Value.WindowState != WindowState.Minimized).Key?.Key;
+        // Enter, Esc and the arrows do the same in the results as in the box above them.
+        SearchHits.AddHandler(KeyDownEvent, SearchKeys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         main.FlashTaskbar = Flash;
         main.PropertyChanged += (_, args) =>
         {
@@ -115,16 +120,18 @@ public partial class MainWindow : Window
         preparing = true;
         try
         {
-            await FinishRecordingBeforeClose();
+            await FinishRecordingBeforeClose(main);
             string? problem;
             List<Window> hidden = [];
             try
             {
-                problem = main.KeepOpenWork();
+                problem = Together(main.KeepOpenWork(), UnsavedHere());
                 // Everything typed is saved, so the windows go at once. A mail still to send and the last sync
                 // (a few seconds when the server is slow or off) finish behind them, and then the app ends.
                 if (problem is null)
                 {
+                    // Its words are saved before the last sync, not after it.
+                    quickNote?.Close();
                     hidden = HideEveryWindow();
                     SingleCopy.StopListening();
                 }
@@ -135,7 +142,7 @@ public partial class MainWindow : Window
                 AppLog.Write("Saving open work before closing failed", e);
                 problem = "Open work couldn't all be saved: " + e.Message;
             }
-            if (problem is not null && !warned)
+            if (!closing.Leaves(problem, DateTimeOffset.Now))
             {
                 // Something needs the person after all (a mail that wouldn't go): the windows come back to say so.
                 foreach (var window in hidden)
@@ -145,8 +152,7 @@ public partial class MainWindow : Window
                     SingleCopy.ListenAgain();
                     Activate();
                 }
-                // Said once. Closing again leaves anyway, so a mail server that's down can't keep the app open.
-                warned = true;
+                // Closing again leaves anyway, so a mail server that's down can't keep the app open (ClosingAgain).
                 App.AfterExit = null;
                 App.RestartAfterExit = false;
                 services.ShowNote?.Invoke("Not closed yet", problem + " Close again to leave without it.", null);
@@ -157,6 +163,7 @@ public partial class MainWindow : Window
         {
             preparing = false;
         }
+        await SecretClipboard.ClearNowAsync();
         readyToClose = true;
         Close();
     }
@@ -234,9 +241,35 @@ public partial class MainWindow : Window
             Position = new Avalonia.PixelPoint(
                 screen.WorkingArea.X + Math.Max(0, (screen.WorkingArea.Width - (int)(Width * screen.Scaling)) / 2),
                 screen.WorkingArea.Y + Math.Max(0, (screen.WorkingArea.Height - (int)(Height * screen.Scaling)) / 2));
+        // Closed on a big screen and opened on a smaller one: made to fit it.
+        if (WindowState == WindowState.Normal && Screens.ScreenFromPoint(Position + new Avalonia.PixelPoint(40, 20)) is { } here)
+        {
+            var area = here.WorkingArea;
+            var (x, y, width, height) = Webignite.Core.Layout.WindowFitting.Into(Position.X, Position.Y, Width, Height,
+                (area.X, area.Y, area.Width, area.Height), here.Scaling, MinWidth, MinHeight);
+            if ((width, height) != (Width, Height))
+            {
+                (Width, Height) = (width, height);
+                Position = new Avalonia.PixelPoint(x, y);
+            }
+        }
     }
 
-    private bool readyToClose, preparing, warned;
+    private bool readyToClose, preparing;
+    private readonly Webignite.Core.Layout.ClosingAgain closing = new();
+
+    // The chat, tools, pictures and quick note close with the app: once it really closes, not when closing is called off.
+    private readonly List<Action> alongside = [];
+
+    private void ClosesAlong(Action close) => alongside.Add(close);
+
+    // What only the windows know isn't saved.
+    private string? UnsavedHere() =>
+        newTask?.Part is { HasTyping: true, Saved: null } ? "The New task box has a task that isn't saved."
+        : toolWindows.TryGetValue(ToolKind.Snippets, out var tool) && tool.Tools.Snippets.HasUnsavedSnippet ? "A snippet being written isn't saved."
+        : null;
+
+    private static string? Together(string? first, string? second) => first is null ? second : second is null ? first : first + " " + second;
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
@@ -257,17 +290,24 @@ public partial class MainWindow : Window
         }
         var before = services.Settings.Window;
         var normal = WindowState == WindowState.Normal;
+        var place = new Avalonia.PixelPoint(before?.X ?? Position.X, before?.Y ?? Position.Y);
+        // Maximised on another screen than it was last on: it opens maximised on this one.
+        if (WindowState == WindowState.Maximized && Screens.ScreenFromWindow(this) is { } on
+            && Screens.ScreenFromPoint(place + new Avalonia.PixelPoint(40, 20))?.Bounds != on.Bounds)
+            place = new Avalonia.PixelPoint(on.WorkingArea.X + 40, on.WorkingArea.Y + 40);
         services.Settings.Window = new WindowPlacement
         {
             // Maximised or minimised: keep the normal size from last time so un-maximising still looks right.
-            X = normal ? Position.X : before?.X ?? Position.X,
-            Y = normal ? Position.Y : before?.Y ?? Position.Y,
+            X = normal ? Position.X : place.X,
+            Y = normal ? Position.Y : place.Y,
             Width = normal ? Width : before?.Width ?? Width,
             Height = normal ? Height : before?.Height ?? Height,
             Maximized = WindowState == WindowState.Maximized,
             LastPage = main.Selected.Key.ToString(),
         };
         services.Settings.Tabs = main.TabState(Placement);
+        foreach (var close in alongside)
+            close();
         ClosePopOutsQuietly();
     }
 
@@ -349,6 +389,12 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && Search is { IsOpen: true } search)
+        {
+            search.Hide();
+            e.Handled = true;
+            return;
+        }
         // Esc nobody else wanted: back within the page, e.g. from an invoice to the list, as the back arrow goes.
         if (e.Key == Key.Escape && !e.Handled && DataContext is MainViewModel page && page.GoBack())
         {
@@ -362,6 +408,13 @@ public partial class MainWindow : Window
             if (e.Key == Key.K)
             {
                 keys.Search.ShowCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            // Bold comes first too, in anything that takes it.
+            if (e.Key == Key.B && keys.MenuPart.IsSidebarMenu && FocusManager?.GetFocusedElement() is not TextBox)
+            {
+                keys.Sidebar.ToggleCommand.Execute(null);
                 e.Handled = true;
                 return;
             }
@@ -394,9 +447,7 @@ public partial class MainWindow : Window
     // From a click on a Windows notification: the window comes back from the taskbar and to the front.
     private void BringForward()
     {
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
+        Front.Bring(this);
     }
 
     private void ShowNote(string title, string text, Action? onClick)
@@ -416,9 +467,7 @@ public partial class MainWindow : Window
         (DataContext as MainViewModel)?.KeepNote(title, text, onClick);
         notes.Show(new Notification(title, text, NotificationType.Information, NoteShows, onClick: () =>
         {
-            if (WindowState == WindowState.Minimized)
-                WindowState = WindowState.Normal;
-            Activate();
+            Front.Bring(this);
             onClick?.Invoke();
         }));
     }

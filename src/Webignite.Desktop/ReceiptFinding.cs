@@ -20,11 +20,13 @@ public static class ReceiptFinding
         if (services.IsDemo)
             return;
         var fetched = 0;
+        // A mailbox that can't be reached is left for next time; the others are still looked through.
+        var away = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (account, mail) in Mail(services, since))
         {
             if (fetched >= 20)
                 break;
-            if (services.Store.GetMailBody(account.Id, mail.Folder, mail.Uid) is not null
+            if (away.Contains(account.Id) || services.Store.GetMailBody(account.Id, mail.Folder, mail.Uid) is not null
                 || !(ReceiptMatching.HasReceiptWords(mail.Subject, mail.Preview) || mail.From is null))
                 continue;
             try
@@ -35,7 +37,7 @@ public static class ReceiptFinding
             catch (Webignite.Mail.MailException e)
             {
                 AppLog.Write("Fetching mail to look for receipts", e);
-                return;
+                away.Add(account.Id);
             }
         }
     }

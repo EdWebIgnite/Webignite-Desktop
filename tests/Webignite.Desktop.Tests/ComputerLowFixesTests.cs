@@ -127,7 +127,7 @@ public sealed class ComputerLowFixesTests : IDisposable
         Directory.CreateDirectory(Path.Combine(root, "to"));
         var change = new FileChange.Moved(FileOps.Move([one, two], Path.Combine(root, "to")));
         File.WriteAllText(one, "in the way");
-        Assert.Throws<IOException>(change.Undo);
+        Assert.Throws<IOException>(() => change.Undo());
         Assert.Equal("2", File.ReadAllText(two));
         Assert.True(change.CanTryAgain);
         File.Delete(one);

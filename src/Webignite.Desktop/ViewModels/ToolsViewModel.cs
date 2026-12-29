@@ -77,6 +77,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     {
         colours?.Dispose();
         qr?.Dispose();
+        images?.Dispose();
         pageCapture?.Dispose();
         browser?.Dispose();
         compare?.Dispose();

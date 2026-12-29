@@ -59,6 +59,7 @@ public sealed class MailWatch(ISecretStore secrets, MailTokens? tokens = null) :
     private async Task Watch(MailAccount account, CancellationToken stop)
     {
         var failures = 0;
+        var refusals = 0;
         while (!stop.IsCancellationRequested)
         {
             try
@@ -110,12 +111,14 @@ public sealed class MailWatch(ISecretStore secrets, MailTokens? tokens = null) :
                 // A token the server turned down is asked for anew on the next try.
                 if (e is MailKit.Security.AuthenticationException && MailAccounts.UsesToken(account))
                     Tokens.Forget(account);
+                // A refused password isn't tried over and over: some hosts block the PC for that.
+                refusals = e is MailKit.Security.AuthenticationException ? refusals + 1 : 0;
                 // Logged the first time only: while the internet is down it would fail every few minutes.
                 if (failures++ == 0)
                     AppLog.Write($"Watching {account.Address} for new mail", e);
                 try
                 {
-                    await Task.Delay(MailWatchRules.RetryAfter(failures), stop);
+                    await Task.Delay(refusals > 0 ? RefusedSignIn.WaitAfter(refusals) : MailWatchRules.RetryAfter(failures), stop);
                 }
                 catch (OperationCanceledException)
                 {

@@ -67,9 +67,16 @@ public sealed class MailDrafts(AppServices services)
     public MailAccount? InvoiceMailboxFor(string? companyId)
     {
         var accounts = services.Store.ListMailAccounts();
-        return services.CompanyOf(companyId)?.MailboxId is { } id && accounts.FirstOrDefault(a => a.Id == id) is { } own
-            ? own : MailAccounts.ForInvoices(accounts);
+        return services.CompanyOf(companyId)?.MailboxAmong(accounts) ?? MailAccounts.ForInvoices(accounts);
     }
+
+    /// <summary>A mail's note, with a line first when the company's own mailbox isn't on this PC and it goes from the usual one.</summary>
+    public string? WithMailboxNote(string? companyId, string? note) =>
+        MailboxNote(companyId) is not { } missing ? note : note is null ? missing : missing + " " + note;
+
+    private string? MailboxNote(string? companyId) =>
+        services.CompanyOf(companyId) is { MailboxId: not null } company && company.MailboxAmong(services.Store.ListMailAccounts()) is null
+            ? $"{company.Name}'s own mailbox{(company.MailboxAddress is { } address ? $" ({address})" : "")} isn't on this PC, so this goes from the usual one." : null;
 
     /// <summary>The mailbox everyday mail goes from.</summary>
     public MailAccount? EverydayMailbox => MailAccounts.ForEveryday(services.Store.ListMailAccounts());

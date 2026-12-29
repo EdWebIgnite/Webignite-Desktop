@@ -310,6 +310,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         ChatGpt.LoadChatGpt();
         AssistantChanges.LoadAssistantChanges();
         AssistantFolders.Load();
+        Spelling.LoadSpelling();
         RefreshNotebooks();
         Account.LoadAccount();
         UpdateBackupStatus();
@@ -338,6 +339,8 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         People.Refresh();
         triage?.Refresh();
         moneySort?.Refresh();
+        diarySetup?.Refresh();
+        FileTags.Refresh();
     }
 
     // Boxes with a Save button of their own: what is typed there and not saved stays (TypedBoxes).
@@ -346,8 +349,18 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     /// <summary>What was typed in Settings and not saved, in words for the note on closing; null when nothing was.</summary>
     public string? Unsaved()
     {
-        var typed = new[] { defaultBoxes, numberBoxes, vatBoxes, xeroBoxes, templateBoxes, MailBrand.Boxes }.Where(b => b.IsTyped).Select(b => b.Name).ToList();
-        return typed.Count == 0 ? null : $"Settings has changes that aren't saved: {string.Join(", ", typed)}.";
+        var typed = new[] { defaultBoxes, numberBoxes, vatBoxes, xeroBoxes, templateBoxes, ChatGpt.Boxes, Account.ServerBox, Account.TeamBoxes, diarySetup?.Boxes }
+            .Where(b => b is { IsTyped: true }).Select(b => b!.Name).ToList();
+        if (MailBrand.HasTyped)
+            typed.Add(MailBrand.Boxes.Name);
+        var parts = new List<string>();
+        if (typed.Count > 0)
+            parts.Add($"Settings has changes that aren't saved: {string.Join(", ", typed)}.");
+        if (Account.HasNewRecoveryKey)
+            parts.Add("Your new recovery key is still on screen under Account and sync, and won't be shown again.");
+        if (Account.HasRecoveryCodes)
+            parts.Add("Your two-factor recovery codes are still on screen under Account and sync, and won't be shown again.");
+        return parts.Count == 0 ? null : string.Join(" ", parts);
     }
 
     private void UpdateBackupStatus()
@@ -356,6 +369,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         HasBackupPassword = services.HasBackupPassword;
         BackupFolder = services.BackupFolder;
         var now = DateTimeOffset.Now;
+        ShowAside();
         BackupStatus = BackupRules.Status(settings, HasBackupPassword, now);
         BackupProblem = BackupRules.IsProblem(settings, HasBackupPassword, now);
     }
@@ -375,12 +389,13 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             return;
         }
         // Each backup is locked with the password it was made with, so the ones already there keep needing the old one.
-        var older = services.HasBackupPassword ? Backups.List(services.BackupFolder).Count : 0;
+        var older = services.HasBackupPassword ? BackupRules.OfThisPc(Backups.List(services.BackupFolder), Environment.MachineName).Count : 0;
         services.Secrets.Write(AppServices.BackupPasswordName, NewBackupPassword);
         NewBackupPassword = RepeatBackupPassword = "";
         ChangingPassword = false;
-        Say("Saved. Write this password down somewhere safe: without it, no backup can be opened." + BackupRules.OlderNeedOldPassword(older));
-        await BackUpNow();
+        var saved = "Saved. Write this password down somewhere safe: without it, no backup can be opened." + BackupRules.OlderNeedOldPassword(older) + " ";
+        Say(saved.TrimEnd());
+        await BackUp(saved);
     }
 
     [RelayCommand]
@@ -449,8 +464,11 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         services.Settings.Files = services.Settings.Files with { ClientRoot = folder };
         OnPropertyChanged(nameof(ClientRoot));
         OnPropertyChanged(nameof(FolderExample));
-        Say("Client folders are in " + folder + ". Files and each client's page use it from now on.");
+        FilesMessage = "Client folders are in " + folder + ". Files and each client's page use it from now on.";
     }
+
+    /// <summary>What was just set, under Client folders.</summary>
+    [ObservableProperty] public partial string FilesMessage { get; private set; } = "";
 
     public void SetBackupFolder(string folder)
     {
@@ -460,7 +478,10 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     }
 
     [RelayCommand]
-    private async Task BackUpNow()
+    private Task BackUpNow() => BackUp("");
+
+    // What was said before, such as to write the new password down, stays in front of how the backup went.
+    private async Task BackUp(string before)
     {
         if (!services.HasBackupPassword)
         {
@@ -479,11 +500,37 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         }
         UpdateBackupStatus();
         if (outcome.Problem is { } problem)
-            Say(problem, true);
+            Say(before + problem, true);
         else if (outcome.Skipped is { } why)
-            Say(why);
-        else if (outcome.Made && !BackupMessage.StartsWith("Saved.", StringComparison.Ordinal))
-            Say("Backed up.");
+            Say(before + why);
+        else if (outcome.Made)
+            Say(before + "Backed up.");
+    }
+
+    // What a restore put aside
+
+    /// <summary>The data from before a restore, still kept on this PC, and what it takes up; empty when there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAside))]
+    public partial string AsideText { get; private set; } = "";
+
+    public bool HasAside => AsideText.Length > 0;
+
+    private void ShowAside() => AsideText = BackupRules.AsideText(Backups.KeptAside(DataPaths.Root()), DateTimeOffset.Now);
+
+    /// <summary>Deletes what restores put aside: to the Recycle Bin where there is one.</summary>
+    [RelayCommand]
+    private async Task DeleteAside()
+    {
+        var paths = Backups.KeptAside(DataPaths.Root()).Select(a => a.Path).ToList();
+        var went = OperatingSystem.IsWindows() ? await Files.FileOps.DeleteAsync(paths) : Files.FileOps.Delete(paths);
+        ShowAside();
+        Say(went switch
+        {
+            Webignite.Core.Files.Deleted.InBin => Here.IsMac ? "Deleted. It is in the Bin until that is emptied." : "Deleted. It is in the Recycle Bin until that is emptied.",
+            Webignite.Core.Files.Deleted.ForGood => "Deleted.",
+            _ => "It wasn't deleted.",
+        }, went == Webignite.Core.Files.Deleted.Kept);
     }
 
     [RelayCommand]
@@ -605,7 +652,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     private void ResetTemplates()
     {
         LoadTemplates(new EmailTemplates());
-        TemplatesMessage = "Xero's standard wording is back. Save to keep it.";
+        TemplatesMessage = (UsesXero ? "Xero's standard wording" : "The standard wording") + " is back. Save to keep it.";
     }
 
     // Claude and ChatGPT
@@ -632,7 +679,6 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             if (!AssistantSetup.ConnectorInstalled())
             {
                 UpdateAssistantStatus();
-        ChatGpt.LoadChatGpt();
                 return;
             }
             var count = AssistantSetup.ConnectClaude();
@@ -729,7 +775,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             }
             // Connecting again keeps the organisation in use, while it is still shared; otherwise the first one.
             var tenant = tenants.FirstOrDefault(t => t.TenantId == services.Settings.Xero.TenantId) ?? tenants[0];
-            services.Settings.Xero = services.Settings.Xero with { TenantId = tenant.TenantId, TenantName = tenant.TenantName };
+            services.Settings.Xero = services.Settings.Xero.ConnectedTo(tenant.TenantId, tenant.TenantName);
             UpdateXeroStatus();
         }
         catch (OperationCanceledException)

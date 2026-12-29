@@ -91,11 +91,16 @@ public static partial class Triage
     /// <summary>A keyword as stored now: "wants_time" (as learning was once saved) reads as "wants-time".</summary>
     public static string Normalize(string keyword) => keyword.Trim().Replace('_', '-').ToLowerInvariant();
 
-    /// <summary>The keyword for a group the person names: "own-" and the name in plain letters, e.g. "own-hosting".</summary>
+    /// <summary>
+    /// The keyword for a group the person names: "own-" and the name in plain letters without accents, e.g. "own-hosting",
+    /// as mail servers take nothing else in one. A name in another alphabet goes by a number made from it.
+    /// </summary>
     public static string OwnKeyword(string name)
     {
-        var plain = new string([.. name.Trim().ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')]);
-        plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
+        var folded = Writing.PlainText.Fold(name.Trim());
+        var plain = string.Join('-', new string([.. folded.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')]).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        if (plain.Length == 0 && folded.Any(char.IsLetterOrDigit))
+            plain = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folded)))[..10];
         return plain.Length == 0 ? "" : "own-" + plain;
     }
 

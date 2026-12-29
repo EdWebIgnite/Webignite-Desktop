@@ -45,7 +45,7 @@ public partial class MailboxNodeViewModel : ViewModelBase
         var own = OwnFolders;
         foreach (var folder in own)
         {
-            folder.Inside = [.. own.Where(f => f != folder && FolderNames.IsAtOrInside(f.Path, folder.Path))];
+            folder.Inside = [.. own.Where(f => f != folder && FolderNames.IsAtOrInside(f.Path, folder.Path, folder.Folder.Separator))];
             folder.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName != nameof(FolderNodeViewModel.Unread))
@@ -147,7 +147,7 @@ public partial class MailboxNodeViewModel : ViewModelBase
         var folded = Folders.Where(f => f.HasInside && f.IsFolderFolded).Select(f => f.Path).ToList();
         foreach (var folder in Folders)
             folder.IsHidden = !MailboxFolding.Shows(IsFolded, IsOwnFolded && IsOwn(folder), folder.Role, folder.IsCurrent,
-                IsOwn(folder) && MailboxFolding.UnderFolded(folder.Path, folded));
+                IsOwn(folder) && MailboxFolding.UnderFolded(folder.Path, folded, folder.Folder.Separator));
     }
 
     [RelayCommand]
@@ -210,7 +210,7 @@ public partial class FolderNodeViewModel : ViewModelBase
         Path = folder.Path;
         Name = folder.Name;
         Role = folder.Role;
-        Depth = Role == FolderRole.Other ? Math.Max(0, folder.Path.Count(c => c is '.' or '/') - (folder.Path.StartsWith("INBOX", StringComparison.OrdinalIgnoreCase) ? 1 : 0)) : 0;
+        Depth = Role == FolderRole.Other ? Math.Max(0, FolderNames.Levels(folder.Path, folder.Separator).Length - 1 - (folder.Path.StartsWith("INBOX", StringComparison.OrdinalIgnoreCase) ? 1 : 0)) : 0;
         Unread = folder.Unread;
     }
 

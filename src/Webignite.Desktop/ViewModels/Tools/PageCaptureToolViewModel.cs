@@ -23,12 +23,30 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
     public void Dispose()
     {
         StopCapture();
+        wanted?.Refuse();
+        wanted = null;
     }
 
     private IWebEngine? browser;
-    private Uri? capturePage;
 
-    [ObservableProperty] public partial string CaptureAddress { get; set; } = "";
+    // The page on screen, and the one that was asked for last when it didn't open.
+    private Uri? capturePage;
+    private Uri? failedPage;
+
+    private void SetPage(Uri? page)
+    {
+        capturePage = page;
+        if (page is not null)
+            failedPage = null;
+        OnPropertyChanged(nameof(PageAddress));
+    }
+
+    /// <summary>The address of the page on screen; with none open, what is in the address box.</summary>
+    public string PageAddress => capturePage?.AbsoluteUri ?? CaptureAddress.Trim();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageAddress))]
+    public partial string CaptureAddress { get; set; } = "";
     [ObservableProperty] public partial string CaptureNote { get; set; } = "";
     [ObservableProperty] public partial bool CaptureProblem { get; set; }
 
@@ -219,6 +237,20 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         made.Opened += OnCaptureOpened;
         made.Titled += OnCaptureTitled;
         made.Shortcut += OnShortcut;
+        made.Moved += OnMoved;
+        made.Downloading += OnDownloading;
+        made.Downloaded += OnDownloaded;
+        made.Trouble += OnTrouble;
+        // Only the Browser has tabs to give; elsewhere a link for a new window opens in the page itself.
+        if (Browses)
+        {
+            made.WindowWanted += OnWindowWanted;
+            made.CloseWanted += OnCloseWanted;
+        }
+        var asked = wanted;
+        wanted = null;
+        if (asked is not null)
+            made.BeFor(asked);
         CaptureView = made.View;
         CanSavePage = !made.OnlyShows;
         CaptureNote = "Starting the browser…";
@@ -233,6 +265,9 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
                 shownAs = null;
                 ShowAsDevice(reload: false);
             }
+            // A tab a page asked for opens what the page wants by itself.
+            if (asked is not null)
+                return;
             CaptureNote = "Type a web address and press Enter." + (CanSavePage ? " Once the page is open, close any cookie banner in it before saving." : "");
             if (capturePage is null && PageCapture.Address(CaptureAddress) is not null)
                 OpenCapturePage();
@@ -264,9 +299,15 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         open.Opened -= OnCaptureOpened;
         open.Titled -= OnCaptureTitled;
         open.Shortcut -= OnShortcut;
+        open.Moved -= OnMoved;
+        open.Downloading -= OnDownloading;
+        open.Downloaded -= OnDownloaded;
+        open.Trouble -= OnTrouble;
+        open.WindowWanted -= OnWindowWanted;
+        open.CloseWanted -= OnCloseWanted;
         CaptureView = null;
         CaptureReady = false;
-        capturePage = null;
+        SetPage(null);
         open.Dispose();
     }
 
@@ -286,7 +327,7 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
 
     private void OnCaptureLoading(Uri address)
     {
-        if (address.Scheme is not ("http" or "https"))
+        if (!IsWeb(address))
             return;
         CaptureReady = false;
         CaptureProblem = false;
@@ -309,11 +350,76 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
 
     private void OnCaptureOpened(PageOpened page)
     {
-        capturePage = page.Ok ? page.Address : null;
+        // Typed over while it loaded, the box is left alone.
+        if (page.Ok && IsWeb(page.Address) && (CaptureAddress.Length == 0 || CaptureAddress == PageAddress))
+            CaptureAddress = page.Address.AbsoluteUri;
+        failedPage = page.Ok ? null : IsWeb(page.Address) ? page.Address : PageCapture.Address(CaptureAddress);
+        SetPage(page.Ok ? page.Address : null);
         PageTitle = page.Ok ? (page.Title.Length > 0 ? page.Title : page.Address.Host) : "";
         CaptureReady = page.Ok && !CaptureWorking;
         CaptureProblem = !page.Ok;
         CaptureNote = page.Ok ? (page.Title.Length > 0 ? page.Title : page.Address.Host) : page.Problem;
+    }
+
+    private static bool IsWeb(Uri address) => address.Scheme is "http" or "https";
+
+    // A site that changes page without loading: the address follows, unless something else is being typed there.
+    private void OnMoved(Uri address)
+    {
+        if (capturePage is null || !IsWeb(address))
+            return;
+        var shown = CaptureAddress == capturePage.AbsoluteUri;
+        SetPage(address);
+        if (shown)
+            CaptureAddress = address.AbsoluteUri;
+    }
+
+    // A file, not a page: what was on screen stays there.
+    private void OnDownloading(string name, Uri? still)
+    {
+        if (still is not null && IsWeb(still))
+        {
+            SetPage(still);
+            CaptureAddress = still.AbsoluteUri;
+        }
+        failedPage = null;
+        CaptureReady = capturePage is not null && !CaptureWorking;
+        CaptureProblem = false;
+        CaptureNote = $"Downloading {name}.";
+    }
+
+    private void OnDownloaded(string? path)
+    {
+        CaptureProblem = path is null;
+        CaptureNote = path is null ? "The download didn't finish. Try it again." : $"Saved {Path.GetFileName(path)} in Downloads.";
+        capturedFile = path;
+        HasCaptured = path is not null;
+    }
+
+    private void OnTrouble(PageTrouble trouble)
+    {
+        CaptureProblem = true;
+        CaptureNote = PageCapture.Trouble(trouble);
+        if (trouble == PageTrouble.NotAnswering)
+            return;
+        CaptureReady = false;
+        if (trouble != PageTrouble.BrowserGone)
+            return;
+        // Nothing is left of it, so the next page asked for starts another.
+        CaptureAddress = PageAddress;
+        StopCapture();
+        CaptureWithout = CaptureNote;
+        browserGone = true;
+    }
+
+    private bool browserGone;
+
+    private Task StartAgainAsync()
+    {
+        browserGone = false;
+        CaptureProblem = false;
+        CaptureWithout = "";
+        return StartCaptureAsync();
     }
 
     private bool CanCapture() => CaptureReady;
@@ -394,14 +500,17 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
         await CaptureAsync("Taking the picture…", async () =>
         {
             var shot = await PageCapture.ShootAsync(open.DevToolsAsync, screen, whole, mobile);
-            var folder = Path.Combine(Path.GetTempPath(), "Webignite", "pages");
+            var folder = Path.Combine(Path.GetTempPath(), Webignite.Services.TemporaryFiles.Pages);
             Directory.CreateDirectory(folder);
             picture = Path.Combine(folder, PageCapture.ShotName(page, screen));
             await File.WriteAllBytesAsync(picture, shot.Png);
             return "Opened in Mark-up." + (shot.Cut ? $" The page is very long, so it stops at {PageCapture.Tallest} pixels down." : "");
         });
-        if (picture is not null)
-            services.Go.Markup(picture);
+        if (picture is null)
+            return;
+        // This window may lie over the main one.
+        services.Go.Markup(picture);
+        services.Go.MainToFront();
     }
 
     // As a device, the picture is of that device's screen; otherwise one for each ticked screen.
@@ -422,8 +531,10 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
     [RelayCommand(CanExecute = nameof(HasCaptured))]
     private void ShowCaptured()
     {
-        if (capturedFile is { } file && File.Exists(file))
-            services.Go.ShowFile(file);
+        if (capturedFile is not { } file || !File.Exists(file))
+            return;
+        services.Go.ShowFile(file);
+        services.Go.MainToFront();
     }
 
     [RelayCommand]

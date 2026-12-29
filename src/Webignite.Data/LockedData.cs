@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Webignite.Data;
 
-/// <summary>The data is there but can't be unlocked on this PC: its key is missing, or Windows or the data refuses it.</summary>
+/// <summary>The data is there but can't be opened on this PC: its key is missing, Windows or the data refuses it, or the file is damaged.</summary>
 public class DataLockedException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
 
 /// <summary>The way out when the data can't be unlocked: it is put aside, whole, so Ignis can start and restore a backup.</summary>

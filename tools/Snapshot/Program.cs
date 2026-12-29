@@ -905,6 +905,13 @@ SetShown(nameof(SettingsAccountViewModel.InviteText), "");
 SetShown(nameof(SettingsAccountViewModel.InviteMessage), "");
 Dispatcher.UIThread.RunJobs();
 SetShown(nameof(SettingsAccountViewModel.IsSignedIn), false);
+// The tunnel's id and the server's address were typed above and never saved: closing says so, and then they go again.
+Check("Closing says what is typed in Settings and not saved", settingsPage.Unsaved() is { } typedThere
+    && typedThere.Contains("the ChatGPT tunnel", StringComparison.Ordinal) && typedThere.Contains("the sync server's address", StringComparison.Ordinal));
+settingsPage.ChatGpt.ChatGptTunnelId = "";
+settingsPage.ChatGpt.ChatGptKey = "";
+settingsPage.Account.SyncServer = SyncAddress.Ours;
+Check("With nothing typed there is nothing to say", settingsPage.Unsaved() is null);
 // The welcome screen: off while testing, so the app opens straight in; on, it asks to sign in when nobody has.
 Check("While testing, the app opens without asking to sign in", !vm.WelcomePart.ShowingWelcome);
 MainWelcomePart.AskToSignInAtStart = true;
@@ -2766,7 +2773,7 @@ Save("client-mail");
     Check("The saved PDF has its pages and the words typed on", PdfPageCount(signed) == 2 && signedText.Contains("Approved by Peter Walsh", StringComparison.Ordinal)
         && signedText.Contains(DateTime.Today.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
     Wait(pdf.SavePicturesCommand.ExecuteAsync(null), "Saving the pages as pictures");
-    Check("The pages can be saved as pictures", Directory.GetFiles(Path.Combine(site, "Quote QU-0042 pages"), "*.png").Length == 2);
+    Check("The pages can be saved as pictures, beside the PDF saved last", Directory.GetFiles(Path.Combine(data, "signed pages"), "*.png").Length == 2);
     Wait(pdf.MakeSmallerCommand.ExecuteAsync(null), "Making a smaller copy");
     Check("Make smaller says what it did", pdf.Message.Length > 0 && !pdf.MessageIsProblem);
     Open(Page.Files);

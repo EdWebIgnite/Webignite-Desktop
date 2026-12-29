@@ -51,12 +51,13 @@ public sealed partial class TimerClock : ObservableObject
     /// Stops the timer and keeps the time as an entry, with the note given when it started or, failing that, this
     /// one. Null when nothing ran or it ran under half a minute, so nothing was kept.
     /// </summary>
-    public TimeEntry? StopAndKeep(string note)
+    /// <param name="noteIsLatest">The note was changed after the timer started, so it goes before the one it started with.</param>
+    public TimeEntry? StopAndKeep(string note, bool noteIsLatest = false)
     {
         if (Running is not { } running)
             return null;
         var ran = DateTimeOffset.Now - running.Started;
-        var entry = TimeRules.Stop(running with { Note = running.Note.Length > 0 ? running.Note : note }, DateTimeOffset.Now);
+        var entry = TimeRules.Stop(running with { Note = noteIsLatest && note.Length > 0 || running.Note.Length == 0 ? note : running.Note }, DateTimeOffset.Now);
         Stop();
         if (entry is not null)
         {

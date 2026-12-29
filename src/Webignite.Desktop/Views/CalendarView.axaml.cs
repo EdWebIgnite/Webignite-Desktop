@@ -28,6 +28,9 @@ public partial class CalendarView : FullBleedView
         Layout.SizeChanged += (_, _) => Narrow();
         // The day's button takes the pointer once pressed, so the drag is started from moves it has handled too.
         DayGrid.AddHandler(PointerMovedEvent, ChipMoved, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        // Let go without dragging, or pressed on something else: nothing is held any more.
+        DayGrid.AddHandler(PointerPressedEvent, (_, _) => chipPressed = null, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        DayGrid.AddHandler(PointerReleasedEvent, (_, _) => chipPressed = null, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         DayGrid.AddHandler(DragDrop.DragOverEvent, DraggedOver);
         DayGrid.AddHandler(DragDrop.DropEvent, Dropped);
     }
@@ -36,7 +39,9 @@ public partial class CalendarView : FullBleedView
     private static readonly DataFormat<string> MonthDrag = DataFormat.CreateInProcessFormat<string>("webignite-month-item");
     private PointerPressedEventArgs? chipPressed;
     private Point chipPressedAt;
-    private AgendaItemViewModel? chipDragging;
+    // What is being dragged, for whichever Calendar it is dropped on: two can be open side by side.
+    private static AgendaItemViewModel? chipDragging;
+    private AgendaItemViewModel? chipPicked;
 
     private void ChipPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -51,7 +56,7 @@ public partial class CalendarView : FullBleedView
         }
         if ((sender as Control)?.DataContext is not AgendaItemViewModel { IsQuote: false, IsInvoice: false } item || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
-        chipDragging = item;
+        chipPicked = item;
         chipPressed = e;
         chipPressedAt = e.GetPosition(this);
     }
@@ -68,8 +73,15 @@ public partial class CalendarView : FullBleedView
         chipPressed = null;
         var data = new DataTransfer();
         data.Add(DataTransferItem.Create(MonthDrag, "item"));
-        await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Move);
-        chipDragging = null;
+        chipDragging = chipPicked;
+        try
+        {
+            await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            chipDragging = null;
+        }
     }
 
     private static DayCellViewModel? DayAt(DragEventArgs e) =>

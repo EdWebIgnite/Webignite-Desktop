@@ -195,13 +195,19 @@ public static class NoteRules
     public static (Notebook Notebook, IReadOnlyList<Note> Moved) RenameFolder(Notebook notebook, IEnumerable<Note> notes, string folder, string typed)
     {
         var name = OneLine(typed).Trim();
-        if (name.Length == 0 || string.Equals(name, folder, StringComparison.Ordinal)
-            || notebook.Folders.Any(f => !string.Equals(f, folder, StringComparison.OrdinalIgnoreCase) && string.Equals(f, name, StringComparison.OrdinalIgnoreCase)))
+        if (!CanRenameFolder(notebook, folder, typed) || string.Equals(name, folder, StringComparison.Ordinal))
             return (notebook, []);
         var renamed = notebook with { Folders = [.. notebook.Folders.Select(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase) ? name : f)] };
         var moved = notes.Where(n => n.NotebookId == notebook.Id && string.Equals(n.Folder, folder, StringComparison.OrdinalIgnoreCase))
             .Select(n => n with { Folder = name }).ToList();
         return (renamed, moved);
+    }
+
+    /// <summary>Whether a folder can have the name typed: not empty, and not another folder's.</summary>
+    public static bool CanRenameFolder(Notebook notebook, string folder, string typed)
+    {
+        var name = OneLine(typed).Trim();
+        return name.Length > 0 && !notebook.Folders.Any(f => !string.Equals(f, folder, StringComparison.OrdinalIgnoreCase) && string.Equals(f, name, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Removes a folder; its notes stay in the notebook, out of any folder.</summary>

@@ -57,20 +57,21 @@ public sealed class MailsOnTheirWay(AppServices services)
     {
         foreach (var left in Kept.Where(k => !now.Contains(k.Id)).ToList())
         {
-            if (accounts.FirstOrDefault(a => a.Id == left.AccountId) is { } account)
+            // From a mailbox removed since: Drafts of the everyday one. With no mailbox at all it stays kept here.
+            var own = accounts.FirstOrDefault(a => a.Id == left.AccountId);
+            if ((own ?? MailAccounts.ForEveryday(accounts)) is not { } account)
+                continue;
+            try
             {
-                try
-                {
-                    await services.Mail.SaveDraftAsync(account, MailReader.Parse(left.Mime));
-                }
-                catch (MailException e)
-                {
-                    AppLog.Write("Putting a mail that didn't go in Drafts", e);
-                    continue;
-                }
-                services.ShowNote?.Invoke("Ignis closed before a mail had gone",
-                    $"\"{left.Subject}\" to {left.To} is in Drafts in {account.Address}. Look in Sent before you send it again.", null);
+                await services.Mail.SaveDraftAsync(account, MailReader.Parse(left.Mime));
             }
+            catch (MailException e)
+            {
+                AppLog.Write("Putting a mail that didn't go in Drafts", e);
+                continue;
+            }
+            services.ShowNote?.Invoke("Ignis closed before a mail had gone",
+                $"\"{left.Subject}\" to {left.To} is in Drafts in {account.Address}{(own is null ? ", as the mailbox it was going from has been removed" : "")}. Look in Sent before you send it again.", null);
             Kept = [.. Kept.Where(k => k.Id != left.Id)];
         }
     }

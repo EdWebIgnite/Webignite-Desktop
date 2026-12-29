@@ -61,7 +61,19 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
     [ObservableProperty] public partial string Query { get; set; } = "";
     [ObservableProperty] public partial SearchHit? Chosen { get; set; }
 
-    public bool NothingFound => Query.Trim().Length > 0 && Results.Count == 0;
+    public bool NothingFound => Query.Trim().Length > 0 && Results.Count == 0 && !StillReading;
+
+    /// <summary>Nothing yet, but mail, file names or the words inside files are still being read.</summary>
+    public bool StillLooking => Query.Trim().Length > 0 && Results.Count == 0 && StillReading;
+
+    private bool readingMail, readingFiles, readingInside;
+    private bool StillReading => readingMail || readingFiles || readingInside;
+
+    private void SayWhetherFound()
+    {
+        OnPropertyChanged(nameof(NothingFound));
+        OnPropertyChanged(nameof(StillLooking));
+    }
     public bool ShowHint => Query.Trim().Length == 0;
 
     [RelayCommand]
@@ -83,6 +95,7 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
         files = [];
         insideWords = new(StringComparer.OrdinalIgnoreCase);
         tagWords = TagWords();
+        readingMail = readingFiles = true;
         Query = "";
         Results.Clear();
         IsOpen = true;
@@ -116,20 +129,36 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
 
     private async Task LoadMail(IReadOnlyList<string> accounts, int at)
     {
-        var found = await Task.Run(() => services.Store.FindMail(accounts, _ => true, 1500));
-        if (!IsOpen || at != opening)
-            return;
-        mail = found;
-        Refresh();
+        try
+        {
+            var found = await Task.Run(() => services.Store.FindMail(accounts, _ => true, 1500));
+            if (IsOpen && at == opening)
+                mail = found;
+        }
+        finally
+        {
+            if (at == opening)
+                readingMail = false;
+        }
+        if (IsOpen && at == opening)
+            Refresh();
     }
 
     private async Task LoadFiles(string? root, IReadOnlyList<string> recents, int at)
     {
-        var found = await Files.FileIndex.ReadAsync(root, recents);
-        if (!IsOpen || at != opening)
-            return;
-        files = found;
-        Refresh();
+        try
+        {
+            var found = await Files.FileIndex.ReadAsync(root, recents);
+            if (IsOpen && at == opening)
+                files = found;
+        }
+        finally
+        {
+            if (at == opening)
+                readingFiles = false;
+        }
+        if (IsOpen && at == opening)
+            Refresh();
     }
 
     // The file names, tags, mail and words are let go when the box closes; they're read again next time.
@@ -137,6 +166,7 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
     {
         IsOpen = false;
         opening++;
+        readingMail = readingFiles = readingInside = false;
         lookingInside?.Cancel();
         lookingInside = null;
         opened = new SearchSources();
@@ -159,12 +189,16 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
     {
         lookingInside?.Cancel();
         lookingInside = null;
+        readingInside = false;
         var root = Files.FileOps.ClientRoot(services.Settings.Files);
         if (!IsOpen || root is null || query.Trim().Length < ShortestToLookInside)
         {
             InsideLoaded = Task.CompletedTask;
+            SayWhetherFound();
             return;
         }
+        readingInside = true;
+        SayWhetherFound();
         var stop = new CancellationTokenSource();
         lookingInside = stop;
         InsideLoaded = LookInsideAsync(root, query, stop.Token);
@@ -189,6 +223,14 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
         {
             // Typing carried on, or the box closed.
         }
+        finally
+        {
+            if (!stop.IsCancellationRequested)
+            {
+                readingInside = false;
+                SayWhetherFound();
+            }
+        }
     }
 
     private SearchSources Sources()
@@ -207,7 +249,7 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
         foreach (var hit in QuickSearch.Find(Query, Sources()))
             Results.Add(hit);
         Chosen = Results.FirstOrDefault(h => (h.Kind, h.Title, h.FilePath) == picked) ?? Results.FirstOrDefault();
-        OnPropertyChanged(nameof(NothingFound));
+        SayWhetherFound();
         OnPropertyChanged(nameof(ShowHint));
     }
 

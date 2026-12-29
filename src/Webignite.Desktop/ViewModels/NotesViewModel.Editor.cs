@@ -53,6 +53,9 @@ public sealed partial class NotesViewModel
     private void Show(Note? note)
     {
         StopSaveTimer();
+        // A message about the last thing done goes once another note is opened.
+        if (note?.Id != Open?.Id)
+            Message = "";
         loading = true;
         Open = note;
         Title = note?.Title ?? "";

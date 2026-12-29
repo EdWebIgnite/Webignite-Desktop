@@ -79,24 +79,15 @@ public static partial class RichText
     public static string ToText(RichDocument document)
     {
         var text = new StringBuilder();
-        var number = 0;
-        var numberIndent = -1;
+        var numbers = new ListNumbers();
         foreach (var block in document.Blocks)
         {
+            var number = numbers.Next(block);
             if (text.Length > 0)
                 text.Append('\n');
             switch (block)
             {
                 case TextBlock paragraph:
-                    if (paragraph.List == ListKind.Number)
-                    {
-                        number = numberIndent == paragraph.Indent ? number + 1 : 1;
-                        numberIndent = paragraph.Indent;
-                    }
-                    else
-                    {
-                        numberIndent = -1;
-                    }
                     var pad = new string(' ', paragraph.Indent * 2);
                     var mark = paragraph.List switch
                     {
@@ -108,15 +99,12 @@ public static partial class RichText
                     text.Append(pad).Append(mark).Append(Words(paragraph).Replace("\n", "\n" + pad + new string(' ', mark.Length)));
                     break;
                 case TableBlock table:
-                    numberIndent = -1;
                     text.AppendJoin('\n', table.Rows.Select(row => string.Join(" | ", row.Select(c => Words(c).Replace('\n', ' ')))));
                     break;
                 case RuleBlock:
-                    numberIndent = -1;
                     text.Append("----------");
                     break;
                 default:
-                    numberIndent = -1;
                     // Pictures have no words; the line stays so the spacing reads the same.
                     break;
             }

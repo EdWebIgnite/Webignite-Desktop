@@ -56,15 +56,36 @@ public partial class SettingsViewModel
             SayShortcut(which, problem!, true);
             return;
         }
+        if (hotkey.Everyday() is { } everyday)
+        {
+            SayShortcut(which, Here.KeyNames(everyday), true);
+            return;
+        }
         if (Clash(hotkey, which) is { } clash)
         {
             SayShortcut(which, clash, true);
             return;
         }
+        var before = KeysOf(which);
         KeepShortcut(which, hotkey.ToString());
-        var taken = services.ApplyShortcut?.Invoke(which);
-        SayShortcut(which, taken ?? Here.KeyNames(GlobalShortcuts.SetHint(which, hotkey)), taken is not null);
+        if (services.ApplyShortcut?.Invoke(which) is { } taken)
+        {
+            // Another program has them: the keys that worked before are put back.
+            KeepShortcut(which, before);
+            var works = services.ApplyShortcut(which) is null && before.Length > 0;
+            SayShortcut(which, taken + (works ? $" {Here.KeyNames(before)} still works." : ""), true);
+            return;
+        }
+        SayShortcut(which, Here.KeyNames(GlobalShortcuts.SetHint(which, hotkey)), false);
     }
+
+    private string KeysOf(GlobalShortcut which) => GlobalShortcuts.Keys(which, services.Settings.Screenshots, services.Settings.Notes.QuickShortcut);
+
+    /// <summary>
+    /// A shortcut's box has the cursor: the shortcuts that work from any program are let go meanwhile, so pressing one
+    /// to set it doesn't also run it.
+    /// </summary>
+    public void PickingKeys(bool picking) => services.HoldShortcuts?.Invoke(picking);
 
     [RelayCommand]
     private void ShortcutOff(GlobalShortcut which)
@@ -90,7 +111,7 @@ public partial class SettingsViewModel
     /// <summary>Puts a shortcut's saved keys, or "Off", in its box.</summary>
     private void ShowShortcut(GlobalShortcut which)
     {
-        var keys = GlobalShortcuts.Keys(which, services.Settings.Screenshots, services.Settings.Notes.QuickShortcut);
+        var keys = KeysOf(which);
         var shown = keys.Length > 0 ? Here.KeyNames(keys) : "Off";
         switch (which)
         {
@@ -118,7 +139,7 @@ public partial class SettingsViewModel
     {
         services.Settings.Screenshots = services.Settings.Screenshots with { Folder = folder };
         OnPropertyChanged(nameof(ScreenshotFolder));
-        Say("Screenshots without a client go to " + folder + ".");
+        Shortcut("Screenshots without a client go to " + folder + ".", false);
     }
 
     private void Shortcut(string message, bool problem)

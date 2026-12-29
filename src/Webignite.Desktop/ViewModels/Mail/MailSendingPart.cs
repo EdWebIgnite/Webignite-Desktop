@@ -153,11 +153,22 @@ public sealed partial class MailSendingPart(AppServices services, MailViewModel 
     }
 
     /// <summary>Takes a draft off the send-later list, e.g. when it is opened to edit or Don't send is clicked.</summary>
-    internal void Unschedule(string accountId, uint draftUid)
+    internal ScheduledSend? Unschedule(string accountId, uint draftUid)
     {
         var settings = services.Settings.SendLater;
         if (SendLater.For(settings.Scheduled, accountId, draftUid) is not { } item)
-            return;
+            return null;
         services.Settings.SendLater = settings with { Scheduled = settings.Scheduled.Where(s => s.Id != item.Id).ToList() };
+        return item;
+    }
+
+    /// <summary>
+    /// A draft was opened to change. Saving it makes a new one, so a send set for this one would find nothing, or send
+    /// the old words: it is taken off, and the editor says so.
+    /// </summary>
+    internal void EditorOpened(string accountId, uint draftUid)
+    {
+        if (Unschedule(accountId, draftUid) is { } item)
+            page.Composer?.WasScheduled(item);
     }
 }

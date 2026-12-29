@@ -88,13 +88,23 @@ internal sealed class Program
             Files.MacDesk.Alert("Ignis has to close", text);
     }
 
+    /// <summary>Something to know before there is a window to say it in.</summary>
+    internal static void Tell(string text)
+    {
+        AppLog.Write(text);
+        if (OperatingSystem.IsWindows() && MessageBoxW(IntPtr.Zero, text, "Ignis", 0x40 /* MB_ICONINFORMATION */) == 0)
+            AppLog.Write("That message couldn't be shown");
+        if (OperatingSystem.IsMacOS())
+            Files.MacDesk.Alert("Ignis", text);
+    }
+
     /// <summary>
     /// Asked when the data on this PC can't be unlocked: start empty, with the old data kept, so a backup can be restored
     /// from Settings? False leaves everything as it is, and Ignis closes saying why.
     /// </summary>
     internal static bool AskToStartEmpty(DataLockedException error)
     {
-        AppLog.Write("The data couldn't be unlocked", error);
+        AppLog.Write("The data couldn't be opened", error);
         var text = error.Message + "\n\nStart Ignis empty now, so you can restore a backup? Then open Settings, Backups and pick Restore a backup.\n\n"
             + "What is on this PC isn't deleted: it is moved to a folder of its own in\n" + DataPaths.Root();
         if (OperatingSystem.IsMacOS())

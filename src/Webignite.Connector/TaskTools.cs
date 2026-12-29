@@ -51,11 +51,12 @@ public sealed class TaskTools(AssistantTasks tasks)
         [Description("The due date as yyyy-MM-dd, or none to clear it.")] string? due = null,
         [Description("New notes, in place of the old ones.")] string? notes = null,
         [Description("true to tick it off, false to open it again.")] bool? done = null,
-        [Description("A time it's due by, as HH:mm (24-hour), or none to clear it. Ignis reminds the user before it.")] string? due_time = null)
+        [Description("A time it's due by, as HH:mm (24-hour), or none to clear it. Ignis reminds the user before it.")] string? due_time = null,
+        McpServer? server = null)
     {
         try
         {
-            return Json(tasks.Update(todo, title, due, notes, done, due_time));
+            return Json(tasks.Update(todo, title, due, notes, done, due_time, Assistant.Name(server)));
         }
         catch (ArgumentException e)
         {

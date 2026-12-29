@@ -92,24 +92,29 @@ public static class MyMailboxes
     /// <summary>
     /// Matches the phone to the PC by address. A mailbox the PC has and the phone doesn't is added, when the PC sent
     /// its password. One both have takes the PC's settings and password where they differ. One the PC sent before
-    /// (<paramref name="cameBefore"/>) and no longer has is removed; one put on the phone some other way stays.
+    /// (<paramref name="cameBefore"/>) and no longer has is removed; one put on the phone some other way stays. What was
+    /// done on the phone stands: one taken off there (<paramref name="takenOff"/>) doesn't come back, and a signature
+    /// written there (<paramref name="ownSignature"/>) is kept.
     /// </summary>
     public static MailboxChanges Plan(
         IReadOnlyList<MailAccount> onPhone, Func<MailAccount, string?> passwordOnPhone,
-        IReadOnlyList<MailboxFromPc> fromPc, IEnumerable<string> cameBefore)
+        IReadOnlyList<MailboxFromPc> fromPc, IEnumerable<string> cameBefore,
+        IEnumerable<string>? takenOff = null, IEnumerable<string>? ownSignature = null)
     {
         ArgumentNullException.ThrowIfNull(onPhone);
         ArgumentNullException.ThrowIfNull(passwordOnPhone);
         ArgumentNullException.ThrowIfNull(fromPc);
         var phone = onPhone.GroupBy(a => a.Address, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var pc = fromPc.GroupBy(m => m.Address, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+        var off = (takenOff ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var signed = (ownSignature ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var add = new List<MailboxFromPc>();
         var change = new List<(MailAccount, string?)>();
         foreach (var mailbox in pc)
         {
             if (!phone.TryGetValue(mailbox.Address, out var account))
             {
-                if (mailbox.Password is not null)
+                if (mailbox.Password is not null && !off.Contains(mailbox.Address))
                     add.Add(mailbox);
                 continue;
             }
@@ -123,7 +128,7 @@ public static class MyMailboxes
                 UserName = mailbox.UserName,
                 SmtpUserName = mailbox.SmtpUserName,
                 SignInWith = mailbox.SignInWith,
-                Signature = mailbox.Signature ?? account.Signature,
+                Signature = signed.Contains(mailbox.Address) ? account.Signature : mailbox.Signature ?? account.Signature,
                 SendsInvoices = mailbox.SendsInvoices,
             };
             var password = mailbox.Password is { } p && p != passwordOnPhone(account) ? p : null;

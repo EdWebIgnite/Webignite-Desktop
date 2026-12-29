@@ -13,7 +13,14 @@ public sealed record BackupSettings
 }
 
 /// <summary>A backup file found in the backup folder.</summary>
-public sealed record BackupFile(string Path, DateTimeOffset Made);
+public sealed record BackupFile(string Path, DateTimeOffset Made)
+{
+    /// <summary>The PC it was made on; null for one from before the name said so.</summary>
+    public string? Pc { get; init; }
+}
+
+/// <summary>The data a restore put aside before it, in a folder of its own.</summary>
+public sealed record KeptAside(string Path, DateTimeOffset At, long Bytes);
 
 public static class BackupRules
 {
@@ -24,22 +31,71 @@ public static class BackupRules
 
     /// <summary>A backup is due once a day, and straight away if there has never been one.</summary>
     public static bool IsDue(BackupSettings settings, DateTimeOffset now) =>
-        settings.LastBackup is not { } last || now - last >= Every;
+        Believable(settings, now).LastBackup is not { } last || now - last >= Every;
 
-    /// <summary>"Webignite backup 2026-11-01 1030.wbak", in local time so it sorts and reads naturally.</summary>
-    public static string FileName(DateTimeOffset made) =>
-        "Webignite backup " + made.ToLocalTime().ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture) + Extension;
+    /// <summary>
+    /// The settings with a last backup that hasn't happened yet (the clock was once wrong) taken as one that is due, so
+    /// a wrong date doesn't stop backups until it comes. A few minutes ahead is only a clock put right.
+    /// </summary>
+    public static BackupSettings Believable(BackupSettings settings, DateTimeOffset now) =>
+        settings.LastBackup is { } last && last > now.AddMinutes(10) ? settings with { LastBackup = now - Every } : settings;
+
+    /// <summary>
+    /// "Webignite backup 2026-11-01 103000 (EDDIE-PC).wbak", in local time so it sorts and reads naturally, with the PC
+    /// it is from, as two PCs can share one folder.
+    /// </summary>
+    public static string FileName(DateTimeOffset made, string? pc = null) =>
+        "Webignite backup " + made.ToLocalTime().ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture) + (Clean(pc) is { } name ? $" ({name})" : "") + Extension;
+
+    // Only what any file name can hold.
+    private static string? Clean(string? pc) =>
+        new string([.. (pc ?? "").Where(c => char.IsLetterOrDigit(c) || c is '-' or '_')]) is { Length: > 0 } name ? name : null;
 
     /// <summary>Reads the time back out of a backup file name, or null for any other file.</summary>
-    public static DateTimeOffset? MadeAt(string fileName)
+    public static DateTimeOffset? MadeAt(string fileName) => Read(fileName)?.Made;
+
+    /// <summary>A backup file by its name, or null for any other file.</summary>
+    public static BackupFile? Of(string path) =>
+        Read(Path.GetFileName(path)) is { } read ? new BackupFile(path, read.Made) { Pc = read.Pc } : null;
+
+    private static (DateTimeOffset Made, string? Pc)? Read(string fileName)
     {
         const string prefix = "Webignite backup ";
+        const string pattern = "yyyy-MM-dd HHmmss";
         if (!fileName.StartsWith(prefix, StringComparison.Ordinal) || !fileName.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
             return null;
-        var stamp = fileName[prefix.Length..^Extension.Length];
-        return DateTime.TryParseExact(stamp, "yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var local)
-            ? new DateTimeOffset(local)
+        var rest = fileName[prefix.Length..^Extension.Length];
+        string? pc = null;
+        if (rest.Length > pattern.Length)
+        {
+            if (!rest[pattern.Length..].StartsWith(" (", StringComparison.Ordinal) || !rest.EndsWith(')') || rest.Length < pattern.Length + 4)
+                return null;
+            pc = rest[(pattern.Length + 2)..^1];
+            rest = rest[..pattern.Length];
+        }
+        return DateTime.TryParseExact(rest, pattern, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var local)
+            ? (new DateTimeOffset(local), pc)
             : null;
+    }
+
+    /// <summary>The backups that are this PC's to thin out: its own, and those from before the name said whose they are.</summary>
+    public static IReadOnlyList<BackupFile> OfThisPc(IEnumerable<BackupFile> files, string? pc)
+    {
+        var mine = Clean(pc);
+        return [.. files.Where(f => f.Pc is null || string.Equals(f.Pc, mine, StringComparison.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>What Settings says about data restores put aside, with what it takes up; empty when there is none.</summary>
+    public static string AsideText(IReadOnlyList<KeptAside> kept, DateTimeOffset now)
+    {
+        if (kept.Count == 0)
+            return "";
+        var size = Files.FileSizes.Format(kept.Sum(k => k.Bytes));
+        var newest = kept.Max(k => k.At).ToLocalTime();
+        var when = newest.Date == now.ToLocalTime().Date ? "today" : "on " + newest.ToString("d MMMM yyyy", CultureInfo.CurrentCulture);
+        return kept.Count == 1
+            ? $"Your data from before the restore {when} is still kept on this PC and takes up {size}. Once you're happy with the restore you can delete it."
+            : $"Your data from before {kept.Count} restores, the last {when}, is still kept on this PC and takes up {size}. Once you're happy with the last one you can delete it.";
     }
 
     /// <summary>

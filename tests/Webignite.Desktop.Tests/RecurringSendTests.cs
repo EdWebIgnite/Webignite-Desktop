@@ -136,10 +136,11 @@ public sealed class RecurringSendTests
     {
         using var app = new TestApp();
         MadeHere(app);
-        app.Store.SetSetting("companies", new CompanySettings { Companies = [new Company("za", "Karoo Studio", "blue") { VatRegistered = true, VatRate = 15 }] });
+        app.Store.SetSetting("companies", new CompanySettings { Companies = [new Company("za", "Karoo Studio", "blue") { VatRegistered = true, VatRate = 15, MailboxId = "gone" }] });
         var (main, page) = Open(app);
         var asked = page.Rows.Single().SendDetail;
         Assert.StartsWith(Money.Show(517.50m), asked, StringComparison.Ordinal);
+        Assert.Contains("Karoo Studio's own mailbox isn't on this PC, so this goes from the usual one.", asked, StringComparison.Ordinal);
 
         await page.Rows.Single().SendNowCommand.ExecuteAsync(null);
 

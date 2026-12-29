@@ -65,7 +65,7 @@ public sealed class MailTools(AssistantTools tools)
         + "To reply, pass reply_to_id: the draft is then addressed and threaded like a reply, quotes the original, and "
         + "only needs body. The mailbox signature is added for you, so don't write one. "
         + "Files can go with it (attachments): another mail's attachment, a quote or invoice already sent to the client, "
-        + "a file in a client's folder or a folder from list_file_folders, or a file you wrote. 25 MB in all at most. "
+        + "a file in a client's folder or a folder from list_file_folders, or a file you wrote. 18 MB in all at most. "
         + "Saving the same mail again replaces your earlier draft, so add a forgotten file by saving it again with every file.")]
     public Task<string> CreateDraft(
         [Description("The text of the mail, without a signature. Plain text; blank lines between paragraphs.")] string body,

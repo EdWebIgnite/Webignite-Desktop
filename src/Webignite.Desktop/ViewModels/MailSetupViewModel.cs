@@ -77,7 +77,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         {
             bytes = File.ReadAllBytes(path);
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Say("Couldn't read that picture: " + e.Message, true);
             return;
@@ -280,6 +280,9 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
             // Offline, or the address changed meanwhile: the servers guessed from the address stay.
         }
     }
+
+    /// <summary>Something is typed for a new mailbox and not saved yet.</summary>
+    public bool HasTyped => IsOpen && !IsEditing && (Address.Length > 0 || Password.Length > 0 || DisplayName.Length > 0 || Signature.Length > 0);
 
     public void StartNew()
     {
@@ -575,7 +578,23 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     {
         if (editing is null)
             return;
+        var gone = editing.Id;
         await services.Mail.RemoveAccountAsync(editing);
+        // Its watch stops now, and what was set up for it goes too: its rules, mail set for later and snoozes.
+        services.MailWatch.Keep(services.Store.ListMailAccounts());
+        services.Settings.ChangeMailRules(rules => rules with
+        {
+            Rules = [.. rules.Rules.Where(r => r.AccountId != gone)],
+            RanUpTo = rules.RanUpTo.Where(r => r.Key != gone).ToDictionary(), LookedAt = rules.LookedAt.Where(r => r.Key != gone).ToDictionary(),
+        });
+        var snooze = services.Settings.Snooze;
+        services.Settings.Snooze = snooze with { Snoozed = [.. snooze.Snoozed.Where(s => s.AccountId != gone)], Woken = [.. snooze.Woken.Where(w => w.AccountId != gone)] };
+        var later = services.Settings.SendLater;
+        var unsent = later.Scheduled.Count(s => s.AccountId == gone);
+        services.Settings.SendLater = later with { Scheduled = [.. later.Scheduled.Where(s => s.AccountId != gone)] };
+        if (unsent > 0)
+            services.ShowNote?.Invoke("Mail set for later won't go",
+                $"{Webignite.Core.Wording.Count(unsent, "mail")} set to go later from {editing.Address} {(unsent == 1 ? "is" : "are")} still in Drafts on its mail server.", null);
         IsOpen = false;
         done(true);
     }

@@ -104,7 +104,7 @@ public sealed partial class ClientViewModel(PhoneShell shell, string clientId) :
     {
         var site = Website.Contains("://", StringComparison.Ordinal) ? Website : "https://" + Website;
         if (Uri.TryCreate(site, UriKind.Absolute, out var link))
-            Services.Phone.OpenLink(link);
+            Shell.OpenLink(link);
     }
 
     [RelayCommand]

@@ -79,6 +79,7 @@ public static class Statementing
                 Cc = cc,
                 NoAddress = $"No email address is saved for {ready.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
+                Note = services.Drafts.WithMailboxNote(companyId, null),
                 AfterSent = _ =>
                 {
                     services.Settings.StatementsSent = Statements.MarkSent(services.Settings.StatementsSent, customer, DateOnly.FromDateTime(DateTime.Today), companyId);

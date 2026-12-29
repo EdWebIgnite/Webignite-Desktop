@@ -16,6 +16,7 @@ public sealed partial class CompareToolViewModel : ViewModelBase, IDisposable
     }
 
     private Action? stopCompare;
+    private int comparisons;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RunCompareCommand))]
@@ -57,7 +58,9 @@ public sealed partial class CompareToolViewModel : ViewModelBase, IDisposable
         (CompareLeft, CompareRight) = (left, right);
         comparedFolders = null;
         CanGoBackToFolders = false;
-        RunCompareCommand.Execute(null);
+        // One still running is for other files: it is stopped, and what it finds is dropped.
+        stopCompare?.Invoke();
+        RunCompare().Forget("Comparing");
     }
 
     [RelayCommand(CanExecute = nameof(CanRunCompare))]
@@ -77,6 +80,7 @@ public sealed partial class CompareToolViewModel : ViewModelBase, IDisposable
             return;
         }
         // Two big folders can take minutes to read; closing the window stops it.
+        var turn = ++comparisons;
         using var source = new CancellationTokenSource();
         stopCompare = source.Cancel;
         var stop = source.Token;
@@ -88,6 +92,8 @@ public sealed partial class CompareToolViewModel : ViewModelBase, IDisposable
             if (leftIsFolder)
             {
                 var (rows, summary) = await Task.Run(() => FileComparer.Folders(left, right, stop), stop);
+                if (turn != comparisons)
+                    return;
                 comparedFolders = (left, right);
                 CanGoBackToFolders = false;
                 compared = [];
@@ -101,6 +107,8 @@ public sealed partial class CompareToolViewModel : ViewModelBase, IDisposable
             else
             {
                 var result = await Task.Run(() => FileComparer.Files(left, right, ignoreSpaces));
+                if (turn != comparisons)
+                    return;
                 compared = result.Rows ?? [];
                 CompareFolderRows.Clear();
                 ShowCompareRows();
@@ -109,17 +117,22 @@ public sealed partial class CompareToolViewModel : ViewModelBase, IDisposable
         }
         catch (OperationCanceledException)
         {
-            CompareSaid("Stopped.", problem: false);
+            if (turn == comparisons)
+                CompareSaid("Stopped.", problem: false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            CompareSaid("That couldn't be read: " + e.Message, problem: true);
+            if (turn == comparisons)
+                CompareSaid("That couldn't be read: " + e.Message, problem: true);
         }
         finally
         {
-            stopCompare = null;
-            CompareBusy = false;
-            OnPropertyChanged(nameof(HasCompareFolderRows));
+            if (turn == comparisons)
+            {
+                stopCompare = null;
+                CompareBusy = false;
+                OnPropertyChanged(nameof(HasCompareFolderRows));
+            }
         }
     }
 

@@ -362,6 +362,10 @@ public static class MyPages
     public static MyPage Remove(MyPage page, string id) =>
         page with { Widgets = [.. page.Widgets.Where(w => w.Id != id)] };
 
+    /// <summary>A removed widget back where it was; one put there since goes down.</summary>
+    public static MyPage PutBack(MyPage page, Widget widget) => page.Widgets.Any(w => w.Id == widget.Id) ? page
+        : Move(page with { Widgets = [.. page.Widgets, widget] }, widget.Id, widget.Column, widget.Row);
+
     /// <summary>Puts the Files widget on another folder.</summary>
     /// <summary>A widget's colours and their intensity, kept in the one place; a plain look clears them.</summary>
     public static MyPage SetLook(MyPage page, string id, TileLook? look) => page with

@@ -26,6 +26,16 @@ public class MailException(string message, Exception? inner = null) : Exception(
 public sealed class MailUnreadableException(Exception? inner = null)
     : MailException("This mail can't be shown, as it is damaged or cut short. Open it in another mail program, or ask for it to be sent again.", inner);
 
+/// <summary>Mail from several folders was being moved and the server stopped part way: what did move, so it can be told and undone.</summary>
+public sealed class MailPartlyMovedException(string message, IReadOnlyList<MailSummary> gone, IReadOnlyList<MailMoved> moved, Exception? inner = null) : MailException(message, inner)
+{
+    /// <summary>The mail that moved, as it was before.</summary>
+    public IReadOnlyList<MailSummary> Gone => gone;
+
+    /// <summary>Where each of them went, for Undo; one the server gave no number for isn't here.</summary>
+    public IReadOnlyList<MailMoved> Moved => moved;
+}
+
 /// <summary>The connection broke while the mail was being handed over: it may or may not have gone. Never sent again on its own.</summary>
 public sealed class MailMayHaveGoneException(string message, Exception? inner = null) : MailException(message, inner);
 
@@ -50,13 +60,40 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
 
     public bool HasPassword(MailAccount account) => !string.IsNullOrEmpty(secrets.Read(SecretName(account)));
 
-    public void SavePassword(MailAccount account, string password) => secrets.Write(SecretName(account), password);
+    public void SavePassword(MailAccount account, string password)
+    {
+        secrets.Write(SecretName(account), password);
+        refused.TryRemove(account.Id, out _);
+    }
+
+    // Mailboxes whose server said no to the password, so it isn't tried again at every check (RefusedSignIn).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (MailAccount Account, string Password, int Times, DateTimeOffset Until)> refused = new();
+
+    /// <summary>The time now, which tests move on.</summary>
+    internal Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
+
+    /// <summary>What to say when this mailbox's password was refused and it isn't time to try it again; null when it can be tried.</summary>
+    public string? WaitsForPassword(MailAccount account) => WaitsForPassword(account, secrets.Read(SecretName(account)) ?? "");
+
+    private string? WaitsForPassword(MailAccount account, string password) =>
+        refused.TryGetValue(account.Id, out var no) && no.Password == password && MailAccounts.SameSignIn(no.Account, account)
+        && no.Account.SmtpHost == account.SmtpHost && Now() < no.Until ? RefusedSignIn.Message(no.Until) : null;
+
+    private void PasswordRefused(MailAccount account, string password)
+    {
+        // A token turned down is not a wrong password: the next try gets a new one (Explain), so nothing waits.
+        if (MailAccounts.UsesToken(account))
+            return;
+        var times = refused.TryGetValue(account.Id, out var before) && before.Password == password ? before.Times + 1 : 1;
+        refused[account.Id] = (account, password, times, Now() + RefusedSignIn.WaitAfter(times));
+    }
 
     /// <summary>What the mailbox signs in to its servers with: the saved password, or an access token got with it (<see cref="MailTokens"/>).</summary>
     public Task<string> ForSignInAsync(MailAccount account, string saved, CancellationToken cancel = default) => Tokens.ForSignInAsync(account, saved, cancel);
 
     public async Task RemoveAccountAsync(MailAccount account)
     {
+        refused.TryRemove(account.Id, out _);
         if (connections.TryRemove(account.Id, out var connection))
             await connection.DisposeWhenFreeAsync();
         secrets.Delete(SecretName(account));
@@ -124,11 +161,17 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
         }, cancel);
 
         var known = store.ListMailFolders(account.Id).ToDictionary(f => f.Path);
+        var roles = MailFolders.Roles([.. folders.Select(f => (f.FullName, f.DirectorySeparator, SaidRole(f)))]);
         foreach (var folder in folders)
         {
-            var role = Role(folder);
-            store.SaveMailFolder((known.GetValueOrDefault(folder.FullName) ?? new MailFolder { AccountId = account.Id, Path = folder.FullName, Name = "" })
-                with { Name = MailFolders.DisplayName(folder.FullName, folder.DirectorySeparator, role), Role = role });
+            var role = roles[folder.FullName];
+            store.SaveMailFolder((known.GetValueOrDefault(folder.FullName) ?? new MailFolder { AccountId = account.Id, Path = folder.FullName, Name = "" }) with
+            {
+                Name = MailFolders.DisplayName(folder.FullName, folder.DirectorySeparator, role),
+                Role = role,
+                Separator = Separator(folder),
+                ServerSays = SaidRole(folder) is not null,
+            });
         }
         store.KeepOnlyMailFolders(account.Id, folders.Select(f => f.FullName).ToList());
 
@@ -177,9 +220,14 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
                     store.SaveMailSummaries(summaries.Select(s => ToSummary(account.Id, path, s)));
                 }
 
-                // Read and flag marks can change from your phone, so the newest ones are checked each time.
-                var recent = store.KnownMailUids(account.Id, path).OrderByDescending(u => u).Take(500).Select(u => new UniqueId(u)).ToList();
-                if (recent.Count > 0)
+                var unread = await folder.SearchAsync(SearchQuery.NotSeen, cancel);
+                // Read and flag marks can change from your phone, so the newest ones are checked each time, and the older ones
+                // when the server's lists of what is unread and flagged among them aren't what they were.
+                var kept = store.KnownMailUids(account.Id, path).OrderByDescending(u => u).ToList();
+                var olderMarks = kept.Count <= CheckedEachTime ? null
+                    : OlderMarks(kept.Skip(CheckedEachTime), unread, await folder.SearchAsync(SearchQuery.Flagged, cancel));
+                var toCheck = olderMarks == cached.OlderMarks ? kept.Take(CheckedEachTime) : kept;
+                foreach (var recent in toCheck.Select(u => new UniqueId(u)).Chunk(CheckedEachTime))
                 {
                     var flags = await folder.FetchAsync(recent, MessageSummaryItems.UniqueId | MessageSummaryItems.Flags, cancel);
                     var cachedNow = store.GetMailSummaries(account.Id, path, recent.Select(u => u.Id).ToHashSet());
@@ -205,10 +253,10 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
                     store.SaveMailSummaries(changed);
                 }
 
-                var unread = await folder.SearchAsync(SearchQuery.NotSeen, cancel);
                 store.SaveMailFolder(cached with
                 {
                     UidValidity = folder.UidValidity,
+                    OlderMarks = olderMarks,
                     Total = folder.Count,
                     Unread = unread.Count,
                     Synced = DateTimeOffset.UtcNow,
@@ -222,6 +270,57 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
         }, cancel);
     }
 
+    // How many of a folder's newest have their marks compared at every check.
+    private const int CheckedEachTime = 500;
+
+    private static string OlderMarks(IEnumerable<uint> older, IEnumerable<UniqueId> unread, IEnumerable<UniqueId> flagged)
+    {
+        var those = older.ToHashSet();
+        string Of(IEnumerable<UniqueId> marked) => string.Join(',', marked.Select(u => u.Id).Where(those.Contains).Order());
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(Of(unread) + "|" + Of(flagged))));
+    }
+
+    /// <summary>
+    /// Marks everything in a folder read, on the server, also the mail that isn't kept on this PC. Returns the mail kept
+    /// here that changed, as it is now.
+    /// </summary>
+    public async Task<IReadOnlyList<MailSummary>> MarkAllReadAsync(MailAccount account, string path, CancellationToken cancel = default)
+    {
+        var unread = await WithImap(account, async imap =>
+        {
+            var folder = await imap.GetFolderAsync(path, cancel);
+            await folder.OpenAsync(FolderAccess.ReadWrite, cancel);
+            try
+            {
+                CheckNumbers(account, path, folder);
+                var there = await folder.SearchAsync(SearchQuery.NotSeen, cancel);
+                foreach (var some in there.Chunk(1000))
+                    await folder.StoreAsync(some, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Seen) { Silent = true }, cancel);
+                return there.Select(u => u.Id).ToHashSet();
+            }
+            finally
+            {
+                await folder.CloseAsync(false, cancel);
+            }
+        }, cancel);
+        // Also what this PC still has as unread, though the server doesn't.
+        var updated = await Task.Run(() => store.ListMailSummaries(account.Id, path, int.MaxValue).Where(m => !m.Seen || unread.Contains(m.Uid)).Select(m => m with { Seen = true }).ToList(), cancel);
+        store.SaveMailSummaries(updated);
+        if (store.ListMailFolders(account.Id).FirstOrDefault(f => f.Path == path) is { } kept)
+            store.SaveMailFolder(kept with { Unread = 0 });
+        return updated;
+    }
+
+    /// <summary>
+    /// A server that numbers a folder's mail afresh says so with a new number for the folder itself. The numbers kept here
+    /// then stand for other mail, so nothing is read, marked, moved or deleted by them until the folder is read again.
+    /// </summary>
+    private void CheckNumbers(MailAccount account, string path, IMailFolder folder)
+    {
+        if (store.ListMailFolders(account.Id).FirstOrDefault(f => f.Path == path) is { UidValidity: not 0 } kept && folder.UidValidity != 0 && folder.UidValidity != kept.UidValidity)
+            throw new MailException($"The mail server has numbered the mail in {kept.Name} afresh, so nothing was changed. Check for mail, then try again.");
+    }
+
     /// <summary>The whole message, from this PC if it was opened before, otherwise from the server.</summary>
     public async Task<byte[]> GetMessageAsync(MailAccount account, string path, uint uid, CancellationToken cancel = default)
     {
@@ -233,6 +332,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
             await folder.OpenAsync(FolderAccess.ReadOnly, cancel);
             try
             {
+                CheckNumbers(account, path, folder);
                 var message = await folder.GetMessageAsync(new UniqueId(uid), cancel);
                 using var buffer = new MemoryStream();
                 await message.WriteToAsync(buffer, cancel);
@@ -426,6 +526,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
                 await folder.OpenAsync(FolderAccess.ReadWrite, cancel);
                 try
                 {
+                    CheckNumbers(account, group.Key, folder);
                     // Without a place for categories on the server, they are kept with the copy on this PC only.
                     if (request.Keywords.Count > 0)
                     {
@@ -454,18 +555,42 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
         if (moving.Count == 0)
             return [];
         var newUids = new Dictionary<(string Folder, uint Uid), uint>();
-        await WithImap(account, async imap =>
+        var emptied = new HashSet<string>(StringComparer.Ordinal); // the folders whose mail has moved
+        MailException? stopped = null;
+        try
+        {
+            await MoveOnServer();
+        }
+        catch (MailException e) when (emptied.Count > 0)
+        {
+            stopped = e; // some of it has moved: that is kept and told, whatever came after
+        }
+        var gone = moving.Where(m => emptied.Contains(m.Folder)).ToList();
+        foreach (var group in gone.GroupBy(m => m.Folder))
+            store.DeleteMailMessages(account.Id, group.Key, group.Select(m => m.Uid).ToList());
+        var moved = MailMoves.Moved(gone, target, newUids);
+        // Shown in the folder it went to straight away, when that folder is already kept on this PC. One never read yet
+        // is left to its first sync, which would otherwise take these for all it has and fetch nothing older.
+        if (store.ListMailFolders(account.Id).FirstOrDefault(f => f.Path == target) is { Synced: not null, UidValidity: not 0 })
+            store.SaveMailSummaries(moved.Select(m => m.Now));
+        return stopped is not null && gone.Count < moving.Count
+            ? throw new MailPartlyMovedException(MailMoves.Partly(gone.Count, moving.Count, stopped.Message), gone, moved, stopped)
+            : moved;
+
+        Task<bool> MoveOnServer() => WithImap(account, async imap =>
         {
             var destination = await imap.GetFolderAsync(target, cancel);
-            foreach (var group in moving.GroupBy(m => m.Folder))
+            foreach (var group in moving.Where(m => !emptied.Contains(m.Folder)).GroupBy(m => m.Folder).ToList())
             {
                 var folder = await imap.GetFolderAsync(group.Key, cancel);
                 await folder.OpenAsync(FolderAccess.ReadWrite, cancel);
                 try
                 {
+                    CheckNumbers(account, group.Key, folder);
                     var map = await folder.MoveToAsync(Uids(group), destination, cancel);
                     for (var i = 0; i < Math.Min(map.Source.Count, map.Destination.Count); i++)
                         newUids[(group.Key, map.Source[i].Id)] = map.Destination[i].Id;
+                    emptied.Add(group.Key);
                 }
                 finally
                 {
@@ -493,14 +618,6 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
             }
             return true;
         }, cancel);
-        foreach (var group in moving.GroupBy(m => m.Folder))
-            store.DeleteMailMessages(account.Id, group.Key, group.Select(m => m.Uid).ToList());
-        var moved = MailMoves.Moved(moving, target, newUids);
-        // Shown in the folder it went to straight away, when that folder is already kept on this PC. One never read yet
-        // is left to its first sync, which would otherwise take these for all it has and fetch nothing older.
-        if (store.ListMailFolders(account.Id).FirstOrDefault(f => f.Path == target) is { Synced: not null, UidValidity: not 0 })
-            store.SaveMailSummaries(moved.Select(m => m.Now));
-        return moved;
     }
 
     /// <summary>
@@ -583,6 +700,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
                 await folder.OpenAsync(FolderAccess.ReadWrite, cancel);
                 try
                 {
+                    CheckNumbers(account, group.Key, folder);
                     await Expunge(imap, folder, Uids(group), cancel);
                 }
                 finally
@@ -598,14 +716,14 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
     }
 
     /// <summary>
-    /// Makes a folder of your own, inside another folder or, when none is given, inside Inbox. It is subscribed
-    /// so it shows in Thunderbird and on your phone too.
+    /// Makes a folder of your own, inside another folder or, when none is given, inside Inbox ("" is the top, next to
+    /// Inbox). It is subscribed so it shows in Thunderbird and on your phone too.
     /// </summary>
     public async Task<MailFolder> CreateFolderAsync(MailAccount account, string? parentPath, string name, CancellationToken cancel = default)
     {
         var made = await WithImap(account, async imap =>
         {
-            var parent = parentPath is null ? imap.Inbox : await imap.GetFolderAsync(parentPath, cancel);
+            var parent = parentPath is null ? imap.Inbox : parentPath.Length == 0 ? imap.GetFolder(imap.PersonalNamespaces[0]) : await imap.GetFolderAsync(parentPath, cancel);
             var folder = await parent.CreateAsync(name.Trim(), true, cancel)
                 ?? throw new MailException("The mail server didn't make the folder.");
             await Subscribe(folder, cancel);
@@ -616,6 +734,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
                 Path = folder.FullName,
                 Name = MailFolders.DisplayName(folder.FullName, folder.DirectorySeparator, role),
                 Role = role,
+                Separator = Separator(folder),
             };
         }, cancel, repeatable: false);
         store.SaveMailFolder(made);
@@ -638,14 +757,15 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
 
     /// <summary>
     /// Moves one of your own folders, with the folders and mail inside it, into another folder (Inbox when
-    /// <paramref name="into"/> is null), then reads the folder list again. Returns its path now.
+    /// <paramref name="into"/> is null, the top when it is ""), then reads the folder list again. Returns its path now.
     /// </summary>
     public async Task<string> MoveFolderAsync(MailAccount account, string path, string? into, CancellationToken cancel = default)
     {
         var now = await WithImap(account, async imap =>
         {
             var folder = await imap.GetFolderAsync(path, cancel);
-            var parent = string.IsNullOrEmpty(into) || into.Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? imap.Inbox : await imap.GetFolderAsync(into, cancel);
+            var parent = into is null || into.Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? imap.Inbox
+                : into.Length == 0 ? imap.GetFolder(imap.PersonalNamespaces[0]) : await imap.GetFolderAsync(into, cancel);
             await folder.RenameAsync(parent, folder.Name, cancel);
             await Subscribe(folder, cancel);
             return folder.FullName;
@@ -710,7 +830,19 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
         {
             using var smtp = MailTls.Checked(new SmtpClient { Timeout = 120_000 });
             await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, MailTls.Security(account.SmtpHost, account.SmtpPort), cancel);
-            await smtp.SignInAsync(account, account.SmtpSignInName, await Tokens.ForSignInAsync(account, password, cancel), cancel);
+            // With a name of its own for sending, a no here says nothing about the password for incoming mail.
+            var sameName = account.SmtpSignInName == account.SignInName;
+            try
+            {
+                await smtp.SignInAsync(account, account.SmtpSignInName, await Tokens.ForSignInAsync(account, password, cancel), cancel);
+            }
+            catch (AuthenticationException) when (sameName)
+            {
+                PasswordRefused(account, password);
+                throw;
+            }
+            if (sameName)
+                refused.TryRemove(account.Id, out _);
             // Marks for this app alone, on a draft Claude or ChatGPT saved: not for whoever gets the mail.
             message.Headers.Remove(MailComposer.DraftedByHeader);
             message.Headers.Remove(MailComposer.EditedHeader);
@@ -848,6 +980,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
             await folder.OpenAsync(FolderAccess.ReadWrite, cancel);
             try
             {
+                CheckNumbers(account, drafts.Path, folder);
                 await Expunge(imap, folder, [new UniqueId(uid)], cancel);
             }
             finally
@@ -915,14 +1048,17 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
     internal static IReadOnlyList<MailPerson> People(InternetAddressList? list) =>
         list?.Mailboxes.Select(m => new MailPerson(string.IsNullOrWhiteSpace(m.Name) ? null : m.Name, m.Address)).ToList() ?? [];
 
-    private static FolderRole Role(IMailFolder folder) =>
+    private static string? Separator(IMailFolder folder) => folder.DirectorySeparator == '\0' ? null : folder.DirectorySeparator.ToString();
+
+    // What the server itself says a folder is for; null when it says nothing.
+    private static FolderRole? SaidRole(IMailFolder folder) =>
         folder.Attributes.HasFlag(FolderAttributes.Inbox) || folder.FullName.Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? FolderRole.Inbox
         : folder.Attributes.HasFlag(FolderAttributes.Drafts) ? FolderRole.Drafts
         : folder.Attributes.HasFlag(FolderAttributes.Sent) ? FolderRole.Sent
         : folder.Attributes.HasFlag(FolderAttributes.Archive) ? FolderRole.Archive
         : folder.Attributes.HasFlag(FolderAttributes.Junk) ? FolderRole.Junk
         : folder.Attributes.HasFlag(FolderAttributes.Trash) ? FolderRole.Trash
-        : MailFolders.Guess(folder.FullName, folder.DirectorySeparator);
+        : null;
 
     /// <summary>
     /// Runs one job on the mailbox's connection, connecting or reconnecting first if needed. A connection that
@@ -944,6 +1080,9 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
             if (connection.SignedIn is { } was && (!MailAccounts.SameSignIn(was.Account, account) || was.Password != signedInWith))
                 connection.Reset();
             connection.SignedIn = (account, signedInWith);
+            // Asked once more before a drop has made a new sign-in needed: one still open goes on working.
+            if (!connection.Client.IsAuthenticated && WaitsForPassword(account, password) is { } later)
+                throw new MailException(later);
             for (var attempt = 0; ; attempt++)
             {
                 var started = false;
@@ -952,7 +1091,10 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
                     if (!connection.Client.IsConnected)
                         await connection.Client.ConnectAsync(account.ImapHost, account.ImapPort, MailTls.Security(account.ImapHost, account.ImapPort), cancel);
                     if (!connection.Client.IsAuthenticated)
+                    {
                         await connection.Client.SignInAsync(account, account.SignInName, await Tokens.ForSignInAsync(account, password, cancel), cancel);
+                        refused.TryRemove(account.Id, out _);
+                    }
                     started = true;
                     return await job(connection.Client);
                 }
@@ -960,6 +1102,11 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
                 {
                     // A dropped connection is common after the PC sleeps. Start a fresh one and try once more.
                     connection.Reset();
+                }
+                catch (AuthenticationException)
+                {
+                    PasswordRefused(account, password);
+                    throw;
                 }
             }
         }

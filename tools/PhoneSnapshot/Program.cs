@@ -901,7 +901,7 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public Task<bool> UnlockAsync() => new TaskCompletionSource<bool>().Task;
     public Task<string?> ScanQrAsync() => Task.FromResult(NextScan);
     public IMailViewer NewMailViewer() => throw new NotSupportedException();
-    public void OpenLink(Uri link) { }
+    public bool OpenLink(Uri link) => true;
     public Task<IReadOnlyList<PickedFile>> PickFilesAsync() => Task.FromResult<IReadOnlyList<PickedFile>>([]);
     public Task<bool> SaveFileAsync(string name, byte[] data) => Task.FromResult(false);
     public void LookAgainAt(DateTimeOffset when) { }

@@ -25,6 +25,7 @@ public sealed class ChatWindow : Window
         Background = this.TryFindResource("Canvas", out var canvas) && canvas is IBrush brush ? brush : Brushes.WhiteSmoke;
         Content = view = new ChatView();
         chat.Refresh();
+        chat.BringBackFiles();
         Opened += (_, _) =>
         {
             view.ScrollToEnd();
@@ -32,11 +33,25 @@ public sealed class ChatWindow : Window
             chat.Seen();
         };
         Activated += (_, _) => chat.Seen();
+        // Scrolled down to what came in while reading further up: now it is read.
+        view.AtEndNow += () =>
+        {
+            if (unseen && IsActive)
+                SeenNow();
+        };
         Closed += (_, _) =>
         {
             chat.PropertyChanged -= TitleChanged;
             chat.Dispose();
         };
+    }
+
+    private bool unseen;
+
+    private void SeenNow()
+    {
+        unseen = false;
+        chat.Seen();
     }
 
     private void TitleChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -50,9 +65,13 @@ public sealed class ChatWindow : Window
     /// <summary>New messages arrived: shown, and read if the window is in front.</summary>
     public void Arrived()
     {
-        chat.Refresh();
-        view.ScrollToEnd();
-        if (IsActive)
+        // Someone reading older messages stays where they are; the newest are a scroll away.
+        var atEnd = view.IsAtEnd;
+        chat.Refresh(holdPlace: !atEnd);
+        if (atEnd)
+            view.ScrollToEnd();
+        unseen = !atEnd;
+        if (IsActive && atEnd)
             chat.Seen();
     }
 }

@@ -21,6 +21,7 @@ public sealed partial class SiteCheckViewModel
         {
             services.Settings.Uptime = services.Settings.Uptime with { On = value };
             OnPropertyChanged();
+            RefreshWatched();
         }
     }
 
@@ -33,13 +34,7 @@ public sealed partial class SiteCheckViewModel
         Watched.Clear();
         foreach (var domain in Uptime.Domains(services.Clients.List(), settings))
             Watched.Add(new WatchedSiteViewModel(domain, settings.Sites.GetValueOrDefault(domain.Domain), now, today, this));
-        var down = Watched.Count(w => w.Down);
-        var certificates = Watched.Count(w => w.CertificateProblem);
-        WatchProblem = down + certificates > 0;
-        WatchSummary = Watched.Count == 0 ? "Add a website to a client page, or watch one from the box above."
-            : down > 0 ? (down == 1 ? "1 site is down." : $"{down} sites are down.")
-            : certificates > 0 ? (certificates == 1 ? "1 certificate runs out soon." : $"{certificates} certificates run out soon.")
-            : services.SiteWatch.LastRun is { } last ? $"All up. Last checked at {last:HH:mm}." : "Checked every 15 minutes while Ignis is open.";
+        (WatchSummary, WatchProblem) = Uptime.Summary([.. Watched.Select(w => settings.Sites.GetValueOrDefault(w.Domain))], settings, services.SiteWatch.LastRun, services.SiteWatch.WasOffline, today);
         OnPropertyChanged(nameof(HasWatched));
         OnPropertyChanged(nameof(WatchOn));
     }
@@ -70,8 +65,14 @@ public sealed partial class SiteCheckViewModel
 
     internal void StopWatching(string domain)
     {
-        services.Settings.Uptime = Uptime.Remove(services.Settings.Uptime, domain, services.Clients.List());
+        var before = services.Settings.Uptime;
+        services.Settings.Uptime = Uptime.Remove(before, domain, services.Clients.List());
         RefreshWatched();
+        services.OfferUndo($"Stopped watching {domain}", () =>
+        {
+            services.Settings.Uptime = Uptime.PutBack(services.Settings.Uptime, before, domain);
+            RefreshWatched();
+        });
     }
 
     /// <summary>Set by the main view model: shows the notes for sites that went down or came back.</summary>

@@ -20,7 +20,8 @@ public partial class BrowserView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        AddressBox.Focus();
+        // The box itself is only there a moment later.
+        ToAddress();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -53,6 +54,13 @@ public partial class BrowserView : UserControl
         base.OnKeyDown(e);
         if (!e.Handled && e.Key == Key.L && e.KeyModifiers == Here.MainKey)
         {
+            ToAddress();
+            e.Handled = true;
+        }
+        // As in any browser: what was typed is dropped and the page's own address is back.
+        else if (!e.Handled && e.Key == Key.Escape && AddressBox.IsKeyboardFocusWithin)
+        {
+            watched?.Page.PutAddressBack();
             ToAddress();
             e.Handled = true;
         }

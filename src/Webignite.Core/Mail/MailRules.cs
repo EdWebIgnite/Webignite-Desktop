@@ -66,7 +66,7 @@ public sealed record MailRuleSettings
 }
 
 /// <summary>What the rules did to one mail, and the mail where it is now (null when the server didn't say), for Undo.</summary>
-public sealed record RuleDone(RuleOutcome Did, MailSummary? Now);
+public sealed record RuleDone(RuleOutcome Did, MailSummary? Now, bool Whole = true);
 
 /// <summary>What the rules want done to one mail. Marks first, the move last, since moving gives the mail a new number.</summary>
 public sealed record RuleOutcome(MailSummary Mail, string? MoveTo, IReadOnlyList<string> Categories, bool MarkImportant, bool MarkRead)
@@ -98,15 +98,20 @@ public static class MailRules
     /// The rules once a folder is renamed: those moving mail into it, or into a folder inside it, follow it to the new
     /// path, so they don't go on moving mail into a folder that is no longer there.
     /// </summary>
-    public static IReadOnlyList<MailRule> FolderRenamed(IEnumerable<MailRule> rules, string accountId, string oldPath, string newPath) =>
-        rules.Select(r => r.AccountId == accountId && r.MoveTo is { } to && FolderNames.IsAtOrInside(to, oldPath)
+    public static IReadOnlyList<MailRule> FolderRenamed(IEnumerable<MailRule> rules, string accountId, string oldPath, string newPath, string? separator = null) =>
+        rules.Select(r => r.AccountId == accountId && r.MoveTo is { } to && FolderNames.IsAtOrInside(to, oldPath, separator)
                 ? r with { MoveTo = newPath + to[oldPath.Length..] }
                 : r)
             .ToList();
 
     /// <summary>The rules that move mail into this folder, or into a folder inside it.</summary>
-    public static IReadOnlyList<MailRule> MovingInto(IEnumerable<MailRule> rules, string accountId, string path) =>
-        rules.Where(r => r.AccountId == accountId && r.MoveTo is { } to && FolderNames.IsAtOrInside(to, path)).ToList();
+    public static IReadOnlyList<MailRule> MovingInto(IEnumerable<MailRule> rules, string accountId, string path, string? separator = null) =>
+        rules.Where(r => r.AccountId == accountId && r.MoveTo is { } to && FolderNames.IsAtOrInside(to, path, separator)).ToList();
+
+    /// <summary>The rules once a category is removed: none gives it any more, and one that did nothing else goes.</summary>
+    public static IReadOnlyList<MailRule> CategoryRemoved(IEnumerable<MailRule> rules, string keyword) =>
+        [.. rules.Select(r => string.Equals(r.Category, keyword, StringComparison.OrdinalIgnoreCase) ? r with { Category = null } : r)
+            .Where(r => r.MoveTo is not null || r.Category is not null || r.MarkImportant || r.MarkRead)];
 
     /// <summary>Whether two rules do the same thing to the same mail, so the second would add nothing.</summary>
     public static bool Same(MailRule a, MailRule b) =>

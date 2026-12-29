@@ -84,7 +84,7 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
             Length = Lengths.FirstOrDefault(l => l.Value == minutes) ?? Length;
         replyTo = start.ReplyTo;
         ReplyLine = replyTo is null ? "" : $"Answering {replyTo.From?.Display ?? "their"} mail: {replyTo.Subject}";
-        Find();
+        Find().Forget("Finding a time", tell: true);
     }
 
     /// <summary>The diaries of the people picked.</summary>
@@ -113,8 +113,11 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
         return people;
     }
 
+    /// <summary>The diaries are being read from Google for the days asked, before looking.</summary>
+    [ObservableProperty] public partial bool IsLooking { get; private set; }
+
     [RelayCommand]
-    private void Find()
+    private async Task Find()
     {
         var diaries = PickedDiaries();
         if (diaries.Count == 0)
@@ -127,6 +130,28 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
         if (to < from)
             (from, to) = (to, from);
         var settings = services.Settings.Diaries;
+        // Days further on than the diaries are read by themselves are read first: unread, they would all look free.
+        var notRead = "";
+        if (services.GoogleDiaries.IsOn && to > services.GoogleDiaries.ReadTo)
+        {
+            IsLooking = true;
+            Message = "Reading the diaries from Google first.";
+            var problem = await services.GoogleDiaries.ReadAsync(CancellationToken.None, to);
+            IsLooking = false;
+            if (problem is not null)
+            {
+                to = services.GoogleDiaries.ReadTo;
+                notRead = $"{problem} Only looked up to {to.ToString("d MMMM", CultureInfo.CurrentCulture)}, as the diaries aren't read further than that. ";
+                if (from > to)
+                {
+                    Options.Clear();
+                    OnPropertyChanged(nameof(HasOptions));
+                    SkippedLine = "";
+                    Message = $"{problem} The diaries are only read up to {to.ToString("d MMMM", CultureInfo.CurrentCulture)}, so there is no telling what is free after that.";
+                    return;
+                }
+            }
+        }
         var events = services.Store.ListEvents(from, to);
         var ask = new FindTimeAsk
         {
@@ -150,7 +175,7 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
         const int most = 4;
         SkippedLine = skipped.Count == 0 ? "" : "Not looked at: " + string.Join(", ", skipped.Take(most)
             .Select(s => $"{s.Day.ToString("ddd d MMM", CultureInfo.CurrentCulture)} ({s.Why})")) + (skipped.Count > most ? $" and {skipped.Count - most} more" : "") + ".";
-        Message = found.Count == 0 ? "No time is free in all those diaries then. Try more days or a shorter meeting." : "";
+        Message = notRead + (found.Count == 0 ? "No time is free in all those diaries then. Try more days or a shorter meeting." : "");
     }
 
     /// <summary>"Would any of these suit?" with the times ticked, opened in Mail; the offer is kept to book the answer.</summary>
@@ -226,6 +251,14 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
         var diary = offer.Diaries.FirstOrDefault();
         if (diary is null)
             return;
+        // Taken since it was offered: said first, and booked only when asked again.
+        if (await TakenBy(offer, option) is { } taken && askedOver != (offer.Id, option))
+        {
+            askedOver = (offer.Id, option);
+            Message = $"{FindTime.Show(option)} isn't free any more: {taken}. Click Book this again to book it all the same, or find another time.";
+            return;
+        }
+        askedOver = null;
         var booking = FindTime.Booking(option, offer.Title, diary, offer.Attendees, null, null);
         var invite = offer.Attendees.Select(a => a.Contains('@', StringComparison.Ordinal) ? a : ContactRules.Named(services.Store.ListContacts(), a)?.Email)
             .OfType<string>().ToList();
@@ -237,6 +270,18 @@ public sealed partial class FindTimeViewModel : ViewModelBase, IRefreshable
         var told = made.Count > 0 && made[0].GoogleId is null && invite.Count > 0
             ? $" No invitation went out, as this diary isn't in Google Calendar: let {FindTime.Names(invite)} know yourself." : "";
         Message = problem ?? $"{booking.Title} is in the diary for {FindTime.Show(option)}.{told}";
+    }
+
+    // The time that was found taken and said so, so a second click books it.
+    private (string Offer, TimeOption Option)? askedOver;
+
+    // What is in one of the diaries at a time offered, read afresh from Google where they are kept there; null when it is still free.
+    private async Task<string?> TakenBy(FindTimeOffer offer, TimeOption option)
+    {
+        if (services.GoogleDiaries.IsOn)
+            await services.GoogleDiaries.ReadAsync(CancellationToken.None, option.Day);
+        return FindTime.Taken(option, offer.Diaries, services.Store.ListEvents(option.Day, option.Day)) is { } there
+            ? there.Private ? "something private is there" : $"{there.Title} is there" : null;
     }
 
     private void Mark(string offerId, TimeOption? booked, string? eventId)

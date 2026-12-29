@@ -48,7 +48,7 @@ public sealed class FolderTabs
     /// <summary>A copy of a tab, just right of it, shown.</summary>
     public FolderTab? Duplicate(int index)
     {
-        if (index < 0 || index >= tabs.Count)
+        if (index < 0 || index >= tabs.Count || !CanAdd)
             return null;
         Current = index;
         return Insert(tabs[index].Copy(), show: true);

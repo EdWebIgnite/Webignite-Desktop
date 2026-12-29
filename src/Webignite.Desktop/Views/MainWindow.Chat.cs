@@ -25,11 +25,11 @@ public partial class MainWindow
         };
         main.UpdateChatUnread();
         main.UpdateChatPresence();
-        Closing += (_, _) =>
+        ClosesAlong(() =>
         {
             chatWindow?.Close();
             chatPopUp?.Close();
-        };
+        });
     }
 
     private ChatPopUp? chatPopUp;
@@ -66,7 +66,7 @@ public partial class MainWindow
             return false;
         }
         if (chatWindow is { } hidden)
-            hidden.WindowState = Avalonia.Controls.WindowState.Normal;
+            Front.OpenUp(hidden);
         ShowChat(services);
         return true;
     }
@@ -76,7 +76,7 @@ public partial class MainWindow
     {
         if (chatWindow is { } open)
         {
-            open.Activate();
+            Front.Bring(open);
             return open;
         }
         var window = new ChatWindow(new ChatViewModel(services));

@@ -22,18 +22,19 @@ public partial class MainWindow
         services.Go.RecordAction = hideApp =>
         {
             if (OperatingSystem.IsWindows())
-                (recording is null ? StartRecording(services, hideApp) : StopRecording(main, services)).Forget("Recording the screen", tell: true);
+                (recording is null ? StartRecording(main, services, hideApp) : StopRecording(main, services)).Forget("Recording the screen", tell: true);
         };
         OnShortcut(Webignite.Core.Tools.GlobalShortcut.Recording, () => services.Go.Record(hideApp: false));
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private async Task StartRecording(AppServices services, bool hideApp)
+    private async Task StartRecording(MainViewModel main, AppServices services, bool hideApp)
     {
-        if (grabbing)
+        if (ScreenIsFrozen)
             return;
         grabbing = true;
         var before = WindowState;
+        var started = false;
         try
         {
             if (hideApp && WindowState != WindowState.Minimized)
@@ -56,16 +57,10 @@ public partial class MainWindow
                 picked = await picker.Picked;
             }
             if (picked is not { } chosen)
-            {
-                if (hideApp)
-                    WindowState = before;
                 return;
-            }
             if (Recordings.VideoArea(chosen with { X = chosen.X + bounds.X, Y = chosen.Y + bounds.Y }) is not { } area)
             {
                 ShowNote("Too small to record", "Drag over a bigger part of the screen.", null);
-                if (hideApp)
-                    WindowState = before;
                 return;
             }
             var folder = Path.Combine(Path.GetTempPath(), Webignite.Services.TemporaryFiles.Recordings);
@@ -77,11 +72,31 @@ public partial class MainWindow
             bar.ShowBeside(new PixelRect(area.X, area.Y, area.Width, area.Height), bounds, screen.Scaling);
             recording = new RecordingSession(recorder, bar, path);
             services.Recording = true;
+            started = true;
+            // The little bar closed with Alt+F4 stops the recording, as its Stop does.
+            bar.Closed += (_, _) =>
+            {
+                if (recording?.Bar == bar)
+                    services.Go.Record();
+            };
+            StopWhenItEnds(main, services, recording).Forget("Recording the screen", tell: true);
         }
         finally
         {
+            // Nothing started, whatever the reason: Ignis comes back as it was.
+            if (!started && hideApp)
+                WindowState = before;
             grabbing = false;
         }
+    }
+
+    // A recording that ends by itself (a full disk, say) says so then, not when Stop is pressed.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private async Task StopWhenItEnds(MainViewModel main, AppServices services, RecordingSession session)
+    {
+        await Task.WhenAny(session.Recorder.Finished);
+        if (recording == session)
+            await StopRecording(main, services);
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
@@ -98,9 +113,7 @@ public partial class MainWindow
         }
         finally
         {
-            if (WindowState == WindowState.Minimized)
-                WindowState = WindowState.Normal;
-            Activate();
+            Front.Bring(this);
         }
         var video = new WindowsVideo();
         var length = await Task.Run(() => video.Length(session.Path));
@@ -108,16 +121,17 @@ public partial class MainWindow
         main.Markup.ShowRecording(session.Path, length, video, session.Recorder.SoundProblem);
     }
 
-    /// <summary>Closing the app while recording: the recording is finished first, so the file isn't left broken.</summary>
-    private async Task FinishRecordingBeforeClose()
+    /// <summary>
+    /// Closing the app while recording: the recording is finished first and shown in Mark-up, which then says it isn't
+    /// saved, so closing asks rather than leaving it in the temporary folder.
+    /// </summary>
+    private async Task FinishRecordingBeforeClose(MainViewModel main)
     {
-        if (!OperatingSystem.IsWindows() || recording is not { } session)
+        if (!OperatingSystem.IsWindows() || recording is null || App.Services is not { } services)
             return;
-        recording = null;
-        session.Bar.Close();
         try
         {
-            await session.Recorder.Stop();
+            await StopRecording(main, services);
         }
         catch (IOException e)
         {

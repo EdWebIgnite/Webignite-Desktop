@@ -7,7 +7,7 @@ using Webignite.Core.Tools;
 namespace Webignite.Desktop.ViewModels;
 
 // Smaller pictures: resize, compress and convert a batch, saved to a "web" folder beside the originals.
-public sealed partial class ImagesToolViewModel : ViewModelBase
+public sealed partial class ImagesToolViewModel : ViewModelBase, IDisposable
 {
     private readonly AppServices services;
 
@@ -18,6 +18,11 @@ public sealed partial class ImagesToolViewModel : ViewModelBase
         ImageFormatChoice = ImageFormats[0];
         ImageResults.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasImageResults));
     }
+
+    private bool closed;
+
+    /// <summary>The tool's window closed: the batch stops after the picture it is busy with.</summary>
+    public void Dispose() => closed = true;
 
     public IReadOnlyList<WidthChoice> ImageWidths { get; } =
         [.. ImageRules.WidthChoices.Select(w => new WidthChoice(w, $"{w} px wide" + (w == 1920 ? " (full-width banners)" : w == 1200 ? " (blog and content)" : w == 400 ? " (thumbnails)" : ""))),
@@ -69,7 +74,7 @@ public sealed partial class ImagesToolViewModel : ViewModelBase
         long before = 0, after = 0;
         try
         {
-            for (var i = 0; i < files.Count; i++)
+            for (var i = 0; i < files.Count && !closed; i++)
             {
                 ImageMessage = $"Working on {i + 1} of {files.Count}…";
                 var result = await Task.Run(() => ImageShrinker.Shrink(files[i], job));

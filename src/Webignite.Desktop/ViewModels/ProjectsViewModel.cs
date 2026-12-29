@@ -805,7 +805,8 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     {
         if (Detail is { } shown && shown.Task.ProjectId != project.Id)
             CloseTask();
-        if (open?.Id != project.Id)
+        var another = open?.Id != project.Id;
+        if (another)
         {
             FilterPriority = PriorityFilters[0];
             FilterTag = null;
@@ -813,6 +814,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             pickAnchor = null;
         }
         open = project;
+        // What was typed in this project's boxes and not sent, not what is left from the one before it.
+        if (another)
+            BringBackTyped(project.Id);
         Layout = LayoutOf(project.Id);
         ShowOnly(TabOf(Layout));
         IsMyTasks = false;
@@ -843,6 +847,31 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         OnPropertyChanged(nameof(Showing));
     }
 
+    private void BringBackTyped(string projectId)
+    {
+        // The boxes for a new task belong to the project before.
+        Rows.Clear();
+        Columns.Clear();
+        MessagesPart.BringBack(projectId);
+        OverviewPart.BringBack(projectId);
+        PeoplePart.CancelAddCommand.Execute(null);
+        FieldsPart.ClearNew();
+        NewHeadingName = services.HalfTyped("heading:" + projectId);
+    }
+
+    /// <summary>Words typed in one of the open project's boxes, kept with the project until they are sent or cleared.</summary>
+    internal void HalfTyped(string box, string text)
+    {
+        if (open is { } project)
+            services.SetHalfTyped($"{box}:{project.Id}", text);
+    }
+
+    partial void OnNewHeadingNameChanged(string value) => HalfTyped("heading", value);
+
+    internal string HalfTypedIn(string box) => services.HalfTyped(box);
+
+    internal void SetHalfTyped(string box, string text) => services.SetHalfTyped(box, text);
+
     private Webignite.Core.Layout.ColourCodingSettings? coding;
 
     /// <summary>The labels' colours, read once each time the tasks are listed.</summary>
@@ -862,6 +891,18 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         {
             ShowMyTasks();
             return;
+        }
+        // The boxes for a new task are made again too: the one being typed in stays open, and keeps the cursor.
+        var boxes = Columns.Select(c => c.Add).Concat(Rows.OfType<AddTaskRow>()).Distinct().ToList();
+        var typingIn = boxes.Where(b => b.IsTyping).DistinctBy(b => b.Section.Group.Key).ToDictionary(b => b.Section.Group.Key, b => b.AtTop);
+        var cursorIn = boxes.FirstOrDefault(b => b.HasCursor || b.TakesCursor)?.Section.Group.Key;
+        AddTaskRow AddBox(SectionRow section)
+        {
+            var key = section.Group.Key;
+            var box = new AddTaskRow(section, this, open!.Id) { TakesCursor = cursorIn == key };
+            if (typingIn.TryGetValue(key, out var top))
+                (box.AtTop, box.IsTyping) = (top, true);
+            return box;
         }
         Rows.Clear();
         Columns.Clear();
@@ -903,11 +944,12 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         {
             var cards = section.Tasks.Select(t => Row(t, section)).ToList();
             rowsOf[section] = cards;
-            var add = new AddTaskRow(section, this);
+            var add = AddBox(section);
             if (typingCard is { } typing && typing.Key == section.Group.Key)
             {
                 add.AtTop = typing.Top;
                 add.IsTyping = true;
+                add.TakesCursor = true;
             }
             Columns.Add(new BoardColumn(section, cards, add));
         }
@@ -930,7 +972,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
                 }
             }
             if (section.IsSection)
-                Rows.Add(Columns.FirstOrDefault(c => c.Section == section)?.Add ?? new AddTaskRow(section, this));
+                Rows.Add(Columns.FirstOrDefault(c => c.Section == section)?.Add ?? AddBox(section));
         }
         OnPropertyChanged(nameof(CanReorder));
         OnPropertyChanged(nameof(OrderNote));
@@ -1171,20 +1213,22 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         return top.Count == 0 ? "No tasks yet" : $"{top.Count(t => t.Done)} of {top.Count} tasks done";
     }
 
-    internal void DeleteTask(TaskRow row)
+    internal void DeleteTask(TaskRow row) => DeleteTask(row.Task);
+
+    internal void DeleteTask(ProjectTask task)
     {
         SaveTyped();
-        var gone = Ours(() => services.Projects.DeleteTask(row.Task.Id));
+        var gone = Ours(() => services.Projects.DeleteTask(task.Id));
         if (Detail is { } detail)
         {
-            if (detail.Task.Id == row.Task.Id)
+            if (detail.Task.Id == task.Id)
                 CloseTask();
             else
                 detail.LoadSubtasks();
         }
         ShowTasks();
         if (gone is not null)
-            services.OfferUndo($"Deleted {row.Task.Title}", () =>
+            services.OfferUndo($"Deleted {task.Title}", () =>
             {
                 services.Projects.Restore(gone);
                 Refresh();
@@ -1384,6 +1428,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     public IReadOnlyList<ProjectTask> Moving(TaskRow row) =>
         row.IsPicked && picked.Count > 1 ? [.. Rows.OfType<TaskRow>().Where(r => picked.Contains(r.Task.Id)).Select(r => r.Task)] : [row.Task];
 
+    /// <summary>Something typed is still waiting to be saved.</summary>
+    internal bool IsWaiting(object what) => typed.Contains(what);
+
     // Typing: names and titles are saved a moment after typing stops.
 
     internal void Typed(object what)
@@ -1397,7 +1444,11 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     }
 
     /// <summary>Saves anything still being typed, e.g. before another project opens or the app closes.</summary>
-    public void Keep() => SaveTyped();
+    public void Keep()
+    {
+        SaveTyped();
+        services.KeepHalfTyped();
+    }
 
     internal void SaveTyped()
     {
@@ -1495,7 +1546,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     public void Dispose()
     {
         FilesPart.LetPicturesGo();
-        SaveTyped();
+        Keep();
         typing.Stop();
         services.Projects.Changed -= ElsewhereChanged;
         services.MorningSweep.Changed -= MorningChanged;
@@ -1817,11 +1868,31 @@ public sealed partial class BoardColumn(SectionRow section, IReadOnlyList<TaskRo
 /// The box under a heading's tasks for adding one. On the board it opens when asked, from "Add task" under a
 /// column or the + at its top, as Asana's.
 /// </summary>
-public sealed partial class AddTaskRow(SectionRow section, ProjectsViewModel page) : ObservableObject
+public sealed partial class AddTaskRow : ObservableObject
 {
-    public SectionRow Section { get; } = section;
+    private readonly ProjectsViewModel page;
+    private readonly string box;
+
+    public AddTaskRow(SectionRow section, ProjectsViewModel page, string projectId)
+    {
+        Section = section;
+        this.page = page;
+        box = $"add:{projectId}:{section.Group.Key}";
+        Title = page.HalfTypedIn(box);
+    }
+
+    public SectionRow Section { get; }
 
     [ObservableProperty] public partial string Title { get; set; } = "";
+
+    // Kept as it is typed: the box is made again whenever the tasks are listed, after a tick or a sync.
+    partial void OnTitleChanged(string value) => page.SetHalfTyped(box, value);
+
+    /// <summary>The cursor is in it, as the screen says.</summary>
+    internal bool HasCursor { get; set; }
+
+    /// <summary>Made again while the cursor was in it: the screen puts it back, once.</summary>
+    internal bool TakesCursor { get; set; }
 
     /// <summary>The board column's box is open.</summary>
     [ObservableProperty]

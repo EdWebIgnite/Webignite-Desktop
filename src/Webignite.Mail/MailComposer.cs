@@ -245,8 +245,9 @@ public static partial class MailComposer
         if (start < 0)
             return (null, []);
         var inner = html[start..end];
+        var shown = MailReader.PicturesIn(inner);
         var images = draft.BodyParts.OfType<MimePart>()
-            .Where(p => p.ContentId is { Length: > 0 } && p.Content is not null && inner.Contains("cid:" + p.ContentId, StringComparison.Ordinal))
+            .Where(p => p.ContentId is { Length: > 0 } && p.Content is not null && shown.Contains(p.ContentId))
             .Select(p =>
             {
                 using var bytes = new MemoryStream();

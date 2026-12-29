@@ -183,6 +183,16 @@ public sealed record Hotkey(bool Ctrl, bool Alt, bool Shift, bool Win, string Ke
         return (new Hotkey(ctrl, alt, shift, win, key), null);
     }
 
+    /// <summary>
+    /// Why keys every program uses can't be taken for a shortcut that works from any program: with Ctrl+C taken, nothing on
+    /// the computer could be copied. Null when they are free to take.
+    /// </summary>
+    public string? Everyday() =>
+        (Ctrl || Win) && !Alt && !Shift && Ctrl != Win && Key.Length == 1 && char.IsAsciiLetter(Key[0])
+            ? $"{this} is used by other programs, and would stop working in all of them. Add Alt or Shift."
+        : Alt && !Ctrl && !Win && !Shift && Key == "F4" ? "Alt+F4 closes the window in every program. Pick other keys."
+        : null;
+
     /// <summary>The number Windows knows the key by. The number pad's digits are keys of their own, not the ones above the letters.</summary>
     public uint VirtualKey => Key switch
     {
