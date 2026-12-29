@@ -41,6 +41,11 @@
           <StackPanel>
             <TextBlock Classes="muted small" Text="{Binding Headline}" Margin="16,12,16,6" TextWrapping="Wrap" IsVisible="{Binding !IsEmpty}" />
             <ItemsControl ItemsSource="{Binding Documents}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel CacheLength="0.5" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DocumentRow">
                   <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:BillingViewModel)DataContext).OpenCommand}"

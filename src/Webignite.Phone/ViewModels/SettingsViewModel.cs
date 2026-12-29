@@ -133,7 +133,7 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
 
     internal async Task RemoveAsync(MailAccount account)
     {
-        await Services.Mail.RemoveAccountAsync(account);
+        await Services.RemoveMailboxAsync(account);
         Shell.Tell(account.Address + " is off this phone. Its mail stays on the server.");
         if (Services.Store.ListMailAccounts().Count == 0)
         {

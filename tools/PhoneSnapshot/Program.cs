@@ -15,7 +15,8 @@ using Webignite.Phone.Views;
 // Ignis on the phone, each screen drawn at a phone's size (412 by 860, as most Android phones report) with a
 // stand-in phone. No network is used: the mail server is one nothing listens on.
 var output = args.Length > 0 ? args[0] : "phone-screens";
-Directory.CreateDirectory(output);
+if (output != "speed")
+    Directory.CreateDirectory(output);
 var failures = 0;
 
 AppBuilder.Configure<PhoneApp>()
@@ -33,6 +34,10 @@ var services = new PhoneServices(phone)
 var shell = new PhoneShell(services);
 var window = new Window { Width = 412, Height = 860, Content = new ShellView { DataContext = shell } };
 window.Show();
+
+// How long each thing holds up the screen, instead of the pictures.
+if (output == "speed")
+    return Speed.Run(shell, window, phone) == 0 ? 0 : 1;
 
 shell.Start();
 Settle();
@@ -89,7 +94,7 @@ for (var step = 1; step <= 6; step++)
     window.MouseMove(new Point(grab.X + step * 20, grab.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton);
 Settle();
 Check("A mail swiped right shows Archive underneath and moves with the finger",
-    swipeRow.IsSwipingRight && swipeRow.Children[1].RenderTransform?.Value.M31 > 50);
+    swipeRow.IsSwipingRight && swipeRow.Child?.RenderTransform?.Value.M31 > 50);
 Save("swipe-archive");
 window.MouseMove(new Point(grab.X + 10, grab.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton);
 window.MouseUp(new Point(grab.X + 10, grab.Y), Avalonia.Input.MouseButton.Left);

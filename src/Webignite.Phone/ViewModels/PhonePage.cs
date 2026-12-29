@@ -26,6 +26,12 @@ public abstract partial class PhonePage(PhoneShell shell) : ObservableObject
     /// <summary>Called each time the screen comes to the top, first time included.</summary>
     public virtual Task ShownAsync() => Task.CompletedTask;
 
+    /// <summary>Called instead while the lock is over the screen: gets what's on the phone ready, so it's there once unlocked.</summary>
+    public virtual Task PrepareAsync() => Task.CompletedTask;
+
+    /// <summary>Called when the app comes back in sight on this screen, to bring it up to date.</summary>
+    public virtual Task CameBackAsync() => Task.CompletedTask;
+
     /// <summary>Called when the screen is taken off for good, to let go of what it holds.</summary>
     public virtual void Closed()
     {

@@ -10,13 +10,35 @@ public abstract partial class BusinessPage(PhoneShell shell) : PhonePage(shell)
 {
     public override async Task ShownAsync()
     {
-        Reload();
+        await ReloadAsync();
         if (PhoneBusiness.Due(Services.Sync.State.LastSynced, Services.Now))
             await Refresh();
     }
 
-    /// <summary>Shows what's on the phone now.</summary>
-    protected abstract void Reload();
+    public override Task PrepareAsync() => ReloadAsync();
+
+    public override Task CameBackAsync() => ShownAsync();
+
+    /// <summary>
+    /// Reads what the screen shows from the phone, away from the thread that draws it, as unlocking a few hundred
+    /// quotes and invoices takes a while; hands back what puts it on the screen.
+    /// </summary>
+    protected abstract Action Read();
+
+    private int reading;
+
+    /// <summary>The last reading; the tests wait for it.</summary>
+    internal Task Reading { get; private set; } = Task.CompletedTask;
+
+    protected Task ReloadAsync() => Reading = ReadAndShowAsync();
+
+    private async Task ReadAndShowAsync()
+    {
+        var mine = ++reading;
+        var show = await Task.Run(Read);
+        if (mine == reading)
+            show();
+    }
 
     private Task? refreshing;
 
@@ -39,7 +61,7 @@ public abstract partial class BusinessPage(PhoneShell shell) : PhonePage(shell)
         {
             IsBusy = false;
         }
-        Reload();
+        await ReloadAsync();
         OnPropertyChanged(nameof(Subtitle));
     }
 

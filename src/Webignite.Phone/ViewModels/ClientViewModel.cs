@@ -44,26 +44,36 @@ public sealed partial class ClientViewModel(PhoneShell shell, string clientId) :
 
     public bool IsOwing => Owed.Length > 0;
 
-    public override Task ShownAsync()
+    /// <summary>The last reading; the tests wait for it.</summary>
+    internal Task Reading { get; private set; } = Task.CompletedTask;
+
+    public override Task ShownAsync() => Reading = ReadAsync();
+
+    // Who they are shows at once; their quotes and invoices are picked out away from the thread that draws the screen,
+    // as every one on the phone is unlocked for that.
+    private async Task ReadAsync()
     {
         Client = Services.Store.GetClient(clientId);
+        OnPropertyChanged(string.Empty);
         if (Client is not { } client)
-            Say("This client is no longer on the PC.", problem: true);
-        else
         {
-            var today = DateOnly.FromDateTime(Services.Now.DateTime);
-            People = [.. ContactRules.Ordered(Services.Store.ListContacts().Where(p => p.ClientId == client.Id)).Select(p => new PersonRow(p))];
+            Say("This client is no longer on the PC.", problem: true);
+            return;
+        }
+        var today = DateOnly.FromDateTime(Services.Now.DateTime);
+        (People, Documents, Owed) = await Task.Run(() =>
+        {
+            IReadOnlyList<PersonRow> people = [.. ContactRules.Ordered(Services.Store.ListContacts().Where(p => p.ClientId == client.Id)).Select(p => new PersonRow(p))];
             var summary = ClientDirectory.Summarise(client, Services.Store.List(), [], [], today, Services.Store.ListClients());
-            Documents = [.. summary.Documents
+            IReadOnlyList<DocumentRow> documents = [.. summary.Documents
                 .OrderByDescending(d => d.Document.Date ?? DateOnly.MinValue).ThenByDescending(d => d.Updated)
                 .Select(d => new DocumentRow(d, today) { OnClientPage = true })];
             var overdue = Receivables.Overdue(summary.Documents, today);
             var late = Money.ShowSum(summary.Documents.GroupBy(d => d.Document.Currency).Select(g => (Receivables.Overdue(g, today), g.Key)));
-            Owed = summary.Owed <= 0 ? ""
-                : summary.OwedShown + " owed" + (overdue > 0 ? ", " + late + " of it overdue" : "");
-        }
+            return (people, documents, summary.Owed <= 0 ? ""
+                : summary.OwedShown + " owed" + (overdue > 0 ? ", " + late + " of it overdue" : ""));
+        });
         OnPropertyChanged(string.Empty);
-        return Task.CompletedTask;
     }
 
     [RelayCommand]

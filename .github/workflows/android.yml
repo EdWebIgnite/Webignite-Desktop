@@ -21,18 +21,95 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # The APK is trimmed (code nothing calls is left out). The phone's tests and screens run here trimmed the same way, so
+  # a piece that was needed after all is found before a phone does.
+  trimmed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-trimmed-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-trimmed-
+      - name: Build the tests and the screens trimmed
+        run: |
+          for project in tests/Webignite.Phone.Tests tools/PhoneSnapshot; do
+            dotnet publish $project -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true -p:TrimMode=partial \
+              -p:JsonSerializerIsReflectionEnabledByDefault=true -p:SuppressTrimAnalysisWarnings=true -o "trimmed/$(basename $project)"
+          done
+      - run: trimmed/Webignite.Phone.Tests/Webignite.Phone.Tests
+      - run: trimmed/PhoneSnapshot/PhoneSnapshot screenshots
+      # Lists that only build the rows in view, tabs that are kept: the counts that keep the app quick.
+      - run: trimmed/PhoneSnapshot/PhoneSnapshot speed
+
+  # The app itself, on an emulated phone with made-up mail (TryOut).
+  starts:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-android-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-android-
+      - run: dotnet workload install android
+      - run: dotnet build src/Webignite.Phone.Android -c Release -p:PhoneChip=android-x64 -p:TryOut=true
+      # Only once the build is done: started beside it, Android's own screens stand still for want of the machine.
+      - name: Start an emulated phone
+        run: |
+          # The emulator needs the machine's own virtualisation, which is there but closed to this user.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          # Said out loud, as the two tools otherwise each look in a folder of their own.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator=$!
+          sleep 10
+          kill -0 $emulator || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+      - name: Try it
+        timeout-minutes: 15
+        run: |
+          timeout 240 adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+          tools/PhoneStart/check.sh "$(ls src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk | head -n 1)" pictures
+      - if: failure()
+        run: tail -n 40 "$RUNNER_TEMP/emulator.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ignis-on-android
+          path: pictures
+          retention-days: 14
+          if-no-files-found: ignore
+
   apk:
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
     env:
       # The number goes up with every run, so each release is newer than the last; people see 0.1.<number>.
       VERSION: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
@@ -83,8 +160,24 @@ jobs:
           name: ignis-android
           path: src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk
           retention-days: 30
+
+  publish:
+    needs: [trimmed, starts, apk]
+    if: needs.apk.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/download-artifact@v7
+        with:
+          name: ignis-android
+          path: apk
       - name: Publish for the phones' update check
-        if: steps.key.outputs.signed == 'true' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -93,7 +186,7 @@ jobs:
             echo "This merge didn't change the phone app: no new release."
             exit 0
           fi
-          apk=$(ls src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk | head -n 1)
+          apk=$(find apk -name "*-Signed.apk" | head -n 1)
           gh release create "phone-$VERSION" "$apk" --title "Ignis for Android 0.1.$VERSION" \
             --notes "Ignis for Android. Open Ignis on the phone and tap Get it, or download the APK here." \
             --prerelease --latest=false --target "$GITHUB_SHA"

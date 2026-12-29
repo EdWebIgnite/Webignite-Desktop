@@ -1,5 +1,9 @@
+using Android.App;
 using Android.Content;
+using Android.OS;
+using Android.Views;
 using Android.Webkit;
+using Android.Widget;
 using Avalonia.Android;
 using Avalonia.Controls;
 using Avalonia.Platform;
@@ -8,10 +12,16 @@ namespace Webignite.Phone.Android;
 
 /// <summary>
 /// A mail shown in Android System WebView, the viewer Gmail and Outlook use on Android, so it adds nothing to the app.
-/// Scripts are off and links open in the phone's browser. Freed when the reader closes.
+/// Scripts are off and links open in the phone's browser. Starting one takes the phone a while, so one is always made
+/// ahead (<see cref="Ready"/>): once Ignis has settled, and again after a mail is closed. Each mail has one of its own, as
+/// one emptied and used again now and then stays blank. The spare is freed when the app closes, and when the phone wants
+/// the memory while Ignis is out of sight (<see cref="LetGo"/>).
 /// </summary>
 internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) : IMailViewer
 {
+    // The one made ahead, with the screen it was made for: Android ties it to that.
+    private static (Context For, WebView Web)? kept;
+
     private readonly Host host = new(context, openLink);
 
     public Control View => host;
@@ -20,9 +30,81 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
 
     public void Dispose() => host.Free();
 
+    /// <summary>Starts the viewer ahead of the first mail, when the screen has nothing else to do.</summary>
+    public static void Ready(Context context)
+    {
+        if (kept is null)
+            kept = (context, Make(context));
+    }
+
+    // After the screen has moved back to the list and has nothing else to do, so it isn't felt.
+    private static void ReadySoon(Context context) => new Handler(Looper.MainLooper!).PostDelayed(() => Looper.MyQueue().AddIdleHandler(new WhenIdle(() =>
+    {
+        if (MainActivity.Showing is { IsFinishing: false } showing && showing == context)
+            Ready(context);
+    })), 600);
+
+    public static void LetGo()
+    {
+        if (kept is not { } spare)
+            return;
+        kept = null;
+        End(spare.Web);
+    }
+
+    private static WebView Take(Context context)
+    {
+        if (kept is not { } spare || spare.For != context)
+        {
+            LetGo();
+            return Make(context);
+        }
+        kept = null;
+        return spare.Web;
+    }
+
+    private static void End(WebView web)
+    {
+        (web.Parent as ViewGroup)?.RemoveView(web);
+        web.StopLoading();
+        web.Destroy();
+        web.Dispose();
+    }
+
+    private static WebView Make(Context context)
+    {
+        var web = new WebView(context);
+        var settings = web.Settings;
+        settings.JavaScriptEnabled = false;
+        settings.AllowFileAccess = false;
+        settings.AllowContentAccess = false;
+        settings.LoadWithOverviewMode = true;
+        settings.UseWideViewPort = true;
+        settings.BuiltInZoomControls = true;
+        settings.DisplayZoomControls = false;
+        settings.BlockNetworkLoads = true;
+        web.SetWebViewClient(new Spare());
+        return web;
+    }
+
+    /// <summary>
+    /// Android stops the viewers' own process when it's short of memory. Not answered for, that ends Ignis with it; the
+    /// spare is let go of instead, and the next mail starts a new one.
+    /// </summary>
+    private sealed class Spare : WebViewClient
+    {
+        public override bool OnRenderProcessGone(WebView? view, RenderProcessGoneDetail? detail)
+        {
+            if (kept is { } spare && spare.Web == view)
+                LetGo();
+            return true;
+        }
+    }
+
     private sealed class Host(Context context, Action<Uri> openLink) : NativeControlHost, IDisposable
     {
         private WebView? web;
+        private FrameLayout? frame;
         private string? html;
         private bool pictures;
 
@@ -45,40 +127,55 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
 
         public void Free()
         {
-            web?.StopLoading();
-            web?.Destroy();
-            web?.Dispose();
+            if (web is not { } used)
+                return;
             web = null;
+            frame = null;
+            End(used);
+            ReadySoon(context);
+        }
+
+        // Android stopped the viewer's process with this mail open: a new one shows it again.
+        private void Renew()
+        {
+            if (web is not { } gone || frame is null)
+                return;
+            End(gone);
+            Fill(frame);
+        }
+
+        private void Fill(FrameLayout into)
+        {
+            web = Take(context);
+            web.SetWebViewClient(new Links(openLink, Renew));
+            into.AddView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+            Load();
         }
 
         public void Dispose() => Free();
 
         protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
         {
-            web = new WebView(context);
-            var settings = web.Settings;
-            settings.JavaScriptEnabled = false;
-            settings.AllowFileAccess = false;
-            settings.AllowContentAccess = false;
-            settings.LoadWithOverviewMode = true;
-            settings.UseWideViewPort = true;
-            settings.BuiltInZoomControls = true;
-            settings.DisplayZoomControls = false;
-            web.SetWebViewClient(new Links(openLink));
-            Load();
-            return new AndroidViewControlHandle(web);
+            // Avalonia ends the view it is given once this leaves the screen, so it gets a frame, and the viewer inside
+            // is taken out and ended first.
+            frame = new FrameLayout(context);
+            Fill(frame);
+            return new AndroidViewControlHandle(frame);
         }
 
-        protected override void DestroyNativeControlCore(IPlatformHandle control)
-        {
-            Free();
-            base.DestroyNativeControlCore(control);
-        }
+        // Before the frame goes, as what is still inside would go with it.
+        protected override void DestroyNativeControlCore(IPlatformHandle control) => Free();
     }
 
     /// <summary>A tapped link goes to the phone's browser, never inside the mail.</summary>
-    private sealed class Links(Action<Uri> openLink) : WebViewClient
+    private sealed class Links(Action<Uri> openLink, Action renew) : WebViewClient
     {
+        public override bool OnRenderProcessGone(WebView? view, RenderProcessGoneDetail? detail)
+        {
+            renew();
+            return true;
+        }
+
         public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request)
         {
             if (request?.Url?.ToString() is { } link && Uri.TryCreate(link, UriKind.Absolute, out var uri))

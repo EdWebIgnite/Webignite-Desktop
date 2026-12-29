@@ -209,7 +209,7 @@ public sealed partial class ComposeViewModel : PhonePage
     {
         try
         {
-            DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid);
+            DraftUid = await SaveDraft();
         }
         catch (MailException)
         {
@@ -223,7 +223,8 @@ public sealed partial class ComposeViewModel : PhonePage
         await keeping;
         try
         {
-            var note = await Services.Mail.SendAsync(From, Build(), answering, DraftUid);
+            var (from, uid, build) = (From, DraftUid, Built());
+            var note = await Services.MailAsync(mail => mail.SendAsync(from, build(), answering, uid));
             return (true, note ?? "Sent.");
         }
         catch (MailMayHaveGoneException e)
@@ -234,7 +235,7 @@ public sealed partial class ComposeViewModel : PhonePage
         {
             try
             {
-                DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid);
+                DraftUid = await SaveDraft();
                 return (false, e.Message + " It's kept in Drafts.");
             }
             catch (MailException)
@@ -248,7 +249,7 @@ public sealed partial class ComposeViewModel : PhonePage
     private async Task KeepDraft()
     {
         await keeping;
-        if (await Busy(async () => DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid)))
+        if (await Busy(async () => DraftUid = await SaveDraft()))
         {
             handedOver = true;
             Shell.Back();
@@ -267,7 +268,7 @@ public sealed partial class ComposeViewModel : PhonePage
     {
         IsAskingToThrowAway = false;
         await keeping;
-        if (DraftUid is { } uid && !await Busy(() => Services.Mail.DeleteDraftAsync(From, uid)))
+        if (DraftUid is { } uid && !await Busy(() => Services.MailAsync(mail => mail.DeleteDraftAsync(From, uid))))
             return;
         handedOver = true;
         Shell.Back();
@@ -294,7 +295,7 @@ public sealed partial class ComposeViewModel : PhonePage
         await keeping;
         try
         {
-            DraftUid = await Services.Mail.SaveDraftAsync(From, Draft(), DraftUid);
+            DraftUid = await SaveDraft();
         }
         catch (MailException e)
         {
@@ -326,22 +327,38 @@ public sealed partial class ComposeViewModel : PhonePage
         };
     }
 
-    private MimeKit.MimeMessage Build() =>
-        MailComposer.Build(Outgoing(), From, source, [.. Files.Where(f => f.Data is not null).Select(f => (f.Name, f.Data!))]);
+    // What's typed is taken down here and now; the mail is put together from it later, away from the screen, as big
+    // attachments take a while.
+    private Func<MimeKit.MimeMessage> Built()
+    {
+        var (mail, from) = (Outgoing(), From);
+        List<(string Name, byte[] Data)> files = [.. Files.Where(f => f.Data is not null).Select(f => (f.Name, f.Data!))];
+        return () => MailComposer.Build(mail, from, source, files);
+    }
+
+    private Task<uint?> SaveDraft()
+    {
+        var (from, uid, draft) = (From, DraftUid, Draft());
+        return Services.MailAsync(mail => mail.SaveDraftAsync(from, draft(), uid));
+    }
 
     /// <summary>
     /// The mail as kept in Drafts: an assistant's draft still says who drafted it, and that it was changed since, so
     /// Claude or ChatGPT saving the same mail again doesn't replace it. The mail that goes carries neither.
     /// </summary>
-    private MimeKit.MimeMessage Draft()
+    private Func<MimeKit.MimeMessage> Draft()
     {
-        var message = Build();
-        if (DraftedBy is { } who)
+        var build = Built();
+        return () =>
         {
-            message.Headers.Add(MailComposer.DraftedByHeader, who);
-            message.Headers.Add(MailComposer.EditedHeader, "yes");
-        }
-        return message;
+            var message = build();
+            if (DraftedBy is { } who)
+            {
+                message.Headers.Add(MailComposer.DraftedByHeader, who);
+                message.Headers.Add(MailComposer.EditedHeader, "yes");
+            }
+            return message;
+        };
     }
 
     private static string Boxed(IReadOnlyList<MailPerson> people) => people.Count == 0 ? "" : Recipients.Format(people) + ", ";
