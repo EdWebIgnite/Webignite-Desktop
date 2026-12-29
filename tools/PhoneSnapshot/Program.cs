@@ -79,6 +79,7 @@ Check("The inbox lists the mail kept on the phone, newest first", list.Mail.Coun
 Check("Unread mail is marked", list.Mail.Count(m => m.Unread) == 2);
 Save("inbox");
 
+Check("A problem coming up doesn't move the mails under the finger", StaysPut(list));
 list.Message = "Couldn't reach mail.webignite.co.za. Check that the phone is online.";
 list.MessageIsProblem = true;
 Save("inbox-offline");
@@ -417,6 +418,7 @@ Settle();
 var clientsPage = (ClientsViewModel)shell.Current!;
 Check("Clients lists every client A to Z with what's owed", clientsPage.Clients.Count == 5 && clientsPage.Clients.Count(c => c.IsOwing) == 2);
 Save("clients");
+Check("A problem coming up doesn't move the clients either", StaysPut(clientsPage));
 clientsPage.OpenCommand.Execute(clientsPage.Clients.First(c => c.Name == "Kendal Coffee Roasters"));
 Settle();
 var clientPage = (ClientViewModel)shell.Current!;
@@ -434,6 +436,7 @@ var myDayPage = (MyDayViewModel)shell.Current!;
 Check("My day shows today's calendar, then my tasks from the PC by when they're due, overdue first",
     myDayPage.Today.Count == 4 && myDayPage.Groups.Count >= 3 && myDayPage.Groups[0].Title == "Overdue" && myDayPage.Headline.Contains("overdue", StringComparison.Ordinal));
 Save("myday");
+Check("A problem coming up doesn't move the tasks either", StaysPut(myDayPage));
 myDayPage.OpenCommand.Execute(myDayPage.Groups[0].Rows[0]);
 Settle();
 var taskPage = (TaskViewModel)shell.Current!;
@@ -469,6 +472,7 @@ Check("Calendar opens on the month, today picked, busy days marked and today's e
     calendarPage.IsMonth && !calendarPage.IsLocked && calendarPage.MonthCells.Count % 7 == 0 && calendarPage.MonthCells.Single(c => c.IsPicked).IsToday
     && calendarPage.MonthCells.Count(c => c.HasEntries) >= 3 && calendarPage.PickedTitle == "Today" && calendarPage.PickedEntries.Count == 4);
 Save("calendar");
+Check("A problem coming up doesn't move the calendar either", StaysPut(calendarPage));
 Check("The month goes back to last month, which came over too", calendarPage.CanGoBack);
 calendarPage.ShowWeekCommand.Execute(null);
 Settle();
@@ -511,6 +515,7 @@ var billingPage = (BillingViewModel)shell.Current!;
 Check("Billing opens on invoices, newest first, with what's owed and overdue", billingPage.ShowsInvoices && billingPage.Documents.Count == 5
     && billingPage.Headline.Contains("overdue", StringComparison.Ordinal));
 Save("billing");
+Check("A problem coming up doesn't move the invoices either", StaysPut(billingPage));
 billingPage.ShowQuotesCommand.Execute(null);
 Settle();
 Check("Quotes are a tap away", billingPage.Documents.Count == 2);
@@ -593,6 +598,24 @@ bool IsReading() => shell.Current switch
     ClientViewModel page => !page.Reading.IsCompleted,
     _ => false,
 };
+
+// Whether everything written in the upper half of the screen is still where it was once the page says something is wrong.
+bool StaysPut(PhonePage page)
+{
+    var before = Written();
+    page.Message = "Couldn't reach the sync server. Check that the phone is online.";
+    page.MessageIsProblem = true;
+    Settle();
+    var after = Written();
+    page.Message = "";
+    page.MessageIsProblem = false;
+    Settle();
+    return before.Count > 3 && before.SequenceEqual(after);
+
+    List<(string, double)> Written() => [.. window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is (TextBlock or Webignite.Phone.Controls.SwipeRow))
+        .Select(c => (c is TextBlock words ? words.Text ?? "" : c.GetType().Name, c.TranslatePoint(default, window)?.Y ?? -1))
+        .Where(c => c.Item2 is >= 0 and < 430)];
+}
 
 void Wait(Task task)
 {

@@ -5,9 +5,9 @@
              xmlns:v="using:Webignite.Phone.Views"
              x:Class="Webignite.Phone.Views.MyDayView"
              x:DataType="vm:MyDayViewModel">
-  <Panel>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+    <!-- Under the list, so nothing moves under the finger when it comes or goes. -->
+    <Border DockPanel.Dock="Bottom" Classes="problem" Margin="12,8,12,12" IsVisible="{Binding MessageIsProblem}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
@@ -75,16 +75,15 @@
           </ItemsControl>
         </ScrollViewer>
       </RefreshContainer>
+      <Button Classes="primary" Command="{Binding AddCommand}" IsVisible="{Binding CanAdd}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+              Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon" Data="{StaticResource Icon.Plus}" Stroke="{DynamicResource OnPrimary}" />
+          <TextBlock Text="Add a task" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" />
+        </StackPanel>
+      </Button>
     </Panel>
   </DockPanel>
-    <Button Classes="primary" Command="{Binding AddCommand}" IsVisible="{Binding CanAdd}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-            Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Path Classes="icon" Data="{StaticResource Icon.Plus}" Stroke="{DynamicResource OnPrimary}" />
-        <TextBlock Text="Add a task" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" />
-      </StackPanel>
-    </Button>
-  </Panel>
   <UserControl.Styles>
     <Style Selector="Button.tick">
       <Setter Property="Background" Value="Transparent" />

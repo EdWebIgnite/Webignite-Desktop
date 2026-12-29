@@ -42,7 +42,7 @@ public static class WhatsNew
             "The phone reminds you before an appointment or a task with a time, and says in the morning what's due. Set when in the phone's Settings.",
             "Put Ignis on the phone's home screen: today, unread mail, your next appointment, or a row of quick buttons. Share a page, photo or file from another app to Ignis as a mail, a task or an appointment.",
             "Ignis on Android has a fresh look, with the sender's initials beside each mail, and screens and swiped mails that move with your finger.",
-        ], []),
+        ], [Phone]),
         new("2026-12-28-phone-speed",
         [
             "Ignis on Android is much quicker: it opens faster, scrolling is smoother, a mail opens at the tap, and going back or changing tabs shows the screen as you left it.",

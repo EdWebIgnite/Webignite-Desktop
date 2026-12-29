@@ -6,7 +6,6 @@
              xmlns:mail="using:Webignite.Core.Mail"
              x:Class="Webignite.Phone.Views.MailListView"
              x:DataType="vm:MailListViewModel">
-  <Panel>
   <DockPanel>
     <Panel DockPanel.Dock="Top">
       <Border Background="{DynamicResource Surface}" CornerRadius="24" Margin="12,2,12,8" Padding="14,2,6,2" IsVisible="{Binding !IsPicking}">
@@ -62,7 +61,8 @@
         <Button Classes="chip" Classes.on="{Binding ShowsWithFiles}" Content="With files" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.Attachments}" />
       </StackPanel>
     </ScrollViewer>
-    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+    <!-- Under the list, so the mails don't move under the finger when it comes or goes. -->
+    <Border DockPanel.Dock="Bottom" Classes="problem" Margin="12,8,12,12" IsVisible="{Binding MessageIsProblem}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
@@ -97,16 +97,15 @@
         </StackPanel>
       </ScrollViewer>
       </RefreshContainer>
+      <Button Classes="primary write" Command="{Binding WriteCommand}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+              Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon" Data="{StaticResource Icon.Draft}" Stroke="{DynamicResource OnPrimary}" />
+          <TextBlock Text="Write" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" />
+        </StackPanel>
+      </Button>
     </Panel>
   </DockPanel>
-    <Button Classes="primary write" Command="{Binding WriteCommand}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-            Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Path Classes="icon" Data="{StaticResource Icon.Draft}" Stroke="{DynamicResource OnPrimary}" />
-        <TextBlock Text="Write" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" />
-      </StackPanel>
-    </Button>
-  </Panel>
   <UserControl.Styles>
     <Style Selector="c|SwipeRow">
       <Setter Property="Ink" Value="{DynamicResource OnSwipe}" />

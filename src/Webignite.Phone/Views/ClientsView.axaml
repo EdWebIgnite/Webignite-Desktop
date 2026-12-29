@@ -15,7 +15,8 @@
         </Button>
       </Grid>
     </Border>
-    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+    <!-- Under the list, so nothing moves under the finger when it comes or goes. -->
+    <Border DockPanel.Dock="Bottom" Classes="problem" Margin="12,8,12,12" IsVisible="{Binding MessageIsProblem}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
