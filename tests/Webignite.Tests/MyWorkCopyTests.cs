@@ -118,4 +118,35 @@ public class MyWorkCopyTests
         Assert.Equal("Waiting on Kendal since today", MyWorkCopies.WaitingLine(waiting with { WaitingSince = Today }, Today));
         Assert.Null(MyWorkCopies.WaitingLine(Line("Logo", null), Today));
     }
+
+    [Fact] // B6
+    public void A_tasks_own_reminder_goes_with_it_and_a_copy_from_before_still_reads()
+    {
+        var day = Today.AddDays(1);
+        ProjectTask[] tasks =
+        [
+            Task("quiet", "own", day, Me) with { DueTime = new TimeOnly(14, 0), RemindBefore = Webignite.Core.Calendar.Reminders.None },
+            Task("usual", "own", day, Me) with { DueTime = new TimeOnly(15, 0) },
+            Task("no time", "own", day, Me) with { RemindBefore = 30 },
+        ];
+        TaskItem[] todos = [new() { Id = "early", Title = "early", Due = day, DueTime = new TimeOnly(9, 0), RemindBefore = 60 }];
+
+        var copy = MyWorkCopies.Make(Me, tasks, [Project("own", "Own")], todos, NameOf);
+
+        int? Lead(string id) => copy.Lines.Single(l => l.Id == id).RemindBefore;
+        Assert.Equal(Webignite.Core.Calendar.Reminders.None, Lead("quiet"));
+        Assert.Null(Lead("usual"));
+        Assert.Null(Lead("no time"));
+        Assert.Equal(60, Lead("early"));
+
+        // The usual is left out of what travels, so a task with no choice of its own makes the record it always made,
+        // and a phone from before this reads the new one.
+        var json = System.Text.Json.JsonSerializer.Serialize(copy.Lines.Single(l => l.Id == "usual"), Webignite.Core.Sync.RecordLock.Json);
+        Assert.DoesNotContain("emind", json, StringComparison.Ordinal);
+        var key = Webignite.Core.Phone.PersonalLock.NewKey();
+        var opened = MyWorkCopies.Open(MyWorkCopies.Lock(copy, key), key)!;
+        Assert.Equal(60, opened.Lines.Single(l => l.Id == "early").RemindBefore);
+        var old = System.Text.Json.JsonSerializer.Deserialize<MyWorkLine>("""{"Id":"a","Title":"From before","Due":"2026-11-07","DueTime":"09:00:00"}""", Webignite.Core.Sync.RecordLock.Json)!;
+        Assert.Equal((new TimeOnly(9, 0), null), (old.DueTime, old.RemindBefore));
+    }
 }

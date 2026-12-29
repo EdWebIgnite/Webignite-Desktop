@@ -19,6 +19,13 @@ public sealed record MyCalendarEntry
     public string? JoinLink { get; init; }
     public string Notes { get; init; } = "";
     public IReadOnlyList<string> Attendees { get; init; } = [];
+
+    /// <summary>
+    /// A later day of an entry that runs over several, or over midnight: it starts nothing, so no reminder is due for
+    /// it (<see cref="EventSpan.Continues"/>). Left out when it isn't, so a copy from before this reads the same.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Continues { get; init; }
 }
 
 /// <summary>
@@ -63,6 +70,7 @@ public static class MyCalendarCopies
                 JoinLink = Blank(e.JoinLink),
                 Notes = Cut(e.Notes),
                 Attendees = [.. e.Attendees.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Take(MostAttendees)],
+                Continues = e.Span is { Continues: true },
             }).ToList();
         return new MyCalendarCopy(meId, PersonalLock.Seal(JsonSerializer.Serialize(entries, Json), personalKey));
     }

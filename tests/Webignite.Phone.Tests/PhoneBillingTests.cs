@@ -243,6 +243,75 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         Assert.Empty(shell.Services.Sync.DocumentsToSend);
     }
 
+    private async Task<(DocumentViewModel Page, ComposeViewModel Mail)> FinalWithItsMailOpen()
+    {
+        await SignIn(new DocumentSettings { UseXero = false, InvoiceDueDays = 14 });
+        var edit = await New(quote: false);
+        edit.PickClientCommand.Execute("Karoo Coffee Roasters");
+        edit.AddPriceCommand.Execute(Assert.Single(edit.PriceChoices));
+        edit.SaveCommand.Execute(null);
+        var page = Assert.IsType<DocumentViewModel>(shell.Current);
+        await page.Reading;
+        await page.EmailCommand.ExecuteAsync(null);
+        await page.ConfirmIssueCommand.ExecuteAsync(null);
+        return (page, Assert.IsType<ComposeViewModel>(shell.Current));
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 3000 && !done(); i++)
+            await Task.Delay(10, Cancel);
+        Assert.True(done());
+    }
+
+    [Fact] // B4
+    public async Task An_invoices_mail_kept_in_drafts_and_sent_from_there_later_marks_it_emailed()
+    {
+        imap.AddFolder("Drafts");
+        var (page, mail) = await FinalWithItsMailOpen();
+        var id = page.Stored!.Id;
+        shell.Services.Store.SaveMailFolder(new MailFolder { AccountId = "info", Path = "Drafts", Name = "Drafts", Role = FolderRole.Drafts });
+
+        // Not sent after all: kept in Drafts, where the draft says which invoice it is the mail for.
+        await mail.KeepDraftCommand.ExecuteAsync(null);
+        var kept = Assert.Single(imap.Added, a => a.Folder == "Drafts").Mail;
+        Assert.Contains("X-Webignite-Document: " + id, kept, StringComparison.Ordinal);
+        Assert.Null(shell.Services.Store.Get(id)!.Delivery.Emailed);
+
+        // Opened from Drafts another day and sent: the invoice is emailed, as if it had gone the first time.
+        var mailbox = shell.Services.Store.ListMailAccounts().Single();
+        var source = Encoding.UTF8.GetBytes(kept);
+        var again = ComposeViewModel.FromDrafts(shell, mailbox, Webignite.Mail.MailComposer.FromDraft(source, mailbox, mail.DraftUid!.Value), source);
+        Assert.False(again.CanSendLater);
+        Assert.True((await again.SendNowAsync()).Sent);
+        Assert.NotNull(shell.Services.Store.Get(id)!.Delivery.Emailed);
+        // The mark is for Ignis alone, not for the client.
+        Assert.DoesNotContain("X-Webignite-Document", Assert.Single(smtp.Sent), StringComparison.Ordinal);
+
+        // Any other draft is only a mail.
+        var plain = Encoding.UTF8.GetBytes("From: info@webignite.co.za\r\nTo: a@b.example\r\nSubject: Hello\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nHi\r\n");
+        Assert.True(ComposeViewModel.FromDrafts(shell, mailbox, Webignite.Mail.MailComposer.FromDraft(plain, mailbox, 99), plain).CanSendLater);
+    }
+
+    [Fact] // B4
+    public async Task Email_is_not_offered_again_while_the_invoices_mail_is_on_its_way()
+    {
+        var (page, mail) = await FinalWithItsMailOpen();
+        Assert.False(page.IsMailing);
+
+        // Send: back on the invoice with Undo on the note, and the mail not yet gone.
+        mail.SendCommand.Execute(null);
+        Assert.Same(page, shell.Current);
+        Assert.True(page.IsMailing);
+        Assert.False(page.CanEmail);
+
+        // Undo: the mail is open again and has not gone, so it can be emailed.
+        await shell.Note!.ActCommand.ExecuteAsync(null);
+        await Until(() => !page.IsMailing);
+        Assert.True(page.CanEmail);
+        Assert.Empty(smtp.Sent);
+    }
+
     [Fact]
     public async Task A_quote_becomes_an_invoice_a_draft_can_be_deleted_and_what_is_typed_survives_leaving_the_app()
     {

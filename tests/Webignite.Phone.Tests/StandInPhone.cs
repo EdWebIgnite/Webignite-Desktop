@@ -67,8 +67,13 @@ public sealed class StandInPhone : IPhone, IDisposable
         return Task.FromResult(true);
     }
 
+    /// <summary>Whether the phone has an app for the files it is given to open; without one Android throws.</summary>
+    public bool OpensFiles { get; set; } = true;
+
     public Task OpenFileAsync(string name, string contentType, byte[] data)
     {
+        if (!OpensFiles)
+            throw new InvalidOperationException("No Activity found to handle Intent { act=android.intent.action.VIEW typ=" + contentType + " }");
         Opened.Add(name);
         return Task.CompletedTask;
     }

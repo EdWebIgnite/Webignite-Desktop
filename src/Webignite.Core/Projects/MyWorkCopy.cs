@@ -29,6 +29,14 @@ public sealed record MyWorkLine
 
     /// <summary>The customer's name a to-do keeps, when it isn't tied to a client.</summary>
     public string? Customer { get; init; }
+
+    /// <summary>
+    /// How many minutes before <see cref="DueTime"/> to be reminded, as set on the task: null for the usual,
+    /// <see cref="Calendar.Reminders.None"/> for no reminder. Left out when it's the usual, so a copy from before this
+    /// reads the same.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? RemindBefore { get; init; }
 }
 
 /// <summary>
@@ -109,6 +117,7 @@ public static class MyWorkCopies
             WaitingSince = t.WaitingSince,
             ClientId = t.ClientId ?? all.FirstOrDefault(p => p.Id == t.ProjectId)?.ClientId,
             DocumentId = t.DocumentId,
+            RemindBefore = t.Due is null || t.DueTime is null ? null : t.RemindBefore,
         }).Concat(todos.Where(t => !t.Done).Select(t => new MyWorkLine
         {
             Id = t.Id,
@@ -119,6 +128,7 @@ public static class MyWorkCopies
             Todo = true,
             DocumentId = t.DocumentId,
             Customer = string.IsNullOrWhiteSpace(t.Customer) ? null : t.Customer.Trim(),
+            RemindBefore = t.Due is null || t.DueTime is null ? null : t.RemindBefore,
         }));
         // The PC's reminder to chase an overdue invoice ends in what is owed. My day, the home screen and the morning's
         // reminder on the phone open without the fingerprint, so there it goes without: the amount is on the invoice, a tap

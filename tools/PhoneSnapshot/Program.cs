@@ -677,6 +677,20 @@ making.Lines[1].Price = "2 400";
 Settle();
 Check("Its lines come from the price list or are typed, with the total as you go", making.Total == Webignite.Core.Documents.Money.Show(20900m));
 Save("quote-new");
+// Back with something typed asks first: above the lines, so it is in sight however far down the page was scrolled.
+for (var blank = 0; blank < 4; blank++)
+    making.AddLineCommand.Execute(null);
+Settle();
+window.GetVisualDescendants().OfType<DocumentEditView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
+Settle();
+shell.Back();
+Settle();
+var leaveQuestion = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "LeaveQuestion");
+Check("Back with something typed asks first, in sight however far down the page is",
+    making.AskingToLeave && shell.Current == making && leaveQuestion.IsEffectivelyVisible && leaveQuestion.TranslatePoint(default, window)?.Y is >= 0 and < 300);
+Save("quote-leave");
+making.StayCommand.Execute(null);
+Settle();
 making.SaveCommand.Execute(null);
 Settle();
 Check("Saved, it's a draft to change, email or delete", shell.Current is DocumentViewModel { CanChange: true, CanEmail: true, HasPdf: true });

@@ -17,6 +17,8 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
 {
     public StoredDocument? Stored { get; private set; }
 
+    public override object? Shows => documentId;
+
     private Document? Doc => Stored?.Document;
 
     private bool IsQuote => Doc?.Kind == DocumentKind.Quote;
@@ -93,8 +95,9 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         var totals = new List<TotalRow>();
         if (doc.Subtotal is { } subtotal && subtotal != doc.Total)
             totals.Add(new("Subtotal", Money.Show(subtotal, doc.Currency)));
-        if (doc.DocumentDiscountAmount is { } discount && discount != 0)
-            totals.Add(new("Discount", "-" + Money.Show(discount, doc.Currency)));
+        // A discount typed as a percentage is on the document as that, not as an amount.
+        if (doc.Discount() is var discount && discount != 0)
+            totals.Add(new(DocumentDiscount.Label(doc), Money.Show(-discount, doc.Currency)));
         if (doc.TaxTotal is { } tax && tax != 0)
             totals.Add(new("VAT", Money.Show(tax, doc.Currency)));
         Totals = totals;
@@ -130,7 +133,10 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
     private bool EmailsFromXero => Stored is { Settled: null } s && !Own && Services.CanChange && !IsWaiting
         && (CanChange || s.Xero.State == XeroWriteState.Verified && s.Document.Origin == DocumentOrigin.New);
 
-    public bool CanEmail => EmailsHere || EmailsFromXero;
+    /// <summary>Its mail was sent from here a moment ago and is still on its way: Email isn't offered again meanwhile.</summary>
+    public bool IsMailing => Shell.IsMailing(documentId);
+
+    public bool CanEmail => (EmailsHere || EmailsFromXero) && !IsMailing;
 
     public string EmailText => Stored?.Delivery.Emailed is not null ? "Email it again" : IsQuote ? "Email the quote" : "Email the invoice";
 
@@ -249,8 +255,7 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         if (Services.Billing.Mailbox is not { } mailbox)
             return;
         var (name, data) = await Task.Run(() => Services.Billing.Pdf(stored));
-        Shell.Go(new ComposeViewModel(Shell, mailbox, Services.Billing.MailFor(stored, mailbox), files: [new PickedFile(name, data)],
-            sent: to => Services.Billing.Emailed(stored.Id, to)));
+        Shell.Go(ComposeViewModel.For(Shell, mailbox, Services.Billing.MailFor(stored, mailbox), stored.Id, files: [new PickedFile(name, data)]));
     }
 
     [RelayCommand]
@@ -288,7 +293,16 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         if (Stored is not { } stored)
             return;
         var (name, data) = await Task.Run(() => Services.Billing.Pdf(stored));
-        await Services.Phone.OpenFileAsync(name, "application/pdf", data);
+        try
+        {
+            await Services.Phone.OpenFileAsync(name, "application/pdf", data);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // No app on the phone shows PDFs.
+            PhoneBackground.Note("Opening a PDF", e);
+            Shell.Tell("Nothing on this phone opened the PDF. Save it and open it from Files.", problem: true);
+        }
     }
 
     [RelayCommand]
@@ -317,7 +331,7 @@ public sealed record LineRow(Line Line, string? Currency)
     public string Description => Line.Description;
 
     public string Sum => Line is { Quantity: { } quantity, UnitPrice: { } price }
-        ? quantity.ToString("0.##", CultureInfo.CurrentCulture) + " × " + Money.Show(price, Currency) : "";
+        ? quantity.ToString("0.####", CultureInfo.CurrentCulture) + " × " + Money.ShowPrice(price, Currency) : "";
 
     public bool IsPriced => Sum.Length > 0;
 

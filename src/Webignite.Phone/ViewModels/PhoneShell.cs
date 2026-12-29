@@ -164,20 +164,26 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     /// <summary>Rings a number with the phone's own dialler, which asks before it calls.</summary>
     public void Call(string? number)
     {
-        var digits = new string((number ?? "").Where(c => char.IsDigit(c) || c == '+').ToArray());
-        if (digits.Length > 0)
+        if (PhoneCalls.Dial(number) is { } digits)
             OpenLink(new Uri("tel:" + digits));
     }
 
-    /// <summary>A new mail to someone, from the first mailbox on the phone; with no mailbox here, the phone's own mail app.</summary>
+    /// <summary>
+    /// A new mail to someone, from the everyday mailbox on the phone; with no mailbox here, the phone's own mail app.
+    /// What's kept as their address may be several ("a@x.co.za; b@x.co.za"): each is someone the mail goes to, and the
+    /// name goes on the address only when there is one, as it says nothing of whose the others are.
+    /// </summary>
     public void WriteTo(string? name, string? address)
     {
         if (string.IsNullOrWhiteSpace(address))
             return;
-        var to = new Webignite.Core.Mail.MailPerson(string.IsNullOrWhiteSpace(name) ? null : name.Trim(), address.Trim());
-        if (Services.Store.ListMailAccounts().FirstOrDefault() is { } account)
-            Go(new ComposeViewModel(this, account, new OutgoingMail { AccountId = account.Id, To = [to] }));
-        else if (Uri.TryCreate("mailto:" + to.Address, UriKind.Absolute, out var link))
+        var called = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        IReadOnlyList<MailPerson> to = Recipients.Parse(address).People is { Count: > 0 } people
+            ? people is [{ Name: null } only] ? [only with { Name = called }] : people
+            : [new MailPerson(called, address.Trim())];
+        if (MailAccounts.ForEveryday(Services.Store.ListMailAccounts()) is { } account)
+            Go(new ComposeViewModel(this, account, new OutgoingMail { AccountId = account.Id, To = to }));
+        else if (Uri.TryCreate("mailto:" + string.Join(",", to.Select(p => p.Address)), UriKind.Absolute, out var link))
             OpenLink(link);
     }
 
@@ -363,6 +369,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (closing)
             return;
+        // A row tapped twice before its screen has come up opens it once: the same thing is never put over itself.
+        if (Current is { Shows: { } there } && Current.GetType() == page.GetType() && there.Equals(page.Shows))
+            return;
         stack.Add(page);
         Show(page);
     }
@@ -525,6 +534,32 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     /// which opens the mail again as it was. A mail that fails to go is kept in Drafts and the note says why.
     /// </summary>
     internal async Task SendAfterUndo(ComposeViewModel mail)
+    {
+        if (mail.Document is not { } about)
+        {
+            await SendAfterUndoAsync(mail);
+            return;
+        }
+        // Its quote or invoice doesn't offer Email again while this one goes.
+        mailsGoing.Add(about);
+        ShowChanges();
+        try
+        {
+            await SendAfterUndoAsync(mail);
+        }
+        finally
+        {
+            mailsGoing.Remove(about);
+            ShowChanges();
+        }
+    }
+
+    private readonly HashSet<string> mailsGoing = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a mail for this quote or invoice is on its way: sent, with Undo still offered or going now.</summary>
+    internal bool IsMailing(string documentId) => mailsGoing.Contains(documentId);
+
+    private async Task SendAfterUndoAsync(ComposeViewModel mail)
     {
         var undone = false;
         var going = false;

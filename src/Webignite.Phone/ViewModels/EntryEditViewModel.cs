@@ -30,6 +30,9 @@ public sealed partial class EntryEditViewModel : PhonePage
 
     public override string Title => entry is null ? "New in your calendar" : "Change the entry";
 
+    // An empty new one twice over is a double tap; one with words in it (typed, or shared from another app) is its own.
+    public override object? Shows => entry?.Id ?? (Name.Length == 0 && Note.Length == 0 ? "new" : null);
+
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial DateTimeOffset? Day { get; set; }
     [ObservableProperty] public partial bool AllDay { get; set; }
@@ -48,6 +51,11 @@ public sealed partial class EntryEditViewModel : PhonePage
         var moved = now + (end - was);
         End = moved < TimeSpan.FromDays(1) ? moved : new TimeSpan(23, 59, 0);
     }
+
+    // A day the phone doesn't hold: the entry is on the PC but never shows here, so it says so rather than seeming lost.
+    private string Elsewhere(DateOnly day) =>
+        MyCalendarViews.Outside(day, DateOnly.FromDateTime(Services.Now.DateTime), System.Globalization.CultureInfo.CurrentCulture) is { } only
+            ? " It's on your PC, not here: " + char.ToLowerInvariant(only[0]) + only[1..] : "";
 
     [RelayCommand]
     private void Save()
@@ -84,6 +92,6 @@ public sealed partial class EntryEditViewModel : PhonePage
             Id = PhoneChange.NewId(), At = Services.Clock.GetUtcNow(), Kind = entry is null ? PhoneChangeKind.EntryAdd : PhoneChangeKind.EntryEdit,
             Target = entry?.Id ?? PhoneChange.NewId(), Name = entry?.Title ?? title, Sets = sets, Title = title, Day = day, Time = start, End = end,
             Place = place.Length > 0 ? place : null, Note = note,
-        }, entry is null ? "Added to your calendar." : "Changed.");
+        }, (entry is null ? "Added to your calendar." : "Changed.") + Elsewhere(day));
     }
 }

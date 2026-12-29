@@ -130,9 +130,7 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
         var day = MyCalendarViews.OnDay(entries, Picked);
         PickedTitle = MyCalendarViews.Heading(CalendarLook.Day, Picked, today, FirstDay, Culture);
         PickedEntries = Kept(PickedEntries, [.. day.Select(e => new CalendarRow(e))]);
-        PickedEmptyText = Picked < from || Picked > to
-            ? "Only " + from.ToString("d MMMM", Culture) + " to " + to.ToString("d MMMM", Culture) + " comes over to the phone."
-            : "Nothing in your calendar this day.";
+        PickedEmptyText = MyCalendarViews.Outside(Picked, today, Culture) ?? "Nothing in your calendar this day.";
 
         var (first, last, blocks) = MyCalendarViews.Hours(day);
         AllDay = Kept(AllDay, [.. day.Where(e => e.Start is null).Select(e => new CalendarRow(e))]);

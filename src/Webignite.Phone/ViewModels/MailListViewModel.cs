@@ -276,7 +276,7 @@ public sealed partial class MailListViewModel : PhonePage
                 // Written on again, it no longer goes by itself at the time it was set for.
                 if (PhoneLater.DontSend(Services, account.Id, row.Summary.Uid))
                     Shell.Tell("It was set to go later. Set the time again when you send it.");
-                Shell.Go(new ComposeViewModel(Shell, account, opened.Mail, source: opened.Source));
+                Shell.Go(ComposeViewModel.FromDrafts(Shell, account, opened.Mail, opened.Source));
             }
         }
         finally
