@@ -23,19 +23,37 @@ public sealed partial class ComposeViewModel : PhonePage
 
     private readonly Action<IReadOnlyList<MailPerson>>? sent;
 
+    /// <summary>The quote or invoice this mail takes to the client, by id; null for any other mail.</summary>
+    internal string? Document { get; }
+
+    /// <summary>
+    /// A quote's or invoice's mail: it is marked emailed once this has gone. Kept in Drafts meanwhile, the draft says
+    /// which it is for, so it is marked all the same when the mail is opened and sent from there later.
+    /// </summary>
+    internal static ComposeViewModel For(PhoneShell shell, MailAccount account, OutgoingMail start, string documentId, byte[]? source = null,
+        IReadOnlyList<PickedFile>? files = null) =>
+        new(shell, account, start, source, files: files, sent: to => shell.Services.Billing.Emailed(documentId, to), document: documentId);
+
+    /// <summary>A draft opened again: a quote's or invoice's mail that didn't go the first time still marks it emailed.</summary>
+    internal static ComposeViewModel FromDrafts(PhoneShell shell, MailAccount account, OutgoingMail draft, byte[] source) =>
+        shell.Services.Billing.MailedBy(source) is { } documentId ? For(shell, account, draft, documentId, source) : new(shell, account, draft, source: source);
+
     /// <param name="files">Files made on the phone that go with it, such as an invoice's PDF.</param>
     /// <param name="sent">What follows once it has gone, with who it went to.</param>
+    /// <param name="document">The quote or invoice it is for (<see cref="Document"/>).</param>
     public ComposeViewModel(PhoneShell shell, MailAccount account, OutgoingMail start, byte[]? source = null, MailSummary? answering = null,
-        IReadOnlyList<PickedFile>? files = null, Action<IReadOnlyList<MailPerson>>? sent = null)
+        IReadOnlyList<PickedFile>? files = null, Action<IReadOnlyList<MailPerson>>? sent = null, string? document = null)
         : base(shell)
     {
         this.sent = sent;
+        Document = document;
         this.start = start;
         this.source = source;
         this.answering = answering;
         Accounts = Services.Store.ListMailAccounts();
         From = Accounts.FirstOrDefault(a => a.Id == account.Id) ?? account;
         DraftUid = start.DraftUid;
+        draftIn = DraftUid is null ? null : From;
         To = Boxed(start.To);
         Cc = Boxed(start.Cc);
         Bcc = Boxed(start.Bcc);
@@ -51,6 +69,12 @@ public sealed partial class ComposeViewModel : PhonePage
 
     /// <summary>A quote or invoice goes now, as it is marked emailed the moment it has.</summary>
     public bool CanSendLater => sent is null;
+
+    /// <summary>
+    /// A quote's or invoice's own mail has its PDF on it and its amount in the words, so it waits for the fingerprint
+    /// like the quote or invoice it came from, and stays out of the recent apps picture.
+    /// </summary>
+    public override bool IsMoney => sent is not null;
 
     /// <summary>A quote or invoice mail goes out in the layout set up on the PC, around the words.</summary>
     public bool HasLayout => start.Layout is not null;
@@ -84,6 +108,13 @@ public sealed partial class ComposeViewModel : PhonePage
 
     /// <summary>The draft on the server this mail replaces, once it has been kept there.</summary>
     public uint? DraftUid { get; private set; }
+
+    // The mailbox that draft is in. A new mail can be moved to another mailbox after it was kept (Send, Undo, From), and
+    // there the number means nothing: it may be the number of another draft altogether.
+    private MailAccount? draftIn;
+
+    // The draft this mail replaces in a mailbox's Drafts: none when it was kept in another mailbox.
+    private uint? DraftIn(MailAccount mailbox) => draftIn?.Id == mailbox.Id ? DraftUid : null;
 
     public ObservableCollection<ComposeFile> Files { get; } = [];
 
@@ -210,13 +241,7 @@ public sealed partial class ComposeViewModel : PhonePage
         string messageId = "";
         if (!await Busy(async () =>
         {
-            var (from, uid, draft) = (From, DraftUid, Draft());
-            DraftUid = await Services.MailAsync(async mail =>
-            {
-                var message = draft();
-                messageId = message.MessageId ?? "";
-                return await mail.SaveDraftAsync(from, message, uid);
-            });
+            messageId = await KeepInDrafts();
         }))
             return;
         if (DraftUid is not { } kept)
@@ -310,13 +335,16 @@ public sealed partial class ComposeViewModel : PhonePage
     /// Keeps the mail in Drafts while Undo is offered and it goes, as Android may close Ignis at any moment behind
     /// another app: then it is still in Drafts. The draft is taken away once the mail has gone.
     /// </summary>
-    internal void KeepWhileGoing() => keeping = KeepNow();
+    internal void KeepWhileGoing() => keeping = KeepNow(keeping);
 
-    private async Task KeepNow()
+    // After whatever is going to Drafts already (kept as Ignis went out of sight, a moment before Send): started beside
+    // it, each would add a draft of its own, and only the last would be taken away once the mail has gone.
+    private async Task KeepNow(Task before)
     {
+        await before;
         try
         {
-            DraftUid = await SaveDraft();
+            await KeepInDrafts();
         }
         catch (MailException)
         {
@@ -331,8 +359,15 @@ public sealed partial class ComposeViewModel : PhonePage
         await keeping;
         try
         {
-            var (from, uid, build) = (From, DraftUid, Built());
+            var (from, build) = (From, Built());
+            var uid = DraftIn(from);
             var note = await Services.MailAsync(mail => mail.SendAsync(from, build(), answering, uid));
+            // Kept in one mailbox and sent from another: the draft left there goes too, or it could be sent again later.
+            if (draftIn is { } was && was.Id != from.Id && DraftUid is { } left)
+            {
+                (DraftUid, draftIn) = (null, null);
+                await DropDraft(was, left);
+            }
             if (sent is not null)
             {
                 sent([.. Recipients.Parse(To).People]);
@@ -349,7 +384,7 @@ public sealed partial class ComposeViewModel : PhonePage
         {
             try
             {
-                DraftUid = await SaveDraft();
+                await KeepInDrafts();
                 return (false, true, e.Message + " It's kept in Drafts.");
             }
             catch (MailException)
@@ -365,7 +400,7 @@ public sealed partial class ComposeViewModel : PhonePage
         // Back pressed while this goes doesn't keep it a second time.
         handedOver = true;
         await keeping;
-        if (await Busy(async () => DraftUid = await SaveDraft()))
+        if (await Busy(KeepInDrafts))
         {
             Shell.Done(this);
             Shell.Tell("Kept in Drafts.");
@@ -387,7 +422,7 @@ public sealed partial class ComposeViewModel : PhonePage
         // Back pressed while this goes doesn't keep it in Drafts again.
         handedOver = true;
         await keeping;
-        if (DraftUid is { } uid && !await Busy(() => Services.MailAsync(mail => mail.DeleteDraftAsync(From, uid))))
+        if (DraftUid is { } uid && draftIn is { } mailbox && !await Busy(() => Services.MailAsync(mail => mail.DeleteDraftAsync(mailbox, uid))))
         {
             StillHere();
             return;
@@ -429,7 +464,7 @@ public sealed partial class ComposeViewModel : PhonePage
         await before;
         try
         {
-            DraftUid = await SaveDraft();
+            await KeepInDrafts();
         }
         catch (MailException)
         {
@@ -443,25 +478,24 @@ public sealed partial class ComposeViewModel : PhonePage
         if (handedOver || !PhoneWriting.Changed(startedAs, Written()))
             return;
         handedOver = true;
-        Shell.Tell("Kept in Drafts.");
-        KeepAfterLeaving().Forget("Keeping a mail in Drafts");
+        KeepAfterLeaving(Shell.Tell("Kept in Drafts.")).Forget("Keeping a mail in Drafts");
     }
 
-    private async Task KeepAfterLeaving()
+    private async Task KeepAfterLeaving(ShellNote said)
     {
         // Never put the mail back up inside the step that took it off: the shell is still busy with its screens then.
         await Task.Yield();
         await keeping;
         try
         {
-            DraftUid = await SaveDraft();
+            await KeepInDrafts();
         }
         catch (MailException e)
         {
             handedOver = false;
             Shell.Go(this);
             Say(e.Message + " The mail couldn't be kept in Drafts, so it's open again.", problem: true);
-            Shell.CloseNoteCommand.Execute(null);
+            Shell.Unsay(said);
         }
     }
 
@@ -482,7 +516,7 @@ public sealed partial class ComposeViewModel : PhonePage
             Html = keepsHtml ? start.Html : null,
             Images = keepsHtml ? start.Images : [],
             Attachments = [.. Files.Where(f => f.SourceIndex is not null).Select(f => new OutgoingAttachment(f.Name, f.Size, SourceIndex: f.SourceIndex))],
-            DraftUid = DraftUid,
+            DraftUid = DraftIn(From),
         };
     }
 
@@ -495,10 +529,42 @@ public sealed partial class ComposeViewModel : PhonePage
         return () => MailComposer.Build(mail, from, source, files);
     }
 
-    private Task<uint?> SaveDraft()
+    /// <summary>
+    /// Keeps the mail in the Drafts of the mailbox it goes from, in place of the copy kept there before, and gives the
+    /// Message-ID it was kept with. A copy kept in another mailbox, before From was changed, is taken out of that one
+    /// once the new copy is safe: its number is never used in this mailbox, where it would be another draft's.
+    /// </summary>
+    private async Task<string> KeepInDrafts()
     {
-        var (from, uid, draft) = (From, DraftUid, Draft());
-        return Services.MailAsync(mail => mail.SaveDraftAsync(from, draft(), uid));
+        var (from, draft) = (From, Draft());
+        var (was, old) = (draftIn, DraftUid);
+        var same = was?.Id == from.Id;
+        var messageId = "";
+        var kept = await Services.MailAsync(mail =>
+        {
+            var message = draft();
+            messageId = message.MessageId ?? "";
+            return mail.SaveDraftAsync(from, message, same ? old : null);
+        });
+        (DraftUid, draftIn) = (kept, kept is null ? null : from);
+        if (!same && was is not null && old is { } left)
+            await DropDraft(was, left);
+        // The Drafts list, when it is open, shows the copy kept now rather than the one it took the place of.
+        Shell.MailChangedElsewhere();
+        return messageId;
+    }
+
+    // Left behind it is only a spare copy, so a mail server that can't be reached now is no reason to stop.
+    private async Task DropDraft(MailAccount mailbox, uint uid)
+    {
+        try
+        {
+            await Services.MailAsync(mail => mail.DeleteDraftAsync(mailbox, uid));
+        }
+        catch (MailException e)
+        {
+            PhoneBackground.Note("Taking the earlier draft out of " + mailbox.Address, e);
+        }
     }
 
     /// <summary>
@@ -516,6 +582,8 @@ public sealed partial class ComposeViewModel : PhonePage
                 message.Headers.Add(MailComposer.DraftedByHeader, who);
                 message.Headers.Add(MailComposer.EditedHeader, "yes");
             }
+            if (Document is { } about)
+                message.Headers.Add(MailComposer.DocumentHeader, about);
             return message;
         };
     }

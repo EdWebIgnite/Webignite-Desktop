@@ -51,7 +51,8 @@ public sealed partial class ShareViewModel(PhoneShell shell, SharedToIgnis share
     private void Task()
     {
         Shell.Back();
-        Shell.Go(new TaskEditViewModel(Shell) { Name = Name, Note = Rest });
+        // Its name is the page's or the mail's own, not typed here: no day is read out of it.
+        Shell.Go(new TaskEditViewModel(Shell, readsName: false) { Name = Name, Note = Rest });
     }
 
     [RelayCommand]

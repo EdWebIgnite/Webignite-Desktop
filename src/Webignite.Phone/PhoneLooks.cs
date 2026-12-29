@@ -44,3 +44,9 @@ public static class PhoneLooks
             app.RequestedThemeVariant = Variant(look);
     }
 }
+
+/// <summary>The clock a time picker shows: 24 hours or am and pm, as the phone's region tells the time everywhere else.</summary>
+public static class PhoneClock
+{
+    public static string Identifier => Core.Phone.PhoneDates.Is24Hour(System.Globalization.CultureInfo.CurrentCulture) ? "24HourClock" : "12HourClock";
+}

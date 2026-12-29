@@ -1,3 +1,5 @@
+using Webignite.Core.Sync;
+
 namespace Webignite.Data;
 
 /// <summary>
@@ -65,19 +67,50 @@ public sealed partial class LocalStore
     }
 
     /// <summary>
-    /// Lets go of every quote, invoice, client and contact, the person's tasks and calendar, and what was sent and deleted, without
-    /// marking any of them deleted: for the phone signing out, which only ever reads them from the sync server. Signed in again, it
-    /// all comes back. Never used on a PC, where these are the business's own records.
+    /// Lets go of every quote, invoice, client and contact, the person's tasks and calendar, the settings that belong to the
+    /// business (its details, price list, income plan and the rest of <see cref="SharedSettings.Names"/>), who is who, where
+    /// the sync was up to, and what was sent and deleted, without marking any of them deleted: for the phone signing out,
+    /// which only ever reads them from the sync server. Signed in again, it all comes back, and signed in to another
+    /// workspace, nothing of this one is in the way. Never used on a PC, where these are the business's own records.
     /// </summary>
-    public void ForgetBusiness() => InOneGo(() =>
+    /// <param name="unsent">
+    /// Quotes and invoices made or changed on the phone that haven't reached the server: kept, with the list of them and
+    /// the changes still waiting for the PC, when the phone didn't choose to sign out (the server ended its sign-in), so
+    /// that work isn't lost. Null lets go of those too.
+    /// </param>
+    public void ForgetBusiness(IReadOnlyCollection<string>? unsent = null) => InOneGo(() =>
     {
         foreach (var table in BusinessTables)
             Run($"DELETE FROM {table}");
-        Run("DELETE FROM settings WHERE name IN ('my-work', 'my-calendar', 'my-mailboxes', 'mailboxes-from-pc', 'phone-answers', 'phone-changes', 'phone-changes-not-done', 'phone-changes-sent', 'phone-documents', 'phone-id')");
+        var names = PhoneSettings.Concat(SharedSettings.Names).Append(SharedSettings.StampsName).ToList();
+        if (unsent is null)
+        {
+            Run("DELETE FROM documents");
+            Run("DELETE FROM sync_gone");
+            names.AddRange(UnsentSettings);
+        }
+        else
+        {
+            // One name for each id, as SQLite takes no list.
+            var ids = unsent.Select((id, at) => (Name: "$d" + at.ToString(System.Globalization.CultureInfo.InvariantCulture), Value: (object?)id)).ToArray();
+            var kept = ids.Length == 0 ? "NULL" : string.Join(", ", ids.Select(i => i.Name));
+            Run($"DELETE FROM documents WHERE id NOT IN ({kept})", ids);
+            Run($"DELETE FROM sync_gone WHERE kind <> 'document' OR id NOT IN ({kept})", ids);
+        }
+        foreach (var name in names)
+            Run("DELETE FROM settings WHERE name = $name", ("$name", name));
         return 0;
     });
 
-    private static readonly string[] BusinessTables = ["documents", "clients", "contacts", "sync_sent", "sync_agreed", "sync_gone"];
+    private static readonly string[] BusinessTables = ["clients", "contacts", "sync_sent", "sync_agreed"];
+
+    // What the phone keeps of the workspace beside the records: my tasks, calendar and mailboxes as my PC sent them, its
+    // answers, who is who, and where the sync was up to.
+    private static readonly string[] PhoneSettings =
+        ["my-work", "my-calendar", "my-mailboxes", "mailboxes-from-pc", "phone-answers", "phone-changes-not-done", "phone-changes-sent", "team", "sync"];
+
+    // What was done on the phone and hasn't gone yet, and the name the phone sends it under.
+    private static readonly string[] UnsentSettings = ["phone-changes", "phone-documents", "phone-id"];
 
     /// <summary>
     /// Notes that a quote, invoice, client or contact was deleted here, and when, so the deletion reaches the other PC.

@@ -17,6 +17,19 @@
           <Button Classes="primary" Content="Sign in from the PC" Command="{Binding SignInCommand}" />
         </StackPanel>
       </Border>
+      <!-- Signed in from the PC: where its mailboxes have got to, and a way to look for them again. -->
+      <Border Classes="card" IsVisible="{Binding IsSignedIn}">
+        <StackPanel Spacing="10">
+          <TextBlock FontWeight="SemiBold" Text="Signed in from your PC" />
+          <ProgressBar IsIndeterminate="{Binding IsBringing}" IsVisible="{Binding IsBringing}" />
+          <Border Classes="problem" IsVisible="{Binding BringFailed}">
+            <TextBlock Text="{Binding SignedInText}" TextWrapping="Wrap" />
+          </Border>
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding SignedInText}" IsVisible="{Binding !BringFailed}" />
+          <Button Content="{Binding LookText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding LookCommand}"
+                  IsVisible="{Binding CanLook}" />
+        </StackPanel>
+      </Border>
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock FontWeight="SemiBold" Text="One mailbox from your PC" />

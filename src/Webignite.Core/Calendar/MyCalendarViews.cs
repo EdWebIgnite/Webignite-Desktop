@@ -24,6 +24,16 @@ public static class MyCalendarViews
     public static (DateOnly From, DateOnly To) Covered(DateOnly today) =>
         (today.AddDays(-MyCalendarCopies.DaysBack), today.AddDays(MyCalendarCopies.DaysAhead));
 
+    /// <summary>
+    /// For a day the phone doesn't have: "Only 28 November to 27 February comes over to the phone." Null for a day it has.
+    /// </summary>
+    public static string? Outside(DateOnly day, DateOnly today, CultureInfo culture)
+    {
+        var (from, to) = Covered(today);
+        return day >= from && day <= to ? null
+            : "Only " + from.ToString("d MMMM", culture) + " to " + to.ToString("d MMMM", culture) + " comes over to the phone.";
+    }
+
     /// <summary>The whole weeks that cover the month a day falls in, as the month grid shows them.</summary>
     public static IReadOnlyList<DateOnly> MonthDays(DateOnly day, DayOfWeek firstDay)
     {

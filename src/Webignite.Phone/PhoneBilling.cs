@@ -4,6 +4,7 @@ using Webignite.Core.Mail;
 using Webignite.Core.People;
 using Webignite.Core.Xero;
 using Webignite.Data;
+using Webignite.Mail;
 using Webignite.Services;
 using Webignite.Tools;
 
@@ -54,7 +55,13 @@ public sealed class PhoneBilling(LocalStore store, SyncService sync, AccountClie
     public Client? ClientOf(StoredDocument stored) => ClientDirectory.Find(store.ListClients(), stored.Document.Customer.Name);
 
     /// <summary>The document with its dates, currency, VAT and totals worked out, as the PC does.</summary>
-    public Document Complete(Document document) => DocumentDefaults.Complete(document, Settings, Today, CompanyOf(document.CompanyId));
+    /// <param name="picked">Another company picked for it; null while it stays with the one it has.</param>
+    public Document Complete(Document document, Company? picked = null)
+    {
+        var done = DocumentDefaults.Complete(document, Settings, Today, picked ?? CompanyOf(document.CompanyId));
+        // One whose figures are kept as they came still says which company it is from.
+        return picked is not null && done.CompanyId != picked.Id ? done with { CompanyId = picked.Id } : done;
+    }
 
     public StoredDocument Save(StoredDocument stored)
     {
@@ -155,6 +162,13 @@ public sealed class PhoneBilling(LocalStore store, SyncService sync, AccountClie
 
     /// <summary>The mailbox quotes and invoices go from: the PC's one for invoices, else the first on the phone.</summary>
     public MailAccount? Mailbox => MailAccounts.ForInvoices(store.ListMailAccounts()) ?? store.ListMailAccounts().FirstOrDefault();
+
+    /// <summary>
+    /// The quote or invoice a mail kept in Drafts was written for, when it is still one this phone mails: made final in
+    /// Ignis and not voided. Null for any other draft.
+    /// </summary>
+    public string? MailedBy(byte[] draft) =>
+        MailComposer.DocumentOf(draft) is { } id && store.Get(id) is { Status: DocumentStatus.Issued, Own.Voided: null } ? id : null;
 
     /// <summary>Its mail went: who to and when, so the PC knows it's with the client.</summary>
     public void Emailed(string id, IReadOnlyList<MailPerson> to) => Change(id, s => s with

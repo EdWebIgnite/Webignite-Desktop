@@ -160,6 +160,25 @@ public sealed class GoogleCalendarSession(string clientId, string clientSecret, 
     public Task<JsonObject> InsertEventAsync(string calendarId, JsonObject fields, CancellationToken cancel) =>
         SendAsync(HttpMethod.Post, $"calendars/{Uri.EscapeDataString(calendarId)}/events?sendUpdates=all", fields, cancel);
 
+    /// <summary>
+    /// Adds one event under an id of our own (<see cref="GoogleEvents.CanBeId"/>), so that asking twice makes one: Google
+    /// refuses the second with 409, and the event is fetched as it has it. For what is asked again when the first answer
+    /// never came, as an entry added on the phone is.
+    /// </summary>
+    public async Task<JsonObject> InsertEventOnceAsync(string calendarId, string eventId, JsonObject fields, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        fields["id"] = eventId;
+        try
+        {
+            return await InsertEventAsync(calendarId, fields, cancel);
+        }
+        catch (GoogleCalendarException e) when (e.Status == 409)
+        {
+            return await SendAsync(HttpMethod.Get, $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}", null, cancel);
+        }
+    }
+
     /// <summary>Takes one event out of Google: the Undo of one just added here, or a meeting that was cancelled or declined.</summary>
     public Task<JsonObject> DeleteEventAsync(string calendarId, string eventId, CancellationToken cancel, bool tell = true) =>
         SendAsync(HttpMethod.Delete, $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}?sendUpdates={(tell ? "all" : "none")}", null, cancel);
@@ -180,7 +199,7 @@ public sealed class GoogleCalendarSession(string clientId, string clientSecret, 
                 403 => "Google says this account can't do that on this calendar.",
                 404 => "Google doesn't have that calendar or event any more.",
                 _ => $"Google Calendar answered {(int)response.StatusCode}.",
-            });
+            }, (int)response.StatusCode);
         // A delete answers with nothing.
         if (response.Content.Headers.ContentLength == 0 || response.StatusCode == System.Net.HttpStatusCode.NoContent)
             return [];
@@ -193,4 +212,8 @@ public sealed class GoogleCalendarSession(string clientId, string clientSecret, 
         [property: JsonPropertyName("expires_in")] int ExpiresIn);
 }
 
-public sealed class GoogleCalendarException(string message) : Exception(message);
+public sealed class GoogleCalendarException(string message, int status = 0) : Exception(message)
+{
+    /// <summary>What Google answered, such as 409 for an id it has already; 0 when it never got that far.</summary>
+    public int Status { get; } = status;
+}

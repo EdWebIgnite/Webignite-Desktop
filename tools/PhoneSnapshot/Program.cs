@@ -422,6 +422,24 @@ Save("all-inboxes");
 settings.LooksDark = true;
 Save("all-inboxes-dark");
 settings.LooksLight = true;
+
+// Sent names who each mail went to: every one of them is from the person themselves.
+shell.Services.Store.SaveMailSummaries([new MailSummary
+{
+    AccountId = seeded.Id, Folder = "Sent", Uid = 3, Date = DateTimeOffset.Now.AddHours(-5), From = new MailPerson("Eddie, Webignite", seeded.Address),
+    To = [new MailPerson("Lucy Fairfield", "lucy@fairfieldphysio.co.za")], Cc = [new MailPerson("Fairfield Physio", "admin@fairfieldphysio.co.za")],
+    Subject = "Re: Bookings page", Preview = "Hi Lucy, the Saturday slots will be on the bookings page by Friday.", Seen = true,
+}]);
+shell.ShowFolder(seeded, "Sent");
+var sentList = (MailListViewModel)shell.Current!;
+while (sentList.IsBusy)
+    Settle();
+sentList.Message = "";
+sentList.MessageIsProblem = false;
+Settle();
+Check("Sent names who each mail went to, not the person themselves on every row", sentList.Mail is [{ From: "To Lucy Fairfield and 1 more", Face: "Lucy Fairfield" }]);
+Save("sent");
+
 shell.ShowFolder(seeded, "INBOX");
 list = (MailListViewModel)shell.Current!;
 while (list.IsBusy)
@@ -483,6 +501,27 @@ shell.CloseNoteCommand.Execute(null);
     Save("assistant-draft");
     shell.Back();
     shell.CloseNoteCommand.Execute(null);
+}
+
+// A mail with a dozen photos still has room for its words: three files show and the rest scroll.
+{
+    var photos = new StringBuilder("From: Pieter <pieter@bramleybuilders.co.za>\r\nTo: Eddie <eddie@webignite.co.za>\r\nSubject: Photos for the new site\r\n" +
+        "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" +
+        "Hi Eddie,\r\n\r\nHere are the photos from the Sandton job. Use whichever suit the new site.\r\n\r\nPieter\r\n");
+    for (var i = 1; i <= 12; i++)
+        photos.Append(System.Globalization.CultureInfo.InvariantCulture, $"--b\r\nContent-Type: image/jpeg; name=\"sandton-{i}.jpg\"\r\nContent-Disposition: attachment; filename=\"sandton-{i}.jpg\"\r\n")
+            .Append("Content-Transfer-Encoding: base64\r\n\r\n").Append(Convert.ToBase64String(new byte[1800])).Append("\r\n");
+    shell.Services.Store.SaveMailBody(seeded.Id, "INBOX", 42, Encoding.UTF8.GetBytes(photos.Append("--b--\r\n").ToString()));
+    list.OpenCommand.Execute(list.Mail.First(m => m.Summary.Uid == 42));
+    var many = (ReaderViewModel)shell.Current!;
+    while (many.IsBusy || many.Html is null)
+        Settle();
+    Settle();
+    var words = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.MailBodyHost>().First(c => c.IsEffectivelyVisible);
+    Check("A mail with twelve files keeps most of the screen for its words, and the files scroll", many.Attachments.Count == 12 && words.Bounds.Height > 300);
+    Save("reader-many-files");
+    shell.Back();
+    Settle();
 }
 
 list.WriteCommand.Execute(null);
@@ -677,6 +716,20 @@ making.Lines[1].Price = "2 400";
 Settle();
 Check("Its lines come from the price list or are typed, with the total as you go", making.Total == Webignite.Core.Documents.Money.Show(20900m));
 Save("quote-new");
+// Back with something typed asks first: above the lines, so it is in sight however far down the page was scrolled.
+for (var blank = 0; blank < 4; blank++)
+    making.AddLineCommand.Execute(null);
+Settle();
+window.GetVisualDescendants().OfType<DocumentEditView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
+Settle();
+shell.Back();
+Settle();
+var leaveQuestion = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "LeaveQuestion");
+Check("Back with something typed asks first, in sight however far down the page is",
+    making.AskingToLeave && shell.Current == making && leaveQuestion.IsEffectivelyVisible && leaveQuestion.TranslatePoint(default, window)?.Y is >= 0 and < 300);
+Save("quote-leave");
+making.StayCommand.Execute(null);
+Settle();
 making.SaveCommand.Execute(null);
 Settle();
 Check("Saved, it's a draft to change, email or delete", shell.Current is DocumentViewModel { CanChange: true, CanEmail: true, HasPdf: true });
@@ -952,6 +1005,8 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public string DataFolder { get; } = Path.Combine(Path.GetTempPath(), "ignis-phone-shots-" + Guid.NewGuid().ToString("N"));
     public ISecretStore Secrets { get; } = new MemorySecretStore();
     public bool CanLock { get; set; }
+    public bool CanNotify { get; set; } = true;
+    public void OpenNotificationSettings() { }
     public int Version => 42;
     public string VersionName => "0.1.42";
     public string DeviceName => "Ignis on a phone for the pictures";

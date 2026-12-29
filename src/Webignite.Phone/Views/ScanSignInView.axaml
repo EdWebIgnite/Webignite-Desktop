@@ -20,7 +20,9 @@
       <StackPanel Spacing="10" IsVisible="{Binding HasScanned}">
         <TextBlock Classes="h1" Text="Type the code" />
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="The 8 letters and numbers the PC shows beside the square code." />
-        <TextBox Text="{Binding Code}" PlaceholderText="e.g. K7QM-2XPA" FontFamily="monospace" />
+        <!-- Letters and numbers as shown on the PC: in capitals, with nothing corrected or offered. -->
+        <TextBox Text="{Binding Code}" PlaceholderText="e.g. K7QM-2XPA" FontFamily="monospace"
+                 TextInputOptions.Uppercase="True" TextInputOptions.ShowSuggestions="False" />
         <Button Classes="primary" Content="Sign in" Command="{Binding SignInCommand}" IsEnabled="{Binding !IsBusy}" />
         <Button Classes="link" Content="Scan again" Command="{Binding ScanCommand}" />
       </StackPanel>

@@ -58,7 +58,12 @@ public static class MailFolders
     /// the like, a folder of that kind it says nothing about is the person's own, unless it has a name only mail programs
     /// give ("Sent Items", "Deleted Messages").
     /// </summary>
-    public static IReadOnlyDictionary<string, FolderRole> Roles(IReadOnlyCollection<(string Path, char Separator, FolderRole? Said)> folders)
+    /// <param name="allMail">
+    /// Gmail's All Mail, when the mailbox is Google's. Gmail has no Archive folder: archiving there is taking a mail out
+    /// of the inbox, and All Mail is where it then is. So that is the mailbox's Archive, unless it has one already (the
+    /// "Archive" Ignis made under Inbox before it knew this), which goes on being used.
+    /// </param>
+    public static IReadOnlyDictionary<string, FolderRole> Roles(IReadOnlyCollection<(string Path, char Separator, FolderRole? Said)> folders, string? allMail = null)
     {
         var said = folders.Select(f => f.Said).OfType<FolderRole>().ToHashSet();
         var roles = new Dictionary<string, FolderRole>(StringComparer.Ordinal);
@@ -68,8 +73,33 @@ public static class MailFolders
             var name = path.Split(separator == '\0' ? '/' : separator)[^1].Trim();
             roles[path] = own is null && role is not (FolderRole.Other or FolderRole.Inbox) && said.Contains(role) && !name.Contains(' ', StringComparison.Ordinal) ? FolderRole.Other : role;
         }
+        if (allMail is not null && roles.GetValueOrDefault(allMail) == FolderRole.Other && !roles.ContainsValue(FolderRole.Archive))
+            roles[allMail] = FolderRole.Archive;
         return roles;
     }
+
+    /// <summary>
+    /// A mailbox's folders with their unread counts moved by what was just done to mail in them, so a list of folders
+    /// says the right number at once rather than when each folder is next checked (which sets it from the server
+    /// again). Only the folders whose count changed are given back, and a count never goes under nought.
+    /// </summary>
+    public static IReadOnlyList<MailFolder> Recounted(IEnumerable<MailFolder> folders, IEnumerable<(string Path, int Change)> changes)
+    {
+        var by = changes.GroupBy(c => c.Path, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Sum(c => c.Change), StringComparer.Ordinal);
+        return [.. folders.Select(f => (Was: f, Now: f with { Unread = Math.Max(0, f.Unread + by.GetValueOrDefault(f.Path)) }))
+            .Where(f => f.Now.Unread != f.Was.Unread).Select(f => f.Now)];
+    }
+
+    /// <summary>What marking these mails read or unread does to their folders' unread counts; a mail already so changes nothing.</summary>
+    public static IEnumerable<(string Path, int Change)> ReadChange(IEnumerable<MailSummary> asTheyWere, bool read) =>
+        asTheyWere.Where(m => m.Seen != read).Select(m => (m.Folder, read ? -1 : 1));
+
+    /// <summary>
+    /// What moving mail does to the unread counts: each unread mail leaves its folder, and counts in the folder the
+    /// server says it is in now. One the server didn't say (<see cref="MailMoves.Moved"/>) is only taken off.
+    /// </summary>
+    public static IEnumerable<(string Path, int Change)> MoveChange(IEnumerable<MailSummary> left, IEnumerable<MailMoved> moved) =>
+        left.Where(m => !m.Seen).Select(m => (m.Folder, -1)).Concat(moved.Where(m => !m.Now.Seen).Select(m => (m.Now.Folder, 1)));
 
     /// <summary>The name to show: the last part of the path, with the usual names in plain English.</summary>
     public static string DisplayName(string path, char separator, FolderRole role) => role switch

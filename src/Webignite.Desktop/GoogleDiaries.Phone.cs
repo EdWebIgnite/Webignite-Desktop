@@ -21,7 +21,11 @@ public sealed partial class GoogleDiaries : IPhoneDiary
         {
             var problem = await InGoogleAsync("Adding an entry from the phone in Google", async () =>
             {
-                var reply = await google.InsertEventAsync(calendar, GoogleEvents.New(entry, services.Settings.Diaries.TheirZone, []), CancellationToken.None);
+                // Under the phone's own id where Google takes it: asked again after an answer that never came, it is still one entry.
+                var fields = GoogleEvents.New(entry, services.Settings.Diaries.TheirZone, []);
+                var reply = GoogleEvents.CanBeId(entry.Id)
+                    ? await google.InsertEventOnceAsync(calendar, entry.Id, fields, CancellationToken.None)
+                    : await google.InsertEventAsync(calendar, fields, CancellationToken.None);
                 if ((string?)reply["id"] is { Length: > 0 } googleId)
                     saved = entry with { Id = GoogleEvents.LocalId(calendar, googleId), GoogleId = googleId, GoogleCalendarId = calendar };
             });

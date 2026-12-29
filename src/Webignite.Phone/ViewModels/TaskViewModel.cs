@@ -17,6 +17,8 @@ public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : Pho
 {
     public MyWorkLine? Line { get; private set; }
 
+    public override object? Shows => lineId;
+
     public override string Title => Line?.Todo == true ? "To-do" : "Task";
 
     public override string? Subtitle => Line is { Todo: false, Where: { Length: > 0 } where } ? where : null;
@@ -122,7 +124,8 @@ public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : Pho
         {
             "today" => today,
             "tomorrow" => today.AddDays(1),
-            _ => Dates.WeekStart(today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek).AddDays(7),
+            // The coming Monday, as "next week" typed in the add box and on the PC, wherever the phone's week starts.
+            _ => TaskTyping.NextWeekday(today, DayOfWeek.Monday),
         };
         if (line.Due == day)
             return;

@@ -60,7 +60,7 @@ public static class PhoneWidgets
         ArgumentNullException.ThrowIfNull(services);
         var now = services.Now.DateTime;
         var today = DateOnly.FromDateTime(now);
-        var next = (services.MyCalendar() ?? []).Where(e => e.Start is not null && e.Date <= today.AddDays(7) && e.Date.ToDateTime(e.End ?? e.Start.Value) > now)
+        var next = (services.MyCalendar() ?? []).Where(e => e.Start is not null && !e.Continues && e.Date <= today.AddDays(7) && e.Date.ToDateTime(e.End ?? e.Start.Value) > now)
             .OrderBy(e => e.Date).ThenBy(e => e.Start).FirstOrDefault();
         if (next is null)
             return ("Next up", "Nothing in the week ahead", PhonePlaces.Calendar, null);

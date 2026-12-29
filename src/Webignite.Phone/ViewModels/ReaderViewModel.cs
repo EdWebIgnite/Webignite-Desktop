@@ -68,33 +68,62 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         return opening = OpenAsync();
     }
 
+    private Action? stopFetching;
+
+    public override void Closed()
+    {
+        base.Closed();
+        stopFetching?.Invoke();
+    }
+
     private sealed record Opened(byte[] Mime, MailBody? Body, string? Html, string? Problem, Unsubscribing? Off = null);
 
     private async Task OpenAsync()
     {
         Opened? opened = null;
-        var worked = await Busy(async () =>
+        // Closed before a big mail has come: its fetching stops, so the mailbox is free for the next mail at once.
+        using var source = new CancellationTokenSource();
+        var (cancel, stop) = (source.Token, (Action)source.Cancel);
+        stopFetching = stop;
+        bool worked;
+        try
         {
-            // Fetched, unlocked and taken apart away from the screen, which is free to slide in meanwhile.
-            var fetching = Task.Run(async () =>
+            worked = await Busy(async () =>
             {
-                var message = await Services.ReadMailAsync(Account, Summary.Folder, Summary.Uid);
-                return TakeApart(message, allowPictures: false);
+                // Fetched, unlocked and taken apart away from the screen, which is free to slide in meanwhile.
+                var fetching = Task.Run(async () =>
+                {
+                    var message = await Services.ReadMailAsync(Account, Summary.Folder, Summary.Uid, cancel);
+                    return TakeApart(message, allowPictures: false);
+                }, cancel);
+                if (await Task.WhenAny(fetching, Task.Delay(Slow, cancel)) != fetching)
+                    Say("Fetching the mail…");
+                opened = await fetching;
             });
-            if (await Task.WhenAny(fetching, Task.Delay(Slow)) != fetching)
-                Say("Fetching the mail…");
-            opened = await fetching;
-        });
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (stopFetching == stop)
+                stopFetching = null;
+        }
         if (!worked || opened is null)
             return;
         Say(opened.Problem ?? "");
         Show(opened, allowPictures: false);
         FindOthersAsync().Forget("Looking for the rest of the conversation");
-        if (Summary.Seen)
+        // The list's row stands for the whole conversation and is unread while any mail of it is, so opening it reads
+        // them all, as Gmail and Outlook have it: the row would stay bold otherwise, however often it was opened.
+        List<MailAt> unread = [.. All.Where(m => !m.Mail.Seen)];
+        if (unread.Count == 0)
             return;
         // Read from now on, so whatever else is done to the mail meanwhile carries that along.
         Summary = Summary with { Seen = true };
-        await Shell.MarkMail(Account, Summary, MailMark.Read, true, quiet: true);
+        conversation = conversation?.Select(m => m with { Seen = true }).ToList();
+        await Shell.MarkMail(unread, MailMark.Read, true, quiet: true);
     }
 
     // A mail too damaged to take apart is still kept, so it can be passed on.
@@ -264,7 +293,12 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     private async Task DeleteForGood()
     {
         IsAskingToDelete = false;
-        if (await Busy(() => Services.MailAsync(mail => mail.DeleteAsync(Account, [Summary]))))
+        var gone = Summary;
+        if (await Busy(() => Services.MailAsync(async mail =>
+            {
+                await mail.DeleteAsync(Account, [gone]);
+                Services.Recount(Account.Id, MailFolders.MoveChange([gone], []));
+            })))
         {
             Shell.Done(this);
             Shell.Tell("Deleted for good.");
@@ -327,7 +361,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
             return;
         try
         {
-            await Services.Phone.OpenFileAsync(attachment.FileName, attachment.ContentType, AttachmentData(attachment));
+            await Services.Phone.OpenFileAsync(attachment.FileName, attachment.ContentType, await AttachmentData(attachment));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -343,7 +377,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
             return;
         try
         {
-            if (await Services.Phone.SaveFileAsync(attachment.FileName, AttachmentData(attachment)))
+            if (await Services.Phone.SaveFileAsync(attachment.FileName, await AttachmentData(attachment)))
                 Shell.Tell($"Saved {attachment.FileName}.");
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -353,11 +387,17 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         }
     }
 
-    private byte[] AttachmentData(MailAttachment attachment)
+    // The whole mail is taken apart again to get the file out of it, which a big one takes a while over: away from the
+    // thread that draws the screen.
+    private Task<byte[]> AttachmentData(MailAttachment attachment)
     {
-        using var data = new MemoryStream();
-        MailReader.SaveAttachment(mime!, attachment.Index, data);
-        return data.ToArray();
+        var message = mime!;
+        return Task.Run(() =>
+        {
+            using var data = new MemoryStream();
+            MailReader.SaveAttachment(message, attachment.Index, data);
+            return data.ToArray();
+        });
     }
 }
 

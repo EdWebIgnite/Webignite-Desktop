@@ -48,6 +48,9 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     /// <summary>How many of the newest messages a folder fetches the first time. Older ones come with "Load older".</summary>
     public const int FirstSync = 300;
 
+    /// <summary>How long, in thousandths of a second, the mail server gets to answer before a job gives up; the tests wait less.</summary>
+    internal int AnswerWithin { get; init; } = 60_000;
+
     // Shared by every request: the connector serves two assistant requests at once, so a plain dictionary could
     // give one mailbox two connections or lose one.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Connection> connections = new();
@@ -141,32 +144,66 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     /// </summary>
     public async Task SyncAccountAsync(MailAccount account, CancellationToken cancel = default)
     {
-        var folders = await WithImap(account, async imap =>
-        {
-            var all = new List<IMailFolder> { imap.Inbox };
-            all.AddRange((await imap.GetFoldersAsync(imap.PersonalNamespaces[0], subscribedOnly: false, cancel))
-                .Where(f => !f.Attributes.HasFlag(FolderAttributes.NonExistent) && !f.Attributes.HasFlag(FolderAttributes.NoSelect)));
-            return all.DistinctBy(f => f.FullName).ToList();
-        }, cancel);
-
-        var known = store.ListMailFolders(account.Id).ToDictionary(f => f.Path);
-        var roles = MailFolders.Roles([.. folders.Select(f => (f.FullName, f.DirectorySeparator, SaidRole(f)))]);
-        foreach (var folder in folders)
-        {
-            var role = roles[folder.FullName];
-            store.SaveMailFolder((known.GetValueOrDefault(folder.FullName) ?? new MailFolder { AccountId = account.Id, Path = folder.FullName, Name = "" }) with
-            {
-                Name = MailFolders.DisplayName(folder.FullName, folder.DirectorySeparator, role),
-                Role = role,
-                Separator = Separator(folder),
-                ServerSays = SaidRole(folder) is not null,
-            });
-        }
-        store.KeepOnlyMailFolders(account.Id, folders.Select(f => f.FullName).ToList());
+        await SyncFoldersAsync(account, cancel: cancel);
 
         // Snoozed too, small as it is: mail another PC put there would otherwise not be seen here at all.
         foreach (var folder in store.ListMailFolders(account.Id).Where(f => f.Role is FolderRole.Inbox or FolderRole.Sent or FolderRole.Drafts || Snooze.IsSnoozeFolder(f)))
             await SyncFolderAsync(account, folder.Path, cancel: cancel);
+    }
+
+    /// <summary>
+    /// Reads the folder list again, and nothing of the mail in the folders: folders made since show, ones that are gone
+    /// go (with the mail kept of them), and each is known for what it is for (Sent, Drafts, Trash, Junk, Archive).
+    /// </summary>
+    /// <param name="counts">
+    /// Also asks how much mail each folder has and how much of it is unread, without opening any, so a folder that is
+    /// never opened here still says what is waiting in it.
+    /// </param>
+    public async Task SyncFoldersAsync(MailAccount account, bool counts = false, CancellationToken cancel = default)
+    {
+        var counted = new HashSet<string>(StringComparer.Ordinal);
+        var (folders, gmail) = await WithImap(account, async imap =>
+        {
+            counted.Clear();
+            var all = new List<IMailFolder> { imap.Inbox };
+            all.AddRange((await imap.GetFoldersAsync(imap.PersonalNamespaces[0], subscribedOnly: false, cancel))
+                .Where(f => !f.Attributes.HasFlag(FolderAttributes.NonExistent) && !f.Attributes.HasFlag(FolderAttributes.NoSelect)));
+            var listed = all.DistinctBy(f => f.FullName).ToList();
+            foreach (var folder in counts ? listed : [])
+            {
+                try
+                {
+                    await folder.StatusAsync(StatusItems.Count | StatusItems.Unread, cancel);
+                    counted.Add(folder.FullName);
+                }
+                catch (ImapCommandException)
+                {
+                    // A folder the server won't count (one that only holds folders, on some): it keeps what was known.
+                }
+            }
+            return (listed, imap.Capabilities.HasFlag(ImapCapabilities.GMailExt1));
+        }, cancel);
+
+        var known = store.ListMailFolders(account.Id).ToDictionary(f => f.Path);
+        var allMail = gmail ? folders.FirstOrDefault(f => f.Attributes.HasFlag(FolderAttributes.All))?.FullName : null;
+        var roles = MailFolders.Roles([.. folders.Select(f => (f.FullName, f.DirectorySeparator, SaidRole(f)))], allMail);
+        foreach (var folder in folders)
+        {
+            var role = roles[folder.FullName];
+            // All Mail keeps the name Google gives it, though it is where archived mail goes.
+            var isAllMail = folder.FullName == allMail && role == FolderRole.Archive;
+            var kept = known.GetValueOrDefault(folder.FullName) ?? new MailFolder { AccountId = account.Id, Path = folder.FullName, Name = "" };
+            store.SaveMailFolder(kept with
+            {
+                Name = MailFolders.DisplayName(folder.FullName, folder.DirectorySeparator, isAllMail ? FolderRole.Other : role),
+                Role = role,
+                Separator = Separator(folder),
+                ServerSays = SaidRole(folder) is not null || isAllMail,
+                Total = counted.Contains(folder.FullName) ? folder.Count : kept.Total,
+                Unread = counted.Contains(folder.FullName) ? folder.Unread : kept.Unread,
+            });
+        }
+        store.KeepOnlyMailFolders(account.Id, folders.Select(f => f.FullName).ToList());
     }
 
     // What is fetched of a mail for the list.
@@ -836,6 +873,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             message.Headers.Remove(MailComposer.DraftedByHeader);
             message.Headers.Remove(MailComposer.EditedHeader);
             message.Headers.Remove(MailComposer.QuoteHeader);
+            message.Headers.Remove(MailComposer.DocumentHeader);
             handedOver = true;
             await smtp.SendAsync(message, cancel);
             try
@@ -1057,7 +1095,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     /// </summary>
     private async Task<T> WithImap<T>(MailAccount account, Func<ImapClient, Task<T>> job, CancellationToken cancel, bool repeatable = true)
     {
-        var connection = connections.GetOrAdd(account.Id, _ => new Connection());
+        var connection = connections.GetOrAdd(account.Id, _ => new Connection(AnswerWithin));
         await connection.Lock.WaitAsync(cancel);
         try
         {
@@ -1073,6 +1111,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             for (var attempt = 0; ; attempt++)
             {
                 var started = false;
+                // Left open by an earlier job: it may have gone quiet since without either end being told.
+                var reused = connection.Client.IsConnected;
                 try
                 {
                     if (!connection.Client.IsConnected)
@@ -1085,7 +1125,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                     started = true;
                     return await job(connection.Client);
                 }
-                catch (Exception e) when (MailRetry.TryAgain(attempt, started, repeatable, e))
+                catch (Exception e) when (MailRetry.TryAgain(attempt, started, repeatable, e, reused))
                 {
                     // A dropped connection is common after the PC sleeps. Start a fresh one and try once more.
                     connection.Reset();
@@ -1130,9 +1170,9 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                 await connection.DisposeWhenFreeAsync();
     }
 
-    private sealed class Connection : IAsyncDisposable
+    private sealed class Connection(int answerWithin) : IAsyncDisposable
     {
-        public ImapClient Client { get; private set; } = MailTls.Checked(new ImapClient { Timeout = 60_000 });
+        public ImapClient Client { get; private set; } = MailTls.Checked(new ImapClient { Timeout = answerWithin });
         public SemaphoreSlim Lock { get; } = new(1, 1);
 
         /// <summary>The mailbox, as it was set up, and the password this connection was made with.</summary>
@@ -1141,7 +1181,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         public void Reset()
         {
             Client.Dispose();
-            Client = MailTls.Checked(new ImapClient { Timeout = 60_000 });
+            Client = MailTls.Checked(new ImapClient { Timeout = answerWithin });
         }
 
         /// <summary>
