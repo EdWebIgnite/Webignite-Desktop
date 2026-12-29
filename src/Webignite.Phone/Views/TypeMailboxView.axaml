@@ -8,37 +8,40 @@
     <StackPanel Margin="16,20" Spacing="14">
       <StackPanel>
         <TextBlock Classes="label" Text="Email address" />
-        <TextBox Text="{Binding Address}" PlaceholderText="e.g. thandi@karoocoffee.co.za" />
+        <TextBox Text="{Binding Address}" PlaceholderText="e.g. thandi@karoocoffee.co.za"
+                 TextInputOptions.ContentType="Email" TextInputOptions.ShowSuggestions="False" />
       </StackPanel>
       <StackPanel>
         <TextBlock Classes="label" Text="Your name as people see it" />
-        <TextBox Text="{Binding DisplayName}" PlaceholderText="e.g. Thandi, Karoo Coffee" />
+        <TextBox Text="{Binding DisplayName}" PlaceholderText="e.g. Thandi, Karoo Coffee" TextInputOptions.ContentType="Name" />
       </StackPanel>
       <TextBlock Classes="muted" Text="{Binding Help}" TextWrapping="Wrap" IsVisible="{Binding HasHelp}" />
       <StackPanel>
         <TextBlock Classes="label" Text="{Binding PasswordLabel}" />
-        <TextBox Text="{Binding Password}" PasswordChar="•" PlaceholderText="{Binding PasswordHint}" />
+        <!-- A password: the keyboard neither corrects it nor keeps it to offer again. -->
+        <TextBox Text="{Binding Password}" PasswordChar="•" PlaceholderText="{Binding PasswordHint}"
+                 TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" TextInputOptions.ShowSuggestions="False" />
       </StackPanel>
       <CheckBox Content="Show server settings" IsChecked="{Binding ShowServers}" />
       <StackPanel Spacing="12" IsVisible="{Binding ShowServers}">
         <Grid ColumnDefinitions="*,10,90">
           <StackPanel>
             <TextBlock Classes="label" Text="Incoming mail server (IMAP)" />
-            <TextBox Text="{Binding ImapHost}" />
+            <TextBox Text="{Binding ImapHost}" TextInputOptions.ContentType="Url" TextInputOptions.ShowSuggestions="False" />
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Classes="label" Text="Port" />
-            <TextBox Text="{Binding ImapPort}" />
+            <TextBox Text="{Binding ImapPort}" TextInputOptions.ContentType="Digits" />
           </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="*,10,90">
           <StackPanel>
             <TextBlock Classes="label" Text="Outgoing mail server (SMTP)" />
-            <TextBox Text="{Binding SmtpHost}" />
+            <TextBox Text="{Binding SmtpHost}" TextInputOptions.ContentType="Url" TextInputOptions.ShowSuggestions="False" />
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Classes="label" Text="Port" />
-            <TextBox Text="{Binding SmtpPort}" />
+            <TextBox Text="{Binding SmtpPort}" TextInputOptions.ContentType="Digits" />
           </StackPanel>
         </Grid>
       </StackPanel>

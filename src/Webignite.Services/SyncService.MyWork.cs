@@ -65,6 +65,15 @@ public sealed partial class SyncService
             yield return Make(SyncKinds.MyMailboxes, me.Id, MyMailboxes.Make(me.Id, store.ListMailAccounts().Select(a => (a, password(a))), personal));
     }
 
+    /// <summary>
+    /// On the phone. Someone with two PCs has a personal key on each, and both send their copy under that one person's
+    /// id; the phone holds the key of the PC it was signed in from. A copy it can't open never takes the place of one
+    /// it can, or its tasks, calendar and mailboxes would go unreadable each time the other PC synced. A phone with no
+    /// key at all (signed in before there were such keys) takes what comes, so it still says to sign in again.
+    /// </summary>
+    private bool KeepsTheOneItOpens(Func<byte[], bool> haveOpens, Func<byte[], bool> arrivingOpens) =>
+        account.PersonalKey is { } key && haveOpens(key) && !arrivingOpens(key);
+
     private Taken TakeInMyWork(string id, string json)
     {
         // A PC doesn't show anyone's copy: your own tasks are on it already, and your partner's are theirs.
@@ -73,6 +82,8 @@ public sealed partial class SyncService
         if (JsonSerializer.Deserialize<MyWorkCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;
         var all = store.GetSetting<Dictionary<string, MyWorkCopy>>(MyWorkName) ?? new Dictionary<string, MyWorkCopy>(StringComparer.Ordinal);
+        if (all.TryGetValue(id, out var have) && KeepsTheOneItOpens(key => MyWorkCopies.Open(have, key) is not null, key => MyWorkCopies.Open(copy, key) is not null))
+            return Taken.Same;
         all[id] = copy;
         store.SetSetting(MyWorkName, all);
         return Taken.Changed;
@@ -85,6 +96,8 @@ public sealed partial class SyncService
         if (JsonSerializer.Deserialize<MyCalendarCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;
         var all = store.GetSetting<Dictionary<string, MyCalendarCopy>>(MyCalendarName) ?? new Dictionary<string, MyCalendarCopy>(StringComparer.Ordinal);
+        if (all.TryGetValue(id, out var have) && KeepsTheOneItOpens(key => MyCalendarCopies.Open(have, key) is not null, key => MyCalendarCopies.Open(copy, key) is not null))
+            return Taken.Same;
         all[id] = copy;
         store.SetSetting(MyCalendarName, all);
         return Taken.Changed;
@@ -97,6 +110,8 @@ public sealed partial class SyncService
         if (JsonSerializer.Deserialize<MyMailboxesCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;
         var all = store.GetSetting<Dictionary<string, MyMailboxesCopy>>(MyMailboxesName) ?? new Dictionary<string, MyMailboxesCopy>(StringComparer.Ordinal);
+        if (all.TryGetValue(id, out var have) && KeepsTheOneItOpens(key => MyMailboxes.Open(have, key) is not null, key => MyMailboxes.Open(copy, key) is not null))
+            return Taken.Same;
         all[id] = copy;
         store.SetSetting(MyMailboxesName, all);
         return Taken.Changed;

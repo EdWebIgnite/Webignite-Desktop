@@ -27,6 +27,7 @@ public sealed class PhoneSignedOutTests : IAsyncDisposable
     private readonly SyncService pcSync;
     private readonly StandInPhone phone = new();
     private readonly PhoneShell shell;
+    private readonly SlowLine slow;
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
 
     public PhoneSignedOutTests()
@@ -45,7 +46,8 @@ public sealed class PhoneSignedOutTests : IAsyncDisposable
         pc = new AccountClient(pcStore, new MemorySecretStore(), server.Server.CreateHandler());
         Assert.Null(pc.UseServer("http://localhost"));
         pcSync = new SyncService(pcStore, pc);
-        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()) { FetchReleases = _ => Task.FromResult("[]") })
+        slow = new SlowLine(server.Server.CreateHandler());
+        shell = new PhoneShell(new PhoneServices(phone, syncHandler: slow) { FetchReleases = _ => Task.FromResult("[]") })
         {
             // Nothing goes by itself: each test says when.
             Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel),
@@ -67,6 +69,40 @@ public sealed class PhoneSignedOutTests : IAsyncDisposable
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private PhoneServices Services => shell.Services;
+
+    [Fact]
+    public async Task Signing_out_breaks_off_a_sync_that_hangs_rather_than_waiting_minutes_for_it()
+    {
+        await SignIn();
+        slow.Hangs = true;
+        var hanging = Services.SyncBusinessAsync(Cancel);
+        await Until(() => slow.Asked);
+
+        await new SettingsViewModel(shell).ConfirmSignOutCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(10), Cancel);
+
+        Assert.False(Services.Account.IsSignedIn);
+        // Whoever asked for that sync is told it was skipped, not that something went wrong.
+        Assert.True((await hanging).Skipped);
+        // The person signed out themselves: nothing says the server did it.
+        Assert.Null(Services.SignedOut);
+    }
+
+    // The sync server with a line that can be made to hang on a pull, as a poor one does.
+    private sealed class SlowLine(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        public bool Hangs { get; set; }
+        public bool Asked { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            if (Hangs && request.RequestUri!.AbsolutePath.EndsWith("/pull", StringComparison.Ordinal))
+            {
+                Asked = true;
+                await Task.Delay(Timeout.Infinite, cancel);
+            }
+            return await base.SendAsync(request, cancel);
+        }
+    }
 
     private static async Task Until(Func<bool> done)
     {

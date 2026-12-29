@@ -77,7 +77,12 @@
           <StackPanel Spacing="10" IsVisible="{Binding IsSignedIn}">
             <TextBlock Text="{Binding SignedInAs}" TextWrapping="Wrap" />
             <Button Classes="link" HorizontalAlignment="Left" Content="Sign out on this phone" Command="{Binding SignOutCommand}"
-                    IsVisible="{Binding !AskingToSignOut}" />
+                    IsVisible="{Binding CanAskToSignOut}" />
+            <!-- Sending what was changed here and signing out can take a moment on a poor line: said, so the tap is seen to have worked. -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsSigningOut}">
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SigningOutNote}" />
+              <ProgressBar IsIndeterminate="{Binding IsSigningOut}" />
+            </StackPanel>
             <Border Classes="problem" IsVisible="{Binding AskingToSignOut}">
               <StackPanel Spacing="8">
                 <TextBlock TextWrapping="Wrap" Text="{Binding SignOutQuestion}" />

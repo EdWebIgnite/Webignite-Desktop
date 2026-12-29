@@ -26,7 +26,7 @@ public sealed class PhoneServices : IAsyncDisposable
         Store = new LocalStore(Path.Combine(phone.DataFolder, "ignis-phone.db"), new Vault(phone.VaultKey()), Clock);
         Mail = new MailService(Store, phone.Secrets);
         reading = new MailService(Store, phone.Secrets);
-        Account = new AccountClient(Store, phone.Secrets, syncHandler);
+        Account = new AccountClient(Store, phone.Secrets, syncHandler) { PullAtMost = PhoneBusiness.PullAtMost, PullWait = PhoneBusiness.PullWait };
         Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes, PhoneSends = ToSend };
         Queue = new PhoneQueue(Store, Clock);
         Billing = new PhoneBilling(Store, Sync, Account, Clock);
@@ -161,10 +161,33 @@ public sealed class PhoneServices : IAsyncDisposable
         // One at a time: asked again meanwhile (pulling the list down while it runs), the same one is waited for.
         if (syncing is { IsCompleted: false } running)
             return running;
-        return syncing = Task.Run(() => SyncNowAsync(cancel), CancellationToken.None);
+        var stop = stopSync = new CancellationTokenSource();
+        return syncing = Task.Run(async () =>
+        {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(cancel, stop.Token);
+            try
+            {
+                return await SyncNowAsync(either.Token);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested && !cancel.IsCancellationRequested)
+            {
+                return new SyncResult(Skipped: true);
+            }
+        }, CancellationToken.None);
     }
 
     private Task<SyncResult>? syncing;
+    private CancellationTokenSource? stopSync;
+
+    /// <summary>
+    /// Breaks off a sync under way and waits until it has let go, for signing out: a page on a slow line may take minutes
+    /// (<see cref="PhoneBusiness.PullWait"/>), and all it brings would go from the phone again at once.
+    /// </summary>
+    public Task StopSyncAsync()
+    {
+        stopSync?.Cancel();
+        return SettleAsync();
+    }
 
     /// <summary>Waits for a sync under way, so nothing it brings lands after signing out or once the phone app has closed.</summary>
     public Task SettleAsync() => syncing is { } running ? Task.WhenAny(running) : Task.CompletedTask;
@@ -260,6 +283,9 @@ public sealed class PhoneServices : IAsyncDisposable
         return on ? [.. rest, address] : rest;
     });
 
+    /// <summary>Mailboxes my PC sent were put on the phone just now; said on the thread the sync runs on.</summary>
+    public event Action? MailboxesCame;
+
     /// <summary>
     /// Matches the phone's mailboxes to the ones my PC last sent (<see cref="MyMailboxes"/>): new ones are added with
     /// their passwords, changed settings and passwords are taken over, and one the PC sent before and has let go of is
@@ -290,6 +316,9 @@ public sealed class PhoneServices : IAsyncDisposable
             added.Add(account);
         }
         Store.SetSetting(MailboxesFromPcName, fromPc.Select(m => m.Address).ToList());
+        // Said before their folders are fetched, which takes a while for each: the inbox can show meanwhile.
+        if (added.Count > 0)
+            MailboxesCame?.Invoke();
         foreach (var account in added)
         {
             try

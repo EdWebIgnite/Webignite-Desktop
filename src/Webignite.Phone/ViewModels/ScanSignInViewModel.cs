@@ -39,18 +39,22 @@ public sealed partial class ScanSignInViewModel(PhoneShell shell) : PhonePage(sh
     [RelayCommand]
     public async Task SignIn()
     {
-        if (Scanned is null || IsBusy)
+        if (Scanned is not { } scanned || IsBusy)
             return;
-        var (handover, problem) = PhoneSignIn.Open(Scanned, Code, Services.Now);
-        if (handover is null)
-        {
-            Say(problem!, problem: true);
-            return;
-        }
+        var (code, now) = (Code, Services.Now);
         IsBusy = true;
-        Say("Signing in as " + handover.Email + "…");
+        Say("Checking the code…");
         try
         {
+            // Turning the 8 letters into the key takes a second or more on a phone: away from the thread that draws the
+            // screen, so the screen says it is busy rather than standing still.
+            var (handover, problem) = await Task.Run(() => PhoneSignIn.Open(scanned, code, now));
+            if (handover is null)
+            {
+                Say(problem!, problem: true);
+                return;
+            }
+            Say("Signing in as " + handover.Email + "…");
             var reply = await Services.Account.SignInFromPcAsync(handover, Services.Phone.DeviceName);
             if (!reply.Worked)
             {
@@ -59,22 +63,14 @@ public sealed partial class ScanSignInViewModel(PhoneShell shell) : PhonePage(sh
             }
             // What was kept from a sign-in the server ended belongs to that workspace only.
             Services.SignedInTo(reply.Value!.Workspace.Id);
-            Shell.Back();
+            Shell.Done(this);
             Shell.SignInChanged();
             Shell.Tell("Signed in as " + reply.Value!.Email + ". Your mailboxes, clients, quotes and invoices are on their way.");
-            BringOverAsync().Forget("Bringing mailboxes, clients, quotes and invoices over");
+            Shell.BringOverAsync().Forget("Bringing mailboxes, clients, quotes and invoices over");
         }
         finally
         {
             IsBusy = false;
         }
-    }
-
-    /// <summary>Brings the PC's things over; signed in from the welcome screen, the inbox shows once its mailboxes are here.</summary>
-    private async Task BringOverAsync()
-    {
-        await Services.SyncBusinessAsync();
-        if (Shell.Current is WelcomeViewModel && Services.Store.ListMailAccounts().Count > 0)
-            Shell.Home();
     }
 }

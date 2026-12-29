@@ -20,6 +20,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         Services = services;
         services.SignedOutByItself += SignedOutByServer;
+        services.MailboxesCame += MailboxesCame;
     }
 
     public PhoneServices Services { get; }
@@ -141,6 +142,62 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(ShowsTabs));
         OnPropertyChanged(nameof(ShowsMailboxes));
+    }
+
+    /// <summary>The first bringing over after signing in is under way; Welcome says so.</summary>
+    [ObservableProperty] public partial bool BringingOver { get; private set; }
+
+    /// <summary>Why the first bringing over didn't work, until it does; empty otherwise.</summary>
+    [ObservableProperty] public partial string BringOverProblem { get; private set; } = "";
+
+    /// <summary>
+    /// Brings the PC's mailboxes, clients, quotes and invoices over after signing in. Signed in from the welcome screen,
+    /// the inbox shows once a mailbox is here. When it can't (no signal, a server that doesn't answer) it says so, with
+    /// Try again, rather than leaving "on their way" to be believed.
+    /// </summary>
+    internal async Task BringOverAsync()
+    {
+        if (BringingOver || closing)
+            return;
+        (BringingOver, BringOverProblem) = (true, "");
+        Webignite.Services.SyncResult result;
+        try
+        {
+            result = await Services.SyncBusinessAsync();
+        }
+        finally
+        {
+            BringingOver = false;
+        }
+        // Signed out meanwhile, by the person or the server: that has been said.
+        if (closing || !Services.Account.IsSignedIn)
+            return;
+        if (result.Problem is { } problem)
+        {
+            BringOverProblem = problem;
+            Tell(problem + " Nothing has come over from the PC yet.", problem: true, actionText: "Try again", action: BringOverAsync, lasts: TimeSpan.FromMinutes(1));
+            return;
+        }
+        ShowMailboxesThatCame();
+    }
+
+    // Told on the thread the sync ran on.
+    private void MailboxesCame()
+    {
+        if (screen is { } on)
+            on.Post(_ => ShowMailboxesThatCame(), null);
+        else
+            ShowMailboxesThatCame();
+    }
+
+    // The welcome screen was only there for want of a mailbox: with one here, the inbox takes its place, and new mail is watched for.
+    private void ShowMailboxesThatCame()
+    {
+        if (closing || stack.Count == 0 || Services.Store.ListMailAccounts().Count == 0)
+            return;
+        WatchForMail();
+        if (stack.Count == 1 && Current is WelcomeViewModel)
+            Home();
     }
 
     // Told on the thread the sync ran on: the screens are the screen's.
