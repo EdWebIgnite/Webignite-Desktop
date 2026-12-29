@@ -45,7 +45,7 @@ public sealed class PhoneChangesTests : IAsyncDisposable
         pcSync = new SyncService(pcStore, pc);
         projects = new ProjectService(pcStore, () => pcStore.GetSetting<TeamSettings>("team")!.Me!.Id, null, folder);
         diary = new StandInDiary(pcStore);
-        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()))
+        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()) { FetchReleases = _ => Task.FromResult("[]") })
         {
             // Nothing goes by itself: each test says when.
             Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel),

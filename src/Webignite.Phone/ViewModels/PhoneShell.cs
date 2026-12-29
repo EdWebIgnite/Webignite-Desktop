@@ -222,7 +222,10 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         if (PhoneUpdates.Newest(releases, Services.Phone.Version) is not { } newer)
             return true;
         Update = newer;
-        Tell(UpdateText, actionText: "Get it", action: GetUpdate, lasts: TimeSpan.FromSeconds(10));
+        // GitHub answers whenever it does. A note that offers something, such as Undo for what was just deleted, is
+        // never pushed aside for it: Mailboxes offers the newer Ignis all the same.
+        if (Note is not { HasAction: true })
+            Tell(UpdateText, actionText: "Get it", action: GetUpdate, lasts: TimeSpan.FromSeconds(10));
         return true;
     }
 
