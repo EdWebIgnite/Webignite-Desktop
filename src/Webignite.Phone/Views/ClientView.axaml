@@ -95,6 +95,11 @@
         <TextBlock Text="{Binding Owed}" FontWeight="SemiBold" Margin="4,0" IsVisible="{Binding IsOwing}" TextWrapping="Wrap" />
         <Border Classes="card" Padding="0" ClipToBounds="True">
           <ItemsControl ItemsSource="{Binding Documents}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel CacheLength="0.5" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:DocumentRow">
                 <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:ClientViewModel)DataContext).OpenDocumentCommand}"

@@ -133,6 +133,7 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         edit.SaveCommand.Execute(null);
 
         var page = Assert.IsType<DocumentViewModel>(shell.Current);
+        await page.Reading;
         Assert.Equal("Draft invoice", page.Title);
         Assert.True(page is { CanChange: true, CanEmail: true, HasPdf: true, CanGoToXero: false });
         await Both();
@@ -189,6 +190,7 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         var (issued, problem) = await shell.Services.Billing.IssueAsync(kept.Id, Cancel);
         Assert.Null(problem);
         var page = Assert.IsType<DocumentViewModel>(shell.Current);
+        await page.Reading;
         await page.ShownAsync();
         Assert.True(page is { CanChange: false, CanInvoice: true });
         page.MakeInvoiceCommand.Execute(null);
@@ -200,6 +202,7 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         Assert.Single(pcStore.List(DocumentKind.Invoice));
 
         var draft = Assert.IsType<DocumentViewModel>(shell.Current);
+        await draft.Reading;
         draft.DeleteCommand.Execute(null);
         draft.ConfirmDeleteCommand.Execute(null);
         await Both();
@@ -288,6 +291,7 @@ public sealed class PhoneBillingTests : IAsyncDisposable
         edit.AddPriceCommand.Execute(edit.PriceChoices[0]);
         edit.SaveCommand.Execute(null);
         var page = Assert.IsType<DocumentViewModel>(shell.Current);
+        await page.Reading;
         Assert.True(page is { CanGoToXero: true, CanEmail: true, HasPdf: false });
         page.PutInXeroCommand.Execute(null);
         Assert.True(page is { IsWaiting: true, CanChange: false, CanEmail: false });

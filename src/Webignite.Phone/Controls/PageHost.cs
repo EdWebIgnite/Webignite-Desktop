@@ -10,9 +10,9 @@ namespace Webignite.Phone.Controls;
 /// <summary>
 /// Shows the shell's screen, and keeps the ones behind it (and each tab's) as they were, out of sight: going back or
 /// changing tabs shows a screen that is already there, at the same place in its list, instead of building it again.
-/// A screen the shell lets go of (<see cref="PhoneShell.Gone"/>) goes from here too. A screen opened slides in over the
-/// one it came from and slides off again on Back; tabs fade. The thread that paints does the moving, so it stays even
-/// while the new screen is still being filled.
+/// A screen the shell lets go of (<see cref="PhoneShell.Gone"/>) goes from here too. One screen takes the place of
+/// another as <see cref="ScreenChange"/> says: the old one is out of sight before the new one shows. The thread that
+/// paints does the moving, so it stays even while the new screen is still being filled.
 /// </summary>
 public sealed class PageHost : Panel
 {
@@ -20,14 +20,14 @@ public sealed class PageHost : Panel
 
     /// <summary>
     /// On a screen while it moves, and everything in it: the phone's mail viewer is painted over Ignis rather than by it,
-    /// so it can't move along and is out of sight until the screen lies still (<see cref="MailBodyHost"/>).
+    /// so it is told how its screen moves and does the same (<see cref="MailBodyHost"/>).
     /// </summary>
-    public static readonly AttachedProperty<bool> IsMovingProperty =
-        AvaloniaProperty.RegisterAttached<PageHost, Control, bool>("IsMoving", inherits: true);
+    public static readonly AttachedProperty<ScreenMove?> MoveProperty =
+        AvaloniaProperty.RegisterAttached<PageHost, Control, ScreenMove?>("Move", inherits: true);
 
-    public static bool GetIsMoving(Control on) => on.GetValue(IsMovingProperty);
+    public static ScreenMove? GetMove(Control on) => on.GetValue(MoveProperty);
 
-    public static void SetIsMoving(Control on, bool moving) => on.SetValue(IsMovingProperty, moving);
+    private static void SetMove(Control on, ScreenMove? move) => on.SetValue(MoveProperty, move);
 
     private readonly Dictionary<PhonePage, Control> pages = [];
 
@@ -89,7 +89,13 @@ public sealed class PageHost : Panel
         }
         if (page == showing)
             return;
-        // Whatever was still moving is put where it was going first.
+        // Where the screen in sight is now: at rest, or itself still arriving when this is tapped in the middle of a change.
+        var (seen, at) = (1.0, 0.0);
+        if (leaving is not null)
+        {
+            var done = moving.Elapsed / movingTakes;
+            (seen, at) = (ScreenChange.Arriving(done), movingFrom * (1 - ScreenChange.Slid(done)));
+        }
         Finish();
         var before = shown;
         var depth = shell.Depth;
@@ -104,19 +110,23 @@ public sealed class PageHost : Panel
                 Drop(before);
             return;
         }
+        // A screen opened comes from the right and Back brings the one before from the left; tabs only fade.
+        var takes = back ? Motion.Back : deeper ? Motion.Screen : Motion.Tab;
+        var from = back ? -ScreenChange.Slide : deeper ? ScreenChange.Slide : 0;
         view.IsVisible = true;
-        // The one moving is on top; the other lies still under it until it's done.
-        view.ZIndex = back ? 0 : 1;
-        before.ZIndex = back ? 1 : 0;
+        view.ZIndex = 1;
+        before.ZIndex = 0;
+        // Neither takes a tap while they change: a second quick tap was meant for the screen before, not for whatever
+        // comes to lie under the finger.
         before.IsHitTestVisible = false;
-        SetIsMoving(before, true);
-        SetIsMoving(view, true);
+        view.IsHitTestVisible = false;
         (leaving, leavingForGood) = (before, forGood);
-        if (back)
-            Move(before, 0, Slide, 1, 0, Motion.Screen);
-        else
-            Move(view, deeper ? Slide : 0, 0, 0, 1, deeper ? Motion.Screen : Motion.Tab);
-        var takes = back || deeper ? Motion.Screen : Motion.Tab;
+        (movingTakes, movingFrom) = (takes, from);
+        moving.Restart();
+        Leave(before, seen, at, at - from, takes);
+        Arrive(view, from, takes);
+        SetMove(before, new ScreenMove(false, at - from, takes));
+        SetMove(view, new ScreenMove(true, from, takes));
         var mine = ++move;
         TimeSpan? began = null;
         if (TopLevel.GetTopLevel(this) is { } screen)
@@ -137,33 +147,58 @@ public sealed class PageHost : Panel
         }
     }
 
-    /// <summary>How far a screen slides; it fades too, so it needn't cross the whole phone.</summary>
-    private const double Slide = 64;
-
     private PhonePage? showing;
     private Control? shown;
-    // Let go of by the shell a moment before the next one is shown: it still has to slide off.
+    // Let go of by the shell a moment before the next one is shown: it still has to fade out.
     private bool shownIsGone;
     private int shownDepth;
     private Control? leaving;
     private bool leavingForGood;
     // Counts up with each move, so the frames of one that was cut short do nothing.
     private int move;
+    // The change under way: since when, how long it takes and where the new screen came from.
+    private readonly System.Diagnostics.Stopwatch moving = new();
+    private TimeSpan movingTakes = Motion.Screen;
+    private double movingFrom;
 
-    private static void Move(Control view, double fromX, double toX, float from, float to, TimeSpan takes)
+    // Out of sight by the time the next one shows (ScreenChange.Through), from however much of it was in sight.
+    private static void Leave(Control view, double seen, double fromX, double toX, TimeSpan takes)
     {
         if (ElementComposition.GetElementVisual(view) is not { } visual)
             return;
         var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
-        fade.InsertKeyFrame(0, from);
-        fade.InsertKeyFrame(1, to, Motion.Settle);
+        fade.InsertKeyFrame(0, (float)seen);
+        fade.InsertKeyFrame((float)ScreenChange.Through, 0, ScreenChange.Out);
+        fade.InsertKeyFrame(1, 0);
         fade.Duration = takes;
         visual.StartAnimation("Opacity", fade);
-        if (fromX == toX)
+        Slide(visual, fromX, toX, takes);
+    }
+
+    private static void Arrive(Control view, double fromX, TimeSpan takes)
+    {
+        if (ElementComposition.GetElementVisual(view) is not { } visual)
             return;
+        var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0, 0);
+        fade.InsertKeyFrame((float)ScreenChange.Through, 0);
+        fade.InsertKeyFrame(1, 1, ScreenChange.In);
+        fade.Duration = takes;
+        visual.StartAnimation("Opacity", fade);
+        Slide(visual, fromX, 0, takes);
+    }
+
+    private static void Slide(CompositionVisual visual, double fromX, double toX, TimeSpan takes)
+    {
+        if (fromX == toX)
+        {
+            visual.StopAnimation("Translation");
+            visual.Translation = new Vector3D(toX, 0, 0);
+            return;
+        }
         var slide = visual.Compositor.CreateVector3DKeyFrameAnimation();
         slide.InsertKeyFrame(0, new Vector3D(fromX, 0, 0));
-        slide.InsertKeyFrame(1, new Vector3D(toX, 0, 0), Motion.Settle);
+        slide.InsertKeyFrame(1, new Vector3D(toX, 0, 0), ScreenChange.Along);
         slide.Duration = takes;
         visual.StartAnimation("Translation", slide);
     }
@@ -174,11 +209,15 @@ public sealed class PageHost : Panel
         if (leaving is not { } gone)
             return;
         leaving = null;
-        if (shown is not null)
-            SetIsMoving(shown, false);
-        SetIsMoving(gone, false);
+        moving.Reset();
         gone.IsHitTestVisible = true;
         gone.IsVisible = false;
+        SetMove(gone, null);
+        if (shown is not null)
+        {
+            shown.IsHitTestVisible = true;
+            SetMove(shown, null);
+        }
         // Put back for when it's shown again.
         if (ElementComposition.GetElementVisual(gone) is { } visual)
         {

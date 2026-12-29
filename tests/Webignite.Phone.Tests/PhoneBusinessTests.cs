@@ -169,6 +169,7 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         // One invoice, to read.
         client.OpenDocumentCommand.Execute(client.Documents.Single(d => d.Number == "INV-0107"));
         var invoice = Assert.IsType<DocumentViewModel>(shell.Current);
+        await invoice.Reading;
         Assert.Equal("Invoice INV-0107", invoice.Title);
         Assert.Equal("Karoo Coffee Roasters", invoice.Subtitle);
         Assert.Equal("Overdue", invoice.Status);
@@ -279,6 +280,7 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         // A task: when it's due, who it waits on, its notes, and its client a tap away.
         myDay.OpenCommand.Execute(late);
         var task = Assert.IsType<TaskViewModel>(shell.Current);
+        await task.Reading;
         Assert.Equal("Task", task.Title);
         Assert.Equal("Karoo website", task.Subtitle);
         Assert.True(task.IsOverdue);
@@ -293,11 +295,12 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         // A to-do about an invoice opens it.
         myDay.OpenCommand.Execute(myDay.Groups[2].Rows[0]);
         var chase = Assert.IsType<TaskViewModel>(shell.Current);
+        await chase.Reading;
         Assert.Equal("To-do", chase.Title);
         Assert.Equal("No due date", chase.Due);
         Assert.Equal("Invoice INV-0107", chase.DocumentName);
         chase.OpenDocumentCommand.Execute(null);
-        Assert.IsType<DocumentViewModel>(shell.Current);
+        await Assert.IsType<DocumentViewModel>(shell.Current).Reading;
         Assert.True(shell.Back());
         Assert.True(shell.Back());
         Assert.Same(myDay, shell.Current);
@@ -322,6 +325,7 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.Single(calendar.Blocks);
         calendar.OpenCommand.Execute(calendar.Blocks[0].Row);
         var standUp = Assert.IsType<EventViewModel>(shell.Current);
+        await standUp.Reading;
         Assert.True(standUp.CanJoin);
         Assert.Equal("Thandi Mokoena", standUp.People);
         standUp.JoinCommand.Execute(null);
@@ -330,6 +334,7 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         calendar.GoOn();
         calendar.OpenCommand.Execute(calendar.AllDay[0]);
         var visit = Assert.IsType<EventViewModel>(shell.Current);
+        await visit.Reading;
         Assert.False(visit.CanJoin);
         visit.OpenMapCommand.Execute(null);
         Assert.StartsWith("geo:0,0?q=14%20Bree%20Street", phone.Links[^1].OriginalString, StringComparison.Ordinal);

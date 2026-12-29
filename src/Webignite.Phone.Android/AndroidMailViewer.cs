@@ -1,12 +1,15 @@
+using Android.Animation;
 using Android.App;
 using Android.Content;
 using Android.OS;
 using Android.Views;
+using Android.Views.Animations;
 using Android.Webkit;
 using Android.Widget;
 using Avalonia.Android;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Webignite.Phone.Controls;
 
 namespace Webignite.Phone.Android;
 
@@ -27,6 +30,12 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
     public Control View => host;
 
     public void Show(string html, bool pictures) => host.Show(html, pictures);
+
+    public void Arrive(double fromX, TimeSpan takes) => host.Move(new ScreenMove(true, fromX, takes));
+
+    public void Leave(double toX, TimeSpan takes) => host.Move(new ScreenMove(false, toX, takes));
+
+    public void Rest() => host.Move(null);
 
     public void Dispose() => host.Free();
 
@@ -107,6 +116,43 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         private FrameLayout? frame;
         private string? html;
         private bool pictures;
+        // How its screen is moving, kept for a viewer that is only made a moment later.
+        private ScreenMove? move;
+        private Animator? moving;
+
+        /// <summary>
+        /// Does what the screen around it does (<see cref="ScreenChange"/>), with Android's own animation as Ignis can't
+        /// paint this view: out of sight while the screen before fades out and then fading in, or fading out with its own.
+        /// </summary>
+        public void Move(ScreenMove? how)
+        {
+            move = how;
+            moving?.Cancel();
+            moving = null;
+            if (web is not { } view)
+                return;
+            if (how is null)
+            {
+                (view.Alpha, view.TranslationX) = (1, 0);
+                return;
+            }
+            var x = (float)(how.X * (context.Resources?.DisplayMetrics?.Density ?? 1));
+            var all = (long)how.Takes.TotalMilliseconds;
+            var through = (long)(all * ScreenChange.Through);
+            if (how.Arriving)
+                (view.Alpha, view.TranslationX) = (0, x);
+            var fade = ObjectAnimator.OfFloat(view, "alpha", view.Alpha, how.Arriving ? 1 : 0)!;
+            fade.StartDelay = how.Arriving ? through : 0;
+            fade.SetDuration(how.Arriving ? all - through : through);
+            fade.SetInterpolator(how.Arriving ? new DecelerateInterpolator(1.5f) : new AccelerateInterpolator());
+            var slide = ObjectAnimator.OfFloat(view, "translationX", view.TranslationX, how.Arriving ? 0 : x)!;
+            slide.SetDuration(all);
+            slide.SetInterpolator(new PathInterpolator(0.2f, 0, 0, 1));
+            var both = new AnimatorSet();
+            both.PlayTogether(fade, slide);
+            both.Start();
+            moving = both;
+        }
 
         public void Show(string shown, bool allowPictures)
         {
@@ -129,6 +175,8 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         {
             if (web is not { } used)
                 return;
+            moving?.Cancel();
+            moving = null;
             web = null;
             frame = null;
             End(used);
@@ -148,8 +196,11 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         {
             web = Take(context);
             web.SetWebViewClient(new Links(openLink, Renew));
+            // One used before comes back as it was left.
+            (web.Alpha, web.TranslationX) = (1, 0);
             into.AddView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
             Load();
+            Move(move);
         }
 
         public void Dispose() => Free();

@@ -54,14 +54,32 @@ public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : Pho
     private Client? client;
     private StoredDocument? document;
 
-    public override Task ShownAsync()
+    /// <summary>The last reading; the tests wait for it.</summary>
+    internal Task Reading { get; private set; } = Task.CompletedTask;
+
+    private int reading;
+
+    public override Task ShownAsync() => Reading = ReadAsync();
+
+    // Read away from the thread that draws the screen, which is free to bring the page in meanwhile: the tasks and the
+    // clients are unlocked for it.
+    private async Task ReadAsync()
     {
-        Line = Services.MyWork()?.Lines.FirstOrDefault(l => l.Id == lineId);
+        var mine = ++reading;
+        (MyWorkLine? Line, IReadOnlyList<Client> Clients, StoredDocument? Document) read = await Task.Run(() =>
+        {
+            var found = Services.MyWork()?.Lines.FirstOrDefault(l => l.Id == lineId);
+            return (found, found is null ? [] : Services.Store.ListClients(), found?.DocumentId is { } id ? Services.Store.Get(id) : null);
+        });
+        // A newer reading is on its way.
+        if (mine != reading)
+            return;
+        Line = read.Line;
         if (Line is not { } line)
         {
             Say("This is done, or no longer on the PC.", problem: true);
             OnPropertyChanged(string.Empty);
-            return Task.CompletedTask;
+            return;
         }
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
         Due = line.Due is { } due
@@ -69,15 +87,14 @@ public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : Pho
             : "No due date";
         IsOverdue = line.Due < today;
         Waiting = MyWorkCopies.WaitingLine(line, today) ?? "";
-        var clients = Services.Store.ListClients();
+        var clients = read.Clients;
         client = line.ClientId is { } clientId ? clients.FirstOrDefault(c => c.Id == clientId)
             : line.Customer is { } named ? ClientDirectory.Find(clients, named) : null;
         Customer = client is null ? line.Customer ?? "" : "";
-        document = line.DocumentId is { } documentId ? Services.Store.Get(documentId) : null;
+        document = read.Document;
         DocumentName = document is null ? ""
             : (document.Document.Kind == DocumentKind.Quote ? "Quote " : "Invoice ") + (OwnInvoicing.NumberOf(document) is { Length: > 0 } n ? n : "draft");
         OnPropertyChanged(string.Empty);
-        return Task.CompletedTask;
     }
 
     internal static PhoneChange Done(MyWorkLine line, DateTimeOffset now) => new()
