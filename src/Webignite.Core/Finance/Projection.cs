@@ -129,11 +129,10 @@ public static class Projection
 
         foreach (var r in retainers)
         {
-            if (r.Paused || Dates.MonthStart(r.Starts) > first || r.Ends is { } ends && Dates.MonthStart(ends) < first)
+            if (r.Paused || r.MonthlyAmount <= 0)
                 continue;
-            if (drafted.Contains(RetainerSchedule.Key(r, first)) || r.MonthlyAmount <= 0)
-                continue;
-            items.Add(new ExpectedItem(RetainerSchedule.DateIn(r, first), Name(r.ClientName, r.Title), r.MonthlyAmount));
+            foreach (var turn in RetainerSchedule.Between(r, first, first.AddMonths(1).AddDays(-1)).Where(t => !drafted.Contains(RetainerSchedule.Key(r, t.Month))))
+                items.Add(new ExpectedItem(turn.Date, Name(r.ClientName, r.Title), r.MonthlyAmount));
         }
 
         foreach (var r in renewals)

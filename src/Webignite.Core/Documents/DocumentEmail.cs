@@ -161,6 +161,38 @@ public static partial class DocumentEmail
         return new FilledEmail(subject.Trim(), body.Trim(), unfilled.Distinct().ToList());
     }
 
+    /// <summary>
+    /// Fills the mail for a document made final in Ignis. Its only online link is Payfast's, so without one the
+    /// sentences that offer the link ("View and pay your bill online: ...") are left out rather than left unfilled.
+    /// </summary>
+    public static FilledEmail FillOwn(EmailTemplate template, DocumentEmailValues values) =>
+        Fill(values.OnlineLink is null ? template with { Body = WithoutLink(template.Body) } : template, values);
+
+    private static string WithoutLink(string body)
+    {
+        var lines = new List<string>();
+        foreach (var line in body.Replace("\r", "").Split('\n'))
+        {
+            if (!OnlineLinkWords().IsMatch(line))
+            {
+                lines.Add(line);
+                continue;
+            }
+            var rest = string.Join(" ", SentenceEnd().Split(line).Where(s => !OnlineLinkWords().IsMatch(s)));
+            if (rest.Length > 0)
+                lines.Add(rest);
+            else if (lines.Count > 0 && lines[^1].Length == 0)
+                lines.RemoveAt(lines.Count - 1); // its blank line goes with it
+        }
+        return string.Join("\n", lines);
+    }
+
+    [GeneratedRegex(@"\[Online (Invoice|Quote) Link\]", RegexOptions.IgnoreCase)]
+    private static partial Regex OnlineLinkWords();
+
+    [GeneratedRegex(@"(?<=[.!?])\s+")]
+    private static partial Regex SentenceEnd();
+
     private static string Replace(string text, DocumentEmailValues v, List<string> unfilled)
     {
         // Rand amounts already carry "R", so Xero's [Currency Code] in front of an amount is dropped.

@@ -83,6 +83,36 @@ public sealed partial class LocalStore
     }
 
     /// <summary>
+    /// The invoices retainers would draft for these months, as they would be saved: from the company that bills the
+    /// client, with its currency and VAT. Nothing is saved.
+    /// </summary>
+    public IReadOnlyList<Document> RetainerInvoices(IReadOnlyList<(Retainer Retainer, DateOnly Month)> turns, DocumentSettings settings)
+    {
+        if (turns.Count == 0)
+            return [];
+        var clients = ListClients();
+        var companies = Companies();
+        var known = companies.Companies.Count > 0 ? List() : [];
+        return [.. turns.Select(t => VatRules.ForClient(
+            RetainerSchedule.InvoiceFor(t.Retainer, t.Month, settings,
+                companies.Companies.Count > 0 ? CompanyBilling.For(companies, known, ClientNames.All(clients, t.Retainer.ClientName), null) : null),
+            ClientDirectory.Find(clients, t.Retainer.ClientName)))];
+    }
+
+    /// <summary>
+    /// Drafts a retainer's next invoice today, ahead of its day (Send now), so it isn't drafted again on that day.
+    /// Null, with nothing changed, when the next one is no longer <paramref name="month"/>'s, e.g. drafted on another page meanwhile.
+    /// </summary>
+    public StoredDocument? DraftRetainerNow(string retainerId, DateOnly month, DocumentSettings settings, DateOnly today) => InOneGo(() =>
+    {
+        if (GetRetainer(retainerId) is not { } retainer || RetainerSchedule.Next(retainer, DraftsMade().Keys.ToHashSet(), today) is not { } next || next.Month != month)
+            return null;
+        // Dated today on the retainer too, so the diary and the other PC have it on the day it went.
+        var moved = SaveRetainer(RetainerSchedule.Move(retainer, month, today));
+        return SaveAutomaticDraft(RetainerSchedule.Key(moved, month), RetainerInvoices([(moved, month)], settings)[0]);
+    });
+
+    /// <summary>
     /// Adds renewal reminders to the to-do list and drafts invoices for renewals clients pay for,
     /// once each is inside its reminder window. Returns how many of each were added.
     /// </summary>

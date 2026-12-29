@@ -74,12 +74,13 @@
                     Text="Set up a monthly fee once, and the invoice is drafted on this PC each month for you to check and send."
                     ActionText="New retainer" Command="{Binding NewCommand}" />
 
-      <Border Classes="card" Padding="0" IsVisible="{Binding !IsEmpty}" c:Table.Columns="*>200,130>90,=210" c:Table.Key="retainers">
+      <Border Classes="card" Padding="0" IsVisible="{Binding !IsEmpty}" c:Table.Columns="*>200,120>90,=165,=290" c:Table.Key="retainers">
         <StackPanel>
         <Border Classes="tablehead">
           <c:TableHead>
             <TextBlock Grid.Column="0" Text="Client and work" />
             <TextBlock Grid.Column="1" Text="Amount" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="2" Text="Next invoice" />
           </c:TableHead>
         </Border>
         <ItemsControl ItemsSource="{Binding Rows}">
@@ -88,6 +89,7 @@
               <Border Classes="trow">
                 <Border.ContextMenu>
                   <ContextMenu>
+                    <MenuItem Header="Send now" Click="SendNowClicked" IsVisible="{Binding CanSend}" />
                     <MenuItem Header="Change" Command="{Binding EditCommand}" />
                     <MenuItem Header="Open the client" Command="{Binding OpenClientCommand}" IsVisible="{Binding HasClient}" />
                     <MenuItem Header="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
@@ -105,7 +107,13 @@
                     </StackPanel>
                   </StackPanel>
                   <TextBlock Grid.Column="1" Classes="amount" Classes.muted="{Binding IsPaused}" Text="{Binding Amount}" />
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                  <c:DateBox Grid.Column="2" SelectedDate="{Binding NextDay}" Earliest="{Binding Earliest}" Latest="{Binding Latest}" IsVisible="{Binding HasNext}"
+                             HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                             ToolTip.Tip="Pick another day for this invoice only. Clear puts it back. To move every month's, use Change." />
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                    <Button Classes="link" Content="Send now" IsVisible="{Binding CanSend}" ToolTip.Tip="Emails the invoice now, in place of its own day."
+                            c:ConfirmFlyout.Question="{Binding SendQuestion}" c:ConfirmFlyout.Detail="{Binding SendDetail}"
+                            c:ConfirmFlyout.Yes="Yes, send it now" c:ConfirmFlyout.Command="{Binding SendNowCommand}" />
                     <!-- Stop goes at once; the note in the corner undoes it. -->
                     <Button Classes="link" Content="Change" Command="{Binding EditCommand}" />
                     <Button Classes="link" Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />

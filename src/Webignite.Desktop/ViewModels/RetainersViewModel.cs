@@ -11,7 +11,7 @@ namespace Webignite.Desktop.ViewModels;
 /// <summary>The Retainers module: clients billed the same every month, with the invoice drafted for you.</summary>
 public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWork, IGoesBack
 {
-    public bool HoldsWork => Editor is not null || renewals?.HoldsWork == true;
+    public bool HoldsWork => Editor is not null || sending || renewals?.HoldsWork == true;
 
     /// <summary>Showing domains and hosting (the old page of that name) in place of the retainers.</summary>
     [ObservableProperty]
@@ -97,6 +97,111 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
         Refresh();
     }
 
+    /// <summary>Moves the next invoice to another day, this once; null puts it back on its usual day.</summary>
+    public void MoveNext(Retainer shown, DateOnly month, DateOnly? to)
+    {
+        // Onto the retainer as it is stored now: it may have been changed or drafted since this was listed.
+        if (services.Store.GetRetainer(shown.Id) is not { } now
+            || RetainerSchedule.Next(now, services.Store.DraftsMade().Keys.ToHashSet(), Today)?.Month != month)
+        {
+            Refresh();
+            return;
+        }
+        var day = to ?? RetainerSchedule.DateIn(now, month);
+        if (day == RetainerSchedule.DateOf(now, month) || !RetainerSchedule.CanMoveTo(now, month, day, Today))
+        {
+            Refresh();
+            return;
+        }
+        DateOnly? before = RetainerSchedule.IsMoved(now, month) ? RetainerSchedule.DateOf(now, month) : null;
+        services.Store.SaveRetainer(RetainerSchedule.Move(now, month, day));
+        services.Store.DraftRetainerInvoices(services.Settings.Documents, Today); // moved to today: it is due
+        Message = day == Today ? $"Drafted the {RetainerSchedule.MonthName(month)} invoice for {now.ClientName}. Send now sends it." : "";
+        Refresh();
+        if (day == Today)
+            return;
+        services.OfferUndo($"Moved to {day:d MMM yyyy}: {now.ClientName}", () =>
+        {
+            if (services.Store.GetRetainer(now.Id) is { } latest)
+                services.Store.SaveRetainer(RetainerSchedule.Move(latest, month, before));
+            services.Store.DraftRetainerInvoices(services.Settings.Documents, Today);
+            Refresh();
+        });
+    }
+
+    private bool sending;
+
+    /// <summary>
+    /// The yes to Send now. A drafted invoice still waiting goes first; otherwise the next one is drafted today, in place
+    /// of its own day. What would stop it is looked for before anything is drafted, so a stop leaves the schedule alone.
+    /// </summary>
+    public async Task SendNow(Retainer shown, DateOnly month, string? draftId)
+    {
+        if (sending)
+            return;
+        sending = true;
+        try
+        {
+            if (services.Store.GetRetainer(shown.Id) is not { } now)
+                return;
+            var settings = services.Settings.Documents;
+            var draft = draftId is null ? null : services.Documents.Get(draftId);
+            var invoice = draft?.Document ?? services.Store.RetainerInvoices([(RetainerSchedule.Move(now, month, Today), month)], settings)[0];
+            if (WhyNotSend(invoice) is { } why)
+            {
+                Message = why;
+                return;
+            }
+            if (draftId is null)
+                draft = services.Store.DraftRetainerNow(now.Id, month, settings, Today);
+            else if (RetainerSchedule.Waiting(now, services.Store.DraftsMade(), services.Documents.Get)?.Draft.Id != draftId)
+                draft = null;
+            if (draft is null)
+            {
+                Message = "It was sent or changed meanwhile, so nothing was sent now. This is how it stands.";
+                return;
+            }
+            Message = "";
+            if (await services.Go.SendInvoice(draft) is { } said)
+                Message = said;
+        }
+        finally
+        {
+            sending = false;
+            Refresh();
+        }
+    }
+
+    private string? WhyNotSend(Document invoice)
+    {
+        if (services.Drafts.InvoiceMailboxFor(invoice.CompanyId) is null)
+            return MailDrafts.NoInvoiceMailbox;
+        if (services.Go.IsWriting)
+            return MailDrafts.AnotherOpen;
+        if (DocumentEditorViewModel.ClientToCheck(services, invoice.Customer.Name) is { } check)
+            return check;
+        if (services.OwnBilling)
+            return OwnDocumentMail.AddressFor(services, new StoredDocument { Id = "", Document = invoice }).To is null
+                ? $"No email address is saved for {invoice.Customer.Name}. Add one on their page, then try again." : null;
+        return services.XeroApiFor(invoice.CompanyId) is null ? "Connect Xero in Settings first."
+            : services.Settings.Xero.AccountCode is null ? "Pick the sales account in Settings first." : null;
+    }
+
+    /// <summary>What Send now asks before it does anything: which invoice goes, and what happens to the schedule.</summary>
+    internal (string Question, string Detail) AskToSend(Retainer retainer, DateOnly month, StoredDocument? draft, Document? planned, IReadOnlySet<string> drafted)
+    {
+        var name = RetainerSchedule.MonthName(month);
+        // What the client is asked to pay: with VAT and in its own currency when the company that bills them has those.
+        var invoice = draft?.Document ?? planned;
+        var amount = Money.Show(invoice?.Total ?? retainer.MonthlyAmount, invoice?.Currency);
+        var how = services.OwnBilling ? "It gets its number and is emailed" : "It is approved in Xero and emailed";
+        var after = RetainerSchedule.Next(retainer, draft is null ? drafted.Append(RetainerSchedule.Key(retainer, month)).ToHashSet() : drafted, Today);
+        var next = after is { } turn ? $" The next one is on {turn.Date:d MMM yyyy}." : "";
+        return ($"Send {retainer.ClientName} the {name} invoice now?", draft is not null
+            ? $"{amount}. This is the draft waiting under Invoices. {how}.{next}"
+            : $"{amount}, dated today. {how}, and it won't go again on {RetainerSchedule.DateOf(retainer, month):d MMM yyyy}.{next}");
+    }
+
     public void SetPaused(Retainer retainer, bool paused)
     {
         // As it is stored now: its lines or client may have been changed on the other PC since this was shown.
@@ -138,8 +243,15 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
         var runs = services.Store.DraftsMade();
         var drafted = runs.Keys.ToHashSet();
         Rows.Clear();
-        foreach (var retainer in retainers)
-            Rows.Add(new RetainerRowViewModel(retainer, RetainerSchedule.NextDate(retainer, drafted, Today), this));
+        var turns = retainers.Select(r => (Retainer: r, Next: RetainerSchedule.Next(r, drafted, Today))).ToList();
+        var ahead = turns.Where(t => t.Next is not null).ToList();
+        var planned = ahead.Zip(services.Store.RetainerInvoices([.. ahead.Select(t => (RetainerSchedule.Move(t.Retainer, t.Next!.Value.Month, Today), t.Next!.Value.Month))], services.Settings.Documents))
+            .ToDictionary(p => p.First.Retainer.Id, p => p.Second);
+        foreach (var (retainer, next) in turns)
+        {
+            var waiting = RetainerSchedule.Waiting(retainer, runs, services.Documents.Get);
+            Rows.Add(new RetainerRowViewModel(retainer, next, waiting, planned.GetValueOrDefault(retainer.Id), drafted, Today, this));
+        }
         var running = retainers.Count(r => !r.Paused);
         Summary = retainers.Count == 0
             ? "Set up a client who pays the same every month, and the invoice is drafted on its day for you to check and send."
@@ -148,7 +260,8 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
     }
 }
 
-public partial class RetainerRowViewModel(Retainer retainer, DateOnly? next, RetainersViewModel owner) : ViewModelBase
+public partial class RetainerRowViewModel(Retainer retainer, RetainerTurn? next, (DateOnly Month, StoredDocument Draft)? waiting,
+    Document? planned, IReadOnlySet<string> drafted, DateOnly today, RetainersViewModel owner) : ViewModelBase
 {
     public string Client => retainer.ClientName;
     public string Title => retainer.Title;
@@ -156,9 +269,37 @@ public partial class RetainerRowViewModel(Retainer retainer, DateOnly? next, Ret
     public bool IsPaused => retainer.Paused;
     public string Schedule => retainer.Paused
         ? "Paused"
-        : next is { } date
-            ? $"On the {Wording.DayOfMonth(retainer.DayOfMonth)} of the month  ·  next draft {date:d MMM yyyy}"
-            : "Ended";
+        : next is not { } turn ? "Ended"
+        : $"On the {Wording.DayOfMonth(retainer.DayOfMonth)} of the month"
+            + (RetainerSchedule.IsMoved(retainer, turn.Month) ? $"  ·  moved from {RetainerSchedule.DateIn(retainer, turn.Month):d MMM}, this once" : "")
+            + (waiting is { } w ? $"  ·  {RetainerSchedule.MonthName(w.Month)} is drafted, not sent" : "");
+
+    /// <summary>The next invoice's day. Picking another moves that one only; Clear puts it back.</summary>
+    public DateTime? NextDay
+    {
+        get => next?.Date.ToDateTime(TimeOnly.MinValue);
+        set
+        {
+            if (next is { } turn && value != NextDay)
+                owner.MoveNext(retainer, turn.Month, value is { } day ? DateOnly.FromDateTime(day) : null);
+        }
+    }
+
+    public bool HasNext => next is not null;
+    public DateTime Earliest => today.ToDateTime(TimeOnly.MinValue);
+    public DateTime? Latest => next is { } turn ? RetainerSchedule.LatestFor(retainer, turn.Month)?.ToDateTime(TimeOnly.MinValue) : null;
+
+    /// <summary>The draft still waiting, else the next invoice.</summary>
+    public bool CanSend => waiting is not null || next is not null;
+
+    private DateOnly SendMonth => waiting?.Month ?? next?.Month ?? today;
+    private (string Question, string Detail) Ask => owner.AskToSend(retainer, SendMonth, waiting?.Draft, planned, drafted);
+    public string SendQuestion => Ask.Question;
+    public string SendDetail => Ask.Detail;
+
+    [RelayCommand]
+    private Task SendNow() => owner.SendNow(retainer, SendMonth, waiting?.Draft.Id);
+
     public string PauseLabel => retainer.Paused ? "Resume" : "Pause";
 
     [RelayCommand]
@@ -260,7 +401,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         Recalculate();
     }
 
-    private Retainer Build(Retainer? now = null) => RetainerSchedule.WithEnd((now ?? existing ?? new Retainer
+    private Retainer Build(Retainer? now = null) => RetainerSchedule.WithEnd(RetainerSchedule.SetDay(now ?? existing ?? new Retainer
     {
         Id = Retainer.NewId(),
         ClientName = "",
@@ -268,11 +409,10 @@ public partial class RetainerEditorViewModel : ViewModelBase
         Lines = [],
         Starts = Dates.MonthStart(Today).AddMonths(Start?.MonthsFromNow ?? 0),
         Created = DateTimeOffset.UtcNow,
-    }) with
+    }, int.TryParse(Day.Trim(), out var day) ? day : 0, Today) with
     {
         ClientName = ClientName.Trim(),
         Title = RetainerTitle.Trim(),
-        DayOfMonth = int.TryParse(Day.Trim(), out var day) ? day : 0,
         Lines = Lines.Select(row => row.ToLine()).OfType<Line>().ToList(),
     }, Ends is { } ends ? DateOnly.FromDateTime(ends) : null, Today);
 
@@ -283,9 +423,9 @@ public partial class RetainerEditorViewModel : ViewModelBase
         changed |= ready;
         var retainer = Build();
         Total = $"{Money.Show(retainer.MonthlyAmount)} a month";
-        var next = RetainerSchedule.NextDate(retainer, draftsMade, Today);
-        Preview = next is { } date && RetainerSchedule.Check(retainer).Count == 0
-            ? $"Next draft dated {date:d MMM yyyy}, reference \"{RetainerSchedule.InvoiceFor(retainer, date, documentSettings).Reference}\"."
+        var next = RetainerSchedule.Next(retainer, draftsMade, Today);
+        Preview = next is var (month, date) && RetainerSchedule.Check(retainer).Count == 0
+            ? $"Next draft dated {date:d MMM yyyy}, reference \"{RetainerSchedule.InvoiceFor(retainer, month, documentSettings).Reference}\"."
               + (date <= Today ? " That day has passed, so it is drafted as soon as you save." : "")
             : "";
     }

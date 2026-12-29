@@ -88,7 +88,7 @@ public static class Chasing
                 OnlineLink = sheet.PayLink,
                 TradingName = services.SenderName(companyId),
             };
-            var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.ChaserFor(kind), values);
+            var filled = DocumentEmail.FillOwn(services.Settings.EmailTemplates.ChaserFor(kind), values);
             var id = stored.Id;
             var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Statements);
             var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? ClientMail.First(client?.Email) ?? stored.Document.Customer.Email, filled.Subject, filled.Body)

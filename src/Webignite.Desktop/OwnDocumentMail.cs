@@ -51,7 +51,7 @@ internal static class OwnDocumentMail
             OnlineLink = sheet.PayLink,
             TradingName = string.IsNullOrWhiteSpace(brand.CompanyName) ? "Webignite" : brand.CompanyName.Trim(),
         };
-        var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(kind), values);
+        var filled = DocumentEmail.FillOwn(services.Settings.EmailTemplates.For(kind), values);
         // A quote's Accept this quote button replies to the email in the layout's footer, else this mailbox.
         var acceptTo = brand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address;
         var (to, cc) = AddressFor(services, stored);
