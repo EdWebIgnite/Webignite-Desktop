@@ -41,4 +41,30 @@ public sealed class PhoneRulesTests
         Assert.True(PhoneWriting.Changed(start, start with { Cc = "leah@greenway.example" }));
         Assert.True(PhoneWriting.Changed(start, start with { Files = 1 }));
     }
+
+    [Theory] // B7
+    [InlineData("082 555 1234", "0825551234")]
+    [InlineData("+27 82 555 1234", "+27825551234")]
+    [InlineData("+27 (0)82 555 1234", "+27825551234")]
+    [InlineData("+27(0)82-555-1234", "+27825551234")]
+    [InlineData("+44 (0)20 7946 0018", "+442079460018")]
+    [InlineData("(011) 555-1234", "0115551234")]
+    [InlineData("011.555.1234", "0115551234")]
+    [InlineData("011 555 1234 x12", "0115551234")]
+    [InlineData("011 555 1234 ext. 12", "0115551234")]
+    [InlineData("011 555 1234 / 082 555 1234", "0115551234")]
+    [InlineData("011 555 1234; 082 555 1234", "0115551234")]
+    [InlineData("011 555 1234, 082 555 1234", "0115551234")]
+    [InlineData("Cell: 082 555 1234 (Thandi)", "0825551234")]
+    [InlineData("0027 82 555 1234", "0027825551234")]
+    public void A_number_is_dialled_as_far_as_its_first_number_without_the_nought_in_brackets(string written, string dialled) =>
+        Assert.Equal(dialled, PhoneCalls.Dial(written));
+
+    [Theory] // B7
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("ask Thandi")]
+    [InlineData("+")]
+    [InlineData("12")]
+    public void What_is_no_number_is_not_dialled(string? written) => Assert.Null(PhoneCalls.Dial(written));
 }
