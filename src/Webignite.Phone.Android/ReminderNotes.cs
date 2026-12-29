@@ -109,8 +109,12 @@ public sealed class ReminderAlarm : BroadcastReceiver
 {
     public override void OnReceive(Context? context, Intent? intent)
     {
-        if (context is not null)
-            Woken.Run(this, "Reminding", () => ReminderNotes.SayDueAsync(context));
+        if (context is null)
+            return;
+        // The clock or the time zone changed: .NET's remembered zone is let go before the reminders are planned again.
+        if (intent?.Action is Intent.ActionTimeChanged or Intent.ActionTimezoneChanged)
+            TimeZoneInfo.ClearCachedData();
+        Woken.Run(this, "Reminding", () => ReminderNotes.SayDueAsync(context));
     }
 }
 

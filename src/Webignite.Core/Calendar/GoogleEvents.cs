@@ -81,6 +81,12 @@ public static class GoogleEvents
     /// A new event to add in Google, the person clicked: its times in the diaries' zone, the people invited by address
     /// (names with no address can't be invited there), private when it is, and a task block's task kept out of sight.
     /// </summary>
+    /// <summary>
+    /// Whether Google takes this as an event's id when one is made: 5 to 1024 of the digits and the letters a to v, as its
+    /// rules say. The ids Ignis makes on the phone are such.
+    /// </summary>
+    public static bool CanBeId(string? id) => id is { Length: >= 5 and <= 1024 } && id.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'v');
+
     public static JsonObject New(CalendarEvent made, string zoneId, IReadOnlyList<string> inviteAddresses)
     {
         var body = Patch(made, zoneId);

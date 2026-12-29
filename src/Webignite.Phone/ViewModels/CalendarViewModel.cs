@@ -48,9 +48,9 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
 
     public IReadOnlyList<string> WeekdayNames { get; private set; } = [];
 
-    public IReadOnlyList<CalendarCell> MonthCells { get; private set; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<CalendarCell> MonthCells { get; } = [];
 
-    public IReadOnlyList<CalendarCell> WeekCells { get; private set; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<CalendarCell> WeekCells { get; } = [];
 
     /// <summary>Under the month or week: "Wednesday 16 December" (or Today, Tomorrow) and what's on.</summary>
     public string PickedTitle { get; private set; } = "";
@@ -123,23 +123,23 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
         CalendarCell Cell(DateOnly d) => new(d, d.Day.ToString(Culture), weekdays[((int)d.DayOfWeek - (int)FirstDay + 7) % 7],
             d.Month == Picked.Month, d == today, d == Picked, busy.Contains(d), d >= from && d <= to);
         Heading = MyCalendarViews.Heading(Look, Picked, today, FirstDay, Culture);
-        WeekdayNames = weekdays;
-        MonthCells = IsMonth ? [.. MyCalendarViews.MonthDays(Picked, FirstDay).Select(Cell)] : [];
-        WeekCells = IsWeek ? [.. MyCalendarViews.WeekDays(Picked, FirstDay).Select(Cell)] : [];
+        WeekdayNames = Kept(WeekdayNames, weekdays);
+        Put(MonthCells, IsMonth ? [.. MyCalendarViews.MonthDays(Picked, FirstDay).Select(Cell)] : []);
+        Put(WeekCells, IsWeek ? [.. MyCalendarViews.WeekDays(Picked, FirstDay).Select(Cell)] : []);
 
         var day = MyCalendarViews.OnDay(entries, Picked);
         PickedTitle = MyCalendarViews.Heading(CalendarLook.Day, Picked, today, FirstDay, Culture);
-        PickedEntries = [.. day.Select(e => new CalendarRow(e))];
+        PickedEntries = Kept(PickedEntries, [.. day.Select(e => new CalendarRow(e))]);
         PickedEmptyText = Picked < from || Picked > to
             ? "Only " + from.ToString("d MMMM", Culture) + " to " + to.ToString("d MMMM", Culture) + " comes over to the phone."
             : "Nothing in your calendar this day.";
 
         var (first, last, blocks) = MyCalendarViews.Hours(day);
-        AllDay = [.. day.Where(e => e.Start is null).Select(e => new CalendarRow(e))];
-        HourLines = [.. Enumerable.Range(first, last - first).Select(h => new HourLine(new TimeOnly(h, 0).ToString("t", Culture)))];
-        Blocks = [.. blocks.Select(b => new DayBlock(new CalendarRow(b.Entry), b.Place.Lane, b.Place.Lanes,
+        AllDay = Kept(AllDay, [.. day.Where(e => e.Start is null).Select(e => new CalendarRow(e))]);
+        HourLines = Kept(HourLines, [.. Enumerable.Range(first, last - first).Select(h => new HourLine(new TimeOnly(h, 0).ToString("t", Culture)))]);
+        Blocks = Kept(Blocks, [.. blocks.Select(b => new DayBlock(new CalendarRow(b.Entry), b.Place.Lane, b.Place.Lanes,
             (b.Place.Start.ToTimeSpan().TotalMinutes - first * 60) / 60 * HourHeight,
-            Math.Max(26, (b.Place.End - b.Place.Start).TotalMinutes / 60 * HourHeight - 2)))];
+            Math.Max(26, (b.Place.End - b.Place.Start).TotalMinutes / 60 * HourHeight - 2)))]);
         DayHeight = (last - first) * HourHeight;
 
         foreach (var name in (string[])[nameof(IsMonth), nameof(IsWeek), nameof(IsDay), nameof(ShowsList), nameof(Heading), nameof(WeekdayNames), nameof(MonthCells),
@@ -147,6 +147,24 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
                      nameof(HasAllDay), nameof(HourLines), nameof(Blocks), nameof(DayHeight), nameof(CanGoBack), nameof(CanGoOn)])
             OnPropertyChanged(name);
     }
+
+    // A tap on a day changes two cells of the month: only those are put in again, and the other forty stay as built.
+    private static void Put(System.Collections.ObjectModel.ObservableCollection<CalendarCell> shown, IReadOnlyList<CalendarCell> now)
+    {
+        if (shown.Count != now.Count)
+        {
+            shown.Clear();
+            foreach (var cell in now)
+                shown.Add(cell);
+            return;
+        }
+        for (var i = 0; i < now.Count; i++)
+            if (shown[i] != now[i])
+                shown[i] = now[i];
+    }
+
+    // A list that reads the same is left as it is, so what shows it isn't built again.
+    private static IReadOnlyList<T> Kept<T>(IReadOnlyList<T> was, IReadOnlyList<T> now) => was.SequenceEqual(now) ? was : now;
 
     private void Use(CalendarLook look)
     {

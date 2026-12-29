@@ -107,6 +107,14 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         var settings = web.Settings;
         if (OperatingSystem.IsAndroidVersionAtLeast(33))
             settings.AlgorithmicDarkeningAllowed = dark;
+        else
+        {
+            // Android 10 to 12 darken a page only when told to; left alone, a mail with no colours of its own would be
+            // black writing on the dark look's page.
+#pragma warning disable CA1422, CS0618
+            settings.ForceDark = dark ? global::Android.Webkit.ForceDarkMode.On : global::Android.Webkit.ForceDarkMode.Off;
+#pragma warning restore CA1422, CS0618
+        }
         settings.JavaScriptEnabled = false;
         settings.AllowFileAccess = false;
         settings.AllowContentAccess = false;

@@ -104,6 +104,9 @@ public sealed partial class SyncService
     // What each PC changed since the copy both had, in one record; null when that copy isn't known here.
     private T? Combined<T>(string kind, string id, T older, T newer) where T : class
     {
+        // Made final on one side only: the copies are taken as they are, so the final one keeps its own lines.
+        if (older is StoredDocument one && newer is StoredDocument other && SharedMerge.MadeFinalOnOneOnly(one, other))
+            return null;
         if (store.Agreed(kind, id) is not { } kept || JsonNode.Parse(kept)?["value"] is not JsonObject agreed
             || JsonSerializer.SerializeToNode(older, StoredJson.Options) is not JsonObject first
             || JsonSerializer.SerializeToNode(newer, StoredJson.Options) is not JsonObject last)

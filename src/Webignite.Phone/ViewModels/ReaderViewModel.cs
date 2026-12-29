@@ -68,23 +68,48 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         return opening = OpenAsync();
     }
 
+    private Action? stopFetching;
+
+    public override void Closed()
+    {
+        base.Closed();
+        stopFetching?.Invoke();
+    }
+
     private sealed record Opened(byte[] Mime, MailBody? Body, string? Html, string? Problem, Unsubscribing? Off = null);
 
     private async Task OpenAsync()
     {
         Opened? opened = null;
-        var worked = await Busy(async () =>
+        // Closed before a big mail has come: its fetching stops, so the mailbox is free for the next mail at once.
+        using var source = new CancellationTokenSource();
+        var (cancel, stop) = (source.Token, (Action)source.Cancel);
+        stopFetching = stop;
+        bool worked;
+        try
         {
-            // Fetched, unlocked and taken apart away from the screen, which is free to slide in meanwhile.
-            var fetching = Task.Run(async () =>
+            worked = await Busy(async () =>
             {
-                var message = await Services.ReadMailAsync(Account, Summary.Folder, Summary.Uid);
-                return TakeApart(message, allowPictures: false);
+                // Fetched, unlocked and taken apart away from the screen, which is free to slide in meanwhile.
+                var fetching = Task.Run(async () =>
+                {
+                    var message = await Services.ReadMailAsync(Account, Summary.Folder, Summary.Uid, cancel);
+                    return TakeApart(message, allowPictures: false);
+                }, cancel);
+                if (await Task.WhenAny(fetching, Task.Delay(Slow, cancel)) != fetching)
+                    Say("Fetching the mail…");
+                opened = await fetching;
             });
-            if (await Task.WhenAny(fetching, Task.Delay(Slow)) != fetching)
-                Say("Fetching the mail…");
-            opened = await fetching;
-        });
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (stopFetching == stop)
+                stopFetching = null;
+        }
         if (!worked || opened is null)
             return;
         Say(opened.Problem ?? "");
