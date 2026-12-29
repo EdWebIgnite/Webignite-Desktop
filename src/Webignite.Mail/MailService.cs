@@ -56,28 +56,47 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         store.DeleteMailAccount(account.Id);
     }
 
-    /// <summary>Signs in to both servers with a password before it is saved. Returns null when all is well.</summary>
-    public static async Task<string?> TestAsync(MailAccount account, string password, CancellationToken cancel = default)
+    /// <summary>
+    /// Signs in to both servers with a password before it is saved, and gives the mailbox back as it worked: where the
+    /// servers were only guessed from the address, or the service takes one of two sign-in names, the others are tried
+    /// too (<see cref="MailSetupCheck"/>). <see cref="MailChecked.Problem"/> is null when all is well.
+    /// </summary>
+    public static Task<MailChecked> CheckAsync(MailAccount account, string password, CancellationToken cancel = default)
+    {
+        // With more than one server to try, one that doesn't answer isn't waited on for long.
+        var timeout = MailSetupCheck.ImapServers(account).Count > 1 || MailSetupCheck.SmtpServers(account).Count > 1 ? 12_000 : 30_000;
+        return MailSetupCheck.RunAsync(account,
+            (server, name) => TryAsync(async () =>
+            {
+                using var imap = MailTls.Checked(new ImapClient { Timeout = timeout });
+                await imap.ConnectAsync(server.Host, server.Port, MailTls.Security(server.Host, server.Port), cancel);
+                await imap.AuthenticateAsync(name, password, cancel);
+                await imap.DisconnectAsync(true, cancel);
+            }, cancel),
+            (server, name) => TryAsync(async () =>
+            {
+                using var smtp = MailTls.Checked(new SmtpClient { Timeout = timeout });
+                await smtp.ConnectAsync(server.Host, server.Port, MailTls.Security(server.Host, server.Port), cancel);
+                await smtp.AuthenticateAsync(name, password, cancel);
+                await smtp.DisconnectAsync(true, cancel);
+            }, cancel));
+    }
+
+    private static async Task<MailTry> TryAsync(Func<Task> signIn, CancellationToken cancel)
     {
         try
         {
-            using (var imap = MailTls.Checked(new ImapClient { Timeout = 30_000 }))
-            {
-                await imap.ConnectAsync(account.ImapHost, account.ImapPort, MailTls.Security(account.ImapHost, account.ImapPort), cancel);
-                await imap.AuthenticateAsync(account.SignInName, password, cancel);
-                await imap.DisconnectAsync(true, cancel);
-            }
-            using (var smtp = MailTls.Checked(new SmtpClient { Timeout = 30_000 }))
-            {
-                await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, MailTls.Security(account.SmtpHost, account.SmtpPort), cancel);
-                await smtp.AuthenticateAsync(account.SignInName, password, cancel);
-                await smtp.DisconnectAsync(true, cancel);
-            }
-            return null;
+            await signIn();
+            return MailTry.Worked;
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (AuthenticationException e)
         {
-            return Explain(e).Message;
+            return new MailTry(MailTryResult.Refused, Explain(e).Message);
+        }
+        // A server that takes too long ends as a cancel of the library's own; only the caller's cancel stops the check.
+        catch (Exception e) when (e is not OperationCanceledException || !cancel.IsCancellationRequested)
+        {
+            return new MailTry(MailTryResult.Failed, Explain(e).Message);
         }
     }
 
@@ -683,7 +702,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         {
             using var smtp = MailTls.Checked(new SmtpClient { Timeout = 120_000 });
             await smtp.ConnectAsync(account.SmtpHost, account.SmtpPort, MailTls.Security(account.SmtpHost, account.SmtpPort), cancel);
-            await smtp.AuthenticateAsync(account.SignInName, password, cancel);
+            await smtp.AuthenticateAsync(account.SmtpSignInName, password, cancel);
             // Marks for this app alone, on a draft Claude or ChatGPT saved: not for whoever gets the mail.
             message.Headers.Remove(MailComposer.DraftedByHeader);
             message.Headers.Remove(MailComposer.EditedHeader);
@@ -950,6 +969,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         SocketException or IOException when e.Message.Contains("host", StringComparison.OrdinalIgnoreCase)
             => new MailException("Couldn't reach the mail server. Check the internet connection and the server name.", e),
         SocketException or IOException or ServiceNotConnectedException => new MailException("The connection to the mail server dropped. Try again in a moment.", e),
+        TimeoutException or OperationCanceledException => new MailException("The mail server didn't answer. Check the server name and the port.", e),
         SslHandshakeException ssl => new MailException(
             "The mail server's security certificate couldn't be checked." + (MailTls.Reason(ssl) is { } why ? " " + why : ""), e),
         // Thrown when encryption was asked for and the server has none (MailTls.Security).

@@ -32,6 +32,14 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-29-mail-services",
+        [
+            "Adding a mailbox now asks which mail you use, and picks it from your address where it can. iCloud, Gmail and Google Workspace, Yahoo, AOL, Fastmail, Zoho, GMX and Mweb get their servers filled in, and where a service wants an app password Ignis says so and links to where you make one.",
+            "iCloud mailboxes sign in: Apple wants one name for incoming mail and another for sending, and Ignis finds both.",
+            "A mailbox on your own domain is easier to add. Ignis sees when the domain's mail is with Google or Microsoft, and when the usual server names don't answer it tries the others and port 587 before asking you.",
+            "Under Show server settings you can type the sign-in name, and another for sending, for hosts that don't use the email address.",
+        ],
+        []),
         new("2026-12-28-phone-speed",
         [
             "Ignis on Android is much quicker: it opens faster, scrolling is smoother, a mail opens at the tap, and going back or changing tabs shows the screen as you left it.",

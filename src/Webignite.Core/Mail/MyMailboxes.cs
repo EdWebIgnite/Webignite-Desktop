@@ -13,6 +13,7 @@ public sealed record MailboxFromPc
     public required string SmtpHost { get; init; }
     public int SmtpPort { get; init; } = 465;
     public string? UserName { get; init; }
+    public string? SmtpUserName { get; init; }
     public string? Signature { get; init; }
 
     /// <summary>Null when the PC has no password saved for it: the phone keeps the one it has, and can't add it without one.</summary>
@@ -57,6 +58,7 @@ public static class MyMailboxes
                 SmtpHost = m.Account.SmtpHost,
                 SmtpPort = m.Account.SmtpPort,
                 UserName = m.Account.UserName,
+                SmtpUserName = m.Account.SmtpUserName,
                 Signature = m.Account.Signature is { Length: <= LongestSignature } s ? s : null,
                 Password = string.IsNullOrEmpty(m.Password) ? null : m.Password,
             }).ToList();
@@ -111,6 +113,7 @@ public static class MyMailboxes
                 SmtpHost = mailbox.SmtpHost,
                 SmtpPort = mailbox.SmtpPort,
                 UserName = mailbox.UserName,
+                SmtpUserName = mailbox.SmtpUserName,
                 Signature = mailbox.Signature ?? account.Signature,
             };
             var password = mailbox.Password is { } p && p != passwordOnPhone(account) ? p : null;
@@ -137,6 +140,7 @@ public static class MyMailboxes
             SmtpHost = mailbox.SmtpHost,
             SmtpPort = mailbox.SmtpPort,
             UserName = mailbox.UserName,
+            SmtpUserName = mailbox.SmtpUserName,
             Signature = mailbox.Signature,
             Created = created,
         };

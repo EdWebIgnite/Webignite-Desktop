@@ -12,6 +12,21 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     private readonly Task serving;
     private readonly List<string> sent = [];
 
+    /// <summary>Whether a sign-in name is let in. Everyone is when null.</summary>
+    public Func<string, bool>? LetsIn { get; init; }
+
+    /// <summary>The names that tried to sign in, in order.</summary>
+    public IReadOnlyList<string> SignIns
+    {
+        get
+        {
+            lock (sent)
+                return [.. signIns];
+        }
+    }
+
+    private readonly List<string> signIns = [];
+
     /// <summary>Hangs up once it has the whole mail, before saying whether it took it.</summary>
     public bool DropsAfterMail { get; set; }
 
@@ -68,7 +83,11 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
                     await writer.WriteLineAsync("250 AUTH PLAIN");
                     break;
                 case "AUTH":
-                    await writer.WriteLineAsync("235 in");
+                    // AUTH PLAIN with the name and password in one go, as base64 of "\0name\0password".
+                    var who = line.Split(' ') is [_, _, var packed] ? Encoding.UTF8.GetString(Convert.FromBase64String(packed)).Split('\0').ElementAtOrDefault(1) ?? "" : "";
+                    lock (sent)
+                        signIns.Add(who);
+                    await writer.WriteLineAsync(LetsIn?.Invoke(who) == false ? "535 not let in" : "235 in");
                     break;
                 case "DATA":
                     await writer.WriteLineAsync("354 go on");

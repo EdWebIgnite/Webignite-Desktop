@@ -14,9 +14,10 @@
         <TextBlock Classes="label" Text="Your name as people see it" />
         <TextBox Text="{Binding DisplayName}" PlaceholderText="e.g. Thandi, Karoo Coffee" />
       </StackPanel>
+      <TextBlock Classes="muted" Text="{Binding Help}" TextWrapping="Wrap" IsVisible="{Binding HasHelp}" />
       <StackPanel>
-        <TextBlock Classes="label" Text="Password" />
-        <TextBox Text="{Binding Password}" PasswordChar="•" PlaceholderText="The mailbox password" />
+        <TextBlock Classes="label" Text="{Binding PasswordLabel}" />
+        <TextBox Text="{Binding Password}" PasswordChar="•" PlaceholderText="{Binding PasswordHint}" />
       </StackPanel>
       <CheckBox Content="Show server settings" IsChecked="{Binding ShowServers}" />
       <StackPanel Spacing="12" IsVisible="{Binding ShowServers}">
