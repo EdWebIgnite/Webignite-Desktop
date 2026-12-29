@@ -46,6 +46,9 @@ public partial class ReportsViewModel : ViewModelBase, IRefreshable
     [ObservableProperty] public partial string TaxYearChange { get; set; } = "";
     [ObservableProperty] public partial bool IsEmpty { get; set; }
 
+    /// <summary>Credit held for clients, and money in another currency, which the figures leave out; empty when there is none.</summary>
+    [ObservableProperty] public partial string NotCounted { get; set; } = "";
+
 
     /// <summary>Clients by what they brought in, this tax year or the last 12 months.</summary>
     public ObservableCollection<ClientShareRowViewModel> ClientShares { get; } = [];
@@ -75,7 +78,12 @@ public partial class ReportsViewModel : ViewModelBase, IRefreshable
         // Back to the start of last tax year, so this tax year can be set against it.
         var start = taxStart.AddYears(-1) < from ? taxStart.AddYears(-1) : from;
         var picked = company();
-        var entries = services.Store.ListEntries(start, Today.AddYears(1)).Where(e => CompanyBilling.Passes(e.CompanyId, picked)).ToList();
+        var companies = services.Settings.Companies;
+        var currency = MoneyCurrency.Page(companies, picked);
+        var every = services.Store.ListEntries(start, Today.AddYears(1)).Where(e => CompanyBilling.Passes(e.CompanyId, picked)).ToList();
+        var entries = MoneyCurrency.In(every, companies, currency);
+        var shown = every.Where(e => e.Date >= from || e.Date >= taxStart).ToList();
+        NotCounted = string.Join(" ", new[] { Ledger.CreditLine(MoneyCurrency.In(shown, companies, currency), currency), MoneyCurrency.OtherLine(shown, companies, currency) }.Where(l => l.Length > 0));
         var lastYear = entries.Where(e => e.Date >= from).ToList();
         IsEmpty = !entries.Any(e => e.Date >= from || e.Date >= taxStart);
 
@@ -83,58 +91,58 @@ public partial class ReportsViewModel : ViewModelBase, IRefreshable
         var max = Math.Max(1m, months.Max(m => Math.Max(m.Received, m.Expenses)));
         Months.Clear();
         foreach (var m in months.Reverse())
-            Months.Add(new MonthRowViewModel(m, (double)(m.Received / max) * BarWidth, (double)(m.Expenses / max) * BarWidth));
+            Months.Add(new MonthRowViewModel(m, (double)(m.Received / max) * BarWidth, (double)(m.Expenses / max) * BarWidth, currency));
 
         var taxYear = entries.Where(e => e.Date >= taxStart && e.Date <= Today).ToList();
         var received = Ledger.Sum(taxYear, EntryKind.Received);
         var expenses = Ledger.Sum(taxYear, EntryKind.Expense);
         TaxYearTitle = $"Tax year so far, 1 March {taxStart.Year} to today";
-        TaxYearReceived = Money.Show(received);
-        TaxYearExpenses = Money.Show(expenses);
-        TaxYearLeftOver = Money.Show(received - expenses);
+        TaxYearReceived = Money.Show(received, currency);
+        TaxYearExpenses = Money.Show(expenses, currency);
+        TaxYearLeftOver = Money.Show(received - expenses, currency);
         TaxYearShort = received < expenses;
-        TaxYearChange = Trends.AgainstLastTaxYear(entries, Today) ?? "";
+        TaxYearChange = Trends.AgainstLastTaxYear(entries, Today, currency) ?? "";
 
-        AverageReceived = Ledger.AverageReceived(months);
+        AverageReceived = Ledger.AverageReceived(months, currency);
 
         ClientShares.Clear();
         var known = services.Clients.List();
         foreach (var share in Ledger.ByClient(entries, ClientsTaxYear ? taxStart : from, Today))
-            ClientShares.Add(new ClientShareRowViewModel(share, ClientDirectory.Find(known, share.Name), services));
+            ClientShares.Add(new ClientShareRowViewModel(share, ClientDirectory.Find(known, share.Name), services, currency));
         Categories.Clear();
         var categories = Ledger.ByCategory(lastYear, from, Today);
         foreach (var c in categories)
-            Categories.Add(new TotalRowViewModel(c, (double)(c.Amount / Math.Max(1m, categories[0].Amount))));
+            Categories.Add(new TotalRowViewModel(c, (double)(c.Amount / Math.Max(1m, categories[0].Amount)), currency));
         OnPropertyChanged(nameof(HasClientShares));
         OnPropertyChanged(nameof(HasCategories));
     }
 }
 
-public sealed class MonthRowViewModel(MonthTotals totals, double receivedBar, double expensesBar)
+public sealed class MonthRowViewModel(MonthTotals totals, double receivedBar, double expensesBar, string? currency = null)
 {
     public DateOnly First => totals.First;
     public string Month => totals.First.ToString("MMM yyyy");
-    public string Received => Money.Show(totals.Received);
-    public string Expenses => Money.Show(totals.Expenses);
-    public string LeftOver => Money.Show(totals.LeftOver);
+    public string Received => Money.Show(totals.Received, currency);
+    public string Expenses => Money.Show(totals.Expenses, currency);
+    public string LeftOver => Money.Show(totals.LeftOver, currency);
     public bool IsShort => totals.LeftOver < 0;
     public double ReceivedBar => receivedBar;
     public double ExpensesBar => expensesBar;
 }
 
 /// <summary>A row in the clients or costs list. Share is this amount against the biggest in the list, 0 to 1.</summary>
-public sealed class TotalRowViewModel(NamedTotal total, double share)
+public sealed class TotalRowViewModel(NamedTotal total, double share, string? currency = null)
 {
     public string Name => total.Name;
-    public string Amount => Money.Show(total.Amount);
+    public string Amount => Money.Show(total.Amount, currency);
     public double Share => share;
 }
 
 /// <summary>One client in the Reports list: what they brought in, their share, and a way to open their page.</summary>
-public sealed partial class ClientShareRowViewModel(ClientShare share, Client? client, AppServices services)
+public sealed partial class ClientShareRowViewModel(ClientShare share, Client? client, AppServices services, string? currency = null)
 {
     public string Name => share.Name;
-    public string Amount => Money.Show(share.Amount);
+    public string Amount => Money.Show(share.Amount, currency);
     public string Percent => share.Percent;
     public double Share => share.OfBiggest;
     public bool CanOpen => client is not null;

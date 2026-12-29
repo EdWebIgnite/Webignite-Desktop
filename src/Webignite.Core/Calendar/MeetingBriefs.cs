@@ -128,18 +128,20 @@ public static class MeetingBriefs
     private static List<string> OpenTasks(MeetingPackFacts facts, Client client)
     {
         var projects = facts.Projects.Where(p => p.ClientId == client.Id).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        var names = ClientNames.Keys(facts.Clients, client);
         string Due(DateOnly? due) => due is { } d ? $" (due {Wording.Day(d, facts.Today)})" : "";
         return
         [
             .. facts.Tasks.Where(t => !t.Done && t.Deleted is null && (t.ClientId == client.Id || projects.Contains(t.ProjectId)))
                 .OrderBy(t => t.Due ?? DateOnly.MaxValue).Select(t => t.Title + Due(t.Due)),
-            .. facts.Todos.Where(t => !t.Done && ClientDirectory.Matches(client, t.Customer)).OrderBy(t => t.Due ?? DateOnly.MaxValue).Select(t => t.Title + Due(t.Due)),
+            .. facts.Todos.Where(t => !t.Done && names.Contains(ClientDirectory.Key(t.Customer))).OrderBy(t => t.Due ?? DateOnly.MaxValue).Select(t => t.Title + Due(t.Due)),
         ];
     }
 
     private static List<string> Money(MeetingPackFacts facts, Client client)
     {
-        bool Theirs(StoredDocument d) => ClientDirectory.Matches(client, d.Document.Customer.Name) || ClientDirectory.Key(client.Called) == ClientDirectory.Key(d.Document.Customer.Name);
+        var names = ClientNames.Keys(facts.Clients, client);
+        bool Theirs(StoredDocument d) => names.Contains(ClientDirectory.Key(d.Document.Customer.Name)) || ClientDirectory.Key(client.Called) == ClientDirectory.Key(d.Document.Customer.Name);
         var lines = new List<string>();
         foreach (var d in facts.Documents.Where(Theirs).OrderBy(d => d.Document.DueOrExpiryDate ?? DateOnly.MaxValue))
         {

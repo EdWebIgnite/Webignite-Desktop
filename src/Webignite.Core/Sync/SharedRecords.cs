@@ -82,7 +82,8 @@ public static class SharedMerge
             TakenOff = [.. newer.TakenOff.Concat(older.TakenOff).DistinctBy(p => (p.Date, p.Amount, p.Recorded))],
             Credits = [.. newer.Credits.Concat(older.Credits).DistinctBy(c => c.Number, StringComparer.OrdinalIgnoreCase).OrderBy(c => c.Date)],
             Voided = Latest(older.Voided, newer.Voided),
-            DiscountLapsed = newer.DiscountLapsed ?? older.DiscountLapsed,
+            // Void on either, it is owed nothing, so no discount that lapsed adds to it.
+            DiscountLapsed = (older.Voided ?? newer.Voided) is not null ? null : newer.DiscountLapsed ?? older.DiscountLapsed,
         },
     };
 

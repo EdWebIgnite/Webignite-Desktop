@@ -146,7 +146,7 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
                 return;
             var settings = services.Settings.Documents;
             var draft = draftId is null ? null : services.Documents.Get(draftId);
-            var invoice = draft?.Document ?? RetainerSchedule.InvoiceFor(RetainerSchedule.Move(now, month, Today), month, settings);
+            var invoice = draft?.Document ?? services.Store.RetainerInvoices([(RetainerSchedule.Move(now, month, Today), month)], settings)[0];
             if (WhyNotSend(invoice) is { } why)
             {
                 Message = why;
@@ -188,10 +188,12 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
     }
 
     /// <summary>What Send now asks before it does anything: which invoice goes, and what happens to the schedule.</summary>
-    internal (string Question, string Detail) AskToSend(Retainer retainer, DateOnly month, StoredDocument? draft, IReadOnlySet<string> drafted)
+    internal (string Question, string Detail) AskToSend(Retainer retainer, DateOnly month, StoredDocument? draft, Document? planned, IReadOnlySet<string> drafted)
     {
         var name = RetainerSchedule.MonthName(month);
-        var amount = Money.Show(draft?.Document.Total ?? retainer.MonthlyAmount);
+        // What the client is asked to pay: with VAT and in its own currency when the company that bills them has those.
+        var invoice = draft?.Document ?? planned;
+        var amount = Money.Show(invoice?.Total ?? retainer.MonthlyAmount, invoice?.Currency);
         var how = services.OwnBilling ? "It gets its number and is emailed" : "It is approved in Xero and emailed";
         var after = RetainerSchedule.Next(retainer, draft is null ? drafted.Append(RetainerSchedule.Key(retainer, month)).ToHashSet() : drafted, Today);
         var next = after is { } turn ? $" The next one is on {turn.Date:d MMM yyyy}." : "";
@@ -202,8 +204,12 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     public void SetPaused(Retainer retainer, bool paused)
     {
-        services.Store.SaveRetainer(RetainerSchedule.SetPaused(retainer, paused, Today));
-        services.CatchUpNow();
+        // As it is stored now: its lines or client may have been changed on the other PC since this was shown.
+        if (services.Store.GetRetainer(retainer.Id) is { } now)
+        {
+            services.Store.SaveRetainer(RetainerSchedule.SetPaused(now, paused, Today));
+            services.CatchUpNow();
+        }
         Refresh();
     }
 
@@ -218,6 +224,7 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     public void Stop(Retainer retainer)
     {
+        retainer = services.Store.GetRetainer(retainer.Id) ?? retainer;
         services.Store.DeleteRetainer(retainer.Id);
         Refresh();
         services.OfferUndo($"Stopped {retainer.Title} for {retainer.ClientName}. Drafted invoices stay", () =>
@@ -236,11 +243,14 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
         var runs = services.Store.DraftsMade();
         var drafted = runs.Keys.ToHashSet();
         Rows.Clear();
-        foreach (var retainer in retainers)
+        var turns = retainers.Select(r => (Retainer: r, Next: RetainerSchedule.Next(r, drafted, Today))).ToList();
+        var ahead = turns.Where(t => t.Next is not null).ToList();
+        var planned = ahead.Zip(services.Store.RetainerInvoices([.. ahead.Select(t => (RetainerSchedule.Move(t.Retainer, t.Next!.Value.Month, Today), t.Next!.Value.Month))], services.Settings.Documents))
+            .ToDictionary(p => p.First.Retainer.Id, p => p.Second);
+        foreach (var (retainer, next) in turns)
         {
-            var next = RetainerSchedule.Next(retainer, drafted, Today);
             var waiting = RetainerSchedule.Waiting(retainer, runs, services.Documents.Get);
-            Rows.Add(new RetainerRowViewModel(retainer, next, waiting, drafted, Today, this));
+            Rows.Add(new RetainerRowViewModel(retainer, next, waiting, planned.GetValueOrDefault(retainer.Id), drafted, Today, this));
         }
         var running = retainers.Count(r => !r.Paused);
         Summary = retainers.Count == 0
@@ -251,7 +261,7 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 }
 
 public partial class RetainerRowViewModel(Retainer retainer, RetainerTurn? next, (DateOnly Month, StoredDocument Draft)? waiting,
-    IReadOnlySet<string> drafted, DateOnly today, RetainersViewModel owner) : ViewModelBase
+    Document? planned, IReadOnlySet<string> drafted, DateOnly today, RetainersViewModel owner) : ViewModelBase
 {
     public string Client => retainer.ClientName;
     public string Title => retainer.Title;
@@ -283,7 +293,7 @@ public partial class RetainerRowViewModel(Retainer retainer, RetainerTurn? next,
     public bool CanSend => waiting is not null || next is not null;
 
     private DateOnly SendMonth => waiting?.Month ?? next?.Month ?? today;
-    private (string Question, string Detail) Ask => owner.AskToSend(retainer, SendMonth, waiting?.Draft, drafted);
+    private (string Question, string Detail) Ask => owner.AskToSend(retainer, SendMonth, waiting?.Draft, planned, drafted);
     public string SendQuestion => Ask.Question;
     public string SendDetail => Ask.Detail;
 
@@ -339,6 +349,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
             ClientName = existing.ClientName;
             RetainerTitle = existing.Title;
             Day = existing.DayOfMonth.ToString();
+            Ends = existing.Ends?.ToDateTime(TimeOnly.MinValue);
             foreach (var line in existing.Lines)
                 Lines.Add(LineRowViewModel.From(line, Recalculate));
         }
@@ -361,6 +372,8 @@ public partial class RetainerEditorViewModel : ViewModelBase
     [ObservableProperty] public partial string RetainerTitle { get; set; } = "";
     [ObservableProperty] public partial string Day { get; set; } = "1";
     [ObservableProperty] public partial StartChoice Start { get; set; }
+    /// <summary>The last month it is invoiced in; empty for one that goes on. Cleared or moved on, one that ended starts again.</summary>
+    [ObservableProperty] public partial DateTime? Ends { get; set; }
     [ObservableProperty] public partial string Total { get; set; } = "";
     [ObservableProperty] public partial string Preview { get; set; } = "";
 
@@ -369,6 +382,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
     partial void OnClientNameChanged(string value) => Recalculate();
     partial void OnRetainerTitleChanged(string value) => Recalculate();
     partial void OnDayChanged(string value) => Recalculate();
+    partial void OnEndsChanged(DateTime? value) => Recalculate();
     partial void OnStartChanged(StartChoice value) => Recalculate();
 
     [RelayCommand]
@@ -387,7 +401,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         Recalculate();
     }
 
-    private Retainer Build(Retainer? now = null) => RetainerSchedule.SetDay(now ?? existing ?? new Retainer
+    private Retainer Build(Retainer? now = null) => RetainerSchedule.WithEnd(RetainerSchedule.SetDay(now ?? existing ?? new Retainer
     {
         Id = Retainer.NewId(),
         ClientName = "",
@@ -400,7 +414,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
         ClientName = ClientName.Trim(),
         Title = RetainerTitle.Trim(),
         Lines = Lines.Select(row => row.ToLine()).OfType<Line>().ToList(),
-    };
+    }, Ends is { } ends ? DateOnly.FromDateTime(ends) : null, Today);
 
     private void Recalculate()
     {

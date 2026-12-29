@@ -458,7 +458,7 @@ public sealed partial class TaskDetail : ObservableObject
     {
         var clientId = Task.ClientId ?? services.Projects.Get(Task.ProjectId)?.ClientId;
         var client = clientId is null ? null : services.Clients.Get(clientId);
-        Documents = [new Choice<StoredDocument?>("None", null), .. ProjectRules.DocumentsFor(client, services.Documents.List())
+        Documents = [new Choice<StoredDocument?>("None", null), .. ProjectRules.DocumentsFor(client, services.Documents.List(), services.Clients.List())
             .Select(d => new Choice<StoredDocument?>(ProjectRules.DocumentLabel(d), d))];
         OnPropertyChanged(nameof(Documents));
         Document = Documents.FirstOrDefault(d => d.Value?.Id == Task.DocumentId) ?? Documents[0];

@@ -23,7 +23,11 @@ public sealed class SignalQueue(AppServices services)
     public Action? Changed { get; set; }
 
     /// <summary>Whether anything here is waiting, so the minute's look costs nothing when nothing is.</summary>
-    public bool Any() => WaitingForSignal.MineToSend(services.Documents.List(), Device).Count > 0;
+    public bool Any()
+    {
+        var all = services.Documents.List();
+        return WaitingForSignal.MineToSend(all, Device).Count > 0 || WaitingForSignal.CutShort(all, Device).Count > 0;
+    }
 
     /// <summary>Tries each one whose time has come. One run at a time.</summary>
     public async Task RunAsync()
@@ -34,6 +38,12 @@ public sealed class SignalQueue(AppServices services)
         try
         {
             var now = DateTimeOffset.Now;
+            // Left from before Ignis closed: this run's own are off the wait again before it ends.
+            foreach (var left in WaitingForSignal.CutShort(services.Documents.List(), Device))
+            {
+                services.Documents.Change(left.Id, s => WaitingForSignal.Stop(s, now));
+                Tell(WaitingForSignal.MadeFinal(OwnInvoicing.NumberOf(left) ?? "It", WaitingForSignal.CutShortWhy), left.Id);
+            }
             foreach (var waiting in WaitingForSignal.MineToSend(services.Documents.List(), Device))
             {
                 if (!WaitingForSignal.Due(waiting.Waiting!, now))
@@ -72,11 +82,13 @@ public sealed class SignalQueue(AppServices services)
         }
         var all = services.Documents.Numbered(kind);
         var wait = waiting.Waiting!;
+        // One to be mailed keeps its wait until the mail went, so closing in between is known when Ignis opens again.
+        var mails = wait.Email && wait.To is not null;
         // What the queue itself made final: one that stopped waiting and was made final by hand meanwhile comes back from
         // Change as final too, and must not be mailed by itself.
         StoredDocument? made = null;
         var issued = services.Documents.Change(waiting.Id, s => made = s.Waiting is null ? null
-            : CompanyBilling.Issue(WithDeposits(s) with { Waiting = null }, all, DateTimeOffset.Now, company, settings.NextNumberFor(kind), settings.QuoteExpiryDays, given.Number));
+            : CompanyBilling.Issue(WithDeposits(s) with { Waiting = mails ? s.Waiting : null }, all, DateTimeOffset.Now, company, settings.NextNumberFor(kind), settings.QuoteExpiryDays, given.Number));
         if (made is null || issued is not { Status: DocumentStatus.Issued, Own: not null })
         {
             Changed?.Invoke(); // stopped waiting or deleted meanwhile
@@ -85,12 +97,20 @@ public sealed class SignalQueue(AppServices services)
         if (issued.FromQuote is { } quoteId)
             services.Documents.Change(quoteId, q => OwnInvoicing.MarkInvoiced(q, DateTimeOffset.Now));
         var number = issued.Own.Number;
-        if (!wait.Email || wait.To is null)
+        if (!mails)
         {
             Tell(WaitingForSignal.MadeFinal(number, null), issued.Id);
             return true;
         }
-        await Send(issued, wait);
+        try
+        {
+            await Send(issued, wait);
+        }
+        finally
+        {
+            services.Documents.Change(issued.Id, s => WaitingForSignal.Stop(s, DateTimeOffset.Now));
+            Changed?.Invoke();
+        }
         return true;
     }
 
@@ -111,8 +131,10 @@ public sealed class SignalQueue(AppServices services)
                 Tell(WaitingForSignal.MadeFinal(number, $"\"{wait.To}\" isn't an email address Ignis can send to."), issued.Id);
                 return;
             }
+            // Nobody reads it before it goes, so a line with a placeholder that couldn't be filled is left out.
+            var words = mail.Filled.WithoutUnfilled();
             // As Mail would have it: the words with the mailbox's signature after them, its picture carried in the mail.
-            var writing = RichText.Starting(mail.Filled.Body, RichText.Signature(mail.Mailbox.Signature, mail.Mailbox.SignatureImage, mail.Mailbox.SignatureImageType));
+            var writing = RichText.Starting(words.Body, RichText.Signature(mail.Mailbox.Signature, mail.Mailbox.SignatureImage, mail.Mailbox.SignatureImageType));
             var ids = new Dictionary<byte[], string>(ReferenceEqualityComparer.Instance);
             string PictureId(PictureBlock p) => ids.TryGetValue(p.Data, out var id) ? id : ids[p.Data] = $"cid:picture{Guid.NewGuid():N}@webignite";
             var pictures = writing.Blocks.OfType<PictureBlock>().GroupBy(PictureId).Select(g => g.First()).ToList();
@@ -121,7 +143,7 @@ public sealed class SignalQueue(AppServices services)
                 AccountId = mail.Mailbox.Id,
                 To = to.People,
                 Cc = Recipients.Parse(wait.Cc).People,
-                Subject = mail.Filled.Subject,
+                Subject = words.Subject,
                 Body = RichText.ToText(writing),
                 Html = RichHtml.Write(writing, PictureId),
                 Images = pictures.Select(p => new InlineImage(PictureId(p)[4..], p.Data, p.ContentType)).ToList(),
@@ -155,7 +177,7 @@ public sealed class SignalQueue(AppServices services)
 
     // A final invoice from a quote takes the quote's deposits off, as they stand when it is made final.
     private StoredDocument WithDeposits(StoredDocument invoice) =>
-        invoice.FromQuote is { } quoteId && services.Documents.Get(quoteId) is { } quote ? Deposits.Take(invoice, quote, services.Documents.List()) : invoice;
+        invoice.FromQuote is null ? invoice : Deposits.Take(invoice, services.Documents.List());
 
     private void Tell((string Title, string Text) note, string id)
     {

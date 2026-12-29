@@ -52,44 +52,49 @@ public static class StudioMap
         var invoiced = papers
             .Where(d => ClientMoney.Counts(d) && d.Document.Date is { } on && on > since && on <= today)
             .GroupBy(d => ClientDirectory.Key(d.Document.Customer.Name))
-            .ToDictionary(g => g.Key, g => g.Sum(ClientMoney.Billed));
+            .ToDictionary(g => g.Key, g => g.ToList());
         // Quotes still out: written or sent, with no answer yet, and not run out.
         var quotes = papers.Where(d => d.Document.Kind == DocumentKind.Quote && d.Settled?.As is null && IsOut(d, today))
             .OrderBy(d => d.Document.Date).ToLookup(d => ClientDirectory.Key(d.Document.Customer.Name));
         var watched = Uptime.Domains(all, uptime);
         var due = renewals.ToList();
 
+        // A client's old names count as theirs, unless another client has that name now.
+        var taken = everyone.Select(c => ClientDirectory.Key(c.Name)).ToHashSet(StringComparer.Ordinal);
         var stars = new List<Star>();
         foreach (var client in all)
         {
-            var key = ClientDirectory.Key(client.Name);
+            var keys = ClientNames.Keys(taken, client);
             var mine = new List<Star>();
             foreach (var project in live.Where(p => p.ClientId == client.Id))
                 mine.Add(ProjectStar(project, client.Id, open.GetValueOrDefault(project.Id)));
-            foreach (var site in watched.Where(w => w.Client is { } owner && ClientDirectory.Key(owner) == key))
+            foreach (var site in watched.Where(w => w.Client is { } owner && keys.Contains(ClientDirectory.Key(owner))))
             {
                 var down = uptime.Sites.GetValueOrDefault(site.Domain)?.DownSince is not null;
                 mine.Add(new Star("site:" + site.Domain, StarKind.Site, site.Domain, client.Id, 1,
                     down ? StarState.Problem : StarState.Quiet, down ? "Website is down" : "Website is up"));
             }
-            foreach (var renewal in due.Where(r => r.ClientName is { } owner && ClientDirectory.Key(owner) == key))
+            foreach (var renewal in due.Where(r => r.ClientName is { } owner && keys.Contains(ClientDirectory.Key(owner))))
             {
                 mine.Add(new Star("renewal:" + renewal.Id, StarKind.Domain, renewal.Name, client.Id, 1,
                     StarState.Quiet, $"Renews {renewal.RenewsOn.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}"));
             }
-            foreach (var quote in quotes[key])
+            foreach (var quote in keys.SelectMany(k => quotes[k]))
             {
                 var number = string.IsNullOrWhiteSpace(quote.Document.Number) ? "Quote" : $"Quote {quote.Document.Number}";
                 mine.Add(new Star("quote:" + quote.Id, StarKind.Quote, number, client.Id, 1, StarState.Busy,
-                    $"{Money.Show(quote.Document.Total ?? quote.Document.LinesTotal())}, {(quote.Status == DocumentStatus.Draft ? "being written" : "waiting for an answer")}"));
+                    $"{Money.Show(quote, quote.Document.Total ?? quote.Document.LinesTotal())}, {Waiting(quote)}"));
             }
-            var money = invoiced.GetValueOrDefault(key);
-            stars.Add(new Star(client.Id, StarKind.Client, client.Called, null, (double)(money / 1000m) + mine.Count + 1, StateOf(mine), Summary(mine, money)));
+            var bills = keys.SelectMany(k => invoiced.GetValueOrDefault(k) ?? []).ToList();
+            var money = bills.Sum(ClientMoney.Billed);
+            stars.Add(new Star(client.Id, StarKind.Client, client.Called, null, (double)(money / 1000m) + mine.Count + 1, StateOf(mine),
+                Summary(mine, money > 0 ? Money.ShowSum(bills, ClientMoney.Billed) : null)));
             stars.AddRange(mine);
         }
 
-        // Projects for no client are the studio's own, and hang off a dot of its own.
-        var own = live.Where(p => p.ClientId is null || everyone.All(c => c.Id != p.ClientId)).ToList();
+        // Projects for no client are the studio's own, and hang off a dot of its own. So does work for a client left off
+        // the map: the client isn't wanted there, but the work is still being done.
+        var own = live.Where(p => p.ClientId is null || all.All(c => c.Id != p.ClientId)).ToList();
         if (own.Count > 0)
         {
             var mine = own.Select(project => ProjectStar(project, OwnId, open.GetValueOrDefault(project.Id))).ToList();
@@ -101,6 +106,9 @@ public static class StudioMap
 
     /// <summary>How long a quote with no expiry date counts as out: after this nobody is waiting on it any more.</summary>
     public const int QuoteOutDays = 90;
+
+    private static string Waiting(StoredDocument quote) => quote.Status == DocumentStatus.Draft ? "being written"
+        : quote.Status == DocumentStatus.InXero && XeroStatuses.IsDraft(quote.Xero.Status) ? "a draft in Xero" : "waiting for an answer";
 
     private static bool IsOut(StoredDocument quote, DateOnly today) =>
         quote.Status == DocumentStatus.Draft
@@ -115,15 +123,15 @@ public static class StudioMap
         around.Any(s => s.State == StarState.Problem) ? StarState.Problem : around.Any(s => s.State == StarState.Busy) ? StarState.Busy : StarState.Quiet;
 
     /// <summary>"2 projects, 1 website, 3 renewals, 1 quote out, R 12 500 invoiced in the last 12 months"; "Nothing on the go" for a client with none of it.</summary>
-    public static string Summary(IReadOnlyCollection<Star> around, decimal? invoiced)
+    public static string Summary(IReadOnlyCollection<Star> around, string? invoiced)
     {
         var parts = new List<string>();
         Count(StarKind.Project, "project", "projects");
         Count(StarKind.Site, "website", "websites");
         Count(StarKind.Domain, "renewal", "renewals");
         Count(StarKind.Quote, "quote out", "quotes out");
-        if (invoiced is > 0)
-            parts.Add($"{Money.Show(invoiced.Value)} invoiced in the last 12 months");
+        if (invoiced is { Length: > 0 })
+            parts.Add($"{invoiced} invoiced in the last 12 months");
         return parts.Count == 0 ? "Nothing on the go" : string.Join(", ", parts);
 
         void Count(StarKind kind, string one, string many)

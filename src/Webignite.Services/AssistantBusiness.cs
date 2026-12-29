@@ -87,7 +87,7 @@ public sealed class AssistantBusiness
     public ClientDetail GetClient(string client)
     {
         var found = FindClient(client);
-        var key = ClientDirectory.Key(found.Name);
+        var names = ClientNames.Keys(clients.List(), found);
         return new ClientDetail(
             Line(found),
             found.Address,
@@ -95,8 +95,8 @@ public sealed class AssistantBusiness
             [.. found.Log.Select(n => new ClientNoteLine(AssistantLookup.Day(n.Date)!, n.Text))],
             [.. contacts.ForClient(found.Id).Select(Line)],
             [.. notes.List().Where(n => n.Deleted is null && n.ClientId == found.Id).Select(n => NoteRules.Name(n))],
-            [.. store.ListRenewals().Where(r => ClientDirectory.Key(r.ClientName ?? "") == key).Select(Line)],
-            [.. store.ListRetainers().Where(r => ClientDirectory.Key(r.ClientName) == key).Select(Line)])
+            [.. store.ListRenewals().Where(r => names.Contains(ClientDirectory.Key(r.ClientName))).Select(Line)],
+            [.. store.ListRetainers().Where(r => names.Contains(ClientDirectory.Key(r.ClientName))).Select(Line)])
         {
             WaitingToConfirm = found.Suggested is { } waiting
                 ? [.. ClientSuggestions.Changes(found, waiting).Select(c => new SuggestedLine(c.Label, c.Before, c.After))]
@@ -511,8 +511,8 @@ public sealed class AssistantBusiness
 
     public IReadOnlyList<RenewalLine> ListRenewals(string? client = null)
     {
-        var key = client is { Length: > 0 } ? ClientDirectory.Key(FindClient(client).Name) : null;
-        return [.. store.ListRenewals().Where(r => key is null || ClientDirectory.Key(r.ClientName ?? "") == key).OrderBy(r => r.RenewsOn).Select(Line)];
+        var keys = client is { Length: > 0 } ? ClientNames.Keys(store.ListClients(), FindClient(client)) : null;
+        return [.. store.ListRenewals().Where(r => keys is null || keys.Contains(ClientDirectory.Key(r.ClientName ?? ""))).OrderBy(r => r.RenewsOn).Select(Line)];
     }
 
     public IReadOnlyList<RetainerLine> ListRetainers() => [.. store.ListRetainers().OrderBy(r => r.ClientName, StringComparer.CurrentCultureIgnoreCase).Select(Line)];
@@ -521,22 +521,22 @@ public sealed class AssistantBusiness
         decimal? cost = null, decimal? price = null, int? remindDaysBefore = null, string? notes = null)
     {
         Check(AssistantLimits.TooLong(name, "the name", Short), AssistantLimits.TooLong(provider, "the provider", Short), AssistantLimits.TooLong(notes, "the notes", Long));
+        var what = Kind(kind) ?? RenewalKind.Domain;
         var renewal = new Renewal
         {
             Id = Renewal.NewId(),
             Name = (name ?? "").Trim(),
-            Kind = Kind(kind) ?? RenewalKind.Domain,
+            Kind = what,
             ClientName = client is { Length: > 0 } ? FindClient(client).Name : null,
             Provider = Blank(provider),
             RenewsOn = RequiredDate(renewsOn, "renews_on"),
-            PeriodMonths = periodMonths ?? 12,
+            PeriodMonths = periodMonths ?? RenewalRules.UsualMonths(what),
             Cost = cost,
             Price = price,
-            RemindDaysBefore = remindDaysBefore ?? 30,
             Notes = Blank(notes),
             Created = clock.GetUtcNow(),
         };
-        return SaveRenewal(renewal);
+        return SaveRenewal(RenewalRules.RemindAt(renewal, remindDaysBefore));
     }
 
     /// <summary>Changes a renewal. Only what's given changes.</summary>
@@ -548,7 +548,7 @@ public sealed class AssistantBusiness
             AssistantLimits.Emptying(found.Notes, notes, "a renewal's notes"));
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != notes.Trim())
             KeepOld("renewals", found.Id, $"Replaced the notes on {found.Name}", "renewal-notes", found.Notes);
-        return SaveRenewal(found with
+        return SaveRenewal(RenewalRules.RemindAt(found with
         {
             Name = string.IsNullOrWhiteSpace(name) ? found.Name : name.Trim(),
             RenewsOn = renewsOn is { Length: > 0 } ? RequiredDate(renewsOn, "renews_on") : found.RenewsOn,
@@ -559,14 +559,13 @@ public sealed class AssistantBusiness
             PeriodMonths = periodMonths ?? found.PeriodMonths,
             Cost = cost ?? found.Cost,
             Price = price ?? found.Price,
-            RemindDaysBefore = remindDaysBefore ?? found.RemindDaysBefore,
             Notes = notes is null ? found.Notes : Blank(notes),
-        });
+        }, remindDaysBefore));
     }
 
     private RenewalLine SaveRenewal(Renewal renewal)
     {
-        var problems = RenewalRules.Check(renewal);
+        var problems = RenewalRules.IsWebsite(renewal.Kind) ? RenewalRules.Check(renewal) : [.. RenewalRules.CheckPlanner(renewal), .. RenewalRules.CheckCharge(renewal)];
         if (problems.Count > 0)
             throw new ArgumentException(string.Join(" ", problems));
         var saved = store.SaveRenewal(renewal);
@@ -671,7 +670,7 @@ public sealed class AssistantBusiness
     }
 
     private RenewalLine Line(Renewal r) => new(r.Id, r.Name, RenewalRules.KindLabel(r.Kind), r.ClientName, r.Provider, AssistantLookup.Day(r.RenewsOn)!,
-        RenewalRules.When(r, Today), r.PeriodMonths, r.Cost, r.Price, r.RemindDaysBefore, r.Notes);
+        RenewalRules.When(r, Today), r.PeriodMonths, r.Cost, r.Price, RenewalRules.ReminderDays(r).FirstOrDefault(), r.Notes);
 
     private static RetainerLine Line(Retainer r) => new(r.Id, r.ClientName, r.Title, r.MonthlyAmount, r.DayOfMonth, AssistantLookup.Day(r.Starts)!,
         AssistantLookup.Day(r.Ends), r.Paused);

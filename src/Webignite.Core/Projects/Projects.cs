@@ -642,10 +642,11 @@ public static class ProjectRules
     /// is picked.
     /// </summary>
     public static IReadOnlyList<Webignite.Core.Documents.StoredDocument> DocumentsFor(Webignite.Core.Clients.Client? client,
-        IEnumerable<Webignite.Core.Documents.StoredDocument> documents)
+        IEnumerable<Webignite.Core.Documents.StoredDocument> documents, IEnumerable<Webignite.Core.Clients.Client>? clients = null)
     {
+        var names = client is null ? null : Webignite.Core.Clients.ClientNames.Keys(clients ?? [], client);
         var list = documents.OrderByDescending(d => d.Updated);
-        return client is null ? [.. list.Take(100)] : [.. list.Where(d => Webignite.Core.Clients.ClientDirectory.Matches(client, d.Document.Customer.Name))];
+        return names is null ? [.. list.Take(100)] : [.. list.Where(d => names.Contains(Webignite.Core.Clients.ClientDirectory.Key(d.Document.Customer.Name)))];
     }
 
     /// <summary>"Invoice INV-0107, Karoo Coffee Roasters, R 2 725.00"; a draft without a number says so.</summary>
@@ -654,7 +655,7 @@ public static class ProjectRules
         var document = stored.Document;
         var kind = document.Kind == Webignite.Core.Documents.DocumentKind.Quote ? "Quote" : "Invoice";
         var name = document.Number is { Length: > 0 } number ? $"{kind} {number}" : $"Draft {kind.ToLowerInvariant()}";
-        var total = document.Total is { } amount ? ", " + Webignite.Core.Documents.Money.Show(amount) : "";
+        var total = document.Total is { } amount ? ", " + Webignite.Core.Documents.Money.Show(amount, document.Currency) : "";
         return $"{name}, {document.Customer.Name}{total}";
     }
 

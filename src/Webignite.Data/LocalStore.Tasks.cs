@@ -36,10 +36,22 @@ public sealed partial class LocalStore
     /// Ticks off a document's open follow-up and reminder to-dos: the chasing mail went, or Xero says it's paid,
     /// accepted or declined, so they're done.
     /// </summary>
-    public void TickOffChasing(string documentId, DateTimeOffset now)
+    /// <remarks>Returns the ones that were still open, for <see cref="PutBackChasing"/>.</remarks>
+    public IReadOnlyList<TaskItem> TickOffChasing(string documentId, DateTimeOffset now)
     {
-        foreach (var task in ListTasks().Where(t => t.DocumentId == documentId && AutomaticTasks.IsChase(t)))
+        var chasing = ListTasks().Where(t => t.DocumentId == documentId && AutomaticTasks.IsChase(t)).ToList();
+        foreach (var task in chasing)
             SaveTask(task with { Done = true, DoneAt = now });
+        return [.. chasing.Where(t => !t.Done)];
+    }
+
+    /// <summary>Opens follow-up and reminder to-dos again that <see cref="TickOffChasing"/> ticked off, for Undo.</summary>
+    public void PutBackChasing(IEnumerable<TaskItem> ticked)
+    {
+        var now = ListTasks().ToDictionary(t => t.Id);
+        foreach (var task in ticked)
+            if (now.TryGetValue(task.Id, out var stored) && stored.Done)
+                SaveTask(stored with { Done = false, DoneAt = null });
     }
 
     public IReadOnlyList<TaskItem> ListTasks() =>

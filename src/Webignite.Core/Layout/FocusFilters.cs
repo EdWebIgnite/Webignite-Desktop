@@ -19,10 +19,11 @@ public static class FocusFilters
     /// invoices. To-dos and renewals that name no client are left out.
     /// </summary>
     /// <param name="client">The page's client, or the project's; null when there is none.</param>
+    /// <param name="names">What the client goes by (<see cref="ClientNames.Keys(IEnumerable{Client}, Client)"/>); just the name when left out.</param>
     public static bool Keeps(PageFocus focus, AgendaItem item, Client? client, Func<string, ProjectTask?> task,
-        Func<string, string?> clientOfProject, Func<string, CalendarEvent?> calendarEvent, Func<string, StoredDocument?> document)
+        Func<string, string?> clientOfProject, Func<string, CalendarEvent?> calendarEvent, Func<string, StoredDocument?> document, IReadOnlySet<string>? names = null)
     {
-        bool ForClient(string? name) => client is not null && ClientDirectory.Matches(client, name);
+        bool ForClient(string? name) => client is not null && (names?.Contains(ClientDirectory.Key(name)) ?? ClientDirectory.Matches(client, name));
         return item.Kind switch
         {
             AgendaKind.ProjectTask => task(item.SourceId) is { } t && focus.Holds(t, clientOfProject),
@@ -38,12 +39,14 @@ public static class FocusFilters
     /// or filed under the project.
     /// </summary>
     /// <param name="clientMail">Whether a mail is to or from the client; null when there is no client or no address to know them by.</param>
-    public static bool Keeps(PageFocus focus, SummaryLine line, Client? client, Func<MailSummary, bool>? clientMail)
+    /// <param name="names">What the client goes by (<see cref="ClientNames.Keys(IEnumerable{Client}, Client)"/>); just the name when left out.</param>
+    public static bool Keeps(PageFocus focus, SummaryLine line, Client? client, Func<MailSummary, bool>? clientMail, IReadOnlySet<string>? names = null)
     {
         if (line.Client is { } about)
             return client is not null && about.Id == client.Id;
         if (line.Mail is { } mail)
             return focus.Holds(mail, clientMail) || clientMail?.Invoke(mail) == true;
-        return client is not null && ClientDirectory.Matches(client, line.Customer ?? line.Chase?.Customer);
+        var customer = line.Customer ?? line.Chase?.Customer;
+        return client is not null && (names?.Contains(ClientDirectory.Key(customer)) ?? ClientDirectory.Matches(client, customer));
     }
 }

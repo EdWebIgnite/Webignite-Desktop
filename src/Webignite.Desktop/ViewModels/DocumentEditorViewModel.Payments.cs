@@ -101,7 +101,7 @@ public partial class DocumentEditorViewModel
         PaymentDay = DateTime.Today;
         PaymentNote = "";
         KeepExtraAsCredit = false;
-        CreditToUse = IsIssued ? ClientCredit.ToUse(stored, services.Documents.CreditHeld(stored.Document.Customer.Name, stored.Document.CompanyId), DateOnly.FromDateTime(DateTime.Today)) : 0;
+        CreditToUse = IsIssued ? ClientCredit.ToUse(stored, services.Documents.CreditHeld(stored.Document.Customer.Name, stored.Document.CompanyId, Money.CurrencyOf(stored.Document.Currency)), DateOnly.FromDateTime(DateTime.Today)) : 0;
         RecordingPayment = true;
         if (IsIssued || BankAccounts.Count > 0 || services.XeroApiFor(CompanyIdNow) is not { } api)
             return;

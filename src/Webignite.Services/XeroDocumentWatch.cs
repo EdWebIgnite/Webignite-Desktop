@@ -24,9 +24,10 @@ public sealed record XeroDocumentsState(DateTimeOffset? LastRun = null);
 /// Brings in quotes and invoices made in Xero itself, when the app starts and every few hours, so lists, Money,
 /// Reports and reminders count everything. The first look reads two years; later ones only what Xero changed
 /// since. Xero is only read; Webignite's own documents aren't touched (the payment check keeps them current).
+/// <paramref name="company"/> gives the company whose organisation is read, so what comes in is from it.
 /// </summary>
 public sealed class XeroDocumentWatch(LocalStore store, Func<CancellationToken, DateOnly, DateTimeOffset?, Task<IReadOnlyList<XeroSalesDocument>>?> read,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null, Func<string?>? company = null)
 {
     public static readonly TimeSpan Every = TimeSpan.FromHours(4);
     private const string StateName = "xero-documents";
@@ -34,8 +35,8 @@ public sealed class XeroDocumentWatch(LocalStore store, Func<CancellationToken, 
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private bool running;
 
-    public XeroDocumentWatch(LocalStore store, Func<XeroApi?> xero, TimeProvider? clock = null)
-        : this(store, (cancel, today, since) => xero() is { } api ? new XeroDocumentReader(api).ReadAsync(today, since, cancel) : null, clock)
+    public XeroDocumentWatch(LocalStore store, Func<XeroApi?> xero, TimeProvider? clock = null, Func<string?>? company = null)
+        : this(store, (cancel, today, since) => xero() is { } api ? new XeroDocumentReader(api).ReadAsync(today, since, cancel) : null, clock, company)
     {
     }
 
@@ -60,10 +61,14 @@ public sealed class XeroDocumentWatch(LocalStore store, Func<CancellationToken, 
         {
             var rows = await reading;
             var leftOut = store.GetSetting<List<XeroLeftOut>>(XeroLeftOuts.SettingName) ?? [];
-            var plan = XeroDocuments.Plan(store.List(), rows, started, [.. leftOut.Select(l => l.XeroId)]);
+            var plan = XeroDocuments.Plan(store.List(), rows, started, [.. leftOut.Select(l => l.XeroId)], company?.Invoke());
             // Deleted in Ignis only, but brought in again on the other PC before it heard: deleted here too.
             foreach (var again in store.List().Where(d => XeroLeftOuts.IsLeftOut(d, leftOut)))
                 store.DeleteDocument(again.Id);
+            // Brought in before it was known whose they are: given their company now, or they vanish when it is picked.
+            if (company?.Invoke() is { } theirs)
+                foreach (var without in store.List().Where(d => d.Document is { Origin: DocumentOrigin.Xero, CompanyId: null }))
+                    store.Update(without.Id, d => d.Document.CompanyId is null ? d with { Document = d.Document with { CompanyId = theirs } } : null);
             var added = 0;
             // Looked for again, in case Webignite linked the same one while Xero was being read. Read once, not per
             // document: a first import can bring thousands.

@@ -12,9 +12,46 @@ public static class CompanyBilling
     /// <summary>The company a document, bill or entry is from, if it names one that is set up.</summary>
     public static Company? Of(CompanySettings companies, string? id) => WhoFor.Of(companies, id);
 
+    /// <summary>
+    /// The company something for <paramref name="customer"/> belongs to when nobody picked one: <paramref name="known"/>
+    /// when it names one, else the one that billed them last, else the only one set up. Null when it can't be told.
+    /// </summary>
+    public static Company? For(CompanySettings companies, IEnumerable<StoredDocument> documents, string? customer, string? known = null) =>
+        For(companies, documents, [customer ?? ""], known);
+
+    /// <summary>The same for a client who goes by several names (<see cref="Clients.ClientNames.All"/>).</summary>
+    public static Company? For(CompanySettings companies, IEnumerable<StoredDocument> documents, IEnumerable<string> names, string? known = null) =>
+        companies.Companies.Count == 0 ? null
+        : Of(companies, known) ?? Of(companies, ForCustomer(documents, names)) ?? Only(companies);
+
+    /// <summary>The company when just one is set up; null with none or several.</summary>
+    public static Company? Only(CompanySettings companies) => companies.Companies is [{ } only] ? only : null;
+
+    /// <summary>
+    /// The company whose quotes and invoices are in a Xero organisation: the one set to it, else the one left on the
+    /// organisation connected in Settings, when only one is. Null when it can't be told.
+    /// </summary>
+    public static Company? ForOrganisation(CompanySettings companies, string? tenantId)
+    {
+        var set = companies.Companies.Where(c => c.XeroTenantId is { } id && id == tenantId).ToList();
+        var usual = companies.Companies.Where(c => c.XeroTenantId is null).ToList();
+        return set is [{ } one] ? one : set.Count == 0 && usual is [{ } left] ? left : null;
+    }
+
+    /// <summary>
+    /// Whose books hold what has no company, from before companies were set up: the first one's. So everything is
+    /// counted once, not in each company's books and not in none.
+    /// </summary>
+    public static bool HoldsTheRest(CompanySettings companies, string? companyId) =>
+        companies.Companies.Count == 0 || companies.Companies[0].Id == companyId;
+
     /// <summary>The currency a company bills in: its own, else the one in Settings.</summary>
     public static string Currency(Company? company, string fallback) =>
         company?.Currency is { Length: 3 } own ? own : fallback;
+
+    /// <summary>The VAT number printed on a document that carries VAT: its company's, else the one in Settings.</summary>
+    public static string? VatNumber(CompanySettings companies, string? companyId, DocumentSettings settings) =>
+        Of(companies, companyId) is { } company ? company.VatNumber : settings.Vat.Number;
 
     /// <summary>The VAT rate its documents carry: its rate when VAT registered, else none.</summary>
     public static decimal? VatRate(Company? company) =>
@@ -38,11 +75,17 @@ public static class CompanyBilling
     public static string XeroTaxType(Company? company, Document document) =>
         document.VatRate switch { null => "NONE", 0 => VatRate(company) is null ? "NONE" : XeroZeroRated, _ => XeroTaxType(company) };
 
-    /// <summary>Puts a company's currency and VAT on a new document, so a company switch changes both.</summary>
+    /// <summary>
+    /// Puts a company's currency and VAT on a new document, so a company switch changes both. One already from this
+    /// company keeps the currency it was made in.
+    /// </summary>
     public static Document Apply(Document doc, Company company) => doc with
     {
         CompanyId = company.Id,
-        Currency = company.Currency is { Length: 3 } own ? own : doc.Currency,
+        Currency = doc.CompanyId == company.Id && doc.Currency is { Length: 3 } ? doc.Currency
+            : company.Currency is { Length: 3 } own ? own
+            // Moved from another company, the currency was that one's: the usual one is filled in.
+            : doc.CompanyId is null ? doc.Currency : null,
         VatRate = VatRate(company),
         TaxTotal = null,
     };
@@ -63,10 +106,15 @@ public static class CompanyBilling
     }
 
     /// <summary>The company a customer is billed by: the one on their latest quote or invoice that has one, or null.</summary>
-    public static string? ForCustomer(IEnumerable<StoredDocument> documents, string? customer) =>
-        Clients.ClientDirectory.Key(customer) is { Length: > 0 } key
-            ? documents.Where(d => d.Document.CompanyId is not null && Clients.ClientDirectory.Key(d.Document.Customer.Name) == key).MaxBy(d => d.Updated)?.Document.CompanyId
-            : null;
+    public static string? ForCustomer(IEnumerable<StoredDocument> documents, string? customer) => ForCustomer(documents, [customer ?? ""]);
+
+    /// <summary>The same for a client who goes by several names (<see cref="Clients.ClientNames.All"/>).</summary>
+    public static string? ForCustomer(IEnumerable<StoredDocument> documents, IEnumerable<string> names)
+    {
+        var keys = names.Select(Clients.ClientDirectory.Key).Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
+        return keys.Count == 0 ? null
+            : documents.Where(d => d.Document.CompanyId is not null && keys.Contains(Clients.ClientDirectory.Key(d.Document.Customer.Name))).MaxBy(d => d.Updated)?.Document.CompanyId;
+    }
 
     /// <summary>The start a company's numbers of this kind have, if it set one.</summary>
     public static string? Prefix(DocumentKind kind, Company? company) =>

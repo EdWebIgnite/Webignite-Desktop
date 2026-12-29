@@ -65,14 +65,16 @@ public static class SupplierBills
             .ThenByDescending(b => b.Paid).ThenBy(b => b.Supplier, StringComparer.CurrentCultureIgnoreCase)];
 
     /// <summary>One line for the money page: "R 3 049.00 owed on 2 bills, R 1 899.00 overdue."</summary>
-    public static string Summary(IReadOnlyList<SupplierBill> bills, DateOnly today)
+    /// <param name="currencyOf">The currency a bill is in, by its company; the app's when left out.</param>
+    public static string Summary(IReadOnlyList<SupplierBill> bills, DateOnly today, Func<SupplierBill, string?>? currencyOf = null)
     {
         var owed = bills.Where(IsOwed).ToList();
         if (owed.Count == 0)
             return "No bills to pay.";
-        var line = $"{Money.Show(Owed(owed))} owed on {owed.Count} {(owed.Count == 1 ? "bill" : "bills")}";
-        var late = Money.Cents(owed.Where(b => IsOverdue(b, today)).Sum(b => b.Total));
-        return late > 0 ? $"{line}, {Money.Show(late)} overdue." : line + ".";
+        string Sum(IEnumerable<SupplierBill> some) => Money.ShowSum(some.Select(b => (b.Total, currencyOf?.Invoke(b))));
+        var line = $"{Sum(owed)} owed on {owed.Count} {(owed.Count == 1 ? "bill" : "bills")}";
+        var late = owed.Where(b => IsOverdue(b, today)).ToList();
+        return late.Count > 0 ? $"{line}, {Sum(late)} overdue." : line + ".";
     }
 
     /// <summary>

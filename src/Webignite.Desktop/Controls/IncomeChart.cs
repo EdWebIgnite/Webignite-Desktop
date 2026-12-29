@@ -140,8 +140,7 @@ public sealed class IncomeChart : Control
         if (Months is not { Count: > 0 } months)
             return;
         var plot = Plot;
-        var x = e.GetPosition(this).X - plot.Left;
-        var index = x < 0 || x > plot.Width ? -1 : (int)(x / (plot.Width / months.Count));
+        var index = ChartScale.ColumnAt(e.GetPosition(this).X - plot.Left, plot.Width, months.Count);
         if (index == hover)
             return;
         hover = index;
@@ -162,10 +161,10 @@ public sealed class IncomeChart : Control
     private static string Describe(ProjectionMonth m)
     {
         var title = m.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
-        var expected = m.Expected is { } e ? Money.Show(e) : "Not set";
+        var expected = m.Expected is { } e ? Money.Show(e, m.Currency) : "Not set";
         return m.IsFuture
             ? $"{title}\nExpected {expected}"
-            : $"{title}\nExpected {expected}\nCame in {Money.Show(m.CameIn)}";
+            : $"{title}\nExpected {expected}\nCame in {Money.Show(m.CameIn, m.Currency)}";
     }
 
     private FormattedText Text(string value, double size, IBrush brush, bool bold = false) =>

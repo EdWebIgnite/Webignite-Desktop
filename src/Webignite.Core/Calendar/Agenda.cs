@@ -58,7 +58,7 @@ public static class Agenda
             var customer = string.IsNullOrWhiteSpace(doc.Customer.Name) ? "" : $" ({doc.Customer.Name})";
             items.Add(doc.Kind == DocumentKind.Quote
                 ? new AgendaItem(doc.DueOrExpiryDate!.Value, AgendaKind.QuoteExpires, $"{name} expires{customer}", null, d.Id)
-                : new AgendaItem(doc.DueOrExpiryDate!.Value, AgendaKind.InvoiceDue, $"{name} due{customer}, {Money.Show(Receivables.Outstanding(d) is > 0 and var left ? left : doc.Total ?? 0)}", null, d.Id));
+                : new AgendaItem(doc.DueOrExpiryDate!.Value, AgendaKind.InvoiceDue, $"{name} due{customer}, {Money.Show(d, Receivables.Outstanding(d) is > 0 and var left ? left : doc.Total ?? 0)}", null, d.Id));
         }
 
         return items.OrderBy(i => i.Date).ThenBy(i => i.SortKey).ToList();

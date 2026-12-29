@@ -25,8 +25,8 @@ public sealed class XeroStandings(XeroApi api)
 
     /// <summary>
     /// Quotes by Xero ID, one at a time: Xero can't fetch quotes by a list of IDs. One Xero turns down (gone, or in
-    /// another organisation) is left out, like an invoice Xero doesn't return, so the others are still read; not
-    /// reaching Xero at all stops it.
+    /// another organisation) is left out, like an invoice Xero doesn't return, so the others are still read. A lost
+    /// sign-in, too many requests or not reaching Xero at all stops it, and is said.
     /// </summary>
     public async Task<IReadOnlyDictionary<string, XeroStanding>> QuotesAsync(IEnumerable<string> ids, CancellationToken cancel = default)
     {
@@ -38,7 +38,7 @@ public sealed class XeroStandings(XeroApi api)
             {
                 answer = await api.GetAsync($"Quotes/{id}", cancel);
             }
-            catch (XeroException e) when (e.InnerException is null)
+            catch (XeroException e) when (e.OnlyThisOne)
             {
                 continue;
             }

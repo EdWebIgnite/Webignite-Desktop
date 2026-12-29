@@ -16,16 +16,18 @@ public static class Summaries
     {
         var accounts = services.Store.ListMailAccounts();
         var hasPassword = services.HasBackupPassword;
+        var (received, currency) = Webignite.Core.Finance.MoneyCurrency.Together(services.Store.ListEntries(Dates.MonthStart(today), today), services.Settings.Companies);
         return new SummaryInput
         {
             Today = today,
             Documents = documents,
             Renewals = services.Store.ListRenewals(),
-            Entries = services.Store.ListEntries(Dates.MonthStart(today), today),
+            Entries = received, Currency = currency,
             Inbox = Inbox(services, 300),
             Clients = services.Clients.List(),
             OwnAddresses = accounts.Select(a => a.Address).ToList(),
             StatementsSent = services.Settings.StatementsSent,
+            CompanyNames = services.Settings.Companies.Companies.ToDictionary(c => c.Id, c => c.Name),
             Sites = Webignite.Core.Web.Uptime.Domains(services.Clients.List(), services.Settings.Uptime)
                 .Select(d => services.Settings.Uptime.Sites.GetValueOrDefault(d.Domain)).OfType<Webignite.Core.Web.WatchedSite>().ToList(),
             BackupsOn = hasPassword || services.IsDemo, // demo data is never backed up, on purpose

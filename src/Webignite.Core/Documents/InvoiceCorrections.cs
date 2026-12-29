@@ -38,8 +38,8 @@ public static class InvoiceCorrections
     /// <summary>Why the amount typed can't be credited, or null when it can. No amount means all that's left.</summary>
     public static string? CheckAmount(StoredDocument s, decimal? amount) =>
         amount is null ? null
-        : amount <= 0 ? $"Type an amount above {Money.Show(0)}, or leave it empty to credit all of it."
-        : amount > Creditable(s) ? $"That's more than the {Money.Show(Creditable(s))} left to credit."
+        : amount <= 0 ? $"Type an amount above {Money.Show(s, 0)}, or leave it empty to credit all of it."
+        : amount > Creditable(s) ? $"That's more than the {Money.Show(s, Creditable(s))} left to credit."
         : null;
 
     /// <summary>The whole invoice is credited when no amount is given or the amount is all that's left.</summary>
@@ -49,7 +49,7 @@ public static class InvoiceCorrections
     /// <summary>One line for each credit note, for the invoice's page.</summary>
     public static IReadOnlyList<string> Describe(StoredDocument s, TimeZoneInfo zone) =>
         s.CreditNotes.Select(c =>
-            $"Credit note {c.Number ?? "(no number yet)"} for {Money.Show(c.Amount)}, drafted in Xero on "
+            $"Credit note {c.Number ?? "(no number yet)"} for {Money.Show(s, c.Amount)}, drafted in Xero on "
             + TimeZoneInfo.ConvertTime(c.Drafted, zone).ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)
             + ". Approve it in Xero and allocate it to this invoice.").ToList();
 }

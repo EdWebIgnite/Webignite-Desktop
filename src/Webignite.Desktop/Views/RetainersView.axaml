@@ -41,7 +41,7 @@
           <DockPanel>
             <Button DockPanel.Dock="Right" Classes="link" Content="Close" Command="{Binding HideXeroRepeatingCommand}" VerticalAlignment="Top" />
             <StackPanel Spacing="4">
-              <TextBlock Classes="label" Text="REPEATING INVOICES IN XERO" />
+              <TextBlock Classes="label" Text="Repeating invoices in Xero" />
               <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding RepeatingNote}" />
             </StackPanel>
           </DockPanel>

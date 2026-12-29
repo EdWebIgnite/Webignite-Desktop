@@ -30,6 +30,14 @@ public static class TimeInvoice
         entry.InvoiceId is { } id && find(id) is { } invoice
         && invoice.Own?.Voided is null && invoice.Settled?.As is not (Settlement.Voided or Settlement.Deleted);
 
+    /// <summary>
+    /// What to say when an entry is removed that is on an invoice still standing: "It is on INV-0042, which stays as it
+    /// is." Empty when it isn't on one.
+    /// </summary>
+    public static string OnInvoice(TimeEntry entry, Func<string, StoredDocument?> find) =>
+        Billed(entry, find) && find(entry.InvoiceId!) is { } invoice
+            ? $"It is on {(OwnInvoicing.NumberOf(invoice) is { Length: > 0 } number ? number : "a draft invoice for " + invoice.Document.Customer.Name)}, which stays as it is." : "";
+
     /// <summary>The entries not yet billed on an invoice that still stands.</summary>
     public static IReadOnlyList<TimeEntry> Unbilled(IEnumerable<TimeEntry> entries, Func<string, StoredDocument?> find) =>
         [.. entries.Where(e => !Billed(e, find))];
@@ -37,9 +45,10 @@ public static class TimeInvoice
     /// <summary>
     /// The draft invoice for the client's unbilled time from and to (both included), with the entries it bills so
     /// they can be marked. Null when nothing could be priced; <c>Unpriced</c> is then the minutes with no rate.
+    /// <paramref name="company"/> is the one that bills the client, when known.
     /// </summary>
     public static (Document? Draft, IReadOnlyList<TimeEntry> Covers, int Unpriced) Bill(IEnumerable<TimeEntry> entries, Func<string, StoredDocument?> find,
-        Client client, DateOnly from, DateOnly to, DocumentSettings settings, DateOnly today)
+        Client client, DateOnly from, DateOnly to, DocumentSettings settings, DateOnly today, People.Company? company = null)
     {
         var (lines, unpriced, covers) = Build(Unbilled(entries, find), client, from, to);
         if (lines.Count == 0)
@@ -51,7 +60,7 @@ public static class TimeInvoice
             Customer = VatRules.Stamp(new Customer { Name = client.Name, Email = client.Email }, client),
             Reference = "Time, " + Period(covers.Min(e => e.Date), covers.Max(e => e.Date), from, to),
             Lines = lines,
-        }, settings, today);
+        }, settings, today, company);
         return (draft, covers, unpriced);
     }
 

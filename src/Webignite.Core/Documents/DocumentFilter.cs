@@ -23,6 +23,9 @@ public enum DocumentShow
 
     /// <summary>Quotes out with the client, waiting for an answer.</summary>
     Waiting,
+
+    /// <summary>Quotes the client doesn't have yet: on this PC, or a draft in Xero (<see cref="DocumentTiles.NotSent"/>).</summary>
+    NotSent,
 }
 
 /// <summary>Which dates the list shows.</summary>
@@ -38,7 +41,7 @@ public enum DocumentPeriod
 
 /// <summary>
 /// The search box and filters above the quote and invoice lists. Words are matched against the customer,
-/// number, reference and line descriptions; a number like 2800 or 2 800 also finds that total.
+/// number, reference and line descriptions; a number like 2800 or 2 800 finds that total, and 0042 also INV-0042.
 /// </summary>
 public sealed record DocumentFilter(string Text = "", DocumentShow Show = DocumentShow.All, DocumentPeriod Period = DocumentPeriod.AllTime)
 {
@@ -52,6 +55,7 @@ public sealed record DocumentFilter(string Text = "", DocumentShow Show = Docume
         var shows = Show switch
         {
             DocumentShow.NotInXero => stored.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval,
+            DocumentShow.NotSent => DocumentTiles.NotSent(stored),
             DocumentShow.InXero => stored.Status is DocumentStatus.InXero or DocumentStatus.Issued,
             DocumentShow.Overdue => Receivables.IsOverdue(stored, today),
             DocumentShow.Settled => Settlements.IsGood(stored.Settled?.As),
@@ -91,9 +95,10 @@ public sealed record DocumentFilter(string Text = "", DocumentShow Show = Docume
     private static bool Found(StoredDocument stored, string word)
     {
         if (AsAmount(word) is { } amount)
-            return stored.Document.Total == amount || stored.Document.Lines.Any(l => l.Amount() == amount);
+            return stored.Document.Total == amount || stored.Document.Lines.Any(l => l.Amount() == amount)
+                || Has(OwnInvoicing.NumberOf(stored) ?? stored.Document.Number, word) || Has(stored.Document.Reference, word) || Has(stored.Document.Customer.Name, word);
         var doc = stored.Document;
-        return Has(doc.Customer.Name, word) || Has(OwnInvoicing.NumberOf(stored), word) || Has(doc.Reference, word)
+        return Has(doc.Customer.Name, word) || Has(OwnInvoicing.NumberOf(stored) ?? doc.Number, word) || Has(doc.Reference, word)
             || doc.Lines.Any(l => Has(l.Description, word));
     }
 

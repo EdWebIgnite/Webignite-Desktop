@@ -13,10 +13,11 @@ public static class RecurringExpenses
     /// <summary>
     /// The expenses that monthly items call for up to today and haven't been added yet.
     /// <paramref name="existingKeys"/> holds every key ever added, including ones that were deleted,
-    /// so removing an entry by hand doesn't bring it back.
+    /// so removing an entry by hand doesn't bring it back. One with no company of its own goes on
+    /// <paramref name="onlyCompany"/>, the company when just one is set up.
     /// </summary>
     public static IReadOnlyList<MoneyEntry> Due(IEnumerable<RecurringExpense> recurring, IReadOnlySet<string> existingKeys,
-        DateOnly today, DateTimeOffset now)
+        DateOnly today, DateTimeOffset now, string? onlyCompany = null)
     {
         var due = new List<MoneyEntry>();
         foreach (var item in recurring.Where(r => !r.Paused))
@@ -37,6 +38,7 @@ public static class RecurringExpenses
                     Party = item.Name,
                     Category = item.Category,
                     RecurringKey = key,
+                    CompanyId = item.CompanyId ?? onlyCompany,
                     Created = now,
                 });
             }

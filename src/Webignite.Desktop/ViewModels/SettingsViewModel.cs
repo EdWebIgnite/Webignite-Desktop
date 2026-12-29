@@ -727,8 +727,8 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
                 XeroStatus = "Signed in, but no Xero organisation was shared. Connect again and tick your organisation.";
                 return;
             }
-            // Use the first organisation for now. A picker comes if more than one is ever shared.
-            var tenant = tenants[0];
+            // Connecting again keeps the organisation in use, while it is still shared; otherwise the first one.
+            var tenant = tenants.FirstOrDefault(t => t.TenantId == services.Settings.Xero.TenantId) ?? tenants[0];
             services.Settings.Xero = services.Settings.Xero with { TenantId = tenant.TenantId, TenantName = tenant.TenantName };
             UpdateXeroStatus();
         }

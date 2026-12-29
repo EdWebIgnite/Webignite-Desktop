@@ -23,7 +23,7 @@ public static class DocumentHeadline
         {
             var owed = Receivables.Owed(mine);
             if (owed > 0)
-                parts.Add(Money.Show(owed) + " owed");
+                parts.Add(Money.ShowSum(mine, Receivables.Outstanding) + " owed");
             var overdue = mine.Count(d => Receivables.IsOverdue(d, today));
             if (overdue > 0)
                 parts.Add($"{overdue} overdue");
@@ -32,7 +32,7 @@ public static class DocumentHeadline
         {
             var waiting = Receivables.QuotesOut(mine, today);
             if (waiting > 0)
-                parts.Add(Money.Show(waiting) + " waiting on clients");
+                parts.Add(Money.ShowSum(mine.Where(d => Receivables.IsOpenQuote(d, today)), d => d.Document.Total ?? 0) + " waiting on clients");
             var accepted = mine.Count(d => d.Settled?.As is Settlement.Accepted or Settlement.Invoiced);
             if (accepted > 0)
                 parts.Add($"{accepted} accepted");
@@ -104,7 +104,7 @@ public static class DocumentHeadline
         var overdue = mine.Where(d => Receivables.IsOverdue(d, today)).ToList();
         if (overdue.Count > 0)
         {
-            var amount = Money.Show(overdue.Sum(Receivables.Outstanding));
+            var amount = Money.ShowSum(overdue, Receivables.Outstanding);
             return new(overdue.Count == 1
                 ? $"1 invoice is overdue, {amount}."
                 : $"{overdue.Count} invoices are overdue, {amount} in all.", "Show overdue", DocumentShow.Overdue);

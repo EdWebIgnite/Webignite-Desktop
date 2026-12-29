@@ -65,24 +65,30 @@ public partial class MoneyViewModel
         // Every bill still owed, and those paid this month or last, so a payment just made stays in view.
         var since = Dates.MonthStart(today).AddMonths(-1);
         foreach (var bill in SupplierBills.InOrder(bills).Where(b => SupplierBills.IsOwed(b) || b.Paid >= since))
-            OwnBillRows.Add(new OwnBillRowViewModel(bill, today, this) { Badge = Companies.Badge(bill.CompanyId) });
-        BillsSummary = SupplierBills.Summary(bills, today);
+            OwnBillRows.Add(new OwnBillRowViewModel(bill, today, this) { Badge = Companies.Badge(bill.CompanyId), Currency = BillCurrency(bill) });
+        BillsSummary = SupplierBills.Summary(bills, today, BillCurrency);
         BillsRead = "";
         OnPropertyChanged(nameof(HasOwnBills));
         OnPropertyChanged(nameof(HasBills));
     }
 
+    private string BillCurrency(SupplierBill bill) => MoneyCurrency.OfCompany(services.Settings.Companies, bill.CompanyId);
+
     /// <summary>Marks a bill paid today and adds its expense to the month, with the bill as its receipt.</summary>
     internal void PayBill(SupplierBill bill)
     {
-        if (SupplierBills.Pay(bill, Today, DateTimeOffset.UtcNow) is not { } paid)
+        // As it is stored now: it may have been paid or changed on the other PC since this was shown.
+        if (services.Store.GetSupplierBill(bill.Id) is not { } now || SupplierBills.Pay(now, Today, DateTimeOffset.UtcNow) is not { } paid)
+        {
+            RefreshOwnBills();
             return;
+        }
         services.Store.SavePaidBill(paid.Bill, paid.Expense);
         Refresh();
-        services.OfferUndo($"Paid {bill.Supplier}: {Money.Show(bill.Total)} is in this month's expenses", () =>
+        services.OfferUndo($"Paid {now.Supplier}: {Money.Show(now.Total, BillCurrency(now))} is in this month's expenses", () =>
         {
-            services.Store.DeleteEntry(paid.Expense.Id);
-            services.Store.SaveSupplierBill(bill);
+            // The expense goes and the bill is owed again; anything else changed on it meanwhile stays.
+            services.Documents.RemoveMoney(paid.Expense);
             Refresh();
         });
     }
@@ -115,13 +121,16 @@ public partial class MoneyViewModel
     /// <summary>Removes a bill still owed; Undo puts it back.</summary>
     internal void DeleteBill(SupplierBill bill)
     {
-        if (!SupplierBills.IsOwed(bill))
+        if (services.Store.GetSupplierBill(bill.Id) is not { } now || !SupplierBills.IsOwed(now))
+        {
+            RefreshOwnBills();
             return;
+        }
         services.Store.DeleteSupplierBill(bill.Id);
         RefreshOwnBills();
         services.OfferUndo($"Removed the bill from {bill.Supplier}", () =>
         {
-            services.Store.SaveSupplierBill(bill);
+            services.Store.SaveSupplierBill(now);
             RefreshOwnBills();
         });
     }
@@ -157,7 +166,10 @@ public sealed partial class OwnBillRowViewModel(SupplierBill bill, DateOnly toda
         bill.Paid is { } paid ? "Paid " + paid.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)
             : bill.Due is { } due ? "Due " + due.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture) : null,
     }.Where(s => !string.IsNullOrEmpty(s)));
-    public string Amount => Money.Show(bill.Total);
+    public string Amount => Money.Show(bill.Total, Currency);
+
+    /// <summary>Its company's currency.</summary>
+    public string? Currency { get; init; }
 
     /// <summary>Which company it is for, while the page shows them all.</summary>
     public CompanyBadge? Badge { get; init; }

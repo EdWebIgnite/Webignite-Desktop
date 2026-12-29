@@ -10,7 +10,7 @@ namespace Webignite.Desktop;
 /// </summary>
 public static class ShopEditing
 {
-    /// <summary>Saves the shops, offers Undo (which puts back what was there before) and looks at the week again.</summary>
+    /// <summary>Saves the shops, offers Undo (which takes back this change only) and looks at the week again.</summary>
     public static void Save(AppServices services, ShopSettings changed, string what, Action? refresh = null)
     {
         var before = services.Settings.Shops;
@@ -18,7 +18,7 @@ public static class ShopEditing
         Changed(services, refresh);
         services.OfferUndo(what, () =>
         {
-            services.Settings.Shops = before;
+            services.Settings.Shops = Shops.TakeBack(services.Settings.Shops, before, changed);
             Changed(services, refresh);
         });
     }

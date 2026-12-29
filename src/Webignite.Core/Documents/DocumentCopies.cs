@@ -3,11 +3,12 @@ namespace Webignite.Core.Documents;
 /// <summary>
 /// Starts a new draft from an existing quote or invoice: a copy of the same kind, or an invoice from a quote.
 /// The copy keeps the customer, lines, reference, notes, company, VAT and own fields. Dates, numbers and anything Xero knows about the
-/// original are left behind, so the copy gets today's date and the next number when it goes to Xero.
+/// original are left behind, so the copy gets today's date and the next number when it goes to Xero, and VAT as it
+/// is today when its company is given.
 /// </summary>
 public static class DocumentCopies
 {
-    public static StoredDocument Copy(StoredDocument source, DocumentKind kind, DocumentSettings settings, DateOnly today)
+    public static StoredDocument Copy(StoredDocument source, DocumentKind kind, DocumentSettings settings, DateOnly today, People.Company? company = null)
     {
         var from = source.Document;
         var reference = from.Reference;
@@ -31,7 +32,7 @@ public static class DocumentCopies
             DocumentDiscountPercent = from.DocumentDiscountPercent,
             // Totals copied from an import would be stale, so lines keep only what they are made of.
             Lines = from.Lines.Select(line => line with { SourceLineTotal = null }).ToList(),
-        }, settings, today);
+        }, settings, today, company);
 
         return new StoredDocument
         {

@@ -38,7 +38,7 @@ public sealed partial class ClientsViewModel(PhoneShell shell) : BusinessPage(sh
         Headline = all.Count == 0 ? "" : ClientDirectory.Headline(all);
         Clients = [.. all.Where(c => ClientDirectory.MatchesWords(c.Client, Search))
             .OrderBy(c => c.Client.Called, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => new ClientRow(c.Client, c.Owed))];
+            .Select(c => new ClientRow(c.Client, c.Owed, c.OwedShown))];
         OnPropertyChanged(nameof(Clients));
         OnPropertyChanged(nameof(Headline));
         OnPropertyChanged(nameof(IsEmpty));
@@ -50,7 +50,7 @@ public sealed partial class ClientsViewModel(PhoneShell shell) : BusinessPage(sh
 }
 
 /// <summary>One client in the list: what they're called, who to speak to, and what's owed.</summary>
-public sealed record ClientRow(Client Client, decimal Owed)
+public sealed record ClientRow(Client Client, decimal Owed, string OwedShown)
 {
     public string Name => Client.Called;
 
@@ -59,7 +59,7 @@ public sealed record ClientRow(Client Client, decimal Owed)
 
     public bool HasDetail => Detail.Length > 0;
 
-    public string OwedText => Owed > 0 ? Money.Show(Owed) + " owed" : "";
+    public string OwedText => Owed > 0 ? OwedShown + " owed" : "";
 
     public bool IsOwing => Owed > 0;
 }

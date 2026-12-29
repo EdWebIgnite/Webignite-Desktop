@@ -40,11 +40,21 @@ public sealed class ReceiptFiles(string? folder = null)
     {
         var target = Path.Combine(Folder, Receipts.RelativePath(id, fileName));
         var folder = Path.GetDirectoryName(target)!;
-        if (Directory.Exists(folder))
-            foreach (var old in Directory.GetFiles(folder).Where(f => !string.Equals(f, target, StringComparison.OrdinalIgnoreCase)))
-                File.Delete(old);
         Directory.CreateDirectory(folder);
-        File.WriteAllBytes(target, data);
+        // Written in full next to the old one first, so a full disk or a lost folder never costs the one there was.
+        var writing = target + ".new";
+        try
+        {
+            File.WriteAllBytes(writing, data);
+            File.Move(writing, target, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(writing);
+            throw;
+        }
+        foreach (var old in Directory.GetFiles(folder).Where(f => !string.Equals(f, target, StringComparison.OrdinalIgnoreCase)))
+            File.Delete(old);
         return new EntryReceipt(Path.GetFileName(fileName), data.LongLength);
     }
 }

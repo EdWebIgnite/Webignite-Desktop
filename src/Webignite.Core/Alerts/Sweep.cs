@@ -169,7 +169,7 @@ public static class Sweeps
         if (overdue.Count > 0)
             alerts.Add(new($"invoices:{string.Join(",", overdue.Select(d => d.Id).Order(StringComparer.Ordinal))}", AlertKind.Invoice,
                 Wording.Count(overdue.Count, "invoice overdue", "invoices overdue"),
-                $"{Money.Show(Receivables.Overdue(overdue, today))} owed past its date: {string.Join(", ", overdue.Select(d => d.Document.Customer.Name).Distinct().Take(3))}.", false));
+                $"{Money.ShowSum(overdue, Receivables.Outstanding)} owed past its date: {string.Join(", ", overdue.Select(d => d.Document.Customer.Name).Distinct().Take(3))}.", false));
 
         var dueToday = facts.Tasks.Where(t => !t.Done && t.Due is { } due && due < today).ToList();
         if (dueToday.Count > 0)

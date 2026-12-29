@@ -37,13 +37,24 @@ public partial class MoneyViewModel
         billPdf = null;
         billPdfName = null;
         OnPropertyChanged(nameof(BillFileName));
+        EmptyBill();
+        DraftingBill = true;
+    }
+
+    // Nothing of the bill before stays in the boxes, or it could go out with this one.
+    private void EmptyBill()
+    {
         BillSupplier = BillNumber = BillTotal = BillDescription = "";
         BillDate = DateTime.Today;
         BillDue = null;
+        BillAccount = null;
+        BillCategory = ExpenseCategories.All[0];
         AskAddSupplier = false;
         SayBill("", problem: false);
-        DraftingBill = true;
     }
+
+    // Whose accounts are listed: each company's Xero has its own.
+    private string? accountsFor;
     [ObservableProperty] public partial string BillMessage { get; set; } = "";
     [ObservableProperty] public partial bool BillMessageIsProblem { get; set; }
     [ObservableProperty] public partial bool AskAddSupplier { get; set; }
@@ -53,8 +64,8 @@ public partial class MoneyViewModel
     /// <summary>Reads the supplier's PDF into the boxes. Called by the page once a PDF was picked.</summary>
     public async Task StartBillAsync(string path)
     {
-        BillMessage = "";
-        AskAddSupplier = false;
+        EmptyBill();
+        billPdf = null;
         billPdfName = Path.GetFileName(path);
         OnPropertyChanged(nameof(BillFileName));
         DraftingBill = true;
@@ -73,12 +84,18 @@ public partial class MoneyViewModel
                 // Not readable as a PDF: the boxes stay empty to fill in.
             }
             IReadOnlyList<string> suppliers = [];
-            if (services.XeroApiFor(Companies.CompanyId) is { } api && !OwnBills)
+            var company = Companies.CompanyId;
+            if (services.XeroApiFor(company) is { } api && !OwnBills)
             {
                 suppliers = [.. (await api.ContactsAsync()).Where(c => c.Active).Select(c => c.Name)];
-                if (ExpenseAccounts.Count == 0)
+                if (ExpenseAccounts.Count == 0 || accountsFor != company)
+                {
+                    // Emptied first, so the other company's aren't offered when Xero can't be reached.
+                    ExpenseAccounts.Clear();
                     foreach (var account in await api.ExpenseAccountsAsync())
                         ExpenseAccounts.Add(account);
+                    accountsFor = company;
+                }
                 BillAccount = ExpenseAccounts.FirstOrDefault(a => a.Code == services.Settings.Xero.BillAccountCode);
             }
             var read = BillReader.Read(text, suppliers);
@@ -186,7 +203,7 @@ public partial class MoneyViewModel
         var bill = new SupplierBill
         {
             Id = SupplierBill.NewId(), Supplier = draft.Supplier, Number = draft.Number, Date = draft.Date!.Value, Due = draft.Due,
-            Total = draft.Total!.Value, Category = BillCategory, Description = draft.Description, CompanyId = Companies.CompanyId, Created = DateTimeOffset.UtcNow,
+            Total = draft.Total!.Value, Category = BillCategory, Description = draft.Description, CompanyId = BankCompany, Created = DateTimeOffset.UtcNow,
         };
         if (SupplierBills.Check(bill) is { } problem)
         {
@@ -209,7 +226,7 @@ public partial class MoneyViewModel
         billPdf = null;
         billPdfName = null;
         RefreshOwnBills();
-        BillsRead = $"Bill from {bill.Supplier} for {Money.Show(bill.Total)} kept. Mark it paid when you've paid it.";
+        BillsRead = $"Bill from {bill.Supplier} for {Money.Show(bill.Total, BillCurrency(bill))} kept. Mark it paid when you've paid it.";
     }
 
     private void SayBill(string text, bool problem)
