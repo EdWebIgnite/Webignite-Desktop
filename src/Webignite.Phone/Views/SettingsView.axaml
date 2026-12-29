@@ -6,6 +6,13 @@
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer>
     <StackPanel Margin="16,12,16,32" Spacing="16">
+      <!-- Refused when Android asked, or turned off since: said here, as nothing else would show why the phone stays quiet. -->
+      <Border Classes="problem" IsVisible="{Binding NotificationsOff}">
+        <StackPanel Spacing="10">
+          <TextBlock TextWrapping="Wrap" Text="Notifications are turned off for Ignis on this phone, so new mail and reminders don't show." />
+          <Button Content="Turn them on in Android's settings" Command="{Binding OpenNotificationSettingsCommand}" />
+        </StackPanel>
+      </Border>
       <ItemsControl ItemsSource="{Binding Mailboxes}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MailboxSettings">
@@ -111,7 +118,7 @@
           <RadioButton GroupName="look" Content="Always light" IsChecked="{Binding LooksLight}" />
           <RadioButton GroupName="look" Content="Always dark" IsChecked="{Binding LooksDark}" />
           <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,4,0,0"
-                     Text="Mail itself stays on a white page, as most mail is written for one." />
+                     Text="In the dark look an open mail is darkened too, unless it has dark colours of its own." />
         </StackPanel>
       </Border>
       <Border Classes="card">

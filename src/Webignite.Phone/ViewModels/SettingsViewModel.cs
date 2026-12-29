@@ -21,8 +21,22 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
         OnPropertyChanged(nameof(Mailboxes));
         OnPropertyChanged(nameof(IsSignedIn));
         OnPropertyChanged(nameof(SignedInAs));
+        OnPropertyChanged(nameof(NotificationsOff));
         return Task.CompletedTask;
     }
+
+    /// <summary>Back from Android's settings, where notifications may have been let through.</summary>
+    public override Task CameBackAsync()
+    {
+        OnPropertyChanged(nameof(NotificationsOff));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Android keeps Ignis's notifications back, so what is set here about new mail and reminders does nothing.</summary>
+    public bool NotificationsOff => !Services.Phone.CanNotify;
+
+    [RelayCommand]
+    private void OpenNotificationSettings() => Services.Phone.OpenNotificationSettings();
 
     /// <summary>Whether the phone is signed in to the sync server, for clients, quotes and invoices, tasks and the calendar.</summary>
     public bool IsSignedIn => Services.Account.IsSignedIn;

@@ -87,14 +87,84 @@ public sealed class PhoneSignedOutTests : IAsyncDisposable
         Assert.Null(Services.SignedOut);
     }
 
+    [Fact]
+    public async Task My_other_pcs_copy_which_this_phone_cant_open_never_takes_the_place_of_the_one_it_can()
+    {
+        await SignIn();
+        Assert.Equal("Phone the bank", Assert.Single(Services.MyWork()!.Lines).Title);
+
+        // A second PC on the same account, that has put Ignis on a phone too: it has a key of its own.
+        using var store = new LocalStore(Path.Combine(folder, "laptop.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        using var laptop = new AccountClient(store, new MemorySecretStore(), server.Server.CreateHandler());
+        Assert.Null(laptop.UseServer("http://localhost"));
+        Assert.True((await laptop.SignInAsync("eddie@webignite.co.za", "karoo rooibos sunrise", cancel: Cancel)).Worked);
+        using var sync = new SyncService(store, laptop);
+        // The second time everything the workspace has is here, so the copy it sends is a whole one.
+        Assert.True((await sync.SyncAsync(Cancel)).Worked);
+        Assert.True((await laptop.PairPhoneAsync(Cancel)).Worked);
+        store.SaveTask(new TaskItem { Id = "laptop", Title = "Only on the laptop", Due = Today });
+        sync.SendMyWorkToPhone();
+        Assert.True((await sync.SyncAsync(Cancel)).Worked);
+
+        Assert.True((await Services.SyncBusinessAsync(Cancel)).Worked);
+        Assert.Contains(Services.MyWork()!.Lines, l => l.Title == "Phone the bank");
+    }
+
+    [Fact]
+    public async Task A_first_bringing_over_that_fails_says_so_and_try_again_brings_it()
+    {
+        await SignIn();
+        var welcome = new WelcomeViewModel(shell);
+        slow.Breaks = true;
+        await shell.BringOverAsync();
+        Assert.True(welcome.BringFailed);
+        Assert.Equal("Try again", welcome.LookText);
+        Assert.Equal("Try again", shell.Note?.ActionText);
+
+        slow.Breaks = false;
+        await welcome.LookCommand.ExecuteAsync(null);
+        Assert.False(welcome.BringFailed);
+        Assert.False(welcome.IsBringing);
+        Assert.Equal("Look again", welcome.LookText);
+        welcome.Closed();
+    }
+
+    [Fact]
+    public async Task Settings_says_when_android_keeps_notifications_back_and_opens_the_page_to_turn_them_on()
+    {
+        shell.Start();
+        var settings = new SettingsViewModel(shell);
+        Assert.False(settings.NotificationsOff);
+
+        phone.CanNotify = false;
+        var said = new List<string?>();
+        settings.PropertyChanged += (_, e) => said.Add(e.PropertyName);
+        await settings.ShownAsync();
+        Assert.True(settings.NotificationsOff);
+        settings.OpenNotificationSettingsCommand.Execute(null);
+        Assert.Equal(1, phone.NotificationSettingsOpened);
+
+        // Let through there and back again: the warning goes by itself.
+        phone.CanNotify = true;
+        said.Clear();
+        await settings.CameBackAsync();
+        Assert.False(settings.NotificationsOff);
+        Assert.Contains(nameof(settings.NotificationsOff), said);
+    }
+
     // The sync server with a line that can be made to hang on a pull, as a poor one does.
     private sealed class SlowLine(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
         public bool Hangs { get; set; }
         public bool Asked { get; private set; }
 
+        /// <summary>No signal: nothing reaches the server.</summary>
+        public bool Breaks { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
+            if (Breaks)
+                throw new HttpRequestException("No signal.");
             if (Hangs && request.RequestUri!.AbsolutePath.EndsWith("/pull", StringComparison.Ordinal))
             {
                 Asked = true;

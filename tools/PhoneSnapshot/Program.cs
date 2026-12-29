@@ -1005,6 +1005,8 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public string DataFolder { get; } = Path.Combine(Path.GetTempPath(), "ignis-phone-shots-" + Guid.NewGuid().ToString("N"));
     public ISecretStore Secrets { get; } = new MemorySecretStore();
     public bool CanLock { get; set; }
+    public bool CanNotify { get; set; } = true;
+    public void OpenNotificationSettings() { }
     public int Version => 42;
     public string VersionName => "0.1.42";
     public string DeviceName => "Ignis on a phone for the pictures";

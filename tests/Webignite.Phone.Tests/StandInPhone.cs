@@ -16,6 +16,9 @@ public sealed class StandInPhone : IPhone, IDisposable
     public string DeviceName => "Ignis on a test phone";
     public List<Uri> Links { get; } = [];
     public bool CanLock { get; set; }
+    public bool CanNotify { get; set; } = true;
+    public int NotificationSettingsOpened { get; private set; }
+    public void OpenNotificationSettings() => NotificationSettingsOpened++;
     public bool LetsIn { get; set; } = true;
     public string? NextScan { get; set; }
     public int UnlockAsks { get; private set; }

@@ -52,6 +52,16 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
         return key;
     }
 
+    public bool CanNotify => (app.GetSystemService(Context.NotificationService) as NotificationManager)?.AreNotificationsEnabled() != false;
+
+    public void OpenNotificationSettings()
+    {
+        var open = new Intent(global::Android.Provider.Settings.ActionAppNotificationSettings);
+        open.PutExtra(global::Android.Provider.Settings.ExtraAppPackage, app.PackageName);
+        open.AddFlags(ActivityFlags.NewTask);
+        app.StartActivity(open);
+    }
+
     public bool CanLock => (app.GetSystemService(Context.KeyguardService) as KeyguardManager)?.IsDeviceSecure == true;
 
     public Task<bool> UnlockAsync()
