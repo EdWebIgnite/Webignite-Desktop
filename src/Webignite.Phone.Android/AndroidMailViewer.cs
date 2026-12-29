@@ -23,7 +23,10 @@ namespace Webignite.Phone.Android;
 internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) : IMailViewer
 {
     // The one kept between mails, with the screen it was made for: Android ties it to that.
-    private static (Context For, WebView Web)? kept;
+    private static (Context For, bool Dark, WebView Web)? kept;
+
+    // Ignis's own light or dark, which needn't be the phone's.
+    private static bool IsDark => Avalonia.Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
 
     private readonly Host host = new(context, openLink);
 
@@ -43,7 +46,7 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
     public static void Ready(Context context)
     {
         if (kept is null)
-            kept = (context, Make(context));
+            kept = (context, IsDark, Make(context));
     }
 
     // A mail was closed: its viewer is emptied and kept for the next one, unless one is kept already (two mails were
@@ -62,7 +65,7 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         web.LoadUrl("about:blank");
         web.ClearHistory();
         (web.Alpha, web.TranslationX) = (1, 0);
-        kept = (context, web);
+        kept = (context, IsDark, web);
     }
 
     public static void LetGo()
@@ -75,7 +78,8 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
 
     private static WebView Take(Context context)
     {
-        if (kept is not { } spare || spare.For != context)
+        // Made for another screen, or before Ignis was switched between light and dark.
+        if (kept is not { } spare || spare.For != context || spare.Dark != IsDark)
         {
             LetGo();
             return Make(context);
@@ -94,8 +98,15 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
 
     private static WebView Make(Context context)
     {
-        var web = new WebView(context);
+        // In the dark look a mail is darkened as Gmail does it: the viewer does that itself for a mail that brings no dark
+        // colours of its own, when it is made under a dark theme and allowed to (Android 13 and newer).
+        var dark = IsDark;
+        var web = new WebView(new ContextThemeWrapper(context, dark ? global::Android.Resource.Style.ThemeDeviceDefault : global::Android.Resource.Style.ThemeDeviceDefaultLight));
+        // What is behind shows until the mail is in: the page's own colour, not a flash of white.
+        web.SetBackgroundColor(global::Android.Graphics.Color.Transparent);
         var settings = web.Settings;
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            settings.AlgorithmicDarkeningAllowed = dark;
         settings.JavaScriptEnabled = false;
         settings.AllowFileAccess = false;
         settings.AllowContentAccess = false;
@@ -203,7 +214,7 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
                         Shown();
                 }, 700);
             }
-            web.LoadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+            web.LoadDataWithBaseURL(null, PhoneMailPage.For(html), "text/html", "utf-8", null);
         }
 
         public void Free()

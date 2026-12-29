@@ -29,6 +29,20 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     public string To => string.Join(", ", Summary.To.Concat(Summary.Cc).Select(p => p.Display));
     public string When => TimeZoneInfo.ConvertTime(Summary.Date, Services.Clock.LocalTimeZone).ToString("f", CultureInfo.CurrentCulture);
 
+    /// <summary>When it came, as the list says it: the time today, else the day.</summary>
+    public string ShortWhen => Core.Phone.PhoneDates.ForList(Summary.Date, Services.Now, Services.Clock.LocalTimeZone, CultureInfo.CurrentCulture);
+
+    /// <summary>The sender's address, everyone it went to and the full date, shown after a tap on the sender; the subject in full with them.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SubjectLines))]
+    public partial bool ShowsDetails { get; private set; }
+
+    /// <summary>A long subject is cut after three lines until the details are asked for; 0 is no limit.</summary>
+    public int SubjectLines => ShowsDetails ? 0 : 3;
+
+    [RelayCommand]
+    private void ToggleDetails() => ShowsDetails = !ShowsDetails;
+
     [ObservableProperty] public partial string? Html { get; private set; }
 
     /// <summary>Show pictures was tapped for this mail, so its viewer may fetch them.</summary>

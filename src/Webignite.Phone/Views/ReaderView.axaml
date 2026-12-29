@@ -7,23 +7,37 @@
              x:Class="Webignite.Phone.Views.ReaderView"
              x:DataType="vm:ReaderViewModel">
   <DockPanel>
+    <!-- Kept small, as Gmail and Outlook keep it, so the mail has the screen: the subject, who it's from and when. A tap
+         on the sender shows the rest: their address, everyone it went to, the full date and where replies go. -->
     <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
-            Padding="16,14">
-      <StackPanel Spacing="6">
-        <SelectableTextBlock Text="{Binding Subject}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding From}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-        <TextBlock Classes="muted small" Text="{Binding FromAddress}" TextTrimming="CharacterEllipsis" />
-        <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis">
-          <Run Text="To " /><Run Text="{Binding To}" />
+            Padding="16,10,16,6">
+      <StackPanel Spacing="4">
+        <SelectableTextBlock Text="{Binding Subject}" FontSize="{DynamicResource Text16}" FontWeight="SemiBold" TextWrapping="Wrap"
+                             MaxLines="{Binding SubjectLines}" TextTrimming="CharacterEllipsis" />
+        <Button Classes="plain" Command="{Binding ToggleDetailsCommand}" Padding="0,4" ToolTip.Tip="Who it went to, and when">
+          <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+            <c:PersonCircle Grid.RowSpan="2" Text="{Binding From}" Width="36" Height="36" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding From}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" Classes="muted small" Text="{Binding ShortWhen}" Margin="10,0,0,0" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="muted small" TextTrimming="CharacterEllipsis">
+              <Run Text="to " /><Run Text="{Binding To}" />
+            </TextBlock>
+          </Grid>
+        </Button>
+        <StackPanel Spacing="3" Margin="46,0,0,4" IsVisible="{Binding ShowsDetails}">
+          <SelectableTextBlock Classes="muted small" Text="{Binding FromAddress}" TextWrapping="Wrap" />
+          <SelectableTextBlock Classes="muted small" TextWrapping="Wrap">
+            <Run Text="To " /><Run Text="{Binding To}" />
+          </SelectableTextBlock>
+          <TextBlock Classes="muted small" Text="{Binding When}" />
+        </StackPanel>
+        <!-- Said without being asked for only when it matters: an answer would go to someone else than the sender. -->
+        <TextBlock Classes="small" Foreground="{DynamicResource Attention}" TextWrapping="Wrap"
+                   IsVisible="{Binding RepliesElsewhere, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Run Text="Replies go to " /><Run Text="{Binding RepliesElsewhere}" FontWeight="SemiBold" />
         </TextBlock>
-        <TextBlock Classes="muted small" Text="{Binding When}" />
-        <Border Classes="problem" IsVisible="{Binding RepliesElsewhere, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock TextWrapping="Wrap">
-            <Run Text="Replies go to " /><Run Text="{Binding RepliesElsewhere}" FontWeight="SemiBold" /><Run Text=", not the sender's own address." />
-          </TextBlock>
-        </Border>
         <!-- Above the conversation's link, which is found a moment after the mail shows: this button stays where it is. -->
-        <Button Classes="link" Content="Show pictures" Command="{Binding ShowPicturesCommand}" IsVisible="{Binding HasRemoteImages}" />
+        <Button Classes="link" Content="Show pictures" Command="{Binding ShowPicturesCommand}" IsVisible="{Binding HasRemoteImages}" MinHeight="32" Padding="0,2" />
         <Button Classes="link" Command="{Binding ToggleOthersCommand}" IsVisible="{Binding HasOthers}" Content="{Binding OthersText}" MinHeight="36" Padding="0,4" />
         <ScrollViewer MaxHeight="260" IsVisible="{Binding ShowsOthers}">
           <ItemsControl ItemsSource="{Binding Others}">
