@@ -249,6 +249,17 @@ public sealed partial class LocalStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Whether the whole message is kept here already, without unlocking it.</summary>
+    public bool HasMailBody(string accountId, string folder, uint uid)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM mail_bodies WHERE account_id = $account AND folder = $folder AND uid = $uid";
+        command.Parameters.AddWithValue("$account", accountId);
+        command.Parameters.AddWithValue("$folder", folder);
+        command.Parameters.AddWithValue("$uid", (long)uid);
+        return command.ExecuteScalar() is not null;
+    }
+
     public byte[]? GetMailBody(string accountId, string folder, uint uid)
     {
         using var command = connection.CreateCommand();

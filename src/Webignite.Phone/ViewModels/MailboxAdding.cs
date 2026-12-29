@@ -11,14 +11,14 @@ internal static class MailboxAdding
     {
         if (services.Store.ListMailAccounts().Any(a => string.Equals(a.Address, account.Address, StringComparison.OrdinalIgnoreCase)))
             return account.Address + " is already on this phone.";
-        var problem = await (test ?? ((a, p) => MailService.TestAsync(a, p)))(account, password);
+        var problem = await Task.Run(() => (test ?? ((a, p) => MailService.TestAsync(a, p)))(account, password));
         if (problem is not null)
             return problem;
         var kept = services.Store.SaveMailAccount(account);
         services.Mail.SavePassword(kept, password);
         try
         {
-            await services.Mail.SyncAccountAsync(kept);
+            await services.MailAsync(mail => mail.SyncAccountAsync(kept));
         }
         catch (MailException e)
         {

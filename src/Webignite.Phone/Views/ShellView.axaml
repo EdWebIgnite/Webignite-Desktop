@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
              xmlns:v="using:Webignite.Phone.Views"
+             xmlns:c="using:Webignite.Phone.Controls"
              x:Class="Webignite.Phone.Views.ShellView"
              x:DataType="vm:PhoneShell"
              Background="{DynamicResource Canvas}">
@@ -28,7 +29,8 @@
     <DataTemplate DataType="vm:EventViewModel"><v:EventView /></DataTemplate>
   </UserControl.DataTemplates>
   <Panel>
-    <DockPanel>
+    <!-- Not shown at all while locked: an open mail is a view of Android's own, which would sit on top of the lock. -->
+    <DockPanel IsVisible="{Binding !IsLocked}">
       <Border DockPanel.Dock="Top" Background="{DynamicResource Bar}" Padding="4,6" MinHeight="56">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <Panel Grid.Column="0" VerticalAlignment="Center">
@@ -85,17 +87,19 @@
           </Button>
         </UniformGrid>
       </Border>
-      <Panel>
-      <ContentControl Content="{Binding Current}" />
-    <Border Classes="note" Classes.bad="{Binding Note.IsProblem, FallbackValue=False}" VerticalAlignment="Bottom" Margin="12,0,12,88"
-            Padding="16,6,8,6" CornerRadius="8" MinHeight="48" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="{Binding Note.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="link" Content="{Binding Note.ActionText}" Command="{Binding Note.ActCommand}"
-                IsVisible="{Binding Note.HasAction, FallbackValue=False}" FontWeight="SemiBold" Padding="12,8" />
+      <!-- The note floats over the bottom of the screen, except over an open mail: that is a view of Android's own and
+           would cover it, so there the note gets a place under it. -->
+      <Grid RowDefinitions="*,Auto">
+        <c:PageHost Shell="{Binding}" Classes.above="{Binding OnOpenMail}" />
+        <Border Grid.Row="1" Classes="note" Classes.bad="{Binding Note.IsProblem, FallbackValue=False}" Classes.under="{Binding OnOpenMail}"
+                Padding="16,6,8,6" CornerRadius="8" MinHeight="48" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Note.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="link" Content="{Binding Note.ActionText}" Command="{Binding Note.ActCommand}"
+                    IsVisible="{Binding Note.HasAction, FallbackValue=False}" FontWeight="SemiBold" Padding="12,8" />
+          </Grid>
+        </Border>
       </Grid>
-    </Border>
-      </Panel>
     </DockPanel>
     <ContentControl Content="{Binding Lock}" IsVisible="{Binding IsLocked}" />
   </Panel>
@@ -122,8 +126,18 @@
       <Setter Property="Stroke" Value="{DynamicResource Text}" />
       <Setter Property="StrokeThickness" Value="2" />
     </Style>
+    <Style Selector="c|PageHost">
+      <Setter Property="Grid.RowSpan" Value="2" />
+    </Style>
+    <Style Selector="c|PageHost.above">
+      <Setter Property="Grid.RowSpan" Value="1" />
+    </Style>
     <Style Selector="Border.note">
+      <Setter Property="Margin" Value="12,0,12,88" />
       <Setter Property="Background" Value="{DynamicResource Bar}" />
+    </Style>
+    <Style Selector="Border.note.under">
+      <Setter Property="Margin" Value="12,8" />
     </Style>
     <Style Selector="Border.note TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource BarText}" />

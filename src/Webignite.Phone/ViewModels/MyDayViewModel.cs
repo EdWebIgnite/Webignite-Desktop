@@ -37,41 +37,92 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
     public string TodayLine { get; private set; } = "";
 
     /// <summary>Nothing at all: the empty screen. With only meetings, they show and the tasks part says it's clear.</summary>
-    public bool ShowsEmpty => IsEmpty && !HasToday;
+    public bool ShowsEmpty => read && IsEmpty && !HasToday;
 
     public bool ShowsClear => IsEmpty && HasToday && HasCopy;
 
     public string EmptyText => HasCopy
         ? "Nothing on your plate right now."
-        : Services.WorkLocked
+        : isLocked
         ? "Your tasks came over, but this phone can't open them. In Settings, sign out on this phone, then sign in from the PC again."
         : "Your tasks haven't come over yet. On your PC, open Settings, Account and sync, and choose Put Ignis on a phone once; "
           + "your tasks then come with each sync. You don't need to scan the code again.";
 
-    protected override void Reload()
+    /// <summary>
+    /// Everything on the screen as one list, so only the rows in view are drawn: today's calendar, the headings, the
+    /// tasks and the Show all lines.
+    /// </summary>
+    public IReadOnlyList<object> Lines { get; private set; } = [];
+
+    private bool read;
+
+    protected override Action Read()
     {
         var copy = Services.MyWork();
-        HasCopy = copy is not null;
-        var lines = copy?.Lines ?? [];
+        var locked = copy is null && Services.WorkLocked;
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
-        var shown = Groups.Where(g => g.ShowsAll).Select(g => g.Title).ToHashSet(StringComparer.Ordinal);
-        Groups.Clear();
-        foreach (var (title, items) in MyWorkCopies.ByWhen(lines, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
-            Groups.Add(new MyWorkGroup(title, [.. items.Select(l => new MyWorkRow(l, today))], shown.Contains(title)));
-        Headline = HasCopy ? MyWorkCopies.Headline(lines, today) : "";
+        var lines = copy?.Lines ?? [];
+        List<(string Title, IReadOnlyList<MyWorkRow> Rows)> groups =
+            [.. MyWorkCopies.ByWhen(lines, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek)
+                .Select(g => (g.Title, (IReadOnlyList<MyWorkRow>)[.. g.Lines.Select(l => new MyWorkRow(l, today))]))];
+        var headline = copy is null ? "" : MyWorkCopies.Headline(lines, today);
         var calendar = Services.MyCalendar() ?? [];
-        Today = [.. calendar.Where(e => e.Date == today).OrderBy(e => e.Start ?? TimeOnly.MinValue).Select(e => new CalendarRow(e))];
-        TodayLine = MyCalendarCopies.TodayLine(calendar, today, TimeOnly.FromDateTime(Services.Now.DateTime), CultureInfo.CurrentCulture) ?? "";
-        OnPropertyChanged(nameof(Today));
-        OnPropertyChanged(nameof(HasToday));
-        OnPropertyChanged(nameof(TodayLine));
-        OnPropertyChanged(nameof(ShowsEmpty));
-        OnPropertyChanged(nameof(ShowsClear));
-        OnPropertyChanged(nameof(Headline));
-        OnPropertyChanged(nameof(HasCopy));
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(EmptyText));
+        IReadOnlyList<CalendarRow> on = [.. calendar.Where(e => e.Date == today).OrderBy(e => e.Start ?? TimeOnly.MinValue).Select(e => new CalendarRow(e))];
+        var todayLine = MyCalendarCopies.TodayLine(calendar, today, TimeOnly.FromDateTime(Services.Now.DateTime), CultureInfo.CurrentCulture) ?? "";
+        return () =>
+        {
+            read = true;
+            HasCopy = copy is not null;
+            isLocked = locked;
+            var open = Groups.Where(g => g.ShowsAll).Select(g => g.Title).ToHashSet(StringComparer.Ordinal);
+            Groups.Clear();
+            foreach (var (title, rows) in groups)
+                Groups.Add(new MyWorkGroup(title, rows, open.Contains(title), ShowLines));
+            Headline = headline;
+            Today = on;
+            TodayLine = todayLine;
+            ShowLines();
+            foreach (var name in (string[])[nameof(Today), nameof(HasToday), nameof(TodayLine), nameof(ShowsEmpty), nameof(ShowsClear),
+                         nameof(Headline), nameof(HasCopy), nameof(IsEmpty), nameof(EmptyText)])
+                OnPropertyChanged(name);
+        };
     }
+
+    private bool isLocked;
+
+    private void ShowLines()
+    {
+        var lines = new List<object>();
+        if (HasToday)
+        {
+            lines.Add(new MyDayHeading("In your calendar today", Detail: TodayLine));
+            lines.AddRange(Today);
+            lines.Add(new MyDayHeading("Tasks", Detail: ShowsClear ? "Nothing on your plate right now." : Headline));
+        }
+        else if (Headline.Length > 0 && !IsEmpty)
+            lines.Add(new MyDayNote(Headline));
+        foreach (var group in Groups)
+        {
+            lines.Add(new MyDayHeading(group.Title, group.Count, group.IsOverdue));
+            lines.AddRange(group.Rows);
+            if (group.HasMore)
+                lines.Add(group);
+        }
+        if (!IsEmpty)
+            lines.Add(new MyDayNote("To tick a task off or change it, use Ignis on the PC."));
+        if (ShownRows.Same(Lines, lines, Looks))
+            return;
+        Lines = lines;
+        OnPropertyChanged(nameof(Lines));
+    }
+
+    // What a line shows. A group's Show all line does its own work, so a new one always counts as different.
+    private static object Looks(object line) => line switch
+    {
+        MyWorkRow row => (row.Line.Id, row.Title, row.Detail, row.When, row.IsOverdue, row.IsHigh),
+        CalendarRow row => (row.Entry.Id, row.Title, row.Times, row.Where),
+        _ => line,
+    };
 
     [RelayCommand]
     private void Open(MyWorkRow row) => Shell.Go(new TaskViewModel(Shell, row.Line.Id));
@@ -80,8 +131,17 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
     private void OpenEntry(CalendarRow row) => Shell.Go(new EventViewModel(Shell, row.Entry.Id));
 }
 
+/// <summary>A heading in My day: the group, how many are in it, and a quiet line under it.</summary>
+public sealed record MyDayHeading(string Title, string Count = "", bool IsOverdue = false, string Detail = "")
+{
+    public bool HasDetail => Detail.Length > 0;
+}
+
+/// <summary>A quiet line of words in My day.</summary>
+public sealed record MyDayNote(string Text);
+
 /// <summary>Overdue, Today and so on: its first rows, and Show all for the rest.</summary>
-public sealed partial class MyWorkGroup(string title, IReadOnlyList<MyWorkRow> all, bool showsAll) : ObservableObject
+public sealed partial class MyWorkGroup(string title, IReadOnlyList<MyWorkRow> all, bool showsAll, Action? changed = null) : ObservableObject
 {
     public string Title { get; } = title;
 
@@ -100,7 +160,11 @@ public sealed partial class MyWorkGroup(string title, IReadOnlyList<MyWorkRow> a
     public string MoreText => $"Show all {all.Count}";
 
     [RelayCommand]
-    private void ShowAll() => ShowsAll = true;
+    private void ShowAll()
+    {
+        ShowsAll = true;
+        changed?.Invoke();
+    }
 }
 
 /// <summary>One task in the list: its name, where it's from and when it's due (red once overdue).</summary>

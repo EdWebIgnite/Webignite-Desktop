@@ -16,7 +16,7 @@ public sealed partial class ClientsViewModel(PhoneShell shell) : BusinessPage(sh
 
     public bool IsSearching => Search.Trim().Length > 0;
 
-    partial void OnSearchChanged(string value) => Reload();
+    partial void OnSearchChanged(string value) => Filter();
 
     [RelayCommand]
     private void ClearSearch() => Search = "";
@@ -26,20 +26,40 @@ public sealed partial class ClientsViewModel(PhoneShell shell) : BusinessPage(sh
     /// <summary>"6 clients, R 4 500.00 owed by 2", as on the PC.</summary>
     public string Headline { get; private set; } = "";
 
-    public bool IsEmpty => Clients.Count == 0;
+    public bool IsEmpty => read && Clients.Count == 0;
 
     public string EmptyText => IsSearching ? "No client matches that."
         : "Your clients come over from the PC. None have come yet: on the PC, pick Sync now, then pull this list down.";
 
-    protected override void Reload()
+    private IReadOnlyList<ClientRow> all = [];
+
+    /// <summary>Set once the clients have been read, so "None have come yet" isn't said while they are.</summary>
+    private bool read;
+
+    protected override Action Read()
     {
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
-        var all = ClientDirectory.SummariseAll(Services.Store.ListClients(), Services.Store.List(), [], [], today);
-        Headline = all.Count == 0 ? "" : ClientDirectory.Headline(all);
-        Clients = [.. all.Where(c => ClientDirectory.MatchesWords(c.Client, Search))
+        var clients = ClientDirectory.SummariseAll(Services.Store.ListClients(), Services.Store.List(), [], [], today);
+        var headline = clients.Count == 0 ? "" : ClientDirectory.Headline(clients);
+        IReadOnlyList<ClientRow> rows = [.. clients
             .OrderBy(c => c.Client.Called, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new ClientRow(c.Client, c.Owed, c.OwedShown))];
-        OnPropertyChanged(nameof(Clients));
+        return () =>
+        {
+            (all, Headline, read) = (rows, headline, true);
+            Filter();
+        };
+    }
+
+    // Typing filters what is already read, so the list keeps up with the letters.
+    private void Filter()
+    {
+        IReadOnlyList<ClientRow> found = [.. all.Where(c => ClientDirectory.MatchesWords(c.Client, Search))];
+        if (!ShownRows.Same(Clients, found, c => (c.Client.Id, c.Name, c.Detail, c.OwedText)))
+        {
+            Clients = found;
+            OnPropertyChanged(nameof(Clients));
+        }
         OnPropertyChanged(nameof(Headline));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));

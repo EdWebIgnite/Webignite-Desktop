@@ -40,55 +40,78 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
 
     partial void OnAttachmentsChanged(IReadOnlyList<MailAttachment> value) => OnPropertyChanged(nameof(HasAttachments));
 
-    public override async Task ShownAsync()
+    /// <summary>How long the mail may take before "Fetching the mail…" shows; one kept on the phone is there before that.</summary>
+    private static readonly TimeSpan Slow = TimeSpan.FromMilliseconds(300);
+
+    private Task? opening;
+
+    public override Task ShownAsync()
     {
-        if (mime is not null)
+        // Shown again while it's being fetched, or once it's open: nothing more to do. One that failed is tried again.
+        if (opening is { IsCompleted: false } || mime is not null)
+            return opening ?? Task.CompletedTask;
+        return opening = OpenAsync();
+    }
+
+    private sealed record Opened(byte[] Mime, MailBody? Body, string? Html, string? Problem);
+
+    private async Task OpenAsync()
+    {
+        Opened? opened = null;
+        var worked = await Busy(async () =>
+        {
+            // Fetched, unlocked and taken apart away from the screen, which is free to slide in meanwhile.
+            var fetching = Task.Run(async () =>
+            {
+                var message = await Services.ReadMailAsync(Account, Summary.Folder, Summary.Uid);
+                return TakeApart(message, allowPictures: false);
+            });
+            if (await Task.WhenAny(fetching, Task.Delay(Slow)) != fetching)
+                Say("Fetching the mail…");
+            opened = await fetching;
+        });
+        if (!worked || opened is null)
             return;
-        Say("Fetching the mail…");
-        if (!await Busy(async () => mime = await Services.Mail.GetMessageAsync(Account, Summary.Folder, Summary.Uid)))
+        Say(opened.Problem ?? "");
+        Show(opened, allowPictures: false);
+        if (Summary.Seen)
             return;
-        Say("");
+        // Read from now on, so whatever else is done to the mail meanwhile carries that along.
+        Summary = Summary with { Seen = true };
+        await Shell.MarkMail(Account, Summary, MailMark.Read, true, quiet: true);
+    }
+
+    // A mail too damaged to take apart is still kept, so it can be passed on.
+    private static Opened TakeApart(byte[] message, bool allowPictures)
+    {
         try
         {
-            Show(allowPictures: false);
+            var body = MailReader.Read(message, allowPictures, forViewer: true);
+            return new Opened(message, body, body.Html ?? MailHtml.FromText(body.Text), null);
         }
         catch (MailException e)
         {
-            Say(e.Message);
+            return new Opened(message, null, null, e.Message);
         }
-        if (!Summary.Seen)
-            await MarkRead();
     }
 
-    private void Show(bool allowPictures)
+    private void Show(Opened opened, bool allowPictures)
     {
-        var body = MailReader.Read(mime!, allowPictures, forViewer: true);
+        mime = opened.Mime;
+        if (opened.Body is not { } body)
+            return;
         ShowsPictures = allowPictures;
-        Html = body.Html ?? MailHtml.FromText(body.Text);
+        Html = opened.Html;
         HasRemoteImages = body.HasRemoteImages && !allowPictures;
         Attachments = body.Attachments;
         RepliesElsewhere = body.RepliesElsewhere;
     }
 
     [RelayCommand]
-    private void ShowPictures()
+    private async Task ShowPictures()
     {
-        if (mime is not null)
-            Show(allowPictures: true);
-    }
-
-    private async Task MarkRead()
-    {
-        try
-        {
-            var marked = await Services.Mail.MarkAsync(Account, [Summary], MailMark.Read, true);
-            if (marked.Count > 0)
-                Summary = marked[0];
-        }
-        catch (MailException e)
-        {
-            PhoneBackground.Note("Marking a mail read", e);
-        }
+        if (mime is { } message)
+            Show(await Task.Run(() => TakeApart(message, allowPictures: true)), allowPictures: true);
     }
 
     private MailFolder? Folder => Services.Store.ListMailFolders(Account.Id).FirstOrDefault(f => f.Path == Summary.Folder);
@@ -123,7 +146,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     }
 
     [RelayCommand]
-    private Task Archive() => Move("Archived", null, () => Services.Mail.ArchiveAsync(Account, [Summary]));
+    private Task Archive() => BackAnd(() => Shell.ArchiveMail(Account, Summary));
 
     [RelayCommand]
     private async Task Delete()
@@ -133,7 +156,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
             IsAskingToDelete = true;
             return;
         }
-        await Move("Moved to Trash", null, () => Services.Mail.DeleteAsync(Account, [Summary]));
+        await BackAnd(() => Shell.TrashMail(Account, Summary));
     }
 
     [RelayCommand]
@@ -143,7 +166,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     private async Task DeleteForGood()
     {
         IsAskingToDelete = false;
-        if (await Busy(() => Services.Mail.DeleteAsync(Account, [Summary])))
+        if (await Busy(() => Services.MailAsync(mail => mail.DeleteAsync(Account, [Summary]))))
         {
             Shell.Back();
             Shell.Tell("Deleted for good.");
@@ -161,31 +184,25 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     }
 
     /// <summary>Moves the mail to one of the mailbox's folders, from the folder picker.</summary>
-    internal Task MoveTo(MailFolder folder) => Move("Moved to " + folder.Name, folder, () => Services.Mail.MoveAsync(Account, [Summary], folder.Path));
+    internal Task MoveTo(MailFolder folder) =>
+        BackAnd(() => Shell.MoveMail(Account, Summary, "Moved to " + folder.Name, mail => mail.MoveAsync(Account, [Summary], folder.Path)));
 
-    /// <summary>Archive, Delete and Move: back to the list, with Undo on the note to put the mail back where it was.</summary>
-    private async Task Move(string said, MailFolder? to, Func<Task<IReadOnlyList<MailMoved>>> move)
+    /// <summary>Back to the list straight away, past the folder picker too, while the mail server does what was asked.</summary>
+    private Task BackAnd(Func<Task> work)
     {
-        IReadOnlyList<MailMoved> moved = [];
-        if (!await Busy(async () => moved = await move()))
-            return;
-        // Back past the folder picker too, to the list the mail was in.
         while (Shell.Current is not MailListViewModel && Shell.Back())
         {
         }
-        Shell.Tell(said, actionText: moved.Count > 0 ? "Undo" : null, action: moved.Count > 0 ? () => Shell.PutBackAsync(Account, moved) : null,
-            lasts: TimeSpan.FromSeconds(8));
+        return work();
     }
 
     [RelayCommand]
     private async Task MarkUnread()
     {
         ShowsMore = false;
-        if (await Busy(() => Services.Mail.MarkAsync(Account, [Summary], MailMark.Read, false)))
-        {
-            Shell.Back();
-            Shell.Tell("Marked unread.");
-        }
+        Shell.Back();
+        Shell.Tell("Marked unread.");
+        await Shell.MarkMail(Account, Summary, MailMark.Read, false);
     }
 
     [RelayCommand]
@@ -193,13 +210,12 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     {
         ShowsMore = false;
         var on = !Summary.Flagged;
-        IReadOnlyList<MailSummary> marked = [];
-        if (await Busy(async () => marked = await Services.Mail.MarkAsync(Account, [Summary], MailMark.Important, on)))
-        {
-            Summary = marked.Count > 0 ? marked[0] : Summary with { Flagged = on };
-            OnPropertyChanged(nameof(IsFlagged));
-            Shell.Tell(on ? "Flagged." : "Flag taken off.");
-        }
+        Summary = Summary with { Flagged = on };
+        OnPropertyChanged(nameof(IsFlagged));
+        Shell.Tell(on ? "Flagged." : "Flag taken off.");
+        if (!await Shell.MarkMail(Account, Summary, MailMark.Important, on))
+            Summary = Summary with { Flagged = !on };
+        OnPropertyChanged(nameof(IsFlagged));
     }
 
     [RelayCommand]
