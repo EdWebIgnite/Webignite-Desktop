@@ -1,11 +1,30 @@
 name: Mac
 
-# Ignis for the Mac (docs/mac.md), built and tried on both kinds GitHub has: Intel and Apple chip. A push to a working
-# branch builds and tries it, and the app can be downloaded from the run. Started by hand on main (Run workflow), it
-# also puts the version out: installed copies find it on the release tagged "mac" and offer a restart.
+# Ignis for the Mac (docs/mac.md), built and tried on both kinds GitHub has: Intel and Apple chip. GitHub is short of
+# Macs, Apple chip ones above all, so they are asked for only when a pull request is ready to go in: never for a draft,
+# and not when it only touches the phone app, the server or the documents. The app can be downloaded from the run.
+# Started by hand on main (Run workflow), it also puts the version out: installed copies find it on the release tagged
+# "mac" and offer a restart.
 on:
-  push:
-    branches: ["claude/**"]
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths-ignore:
+      - "src/Webignite.Phone/**"
+      - "src/Webignite.Phone.Android/**"
+      - "src/Webignite.Server/**"
+      - "src/Webignite.Core/WhatsNew.cs"
+      - "tests/**"
+      - "tools/PhoneSnapshot/**"
+      - "tools/PhoneStart/**"
+      - "tools/Snapshot/**"
+      - "deploy/**"
+      - "docs/**"
+      - "*.md"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/dates.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/server-image.yml"
   workflow_dispatch:
 
 concurrency:
@@ -16,8 +35,11 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    # What only a real Mac can try: the Keychain, the Bin, the PDF library, the browser.
+  # One job for each kind of Mac, so a pull request waits for two Macs and not four.
+  mac:
+    # Only our own working branches: Dependabot has many open at once, and each would take two Macs at every change.
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'claude/') && !github.event.pull_request.draft)
+    name: mac (${{ matrix.kind }})
     strategy:
       fail-fast: false
       matrix:
@@ -25,8 +47,11 @@ jobs:
           - { kind: intel, runner: macos-15-intel, rid: osx-x64, channel: osx }
           - { kind: apple-chip, runner: macos-15, rid: osx-arm64, channel: osx-arm64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
+      # First what only a real Mac can try: the Keychain, the Bin, the PDF library, the browser.
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
         with:
@@ -70,26 +95,19 @@ jobs:
         with:
           name: mac-check-${{ matrix.kind }}
           path: report
-
-  app:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { kind: intel, runner: macos-15-intel, rid: osx-x64, channel: osx }
-          - { kind: apple-chip, runner: macos-15, rid: osx-arm64, channel: osx-arm64 }
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
+      # Then the app itself, also when something above failed, so one turn on a Mac shows all there is to fix. The check
+      # leaves a key in the Keychain under the app's own name; the Mac would ask before Ignis may use one another program made.
+      - name: Clear away what the check left
+        if: ${{ !cancelled() }}
+        run: |
+          pkill -f IgnisMacCheck || true
+          security delete-generic-password -s "Webignite Desktop" -a Key > /dev/null || true
+          if security find-generic-password -s "Webignite Desktop" -a Key > /dev/null 2>&1; then echo "::error::The check's key is still in the Keychain."; exit 1; fi
       - name: Put the Mac's words in
+        if: ${{ !cancelled() }}
         run: dotnet run --project tools/MacWords -- src
       - name: Publish both programs into one folder
+        if: ${{ !cancelled() }}
         run: |
           v="0.3.${{ github.run_number }}"
           echo "v=$v" >> "$GITHUB_ENV"
@@ -97,6 +115,7 @@ jobs:
           dotnet publish src/Webignite.Connector -c Release -r ${{ matrix.rid }} --self-contained -p:Version=$v -o publish/ignis
           rm -f publish/ignis/*.pdb
       - name: Make the app
+        if: ${{ !cancelled() }}
         run: |
           tools/mac/icon.sh src/Webignite.Desktop/Assets/ignis.ico app.icns
           tools/mac/bundle.sh publish/ignis Webignite Ignis co.za.webignite.ignis "$v" publish app.icns
@@ -104,6 +123,7 @@ jobs:
           mkdir packed && ditto -x -k releases/*Portable.zip packed
           ls -la releases packed
       - name: Start it
+        if: ${{ !cancelled() }}
         run: tools/mac/smoke.sh "$(ls -d packed/*.app | head -1)" "$PWD/smoke"
       - name: Show how it went
         if: always()
@@ -117,6 +137,7 @@ jobs:
             smoke/*.txt
             smoke/*.log
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: ignis-mac-${{ matrix.kind }}
           path: releases/*Portable.zip

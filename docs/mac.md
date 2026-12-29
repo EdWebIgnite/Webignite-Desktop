@@ -32,7 +32,18 @@ Not there: screenshots, screen recording, the ruler, picking a colour or text fr
 - Write what people see in Windows' words, as always. `tools/MacWords` puts the Mac's words into a copy of the source just before the Mac app is built on GitHub, from the list in `MacWords` (Core/Mac). A new Windows phrase needs a line there.
 - See it without a Mac: `dotnet run --project tools/Snapshot -- <folder> mac` (keys and tools as on a Mac; run `tools/MacWords` on a copy first to see the words too).
 - `tools/MacCheck` tries what only a real Mac can: the Keychain, the database, the Bin, the PDF library, the browser. Started without `check` it is a small browser to try by hand.
-- `.github/workflows/mac.yml` runs on GitHub's Intel and Apple chip Macs at every push to a working branch: MacCheck, an update from one version to the next, then the real app, started twice on data of its own. What it found is in the notes on the run, and the app is there to download (`ignis-mac-intel`, `ignis-mac-apple-chip`).
+- `.github/workflows/mac.yml` runs on GitHub's Intel and Apple chip Macs once a pull request from a working branch is ready to go in, one job on each: MacCheck, an update from one version to the next, then the real app, started twice on data of its own. What it found is in the notes on the run, and the app is there to download (`ignis-mac-intel`, `ignis-mac-apple-chip`).
+
+## Asking for a Mac
+
+GitHub lends the Macs out from a pool everyone shares and is short of them, Apple chip ones above all: a job that gets none in about 15 minutes is cancelled ("The job was not acquired by Runner"). In December 2026 that was 25 of our 39 Apple chip jobs. So ask late, and once:
+
+1. Open the pull request as a draft. A draft never gets a Mac; the Windows, phone and date checks run as always.
+2. Get those green, bring in main if there is a conflict, and finish the work. Only then mark it ready for review, which starts the two Mac jobs.
+3. Every push after that asks for two Macs again. With more than a word to change, make it a draft again first.
+4. A Mac job that failed is fixed like any other. One that was cancelled because no Mac was free says nothing about the code: run it again once, when the rest of the run is done. If there is still no Mac, ask Eddie whether it goes in without.
+
+A pull request that only touches the phone app, the server, the tests, the documents or What's new gets no Mac jobs, and needs none. To try something on a Mac before the pull request is ready, start the workflow by hand on the branch (Actions, Mac, Run workflow); it puts nothing out unless it runs on main.
 
 ## Updates
 
