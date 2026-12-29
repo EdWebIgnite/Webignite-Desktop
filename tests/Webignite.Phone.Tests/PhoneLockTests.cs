@@ -3,17 +3,19 @@ using Webignite.Phone.ViewModels;
 
 namespace Webignite.Phone.Tests;
 
-/// <summary>The lock on the money in the corners the first tests left: a phone whose own lock is taken off, and a quote's or invoice's mail.</summary>
+/// <summary>The lock on the money in the corners the first tests left: a phone whose own lock is taken off, a quote's or invoice's mail, and a look for a newer Ignis that a Wi-Fi sign-in page answers.</summary>
 public sealed class PhoneLockTests : IAsyncDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 9, 0, 0, TimeSpan.FromHours(2));
+
+    private string Releases { get; set; } = "[]";
 
     private readonly StandInPhone phone = new();
     private readonly PhoneShell shell;
 
     public PhoneLockTests()
     {
-        shell = new PhoneShell(new PhoneServices(phone, new FixedClock(Now)) { FetchReleases = _ => Task.FromResult("[]") })
+        shell = new PhoneShell(new PhoneServices(phone, new FixedClock(Now)) { FetchReleases = _ => Task.FromResult(Releases) })
         {
             Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel),
         };
@@ -116,5 +118,27 @@ public sealed class PhoneLockTests : IAsyncDisposable
         shell.CameBack(Now.AddMinutes(6));
         Assert.False(shell.IsLocked);
         Assert.True(shell.MoneyIsLocked);
+    }
+
+    [Fact] // S8
+    public async Task An_answer_that_isnt_githubs_list_counts_as_not_reached_and_doesnt_put_the_next_look_off()
+    {
+        // A Wi-Fi network's sign-in page, answering for every address.
+        Releases = "<html><body>Sign in to Airport Wi-Fi</body></html>";
+        shell.Start();
+        Assert.False(await shell.CheckForUpdateAsync(cancel: TestContext.Current.CancellationToken));
+        Assert.Null(shell.Services.Store.GetSetting<DateTimeOffset?>("phone-update-checked"));
+
+        var settings = new SettingsViewModel(shell);
+        shell.Go(settings);
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.Equal("Couldn't reach GitHub to look. Check the phone's connection and try again.", settings.UpdateNote);
+
+        // Through the sign-in page, the very next look finds it.
+        Releases = """
+            [{"tag_name":"phone-12","name":"Ignis 0.1.12","prerelease":true,"assets":[{"name":"za.co.webignite.ignis-Signed.apk","browser_download_url":"https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/phone-12/za.co.webignite.ignis-Signed.apk"}]}]
+            """;
+        Assert.True(await shell.CheckForUpdateAsync(cancel: TestContext.Current.CancellationToken));
+        Assert.True(shell.HasUpdate);
     }
 }

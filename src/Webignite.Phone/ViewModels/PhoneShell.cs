@@ -265,10 +265,10 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         var last = Services.Store.GetSetting<DateTimeOffset?>(UpdateCheckedName);
         if (!now && !PhoneUpdates.Due(last, Services.Now))
             return true;
-        string releases;
+        PhoneRelease? found;
         try
         {
-            releases = await Services.FetchReleases(cancel);
+            found = PhoneUpdates.Newest(await Services.FetchReleases(cancel), Services.Phone.Version);
         }
         catch (HttpRequestException)
         {
@@ -279,8 +279,14 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             // Timed out: no signal, try again next time.
             return false;
         }
+        catch (System.Text.Json.JsonException)
+        {
+            // Not GitHub's list at all: a Wi-Fi network's own sign-in page answers in its place. GitHub wasn't reached,
+            // so the look doesn't count and the next one isn't put off.
+            return false;
+        }
         Services.Store.SetSetting(UpdateCheckedName, Services.Now);
-        if (PhoneUpdates.Newest(releases, Services.Phone.Version) is not { } newer)
+        if (found is not { } newer)
             return true;
         Update = newer;
         Services.Store.SetSetting(UpdateFoundName, newer);
