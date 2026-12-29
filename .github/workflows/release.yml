@@ -27,7 +27,7 @@ jobs:
         with:
           # The commit that was built and tested, not whatever main is by now.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Publish both apps into one folder

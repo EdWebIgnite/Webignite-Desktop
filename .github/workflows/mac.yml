@@ -53,7 +53,7 @@ jobs:
     steps:
       # First what only a real Mac can try: the Keychain, the Bin, the PDF library, the browser.
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - run: dotnet publish tools/MacCheck -c Release -r ${{ matrix.rid }} --self-contained -o publish/check
