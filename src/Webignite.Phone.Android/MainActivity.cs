@@ -82,6 +82,9 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnResume();
         Showing = this;
         PhoneApp.Shell?.CameBack(DateTimeOffset.Now);
+#if TRYOUT
+        TryOut.Follow(PhoneApp.Shell);
+#endif
     }
 
     protected override void OnPause()
