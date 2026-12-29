@@ -6,7 +6,7 @@ namespace Webignite.Phone.ViewModels;
 
 /// <summary>
 /// The phone's Settings, from Mailboxes: for each mailbox, whether new mail in it is told about, its signature, and
-/// taking it off the phone; then signing in to the sync server from the PC; then light or dark; then which Ignis this
+/// taking it off the phone; then what swiping a mail does; reminders; then signing in to the sync server from the PC; then light or dark; then which Ignis this
 /// is, with a look for a newer one.
 /// </summary>
 public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shell)
@@ -39,12 +39,29 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
     private void SignOut() => AskingToSignOut = true;
 
     [RelayCommand]
-    private void StaySignedIn() => AskingToSignOut = false;
+    private void StaySignedIn() => AskingToSignOut = AskingToLoseChanges = false;
+
+    /// <summary>Something changed here couldn't be sent, and signing out would lose it: Yes a second time does so all the same.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SignOutQuestion))]
+    public partial bool AskingToLoseChanges { get; private set; }
+
+    public string SignOutQuestion => AskingToLoseChanges
+        ? "Some of what you changed on this phone couldn't be sent, so signing out now loses it. Sign out all the same?"
+        : "Sign the phone out? To sign in again you'll need the PC to show a new code.";
 
     [RelayCommand]
     private async Task ConfirmSignOut()
     {
         AskingToSignOut = false;
+        // What was made or changed here and hasn't gone would go from the phone with the rest: it goes first.
+        if (!await Shell.SendAllAsync() && !AskingToLoseChanges)
+        {
+            AskingToLoseChanges = true;
+            AskingToSignOut = true;
+            return;
+        }
+        AskingToLoseChanges = false;
         await Services.Account.SignOutAsync();
         await Services.SettleAsync();
         Services.ForgetBusiness();
@@ -96,6 +113,78 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
         {
             if (value)
                 Look = PhoneLook.Dark;
+        }
+    }
+
+    /// <summary>A conversation is one row in a folder's list.</summary>
+    public bool Conversations
+    {
+        get => PhoneConversations.On(Services);
+        set => PhoneConversations.Set(Services, value);
+    }
+
+    /// <summary>The third button on a new mail notification, after Reply and Delete.</summary>
+    public static IReadOnlyList<string> NoteChoices { get; } = [PhoneMailActions.Label(NoteButton.Archive), PhoneMailActions.Label(NoteButton.Read)];
+
+    public int NoteThird
+    {
+        get => PhoneMailActions.Third(Services) == NoteButton.Read ? 1 : 0;
+        set => PhoneMailActions.SetThird(Services, value == 1 ? NoteButton.Read : NoteButton.Archive);
+    }
+
+    private static readonly int?[] Minutes = [null, 0, 5, 10, 15, 30, 60];
+
+    private static readonly TimeOnly?[] Mornings = [null, new(6, 0), new(7, 0), new(8, 0), new(9, 0)];
+
+    /// <summary>When a reminder of an appointment or a task with a time shows.</summary>
+    public static IReadOnlyList<string> ReminderChoices { get; } =
+        ["Don't remind me", "At the time", "5 minutes before", "10 minutes before", "15 minutes before", "30 minutes before", "An hour before"];
+
+    /// <summary>When the phone says what's due that day.</summary>
+    public static IReadOnlyList<string> MorningChoices { get; } =
+        ["Don't tell me", .. Mornings.OfType<TimeOnly>().Select(t => "At " + t.ToString("t", System.Globalization.CultureInfo.CurrentCulture))];
+
+    public int RemindBefore
+    {
+        get => Math.Max(0, Array.IndexOf(Minutes, PhoneReminders.Settings(Services).MinutesBefore));
+        set
+        {
+            if (value >= 0 && value < Minutes.Length)
+                PhoneReminders.Set(Services, PhoneReminders.Settings(Services) with { MinutesBefore = Minutes[value] });
+        }
+    }
+
+    public int RemindMorning
+    {
+        get => Math.Max(0, Array.IndexOf(Mornings, PhoneReminders.Settings(Services).Morning));
+        set
+        {
+            if (value >= 0 && value < Mornings.Length)
+                PhoneReminders.Set(Services, PhoneReminders.Settings(Services) with { Morning = Mornings[value] });
+        }
+    }
+
+    /// <summary>What swiping a mail can do, in the order offered.</summary>
+    public static IReadOnlyList<string> SwipeChoices { get; } = ["Archive", "Move to Trash", "Mark read or unread", "Flag", "Nothing"];
+
+    /// <summary>The place in <see cref="SwipeChoices"/> of what a swipe right does; the same order as <see cref="SwipeDoes"/>.</summary>
+    public int SwipeRight
+    {
+        get => (int)PhoneSwipes.Right(Services);
+        set
+        {
+            if (Enum.IsDefined((SwipeDoes)value))
+                PhoneSwipes.SetRight(Services, (SwipeDoes)value);
+        }
+    }
+
+    public int SwipeLeft
+    {
+        get => (int)PhoneSwipes.Left(Services);
+        set
+        {
+            if (Enum.IsDefined((SwipeDoes)value))
+                PhoneSwipes.SetLeft(Services, (SwipeDoes)value);
         }
     }
 

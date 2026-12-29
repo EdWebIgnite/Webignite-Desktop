@@ -7,11 +7,14 @@
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- The PC's own PDF of a quote or invoice, without the rest of Webignite.Tools and what it carries. -->
+    <Compile Include="..\Webignite.Tools\DocumentPdfMaker.cs" Link="DocumentPdfMaker.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
   <ItemGroup>
@@ -22,5 +25,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Webignite.Phone.Tests" />
+    <InternalsVisibleTo Include="PhoneSnapshot" />
   </ItemGroup>
 </Project>

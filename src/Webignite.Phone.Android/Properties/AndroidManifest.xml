@@ -4,6 +4,10 @@
   <uses-permission android:name="android.permission.USE_BIOMETRIC" />
   <!-- The new mail notification (asked for on Android 13 and newer). -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Reminders to the minute, as a calendar's have to be, and again after the phone was off. -->
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <application android:label="Ignis" android:icon="@drawable/icon" android:allowBackup="false">
     <!-- Lets the app a person opens an attachment in read that one file, and nothing else of Ignis's. -->
     <provider android:name="androidx.core.content.FileProvider" android:authorities="za.co.webignite.ignis.files"

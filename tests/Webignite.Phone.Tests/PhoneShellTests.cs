@@ -211,29 +211,47 @@ public sealed class PhoneShellTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task On_a_phone_with_a_lock_it_opens_locked_and_unlocks_with_the_fingerprint()
+    public async Task On_a_phone_with_a_lock_everything_but_the_money_opens_without_it()
     {
         phone.CanLock = true;
         phone.LetsIn = false;
         shell.Start();
+        Assert.IsType<WelcomeViewModel>(shell.Current);
+        Assert.False(shell.IsLocked);
+        shell.ShowMyDayCommand.Execute(null);
+        Assert.False(shell.IsLocked);
+        shell.ShowCalendarCommand.Execute(null);
+        Assert.False(shell.IsLocked);
+        shell.ShowClientsCommand.Execute(null);
+        Assert.False(shell.IsLocked);
+        Assert.Equal(0, phone.UnlockAsks);
+
+        shell.ShowBillingCommand.Execute(null);
         Assert.True(shell.IsLocked);
         await shell.Lock!.Unlock();
         Assert.True(shell.IsLocked);
         Assert.Contains("Still locked", shell.Lock!.Note, StringComparison.Ordinal);
 
-        phone.LetsIn = true;
-        await shell.Lock.Unlock();
+        // Back and the tabs lead away from it, and an invoice opened from elsewhere asks too.
+        Assert.True(shell.Back());
         Assert.False(shell.IsLocked);
-        Assert.IsType<WelcomeViewModel>(shell.Current);
+        shell.Go(new DocumentViewModel(shell, "any"));
+        Assert.True(shell.IsLocked);
+
+        phone.LetsIn = true;
+        await shell.Lock!.Unlock();
+        Assert.False(shell.IsLocked);
+        shell.ShowBillingCommand.Execute(null);
+        Assert.False(shell.IsLocked);
     }
 
     [Fact]
-    public async Task It_locks_again_after_five_minutes_away_and_comes_back_to_the_same_screen()
+    public async Task The_money_locks_again_after_five_minutes_away_and_the_rest_carries_on()
     {
         phone.CanLock = true;
         shell.Start();
+        shell.ShowBillingCommand.Execute(null);
         await shell.Lock!.Unlock();
-        shell.Go(new TypeMailboxViewModel(shell));
 
         shell.WentAway(Now);
         shell.CameBack(Now.AddMinutes(2));
@@ -242,11 +260,18 @@ public sealed class PhoneShellTests : IAsyncDisposable
         shell.WentAway(Now);
         shell.CameBack(Now.AddMinutes(6));
         Assert.True(shell.IsLocked);
-        Assert.False(shell.Back());
         await shell.Lock!.Unlock();
-        Assert.IsType<TypeMailboxViewModel>(shell.Current);
-        Assert.True(shell.Back());
-        Assert.IsType<WelcomeViewModel>(shell.Current);
+        Assert.IsType<BillingViewModel>(shell.Current);
+        Assert.False(shell.IsLocked);
+
+        // Away on another screen: nothing asks until the money is opened.
+        shell.Home();
+        shell.WentAway(Now);
+        shell.CameBack(Now.AddMinutes(6));
+        Assert.False(shell.IsLocked);
+        Assert.True(shell.MoneyIsLocked);
+        shell.ShowBillingCommand.Execute(null);
+        Assert.True(shell.IsLocked);
     }
 
     [Fact]

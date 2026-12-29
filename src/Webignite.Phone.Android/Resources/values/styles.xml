@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- The dark bar's colour behind the status bar while Ignis starts. -->
+  <!-- The window behind Ignis while it starts is the canvas, status bar included, so nothing flashes. -->
   <style name="Ignis.NoActionBar" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
-    <item name="android:windowBackground">@android:color/white</item>
-    <item name="android:statusBarColor">#1C1D21</item>
+    <item name="android:windowBackground">@color/ignis_canvas</item>
+    <item name="android:statusBarColor">@color/ignis_canvas</item>
+    <item name="android:windowLightStatusBar">true</item>
   </style>
+  <color name="ignis_canvas">#F2F4F3</color>
 </resources>

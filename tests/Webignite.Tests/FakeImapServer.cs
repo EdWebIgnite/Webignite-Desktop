@@ -11,6 +11,7 @@ namespace Webignite.Tests;
 /// a move: LIST, SELECT, UID SEARCH, UID MOVE (with the new numbers, as UIDPLUS servers give them) and CLOSE. Mail can
 /// also be added to a folder (APPEND) and marked (UID STORE); the marks asked for are listed, and FETCH gives none. Mail
 /// added with who wrote it to whom (<see cref="Write"/>) can be searched for by that, and FETCH gives its envelope.
+/// Several connections are served at once, and with <see cref="Idles"/> one waiting on a folder (IDLE) is told of new mail.
 /// </summary>
 internal sealed partial class FakeImapServer : IAsyncDisposable
 {
@@ -23,6 +24,9 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
 
     /// <summary>A server that copies on MOVE and leaves the mail where it was, to show a move that didn't happen.</summary>
     public bool MoveLeavesMail { get; init; }
+
+    /// <summary>The server offers IDLE, as most do.</summary>
+    public bool Idles { get; init; }
 
     /// <summary>What the server says it keeps on a mail, e.g. "\\Seen \\Deleted" for one without categories. Not said when null.</summary>
     public string? Keeps { get; init; }
@@ -142,9 +146,36 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
             {
                 return;
             }
-            using (client)
-                await ServeOneAsync(client, stop.Token);
+            lock (gate)
+                connections.Add(ServeAndCloseAsync(client));
         }
+    }
+
+    private readonly List<Task> connections = [];
+
+    private async Task ServeAndCloseAsync(TcpClient client)
+    {
+        using (client)
+            await ServeOneAsync(client, stop.Token);
+    }
+
+    // Tells a waiting connection how much mail the folder has, each time that changes, until the client says DONE.
+    private async Task<int> IdleAsync(string folder, int told, StreamReader reader, StreamWriter writer, CancellationToken cancel)
+    {
+        int Count()
+        {
+            lock (gate)
+                return folders[folder].Count;
+        }
+        await writer.WriteLineAsync("+ idling");
+        var done = reader.ReadLineAsync(cancel).AsTask();
+        while (await Task.WhenAny(done, Task.Delay(20, cancel)) != done)
+        {
+            if (Count() is var now && now != told)
+                await writer.WriteLineAsync($"* {told = now} EXISTS");
+        }
+        await done;
+        return told;
     }
 
     private async Task ServeOneAsync(TcpClient client, CancellationToken cancel)
@@ -152,8 +183,9 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         using var stream = client.GetStream();
         using var reader = new StreamReader(stream, Encoding.ASCII);
         using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
-        const string capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT";
+        var capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT" + (Idles ? " IDLE" : "");
         string? selected = null;
+        var said = 0;
         await writer.WriteLineAsync($"* OK [CAPABILITY {capabilities}] Ready");
         try
         {
@@ -181,6 +213,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                     await writer.WriteLineAsync($"{tag} OK [APPENDUID 1 {uid}] done");
                     continue;
                 }
+                if (verb == "IDLE" && selected is not null)
+                {
+                    said = await IdleAsync(selected, said, reader, writer, cancel);
+                    await writer.WriteLineAsync($"{tag} OK done");
+                    continue;
+                }
                 lock (gate)
                 {
                     switch (verb)
@@ -205,7 +243,8 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             reply.Add("* FLAGS (\\Seen \\Deleted)");
                             if (Keeps is not null)
                                 reply.Add($"* OK [PERMANENTFLAGS ({Keeps})] kept");
-                            reply.Add($"* {open.Count} EXISTS");
+                            said = open.Count;
+                            reply.Add($"* {said} EXISTS");
                             reply.Add("* 0 RECENT");
                             reply.Add("* OK [UIDVALIDITY 1] ok");
                             reply.Add($"* OK [UIDNEXT {next[selected]}] ok");
@@ -220,6 +259,15 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             break;
                         case "UID" when uidVerb == "STORE" && selected is not null:
                             marked.Add($"{selected} {command["UID STORE ".Length..]}");
+                            break;
+                        case "UID" when uidVerb == "EXPUNGE" && selected is not null:
+                            var off = Uids(command.Split(' ')[2], uint.MaxValue);
+                            for (var i = folders[selected].Count - 1; i >= 0; i--)
+                                if (off.Contains(folders[selected][i].Uid))
+                                {
+                                    folders[selected].RemoveAt(i);
+                                    reply.Add($"* {i + 1} EXPUNGE");
+                                }
                             break;
                         case "UID" when uidVerb == "FETCH" && selected is not null:
                             reply.AddRange(command.Contains("ENVELOPE", StringComparison.OrdinalIgnoreCase)
@@ -248,8 +296,8 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             break;
                     }
                 }
-                foreach (var said in reply)
-                    await writer.WriteLineAsync(said);
+                foreach (var answer in reply)
+                    await writer.WriteLineAsync(answer);
                 if (verb == "LOGOUT")
                 {
                     await writer.WriteLineAsync("* BYE");
@@ -382,7 +430,7 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
     {
         await stop.CancelAsync();
         listener.Stop();
-        await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(3)));
+        await Task.WhenAny(Task.WhenAll([serving, .. connections]), Task.Delay(TimeSpan.FromSeconds(3)));
         stop.Dispose();
     }
 }

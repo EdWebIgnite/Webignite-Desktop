@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_today">Your appointments and tasks today</string>
+  <string name="widget_mail">Unread mail, newest first</string>
+  <string name="widget_next">Your next appointment, with Join</string>
+  <string name="widget_quick">Write a mail, add a task or an appointment</string>
+  <string name="write_mail">Write a mail</string>
+  <string name="new_task">New task</string>
+  <string name="new_entry">New appointment</string>
+  <string name="new_quote">New quote</string>
+</resources>

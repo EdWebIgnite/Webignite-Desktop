@@ -48,6 +48,18 @@ public interface IPhone
     /// <summary>Lets the person save a file where they choose (Downloads, Drive); true once it's saved.</summary>
     Task<bool> SaveFileAsync(string name, byte[] data);
 
+    /// <summary>Has Android run the look for mail at this time too, open or not, for a snoozed mail or one set to go later.</summary>
+    void LookAgainAt(DateTimeOffset when);
+
+    /// <summary>Has Android wake Ignis at this time to say a reminder (<see cref="PhoneReminders"/>), open or not; null for none. One at a time: the next asked for takes the place of the last.</summary>
+    void RemindAt(DateTimeOffset? when);
+
+    /// <summary>What the widgets on the home screen show has changed (<see cref="PhoneWidgets"/>): they're drawn again.</summary>
+    void DrawWidgets();
+
+    /// <summary>Takes a photo with the phone's camera app; null when the person backed out.</summary>
+    Task<PickedFile?> TakePhotoAsync();
+
     /// <summary>Opens a file in whatever app on the phone shows that kind (a PDF viewer, Photos, Word).</summary>
     Task OpenFileAsync(string name, string contentType, byte[] data);
 }

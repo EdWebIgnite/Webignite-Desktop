@@ -9,7 +9,7 @@ namespace Webignite.Phone.ViewModels;
 /// My calendar as my PC has it, from a month back to two months ahead, as a month of days, a week across the top or
 /// one day's hours (<see cref="MyCalendarViews"/>), switched at the top and kept for next time. In the month and the
 /// week, the picked day's entries are listed underneath. Tap one for the details, the map and the link to join.
-/// Adding and changing stay on the PC.
+/// Add puts a new one on the picked day.
 /// </summary>
 public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(shell)
 {
@@ -108,6 +108,7 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
                 : "Your calendar hasn't come over yet. On your PC, open Settings, Account and sync, and choose Put Ignis on a phone once more; your calendar then comes with each sync.";
             OnPropertyChanged(nameof(IsLocked));
             OnPropertyChanged(nameof(IsEmpty));
+            OnPropertyChanged(nameof(CanAdd));
             OnPropertyChanged(nameof(EmptyText));
             Show();
         };
@@ -196,6 +197,12 @@ public sealed partial class CalendarViewModel(PhoneShell shell) : BusinessPage(s
 
     [RelayCommand]
     private void Open(CalendarRow row) => Shell.Go(new EventViewModel(Shell, row.Entry.Id));
+
+    /// <summary>A new entry on the day picked.</summary>
+    [RelayCommand]
+    private void Add() => Shell.Go(new EntryEditViewModel(Shell, Picked));
+
+    public bool CanAdd => !IsEmpty && Services.CanChange;
 
     [RelayCommand]
     private void OpenSettings() => Shell.Go(new SettingsViewModel(Shell));

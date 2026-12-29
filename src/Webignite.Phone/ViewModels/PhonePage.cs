@@ -23,6 +23,14 @@ public abstract partial class PhonePage(PhoneShell shell) : ObservableObject
 
     public bool HasMessage => Message.Length > 0;
 
+    /// <summary>The whole screen is quotes, invoices or what's owed: it waits for the fingerprint, face or PIN.</summary>
+    public virtual bool IsMoney => false;
+
+    /// <summary>The money was locked or unlocked: a screen with an amount among other things shows it or leaves it out.</summary>
+    public virtual void MoneyChanged()
+    {
+    }
+
     /// <summary>Called each time the screen comes to the top, first time included.</summary>
     public virtual Task ShownAsync() => Task.CompletedTask;
 
@@ -31,6 +39,14 @@ public abstract partial class PhonePage(PhoneShell shell) : ObservableObject
 
     /// <summary>Called when the app comes back in sight on this screen, to bring it up to date.</summary>
     public virtual Task CameBackAsync() => Task.CompletedTask;
+
+    /// <summary>Called when the app goes out of sight on this screen: Android may close it there, so anything typed is kept.</summary>
+    public virtual void GoingAway()
+    {
+    }
+
+    /// <summary>Back, first offered to the screen itself: true when it had something of its own to put away, such as picked mails.</summary>
+    public virtual bool TakesBack() => false;
 
     /// <summary>Called when the screen is taken off for good, to let go of what it holds.</summary>
     public virtual void Closed()

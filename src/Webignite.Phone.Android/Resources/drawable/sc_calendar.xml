@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+  <path android:fillColor="@color/ignis_soft" android:pathData="M24,0a24,24 0 1,0 0,48a24,24 0 1,0 0,-48" />
+  <group android:translateX="12" android:translateY="12">
+    <path android:strokeColor="@color/ignis_text" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+          android:pathData="M 15 4 V 2 M 15 4 V 6 M 15 4 H 10.5 M 3 10 V 19 C 3 20.105 3.895 21 5 21 H 19 C 20.105 21 21 20.105 21 19 V 10 H 3 Z M 3 10 V 6 C 3 4.895 3.895 4 5 4 H 7 M 7 2 V 6 M 21 10 V 6 C 21 4.895 20.105 4 19 4 H 18.5" />
+  </group>
+</vector>

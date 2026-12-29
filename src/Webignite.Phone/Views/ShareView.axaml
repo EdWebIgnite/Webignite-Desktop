@@ -1,0 +1,39 @@
+<!-- Something shared from another app: what it is, then a mail with it, a task, or a calendar entry. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.ShareView"
+             x:DataType="vm:ShareViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="muted small" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
+        </StackPanel>
+      </Border>
+      <StackPanel Spacing="12">
+        <Button HorizontalAlignment="Stretch" Command="{Binding MailCommand}" IsVisible="{Binding CanMail}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Path Classes="icon" Data="{StaticResource Icon.Mail}" />
+            <TextBlock Text="Mail it" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button HorizontalAlignment="Stretch" Command="{Binding TaskCommand}" IsVisible="{Binding CanKeep}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Path Classes="icon" Data="{StaticResource Icon.Todo}" />
+            <TextBlock Text="Make a task of it" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button HorizontalAlignment="Stretch" Command="{Binding EntryCommand}" IsVisible="{Binding CanKeep}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Path Classes="icon" Data="{StaticResource Icon.Calendar}" />
+            <TextBlock Text="Put it in my calendar" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding CanNothing}"
+                   Text="Put a mailbox on this phone, or sign in from the PC, to share with Ignis." />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

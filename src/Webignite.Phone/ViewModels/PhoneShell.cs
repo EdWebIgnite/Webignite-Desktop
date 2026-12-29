@@ -7,8 +7,9 @@ using Webignite.Mail;
 namespace Webignite.Phone.ViewModels;
 
 /// <summary>
-/// The phone app's frame: a stack of screens with a back step, and the lock. With a fingerprint, face or screen lock
-/// on the phone, Ignis opens locked and locks again after <see cref="PhoneLock.Away"/> out of sight.
+/// The phone app's frame: a stack of screens with a back step, and the lock on the money. Mail, tasks, the calendar
+/// and clients open freely; on a phone with a fingerprint, face or screen lock, quotes, invoices and what's owed ask
+/// for it, once, and again after <see cref="PhoneLock.Away"/> out of sight.
 /// </summary>
 public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
 {
@@ -25,6 +26,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(ShowsMailboxes), nameof(ShowsTabs), nameof(OnMail), nameof(OnOpenMail), nameof(OnMyDay), nameof(OnCalendar), nameof(OnClients), nameof(OnBilling))]
     public partial PhonePage? Current { get; private set; }
+
+    /// <summary>How many screens deep: one more slides in, one fewer slides off.</summary>
+    public int Depth => stack.Count;
 
     public bool CanGoBack => stack.Count > 1;
 
@@ -135,7 +139,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(ShowsMailboxes));
     }
 
-    private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel or TaskViewModel or EventViewModel;
+    private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel or TaskViewModel or EventViewModel or TaskEditViewModel or EntryEditViewModel or DocumentEditViewModel;
 
     /// <summary>Rings a number with the phone's own dialler, which asks before it calls.</summary>
     public void Call(string? number)
@@ -165,12 +169,15 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     /// <summary>Opens on the person's mail, locked first when the phone has a lock of its own, and looks for a newer Ignis.</summary>
     public void Start()
     {
-        if (Services.Phone.CanLock)
-            LockNow();
+        MoneyIsLocked = Services.Phone.CanLock;
         Services.UseCurrency();
         Home();
+        WatchForMail();
+        CatchUpAsync().Forget("Mail set for later");
         SayIfUnsent();
         CheckForUpdateAsync().Forget("Looking for a newer Ignis");
+        // What was changed just before Ignis was closed may not have gone.
+        BackToChanges();
     }
 
     private const string UpdateCheckedName = "phone-update-checked";
@@ -224,18 +231,41 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>Quotes, invoices and what's owed are out of sight until the fingerprint, face or PIN.</summary>
+    public bool MoneyIsLocked { get; private set; }
+
+    /// <summary>Puts the lock back on the money, whatever screen is showing.</summary>
     public void LockNow()
     {
-        Lock = new LockViewModel(this);
+        MoneyIsLocked = true;
+        if (Current?.IsMoney == true)
+            Lock = new LockViewModel(this);
         OnPropertyChanged(nameof(IsLocked));
+        MoneyChanged();
     }
 
-    internal void Unlocked()
+    /// <summary>Asks for the fingerprint, face or PIN; true once the money may show.</summary>
+    public async Task<bool> UnlockMoneyAsync()
     {
+        if (!MoneyIsLocked)
+            return true;
+        if (!await Services.Phone.UnlockAsync())
+            return false;
+        MoneyIsLocked = false;
+        var waited = Lock is not null;
         Lock = null;
         OnPropertyChanged(nameof(IsLocked));
-        if (Current is { } page)
+        MoneyChanged();
+        if (waited && Current is { } page)
             page.ShownAsync().Forget("Opening " + page.Title);
+        return true;
+    }
+
+    // The screens left open too: a tab kept as it was mustn't still show an amount.
+    private void MoneyChanged()
+    {
+        foreach (var page in stack.Concat(tabs.Values).Distinct().ToList())
+            page.MoneyChanged();
     }
 
     /// <summary>The inbox, every inbox together with more than one mailbox, or the welcome screen when there's no mailbox yet.</summary>
@@ -266,115 +296,6 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             ResetTo(MailListViewModel.AllInboxes(this, first));
     }
 
-    /// <summary>Archives a mail: off the screen at once, with Undo while the server does it.</summary>
-    internal Task ArchiveMail(MailAccount account, MailSummary mail)
-    {
-        if (FolderNames.Archive(Services.Store.ListMailFolders(account.Id)) is { } archive && archive.Path == mail.Folder)
-        {
-            Tell("It's in " + archive.Name + " already.");
-            return Task.CompletedTask;
-        }
-        return MoveMail(account, mail, "Archived", service => service.ArchiveAsync(account, [mail]));
-    }
-
-    /// <summary>Puts a mail in Trash: off the screen at once, with Undo while the server does it.</summary>
-    internal Task TrashMail(MailAccount account, MailSummary mail) =>
-        MoveMail(account, mail, "Moved to Trash", service => service.DeleteAsync(account, [mail]));
-
-    /// <summary>
-    /// Archive, Delete and Move: the mail goes off the lists the moment it's asked, and Undo is offered straight away.
-    /// The server does it behind that; if it says no, the mail comes back and the note says why.
-    /// </summary>
-    internal async Task MoveMail(MailAccount account, MailSummary mail, string said, Func<MailService, Task<IReadOnlyList<MailMoved>>> move)
-    {
-        var hold = Services.Pending.Leave(mail);
-        var undone = false;
-        var moving = Services.MailAsync(move);
-        Tell(said, actionText: "Undo", action: async () =>
-        {
-            undone = true;
-            hold.Dispose();
-            MailChanged().Forget("Showing the mail again");
-            IReadOnlyList<MailMoved> moved;
-            try
-            {
-                moved = await moving;
-            }
-            catch (MailException)
-            {
-                // It never went, so it's back already; what was wrong is said below.
-                return;
-            }
-            if (moved.Count == 0)
-                Tell("The mail server didn't say where it put the mail, so it can't be put back from here. Look in the folder it went to.", problem: true);
-            else
-                await PutBackAsync(account, moved);
-        }, lasts: TimeSpan.FromSeconds(8));
-        MailChanged().Forget("Taking the mail off the list");
-        try
-        {
-            await moving;
-        }
-        catch (MailException e)
-        {
-            Tell(e.Message + " The mail is back where it was.", problem: true);
-        }
-        finally
-        {
-            hold.Dispose();
-        }
-        if (!undone)
-            await MailChanged();
-    }
-
-    /// <summary>Marks a mail read, unread or flagged: shown so at once, and put back as it was if the server says no. True when it worked.</summary>
-    internal async Task<bool> MarkMail(MailAccount account, MailSummary mail, MailMark mark, bool on, bool quiet = false)
-    {
-        var hold = mark == MailMark.Read ? Services.Pending.Set(mail, seen: on) : Services.Pending.Set(mail, flagged: on);
-        MailChanged().Forget("Showing the mark");
-        try
-        {
-            await Services.MailAsync(service => service.MarkAsync(account, [mail], mark, on));
-            return true;
-        }
-        catch (MailException e)
-        {
-            // Opening a mail marks it read; without a signal that's no reason to interrupt the reading.
-            if (quiet)
-                PhoneBackground.Note("Marking a mail", e);
-            else
-                Tell(e.Message, problem: true);
-            return false;
-        }
-        finally
-        {
-            hold.Dispose();
-            await MailChanged();
-        }
-    }
-
-    // Every list of mail that's open, on the screen or kept behind it.
-    private Task MailChanged() =>
-        Task.WhenAll(stack.Concat(tabs.Values).OfType<MailListViewModel>().Distinct().ToList().Select(list => list.MailChanged()));
-
-    /// <summary>Undo after Archive, Delete or Move: puts the mail back where it was and brings the list up to date.</summary>
-    internal async Task PutBackAsync(MailAccount account, IReadOnlyList<MailMoved> moved)
-    {
-        try
-        {
-            await Services.MailAsync(async service =>
-            {
-                foreach (var (_, folder, mail) in MailMoves.PutBack(moved))
-                    await service.MoveAsync(account, mail, folder);
-            });
-        }
-        catch (MailException e)
-        {
-            Tell(e.Message, problem: true);
-        }
-        await MailChanged();
-    }
-
     /// <summary>A folder's mail; the one already open is shown as it was left.</summary>
     public void ShowFolder(MailAccount account, string path) =>
         ResetTo(tabs.TryGetValue(typeof(MailListViewModel), out var page) && page is MailListViewModel { IsAllInboxes: false } list
@@ -397,6 +318,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             Go(new ReaderViewModel(this, account, summary));
     }
 
+    internal string? DraftsOf(string accountId) =>
+        Services.Store.ListMailFolders(accountId).FirstOrDefault(f => f.Role == FolderRole.Drafts)?.Path;
+
     internal string InboxOf(MailAccount account) =>
         Services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Path ?? "INBOX";
 
@@ -418,8 +342,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     /// </summary>
     public bool Back()
     {
-        if (IsLocked)
-            return false;
+        if (Current?.TakesBack() == true)
+            return true;
         if (stack.Count == 1 && !OnMail)
         {
             Home();
@@ -463,6 +387,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     private void Show(PhonePage page)
     {
         Current = page;
+        Lock = MoneyIsLocked && page.IsMoney ? new LockViewModel(this) : null;
+        OnPropertyChanged(nameof(IsLocked));
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(ShowsMailboxes));
         OnPropertyChanged(nameof(ShowsTabs));
@@ -470,16 +396,26 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>The app went out of sight (another app, or the screen off).</summary>
-    public void WentAway(DateTimeOffset now) => wentAway = now;
+    public void WentAway(DateTimeOffset now)
+    {
+        wentAway = now;
+        StopWatching();
+        Current?.GoingAway();
+        SendBeforeLeaving();
+        Services.Phone.DrawWidgets();
+    }
 
     /// <summary>The app is back in sight: locked again after long enough away.</summary>
     public void CameBack(DateTimeOffset now)
     {
-        if (wentAway is { } away && Services.Phone.CanLock && !IsLocked && PhoneLock.LocksAgain(away, now))
+        if (wentAway is { } away && Services.Phone.CanLock && !MoneyIsLocked && PhoneLock.LocksAgain(away, now))
             LockNow();
-        else if (wentAway is not null && !IsLocked && Current is { } page)
+        if (wentAway is not null && !IsLocked && Current is { } page)
             page.CameBackAsync().Forget("Bringing the screen up to date");
         wentAway = null;
+        BackToChanges();
+        WatchForMail();
+        CatchUpAsync().Forget("Mail set for later");
     }
 
     private CancellationTokenSource? noteTimer;
@@ -587,6 +523,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         if (closing)
             return;
         closing = true;
+        sending?.Cancel();
         // A screen closing may want another put up (a mail that couldn't be kept in Drafts opens again), so the list
         // is taken first: nothing is added to it while it is being gone through.
         var pages = stack.Concat(tabs.Values).Distinct().ToList();
@@ -594,6 +531,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         tabs.Clear();
         foreach (var page in pages)
             page.Closed();
+        if (watch is not null)
+            await watch.DisposeAsync();
         await Services.DisposeAsync();
     }
 }

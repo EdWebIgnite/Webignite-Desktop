@@ -38,6 +38,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(TryOut)' != 'true'">
     <Compile Remove="TryOut.cs" />
+    <Compile Remove="TryOutWidgets.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" />

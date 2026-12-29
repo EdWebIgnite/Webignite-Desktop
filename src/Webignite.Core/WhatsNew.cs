@@ -32,6 +32,17 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-29-phone",
+        [
+            "Ignis on Android opens straight on your mail, without a fingerprint. Only quotes, invoices and what's owed ask for it: once, and again after five minutes away.",
+            "Make quotes and invoices on the phone and email them with their PDF from where you are. If you use Xero, your PC puts them in, or approves and emails them, the next time Ignis is open there.",
+            "Tick off, add, change and delete tasks and calendar entries on the phone, with Undo. Your PC does it the next time Ignis is open there, in Google Calendar too when that's where the entry is.",
+            "New mail shows on the phone as it lands while Ignis is open, and you can reply, delete or archive from the notification.",
+            "On the phone, hold a mail to pick several, filter the list, snooze a mail or send one later, search the mail server for what isn't on it, see a conversation as one row, and choose what a swipe does.",
+            "The phone reminds you before an appointment or a task with a time, and says in the morning what's due. Set when in the phone's Settings.",
+            "Put Ignis on the phone's home screen: today, unread mail, your next appointment, or a row of quick buttons. Share a page, photo or file from another app to Ignis as a mail, a task or an appointment.",
+            "Ignis on Android has a fresh look, with the sender's initials beside each mail, and screens and swiped mails that move with your finger.",
+        ], [Phone]),
         new("2026-12-28-phone-speed",
         [
             "Ignis on Android is much quicker: it opens faster, scrolling is smoother, a mail opens at the tap, and going back or changing tabs shows the screen as you left it.",

@@ -55,7 +55,8 @@ public sealed partial class MailListViewModel : PhonePage
 
     [ObservableProperty] public partial bool IsEmpty { get; private set; }
 
-    public string EmptyText => IsSearching ? "Nothing found in the mail on this phone." : "Nothing in this folder.";
+    public string EmptyText => IsSearching ? askedServer ? "Nothing found on this phone or the mail server." : "Nothing found in the mail on this phone."
+        : Filter == MailFilter.All ? "Nothing in this folder." : MailFilters.Empty(Filter);
 
     /// <summary>Mails shown before scrolling down brings the next ones.</summary>
     private const int Page = 300;
@@ -75,6 +76,9 @@ public sealed partial class MailListViewModel : PhonePage
 
     public override async Task ShownAsync()
     {
+        // Settings may have changed them meanwhile.
+        OnPropertyChanged(nameof(SwipeRightDoes));
+        OnPropertyChanged(nameof(SwipeLeftDoes));
         if (fetchedOnce)
         {
             await Reload();
@@ -98,8 +102,13 @@ public sealed partial class MailListViewModel : PhonePage
 
     public override async Task CameBackAsync()
     {
-        if (fetchedOnce && (fetchedAt is not { } at || Services.Now - at >= Fresh))
+        if (!fetchedOnce)
+            return;
+        if (fetchedAt is not { } at || Services.Now - at >= Fresh)
             await Refresh();
+        else
+            // Only a moment away: whatever landed meanwhile comes without a busy mark.
+            await Task.WhenAll(Shown.Select(s => Shell.BringAsync(s.Account.Id)));
     }
 
     /// <summary>The mailboxes and folders this list shows: one, or every mailbox's inbox.</summary>
@@ -127,13 +136,26 @@ public sealed partial class MailListViewModel : PhonePage
         finally
         {
             await Reload();
-            // What's in the inbox now has been seen, so the look for new mail doesn't tell about it later.
-            await Task.Run(() =>
-            {
-                foreach (var (account, path) in Shown)
-                    PhoneMailCheck.Seen(Services, account, path);
-            });
+            await SeenAsync();
+            // A mailbox added meanwhile is watched from now on too.
+            Shell.WatchForMail();
         }
+    }
+
+    // What's in the inbox now has been seen, so the look for new mail doesn't tell about it later.
+    private Task SeenAsync() => Task.Run(() =>
+    {
+        foreach (var (account, path) in Shown)
+            PhoneMailCheck.Seen(Services, account, path);
+    });
+
+    /// <summary>New mail landed while Ignis was open: seen if this list is on the screen, and fetched whole ahead of a tap.</summary>
+    internal async Task Landed(bool onScreen)
+    {
+        fetchedAt = Services.Now;
+        if (onScreen)
+            await SeenAsync();
+        await FetchAheadAsync();
     }
 
     // The newest mail of the inbox, fetched whole so a tap opens it at once.
@@ -214,11 +236,16 @@ public sealed partial class MailListViewModel : PhonePage
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task Open(MailRow row)
     {
+        if (IsPicking)
+        {
+            Pick(row);
+            return;
+        }
         var account = AccountOf(row);
         var drafts = Services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Drafts)?.Path;
         if (row.Summary.Folder != drafts)
         {
-            Shell.Go(new ReaderViewModel(Shell, account, row.Summary));
+            Shell.Go(new ReaderViewModel(Shell, account, row.Summary, [.. row.Conversation]));
             return;
         }
         if (openingDraft)
@@ -233,7 +260,12 @@ public sealed partial class MailListViewModel : PhonePage
                     return (MailComposer.FromDraft(mime, account, row.Summary.Uid), mime);
                 }))
                 && draft is { } opened)
+            {
+                // Written on again, it no longer goes by itself at the time it was set for.
+                if (PhoneLater.DontSend(Services, account.Id, row.Summary.Uid))
+                    Shell.Tell("It was set to go later. Set the time again when you send it.");
                 Shell.Go(new ComposeViewModel(Shell, account, opened.Mail, source: opened.Source));
+            }
         }
         finally
         {
@@ -246,34 +278,56 @@ public sealed partial class MailListViewModel : PhonePage
     [RelayCommand]
     private void Write() => Shell.Go(new ComposeViewModel(Shell, Account, new OutgoingMail { AccountId = Account.Id }));
 
-    /// <summary>Swiped right: archived, with Undo.</summary>
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task ArchiveRow(MailRow row) => Shell.ArchiveMail(AccountOf(row), row.Summary);
+    /// <summary>What a swipe each way does, picked in Settings.</summary>
+    public SwipeDoes SwipeRightDoes => PhoneSwipes.Right(Services);
+    public SwipeDoes SwipeLeftDoes => PhoneSwipes.Left(Services);
 
-    /// <summary>Swiped left: to Trash, with Undo. Mail already in Trash is deleted for good only from the open mail, after a yes.</summary>
+    /// <summary>Swiped right: archived, unless Settings says something else.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task TrashRow(MailRow row)
+    private Task SwipedRight(MailRow row) => Do(SwipeRightDoes, row);
+
+    /// <summary>Swiped left: to Trash, unless Settings says something else.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task SwipedLeft(MailRow row) => Do(SwipeLeftDoes, row);
+
+    private Task Do(SwipeDoes what, MailRow row)
+    {
+        var mail = AllOf(row);
+        return what switch
+        {
+            SwipeDoes.Archive => Shell.ArchiveMail(mail),
+            SwipeDoes.Trash => Shell.TrashMail(mail),
+            SwipeDoes.Read => Shell.MarkMail(mail, MailMark.Read, row.Unread),
+            SwipeDoes.Flag => Shell.MarkMail(row.Flagged ? mail : [mail[^1]], MailMark.Important, !row.Flagged),
+            _ => Task.CompletedTask,
+        };
+    }
+
+    // A conversation's row stands for every mail of it in this folder.
+    private List<MailAt> AllOf(MailRow row)
     {
         var account = AccountOf(row);
-        if (Services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Path == row.Summary.Folder)?.Role == FolderRole.Trash)
-        {
-            Shell.Tell("It's in Trash already. Open it to delete it for good.");
-            return Task.CompletedTask;
-        }
-        return Shell.TrashMail(account, row.Summary);
+        return [.. row.Conversation.Select(m => new MailAt(account, m))];
     }
 
     /// <summary>Something was done to mail: a mail leaving goes off the list this very moment, and the rest is read again.</summary>
     internal Task MailChanged()
     {
+        // Mail found on the server isn't kept on the phone, so what's done to it is remembered here.
+        serverFound = [.. serverFound.Select(Services.Pending.Now).OfType<MailSummary>()];
         for (var i = Mail.Count - 1; i >= 0; i--)
         {
             var row = Mail[i];
             if (Services.Pending.Now(row.Summary) is not { } now)
                 Mail.RemoveAt(i);
-            else if (!ReferenceEquals(now, row.Summary))
-                row.Take(new MailRow(now, row.When, row.FolderName));
+            else
+            {
+                List<MailSummary> all = [.. row.Conversation.Select(Services.Pending.Now).OfType<MailSummary>()];
+                if (!all.SequenceEqual(row.Conversation))
+                    row.Take(new MailRow(now, row.When, row.FolderName, all));
+            }
         }
+        SayPicked();
         return Reload();
     }
 
@@ -296,6 +350,12 @@ public sealed partial class MailListViewModel : PhonePage
     {
         var mine = ++searching;
         var words = text.Trim();
+        if (typed)
+        {
+            StopPicking();
+            (serverFound, askedServer) = ([], false);
+            OnPropertyChanged(nameof(CanAskServer));
+        }
         IsSearching = words.Length > 0;
         if (!IsSearching)
         {
@@ -307,7 +367,13 @@ public sealed partial class MailListViewModel : PhonePage
             await Task.Delay(TypingPause);
         if (mine != searching)
             return;
-        var found = await Task.Run(() => RowsOf(Services.Store.SearchMail([.. Shown.Select(s => s.Account.Id)], words, 100), searchResults: true));
+        var more = serverFound;
+        var found = await Task.Run(() =>
+        {
+            var here = Services.Store.SearchMail([.. Shown.Select(s => s.Account.Id)], words, 100);
+            // Opened since, a mail found on the server may be on the phone as well by now.
+            return RowsOf(more.Count == 0 ? here : here.Concat(more).DistinctBy(MailKey.Of).OrderByDescending(m => m.Date), searchResults: true);
+        });
         if (mine == searching)
             Show(found);
     }
@@ -323,7 +389,8 @@ public sealed partial class MailListViewModel : PhonePage
             return;
         }
         var mine = ++reading;
-        var most = first ?? showing;
+        // Unread or flagged mail may be far down, so with a filter on the whole folder is looked through.
+        var most = Filter == MailFilter.All ? first ?? showing : Math.Max(showing, 5000);
         var rows = await Task.Run(() =>
         {
             var shown = Shown;
@@ -360,13 +427,23 @@ public sealed partial class MailListViewModel : PhonePage
                 _ => mailbox + " · " + folder,
             };
         }
-        return [.. mail.Select(Services.Pending.Now).OfType<MailSummary>()
-            .Select(m => new MailRow(m, PhoneDates.ForList(m.Date, now, zone, CultureInfo.CurrentCulture), Where(m)))];
+        var sends = PhoneLater.Sends(Services);
+        string? Later(MailSummary m) => sends.Count > 0 && SendLater.For(sends, m.AccountId, m.Uid) is { } send
+            && Shell.DraftsOf(m.AccountId) == m.Folder ? "Goes " + SendLater.When(send.SendAt.ToOffset(now.Offset), now) : null;
+        var woken = PhoneLater.Snoozes(Services).Woken;
+        DateTimeOffset Arrived(MailSummary m) => woken.Count == 0 ? m.Date : Snooze.Arrived(m, woken, now);
+        var shown = mail.Select(Services.Pending.Now).OfType<MailSummary>();
+        var threads = !searchResults && PhoneConversations.On(Services)
+            ? MailThreads.Group(shown, Arrived, accounts.Values.Select(a => a.Address))
+            : MailThreads.Single(shown, Arrived);
+        return [.. threads.Where(t => t.Messages.Any(m => MailFilters.Keep(m, Filter)))
+            .Select(t => new MailRow(t.Latest, PhoneDates.ForList(Arrived(t.Latest), now, zone, CultureInfo.CurrentCulture), Later(t.Latest) ?? Where(t.Latest), t.Messages))];
     }
 
     private void Show(IReadOnlyList<MailRow> rows)
     {
         Mail.Show(rows);
+        SayPicked();
         SayIfEmpty();
         OnPropertyChanged(nameof(EmptyText));
     }

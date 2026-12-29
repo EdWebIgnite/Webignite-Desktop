@@ -8,14 +8,12 @@ namespace Webignite.Phone.Android;
 
 /// <summary>
 /// The look for new mail, run by Android's WorkManager about every 15 minutes with a connection, whether Ignis is open
-/// or not (<see cref="PhoneMailCheck"/>), and the notification that says what came. Tapping it opens Ignis.
+/// or not (<see cref="PhoneMailCheck"/>), and the notifications that say what came (<see cref="MailNotes"/>).
 /// </summary>
 [Register("za.co.webignite.ignis.MailCheckWorker")]
 public sealed class MailCheckWorker(Context context, WorkerParameters parameters) : Worker(context, parameters)
 {
     private const string Name = "ignis-new-mail";
-    private const string Channel = "new-mail";
-    private const int NoteId = 1;
 
     /// <summary>Asks Android to run the look every 15 minutes while there's a connection; once asked, it stays asked.</summary>
     public static void Schedule(Context app)
@@ -28,13 +26,29 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
         WorkManager.GetInstance(app).EnqueueUniquePeriodicWork(Name, ExistingPeriodicWorkPolicy.Keep!, (PeriodicWorkRequest)request);
     }
 
+    /// <summary>Runs the look once more at a time of its own: a snoozed mail comes back then, or one set to go later goes.</summary>
+    public static void ScheduleAt(Context app, DateTimeOffset when)
+    {
+        var wait = Math.Max(0, (long)(when - DateTimeOffset.Now).TotalMilliseconds);
+        var constraints = new Constraints.Builder().SetRequiredNetworkType(NetworkType.Connected!).Build();
+        var asked = new OneTimeWorkRequest.Builder(Java.Lang.Class.FromType(typeof(MailCheckWorker)));
+        asked.SetConstraints(constraints);
+        asked.SetInitialDelay(wait, Java.Util.Concurrent.TimeUnit.Milliseconds!);
+        var request = (OneTimeWorkRequest)asked.Build();
+        WorkManager.GetInstance(app).Enqueue(request);
+    }
+
     public override Result DoWork()
     {
         try
         {
+            // What is due first, so a mail back from snooze is among the new mail told about.
+            var later = Task.Run(() => InBackground.WithServicesAsync(services => PhoneLater.RunDueAsync(services), [])).GetAwaiter().GetResult();
+            MailNotes.Tell(ApplicationContext!, later);
             var found = Task.Run(LookAsync).GetAwaiter().GetResult();
-            if (found.Count > 0)
-                Tell(ApplicationContext!, PhoneNewMail.Say(found), PhoneNewMail.Opens(found));
+            if (found.Mail.Count > 0)
+                MailNotes.Tell(ApplicationContext!, found.Mail, found.Buttons);
+            Task.Run(() => ReminderNotes.SayDueAsync(ApplicationContext!)).GetAwaiter().GetResult();
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -44,50 +58,6 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
         return Result.InvokeSuccess()!;
     }
 
-    // The open app's services when Ignis is running; otherwise its own, let go of afterwards.
-    private async Task<IReadOnlyList<ArrivedMail>> LookAsync()
-    {
-        if (PhoneApp.Shell?.Services is { } open)
-            return await PhoneMailCheck.RunAsync(open);
-        var phone = PhoneApp.Phone ?? new AndroidPhone(ApplicationContext!, () => null);
-        if (!File.Exists(Path.Combine(phone.DataFolder, "ignis-phone.db")))
-            return [];
-        await using var services = new PhoneServices(phone);
-        return await PhoneMailCheck.RunAsync(services);
-    }
-
-    // What tapping it opens travels in the intent; MainActivity reads it back (MainActivity.Opened).
-    internal const string AccountExtra = "ignis.account";
-    internal const string FolderExtra = "ignis.folder";
-    internal const string UidExtra = "ignis.uid";
-
-    private static void Tell(Context context, NewMailNote note, MailTarget target)
-    {
-        if (context.GetSystemService(Context.NotificationService) is not NotificationManager manager)
-            return;
-        manager.CreateNotificationChannel(new NotificationChannel(Channel, "New mail", NotificationImportance.Default)
-        {
-            Description = "New mail in your inboxes, looked for about every 15 minutes.",
-        });
-        var open = new Intent(context, typeof(MainActivity));
-        open.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop);
-        open.PutExtra(AccountExtra, target.AccountId);
-        open.PutExtra(FolderExtra, target.Folder);
-        open.PutExtra(UidExtra, target.Uid is { } uid ? (long)uid : -1L);
-        var tap = PendingIntent.GetActivity(context, 0, open, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
-        var builder = new Notification.Builder(context, Channel)
-            .SetSmallIcon(Resource.Drawable.ic_mail)!
-            .SetContentTitle(note.Title)!
-            .SetContentText(note.Text)!
-            .SetContentIntent(tap)!
-            .SetAutoCancel(true)!;
-        if (note.Lines.Count > 0)
-        {
-            var style = new Notification.InboxStyle();
-            foreach (var line in note.Lines)
-                style.AddLine(line);
-            builder.SetStyle(style);
-        }
-        manager.Notify(NoteId, builder.Build());
-    }
+    private static Task<(IReadOnlyList<ArrivedMail> Mail, IReadOnlyList<NoteButton> Buttons)> LookAsync() =>
+        InBackground.WithServicesAsync(async services => (await PhoneMailCheck.RunAsync(services), PhoneMailActions.Buttons(services)), ([], []));
 }
