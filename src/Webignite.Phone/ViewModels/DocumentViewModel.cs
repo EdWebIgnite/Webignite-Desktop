@@ -56,14 +56,27 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
 
     private Client? client;
 
-    public override Task ShownAsync()
+    /// <summary>The last reading; the tests wait for it.</summary>
+    internal Task Reading { get; private set; } = Task.CompletedTask;
+
+    private int reading;
+
+    public override Task ShownAsync() => Reading = ReadAsync();
+
+    // It and the clients are unlocked away from the thread that draws the screen.
+    private async Task ReadAsync()
     {
-        Stored = Services.Store.Get(documentId);
+        var mine = ++reading;
+        var (found, clients) = await Task.Run(() => (Services.Store.Get(documentId), Services.Store.ListClients()));
+        // A newer reading is on its way.
+        if (mine != reading)
+            return;
+        Stored = found;
         if (Stored is not { } stored)
         {
             Say("This is no longer on the PC.", problem: true);
             OnPropertyChanged(string.Empty);
-            return Task.CompletedTask;
+            return;
         }
         var doc = stored.Document;
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
@@ -88,9 +101,8 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         Total = Money.Show(doc.Total ?? 0, doc.Currency);
         var outstanding = Receivables.Outstanding(stored);
         Owing = !IsQuote && outstanding > 0 && outstanding != (doc.Total ?? 0) ? Money.Show(outstanding, doc.Currency) + " still owed" : "";
-        client = ClientDirectory.Find(Services.Store.ListClients(), doc.Customer.Name);
+        client = ClientDirectory.Find(clients, doc.Customer.Name);
         OnPropertyChanged(string.Empty);
-        return Task.CompletedTask;
     }
 
     // What can be done with it from here.

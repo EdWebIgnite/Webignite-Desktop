@@ -39,7 +39,7 @@
     <DockPanel>
       <Border DockPanel.Dock="Top" Background="{DynamicResource Bar}" Padding="4,6" MinHeight="56">
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Panel Grid.Column="0" VerticalAlignment="Center">
+          <Panel x:Name="Corner" Grid.Column="0" VerticalAlignment="Center">
             <Button Classes="bar" Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}" ToolTip.Tip="Back">
               <Path Classes="icon" Data="{StaticResource Icon.Back}" />
             </Button>
@@ -53,7 +53,7 @@
             <TextBlock Text="{Binding Current.Subtitle}" Foreground="{DynamicResource BarMuted}" FontSize="{DynamicResource Text12}"
                        TextTrimming="CharacterEllipsis" IsVisible="{Binding Current.Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
-          <ProgressBar Grid.Column="2" IsIndeterminate="True" Width="28" Height="4" Margin="0,0,12,0" VerticalAlignment="Center"
+          <ProgressBar Grid.Column="2" IsIndeterminate="{Binding Current.IsBusy, FallbackValue=False}" Width="28" Height="4" Margin="0,0,12,0" VerticalAlignment="Center"
                        Foreground="{DynamicResource BarText}" Background="Transparent" IsVisible="{Binding Current.IsBusy, FallbackValue=False}" />
         </Grid>
       </Border>

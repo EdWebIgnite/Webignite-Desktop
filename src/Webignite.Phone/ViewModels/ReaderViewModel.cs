@@ -129,24 +129,36 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     [ObservableProperty] public partial bool ShowsMore { get; private set; }
 
     [RelayCommand]
-    private void Reply() => Answer(all: false);
+    private Task Reply() => Answer(all: false);
 
     [RelayCommand]
-    private void ReplyAll() => Answer(all: true);
+    private Task ReplyAll() => Answer(all: true);
 
-    private void Answer(bool all)
+    private Task Answer(bool all) => Write(message => MailComposer.Reply(message, Account, [.. Services.Store.ListMailAccounts().Select(a => a.Address)], all),
+        (start, _) => new ComposeViewModel(Shell, Account, start, answering: Summary));
+
+    [RelayCommand]
+    private Task Forward() => Write(message => MailComposer.Forward(message, Account),
+        (start, message) => new ComposeViewModel(Shell, Account, start, source: message));
+
+    private bool writing;
+
+    // The mail is taken apart again for the answer, quotes, files and all, away from the thread that draws the screen.
+    private async Task Write(Func<byte[], OutgoingMail> start, Func<OutgoingMail, byte[], ComposeViewModel> page)
     {
-        if (mime is null)
+        if (mime is not { } message || writing)
             return;
-        var own = Services.Store.ListMailAccounts().Select(a => a.Address).ToList();
-        Shell.Go(new ComposeViewModel(Shell, Account, MailComposer.Reply(mime, Account, own, all), answering: Summary));
-    }
-
-    [RelayCommand]
-    private void Forward()
-    {
-        if (mime is not null)
-            Shell.Go(new ComposeViewModel(Shell, Account, MailComposer.Forward(mime, Account), source: mime));
+        writing = true;
+        try
+        {
+            var mail = await Task.Run(() => start(message));
+            if (Shell.Current == this)
+                Shell.Go(page(mail, message));
+        }
+        finally
+        {
+            writing = false;
+        }
     }
 
     [RelayCommand]

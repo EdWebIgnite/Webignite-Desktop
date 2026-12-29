@@ -37,7 +37,8 @@ public sealed partial class PhoneShell
     /// </summary>
     internal Task TrashMail(IReadOnlyList<MailAt> mail)
     {
-        List<MailAt> going = [.. mail.Where(m => RoleOf(m) != FolderRole.Trash)];
+        var role = Roles(mail);
+        List<MailAt> going = [.. mail.Where(m => role(m) != FolderRole.Trash)];
         if (going.Count == 0)
         {
             Tell(mail.Count == 1 ? "It's in Trash already. Open it to delete it for good." : "They're in Trash already. Open one to delete it for good.");
@@ -49,7 +50,8 @@ public sealed partial class PhoneShell
     /// <summary>Junk goes to the mailbox's junk folder, and mail wrongly in there goes back to its inbox.</summary>
     internal Task JunkMail(IReadOnlyList<MailAt> mail)
     {
-        var back = mail.All(m => RoleOf(m) == FolderRole.Junk);
+        var role = Roles(mail);
+        var back = mail.All(m => role(m) == FolderRole.Junk);
         var folders = mail.Select(m => m.Account).DistinctBy(a => a.Id).ToDictionary(a => a.Id,
             a => back ? InboxOf(a) : Services.Store.ListMailFolders(a.Id).FirstOrDefault(f => f.Role == FolderRole.Junk)?.Path);
         List<MailAt> going = [.. mail.Where(m => folders[m.Account.Id] is { } to && to != m.Mail.Folder)];
@@ -101,8 +103,12 @@ public sealed partial class PhoneShell
         }
     }
 
-    private FolderRole? RoleOf(MailAt mail) =>
-        Services.Store.ListMailFolders(mail.Account.Id).FirstOrDefault(f => f.Path == mail.Mail.Folder)?.Role;
+    // Each mailbox's folders are read once, however many mails were picked.
+    private Func<MailAt, FolderRole?> Roles(IReadOnlyList<MailAt> mail)
+    {
+        var folders = mail.Select(m => m.Account.Id).Distinct().ToDictionary(id => id, id => Services.Store.ListMailFolders(id));
+        return m => folders[m.Account.Id].FirstOrDefault(f => f.Path == m.Mail.Folder)?.Role;
+    }
 
     internal Task MoveMail(MailAccount account, MailSummary mail, string said, Func<MailService, Task<IReadOnlyList<MailMoved>>> move) =>
         MoveMail([new(account, mail)], said, (service, _, _) => move(service));

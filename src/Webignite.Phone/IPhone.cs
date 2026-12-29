@@ -73,4 +73,16 @@ public interface IMailViewer : IDisposable
     Control View { get; }
 
     void Show(string html, bool pictures);
+
+    /// <summary>
+    /// Its screen is coming in (<see cref="Controls.ScreenChange"/>): out of sight while the screen before fades out,
+    /// then fading in, sliding from <paramref name="fromX"/> to its place all the while.
+    /// </summary>
+    void Arrive(double fromX, TimeSpan takes);
+
+    /// <summary>Its screen is going: fades out as that does, sliding to <paramref name="toX"/>.</summary>
+    void Leave(double toX, TimeSpan takes);
+
+    /// <summary>Its screen lies still: all in sight, in its place.</summary>
+    void Rest();
 }

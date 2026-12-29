@@ -30,6 +30,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     /// <summary>How many screens deep: one more slides in, one fewer slides off.</summary>
     public int Depth => stack.Count;
 
+    /// <summary>The mailboxes and folders as last read, so Mailboxes opens filled (<see cref="MailboxesViewModel"/>).</summary>
+    internal IReadOnlyList<MailboxGroup> KeptMailboxes { get; set; } = [];
+
     public bool CanGoBack => stack.Count > 1;
 
     /// <summary>The mailboxes button, on a folder's list at the bottom of the stack.</summary>

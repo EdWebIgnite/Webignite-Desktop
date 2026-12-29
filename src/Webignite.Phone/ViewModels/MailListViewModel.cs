@@ -182,7 +182,9 @@ public sealed partial class MailListViewModel : PhonePage
     /// <summary>Scrolled near the end: the next mails, from the phone when it has them, otherwise from the server.</summary>
     public async Task MoreAsync()
     {
-        if (IsBusy || IsSearching || noOlder)
+        // In another order the whole folder is in the list already, and older mail would land anywhere in it: that is
+        // asked for with the button under the list, not by scrolling.
+        if (IsBusy || IsSearching || noOlder || Order != MailOrder.Newest)
             return;
         if (folderRows.Count >= showing)
         {
@@ -199,7 +201,10 @@ public sealed partial class MailListViewModel : PhonePage
     public async Task Older()
     {
         noOlder = false;
-        await MoreAsync();
+        if (Order == MailOrder.Newest)
+            await MoreAsync();
+        else if (!IsBusy && !IsSearching)
+            await Busy(OlderAsync);
     }
 
     private async Task OlderAsync()
@@ -374,16 +379,34 @@ public sealed partial class MailListViewModel : PhonePage
             await Task.Delay(TypingPause);
         if (mine != searching)
             return;
+        var order = Order = PhoneMailOrder.Get(Services);
         var more = serverFound;
+        // The search for what was typed before stops: each one looks through all the mail on the phone.
+        stopFinding?.Invoke();
+        using var source = new CancellationTokenSource();
+        var (cancel, stop) = (source.Token, (Action)source.Cancel);
+        stopFinding = stop;
         var found = await Task.Run(() =>
         {
-            var here = Services.Store.SearchMail([.. Shown.Select(s => s.Account.Id)], words, 100);
+            IReadOnlyList<MailSummary> here;
+            try
+            {
+                here = Services.Store.SearchMail([.. Shown.Select(s => s.Account.Id)], words, 100, cancel: cancel);
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
             // Opened since, a mail found on the server may be on the phone as well by now.
-            return RowsOf(more.Count == 0 ? here : here.Concat(more).DistinctBy(MailKey.Of).OrderByDescending(m => m.Date), searchResults: true);
+            return RowsOf(more.Count == 0 ? here : here.Concat(more).DistinctBy(MailKey.Of).OrderByDescending(m => m.Date), searchResults: true, order);
         });
-        if (mine == searching)
+        if (stopFinding == stop)
+            stopFinding = null;
+        if (mine == searching && found is not null)
             Show(found);
     }
+
+    private Action? stopFinding;
 
     private int reading;
 
@@ -396,13 +419,16 @@ public sealed partial class MailListViewModel : PhonePage
             return;
         }
         var mine = ++reading;
-        // Unread or flagged mail may be far down, so with a filter on the whole folder is looked through.
-        var most = Filter == MailFilter.All ? first ?? showing : Math.Max(showing, 5000);
+        // Picked on any mail list, it holds for this one too.
+        var order = Order = PhoneMailOrder.Get(Services);
+        // Unread or flagged mail may be far down, and so is the oldest, so with a filter on or in another order the whole
+        // folder is looked through.
+        var most = Filter == MailFilter.All && order == MailOrder.Newest ? first ?? showing : Math.Max(showing, 5000);
         var rows = await Task.Run(() =>
         {
             var shown = Shown;
             var mail = shown.SelectMany(s => Services.Store.ListMailSummaries(s.Account.Id, s.Path, most));
-            return RowsOf(shown.Count > 1 ? mail.OrderByDescending(m => m.Date).Take(most) : mail, searchResults: false);
+            return RowsOf(shown.Count > 1 ? mail.OrderByDescending(m => m.Date).Take(most) : mail, searchResults: false, order);
         });
         // A newer reading is on its way, or a search began meanwhile.
         if (mine != reading)
@@ -414,7 +440,7 @@ public sealed partial class MailListViewModel : PhonePage
 
     // Search results say the folder each mail is in; every inbox together says the mailbox. Mail that is leaving is
     // left out, and marks the server hasn't answered to yet are shown (MailPending).
-    private List<MailRow> RowsOf(IEnumerable<MailSummary> mail, bool searchResults)
+    private List<MailRow> RowsOf(IEnumerable<MailSummary> mail, bool searchResults, MailOrder order)
     {
         var now = Services.Now;
         var zone = Services.Clock.LocalTimeZone;
@@ -443,7 +469,9 @@ public sealed partial class MailListViewModel : PhonePage
         var threads = !searchResults && PhoneConversations.On(Services)
             ? MailThreads.Group(shown, Arrived, accounts.Values.Select(a => a.Address))
             : MailThreads.Single(shown, Arrived);
-        return [.. threads.Where(t => t.Messages.Any(m => MailFilters.Keep(m, Filter)))
+        var kept = threads.Where(t => t.Messages.Any(m => MailFilters.Keep(m, Filter)));
+        // Newest first is how they come; any other order is made here.
+        return [.. (order == MailOrder.Newest ? kept : MailOrders.Sort(kept, order, Arrived))
             .Select(t => new MailRow(t.Latest, PhoneDates.ForList(Arrived(t.Latest), now, zone, CultureInfo.CurrentCulture), Later(t.Latest) ?? Where(t.Latest), t.Messages))];
     }
 

@@ -17,10 +17,20 @@ public sealed partial class PhoneShell
     internal void Change(PhoneChange change, string said)
     {
         Services.Queue.Add(change);
-        PhoneReminders.Plan(Services);
+        PlanSoon();
         ShowChanges();
         Tell(said, actionText: "Undo", action: () => TakeBackAsync(change), lasts: PhoneChanges.UndoFor);
         SendSoon();
+    }
+
+    /// <summary>The planning under way; the tests wait for it.</summary>
+    internal Task Planning { get; private set; } = Task.CompletedTask;
+
+    // Away from the screen: finding the next reminder opens the whole calendar and task list.
+    private void PlanSoon()
+    {
+        Planning = Task.Run(() => PhoneReminders.Plan(Services));
+        Planning.Forget("Planning the next reminder");
     }
 
     private Task TakeBackAsync(PhoneChange change)
@@ -30,7 +40,7 @@ public sealed partial class PhoneShell
         else
         {
             Note = null;
-            PhoneReminders.Plan(Services);
+            PlanSoon();
             ShowChanges();
         }
         return Task.CompletedTask;

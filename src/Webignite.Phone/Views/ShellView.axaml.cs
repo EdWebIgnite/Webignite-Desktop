@@ -27,5 +27,33 @@ public partial class ShellView : UserControl
         top = null;
     }
 
+    private PhoneShell? watched;
+    private int changes;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (watched is not null)
+            watched.PropertyChanged -= ScreenChanged;
+        watched = DataContext as PhoneShell;
+        if (watched is not null)
+            watched.PropertyChanged += ScreenChanged;
+    }
+
+    // Back and Mailboxes share the bar's corner, so the second tap of a double tap would land on the other one: the
+    // corner takes no tap for a moment after the screen changes.
+    private void ScreenChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PhoneShell.Current))
+            return;
+        var mine = ++changes;
+        Corner.IsHitTestVisible = false;
+        Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+        {
+            if (mine == changes)
+                Corner.IsHitTestVisible = true;
+        }, TimeSpan.FromMilliseconds(350));
+    }
+
     private void OnBack(object? sender, RoutedEventArgs e) => e.Handled = DataContext is PhoneShell shell && shell.Back();
 }
