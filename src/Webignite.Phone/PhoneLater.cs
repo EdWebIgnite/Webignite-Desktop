@@ -55,9 +55,11 @@ public static class PhoneLater
             ?? await service.CreateFolderAsync(account, null, Snooze.FolderName);
         // Remembered before it is moved: a snooze whose mail never went is dropped when its time comes, but a mail
         // moved and not remembered would stay away for good.
+        // Snoozed before and put back with Undo, its earlier time no longer counts: it would bring the mail back too soon.
+        var again = mail.Select(m => m.MessageId!.Trim()).ToHashSet(StringComparer.Ordinal);
         Change(services, now => now with
         {
-            Snoozed = [.. now.Snoozed, .. mail.Select(m => new SnoozedMail
+            Snoozed = [.. now.Snoozed.Where(s => s.AccountId != account.Id || !again.Contains(s.MessageId)), .. mail.Select(m => new SnoozedMail
             {
                 AccountId = account.Id, MessageId = m.MessageId!.Trim(), BackTo = m.Folder, Until = until, Subject = m.Subject,
             })],

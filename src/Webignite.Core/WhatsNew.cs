@@ -32,6 +32,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-30-phone-fixes",
+        [
+            "A mail you are writing on the phone is kept in Drafts when you switch to another app, and one that can't be sent or kept for want of signal comes back up as you typed it.",
+            "When your PC couldn't do something you asked on the phone, such as emailing an invoice, the phone goes on saying so until you tap OK, and the PC says it too.",
+            "Quotes, invoices and what's owed stay out of the picture Android shows in its list of recent apps (Android 13 and newer).",
+        ], [Phone, Mail, Billing]),
         new("2026-12-30-phone-smooth",
         [
             "On the phone one screen now takes the place of another cleanly: the old one fades out before the new one shows, as in Android's own apps, and an open mail comes in with it.",

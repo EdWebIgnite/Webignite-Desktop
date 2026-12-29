@@ -224,9 +224,14 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         IsBusy = true;
         try
         {
+            // The PC may have made it final or sent it since this phone last looked, so its copy is brought up to date
+            // first; the number comes from the same server, so there is signal or it stops here anyway.
+            await Services.SyncBusinessAsync();
             var (issued, problem) = await Task.Run(() => Services.Billing.IssueAsync(documentId));
             if (issued is null)
             {
+                // Shown as it is now, which may be final and sent.
+                await ShownAsync();
                 Say(problem ?? "", problem: true);
                 return;
             }

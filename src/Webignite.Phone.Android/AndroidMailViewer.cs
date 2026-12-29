@@ -135,6 +135,9 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         // Whether this mail's words have been in the viewer yet, and a count that tells a late answer from a current one.
         private bool shownOnce;
         private int showing;
+#if TRYOUT
+        private readonly System.Diagnostics.Stopwatch asked = new();
+#endif
 
         /// <summary>
         /// Does what the screen around it does (<see cref="ScreenChange"/>), with Android's own animation as Ignis can't
@@ -184,6 +187,10 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
             if (web is null || html is null)
                 return;
             web.Settings.BlockNetworkLoads = !pictures;
+#if TRYOUT
+            if (!shownOnce)
+                asked.Restart();
+#endif
             if (!shownOnce)
             {
                 // Used for the mail before: out of sight until this one's words are in it, or after a moment whatever
@@ -241,6 +248,11 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         // The viewer says the page just loaded is the one it draws from now on: whatever was in it before is gone.
         private void Shown()
         {
+#if TRYOUT
+            // For the emulated phone's check: how long a mail's words take, which a picture of the screen can't time.
+            if (!shownOnce)
+                global::Android.Util.Log.Info("IgnisTryOut", $"Words after {asked.ElapsedMilliseconds} ms");
+#endif
             showing++;
             shownOnce = true;
             web?.Animate()?.Alpha(1)?.SetDuration(90)?.Start();

@@ -79,10 +79,34 @@ public sealed class MainActivity : AvaloniaMainActivity
     // A new mail notification was tapped, or anything else outside opened Ignis: done once.
     private void Opened(Intent? intent)
     {
+        // Opened again from the recent apps list after Android closed it, Ignis is handed the intent it was first opened
+        // by: that share, mail link or notification was dealt with then.
+        if (intent is not null && intent.Flags.HasFlag(ActivityFlags.LaunchedFromHistory))
+            return;
         if (MailNotes.Take(intent) is { } target)
             PhoneApp.Open(target);
         else
             Places.Take(this, intent);
+    }
+
+    private ViewModels.PhoneShell? watched;
+
+    // Android shows a picture of the last screen in its list of recent apps, also after the money has locked again. A
+    // screen with amounts on it is left out of that picture (Android 13 and newer; screenshots still work).
+    private void KeepMoneyOutOfRecents()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(33) || PhoneApp.Shell is not { } shell)
+            return;
+        if (watched != shell)
+        {
+            watched = shell;
+            shell.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(shell.ShowsMoney) or nameof(shell.IsLocked) && Showing is { IsFinishing: false } screen && OperatingSystem.IsAndroidVersionAtLeast(33))
+                    screen.SetRecentsScreenshotEnabled(!shell.ShowsMoney);
+            };
+        }
+        SetRecentsScreenshotEnabled(!shell.ShowsMoney);
     }
 
     private const int Asking = 7301;
@@ -118,6 +142,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         // "Remove animations" in the phone's accessibility settings sets this to nought.
         Motion.On = global::Android.Provider.Settings.Global.GetFloat(ContentResolver, global::Android.Provider.Settings.Global.AnimatorDurationScale, 1) > 0;
         PhoneApp.Shell?.CameBack(DateTimeOffset.Now);
+        KeepMoneyOutOfRecents();
         MailNotes.Clear(this);
 #if TRYOUT
         TryOut.Follow(PhoneApp.Shell);

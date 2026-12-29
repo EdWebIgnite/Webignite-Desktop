@@ -207,6 +207,9 @@ adb shell am start -W -a android.intent.action.SENDTO -d "mailto:thandi%40exampl
 show 8-mail-link 3
 running "A mail link opens a mail"
 
+# How long each mail's words took to be in the viewer, from the app itself.
+echo "A mail's words were there after (ms): $(adb logcat -d -s IgnisTryOut:I | grep -oE "Words after [0-9]+" | grep -oE "[0-9]+" | tr '\n' ' ')"
+
 # The made-up mailbox has no password and no server, which Ignis notes, rightly, whenever it would fetch or mark mail.
 if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -vE "Ignis: [^:]+: The password for tryout@"; then
   echo "FAIL Something went wrong along the way (above)"

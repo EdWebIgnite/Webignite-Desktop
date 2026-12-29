@@ -593,6 +593,7 @@ Settle();
 var billingPage = (BillingViewModel)shell.Current!;
 Check("Billing opens on invoices, newest first, with what's owed and overdue", billingPage.ShowsInvoices && billingPage.Documents.Count == 5
     && billingPage.Headline.Contains("overdue", StringComparison.Ordinal));
+Check("With money on the screen it is kept out of Android's picture of recent apps", shell.ShowsMoney);
 Save("billing");
 Check("A problem coming up doesn't move the invoices either", StaysPut(billingPage));
 billingPage.ShowQuotesCommand.Execute(null);
@@ -641,6 +642,7 @@ Check("Billing waits for the fingerprint, with the tabs still there", shell.IsLo
 Save("locked");
 shell.ShowClientsCommand.Execute(null);
 Settle();
+Check("Nor is there money on the screen then for Android's picture of recent apps", !shell.ShowsMoney);
 Check("Clients opens without it, and leaves out what's owed", !shell.IsLocked && ((ClientsViewModel)shell.Current!).Clients is { Count: 5 } unowed && unowed.All(c => !c.IsOwing));
 Save("clients-locked");
 clientsPage = (ClientsViewModel)shell.Current!;

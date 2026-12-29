@@ -298,28 +298,40 @@ public sealed class AppServices : IDisposable
         phoneWaits = false;
         try
         {
-            var done = await new PhoneChangesTaker(Store, new ProjectService(Store, () => Me().Id, null, Projects.AttachmentsFolder), GoogleDiaries, new PhoneXero(this)).ApplyAsync();
-            phoneWaits = done.Waiting;
-            if (done.Tasks)
+            // Once more for what a sync brought while the last ones were being done: nothing else would look at those.
+            for (var round = 0; round < 5 && !disposed && await DoPhoneChangesOnceAsync(); round++)
             {
-                Projects.ChangedElsewhere();
-                TaskMoving.TodosChanged(this);
             }
-            if (done.Calendar)
-            {
-                GoogleDiaries.ChangedFromPhone();
-                AreasChanged?.Invoke(["calendar"]);
-            }
-            if (done.Documents)
-                AreasChanged?.Invoke(["documents", "clients"]);
-            // The answers go even when nothing changed here, or the phone would keep waiting for them.
-            if (!done.Waiting && new PhoneInbox(Store).Answers().Count > 0)
-                SendSoon();
         }
         finally
         {
             doingPhoneChanges = false;
+            // Whatever is left, for whatever reason, is looked at again after the next sync.
+            if (!disposed)
+                phoneWaits = new PhoneInbox(Store).ToDo().Count > 0;
         }
+    }
+
+    // True when more came in meanwhile and nothing is waiting for Google or Xero.
+    private async Task<bool> DoPhoneChangesOnceAsync()
+    {
+        var done = await new PhoneChangesTaker(Store, new ProjectService(Store, () => Me().Id, null, Projects.AttachmentsFolder), GoogleDiaries, new PhoneXero(this)).ApplyAsync();
+        if (done.Tasks)
+        {
+            Projects.ChangedElsewhere();
+            TaskMoving.TodosChanged(this);
+        }
+        if (done.Calendar)
+        {
+            GoogleDiaries.ChangedFromPhone();
+            AreasChanged?.Invoke(["calendar"]);
+        }
+        if (done.Documents)
+            AreasChanged?.Invoke(["documents", "clients"]);
+        // The answers go even when nothing changed here, or the phone would keep waiting for them.
+        if (!done.Waiting && new PhoneInbox(Store).Answers().Count > 0)
+            SendSoon();
+        return !done.Waiting && new PhoneInbox(Store).ToDo().Count > 0;
     }
 
     /// <summary>Shows amounts in the currency as saved now. True when that is another one than before.</summary>
