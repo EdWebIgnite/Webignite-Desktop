@@ -33,7 +33,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         // Once the first screen is up and nothing is moving, the viewer mail opens in is made ready.
         new Handler(Looper.MainLooper!).PostDelayed(() => Looper.MyQueue().AddIdleHandler(new WhenIdle(() =>
         {
-            if (Showing == this && !IsFinishing && global::Android.Provider.Settings.Global.GetInt(ContentResolver, "ignis_noweb", 0) == 0)
+            if (Showing == this && !IsFinishing)
                 AndroidMailViewer.Ready(this);
         })), 1500);
         // Android 13 and newer ask the person once whether Ignis may say when new mail comes.

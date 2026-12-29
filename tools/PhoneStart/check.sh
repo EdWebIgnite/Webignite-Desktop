@@ -95,6 +95,14 @@ until_shows() {
   done
 }
 
+opened() {
+  local since=$SECONDS
+  until shows | grep -q "Mail number"; do
+    if [ $((SECONDS - since)) -ge "$1" ]; then return 1; fi
+    sleep 0.3
+  done
+}
+
 # Until the list has stopped moving: a tap on one that still glides stops it, and lands on another mail.
 still() {
   local before="" now
@@ -151,6 +159,13 @@ declare -A mails
 for round in 1 2 3 4; do
   for n in 1 2 3; do
     adb shell input tap $middle $((high * (20 + n * 12) / 100))
+    # A tap right after a scroll can be taken as stopping the scroll, which nobody would see on the screen. Then a
+    # person taps again, and so does this, once.
+    if ! opened 5; then
+      echo "The first tap on mail $n opened nothing; tapping again"
+      show "tap-lost-$round-$n" 0
+      adb shell input tap $middle $((high * (20 + n * 12) / 100))
+    fi
     until_shows "Mail number" "The tap on mail $n opened nothing"
     if [ "$round" = 1 ]; then
       show "3-mail-$n" 3
@@ -222,8 +237,8 @@ adb shell am start -W -a android.intent.action.SENDTO -d "mailto:thandi%40exampl
 show 8-mail-link 3
 running "A mail link opens a mail"
 
-# The made-up mailbox has no server to tell that a mail was read, which Ignis notes, rightly.
-if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -v "Ignis: Marking a mail: The password for tryout@"; then
+# The made-up mailbox has no password, so it can neither mark a mail as read nor look for new ones, which Ignis notes, rightly.
+if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -vE "Ignis: (Marking a mail|Bringing new mail for tryout@webignite.example): The password for tryout@"; then
   echo "FAIL Something went wrong along the way (above)"
   exit 1
 fi

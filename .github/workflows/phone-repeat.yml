@@ -25,8 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['android-34;google_apis', 'android-34;default', 'android-36;google_apis']
-        noweb: [0, 1]
+        image: ['android-34;default', 'android-36;google_apis']
+        go: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       IMAGE: system-images;${{ matrix.image }};x86_64
     steps:
@@ -54,4 +54,4 @@ jobs:
         run: |
           timeout 240 adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
-          tools/PhoneStart/probe.sh "$(find apk -name '*-Signed.apk' | head -n 1)" ${{ matrix.noweb }}
+          tools/PhoneStart/check.sh "$(find apk -name '*-Signed.apk' | head -n 1)" pictures
