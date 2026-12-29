@@ -54,13 +54,16 @@ public sealed partial class MailRulesPart(AppServices services, MailViewModel pa
         (account, path) => services.Store.ListMailFolders(account).FirstOrDefault(f => f.Path == path)?.Name ?? path,
         keyword => page.CategoryList.FirstOrDefault(c => c.Keyword.Equals(keyword, StringComparison.OrdinalIgnoreCase))?.Name ?? keyword);
 
-    /// <summary>Does what was planned, with Undo.</summary>
-    internal async Task RunRulesNow(IReadOnlyList<RuleOutcome> outcomes)
+    /// <summary>Does what was planned, with Undo. Returns how many mails changed, and what went wrong if not all could be.</summary>
+    internal async Task<(int Changed, string? Problem)> RunRulesNow(IReadOnlyList<RuleOutcome> outcomes)
     {
-        void Problem(string e) => page.SetStatus("A mail rule couldn't finish: " + e, true);
-        var done = await services.MailCheck.CarryAsync(outcomes, Problem);
+        var problems = new List<string>();
+        var done = await services.MailCheck.CarryAsync(outcomes, problems.Add);
+        if (problems.Count > 0)
+            page.SetStatus("A mail rule couldn't finish: " + string.Join(" ", problems), true);
         if (done.Count > 0)
             services.OfferUndo($"The mail rules changed {MailViewModel.Count(done.Count)}", () => UndoRules(done).Forget("Undoing the mail rules", tell: true));
+        return (done.Count, problems.Count == 0 ? null : string.Join(" ", problems));
     }
 
     private async Task UndoRules(IReadOnlyList<RuleDone> done)

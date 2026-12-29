@@ -26,6 +26,9 @@ public static class PhoneSwipes
     /// <summary>How far the finger moves before it counts as a swipe rather than a tap.</summary>
     public const double Starts = 10;
 
+    /// <summary>How far up or down, and more so than across, before it is the list that scrolls.</summary>
+    public const double Scrolls = 6;
+
     /// <summary>How much of the row's width a mail dragged slowly has to go to act.</summary>
     public const double Far = 0.35;
 
@@ -42,7 +45,7 @@ public static class PhoneSwipes
     public static bool? IsSwipe(double dx, double dy)
     {
         var (across, down) = (Math.Abs(dx), Math.Abs(dy));
-        if (down >= Starts && down >= across)
+        if (down >= Scrolls && down >= across)
             return false;
         return across >= Starts && across > down * 1.2 ? true : null;
     }

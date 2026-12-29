@@ -372,7 +372,7 @@ public static class FridayLines
             return null;
         var parts = new List<string>
         {
-            result.Overdue.Count == 0 ? "nothing overdue" : $"{Wording.Count(result.Overdue.Count, "invoice")} overdue, {Money.Show(result.Overdue.Sum(o => o.Amount))}",
+            result.Overdue.Count == 0 ? "nothing overdue" : $"{Wording.Count(result.Overdue.Count, "invoice")} overdue, {Money.ShowSum(result.Overdue.Select(o => (o.Amount, o.Currency)))}",
         };
         if (result.Payments.Count > 0)
             parts.Add(result.Payments.Count == 1 ? "1 payment came in" : $"{result.Payments.Count} payments came in");

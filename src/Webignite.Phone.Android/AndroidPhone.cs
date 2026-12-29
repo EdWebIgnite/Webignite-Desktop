@@ -87,15 +87,30 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
         return answer.Task;
     }
 
-    public IMailViewer NewMailViewer() => new AndroidMailViewer(activity() ?? app, OpenLink);
+    public IMailViewer NewMailViewer() => new AndroidMailViewer(activity() ?? app, link =>
+    {
+        // Through the app's frame, so a mail link opens here and a link nothing opens is said.
+        if (PhoneApp.Shell is { } shell)
+            shell.OpenLink(link);
+        else
+            OpenLink(link);
+    });
 
-    public void OpenLink(Uri link)
+    public bool OpenLink(Uri link)
     {
         if (link.Scheme is not ("http" or "https" or "mailto" or "tel" or "geo"))
-            return;
+            return false;
         var open = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(link.AbsoluteUri));
         open.AddFlags(ActivityFlags.NewTask);
-        app.StartActivity(open);
+        try
+        {
+            app.StartActivity(open);
+            return true;
+        }
+        catch (ActivityNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static Avalonia.Platform.Storage.IStorageProvider? Storage =>

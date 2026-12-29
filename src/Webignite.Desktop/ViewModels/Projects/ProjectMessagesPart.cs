@@ -16,6 +16,17 @@ public sealed partial class ProjectMessagesPart(AppServices services, ProjectsVi
 
     [ObservableProperty] public partial string NewMessageSubject { get; set; } = "";
     [ObservableProperty] public partial string NewMessageText { get; set; } = "";
+    partial void OnNewMessageSubjectChanged(string value) => page.HalfTyped("message-subject", value);
+    partial void OnNewMessageTextChanged(string value) => page.HalfTyped("message", value);
+
+    /// <summary>What was typed here for this project and not posted.</summary>
+    internal void BringBack(string projectId)
+    {
+        NewMessageSubject = services.HalfTyped("message-subject:" + projectId);
+        NewMessageText = services.HalfTyped("message:" + projectId);
+        MessageProblem = "";
+    }
+
     [ObservableProperty] public partial string MessageProblem { get; private set; } = "";
 
     public bool HasMessageProblem => MessageProblem.Length > 0;
@@ -63,8 +74,10 @@ public sealed partial class ProjectMessagesPart(AppServices services, ProjectsVi
             return;
         var (saved, problem) = page.Ours(() => services.Projects.PostMessage(page.open.Id, "", thread.ReplyText, thread.Start.Message.Id));
         MessageProblem = problem ?? "";
-        if (saved is not null)
-            ListMessages();
+        if (saved is null)
+            return;
+        thread.ReplyText = "";
+        ListMessages();
     }
 
     internal void LikeMessage(MessageRow row)
@@ -89,12 +102,17 @@ public sealed partial class ProjectMessagesPart(AppServices services, ProjectsVi
 /// <summary>A conversation on the Messages tab: the message that started it, its replies, and a box to reply.</summary>
 public sealed partial class MessageThreadRow(MessageRow start, IReadOnlyList<MessageRow> replies, ProjectsViewModel page) : ObservableObject
 {
+    private readonly string box = "reply:" + start.Message.Id;
+
     public MessageRow Start { get; } = start;
     public IReadOnlyList<MessageRow> Replies { get; } = replies;
     public string Subject => Start.Message.Subject;
     public string ReplyCount => Replies.Count switch { 0 => "No replies yet", 1 => "1 reply", var n => $"{n} replies" };
 
-    [ObservableProperty] public partial string ReplyText { get; set; } = "";
+    // The list is made again when a message is liked or one comes in; a reply being typed stays.
+    [ObservableProperty] public partial string ReplyText { get; set; } = page.HalfTypedIn("reply:" + start.Message.Id);
+
+    partial void OnReplyTextChanged(string value) => page.SetHalfTyped(box, value);
 
     [RelayCommand]
     private void Reply() => page.MessagesPart.Reply(this);

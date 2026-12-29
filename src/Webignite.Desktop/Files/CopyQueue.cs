@@ -21,7 +21,7 @@ public enum CopyState
 /// usable meanwhile. Every Files tab and window shows the same queue. A job can be paused and carried on, or
 /// stopped: a stopped copy keeps what was already copied; a stopped move leaves the originals where they were.
 /// </summary>
-public sealed class CopyQueue(Func<FileTagBook> tags)
+public sealed class CopyQueue(Action<IReadOnlyList<(string From, string To)>> moved, Action<string, string> copied)
 {
     private readonly Queue<CopyJob> waiting = new();
     private bool running;
@@ -58,14 +58,12 @@ public sealed class CopyQueue(Func<FileTagBook> tags)
                 if (job.State == CopyState.Stopped)
                     continue;
                 await job.Run();
-                // Tags go with what was copied or moved, whichever tab started it and whether it is still open.
-                foreach (var (from, to) in job.Pairs)
-                {
-                    if (job.Move)
-                        tags().Moved(from, to);
-                    else
-                        tags().Copied(from, to);
-                }
+                // Tags and links go with what was copied or moved, whichever tab started it and whether it is still open.
+                if (job.Move)
+                    moved(job.Pairs);
+                else
+                    foreach (var (from, to) in job.Pairs)
+                        copied(from, to);
                 if (job.State == CopyState.Done)
                     Dismiss(job);
             }
@@ -102,14 +100,14 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
     /// <summary>Each item copied or moved and where it went, once the job has finished.</summary>
     public IReadOnlyList<(string From, string To)> Pairs => pairs;
 
-    /// <summary>A move left something where it was: a file saved or changed there while the copy ran.</summary>
+    /// <summary>A move left something where it was: a file open in another program, or saved or changed there while the copy ran.</summary>
     public bool LeftBehind { get; private set; }
 
     /// <summary>Raised on the screen's thread when the job has finished, stopped or failed.</summary>
     public event EventHandler? Finished;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPaused), nameof(IsActive), nameof(IsOver), nameof(Heading))]
+    [NotifyPropertyChangedFor(nameof(IsPaused), nameof(CanPause), nameof(IsActive), nameof(IsOver), nameof(Heading))]
     public partial CopyState State { get; private set; } = CopyState.Waiting;
 
     [ObservableProperty]
@@ -133,6 +131,7 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
     public partial string Problem { get; private set; } = "";
 
     public bool IsPaused => State == CopyState.Paused;
+    public bool CanPause => State == CopyState.Running;
     public bool IsActive => State is CopyState.Running or CopyState.Paused or CopyState.Waiting;
     public bool IsOver => !IsActive;
     public double Fraction => BytesTotal == 0 ? 0 : (double)BytesDone / BytesTotal;
@@ -211,6 +210,13 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
             Problem = e.Message;
             Finish(CopyState.Failed);
         }
+        catch (Exception e)
+        {
+            // Anything else stops this one job, and the ones waiting behind it still get their turn.
+            Webignite.Data.AppLog.Write("Copying files", e);
+            Problem = e.Message;
+            Finish(CopyState.Failed);
+        }
     }
 
     private void Finish(CopyState state)
@@ -231,7 +237,7 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
         {
             var isFolder = Directory.Exists(path);
             var name = Path.GetFileName(path.TrimEnd('\\', '/'));
-            var sameFolder = FileTags.Same(Path.GetDirectoryName(path.TrimEnd('\\', '/')) ?? "", Into);
+            var sameFolder = FilePaths.IsIn(path, Into);
             if (Move && sameFolder)
                 continue;
             if (isFolder && (FileTags.Same(Into, path) || Into.StartsWith(path.TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))

@@ -115,10 +115,19 @@ public partial class MailViewModel
             services.Go.Person(saved.Id);
     }
 
-    private void AddClientFrom(MailPerson from, string who)
+    internal void AddClientFrom(MailPerson from, string who)
     {
-        var client = services.Clients.Add(who);
-        services.Clients.Change(client.Id, c => c with { Email = from.Address, ContactPerson = string.IsNullOrWhiteSpace(from.Name) ? null : from.Name });
+        // One with that name is there already, only without this address: it gets the address instead of a twin.
+        var known = ClientDirectory.Find(services.Clients.List(), who);
+        var client = known ?? services.Clients.Add(who);
+        services.Clients.Change(client.Id, c => c with
+        {
+            Email = string.IsNullOrWhiteSpace(c.Email) ? from.Address : c.Email,
+            ContactPerson = !string.IsNullOrWhiteSpace(c.ContactPerson) || string.IsNullOrWhiteSpace(from.Name) ? c.ContactPerson : from.Name,
+        });
+        if (known is not null)
+            SetStatus(string.IsNullOrWhiteSpace(known.Email) ? $"{known.Name} is a client already, so {from.Address} was added to them."
+                : $"{known.Name} is a client already, with the address {known.Email}. Add {from.Address} on their page if it is theirs too.", false);
         if (services.Clients.Get(client.Id) is { } saved)
             services.Go.Client(saved);
     }
@@ -136,12 +145,15 @@ public partial class MailViewModel
         var name = Webignite.Core.Files.FileNames.Safe(string.IsNullOrWhiteSpace(mail.Subject) ? "Mail" : mail.Subject) + ".eml";
         if (await AskSavePath(name) is not { } path)
             return;
-        await Run(async () =>
+        try
         {
-            var message = await services.Mail.GetMessageAsync(account, mail.Folder, mail.Uid);
-            await File.WriteAllBytesAsync(path, message);
-        });
-        Status = $"Saved {Path.GetFileName(path)}.";
+            if (await Run(async () => await File.WriteAllBytesAsync(path, await services.Mail.GetMessageAsync(account, mail.Folder, mail.Uid)), quiet: true))
+                SetStatus($"Saved {Path.GetFileName(path)}.", false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Couldn't save {Path.GetFileName(path)}: {e.Message}", true);
+        }
     }
 
     /// <summary>Marks every mail in a folder read, from its right-click menu.</summary>
@@ -149,11 +161,9 @@ public partial class MailViewModel
     {
         if (!folder.IsRealFolder)
             return;
-        var unread = services.Store.ListMailSummaries(folder.Mailbox.Id, folder.Path, 5000).Where(m => !m.Seen).ToList();
-        if (unread.Count == 0)
-            return;
+        // On the server, as a folder can hold more unread mail than this PC keeps.
         var updated = new List<MailSummary>();
-        await Run(async () => updated.AddRange(await services.Mail.MarkAsync(folder.Mailbox, unread, MailMark.Read, true)), quiet: true);
+        await Run(async () => updated.AddRange(await services.Mail.MarkAllReadAsync(folder.Mailbox, folder.Path)), quiet: true);
         Updated(updated);
         Reload();
     }

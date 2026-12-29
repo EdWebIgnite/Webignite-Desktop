@@ -197,9 +197,11 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
         var how = services.OwnBilling ? "It gets its number and is emailed" : "It is approved in Xero and emailed";
         var after = RetainerSchedule.Next(retainer, draft is null ? drafted.Append(RetainerSchedule.Key(retainer, month)).ToHashSet() : drafted, Today);
         var next = after is { } turn ? $" The next one is on {turn.Date:d MMM yyyy}." : "";
-        return ($"Send {retainer.ClientName} the {name} invoice now?", draft is not null
+        // The mail goes without being shown first, so what would be said above it is said here.
+        var from = services.Drafts.WithMailboxNote(invoice?.CompanyId, null) is { } note ? " " + note : "";
+        return ($"Send {retainer.ClientName} the {name} invoice now?", (draft is not null
             ? $"{amount}. This is the draft waiting under Invoices. {how}.{next}"
-            : $"{amount}, dated today. {how}, and it won't go again on {RetainerSchedule.DateOf(retainer, month):d MMM yyyy}.{next}");
+            : $"{amount}, dated today. {how}, and it won't go again on {RetainerSchedule.DateOf(retainer, month):d MMM yyyy}.{next}") + from);
     }
 
     public void SetPaused(Retainer retainer, bool paused)

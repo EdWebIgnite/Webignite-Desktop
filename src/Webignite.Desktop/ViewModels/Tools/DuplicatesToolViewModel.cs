@@ -26,6 +26,7 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
 
     // Stops the search that is running, when there is one.
     private Action? stopDuplicates;
+    private int searches;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(FindDuplicatesCommand))]
@@ -58,7 +59,9 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
     public void StartDuplicates(string folder)
     {
         DuplicateFolder = folder;
-        FindDuplicatesCommand.Execute(null);
+        // One still running is for another folder: it is stopped, and what it finds is dropped.
+        stopDuplicates?.Invoke();
+        FindDuplicates().Forget("Looking for duplicate files");
     }
 
     [RelayCommand(CanExecute = nameof(CanFindDuplicates))]
@@ -71,6 +74,7 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
             DuplicateProblem = true;
             return;
         }
+        var turn = ++searches;
         using var source = new CancellationTokenSource();
         stopDuplicates = source.Cancel;
         var stop = source.Token;
@@ -81,27 +85,36 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
         ShowDuplicates([]);
         try
         {
-            var progress = new Progress<DuplicateProgress>(p => DuplicateProgressText = p.FilesRead == 0
+            var progress = new Progress<DuplicateProgress>(p => DuplicateProgressText = turn != searches || !DuplicatesBusy ? DuplicateProgressText : p.FilesRead == 0
                 ? $"{p.FilesSeen:N0} files found so far…"
                 : $"{p.FilesSeen:N0} files; reading the ones that could be copies: {p.FilesRead:N0} read.");
-            var sets = await Task.Run(() => FileComparer.Duplicates(folder, progress, stop), stop);
-            ShowDuplicates(sets);
-            DuplicateSummary = Duplicates.Summary(sets);
+            var found = await Task.Run(() => FileComparer.Duplicates(folder, progress, stop), stop);
+            if (turn != searches)
+                return;
+            ShowDuplicates(found.Sets);
+            DuplicateSummary = Duplicates.Summary(found.Sets) + Duplicates.LeftOut(found.Sets.Count, DuplicateSets.Count, found.CutShort ? FileComparer.MostFiles : null, found.OnlineOnly);
         }
         catch (OperationCanceledException)
         {
-            DuplicateSummary = "Stopped.";
+            if (turn == searches)
+                DuplicateSummary = "Stopped.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            DuplicateSummary = "That folder couldn't be read: " + e.Message;
-            DuplicateProblem = true;
+            if (turn == searches)
+            {
+                DuplicateSummary = "That folder couldn't be read: " + e.Message;
+                DuplicateProblem = true;
+            }
         }
         finally
         {
-            stopDuplicates = null;
-            DuplicatesBusy = false;
-            DuplicateProgressText = "";
+            if (turn == searches)
+            {
+                stopDuplicates = null;
+                DuplicatesBusy = false;
+                DuplicateProgressText = "";
+            }
         }
     }
 
@@ -116,12 +129,17 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
         stopDuplicates?.Invoke();
     }
 
+    private const int MostSets = 500;
+    private IReadOnlyList<DuplicateSet> more = [];
+
     /// <summary>Shows sets of copies. Public for the screenshot tool.</summary>
     public void ShowDuplicates(IReadOnlyList<DuplicateSet> sets)
     {
         DuplicateSets.Clear();
-        // A folder full of copies can have thousands of sets; the ones that free the most are first.
-        foreach (var set in sets.Take(500))
+        // A folder full of copies can have thousands of sets; the ones that free the most are first, and the rest take
+        // their place as those are dealt with.
+        more = [.. sets.Skip(MostSets)];
+        foreach (var set in sets.Take(MostSets))
             DuplicateSets.Add(new DuplicateSetView(set, this));
         DuplicateTicksChanged();
         OnPropertyChanged(nameof(HasDuplicateSets));
@@ -159,25 +177,36 @@ public sealed partial class DuplicatesToolViewModel : ViewModelBase, IDisposable
     private async Task RecycleDuplicates()
     {
         // Never every copy of something: when a whole set is ticked, one stays.
-        var going = DuplicateSets.SelectMany(s => Duplicates.SafeToRemove(s.Set, [.. s.Files.Where(f => f.IsTicked).Select(f => f.Path)])).ToList();
+        var ticked = DuplicateSets.Select(s => (s.Set, Ticked: (IReadOnlyCollection<string>)[.. s.Files.Where(f => f.IsTicked).Select(f => f.Path)])).Where(s => s.Ticked.Count > 0).ToList();
+        IReadOnlyList<string> going = [];
+        DuplicateProblem = false;
+        DuplicatesBusy = true;
         var asked = DuplicatesTicked;
         var how = Webignite.Core.Files.Deleted.Kept;
         try
         {
-            how = await Task.Run(() => FileOps.Delete(going));
+            // Looked at again on the disk: a copy counted on to stay may be gone since the search.
+            going = await Task.Run(() => (IReadOnlyList<string>)[.. ticked.SelectMany(s => FileComparer.SafeToRemove(s.Set, s.Ticked))]);
+            if (going.Count > 0)
+                how = await Task.Run(() => FileOps.Delete(going));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             DuplicateSummary = "Not all of them could be moved: " + e.Message;
             DuplicateProblem = true;
         }
+        finally
+        {
+            DuplicatesBusy = false;
+        }
         var gone = going.Where(p => !File.Exists(p)).ToHashSet();
-        var left = DuplicateSets.Select(s => s.Set with { Paths = [.. s.Set.Paths.Where(p => !gone.Contains(p))] }).Where(s => s.Paths.Count > 1).ToList();
+        // Those shown are looked for on the disk, so one that went another way doesn't stay listed as a copy.
+        var left = DuplicateSets.Select(s => s.Set with { Paths = [.. s.Set.Paths.Where(File.Exists)] }).Where(s => s.Paths.Count > 1).Concat(more).ToList();
         ShowDuplicates(left);
         if (!DuplicateProblem)
             DuplicateSummary = gone.Count == 0 ? "Nothing was deleted." : (gone.Count == 1 ? "1 file is" : $"{gone.Count:N0} files are")
                 + (how == Webignite.Core.Files.Deleted.ForGood ? " deleted for good, as this place has no Recycle Bin" : " in the Recycle Bin")
-                + (gone.Count < asked ? "; one copy of each was kept." : ".") + (left.Count > 0 ? " " + Duplicates.Summary(left) : "");
+                + (gone.Count < asked ? "; one copy of each was kept." : ".") + (left.Count > 0 ? " " + Duplicates.Summary(left) + Duplicates.LeftOut(left.Count, DuplicateSets.Count, null, 0) : "");
     }
 
     internal void ShowDuplicateFile(string path)

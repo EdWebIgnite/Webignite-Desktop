@@ -105,7 +105,7 @@ public sealed partial class ContactsViewModel
             return;
         ShowTheirMail([.. MailSearch.Newest([.. found, .. more]).Take(8)], accounts);
         if (services.MailBeyond.Remember(person, more, DateOnly.FromDateTime(DateTime.Today)))
-            await LoadLastInTouch(person, touching);
+            await LoadLastInTouch(person, ++touching); // in place of the first look, which may still be going
     }
 
     private void ShowTheirMail(IReadOnlyList<MailSummary> found, IReadOnlyList<MailAccount> accounts)

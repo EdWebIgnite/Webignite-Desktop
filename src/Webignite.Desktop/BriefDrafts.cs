@@ -18,7 +18,7 @@ public static class BriefDrafts
             Today = today,
             Tasks = [.. services.Projects.EveryTask()],
             Todos = services.Store.ListTasks(),
-            Events = services.Store.ListEvents(today.AddDays(-7), today.AddDays(8)),
+            Events = services.Store.ListEvents(today.AddDays(-7), today.AddDays(BriefFacts.DaysAhead)),
             Diaries = services.Settings.Diaries,
             Documents = services.Documents.List(),
             Entries = services.Store.ListEntries(today.AddDays(-60), today),

@@ -121,6 +121,12 @@ public sealed partial class SettingsFridayReconcileViewModel(AppServices service
             await services.FridayReconcile.RunNowAsync();
             Message = "Done: see Your Friday reconcile on My day.";
         }
+        catch
+        {
+            // The app says what went wrong; this line mustn't go on saying it is running.
+            Message = "It stopped before the end.";
+            throw;
+        }
         finally
         {
             Running = false;

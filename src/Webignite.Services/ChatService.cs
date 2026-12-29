@@ -133,6 +133,12 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
     /// <summary>When this person last used the PC; set by the app (Windows says how long since the last key or click).</summary>
     public Func<DateTimeOffset> LastActive { get; set; } = () => DateTimeOffset.UtcNow;
 
+    /// <summary>
+    /// How far the sync server's clock is ahead of this PC's. A status travels in the server's time, so two PCs whose
+    /// clocks differ still agree on who is online.
+    /// </summary>
+    public Func<TimeSpan> ServerAhead { get; init; } = () => TimeSpan.Zero;
+
     /// <summary>The status I picked: Available, Busy or Away.</summary>
     public PresenceState Chosen
     {
@@ -142,7 +148,7 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
 
     /// <summary>My status as it goes to the other PC with this sync; null when the team isn't set up yet.</summary>
     public Presence? Mine() => MyId is { } me
-        ? new Presence(me, Chosen, clock.GetUtcNow(), LastActive(), ReadUpTo == DateTimeOffset.MinValue ? null : ReadUpTo, AppVersion)
+        ? new Presence(me, Chosen, clock.GetUtcNow() + ServerAhead(), LastActive() + ServerAhead(), ReadUpTo == DateTimeOffset.MinValue ? null : ReadUpTo, AppVersion)
         : null;
 
     /// <summary>This PC's Webignite version, sent with my status so my partner can see it (e.g. "0.2.384").</summary>
@@ -153,14 +159,15 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
         PresenceRules.Tip(Partner, mySync, clock.GetUtcNow(), TimeZoneInfo.Local, System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>My partner's status as their PC last sent it; null before anything has come.</summary>
-    public Presence? Partner => Team.Partner is { } partner ? Seen().GetValueOrDefault(partner.Id) : null;
+    public Presence? Partner => Team.Partner is { } partner && Seen().GetValueOrDefault(partner.Id) is { } seen
+        ? seen with { LastSeen = seen.LastSeen - ServerAhead(), LastActive = seen.LastActive - ServerAhead() } : null;
 
     /// <summary>The ids of my messages already on the server (one tick); the rest are still on this PC.</summary>
     public IReadOnlySet<string> OnServer() =>
         store.SentFingerprints().Keys.Where(k => k.Kind == Webignite.Core.Sync.SyncKinds.Chat).Select(k => k.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>What I show as now (Away after a while without using the PC, unless I picked otherwise).</summary>
-    public PresenceState MyShown => PresenceRules.Shown(Mine(), clock.GetUtcNow());
+    public PresenceState MyShown => PresenceRules.Shown(Mine(), clock.GetUtcNow() + ServerAhead());
 
     /// <summary>What my partner shows as now: Offline when their PC hasn't synced for a few minutes.</summary>
     public PresenceState PartnerShown => PresenceRules.Shown(Partner, clock.GetUtcNow());
@@ -174,7 +181,9 @@ public sealed class ChatService(LocalStore store, TimeProvider? clock = null)
         if (presence.PersonId == MyId)
             return;
         var seen = Seen();
-        if (seen.TryGetValue(presence.PersonId, out var kept) && kept.LastSeen >= presence.LastSeen)
+        if (seen.TryGetValue(presence.PersonId, out var kept) && kept.LastSeen >= presence.LastSeen
+            // One from a clock that ran ahead isn't kept over what comes now.
+            && kept.LastSeen <= clock.GetUtcNow() + ServerAhead() + TimeSpan.FromMinutes(1))
             return;
         seen[presence.PersonId] = presence;
         store.SetSetting(SeenName, seen);

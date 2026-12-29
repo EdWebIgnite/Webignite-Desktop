@@ -55,8 +55,7 @@ public partial class ClientsViewModel
     [RelayCommand]
     private void FolderFor(ClientRow row)
     {
-        var root = Files.FileOps.ClientRoot(services.Settings.Files);
-        var match = Webignite.Core.Files.ClientFolders.For(row.Client, root is null ? [] : Files.FileOps.Folders(root));
+        var match = Files.FolderOffers.Of(services, row.Client);
         if (match.Folder is { } folder && Directory.Exists(folder))
             services.Go.Folder(folder);
         else

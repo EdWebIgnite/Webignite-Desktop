@@ -176,7 +176,14 @@ public sealed partial class DiaryEditor : ObservableObject
         Link = editing?.JoinLink ?? "";
         Who = string.Join(", ", editing?.Attendees ?? []);
         Agenda = editing?.Notes ?? "";
+        opened = Typed;
     }
+
+    // As it was opened, to know whether anything was typed.
+    private readonly (DiaryCalendar?, string, DateTime?, string, string, string, string, string, string) opened;
+    private (DiaryCalendar?, string, DateTime?, string, string, string, string, string, string) Typed => (Calendar, Title, Day, Start, Minutes, Where, Link, Who, Agenda);
+
+    internal bool HasTyping => Typed != opened;
 
     public bool IsNew => editing is null;
     public string Heading => IsNew ? "New appointment" : "Change appointment";
@@ -184,7 +191,14 @@ public sealed partial class DiaryEditor : ObservableObject
 
     public IReadOnlyList<DiaryCalendar> Calendars { get; }
 
-    [ObservableProperty] public partial DiaryCalendar? Calendar { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GoogleHint))]
+    public partial DiaryCalendar? Calendar { get; set; }
+
+    /// <summary>What saving does beyond this PC, for a diary read from Google; empty for one kept here.</summary>
+    public string GoogleHint => services.IsDemo || Calendar?.GoogleId is not { Length: > 0 } ? ""
+        : services.GoogleDiaries.IsOn ? "Goes in Google Calendar, which mails everyone invited."
+        : "Google isn't connected, so this stays on this PC and nobody is invited.";
     [ObservableProperty] public partial string Title { get; set; }
     [ObservableProperty] public partial DateTime? Day { get; set; }
     [ObservableProperty] public partial string Start { get; set; }
@@ -196,7 +210,7 @@ public sealed partial class DiaryEditor : ObservableObject
     [ObservableProperty] public partial string Message { get; private set; } = "";
 
     [RelayCommand]
-    private void Save()
+    private async Task Save()
     {
         if (string.IsNullOrWhiteSpace(Title))
         {
@@ -233,22 +247,46 @@ public sealed partial class DiaryEditor : ObservableObject
             Title = Title.Trim(),
             Date = DateOnly.FromDateTime(day),
             Start = start,
-            End = start?.AddMinutes(minutes),
+            End = start is { } from ? DayHours.EndAfter(from, minutes) : null,
             Calendar = Calendar?.Key,
             Location = Where.Trim().Length > 0 ? Where.Trim() : null,
             JoinLink = link,
             Attendees = [.. Who.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
             Notes = Agenda.Trim().Length > 0 ? Agenda.Trim() : null,
         };
-        services.Store.SaveEvent(saving);
-        services.TodayChanged();
-        // Undo: a new appointment goes again; a changed one goes back to how it was.
-        services.OfferUndo(stored is null ? $"Added {saving.Title}" : $"Changed {saving.Title}", () =>
+        var undoText = stored is null ? $"Added {saving.Title}" : $"Changed {saving.Title}";
+        // Into a diary kept in Google: added there, with everyone on it invited. What was only on this PC makes way for it.
+        if (services.GoogleDiaries.IsOn && Calendar?.GoogleId is { Length: > 0 } && saving.Span is null)
         {
+            var contacts = services.Store.ListContacts();
+            var people = saving.Attendees.Select(a => (Name: a, Address: a.Contains('@', StringComparison.Ordinal) ? a : Webignite.Core.Clients.ContactRules.Named(contacts, a)?.Email)).ToList();
+            var (made, problem) = await services.GoogleDiaries.AddAsync([saving], [.. people.Select(p => p.Address).OfType<string>().Where(a => a.Length > 0)], undoText, () =>
+            {
+                if (stored is not null)
+                    services.Store.SaveEvent(stored);
+            });
+            if (made.Count == 0)
+            {
+                Message = problem ?? "Google didn't take it.";
+                return;
+            }
+            if (stored is not null && made[0].Id != stored.Id)
+                services.Store.DeleteEvent(stored.Id);
+            var unknown = people.Where(p => p.Address is not { Length: > 0 }).Select(p => p.Name).ToList();
+            if (unknown.Count > 0)
+                services.ShowNote?.Invoke(saving.Title, $"No invitation went to {FindTime.Names(unknown)}: there is no email address for them in Contacts.", null);
+            services.TodayChanged();
+            saved();
+            return;
+        }
+        // Undo: a new appointment goes again; a changed one goes back to how it was.
+        var back = AgendaMoves.Replace(services, stored ?? saving, EventDays.Changed(saving));
+        services.TodayChanged();
+        services.OfferUndo(undoText, () =>
+        {
+            back();
             if (stored is null)
                 services.Store.DeleteEvent(saving.Id);
-            else
-                services.Store.SaveEvent(stored);
             services.TodayChanged();
         });
         saved();
@@ -264,13 +302,7 @@ public sealed partial class DiaryEditor : ObservableObject
             Message = AgendaMoves.InGoogle(gone, "deleted");
             return;
         }
-        services.Store.DeleteEvent(gone.Id);
-        services.TodayChanged();
-        services.OfferUndo($"Removed {gone.Title}", () =>
-        {
-            services.Store.SaveEvent(gone);
-            services.TodayChanged();
-        });
+        AgendaMoves.Delete(services, gone.Id, $"Removed {gone.Title}", services.TodayChanged);
         saved();
     }
 

@@ -997,82 +997,82 @@ from #518, contacts, meeting briefs, approvals, the mail tools Claude and ChatGP
 
 #### Medium
 
-- **M28. One click on a mail set for later takes it off the schedule**, when Claude or ChatGPT drafted it. Clicking it in
+- **M28 (fixed). One click on a mail set for later takes it off the schedule**, when Claude or ChatGPT drafted it. Clicking it in
   Drafts, or Ignis picking it after a delete, opens the editor, which cancels the time. Opened from the assistants' list
   (`MailAssistantsPart.Open`) it does the opposite: the time stays, and the old text goes out while it is being changed.
-- **M29. Words typed while a draft is saving can be lost.** The editor stays open for typing, but what is there when the
+- **M29 (fixed). Words typed while a draft is saving can be lost.** The editor stays open for typing, but what is there when the
   save ends counts as saved (`ComposeViewModel.SaveDraft`), so closing drops the last words without asking.
-- **M30. "Send without" sends straight away on a mail set for later.** Pick a time on a mail that mentions an attachment
+- **M30 (fixed). "Send without" sends straight away on a mail set for later.** Pick a time on a mail that mentions an attachment
   and has none, and the question's button runs the normal send (`SendAnyway`).
-- **M31. Opening an old invite offers to move the meeting back.** Nothing compares which invite is newer, so the first
+- **M31 (fixed). Opening an old invite offers to move the meeting back.** Nothing compares which invite is newer, so the first
   one says the meeting changed to the old day, with a button to move it there. Shown.
-- **M32. Contacts from Outlook and Google come in wrong.** Outlook's "E-mail Display Name" column is taken for a second
+- **M32 (fixed). Contacts from Outlook and Google come in wrong.** Outlook's "E-mail Display Name" column is taken for a second
   address, which isn't valid, so the person is skipped while the note counts them as added. Google's present file loses
   the company, role and groups, and the word "Mobile" becomes a phone number (`ContactFiles.FromCsv`). Reading shown for both.
-- **M33. Pictures inside a mail can be the wrong one.** With pictures named image1 and image10, the second shows as the
+- **M33 (fixed). Pictures inside a mail can be the wrong one.** With pictures named image1 and image10, the second shows as the
   first or broken, and names with an encoded @ don't show at all (`MailReader.InlineImages`). Shown.
-- **M34. A folder of your own called Archive, Sent, Trash, Bin, Drafts or Spam is taken for the mailbox's own**, also inside
+- **M34 (fixed). A folder of your own called Archive, Sent, Trash, Bin, Drafts or Spam is taken for the mailbox's own**, also inside
   a client's folder, when the server doesn't say which is which (`MailFolders.Guess`). It can't be renamed or removed, and mail may be
   filed there. Ignis lets you make one. Shown for the guess.
-- **M35. Typing á with AltGr wipes the mail.** On a keyboard set to US International, Windows reports AltGr as Ctrl and Alt
+- **M35 (fixed). Typing á with AltGr wipes the mail.** On a keyboard set to US International, Windows reports AltGr as Ctrl and Alt
   together, and the editor looks only at Ctrl. AltGr+A picks everything and the á replaces it; AltGr+Z undoes, AltGr+I and U
   turn italic and underline on. Undo brings it back. Notes and task descriptions use the same editor. Shown.
-- **M36. A numbered list starts at 1 again after an indented point** in the mail as sent. The editor shows 1, 2, 3; the client
+- **M36 (fixed). A numbered list starts at 1 again after an indented point** in the mail as sent. The editor shows 1, 2, 3; the client
   gets 1, 1, 2 (`RichHtml`, `RichText.ToText`). Shown.
 
 #### Low
 
-- **M37. Send later and "Nudge me if no reply" together: the nudge is never set.**
-- **M38. A rule that couldn't move a mail as it arrived isn't tried again.** The mail counts as done before the move
+- **M37 (fixed). Send later and "Nudge me if no reply" together: the nudge is never set.**
+- **M38 (fixed). A rule that couldn't move a mail as it arrived isn't tried again.** The mail counts as done before the move
   (`MailCheck.RunRulesOnArrival`).
-- **M39. Told it worked when it didn't.** "Save as a file" says saved when the mail couldn't be fetched, "Sort into groups" and "Run
+- **M39 (fixed). Told it worked when it didn't.** "Save as a file" says saved when the mail couldn't be fetched, "Sort into groups" and "Run
   the rules now" count mail the server refused, and Save all says it saved the files over the message about one that failed.
-- **M40. One mail at a time (Focus).** Archive and Snooze count a mail as done when the server refused, and so does Reply while
+- **M40 (fixed). One mail at a time (Focus).** Archive and Snooze count a mail as done when the server refused, and so does Reply while
   another mail is being written, with no reply opened. It doesn't show that a mail has attachments, or why one didn't open.
-- **M41. Mail found on the server comes back** in the list after being archived or deleted, or loses its mark, at the next
+- **M41 (fixed). Mail found on the server comes back** in the list after being archived or deleted, or loses its mark, at the next
   refresh while that search is showing.
-- **M42. Moving mail from Important, a category or a search takes it off that list**, though it still belongs there.
-- **M43. A new mail from All inboxes goes from the first mailbox added**, not the everyday one, so it can go from accounts@.
-- **M44. Backspace on the last letter in To turns the person before it back into text.** Shown.
-- **M45. A meeting's new end time or place isn't offered**, only a new day or start. Changes to a repeating one aren't offered at all.
-- **M46. Show pictures empties what was typed in the meeting bar.**
-- **M47. Snoozing a mail that is already in the Snoozed folder leaves it there for good**, as that is where it goes back to. Assistants and
+- **M42 (fixed). Moving mail from Important, a category or a search takes it off that list**, though it still belongs there.
+- **M43 (fixed). A new mail from All inboxes goes from the first mailbox added**, not the everyday one, so it can go from accounts@.
+- **M44 (fixed). Backspace on the last letter in To turns the person before it back into text.** Shown.
+- **M45 (fixed). A meeting's new end time or place isn't offered**, only a new day or start. Changes to a repeating one aren't offered at all.
+- **M46 (fixed). Show pictures empties what was typed in the meeting bar.**
+- **M47 (fixed). Snoozing a mail that is already in the Snoozed folder leaves it there for good**, as that is where it goes back to. Assistants and
   rules can also move mail into Snoozed, where nothing brings it back.
-- **M48. Removing a mailbox leaves its watch running until the next mail check**, and its rules, mails set for later and snoozes stay
+- **M48 (fixed). Removing a mailbox leaves its watch running until the next mail check**, and its rules, mails set for later and snoozes stay
   in the settings.
-- **M49. A half-typed first mailbox is emptied** when you go to another page and back.
-- **M50. A mailbox added while mail is being checked stays empty until the next check**, and it says "Up to date".
-- **M51. A wrong password is tried again at every check, without end.** Some hosts block the PC for that.
-- **M52. When a mail couldn't be sent and its mailbox was then removed, the mail is dropped without a word** (`MailsOnTheirWay`).
-- **M53. An assistant renaming or moving a folder only takes the rules along.** Snoozed mail and the money folders lose their way back;
+- **M49 (fixed). A half-typed first mailbox is emptied** when you go to another page and back.
+- **M50 (fixed). A mailbox added while mail is being checked stays empty until the next check**, and it says "Up to date".
+- **M51 (fixed). A wrong password is tried again at every check, without end.** Some hosts block the PC for that.
+- **M52 (fixed). When a mail couldn't be sent and its mailbox was then removed, the mail is dropped without a word** (`MailsOnTheirWay`).
+- **M53 (fixed). An assistant renaming or moving a folder only takes the rules along.** Snoozed mail and the money folders lose their way back;
   Ignis's own rename does all three. Put back of a removed top folder makes it inside the inbox.
-- **M54. Removing a category leaves the rules that give it.**
-- **M55. "Add as a client" from a mail doesn't look for a client with that name.**
-- **M56. Saving an attachment to a folder Windows doesn't allow** gives a general error, not the reason. The signature picture does the same.
-- **M57. An assistant can save a draft with 25 MB of files, but Ignis sends 18 MB at most.** Pictures put in the text have no limit of
+- **M54 (fixed). Removing a category leaves the rules that give it.**
+- **M55 (fixed). "Add as a client" from a mail doesn't look for a client with that name.**
+- **M56 (fixed). Saving an attachment to a folder Windows doesn't allow** gives a general error, not the reason. The signature picture does the same.
+- **M57 (fixed). An assistant can save a draft with 25 MB of files, but Ignis sends 18 MB at most.** Pictures put in the text have no limit of
   their own. The lists of risky file types for assistants and for the preview also differ.
-- **M58. An email address clicked in a mail opens Windows' mail program**, not a new mail in Ignis.
-- **M59. A mail with its text inside a form shows blank** (`MailHtml.Sanitise`).
-- **M60. The editor.** A picture, table or line put in over picked words doesn't replace them. Double spaces are lost when a mail is sent
+- **M58 (fixed). An email address clicked in a mail opens Windows' mail program**, not a new mail in Ignis.
+- **M59 (fixed). A mail with its text inside a form shows blank** (`MailHtml.Sanitise`).
+- **M60 (fixed). The editor.** A picture, table or line put in over picked words doesn't replace them. Double spaces are lost when a mail is sent
   or a draft opened again. Pictures and lists inside a table are lost when it is read back. Cutting a picture by itself may leave nothing to paste
   (not tested on Windows).
-- **M61. Waiting for a reply.** A mail of your own with a word like "newsletter" in it is never counted. A question quoted under
+- **M61 (fixed). Waiting for a reply.** A mail of your own with a word like "newsletter" in it is never counted. A question quoted under
   your reply counts as yours when the mail came from a program that doesn't mark quotes with ">". The filter reads the mails while
   the screen waits.
-- **M62. Sorting groups with an accent in the name** give the server a keyword it may refuse (`Triage.OwnKeyword`). The keyword is
+- **M62 (fixed). Sorting groups with an accent in the name** give the server a keyword it may refuse (`Triage.OwnKeyword`). The keyword is
   shown; no server was asked.
-- **M63. Mark all read only marks mail kept on this PC**, so the count comes back. Marks changed elsewhere are picked up only for the newest 500 of
+- **M63 (fixed). Mark all read only marks mail kept on this PC**, so the count comes back. Marks changed elsewhere are picked up only for the newest 500 of
   a folder.
-- **M64. A dot in a folder's name is taken as a folder inside a folder** on servers that use a slash, such as a Gmail label "webignite.co.za".
-- **M65. Moving mail from several folders at once**: when the second fails, the first has moved but isn't told, and has no Undo.
-- **M66. Folders are not checked for having been renumbered** by the server before marking, moving or deleting. Rare, but it would hit another mail.
-- **M67. Contacts files leave out birthdays, preferences and the assistant's details.** Notes starting with a dash come back with an apostrophe, like
+- **M64 (fixed). A dot in a folder's name is taken as a folder inside a folder** on servers that use a slash, such as a Gmail label "webignite.co.za".
+- **M65 (fixed). Moving mail from several folders at once**: when the second fails, the first has moved but isn't told, and has no Undo.
+- **M66 (fixed). Folders are not checked for having been renumbered** by the server before marking, moving or deleting. Rare, but it would hit another mail.
+- **M67 (fixed). Contacts files leave out birthdays, preferences and the assistant's details.** Notes starting with a dash come back with an apostrophe, like
   the phone numbers in B77.
-- **M68. A project's mail opened from the project page jumps to All inboxes** at the next refresh, when that project isn't on Mail's list.
-- **M69. An answer to an invite can put the meeting in twice** when Google took it but Ignis couldn't keep it (`GoogleDiaries.PutInviteAsync`).
-- **M70. Mailbox settings suggested for Gmail and Outlook addresses are made up** (mail.gmail.com and the like) and don't exist.
-- **M71. The morning sweep run by hand forgets the first run's Undo** (only with the personal assistant tools on).
-- **M72. Small ones.** The rules form can't tell two folders with one name apart. "Thanks" on the first line ends a conversation's summary there. The mail's
+- **M68 (fixed). A project's mail opened from the project page jumps to All inboxes** at the next refresh, when that project isn't on Mail's list.
+- **M69 (fixed). An answer to an invite can put the meeting in twice** when Google took it but Ignis couldn't keep it (`GoogleDiaries.PutInviteAsync`).
+- **M70 (fixed). Mailbox settings suggested for Gmail and Outlook addresses are made up** (mail.gmail.com and the like) and don't exist.
+- **M71 (fixed). The morning sweep run by hand forgets the first run's Undo** (only with the personal assistant tools on).
+- **M72 (fixed). Small ones.** The rules form can't tell two folders with one name apart. "Thanks" on the first line ends a conversation's summary there. The mail's
   subject has a typed font size. Enter in the search box saves an open folder or category form (not tested).
 
 #### Checked and fine
@@ -1089,65 +1089,65 @@ tools Claude and ChatGPT use, and the Planner fixes from the first pass.
 
 #### Medium
 
-- **P36. Clicking about in the month can move a meeting.** A click on a meeting is remembered as the start of a drag and never let go
+- **P36 (fixed). Clicking about in the month can move a meeting.** A click on a meeting is remembered as the start of a drag and never let go
   (`CalendarView.ChipPressed`). Click another day next, and one pixel of movement picks the old meeting up and drops it there. Shown up to the drag starting.
-- **P37. Some buttons on a project are never seen.** They are drawn only while the mouse is over a board column, but are used elsewhere too:
+- **P37 (fixed). Some buttons on a project are never seen.** They are drawn only while the mouse is over a board column, but are used elsewhere too:
   the month arrows on Calendar, the + for people, links, notes and fields, the X on a person or link, and "Stop waiting on it". They work if you
   click where they should be (`Button.coltool` in `ProjectsView.axaml`). Shown in the pictures.
-- **P38. Two PCs adding to the same task lose one of the two.** Files, tags, links, updates and fields each travel as a whole list, so when both
+- **P38 (fixed). Two PCs adding to the same task lose one of the two.** Files, tags, links, updates and fields each travel as a whole list, so when both
   add one between syncs, only the later list stays (`RecordMerge`). Shown for tags.
-- **P39. Invites lose their length.** One over several days goes in as its first day only, one past midnight loses its end, and so does one that
+- **P39 (fixed). Invites lose their length.** One over several days goes in as its first day only, one past midnight loses its end, and so does one that
   gives a length and no end time (`MeetingInvites.FromCalendar`). Shown.
-- **P40. Outlook's repeating meetings go in once.** Its "day 4 of every month", "first Friday" and yearly meetings aren't understood, so only the
+- **P40 (fixed). Outlook's repeating meetings go in once.** Its "day 4 of every month", "first Friday" and yearly meetings aren't understood, so only the
   first date is added. Google isn't given the rule either, though it would know it (`InviteRepeats.Days`). Shown for the reading.
-- **P41. Find a time offers times it never looked at, and books over others.** Google is read four weeks ahead, but the search can go
+- **P41 (fixed). Find a time offers times it never looked at, and books over others.** Google is read four weeks ahead, but the search can go
   further, and everything beyond shows as free. "Book this" doesn't look whether the time was taken after it was offered.
-- **P42. A reply can pick the wrong time.** "3 pm on Tuesday" picks option 3, "2 December is good" picks option 2, and "Thursday doesn't
+- **P42 (fixed). A reply can pick the wrong time.** "3 pm on Tuesday" picks option 3, "2 December is good" picks option 2, and "Thursday doesn't
   work for me" picks Thursday (`FindTime.Picked`). Shown.
-- **P43. A half-typed task or comment is thrown away.** The new task box on the list or board empties when a sync, an assistant or a tick
+- **P43 (fixed). A half-typed task or comment is thrown away.** The new task box on the list or board empties when a sync, an assistant or a tick
   elsewhere redraws the page. A comment or subtask goes when another task is opened, the pane is closed or the app closes.
-- **P44. Words typed in one project are still there in the next.** A half-written message, update, link, milestone, heading or person stays
+- **P44 (fixed). Words typed in one project are still there in the next.** A half-written message, update, link, milestone, heading or person stays
   in the box when another project is opened, and is posted there.
-- **P45. A repeating task that needs two ticks is checked only the first time.** The check stays on when it comes back, so from the second round
+- **P45 (fixed). A repeating task that needs two ticks is checked only the first time.** The check stays on when it comes back, so from the second round
   one tick finishes it. The same goes for one unticked and ticked again (`BackToday`, `Checked`).
-- **P46. An appointment added on Overview in a Google diary stays on this PC.** It isn't put in Google, nobody is invited, and nothing says so
+- **P46 (fixed). An appointment added on Overview in a Google diary stays on this PC.** It isn't put in Google, nobody is invited, and nothing says so
   (`DiaryEditor.Save`).
-- **P47. Moving a Google meeting puts its old title, place and notes back** if they were changed in Google since the last read, as the whole meeting
+- **P47 (fixed). Moving a Google meeting puts its old title, place and notes back** if they were changed in Google since the last read, as the whole meeting
   is sent. Undo does the same (`GoogleDiaries.WriteAsync`).
 
 #### Low
 
-- **P48. A to-do's time isn't shown** on Calendar, the diary or the two weeks, and dropping one on an hour ignores the hour (`Agenda.Build`).
-- **P49. Old meetings stay when a diary is unlinked from its Google calendar** or linked to another one, and are never read again.
-- **P50. Google meetings more than four weeks ahead aren't on Calendar**, and nothing says so. Later dates of a repeating invite stay as first
+- **P48 (fixed). A to-do's time isn't shown** on Calendar, the diary or the two weeks, and dropping one on an hour ignores the hour (`Agenda.Build`).
+- **P49 (fixed). Old meetings stay when a diary is unlinked from its Google calendar** or linked to another one, and are never read again.
+- **P50 (fixed). Google meetings more than four weeks ahead aren't on Calendar**, and nothing says so. Later dates of a repeating invite stay as first
   added until then, also when moved or cancelled in Google.
-- **P51. Delete in the task pane does nothing** when the task isn't in the list on screen: under a folded heading, filtered out, behind
+- **P51 (fixed). Delete in the task pane does nothing** when the task isn't in the list on screen: under a folded heading, filtered out, behind
   Show more, or waiting for a second tick (`TaskDetail.Delete`).
-- **P52. Moving a project's task to My tasks drops** its priority, tags, start date, fields, what it waits on and the formatting of its notes,
+- **P52 (fixed). Moving a project's task to My tasks drops** its priority, tags, start date, fields, what it waits on and the formatting of its notes,
   without a word (`NewTasks.CannotMoveToMyTasks`).
-- **P53. The Time page.** The project picked goes back to "No project" whenever the page refreshes, so the next time is saved without it or its rate.
+- **P53 (fixed). The Time page.** The project picked goes back to "No project" whenever the page refreshes, so the next time is saved without it or its rate.
   A note changed while the timer runs is ignored and emptied at Stop.
-- **P54. Quick typing of tasks.** "4 Dec 2027" is due in 2026 and leaves "2027" in the title. "Meet Sam at 14 Main Road" is due at 14:00 today as "Meet Sam Main Road".
+- **P54 (fixed). Quick typing of tasks.** "4 Dec 2027" is due in 2026 and leaves "2027" in the title. "Meet Sam at 14 Main Road" is due at 14:00 today as "Meet Sam Main Road".
   "Prepare agenda for Friday" leaves "Prepare agenda for". "Thurs" isn't known. Due times don't take 14h00, which Calendar does. Shown.
-- **P55. When Google is slow to answer**, reading, moving and adding give no reason, and dates already added have no Undo.
-- **P56. Meetings marked Free in Google** still count as a clash, as nobody invited, and as busy hours.
-- **P57. A snoozed meeting reminder comes back** even when the meeting was removed or moved.
-- **P58. Undo missing or wrong.** After dragging a task to another heading it goes back in another place. Nothing to undo for your own to-dos on My day or
+- **P55 (fixed). When Google is slow to answer**, reading, moving and adding give no reason, and dates already added have no Undo.
+- **P56 (fixed). Meetings marked Free in Google** still count as a clash, as nobody invited, and as busy hours.
+- **P57 (fixed). A snoozed meeting reminder comes back** even when the meeting was removed or moved.
+- **P58 (fixed). Undo missing or wrong.** After dragging a task to another heading it goes back in another place. Nothing to undo for your own to-dos on My day or
   Calendar's "No day yet" (other pages aren't told either), a file taken off a task, a link taken off a project, or a tick in a My pages widget. Send back shows two
   notes. Undo of a removed widget loses its last words and puts the whole page back. Undo of the morning sorting says done when a mailbox couldn't be reached.
-- **P59. More typing that can be lost.** A reply on Messages when someone likes one, a project's description in the moment before a tick, a field in a
+- **P59 (fixed). More typing that can be lost.** A reply on Messages when someone likes one, a project's description in the moment before a tick, a field in a
   project's table when you click away, a task being typed in the drawer when a reminder's Open is clicked, and a task's name in a My pages widget at any change.
-- **P60. The My tasks widget on My pages leaves out your own to-dos**, which the My tasks page shows.
-- **P61. Tasks and assistants.** "My day", "waiting on" and the two weeks as Claude and ChatGPT read them take in everybody's tasks and finished projects, and leave out
+- **P60 (fixed). The My tasks widget on My pages leaves out your own to-dos**, which the My tasks page shows.
+- **P61 (fixed). Tasks and assistants.** "My day", "waiting on" and the two weeks as Claude and ChatGPT read them take in everybody's tasks and finished projects, and leave out
   your own to-dos. A task they make for nobody reminds nobody. They are offered the assistant templates while those tools are off.
-- **P62. A template drops** the formatting of descriptions, the minutes planned, and the dates and notes of subtasks.
-- **P63. A task moved from a shared project to one that used to be shared stays on the other PC** (`SyncService.TakenBack`).
-- **P64. Something synced from a newer Ignis that this one can't read is skipped for good**, also after this PC updates, until it changes again.
-- **P65. With two Calendars or My days open side by side**, dragging from one to the other moves the item last clicked, not the one dragged.
-- **P66. All projects stays empty** when it was filtered on a client whose last project is finished: it says "Any client".
-- **P67. Notes.** Renaming a folder to a name that exists does nothing and says nothing. A deleted note can be read but its words can't be picked or copied. The
+- **P62 (fixed). A template drops** the formatting of descriptions, the minutes planned, and the dates and notes of subtasks.
+- **P63 (fixed). A task moved from a shared project to one that used to be shared stays on the other PC** (`SyncService.TakenBack`).
+- **P64 (fixed). Something synced from a newer Ignis that this one can't read is skipped for good**, also after this PC updates, until it changes again.
+- **P65 (fixed). With two Calendars or My days open side by side**, dragging from one to the other moves the item last clicked, not the one dragged.
+- **P66 (fixed). All projects stays empty** when it was filtered on a client whose last project is finished: it says "Any client".
+- **P67 (fixed). Notes.** Renaming a folder to a name that exists does nothing and says nothing. A deleted note can be read but its words can't be picked or copied. The
   message at the bottom never goes away.
-- **P68. Small ones.** "Not reaching" on My tasks reads "until  is shared". Clearing a due date from a mail leaves its time. Moving a meeting out of a clash can
+- **P68 (fixed). Small ones.** "Not reaching" on My tasks reads "until  is shared". Clearing a due date from a mail leaves its time. Moving a meeting out of a clash can
   end past midnight, and so can one added at 23:00 on Overview. "Running…" stays in Settings after an error. Alerts on Overview aren't redrawn when they change but
   their number doesn't. Google meetings with guests are saved again at every read. A picture still on its way logs an error at each redraw. Emptying a typed date and Enter does nothing.
 
@@ -1165,71 +1165,71 @@ first pass. What only runs on Windows or a Mac was read, not run.
 
 #### Medium
 
-- **C24. A filled-in PDF form looks empty.** What was typed into a form's own boxes isn't drawn in the mail preview, Files or the PDF tools
+- **C24 (fixed). A filled-in PDF form looks empty.** What was typed into a form's own boxes isn't drawn in the mail preview, Files or the PDF tools
   (`Pdfium.Draw`). "Make smaller" and "Save as pictures" then leave it out of the copy for good. Shown.
-- **C25. Words on a PDF page can be lost.** Until Done is clicked, words and a signature put on a page don't count as unsaved, so closing Ignis, or leaving the page
+- **C25 (fixed). Words on a PDF page can be lost.** Until Done is clicked, words and a signature put on a page don't count as unsaved, so closing Ignis, or leaving the page
   long enough, drops them without a word (`PdfViewModel.HoldsWork`). Shown.
-- **C26. Save after Save as writes over the original PDF.** Save the signed copy under a new name, change one more thing, press Save, and it goes into the
+- **C26 (fixed). Save after Save as writes over the original PDF.** Save the signed copy under a new name, change one more thing, press Save, and it goes into the
   first file, not the copy. Shown.
-- **C27. Bulk rename mixes up tags.** Renaming "scan 1, 2, 3" to "scan 2, 3, 4" leaves the tag from scan 1 on scan 4, as tags follow one file at a time
+- **C27 (fixed). Bulk rename mixes up tags.** Renaming "scan 1, 2, 3" to "scan 2, 3, 4" leaves the tag from scan 1 on scan 4, as tags follow one file at a time
   (`ApplyBulkRename`). Undo does the same. Shown.
-- **C28. Dragging a file a little moves it.** In search results, a tag's list or Recent files, a row dropped back on the list is moved out of its own folder
+- **C28 (fixed). Dragging a file a little moves it.** In search results, a tag's list or Recent files, a row dropped back on the list is moved out of its own folder
   into the folder that was open before (`FilesView.DropPlan`). The move was shown, the drag by reading.
-- **C29. The Save box can save in a folder you can't see.** With Recent files, a tag or search results showing, Save and "Use this folder" take the folder that was open
+- **C29 (fixed). The Save box can save in a folder you can't see.** With Recent files, a tag or search results showing, Save and "Use this folder" take the folder that was open
   before, without saying which. Shown.
-- **C30. Enter with several files picked in the Open box** opens each in its own program instead of picking them. So does Open on the right-click menu
+- **C30 (fixed). Enter with several files picked in the Open box** opens each in its own program instead of picking them. So does Open on the right-click menu
   (`FilesViewModel.OpenPicked`). Shown.
-- **C31. Renaming or moving a client's folder in Files breaks its link.** The client still points at the old name, and so do Favourites; project links work the same way. Only the offer
+- **C31 (fixed). Renaming or moving a client's folder in Files breaks its link.** The client still points at the old name, and so do Favourites; project links work the same way. Only the offer
   to rename the folder after a client changes name keeps them right (`FinishRename`, `Bring`). Shown for the client and Favourites.
-- **C32. A move of several files that fails half way** has no Undo for those that did move, and their tags stay behind. Copies are the same (`FilesViewModel.Bring`). Shown.
-- **C33. A big move with one file open in another program** copies everything, then stops at that file: the rest of the originals stay too, the tags don't follow,
+- **C32 (fixed). A move of several files that fails half way** has no Undo for those that did move, and their tags stay behind. Copies are the same (`FilesViewModel.Bring`). Shown.
+- **C33 (fixed). A big move with one file open in another program** copies everything, then stops at that file: the rest of the originals stay too, the tags don't follow,
   and the message doesn't say that both are there now (`CopyJob`, `FileMoves.RemoveFile`).
-- **C34. A name being typed in Files is still dropped** when folder sizes come in, or a tag changes, meanwhile. C10 only covered files arriving. Shown for sizes.
-- **C35. Duplicate files can remove the last copy.** It counts on the unticked copy still being there. If that one went since the search, the ticked
+- **C34 (fixed). A name being typed in Files is still dropped** when folder sizes come in, or a tag changes, meanwhile. C10 only covered files arriving. Shown for sizes.
+- **C35 (fixed). Duplicate files can remove the last copy.** It counts on the unticked copy still being there. If that one went since the search, the ticked
   one goes too, though the page says one always stays. It goes to the Recycle Bin where there is one. Shown.
-- **C36. A recording error with the microphone on can close Ignis.** C22 covered the picture's thread. The sound has its own, where nothing catches
+- **C36 (fixed). A recording error with the microphone on can close Ignis.** C22 covered the picture's thread. The sound has its own, where nothing catches
   an error, such as a full disk (`Microphone.Start`).
-- **C37. Phone photos lie on their side** everywhere but the picture viewer and the shrinking: Mark-up, the mail and Files previews, chat and project pictures, and reading
+- **C37 (fixed). Phone photos lie on their side** everywhere but the picture viewer and the shrinking: Mark-up, the mail and Files previews, chat and project pictures, and reading
   the text in a picture. The turn the phone writes in the file is left out. Shown for the calls they use.
-- **C38. Mark-up takes keys from a mail beside it.** With the two side by side, Ctrl+Z in the mail's text takes a mark off the picture, and Ctrl+V pastes
+- **C38 (fixed). Mark-up takes keys from a mail beside it.** With the two side by side, Ctrl+Z in the mail's text takes a mark off the picture, and Ctrl+V pastes
   into Mark-up instead of the mail (`MarkupView.Keys`). Shown.
-- **C39. Words typed on a picture are lost** when you click another spot on it before pressing Enter (`MarkupView.AskForText`). Shown.
+- **C39 (fixed). Words typed on a picture are lost** when you click another spot on it before pressing Enter (`MarkupView.AskForText`). Shown.
 
 #### Low
 
-- **C40. Search results in Files go stale.** A deleted file stays in the list and a renamed one drops out of it. Shown.
-- **C41. Network folders.** Show in folder and Up no longer pick the file (shown). F5, renaming, deleting, tagging and Undo still read the folder on the screen's thread, so C20 is
+- **C40 (fixed). Search results in Files go stale.** A deleted file stays in the list and a renamed one drops out of it. Shown.
+- **C41 (fixed). Network folders.** Show in folder and Up no longer pick the file (shown). F5, renaming, deleting, tagging and Undo still read the folder on the screen's thread, so C20 is
   half done, and a mapped drive that is off can hold Files up as it opens.
-- **C42. On a drive's own top folder**, cutting and pasting in the same place, or a small drag, renames the file to "(2)".
-- **C43. Folder sizes are counted once.** F5 or a changed folder doesn't count again. Shown.
-- **C44. The side list in Files** loses its mark for where you are, and Windows' own icons, when a tag or favourite changes (the mark was shown). Clients kept in the folder for direct
+- **C42 (fixed). On a drive's own top folder**, cutting and pasting in the same place, or a small drag, renames the file to "(2)".
+- **C43 (fixed). Folder sizes are counted once.** F5 or a changed folder doesn't count again. Shown.
+- **C44 (fixed). The side list in Files** loses its mark for where you are, and Windows' own icons, when a tag or favourite changes (the mark was shown). Clients kept in the folder for direct
   clients aren't listed, and Mark-up doesn't save in their folder either.
-- **C45. The pane beside the files.** A right-click picks a row, but the details, status and buttons stay on the old one. A tag just put on doesn't show there.
-- **C46. The list jumps back to the picked file** each time the folder changes, for instance during a download.
-- **C47. Two panes.** Dragging between them copies where the same drag in one pane moves. Dropped on the same folder, it makes "- Copy".
-- **C48. Cut in Ignis and paste in Explorer**, or the other way round, copies instead of moving.
-- **C49. Files as text.** A CSV or text file in the Windows code page shows é as a broken letter, and an .rtf shows its codes.
-- **C50. The picture viewer.** It offers turn, crop and resize on a .bmp, which can never be saved (shown). A turn or flip that fails says nothing.
+- **C45 (fixed). The pane beside the files.** A right-click picks a row, but the details, status and buttons stay on the old one. A tag just put on doesn't show there.
+- **C46 (fixed). The list jumps back to the picked file** each time the folder changes, for instance during a download.
+- **C47 (fixed). Two panes.** Dragging between them copies where the same drag in one pane moves. Dropped on the same folder, it makes "- Copy".
+- **C48 (fixed). Cut in Ignis and paste in Explorer**, or the other way round, copies instead of moving.
+- **C49 (fixed). Files as text.** A CSV or text file in the Windows code page shows é as a broken letter, and an .rtf shows its codes.
+- **C50 (fixed). The picture viewer.** It offers turn, crop and resize on a .bmp, which can never be saved (shown). A turn or flip that fails says nothing.
   Ctrl+R and Ctrl+F turn and flip the picture and save it. Dragging a scrollbar moves the picture too.
-- **C51. Turning or shrinking several pictures** stops at the first that fails, and the ones done have no Undo.
-- **C52. PDF tools.** One broken PDF among several hides the buttons and leaves pages without numbers (shown). Words taken off again after a save can't be saved (shown).
+- **C51 (fixed). Turning or shrinking several pictures** stops at the first that fails, and the ones done have no Undo.
+- **C52 (fixed). PDF tools.** One broken PDF among several hides the buttons and leaves pages without numbers (shown). Words taken off again after a save can't be saved (shown).
   Save drops the form's workings and the bookmarks without saying so (shown). Take out with many pages makes a name too long for Windows (shown).
   Changes made while it saves count as saved.
-- **C53. Mark-up.** After Save, taking a mark off or changing a note still counts as saved, so "Make a task" points at the older picture. Save as doesn't count as saved.
-- **C54. A recording trimmed again after saving** is mailed at the old length, while the mail gives the new one. Closing it then drops the original without asking (`RecordingViewModel.Email`). Shown up to the mail.
-- **C55. Recording.** If it can't start, Ignis stays minimised. It comes back smaller if it was maximised. One that stops by itself says nothing until you press Stop. A folder that
+- **C53 (fixed). Mark-up.** After Save, taking a mark off or changing a note still counts as saved, so "Make a task" points at the older picture. Save as doesn't count as saved.
+- **C54 (fixed). A recording trimmed again after saving** is mailed at the old length, while the mail gives the new one. Closing it then drops the original without asking (`RecordingViewModel.Email`). Shown up to the mail.
+- **C55 (fixed). Recording.** If it can't start, Ignis stays minimised. It comes back smaller if it was maximised. One that stops by itself says nothing until you press Stop. A folder that
   isn't there gives an error with no way on. Closing the little bar leaves it recording.
-- **C56. Settings takes Ctrl+C or Ctrl+V as a shortcut from any program**, which stops copying or pasting everywhere on the PC. Shown for the check.
-- **C57. Two frozen screens on top of each other.** The screenshot shortcut works while the ruler, the colour picker or "Text from the screen" is still open.
-- **C58. Duplicate files and Compare.** Past 500 sets, or 200 000 files, the rest are left out without a word (the sets were shown). An error stays red after the next one works. A file that can't be
+- **C56 (fixed). Settings takes Ctrl+C or Ctrl+V as a shortcut from any program**, which stops copying or pasting everywhere on the PC. Shown for the check.
+- **C57 (fixed). Two frozen screens on top of each other.** The screenshot shortcut works while the ruler, the colour picker or "Text from the screen" is still open.
+- **C58 (fixed). Duplicate files and Compare.** Past 500 sets, or 200 000 files, the rest are left out without a word (the sets were shown). An error stays red after the next one works. A file that can't be
   read counts as different. Files kept only in OneDrive are all downloaded. Comparing again from Files while one runs mixes the two up.
-- **C59. A minimised window stays minimised** when it is asked for again: a tool, the picture viewer, or Ignis itself from "Show in Files".
-- **C60. A copied password stays on the clipboard** if Ignis closes in the 30 seconds before it is cleared.
-- **C61. Snippets.** The shortcut closes a snippet still being typed, and so does Undo of a removed one.
-- **C62. Small ones.** The queue shows Pause on jobs that are waiting or over. A new folder doesn't show while the list is filtered. The number beside a tag counts files since
+- **C59 (fixed). A minimised window stays minimised** when it is asked for again: a tool, the picture viewer, or Ignis itself from "Show in Files".
+- **C60 (fixed). A copied password stays on the clipboard** if Ignis closes in the 30 seconds before it is cleared.
+- **C61 (fixed). Snippets.** The shortcut closes a snippet still being typed, and so does Undo of a removed one.
+- **C62 (fixed). Small ones.** The queue shows Pause on jobs that are waiting or over. A new folder doesn't show while the list is filtered. The number beside a tag counts files since
   deleted. Going back to a removed tag does nothing. A zip of the folder "2024.03 Shoot" is called "2024". "Moved 0 items here". A moving GIF shrinks to a still picture. On a Mac, a big move to
   another disk holds the window up.
-- **C63. Blur in Mark-up covers the wrong thing.** On a picture saved at another resolution than 96 dots an inch, as many scans and photos are, the blurred spot shows
+- **C63 (fixed). Blur in Mark-up covers the wrong thing.** On a picture saved at another resolution than 96 dots an inch, as many scans and photos are, the blurred spot shows
   another part of the picture, or black. Shown.
 
 #### Checked and fine
@@ -1245,57 +1245,57 @@ fixes from the first pass. The browser itself only runs on Windows or a Mac, so 
 
 #### Medium
 
-- **T11. "Add to the palette" can wipe the saved palette.** Open Colours, pick a colour and add it before opening the Palette part, and only that one colour is saved. The rest go,
+- **T11 (fixed). "Add to the palette" can wipe the saved palette.** Open Colours, pick a colour and add it before opening the Palette part, and only that one colour is saved. The rest go,
   with no Undo (`ColoursToolViewModel.AddToPalette` works from rows that aren't loaded yet). Shown.
-- **T12. One link can lose a whole crawl.** A link that sends visitors on to an app (WhatsApp, an app store) stops the crawl with an error and no results, after every page was read
+- **T12 (fixed). One link can lose a whole crawl.** A link that sends visitors on to an app (WhatsApp, an app store) stops the crawl with an error and no results, after every page was read
   (`SiteCrawler.CheckAsync`). Shown.
-- **T13. Working sites are called broken or down.** A site that only lives on www is "down" in the watch and "doesn't point anywhere" in Site check, as only the bare name is asked
+- **T13 (fixed). Working sites are called broken or down.** A site that only lives on www is "down" in the watch and "doesn't point anywhere" in Site check, as only the bare name is asked
   (`Domains.Of`). A site only on the newer kind of address (IPv6) doesn't point anywhere either, and one whose https hangs isn't tried on http.
-- **T14. A lookup that fails reads as a missing record.** When the name server answers with an error, Site check says in red that the domain doesn't point anywhere and mail bounces
+- **T14 (fixed). A lookup that fails reads as a missing record.** When the name server answers with an error, Site check says in red that the domain doesn't point anywhere and mail bounces
   (`DomainReport.DnsAnswers`). A record sent without quote marks is read as empty, so SPF and DMARC show as "Missing". Shown for both answers.
-- **T15. Esc in the Browser's address box closes the Browser** with all its tabs (`ToolWindow.OnKeyDown`). Shown.
-- **T16. The second logo keeps the first one's name.** Open another client's logo in the same window and its files are named after the first client (`LogosToolViewModel.OpenLogoAsync`). Shown.
-- **T17. Pictures made much smaller come out rough.** Fine lines turn jagged when a big photo is made small, or a big logo becomes a favicon, as most of the picture is skipped
+- **T15 (fixed). Esc in the Browser's address box closes the Browser** with all its tabs (`ToolWindow.OnKeyDown`). Shown.
+- **T16 (fixed). The second logo keeps the first one's name.** Open another client's logo in the same window and its files are named after the first client (`LogosToolViewModel.OpenLogoAsync`). Shown.
+- **T17 (fixed). Pictures made much smaller come out rough.** Fine lines turn jagged when a big photo is made small, or a big logo becomes a favicon, as most of the picture is skipped
   over (`ImageShrinker`, `LogoMaker`). Shown with stripes.
-- **T18. iPhone photos lose colour** in Smaller pictures and Social images. The photo's own colour range is dropped rather than converted, so reds and greens come out duller. Shown.
+- **T18 (fixed). iPhone photos lose colour** in Smaller pictures and Social images. The photo's own colour range is dropped rather than converted, so reds and greens come out duller. Shown.
 
 #### Low
 
-- **T19. The crawler's own pages.** One that turns robots away (401, 403 or 429) is "broken", and counts as a broken link on each page that links to it, while the same answer from another
+- **T19 (fixed). The crawler's own pages.** One that turns robots away (401, 403 or 429) is "broken", and counts as a broken link on each page that links to it, while the same answer from another
   site is fine. A robots.txt that redirects, as from the bare name to www, is not kept to. Both shown.
-- **T20. The end of a big crawl freezes the window.** With 2 000 pages the sums at the end took over 20 seconds here, on the screen's thread (`SiteCrawler.CrawlAsync`). Shown.
-- **T21. More on the crawler.** A link whose server drops the first, short question is called broken without being asked properly. A page that stops half way is waited for with no
+- **T20 (fixed). The end of a big crawl freezes the window.** With 2 000 pages the sums at the end took over 20 seconds here, on the screen's thread (`SiteCrawler.CrawlAsync`). Shown.
+- **T21 (fixed). More on the crawler.** A link whose server drops the first, short question is called broken without being asked properly. A page that stops half way is waited for with no
   limit. The page's own note of its letters is ignored, so an older page's é can go wrong. The results go when the page is let go. The
   spreadsheet is named after what is in the box now. With JavaScript on, the page after a slow one can be skipped (plausible).
-- **T22. A stray "<" in a page's words** hides the next link or tag from the crawler (`HtmlFacts.Read`). Shown.
-- **T23. Site check buttons.** Type another address while one check runs and the other button stays grey after it ends, until you type again. Shown.
-- **T24. Site check on a subdomain** asks the registry for the subdomain, doesn't look at the main domain's DMARC, and shows no mail server as a problem. A .com nobody has registered reads
+- **T22 (fixed). A stray "<" in a page's words** hides the next link or tag from the crawler (`HtmlFacts.Read`). Shown.
+- **T23 (fixed). Site check buttons.** Type another address while one check runs and the other button stays grey after it ends, until you type again. Shown.
+- **T24 (fixed). Site check on a subdomain** asks the registry for the subdomain, doesn't look at the main domain's DMARC, and shows no mail server as a problem. A .com nobody has registered reads
   "this registry doesn't publish expiry dates". A domain that says it takes no mail shows "Goes to" and nothing (shown).
-- **T25. The mail record checks.** A 1024-bit DKIM key "looks right" and the newer short kind (Ed25519) is called a weak one (shown). SPF lookups inside an include aren't counted, so a record over ten
+- **T25 (fixed). The mail record checks.** A 1024-bit DKIM key "looks right" and the newer short kind (Ed25519) is called a weak one (shown). SPF lookups inside an include aren't counted, so a record over ten
   passes. DMARC reports to an address on another domain need a record there too, and nothing says so.
-- **T26. The site watch.** A site shows "down for 3 days" when the PC was off for most of it. "All up" shows when the PC is offline, and "Checked every 15 minutes" when the watch is off. An expired
+- **T26 (fixed). The site watch.** A site shows "down for 3 days" when the PC was off for most of it. "All up" shows when the PC is offline, and "Checked every 15 minutes" when the watch is off. An expired
   certificate "runs out soon". Stop watching drops the 30 days with no Undo. The speed history mixes different pages of one site.
-- **T27. Is a domain free, offline,** says "None of these is free" above rows that say "Not sure". Shown.
-- **T28. DNS records.** After a new name fails, or the DKIM selector changes, the old rows and the old verdict stay. On a network that answers DNS itself, "has it spread" can take an old answer for the
+- **T27 (fixed). Is a domain free, offline,** says "None of these is free" above rows that say "Not sure". Shown.
+- **T28 (fixed). DNS records.** After a new name fails, or the DKIM selector changes, the old rows and the old verdict stay. On a network that answers DNS itself, "has it spread" can take an old answer for the
   true one (plausible).
-- **T29. What the Browser takes for an address.** localhost, with or without http, and names with accents such as münchen.de go to a Google search, while node.js and R3.50 are opened as sites. Shown.
-- **T30. The Browser's address box** doesn't follow a site that changes page without loading, so the star, Site check and Open in my browser use the old page. Reload does nothing after a page that failed. A
+- **T29 (fixed). What the Browser takes for an address.** localhost, with or without http, and names with accents such as münchen.de go to a Google search, while node.js and R3.50 are opened as sites. Shown.
+- **T30 (fixed). The Browser's address box** doesn't follow a site that changes page without loading, so the star, Site check and Open in my browser use the old page. Reload does nothing after a page that failed. A
   download shows as "The site couldn't be reached" (plausible).
-- **T31. The Browser's tabs.** A link meant for a new tab opens over the page you are on, and sign-in pop-ups can lose their way back. AltGr with W, T, D or L in a page closes or opens a tab.
+- **T31 (fixed). The Browser's tabs.** A link meant for a new tab opens over the page you are on, and sign-in pop-ups can lose their way back. AltGr with W, T, D or L in a page closes or opens a tab.
   If Windows' browser part crashes, nothing says so. On a Mac there are no page messages, file choosing or downloads.
-- **T32. Bookmarks.** The 201st isn't kept and nothing says so (shown). Undo puts a removed one at the end. The star keeps what is typed in the box, not the page on screen.
-- **T33. Nothing clears the Browser's cookies and sign-ins,** and pictures sent to Mark-up stay in the temp folder for good (`TemporaryFiles` doesn't know that folder).
-- **T34. From the Browser, Mark-up and Site check open behind it,** as the main window isn't brought forward.
-- **T35. JSON tidier.** Half an emoji code (\ud83d by itself) raises an error (shown). JSON nested more than 64 deep is called not valid (shown).
-- **T36. Sentence case** puts a capital after every dot: "R3.50 Per cup", "karoocoffee.Co.Za". Slugs drop letters: København gives "k-benhavn" and Straße "stra-e". Shown.
-- **T37. Links with another address inside them** (site.co.za/go?to=https://...) are refused by the campaign link maker, and a QR code made from one is plain text, not a link. A mailto link in a QR code
+- **T32 (fixed). Bookmarks.** The 201st isn't kept and nothing says so (shown). Undo puts a removed one at the end. The star keeps what is typed in the box, not the page on screen.
+- **T33 (fixed). Nothing clears the Browser's cookies and sign-ins,** and pictures sent to Mark-up stay in the temp folder for good (`TemporaryFiles` doesn't know that folder).
+- **T34 (fixed). From the Browser, Mark-up and Site check open behind it,** as the main window isn't brought forward.
+- **T35 (fixed). JSON tidier.** Half an emoji code (\ud83d by itself) raises an error (shown). JSON nested more than 64 deep is called not valid (shown).
+- **T36 (fixed). Sentence case** puts a capital after every dot: "R3.50 Per cup", "karoocoffee.Co.Za". Slugs drop letters: København gives "k-benhavn" and Straße "stra-e". Shown.
+- **T37 (fixed). Links with another address inside them** (site.co.za/go?to=https://...) are refused by the campaign link maker, and a QR code made from one is plain text, not a link. A mailto link in a QR code
   gets https:// put in front. A phone QR with no digits is still made, with nothing in it. Shown.
-- **T38. Smaller CSS** changes spaces inside some quoted url("...") pictures, which can break them. Shown.
-- **T39. The brand sheet.** "Prepared by" can't be left empty, as it fills again each time the window comes forward. A missing logo ruins the sheet already saved there and gets the
+- **T38 (fixed). Smaller CSS** changes spaces inside some quoted url("...") pictures, which can break them. Shown.
+- **T39 (fixed). The brand sheet.** "Prepared by" can't be left empty, as it fills again each time the window comes forward. A missing logo ruins the sheet already saved there and gets the
   wrong message (shown). A long name runs off the page.
-- **T40. Logos and colours.** A small logo is enlarged into favicons without a word. A logo with rounded corners counts as see-through (shown). From an SVG, links such as url(#abc) are read as colours
+- **T40 (fixed). Logos and colours.** A small logo is enlarged into favicons without a word. A logo with rounded corners counts as see-through (shown). From an SVG, links such as url(#abc) are read as colours
   (shown), while named colours and ones with see-through are missed.
-- **T41. Closing Smaller pictures** doesn't stop the batch it is busy with.
+- **T41 (fixed). Closing Smaller pictures** doesn't stop the batch it is busy with.
 
 #### Checked and fine
 
@@ -1311,61 +1311,61 @@ first pass.
 
 #### Medium
 
-- **S18. The sync server put back from its nightly backup leaves the PCs out of step.** New changes get numbers the other PC has already passed, so it never takes them
+- **S18 (fixed). The sync server put back from its nightly backup leaves the PCs out of step.** New changes get numbers the other PC has already passed, so it never takes them
   in, and what was sent after the backup was made is never sent again (`ServerStore.PutRecords`, `SyncService.Run`). Both PCs say "Synced". Shown.
-- **S19. Shared settings travel whole.** If one of you changes the invoice due days and the other the quote days before a sync, one of the two is lost without a word
+- **S19 (fixed). Shared settings travel whole.** If one of you changes the invoice due days and the other the quote days before a sync, one of the two is lost without a word
   (`SharedSettings.TakeArriving`). The same goes for company details, learned senders and colours. Quotes and clients are merged field by field; settings aren't. Shown.
-- **S20. Something a newer Ignis sends is lost to a PC that updates later.** A kind of record or setting this version doesn't know is skipped and never asked for again,
+- **S20 (fixed). Something a newer Ignis sends is lost to a PC that updates later.** A kind of record or setting this version doesn't know is skipped and never asked for again,
   so after the update it stays missing until it is next changed (`SyncService.TakeIn`, `TakeInSetting`).
-- **S21. Connecting Xero again can switch organisation.** It takes the first organisation Xero lists, not the one in use, so with two shared, quotes and invoices go to
+- **S21 (fixed). Connecting Xero again can switch organisation.** It takes the first organisation Xero lists, not the one in use, so with two shared, quotes and invoices go to
   the other one on both PCs, with the old one's account codes (`SettingsViewModel`, `tenants[0]`).
-- **S22. Settings may not open at all because of Claude Desktop's settings file.** One in an odd shape, or held shut by another program, raises an error nobody catches
+- **S22 (fixed). Settings may not open at all because of Claude Desktop's settings file.** One in an odd shape, or held shut by another program, raises an error nobody catches
   while the page is being made (`ClaudeDesktopConfig.HasConnector`, `AssistantSetup.ClaudeConnected`). Shown for the odd shape.
-- **S23. A file on a shared task can go missing on the other PC.** If a part of it can't be written there (a full disk, or a virus scanner holding it), it still counts as
+- **S23 (fixed). A file on a shared task can go missing on the other PC.** If a part of it can't be written there (a full disk, or a virus scanner holding it), it still counts as
   received and never comes again (`SyncService.TakeInAttachmentPart`).
-- **S24. Email wording and branding: picking another company in the list drops what you typed for the first one,** with no question
+- **S24 (fixed). Email wording and branding: picking another company in the list drops what you typed for the first one,** with no question
   (`SettingsMailBrandViewModel.OnBrandForChanged`). Once a company has branding of its own there is also no way back to the shared one. Shown.
 
 #### Low
 
-- **S25. Typing still dropped when you come back to Settings or press F5:** the ChatGPT tunnel id and key, the sync server's address and, while signed in, your name and
+- **S25 (fixed). Typing still dropped when you come back to Settings or press F5:** the ChatGPT tunnel id and key, the sync server's address and, while signed in, your name and
   your partner's name and email. S2's fix missed these, and closing doesn't warn about them. Shown for the first two.
-- **S26. Old names and colours come back.** A company's colour changed under Colours goes back when it is renamed under Companies (shown); a person's too. Your name
+- **S26 (fixed). Old names and colours come back.** A company's colour changed under Colours goes back when it is renamed under Companies (shown); a person's too. Your name
   changed under Your organisation goes back when you save Diaries (shown).
-- **S27. Undo of a removed company or person** puts it at the end of the list. If one with the same name was added meanwhile, there are two with the same id, and a change
+- **S27 (fixed). Undo of a removed company or person** puts it at the end of the list. If one with the same name was added meanwhile, there are two with the same id, and a change
   to one changes both. Shown.
-- **S28. A company's Billing panel closes** and a half-typed VAT number is lost when a setting arrives from the other PC.
-- **S29. Company folder and mailbox are shared, but only mean something on one PC.** On the other, the folder path may not exist and the mailbox isn't found, so invoices
+- **S28 (fixed). A company's Billing panel closes** and a half-typed VAT number is lost when a setting arrives from the other PC.
+- **S29 (fixed). Company folder and mailbox are shared, but only mean something on one PC.** On the other, the folder path may not exist and the mailbox isn't found, so invoices
   go from the usual one with nothing said (`Company.Folder`, `Company.MailboxId`).
-- **S30. Picking an account for bills or payments saves all the Xero settings,** so it can undo the sales account or theme picked on the other PC and not synced yet.
-- **S31. The program behind the ChatGPT tunnel is never updated.** Ignis downloads it once and keeps that copy for good, also when OpenAI puts out a fix
+- **S30 (fixed). Picking an account for bills or payments saves all the Xero settings,** so it can undo the sales account or theme picked on the other PC and not synced yet.
+- **S31 (fixed). The program behind the ChatGPT tunnel is never updated.** Ignis downloads it once and keeps that copy for good, also when OpenAI puts out a fix
   (`ChatGptTunnelRunner.ConnectAsync`).
-- **S32. Backup trouble that isn't.** If an old backup can't be deleted (OneDrive holding it), the new one, which worked, is reported as failed. "Backed up." never shows
+- **S32 (fixed). Backup trouble that isn't.** If an old backup can't be deleted (OneDrive holding it), the new one, which worked, is reported as failed. "Backed up." never shows
   after a password was saved in the same visit.
-- **S33. A PC clock that was once wrong by a year stops backups** until that date comes, and Settings says all is well (`BackupRules.IsDue`). Shown.
-- **S34. Two PCs backing up to the same OneDrive folder** count as one, so each keeps about half its older backups, and the file name doesn't say which PC it is from.
-- **S35. Each restore leaves a full copy of the old data** (before-restore) that nothing ever clears or mentions again.
-- **S36. Messages in the wrong place.** "Client folders are in..." and the one for the screenshots folder show on the Backups card, which may not be on screen.
-- **S37. Shortcuts.** One that Windows refuses, as another program has it, is still saved in place of the one that worked. Pressing a shortcut already in use, to set it,
+- **S33 (fixed). A PC clock that was once wrong by a year stops backups** until that date comes, and Settings says all is well (`BackupRules.IsDue`). Shown.
+- **S34 (fixed). Two PCs backing up to the same OneDrive folder** count as one, so each keeps about half its older backups, and the file name doesn't say which PC it is from.
+- **S35 (fixed). Each restore leaves a full copy of the old data** (before-restore) that nothing ever clears or mentions again.
+- **S36 (fixed). Messages in the wrong place.** "Client folders are in..." and the one for the screenshots folder show on the Backups card, which may not be on screen.
+- **S37 (fixed). Shortcuts.** One that Windows refuses, as another program has it, is still saved in place of the one that worked. Pressing a shortcut already in use, to set it,
   also runs it.
-- **S38. Money sort's folder is saved letter by letter,** so a bill that arrives while you type makes a folder such as "Bi".
-- **S39. Lists read once.** File tags added in Files (shown) and a spelling language added in Windows don't show in Settings until a restart. Google calendars show as
+- **S38 (fixed). Money sort's folder is saved letter by letter,** so a bill that arrives while you type makes a folder such as "Bi".
+- **S39 (fixed). Lists read once.** File tags added in Files (shown) and a spelling language added in Windows don't show in Settings until a restart. Google calendars show as
   codes until "List calendars again". Unticking the last spelling language leaves nothing ticked while the usual three are still checked.
-- **S40. Run now that fails** (morning sweep, Friday reconcile, month-end) stays on "Running...".
-- **S41. ChatGPT.** Stop while it is checking ends on "The tunnel stopped" in red. Each visit to the page starts another 20-second check.
-- **S42. New recovery key and two-factor codes.** Closing Ignis while they are on screen gives no warning. The codes have no Copy or Done and stay there until you sign
+- **S40 (fixed). Run now that fails** (morning sweep, Friday reconcile, month-end) stays on "Running...".
+- **S41 (fixed). ChatGPT.** Stop while it is checking ends on "The tunnel stopped" in red. Each visit to the page starts another 20-second check.
+- **S42 (fixed). New recovery key and two-factor codes.** Closing Ignis while they are on screen gives no warning. The codes have no Copy or Done and stay there until you sign
   out.
-- **S43. Guessing two-factor codes.** The lock after ten wrong tries isn't looked at when a password is reset with the recovery key, or when two-factor is switched off
+- **S43 (fixed). Guessing two-factor codes.** The lock after ten wrong tries isn't looked at when a password is reset with the recovery key, or when two-factor is switched off
   (`AccountService.Reset`, `StopTwoFactor`). Someone would need the recovery key or a signed-in PC first.
-- **S44. A full sync server** still stops everything if one of the changes waiting is large, such as a project with very long notes (`SyncService.Push` judges the lot by
+- **S44 (fixed). A full sync server** still stops everything if one of the changes waiting is large, such as a project with very long notes (`SyncService.Push` judges the lot by
   its largest).
-- **S45. Changing your password** says "Sign in first." when Ignis started without internet. A sign-in that can't open the workspace key leaves a device signed in on the
+- **S45 (fixed). Changing your password** says "Sign in first." when Ignis started without internet. A sign-in that can't open the workspace key leaves a device signed in on the
   server.
-- **S46. The setup guide** jumps a step or two when Use Xero is switched on or off part way. An invite always mentions Xero and ChatGPT, also with Xero off, and only
+- **S46 (fixed). The setup guide** jumps a step or two when Use Xero is switched on or off part way. An invite always mentions Xero and ChatGPT, also with Xero off, and only
   links to the Windows installer.
-- **S47. Words that are out of date.** Account and sync says only shared projects sync, every 15 minutes, though quotes, invoices, clients and the books go too, within
+- **S47 (fixed). Words that are out of date.** Account and sync says only shared projects sync, every 15 minutes, though quotes, invoices, clients and the books go too, within
   seconds. The VAT card says "under People" for what is now Companies. Reset wording says "Xero's standard wording" with Xero off. Ctrl+B isn't in the F1 list.
-- **S48. Smaller things.** Removing a quote field has no Undo. Emptying the box for days in the morning sweep isn't handled (plausible).
+- **S48 (fixed). Smaller things.** Removing a quote field has no Undo. Emptying the box for days in the morning sweep isn't handled (plausible).
 
 #### Checked and fine
 
@@ -1383,80 +1383,80 @@ Windows, a Mac or a phone was read, not run.
 
 #### Medium
 
-- **X47. The warning about unsaved work comes only once.** After one "Not closed yet", closing Ignis later that session goes straight through, hours later and with other
+- **X47 (fixed). The warning about unsaved work comes only once.** After one "Not closed yet", closing Ignis later that session goes straight through, hours later and with other
   work open: a PDF, Mark-up, a recording, something typed in Settings (`MainWindow.warned` is never put back).
-- **X48. An open recurring invoice isn't saved when something else needs fixing first.** If a contact or client can't be saved on closing, Ignis stops there and never
+- **X48 (fixed). An open recurring invoice isn't saved when something else needs fixing first.** If a contact or client can't be saved on closing, Ignis stops there and never
   gets to the recurring invoice (`MainViewModel.KeepOpenWork`, `??=`). It isn't mentioned either, so closing again loses it.
-- **X49. A damaged data file shuts Ignis with an error,** with no way to start empty and restore a backup. X1 made that way out for data that can't be unlocked, not for a
+- **X49 (fixed). A damaged data file shuts Ignis with an error,** with no way to start empty and restore a backup. X1 made that way out for data that can't be unlocked, not for a
   file that is broken (`App.OpenData`). Shown for the error.
-- **X50. Switching Xero off can count a payment twice.** If both PCs take over a part-paid invoice before they have synced, what was paid in Xero is recorded on each and
+- **X50 (fixed). Switching Xero off can count a payment twice.** If both PCs take over a part-paid invoice before they have synced, what was paid in Xero is recorded on each and
   both are kept (`XeroSwitch.TakeOver`, `SharedMerge.Own`). Shown: R 600 still owed became R 200.
-- **X51. Restoring a backup doesn't undo a mistake while you are signed in to sync.** The next sync brings the mistake straight back, and deletes again what was deleted
+- **X51 (fixed). Restoring a backup doesn't undo a mistake while you are signed in to sync.** The next sync brings the mistake straight back, and deletes again what was deleted
   since. Nothing in Settings says so. Shown with a client's notes and a deleted client.
-- **X52. The month-end pack can send the accountant receipts that no longer belong.** Run it again and receipts of spends since moved to another company or taken off are
+- **X52 (fixed). The month-end pack can send the accountant receipts that no longer belong.** Run it again and receipts of spends since moved to another company or taken off are
   still in the folder and go in the zip. A replaced receipt with the same name keeps the old copy (`MonthEnd.PlanCopies`, `Zip`). Personal assistant tools only.
-- **X53. The weekly agenda leaves out the end of the week.** Meetings are read up to eight days from today, but the agenda covers seven days from next Monday. Made on a
+- **X53 (fixed). The weekly agenda leaves out the end of the week.** Meetings are read up to eight days from today, but the agenda covers seven days from next Monday. Made on a
   Wednesday, it has nothing after Thursday (`BriefDrafts.Facts`, `AssistantPa.Facts`).
-- **X54. Unsent chat is lost.** Closing the chat window, or switching it off and on, drops what was typed and the files attached, with no question. The same at closing
+- **X54 (fixed). Unsent chat is lost.** Closing the chat window, or switching it off and on, drops what was typed and the files attached, with no question. The same at closing
   Ignis.
-- **X55. A half-typed appointment on Overview is lost** when the page is let go or Ignis closes: only the widgets are counted as work in progress there
+- **X55 (fixed). A half-typed appointment on Overview is lost** when the page is let go or Ignis closes: only the widgets are counted as work in progress there
   (`OverviewViewModel.HoldsWork`).
-- **X56. Boxes don't go red in the Airy style.** A colour that can't be read in Web helpers shows no red edge there. The time box on My pages never does, in either style.
+- **X56 (fixed). Boxes don't go red in the Airy style.** A colour that can't be read in Web helpers shows no red edge there. The time box on My pages never does, in either style.
   Shown.
-- **X57. Phone: a mailbox taken off comes back,** and a signature changed on the phone is overwritten, at the next sync with the PC (`MyMailboxes.Plan`). Shown.
-- **X58. Phone: an open mail may show over the lock screen.** The mail is drawn by Android's own viewer, which sits on top of Ignis's screens, and it isn't taken away
-  when Ignis locks (`ShellView`, `AndroidMailViewer`). Needs a check on a phone.
-- **X59. Phone: two things close the app.** Tapping a phone number, address or mail link when no app can open it, and attaching a file that can't be read, such as one in
+- **X57 (fixed). Phone: a mailbox taken off comes back,** and a signature changed on the phone is overwritten, at the next sync with the PC (`MyMailboxes.Plan`). Shown.
+- **X58 (fixed). Phone: an open mail may show over the lock screen.** The mail is drawn by Android's own viewer, which sits on top of Ignis's screens, and it isn't taken away
+  when Ignis locks (`ShellView`, `AndroidMailViewer`). The mail is taken out of sight with the rest now; still to be looked at on a phone.
+- **X59 (fixed). Phone: two things close the app.** Tapping a phone number, address or mail link when no app can open it, and attaching a file that can't be read, such as one in
   Drive with no signal (`AndroidPhone.OpenLink`, `ComposeViewModel.Attach`). Nothing catches either.
-- **X60. Phone: a slow Archive, Delete, Move or Keep draft closes the wrong screen.** When it finishes it goes one screen back, whatever is open by then, such as another
+- **X60 (fixed). Phone: a slow Archive, Delete, Move or Keep draft closes the wrong screen.** When it finishes it goes one screen back, whatever is open by then, such as another
   mail or one being written (`ReaderViewModel.Move`, `DeleteForGood`, `MarkUnread`).
 
 #### Low
 
-- **X61. Closing that is stopped** has already closed the chat, tool windows, picture viewer and quick note. A picture Ignis was started with opens again. The tasks
+- **X61 (fixed). Closing that is stopped** has already closed the chat, tool windows, picture viewer and quick note. A picture Ignis was started with opens again. The tasks
   drawer, the New task box and the quick note's day aren't asked about.
-- **X62. Closing while recording** finishes the recording into the temporary folder and never offers it.
-- **X63. Page beside another.** Esc, the mouse's back button, Ctrl+N and F5 always act on the main side, also when you are typing in the page beside it. Put back as a
+- **X62 (fixed). Closing while recording** finishes the recording into the temporary folder and never offers it.
+- **X63 (fixed). Page beside another.** Esc, the mouse's back button, Ctrl+N and F5 always act on the main side, also when you are typing in the page beside it. Put back as a
   tab, it can be let go within a minute.
-- **X64. Pages in windows of their own** have no Back arrow, and Esc, Ctrl+N, F5, Ctrl+Z and Ctrl+K do nothing there. They, and a page beside, aren't refreshed when Xero
+- **X64 (fixed). Pages in windows of their own** have no Back arrow, and Esc, Ctrl+N, F5, Ctrl+Z and Ctrl+K do nothing there. They, and a page beside, aren't refreshed when Xero
   or a feature is switched. Reading mail in one still makes Ignis flash and notify, as only the main window counts as in front.
-- **X65. Window place.** Closed maximised on the second screen, it opens on the first. One wider than a smaller screen isn't made to fit.
-- **X66. Starting Ignis while the last one is still closing** waits 20 seconds and then gives up without a word (`SingleCopy.Claim`).
-- **X67. Windows notifications stop** for the rest of the session once Windows Explorer has restarted (`WindowsNotifier.Show`).
-- **X68. Updates.** Once one is ready Ignis stops looking, so a PC left on for days installs an old one and then another. Some errors leave "Checking..." standing.
-- **X69. Side menu.** "Open in new tab (Ctrl+click)": Ctrl+click and middle click do nothing there. Move up or down past an entry you took off the menu seems to do
+- **X65 (fixed). Window place.** Closed maximised on the second screen, it opens on the first. One wider than a smaller screen isn't made to fit.
+- **X66 (fixed). Starting Ignis while the last one is still closing** waits 20 seconds and then gives up without a word (`SingleCopy.Claim`).
+- **X67 (fixed). Windows notifications stop** for the rest of the session once Windows Explorer has restarted (`WindowsNotifier.Show`).
+- **X68 (fixed). Updates.** Once one is ready Ignis stops looking, so a PC left on for days installs an old one and then another. Some errors leave "Checking..." standing.
+- **X69 (fixed). Side menu.** "Open in new tab (Ctrl+click)": Ctrl+click and middle click do nothing there. Move up or down past an entry you took off the menu seems to do
   nothing (shown). The Planner's tip has old names. With the assistant tools switched off, an open Lists page stays.
-- **X70. Search.** "Nothing found." shows while mail and files are still being read. Tab into the results, then Esc, goes back on the page underneath and leaves Search
+- **X70 (fixed). Search.** "Nothing found." shows while mail and files are still being read. Tab into the results, then Esc, goes back on the page underneath and leaves Search
   open.
-- **X71. Put the panes back** does nothing you can see after only dragging widths, until the page is opened again. Dragging one in a narrow window saves the squeezed
+- **X71 (fixed). Put the panes back** does nothing you can see after only dragging widths, until the page is opened again. Dragging one in a narrow window saves the squeezed
   widths of all of them (`PanelGrid.Rebuild`, `ReportWidths`).
-- **X72. Date box.** Type a date and press Esc: it is taken, not dropped. In the small calendar on a task, type a date and then click a day: the typed one is used
+- **X72 (fixed). Date box.** Type a date and press Esc: it is taken, not dropped. In the small calendar on a task, type a date and then click a day: the typed one is used
   (`DateBox.TakeTyped`). Both shown.
-- **X73. The tabs across the top of an area** (and Billing's) can't be reached with the keyboard or read by a screen reader, as they are drawn (`AreaBar`).
-- **X74. Typing on a PDF page in the Airy style** gives a box 38 high with a grey fill, so the words don't sit where they will print. Shown for the box.
-- **X75. Tasks drawer.** A reminder's Open throws away a task half typed in it, and Esc in the New task panel drops the words without asking. Left open overnight, it
+- **X73 (fixed). The tabs across the top of an area** (and Billing's) can't be reached with the keyboard or read by a screen reader, as they are drawn (`AreaBar`).
+- **X74 (fixed). Typing on a PDF page in the Airy style** gives a box 38 high with a grey fill, so the words don't sit where they will print. Shown for the box.
+- **X75 (fixed). Tasks drawer.** A reminder's Open throws away a task half typed in it, and Esc in the New task panel drops the words without asking. Left open overnight, it
   still says Today over yesterday's list. A reminder card stays after its task is done elsewhere.
-- **X76. Overview's Tasks figure** counts everyone's late tasks, but the click opens only yours.
-- **X77. Chat.** A new message scrolls to the end while you are reading older ones. Attaching reads the whole file with the screen frozen. Ticks and Online go by both
+- **X76 (fixed). Overview's Tasks figure** counts everyone's late tasks, but the click opens only yours.
+- **X77 (fixed). Chat.** A new message scrolls to the end while you are reading older ones. Attaching reads the whole file with the screen frozen. Ticks and Online go by both
   PCs' clocks, so one more than 3 minutes out shows wrong.
-- **X78. The sweep tells the same thing again.** Finish one of several late tasks, invoices or receipts and the rest are announced as new (`Sweeps.Check`).
-- **X79. What Claude and ChatGPT changed.** To-dos added, changed or ticked and a prepared import aren't in the list, though the app says everything is. Some lines show
+- **X78 (fixed). The sweep tells the same thing again.** Finish one of several late tasks, invoices or receipts and the rest are announced as new (`Sweeps.Check`).
+- **X79 (fixed). What Claude and ChatGPT changed.** To-dos added, changed or ticked and a prepared import aren't in the list, though the app says everything is. Some lines show
   an id in place of a name, such as "Changed the task 0193...".
-- **X80. Two things from an assistant at the same moment** can lose one of two suggestions, as the whole list is read and written back (`AssistantProposals`,
+- **X80 (fixed). Two things from an assistant at the same moment** can lose one of two suggestions, as the whole list is read and written back (`AssistantProposals`,
   `AssistantPa`). Plausible.
-- **X81. An assistant moving a late appointment past midnight** is told the end comes before the start, instead of the length being kept
+- **X81 (fixed). An assistant moving a late appointment past midnight** is told the end comes before the start, instead of the length being kept
   (`AssistantBusiness.UpdateEvent`).
-- **X82. Receipts.** One mailbox that can't be reached stops the search in all the others (`ReceiptFinding.FetchAsync`). A replaced receipt's old file is deleted before
+- **X82 (fixed). Receipts.** One mailbox that can't be reached stops the search in all the others (`ReceiptFinding.FetchAsync`). A replaced receipt's old file is deleted before
   the new one is written, so a full disk loses both (`ReceiptFiles.Keep`).
-- **X83. Assistant tools.** The Friday reconcile, morning sweep and month-end are marked done before they run, so one that fails isn't tried again until next time.
+- **X83 (fixed). Assistant tools.** The Friday reconcile, morning sweep and month-end are marked done before they run, so one that fails isn't tried again until next time.
   Overdue amounts in different currencies are added together (`FridayLines.MoneyIn`).
-- **X84. Phone: new mail.** If the mail server renumbers a folder, new mail there may never be announced again (`PhoneNewMail.Told`). A second notification replaces the
+- **X84 (fixed). Phone: new mail.** If the mail server renumbers a folder, new mail there may never be announced again (`PhoneNewMail.Told`). A second notification replaces the
   first. Coming back to Ignis doesn't fetch mail.
-- **X85. Phone: writing.** The To box suggests only people from mail on the phone, though Contacts and clients are there too. A mail link in a mail opens another mail
+- **X85 (fixed). Phone: writing.** The To box suggests only people from mail on the phone, though Contacts and clients are there too. A mail link in a mail opens another mail
   app.
-- **X86. Phone: updates.** It looks at the newest 30 releases only, so 30 for the PC in a row would hide the phone's (15 has happened). One it found isn't offered again
+- **X86 (fixed). Phone: updates.** It looks at the newest 30 releases only, so 30 for the PC in a row would hide the phone's (15 has happened). One it found isn't offered again
   for 12 hours after a restart.
-- **X87. Phone: smaller things.** The recent apps picture shows mail while Ignis is locked. Take off a mailbox in Settings and Back still leads to its empty list, with
+- **X87 (fixed). Phone: smaller things.** The recent apps picture shows mail while Ignis is locked. Take off a mailbox in Settings and Back still leads to its empty list, with
   Write from it.
 
 #### Checked and fine

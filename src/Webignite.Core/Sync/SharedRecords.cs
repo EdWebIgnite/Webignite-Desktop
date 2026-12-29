@@ -91,8 +91,8 @@ public static class SharedMerge
         _ => (older.Issued < newer.Issued ? newer with { Number = older.Number, Issued = older.Issued } : newer) with
         {
             // One taken off on either PC is off on both.
-            Payments = [.. newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded))
-                .Where(p => !newer.TakenOff.Concat(older.TakenOff).Any(p.Is)).OrderBy(p => p.Date)],
+            Payments = [.. OnePaidInXero(newer.Payments.Concat(older.Payments).DistinctBy(p => (p.Date, p.Amount, p.Recorded))
+                .Where(p => !newer.TakenOff.Concat(older.TakenOff).Any(p.Is))).OrderBy(p => p.Date)],
             TakenOff = [.. newer.TakenOff.Concat(older.TakenOff).DistinctBy(p => (p.Date, p.Amount, p.Recorded))],
             Credits = [.. newer.Credits.Concat(older.Credits).DistinctBy(c => c.Number, StringComparer.OrdinalIgnoreCase).OrderBy(c => c.Date)],
             Voided = Latest(older.Voided, newer.Voided),
@@ -100,6 +100,15 @@ public static class SharedMerge
             DiscountLapsed = (older.Voided ?? newer.Voided) is not null ? null : newer.DiscountLapsed ?? older.DiscountLapsed,
         },
     };
+
+    // Both PCs took the invoice over from Xero before they had synced: each recorded what had been paid there, which is
+    // the same money. The bigger one stays, as the PC that asked Xero last may have seen more come in.
+    private static IEnumerable<OwnPayment> OnePaidInXero(IEnumerable<OwnPayment> payments)
+    {
+        var all = payments.ToList();
+        var stays = all.Where(p => p.Note == Xero.XeroSwitch.PaidInXero).OrderByDescending(p => p.Amount).ThenBy(p => p.Recorded).FirstOrDefault();
+        return all.Where(p => p.Note != Xero.XeroSwitch.PaidInXero || p == stays);
+    }
 
     private static DateTimeOffset? Latest(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null ? a : a > b ? a : b;
 

@@ -41,6 +41,8 @@ public sealed class SyncService(ServerStore store)
             return Outcome.Fail<PullReply>(StatusCodes.Status403Forbidden, "You're not in a workspace.");
         var limit = request.Limit is > 0 and <= SyncLimits.RecordsPerPull ? request.Limit : SyncLimits.RecordsPerPull;
         var since = Math.Max(0, request.Since);
+        if (since > 0 && store.WasPutBack(membership.WorkspaceId, since, request.Mark))
+            return new Result<PullReply>(new PullReply([], 0, false, PutBack: true));
         var records = store.RecordsSince(membership.WorkspaceId, since, limit + 1);
         // At most PullBytes in one reply (always at least one record), the rest on the next pull.
         var page = new List<SyncRecord>();
@@ -53,6 +55,7 @@ public sealed class SyncService(ServerStore store)
             bytes += record.Payload!.Length;
         }
         var more = records.Count > page.Count;
-        return new Result<PullReply>(new PullReply(page, page.Count > 0 ? page[^1].Seq : since, more));
+        var cursor = page.Count > 0 ? page[^1].Seq : since;
+        return new Result<PullReply>(new PullReply(page, cursor, more, store.MarkAt(membership.WorkspaceId, cursor)));
     }
 }

@@ -233,6 +233,29 @@ public partial class SettingsViewModel
         OnPropertyChanged(nameof(CanGoBack));
         if (value.Key == "xero")
             LoadXeroLeftOut();
+        // Read again as its section opens, as another section or page may have changed it.
+        switch (value.Key)
+        {
+            case "organisation":
+                Account.LoadTeam();
+                break;
+            case "people":
+                People.Refresh();
+                break;
+            case "diaries":
+                diarySetup?.Refresh();
+                Google.ListCalendarsOnce();
+                break;
+            case "files":
+                FileTags.Refresh();
+                break;
+            case "mail":
+                Spelling.LoadSpelling();
+                break;
+            case "emails":
+                MailBrand.Refresh();
+                break;
+        }
         OnPropertyChanged(nameof(ShowXeroLeftOut));
         if (value.Key == "shortcuts")
             Shortcuts.Open();
@@ -254,11 +277,13 @@ public partial class SettingsViewModel
     public bool ShowDiaries => Current.Key == "diaries";
 
     /// <summary>Your name, diaries, time zone and hours. Made the first time it shows.</summary>
-    public SettingsDiariesViewModel DiarySetup => field ??= new SettingsDiariesViewModel(services, () =>
+    public SettingsDiariesViewModel DiarySetup => diarySetup ??= new SettingsDiariesViewModel(services, () =>
     {
+        Account.LoadTeam(); // your name is under Your organisation too
         if (google is not null)
             google.DiariesChanged();
     });
+    private SettingsDiariesViewModel? diarySetup;
     public bool ShowPeople => Current.Key == "people";
 
     /// <summary>The people you work for, under Companies: one of the personal assistant tools.</summary>

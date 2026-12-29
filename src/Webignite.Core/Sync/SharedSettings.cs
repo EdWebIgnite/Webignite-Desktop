@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Webignite.Core.Sync;
 
@@ -22,6 +23,27 @@ public static class SharedSettings
     /// </summary>
     public static bool TakeArriving(DateTimeOffset? here, DateTimeOffset arriving, bool ownerHere) =>
         here is not { } mine || arriving > mine || arriving == mine && !ownerHere;
+
+    // A clearing is one decision: from when, on which day, by whom.
+    private static readonly HashSet<string> Whole = new(StringComparer.Ordinal) { FileClearingRules.SettingName };
+
+    /// <summary>
+    /// A setting changed on both PCs since both had the same copy, made into one: the invoice days one changed and the
+    /// quote days the other changed are both kept, and lists (companies, prices, learned senders) are gone through one
+    /// by one. Only where both changed the same thing does the later one win.
+    /// </summary>
+    public static JsonElement Merge(string name, JsonElement agreed, JsonElement older, JsonElement newer)
+    {
+        var (was, first, last) = (Node(agreed), Node(older), Node(newer));
+        if (Whole.Contains(name))
+            return newer;
+        // Another Xero organisation has its own accounts and themes, so they go with whoever picked it.
+        if (name == "xero" && !JsonNode.DeepEquals(first?["tenant_id"], last?["tenant_id"]))
+            return JsonNode.DeepEquals(last?["tenant_id"], was?["tenant_id"]) ? older : newer;
+        return ThreeWay.MergeDeep(was, first, last) is { } merged ? JsonSerializer.SerializeToElement(merged) : newer;
+    }
+
+    private static JsonNode? Node(JsonElement value) => JsonSerializer.SerializeToNode(value);
 }
 
 /// <summary>A shared setting as it travels: its name, its value as the PC keeps it, and when it was last changed.</summary>

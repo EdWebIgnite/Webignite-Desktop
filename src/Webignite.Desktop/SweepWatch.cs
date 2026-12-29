@@ -64,7 +64,7 @@ public sealed class SweepWatch(AppServices services)
             Alerts = found,
             Told = Sweeps.Remember(found, before.Told, tell),
         };
-        if (tell.Count > 0 || sweeping || found.Count != before.Alerts.Count)
+        if (tell.Count > 0 || sweeping || !found.SequenceEqual(before.Alerts))
             Changed?.Invoke();
         return found;
     }

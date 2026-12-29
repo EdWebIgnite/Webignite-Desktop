@@ -36,6 +36,11 @@ public partial class MainWindow
         foreach (var host in e.NewItems?.OfType<PageHost>() ?? [])
         {
             var window = new PageWindow(host, main, OverTabs);
+            window.SearchAsked += () =>
+            {
+                Front.Bring(this);
+                main.Search.Show();
+            };
             if (popOutAt.Remove(host, out var at))
             {
                 window.WindowStartupLocation = WindowStartupLocation.Manual;

@@ -26,6 +26,13 @@ public sealed class DnsToolTests
         return [.. bytes];
     }
 
+    // From the domain's own server, which says that it is.
+    internal static byte[] Own(byte[] reply)
+    {
+        reply[2] |= 0x04;
+        return reply;
+    }
+
     internal static byte[] Labels(string name) => [.. DnsMessage.Question(name, DnsType.A).Skip(12).SkipLast(4)];
 
     internal static byte[] Text(params string[] strings) => [.. strings.SelectMany(s => new[] { (byte)s.Length }.Concat(Encoding.ASCII.GetBytes(s)))];
@@ -272,7 +279,7 @@ public sealed class DnsToolTests
                 ["dns.quad9.net"] = (n, t) => Resolver(n, t, 99),
                 ["doh.opendns.com"] = (n, t) => t == DnsType.A ? Reply(n, t, 5, false) : null,
             },
-            new() { ["10.0.0.1"] = (n, t) => Reply(n, t, (DnsType.A, 900, [41, 203, 18, 99])) });
+            new() { ["10.0.0.1"] = (n, t) => Own(Reply(n, t, (DnsType.A, 900, [41, 203, 18, 99]))) });
 
         var result = await client.SpreadAsync("www.karoo.co.za", DnsType.A, TestContext.Current.CancellationToken);
 

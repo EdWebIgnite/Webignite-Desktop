@@ -72,6 +72,7 @@ internal static class Speed
             Console.WriteLine($"FAIL Every mail has its controls, not only the ones in view (at most {MostControls}).");
             failed++;
         }
+        failed += Fingers(window);
         for (var round = 0; round < 3; round++)
         {
             var quiet = round < 2;
@@ -95,6 +96,65 @@ internal static class Speed
             Time("Back to Mail", () => shell.ShowMailCommand.Execute(null), quiet);
         }
         return failed;
+
+        // On a list long enough to scroll, with a finger rather than a mouse: a finger going up scrolls it, and a mail
+        // swiped along a thumb's arc stays the swipe's although the finger drifts up, where the list could scroll too.
+        static int Fingers(Window window)
+        {
+            var wrong = 0;
+            var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.Extent.Height > 3000);
+            var row = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.SwipeRow>().Where(r => r.IsEffectivelyVisible)
+                .OrderBy(r => r.TranslatePoint(default, window)?.Y).ElementAt(3);
+            var grab = row.TranslatePoint(new Point(60, row.Bounds.Height / 2), window) ?? default;
+
+            var finger = window.TouchBegin(grab);
+            for (var step = 1; step <= 10; step++)
+            {
+                Thread.Sleep(12);
+                window.TouchMove(finger, new Point(grab.X + step, grab.Y - step * 20));
+                Pump();
+            }
+            Thread.Sleep(250);
+            window.TouchEnd(finger, new Point(grab.X + 10, grab.Y - 200));
+            Pump();
+            var scrolled = scroll.Offset.Y;
+            Say("A finger going up the list scrolls it", scrolled > 150 && row.Child?.RenderTransform?.Value.M31 is null or 0);
+
+            row = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.SwipeRow>().Where(r => r.IsEffectivelyVisible)
+                .OrderBy(r => r.TranslatePoint(default, window)?.Y).ElementAt(3);
+            grab = row.TranslatePoint(new Point(60, row.Bounds.Height / 2), window) ?? default;
+            var (swiped, was, furthest) = (0, row.SwipedRight, 0.0);
+            row.SwipedRight = new CommunityToolkit.Mvvm.Input.RelayCommand<object?>(_ => swiped++);
+            finger = window.TouchBegin(grab);
+            for (var step = 1; step <= 8; step++)
+            {
+                Thread.Sleep(12);
+                window.TouchMove(finger, new Point(grab.X + step * 20, grab.Y - step * 9));
+                Pump();
+                furthest = Math.Max(furthest, row.Child?.RenderTransform?.Value.M31 ?? 0);
+            }
+            Thread.Sleep(250);
+            window.TouchEnd(finger, new Point(grab.X + 160, grab.Y - 72));
+            for (var wait = 0; wait < 40; wait++)
+            {
+                Thread.Sleep(10);
+                Pump();
+            }
+            row.SwipedRight = was;
+            Say("A mail swiped with a finger that drifts up is swiped, and the list stays where it was",
+                swiped == 1 && furthest > 120 && Math.Abs(scroll.Offset.Y - scrolled) < 1);
+            scroll.Offset = default;
+            Pump();
+            return wrong;
+
+            void Say(string what, bool right)
+            {
+                if (right)
+                    return;
+                Console.WriteLine("FAIL " + what);
+                wrong++;
+            }
+        }
 
         void Time(string what, Action act, bool quiet = false) => Steps(what, [act], quiet);
 

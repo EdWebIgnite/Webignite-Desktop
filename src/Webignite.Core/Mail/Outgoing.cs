@@ -288,8 +288,10 @@ public static class OutgoingRules
             problems.Add($"These don't look like email addresses: {string.Join(", ", badAddresses)}");
         if (mail.To.Count + mail.Cc.Count + mail.Bcc.Count == 0)
             problems.Add("Add at least one person to send it to.");
-        if (mail.Attachments.Sum(a => a.Size) > MaxAttachmentBytes)
-            problems.Add("The attachments are too big to email together (18 MB at most). Send fewer, or share a link instead.");
+        if (mail.Attachments.Sum(a => a.Size) + mail.Images.Sum(i => i.Data.LongLength) > MaxAttachmentBytes)
+            problems.Add(mail.Images.Count == 0
+                ? "The attachments are too big to email together (18 MB at most). Send fewer, or share a link instead."
+                : "The attachments and the pictures in the mail are too big to email together (18 MB at most). Take some out, or share a link instead.");
         return problems;
     }
 

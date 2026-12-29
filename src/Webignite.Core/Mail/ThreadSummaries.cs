@@ -124,7 +124,12 @@ public static partial class ThreadSummaries
     /// The newest part of a mail's words: quoted mail ("&gt;" lines, "On ... wrote:", Outlook's "From:" block) and
     /// what follows a sign-off (Thanks, Kind regards) are left out.
     /// </summary>
-    public static string Fresh(string text)
+    public static string Fresh(string text) => Newest(text, toSignOff: true);
+
+    /// <summary>A mail's own words, sign-off and all, without the mail quoted under them.</summary>
+    public static string WithoutQuoted(string text) => Newest(text, toSignOff: false);
+
+    private static string Newest(string text, bool toSignOff)
     {
         var kept = new List<string>();
         foreach (var raw in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
@@ -135,7 +140,8 @@ public static partial class ThreadSummaries
             if (Quoted().IsMatch(line) || line.StartsWith("-----Original Message", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("________________", StringComparison.Ordinal))
                 break;
-            if (SignOff().IsMatch(line))
+            // "Thanks" before anything else is said opens the mail rather than ending it.
+            if (toSignOff && SignOff().IsMatch(line) && kept.Any(k => k.Length > 0 && !Greeting().IsMatch(k)))
                 break;
             kept.Add(line);
         }

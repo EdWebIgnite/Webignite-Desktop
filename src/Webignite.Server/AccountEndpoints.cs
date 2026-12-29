@@ -36,7 +36,7 @@ public static class AccountEndpoints
         signedIn.MapPost("/two-factor/confirm", (HttpContext http, CodeRequest request, AccountService accounts) =>
             SignedIn(http, accounts, session => Reply(accounts.ConfirmTwoFactor(session.AccountId, request.Code ?? ""))));
         signedIn.MapPost("/two-factor/off", (HttpContext http, CodeRequest request, AccountService accounts) =>
-            SignedIn(http, accounts, session => Reply(accounts.StopTwoFactor(session, request.Code ?? ""), noContent: true)));
+            SignedIn(http, accounts, session => Reply(accounts.StopTwoFactor(session, request.Code ?? "", Address(http)), noContent: true)));
         signedIn.MapPost("/workspace/invites", (HttpContext http, InviteRequest request, AccountService accounts) =>
             SignedIn(http, accounts, session => Reply(accounts.Invite(session.AccountId, request.WrappedKey, request.SecretCheck))));
         signedIn.MapGet("/licence", (HttpContext http, AccountService accounts, LicenceService licences) =>

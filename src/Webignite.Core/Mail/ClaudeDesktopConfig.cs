@@ -27,14 +27,24 @@ public static class ClaudeDesktopConfig
             }
             catch (JsonException e)
             {
-                throw new FormatException("Claude Desktop's settings file has a mistake in it, so it was left alone.", e);
+                throw new FormatException(HasMistake, e);
             }
         }
-        if (root["mcpServers"] is not JsonObject servers)
-            root["mcpServers"] = servers = [];
-        servers[ServerName] = new JsonObject { ["command"] = command, ["args"] = new JsonArray() };
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        try
+        {
+            if (root["mcpServers"] is not JsonObject servers)
+                root["mcpServers"] = servers = [];
+            servers[ServerName] = new JsonObject { ["command"] = command, ["args"] = new JsonArray() };
+            return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (ArgumentException e)
+        {
+            // The same name twice in one place, which only shows once it is looked into.
+            throw new FormatException(HasMistake, e);
+        }
     }
+
+    private const string HasMistake = "Claude Desktop's settings file has a mistake in it, so it was left alone.";
 
     public const string FileName = "claude_desktop_config.json";
 
@@ -66,14 +76,17 @@ public static class ClaudeDesktopConfig
         return paths;
     }
 
+    /// <summary>Whether the settings file has our connector. A file in any other shape than the usual one hasn't.</summary>
     public static bool HasConnector(string? existing, string command)
     {
         try
         {
             return !string.IsNullOrWhiteSpace(existing)
-                && JsonNode.Parse(existing, documentOptions: Lenient)?["mcpServers"]?[ServerName]?["command"]?.GetValue<string>() == command;
+                && JsonNode.Parse(existing, documentOptions: Lenient) is JsonObject root
+                && root["mcpServers"] is JsonObject servers && servers[ServerName] is JsonObject ours
+                && ours["command"] is JsonValue kept && kept.TryGetValue<string>(out var text) && text == command;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or ArgumentException)
         {
             return false;
         }

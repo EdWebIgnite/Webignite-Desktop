@@ -118,7 +118,7 @@ public sealed class MarkupCanvas : Control
         var (scale, offset) = Fit();
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y)))
         {
-            context.DrawImage(image, new Rect(0, 0, image.PixelSize.Width, image.PixelSize.Height));
+            DrawWhole(context, image);
             var marks = drawing is { Count: > 0 } ? [.. Marks, new Mark(Tool, Pen, drawing) { Number = Markup.NextNumber(Marks) }] : Marks;
             Draw(context, marks, image);
         }
@@ -192,6 +192,14 @@ public sealed class MarkupCanvas : Control
         }
     }
 
+    // The whole picture, a dot of it for each dot of the screen. Asked for by its dots, as one that says it has more than
+    // 96 to an inch would be measured in inches, and only its top left corner drawn.
+    private static void DrawWhole(DrawingContext context, Bitmap picture)
+    {
+        var whole = new Rect(0, 0, picture.PixelSize.Width, picture.PixelSize.Height);
+        context.DrawImage(picture, whole, whole);
+    }
+
     // The picture's pixels, read once per picture for blurs and kept only while the picture is.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Bitmap, byte[]> PixelCache = [];
 
@@ -199,11 +207,12 @@ public sealed class MarkupCanvas : Control
     {
         var size = picture.PixelSize;
         var bytes = new byte[size.Width * size.Height * 4];
-        // Drawn onto a surface first, so any picture format reads the same way.
-        using (var target = new RenderTargetBitmap(size, picture.Dpi))
+        // Drawn onto a surface first, so any picture format reads the same way. The surface is 96 dots an inch whatever
+        // the picture says, or a scan would be drawn bigger than it and the blur would read the wrong part.
+        using (var target = new RenderTargetBitmap(size, new Vector(96, 96)))
         {
             using (var context = target.CreateDrawingContext())
-                context.DrawImage(picture, new Rect(0, 0, size.Width, size.Height));
+                DrawWhole(context, picture);
             var handle = System.Runtime.InteropServices.GCHandle.Alloc(bytes, System.Runtime.InteropServices.GCHandleType.Pinned);
             try
             {
@@ -235,7 +244,7 @@ public sealed class MarkupCanvas : Control
         using var target = new RenderTargetBitmap(size, new Vector(96, 96));
         using (var context = target.CreateDrawingContext())
         {
-            context.DrawImage(image, new Rect(0, 0, size.Width, size.Height));
+            DrawWhole(context, image);
             Draw(context, marks, image);
         }
         using var stream = new MemoryStream();

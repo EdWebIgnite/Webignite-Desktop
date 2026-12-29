@@ -69,7 +69,9 @@ public sealed partial class MailAssistantsPart(AppServices services, MailViewMod
             Message = e.Message;
             return;
         }
-        if (!owner.Compose(MailComposer.FromDraft(mime, account, draft.Mail.Uid), source: mime))
+        if (owner.Compose(MailComposer.FromDraft(mime, account, draft.Mail.Uid), source: mime))
+            owner.SendingPart.EditorOpened(account.Id, draft.Mail.Uid);
+        else
             Message = MailDrafts.AnotherOpen;
     }
 

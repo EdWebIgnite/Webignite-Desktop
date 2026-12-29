@@ -573,7 +573,7 @@
               <Border Classes="fcard" Padding="14,8" Margin="0,6,0,0">
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Button Classes="quiet" Content="Pause" Command="{Binding PauseCommand}" IsVisible="{Binding !IsPaused}" />
+                    <Button Classes="quiet" Content="Pause" Command="{Binding PauseCommand}" IsVisible="{Binding CanPause}" />
                     <Button Classes="quiet" Content="Carry on" Command="{Binding ResumeCommand}" IsVisible="{Binding IsPaused}" />
                     <Button Classes="quiet" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsActive}" />
                     <Button Classes="fbtn" Command="{Binding DismissCommand}" IsVisible="{Binding IsOver}" ToolTip.Tip="Put this away">

@@ -2,9 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Webignite.Desktop.ViewModels;
 
 using Webignite.Desktop.Files;
@@ -94,7 +94,7 @@ public partial class MarkupView : UserControl
     // Ctrl+V pastes a screenshot, unless the cursor is in a text box. Ctrl+Z undoes the last mark.
     private void Keys(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != Here.MainKey || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox)
+        if (e.KeyModifiers != Here.MainKey || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is { } focused && KeysAreFor(focused))
             return;
         if (e.Key == Key.V)
         {
@@ -106,6 +106,18 @@ public partial class MarkupView : UserControl
             Markup.UndoCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    // Somebody else's keys: a box being typed in, or a page beside this one (a mail being written, Files).
+    private bool KeysAreFor(IInputElement focused)
+    {
+        if (focused is TextBox)
+            return true;
+        if (focused is not Avalonia.Visual at || this.IsVisualAncestorOf(at))
+            return false;
+        return at.FindAncestorOfType<Controls.RichTextEditor>(includeSelf: true) is not null
+            || at.GetSelfAndVisualAncestors().TakeWhile(v => !v.IsVisualAncestorOf(this))
+                .Any(v => v is UserControl { DataContext: IHoldsWork or IRefreshable or IHasPanes });
     }
 
     private void PasteImage(object? sender, RoutedEventArgs e) => PasteImageAsync(sender, e).Forget("Pasting the picture", tell: true);
@@ -163,7 +175,7 @@ public partial class MarkupView : UserControl
     {
         try
         {
-            Markup?.Show(new Bitmap(path));
+            Markup?.Show(UprightPicture.Read(path));
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
         {
@@ -180,7 +192,7 @@ public partial class MarkupView : UserControl
         if (await Picker.Save(this, "Save the marked-up picture", markup.FileName, ["*.png"], "PNG image", markup.SaveFolder()) is not { } path)
             return;
         await File.WriteAllBytesAsync(path, png);
-        markup.Say($"Saved {System.IO.Path.GetFileName(path)}.");
+        markup.SavedAs(path);
     }
 
     // The Text tool: a box where the picture was clicked; the words go on the picture at that spot.
@@ -188,6 +200,8 @@ public partial class MarkupView : UserControl
 
     private void AskForText(Webignite.Core.Tools.MarkPoint at, Avalonia.Point onCanvas)
     {
+        // Words typed at the last spot and not finished with Enter go on the picture first.
+        KeepText();
         textAt = at;
         TextEntry.Text = "";
         Avalonia.Controls.Canvas.SetLeft(TextEntry, Math.Min(onCanvas.X, Math.Max(0, Canvas.Bounds.Width - 220)));

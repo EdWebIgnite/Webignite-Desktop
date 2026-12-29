@@ -13,16 +13,16 @@ public static class MailFolders
     /// folders inside it ("Finance", "Finance.Banking", then "Finance 2").
     /// </summary>
     public static IReadOnlyList<MailFolder> Sort(IEnumerable<MailFolder> folders) =>
-        folders.OrderBy(f => f.Role).ThenBy(f => f.Path, TreeOrder.Instance).ToList();
+        folders.OrderBy(f => f.Role).ThenBy(f => !f.ServerSays).ThenBy(f => f, TreeOrder.Instance).ToList();
 
-    private sealed class TreeOrder : IComparer<string>
+    private sealed class TreeOrder : IComparer<MailFolder>
     {
         public static readonly TreeOrder Instance = new();
 
-        public int Compare(string? x, string? y)
+        public int Compare(MailFolder? x, MailFolder? y)
         {
-            var a = (x ?? "").Split('.', '/');
-            var b = (y ?? "").Split('.', '/');
+            var a = FolderNames.Levels(x?.Path ?? "", x?.Separator);
+            var b = FolderNames.Levels(y?.Path ?? "", y?.Separator);
             for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
                 if (StringComparer.OrdinalIgnoreCase.Compare(a[i], b[i]) is not 0 and var order)
                     return order;
@@ -32,14 +32,17 @@ public static class MailFolders
 
     /// <summary>
     /// Works out a folder's job from its name when the server doesn't say. xneelo uses names like
-    /// "INBOX.Sent" and "INBOX.Trash"; others use "Sent Items" or "Deleted Items".
+    /// "INBOX.Sent" and "INBOX.Trash"; others use "Sent Items" or "Deleted Items". Only a folder at the top, directly inside
+    /// Inbox or under a "[Gmail]" can be one: an Archive inside a client's folder is the person's own.
     /// </summary>
     public static FolderRole Guess(string path, char separator)
     {
         if (path.Equals("INBOX", StringComparison.OrdinalIgnoreCase))
             return FolderRole.Inbox;
-        var name = path.Split(separator == '\0' ? '/' : separator).Last().Trim().ToLowerInvariant();
-        return name switch
+        var levels = path.Split(separator == '\0' ? '/' : separator);
+        if (levels.Length > 2 || levels.Length == 2 && !levels[0].Equals("INBOX", StringComparison.OrdinalIgnoreCase) && !(levels[0].StartsWith('[') && levels[0].EndsWith(']')))
+            return FolderRole.Other;
+        return levels[^1].Trim().ToLowerInvariant() switch
         {
             "drafts" or "draft" => FolderRole.Drafts,
             "sent" or "sent items" or "sent mail" or "sent messages" => FolderRole.Sent,
@@ -48,6 +51,24 @@ public static class MailFolders
             "trash" or "deleted items" or "deleted messages" or "bin" => FolderRole.Trash,
             _ => FolderRole.Other,
         };
+    }
+
+    /// <summary>
+    /// Every folder's job: what the server says, or else what its name says. When the server names its own Archive, Trash or
+    /// the like, a folder of that kind it says nothing about is the person's own, unless it has a name only mail programs
+    /// give ("Sent Items", "Deleted Messages").
+    /// </summary>
+    public static IReadOnlyDictionary<string, FolderRole> Roles(IReadOnlyCollection<(string Path, char Separator, FolderRole? Said)> folders)
+    {
+        var said = folders.Select(f => f.Said).OfType<FolderRole>().ToHashSet();
+        var roles = new Dictionary<string, FolderRole>(StringComparer.Ordinal);
+        foreach (var (path, separator, own) in folders)
+        {
+            var role = own ?? Guess(path, separator);
+            var name = path.Split(separator == '\0' ? '/' : separator)[^1].Trim();
+            roles[path] = own is null && role is not (FolderRole.Other or FolderRole.Inbox) && said.Contains(role) && !name.Contains(' ', StringComparison.Ordinal) ? FolderRole.Other : role;
+        }
+        return roles;
     }
 
     /// <summary>The name to show: the last part of the path, with the usual names in plain English.</summary>
@@ -89,19 +110,42 @@ public static class FolderNames
         return null;
     }
 
+    /// <summary>
+    /// Why a folder made or renamed inside <paramref name="parent"/> can't have this name: at the top or in the Inbox it would
+    /// be taken for the mailbox's own Archive, Sent, Trash and so on, here and in other mail programs. Null when it can.
+    /// </summary>
+    public static string? CheckOwn(string name, string parent, string? separator = null)
+    {
+        var cut = separator is { Length: > 0 } ? separator[0] : parent.Contains('/', StringComparison.Ordinal) ? '/' : '.';
+        return MailFolders.Guess(parent.Length == 0 ? name.Trim() : parent + cut + name.Trim(), cut) == FolderRole.Other ? null
+            : $"Mailboxes use the name {name.Trim()} for a folder of their own. Pick another name.";
+    }
+
+    // A server that uses "/" can have a dot in a folder's name ("webignite.co.za"), and the other way round. Folders read
+    // before the separator was kept go by either.
+    private static bool IsCut(char c, string? separator) => separator is { Length: > 0 } ? c == separator[0] : c is '.' or '/';
+
+    private static char[] Cuts(string? separator) => separator is { Length: > 0 } ? [separator[0]] : ['.', '/'];
+
+    /// <summary>The path taken apart, a part for each folder on the way down.</summary>
+    public static string[] Levels(string path, string? separator) => path.Split(Cuts(separator));
+
+    /// <summary>What this mailbox's server puts between folders, from the folders kept; null when none says.</summary>
+    public static string? SeparatorOf(IEnumerable<MailFolder> folders) => folders.Select(f => f.Separator).FirstOrDefault(s => s is { Length: > 0 });
+
     /// <summary>The names of the folders directly inside a folder, e.g. inside "INBOX" for xneelo's "INBOX.Clients".</summary>
     public static IReadOnlyList<string> Children(IEnumerable<MailFolder> folders, string parent) =>
         folders.Where(f => f.Path.Length > parent.Length + 1
                 && f.Path.StartsWith(parent, StringComparison.OrdinalIgnoreCase)
-                && f.Path[parent.Length] is '.' or '/'
-                && f.Path.IndexOfAny(['.', '/'], parent.Length + 1) < 0)
+                && IsCut(f.Path[parent.Length], f.Separator)
+                && f.Path.IndexOfAny(Cuts(f.Separator), parent.Length + 1) < 0)
             .Select(f => f.Name)
             .ToList();
 
     /// <summary>The folder a folder sits in: "INBOX" for "INBOX.Clients", "" for a top-level one.</summary>
-    public static string Parent(string path)
+    public static string Parent(string path, string? separator = null)
     {
-        var cut = path.LastIndexOfAny(['.', '/']);
+        var cut = path.LastIndexOfAny(Cuts(separator));
         return cut < 0 ? "" : path[..cut];
     }
 
@@ -109,9 +153,9 @@ public static class FolderNames
     /// A folder's path once it is renamed: the same parent and the same separator the server uses ("." or "/"),
     /// e.g. "INBOX.Clients" renamed to Customers is "INBOX.Customers".
     /// </summary>
-    public static string Renamed(string path, string name)
+    public static string Renamed(string path, string name, string? separator = null)
     {
-        var parent = Parent(path);
+        var parent = Parent(path, separator);
         return parent.Length == 0 ? name.Trim() : parent + path[parent.Length] + name.Trim();
     }
 
@@ -119,18 +163,18 @@ public static class FolderNames
     /// A folder's path once it is moved into another, with the separator the server uses: "INBOX.Banking" moved into
     /// "INBOX.Finance" is "INBOX.Finance.Banking". Into "" it sits at the top.
     /// </summary>
-    public static string MovedInto(string path, string into)
+    public static string MovedInto(string path, string into, string? separator = null)
     {
-        var parent = Parent(path);
+        var parent = Parent(path, separator);
         var name = parent.Length == 0 ? path : path[(parent.Length + 1)..];
-        var separator = parent.Length == 0 ? (into.Contains('/', StringComparison.Ordinal) ? '/' : '.') : path[parent.Length];
-        return into.Length == 0 ? name : into + separator + name;
+        var cut = separator is { Length: > 0 } ? separator[0] : parent.Length == 0 ? (into.Contains('/', StringComparison.Ordinal) ? '/' : '.') : path[parent.Length];
+        return into.Length == 0 ? name : into + cut + name;
     }
 
     /// <summary>Whether a path is this folder or a folder somewhere inside it.</summary>
-    public static bool IsAtOrInside(string path, string folder) =>
+    public static bool IsAtOrInside(string path, string folder, string? separator = null) =>
         path.Equals(folder, StringComparison.Ordinal)
-        || path.Length > folder.Length + 1 && path.StartsWith(folder, StringComparison.Ordinal) && path[folder.Length] is '.' or '/';
+        || path.Length > folder.Length + 1 && path.StartsWith(folder, StringComparison.Ordinal) && IsCut(path[folder.Length], separator);
 
     /// <summary>Only your own folders can be renamed or removed. Inbox, Sent, Drafts, Archive, Junk and Trash stay.</summary>
     public static bool CanChange(MailFolder folder) => folder.Role == FolderRole.Other;
@@ -184,8 +228,8 @@ public static class MailboxFolding
         paths.Any(p => p != path && FolderNames.IsAtOrInside(p, path));
 
     /// <summary>Whether one of the folders this one sits in is folded (not opened), hiding it.</summary>
-    public static bool UnderFolded(string path, IEnumerable<string> foldedParents) =>
-        foldedParents.Any(p => p != path && FolderNames.IsAtOrInside(path, p));
+    public static bool UnderFolded(string path, IEnumerable<string> foldedParents, string? separator = null) =>
+        foldedParents.Any(p => p != path && FolderNames.IsAtOrInside(path, p, separator));
 
     public static bool IsFolded(IReadOnlyList<string>? opened, string mailboxId) => opened?.Contains(mailboxId, StringComparer.Ordinal) != true;
 

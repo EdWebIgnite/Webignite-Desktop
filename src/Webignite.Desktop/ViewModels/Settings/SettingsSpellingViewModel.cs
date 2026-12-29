@@ -29,6 +29,9 @@ public sealed partial class SettingsSpellingViewModel : ViewModelBase
 
     private bool loadingSpelling;
 
+    // What the ticks were made from, so looking again, for a language just added in Windows, only makes them again then.
+    private readonly ReadBefore shown = new();
+
     public void LoadSpelling()
     {
         loadingSpelling = true;
@@ -49,6 +52,12 @@ public sealed partial class SettingsSpellingViewModel : ViewModelBase
             }
         }
         var wanted = Spelling.Wanted(settings);
+        if (SpellLanguages.Count > 0 && shown.IsSame(new { settings.On, wanted, available }))
+        {
+            loadingSpelling = false;
+            return;
+        }
+        shown.Take(new { settings.On, wanted, available });
         var tags = wanted.Concat(Spelling.Usual).Concat(available.Order(StringComparer.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         SpellLanguages.Clear();
@@ -70,7 +79,29 @@ public sealed partial class SettingsSpellingViewModel : ViewModelBase
         loadingSpelling = false;
     }
 
-    partial void OnSpellCheckOnChanged(bool value) => SaveSpelling();
+    partial void OnSpellCheckOnChanged(bool value)
+    {
+        if (loadingSpelling)
+            return;
+        SaveSpelling();
+        // Switched on with no language ticked: the usual three are checked, so they show as ticked.
+        if (value && !SpellLanguages.Any(l => l.IsOn))
+        {
+            SpellLanguages.Clear();
+            LoadSpelling();
+        }
+    }
+
+    /// <summary>A language ticked or unticked. With none left there is nothing to check in, so the check goes off.</summary>
+    internal void LanguageTicked()
+    {
+        if (loadingSpelling)
+            return;
+        if (SpellCheckOn && !SpellLanguages.Any(l => l.IsOn))
+            SpellCheckOn = false;
+        else
+            SaveSpelling();
+    }
 
     internal void SaveSpelling()
     {
@@ -159,5 +190,5 @@ public sealed partial class SpellLanguageRow : ObservableObject
 
     [ObservableProperty] public partial bool IsOn { get; set; }
 
-    partial void OnIsOnChanged(bool value) => owner.SaveSpelling();
+    partial void OnIsOnChanged(bool value) => owner.LanguageTicked();
 }

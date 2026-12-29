@@ -67,12 +67,15 @@ public static class Backups
     /// Seals a snapshot into the backup folder and removes the oldest backups beyond <see cref="BackupRules.Keep"/>.
     /// Safe to run on a background thread. Returns the new file's path. <paramref name="dataRoot"/> is where the
     /// <see cref="FileFolders"/> are; <paramref name="couldNotRead"/> hears of a file another program held shut, which
-    /// is left out rather than losing the whole backup over it.
+    /// is left out rather than losing the whole backup over it. <paramref name="pc"/> is this PC's name: another PC's
+    /// backups in the same folder are left alone. <paramref name="couldNotRemove"/> hears of an old backup that couldn't
+    /// be deleted, which is tried again next time and doesn't undo the new one.
     /// </summary>
     public static string Seal(string snapshot, byte[] vaultKey, string password, string folder, DateTimeOffset now,
-        string? appVersion = null, int iterations = BackupCrypto.DefaultIterations, string? dataRoot = null, Action<string, Exception>? couldNotRead = null)
+        string? appVersion = null, int iterations = BackupCrypto.DefaultIterations, string? dataRoot = null, Action<string, Exception>? couldNotRead = null,
+        string? pc = null, Action<string, Exception>? couldNotRemove = null)
     {
-        var target = Path.Combine(folder, BackupRules.FileName(now));
+        var target = Path.Combine(folder, BackupRules.FileName(now, pc));
         var partial = target + ".partial";
         try
         {
@@ -107,8 +110,17 @@ public static class Backups
             }
             File.Move(partial, target, overwrite: true);
 
-            foreach (var old in BackupRules.ToRemove(List(folder)))
-                File.Delete(old.Path);
+            foreach (var old in BackupRules.ToRemove(BackupRules.OfThisPc(List(folder), pc)))
+            {
+                try
+                {
+                    File.Delete(old.Path);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    couldNotRemove?.Invoke(old.Path, e);
+                }
+            }
             return target;
         }
         catch
@@ -157,7 +169,7 @@ public static class Backups
         if (!Directory.Exists(folder))
             return [];
         return Directory.EnumerateFiles(folder, "*" + BackupRules.Extension)
-            .Select(path => BackupRules.MadeAt(Path.GetFileName(path)) is { } made ? new BackupFile(path, made) : null)
+            .Select(BackupRules.Of)
             .OfType<BackupFile>()
             .OrderByDescending(f => f.Made)
             .ToList();
@@ -227,6 +239,24 @@ public static class Backups
         }
     }
 
+    private const string AsideName = "before-restore ";
+
+    /// <summary>The data earlier restores put aside, newest first, with what each takes up.</summary>
+    public static IReadOnlyList<KeptAside> KeptAside(string dataRoot)
+    {
+        if (!Directory.Exists(dataRoot))
+            return [];
+        var kept = new List<KeptAside>();
+        foreach (var folder in new DirectoryInfo(dataRoot).EnumerateDirectories(AsideName + "*"))
+        {
+            if (!DateTime.TryParseExact(folder.Name[AsideName.Length..], "yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var at))
+                continue;
+            var bytes = folder.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Sum(f => f.Length);
+            kept.Add(new KeptAside(folder.FullName, new DateTimeOffset(at), bytes));
+        }
+        return [.. kept.OrderByDescending(k => k.At)];
+    }
+
     /// <summary>True when a restored backup is waiting to be swapped in.</summary>
     public static bool HasPending(string dataRoot) =>
         File.Exists(Path.Combine(dataRoot, PendingFolder, DatabaseEntry));
@@ -251,7 +281,7 @@ public static class Backups
             throw new BackupInUseException();
         var restoredKey = (unprotectKey ?? (k => k))(File.ReadAllBytes(Path.Combine(pending, KeyEntry)));
 
-        var aside = Path.Combine(dataRoot, "before-restore " + now.ToLocalTime().ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture));
+        var aside = Path.Combine(dataRoot, AsideName + now.ToLocalTime().ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(aside);
         foreach (var name in new[] { "webignite.db", "webignite.db-wal", "webignite.db-shm", "vault.key" })
         {

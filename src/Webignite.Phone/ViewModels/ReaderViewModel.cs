@@ -127,7 +127,10 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     {
         try
         {
-            var body = MailReader.Read(message, allowPictures, forViewer: true);
+            // As it was sent, made safe: the phone's viewer is a browser's, and lays the mail out by the mail's own
+            // rules for a narrow screen. The tidying the PC's viewer needs works those rules out for a pane 700 wide and
+            // takes the style sheets away, which left a newsletter in its desktop layout here.
+            var body = MailReader.Read(message, allowPictures);
             return new Opened(message, body, body.Html ?? MailHtml.FromText(body.Text), null, MailReader.Unsubscribe(message));
         }
         catch (MailException e)
@@ -288,7 +291,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         IsAskingToDelete = false;
         if (await Busy(() => Services.MailAsync(mail => mail.DeleteAsync(Account, [Summary]))))
         {
-            Shell.Back();
+            Shell.Done(this);
             Shell.Tell("Deleted for good.");
         }
     }

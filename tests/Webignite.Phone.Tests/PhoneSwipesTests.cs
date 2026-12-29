@@ -41,6 +41,9 @@ public sealed class PhoneSwipesTests
         // Down, or as much down as across: the list scrolls.
         Assert.False(PhoneSwipes.IsSwipe(8, 20));
         Assert.False(PhoneSwipes.IsSwipe(15, 15));
+        // Straight down, the list scrolls after a few dots, without waiting as long as a swipe has to.
+        Assert.False(PhoneSwipes.IsSwipe(1, 6));
+        Assert.Null(PhoneSwipes.IsSwipe(1, 5));
         // Nearly as much down as across is not decided until one of them wins.
         Assert.Null(PhoneSwipes.IsSwipe(11, 9.5));
     }

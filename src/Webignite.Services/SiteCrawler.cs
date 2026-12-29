@@ -19,7 +19,7 @@ public sealed record CrawlResult(IReadOnlyList<CrawlRow> Rows, bool StoppedAtLim
 /// JavaScript, unless it is handed a browser to read each page with (for sites built by scripts). Polite: a few requests at a time, robots.txt kept to, and it says who it is. Read-only.
 /// Tests hand in their own <see cref="HttpClient"/> over a fake handler.
 /// </summary>
-public sealed class SiteCrawler(HttpClient http)
+public sealed class SiteCrawler(HttpClient http, TimeSpan? mostWait = null)
 {
     /// <summary>Redirects are followed by hand so each page can say where it sends visitors.</summary>
     public static SiteCrawler Default { get; } = new(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All })
@@ -37,6 +37,9 @@ public sealed class SiteCrawler(HttpClient http)
 
     private const int MostHops = 5;
 
+    // The time limit on HttpClient is only for the start of an answer; this one is for the page itself to come in.
+    private readonly TimeSpan mostWait = mostWait ?? TimeSpan.FromSeconds(30);
+
     public Task<CrawlResult> CrawlAsync(Uri start, int mostPages, IProgress<CrawlProgress>? progress = null, CancellationToken cancel = default) =>
         CrawlAsync(start, mostPages, progress, null, cancel);
 
@@ -45,8 +48,13 @@ public sealed class SiteCrawler(HttpClient http)
     /// after the scripts ran, or null to use what the server sent. Pages are then read one at a time, as there
     /// is one browser. Links are still only checked for an answer, as before.
     /// </param>
-    public async Task<CrawlResult> CrawlAsync(Uri start, int mostPages, IProgress<CrawlProgress>? progress,
-        Func<Uri, CancellationToken, Task<string?>>? rendered, CancellationToken cancel = default)
+    public Task<CrawlResult> CrawlAsync(Uri start, int mostPages, IProgress<CrawlProgress>? progress,
+        Func<Uri, CancellationToken, Task<string?>>? rendered, CancellationToken cancel = default) =>
+        // Reading pages and adding up at the end are work, so none of it is done on the screen's thread.
+        Task.Run(() => WalkAsync(start, mostPages, progress, rendered, cancel), CancellationToken.None);
+
+    private async Task<CrawlResult> WalkAsync(Uri start, int mostPages, IProgress<CrawlProgress>? progress,
+        Func<Uri, CancellationToken, Task<string?>>? rendered, CancellationToken cancel)
     {
         mostPages = Math.Clamp(mostPages, 1, SiteCrawl.MostPages);
         var atOnce = rendered is null ? AtOnce : 1;
@@ -113,29 +121,26 @@ public sealed class SiteCrawler(HttpClient http)
 
         void Follow(Uri target, Uri from)
         {
-            if (SiteCrawl.SameSite(start, target) && SiteCrawl.LooksLikePage(target) && robots.Allows(target.PathAndQuery) && seen.Add(target))
+            if (target.Scheme is "http" or "https" && SiteCrawl.SameSite(start, target) && SiteCrawl.LooksLikePage(target) && robots.Allows(target.PathAndQuery) && seen.Add(target))
                 waiting.Enqueue((target, from));
         }
 
         // Everything the pages point at that wasn't read as a page: does it answer?
         var read = pages.ToDictionary(p => p.Url);
-        var pointedAt = new Dictionary<Uri, List<Uri>>();
+        var pointsAt = new Dictionary<Uri, HashSet<Uri>>();
         foreach (var page in pages.Where(p => p.Facts is not null))
         {
             var from = page.Url;
             var facts = page.Facts!;
+            var targets = pointsAt[from] = [];
             // Links the page asks not to be followed, and anything robots.txt keeps crawlers out of, are left alone.
             foreach (var href in facts.Links.Where(l => !l.NoFollow).Select(l => l.Href).Concat(facts.Images).Concat(facts.Assets))
             {
-                if (SiteCrawl.Resolve(from, href, facts.Base) is not { } target || (SiteCrawl.SameSite(start, target) && !robots.Allows(target.PathAndQuery)))
-                    continue;
-                if (!pointedAt.TryGetValue(target, out var by))
-                    pointedAt[target] = by = [];
-                if (!by.Contains(page.Url))
-                    by.Add(page.Url);
+                if (SiteCrawl.Resolve(from, href, facts.Base) is { } target && (!SiteCrawl.SameSite(start, target) || robots.Allows(target.PathAndQuery)))
+                    targets.Add(target);
             }
         }
-        var toCheck = pointedAt.Keys.Where(u => !read.ContainsKey(u)).ToList();
+        var toCheck = pointsAt.Values.SelectMany(t => t).Distinct().Where(u => !read.ContainsKey(u)).ToList();
         var checkedLinks = new Dictionary<Uri, CheckedLink>();
         if (!cancelled)
         {
@@ -171,13 +176,11 @@ public sealed class SiteCrawler(HttpClient http)
         var rows = pages.Select(page =>
         {
             var broken = new List<CheckedLink>();
-            foreach (var (target, by) in pointedAt)
+            foreach (var target in pointsAt.GetValueOrDefault(page.Url) ?? [])
             {
-                if (!by.Contains(page.Url))
-                    continue;
                 if (checkedLinks.TryGetValue(target, out var link) && link.Broken)
                     broken.Add(link);
-                else if (read.TryGetValue(target, out var other) && other.Status is 0 or >= 400)
+                else if (read.TryGetValue(target, out var other) && SiteCrawl.IsBroken(other.Status))
                     broken.Add(new CheckedLink(target, other.Status, other.Problem));
             }
             broken.Sort((a, b) => string.CompareOrdinal(a.Url.ToString(), b.Url.ToString()));
@@ -193,10 +196,22 @@ public sealed class SiteCrawler(HttpClient http)
     {
         try
         {
-            using var response = await SendAsync(HttpMethod.Get, new Uri(start, "/robots.txt"), cancel);
-            return response.IsSuccessStatusCode ? SiteCrawl.Robots(await response.Content.ReadAsStringAsync(cancel)) : RobotsRules.None;
+            var at = new Uri(start, "/robots.txt");
+            for (var hop = 0; ; hop++)
+            {
+                using var response = await SendAsync(HttpMethod.Get, at, cancel);
+                // Often on www while the crawl starts at the bare name, or the other way round.
+                if (SentOn(response, at) is { } next && hop < MostHops)
+                {
+                    if (next.Scheme is not ("http" or "https"))
+                        return RobotsRules.None;
+                    at = next;
+                    continue;
+                }
+                return response.IsSuccessStatusCode ? SiteCrawl.Robots(await ReadAsync(response, cancel)) : RobotsRules.None;
+            }
         }
-        catch (Exception e) when (e is HttpRequestException or IOException || (e is TaskCanceledException && !cancel.IsCancellationRequested))
+        catch (Exception e) when (OnlyThisOne(e, cancel))
         {
             return RobotsRules.None;
         }
@@ -209,8 +224,8 @@ public sealed class SiteCrawler(HttpClient http)
             using var response = await SendAsync(HttpMethod.Get, url, cancel);
             var status = (int)response.StatusCode;
             // A page that sends visitors elsewhere is a row of its own; where it sends them is read as its own page.
-            if (status is >= 300 and < 400 && response.Headers.Location is { } location)
-                return new CrawledPage { Url = url, Status = status, RedirectedTo = SiteCrawl.Clean(new Uri(url, location)), FoundOn = foundOn };
+            if (SentOn(response, url) is { } location)
+                return new CrawledPage { Url = url, Status = status, RedirectedTo = location.Scheme is "http" or "https" ? SiteCrawl.Clean(location) : location, FoundOn = foundOn };
             var isHtml = response.Content.Headers.ContentType?.MediaType is null or "text/html" or "application/xhtml+xml";
             PageFacts? facts = null;
             if (response.IsSuccessStatusCode && isHtml)
@@ -221,7 +236,7 @@ public sealed class SiteCrawler(HttpClient http)
             }
             return new CrawledPage { Url = url, Status = status, Facts = facts, FoundOn = foundOn };
         }
-        catch (Exception e) when (e is HttpRequestException or IOException || (e is TaskCanceledException && !cancel.IsCancellationRequested))
+        catch (Exception e) when (OnlyThisOne(e, cancel))
         {
             return new CrawledPage { Url = url, Status = 0, Problem = Why(e), FoundOn = foundOn };
         }
@@ -232,33 +247,53 @@ public sealed class SiteCrawler(HttpClient http)
     {
         try
         {
-            foreach (var method in new[] { HttpMethod.Head, HttpMethod.Get })
-            {
-                var at = url;
-                for (var hop = 0; ; hop++)
-                {
-                    using var response = await SendAsync(method, at, cancel);
-                    var status = (int)response.StatusCode;
-                    if (status is >= 300 and < 400 && response.Headers.Location is { } location && hop < MostHops)
-                    {
-                        at = new Uri(at, location);
-                        continue;
-                    }
-                    // Some servers answer HEAD with an error for a page that is there (Google's help pages say 404),
-                    // so a HEAD that fails is asked again properly before anything is called broken.
-                    if (method == HttpMethod.Head && status >= 400)
-                        break;
-                    // Sites that turn away anything that isn't a browser aren't broken for a visitor.
-                    return new CheckedLink(url, status is 401 or 403 or 429 or 999 ? 200 : status, null);
-                }
-            }
-            return new CheckedLink(url, 200, null);
+            // Some servers answer HEAD with an error for a page that is there (Google's help pages say 404),
+            // so a HEAD that fails is asked again properly before anything is called broken.
+            if (await AnswerAsync(HttpMethod.Head, url, cancel) is < 400 and var answer)
+                return new CheckedLink(url, answer, null);
         }
-        catch (Exception e) when (e is HttpRequestException or IOException || (e is TaskCanceledException && !cancel.IsCancellationRequested))
+        catch (Exception e) when (OnlyThisOne(e, cancel) && e is not HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError })
+        {
+            // Others drop the line on it: asked properly below as well.
+        }
+        catch (HttpRequestException e)
+        {
+            return new CheckedLink(url, 0, Why(e));
+        }
+        try
+        {
+            var status = await AnswerAsync(HttpMethod.Get, url, cancel);
+            // Sites that turn away anything that isn't a browser aren't broken for a visitor.
+            return new CheckedLink(url, SiteCrawl.TurnedAway(status) ? 200 : status, null);
+        }
+        catch (Exception e) when (OnlyThisOne(e, cancel))
         {
             return new CheckedLink(url, 0, Why(e));
         }
     }
+
+    private async Task<int> AnswerAsync(HttpMethod method, Uri url, CancellationToken cancel)
+    {
+        var at = url;
+        for (var hop = 0; ; hop++)
+        {
+            using var response = await SendAsync(method, at, cancel);
+            if (SentOn(response, at) is not { } next || hop >= MostHops)
+                return (int)response.StatusCode;
+            // On to an app, such as WhatsApp or an app store: it answered, and there is no page to ask for there.
+            if (next.Scheme is not ("http" or "https"))
+                return 200;
+            at = next;
+        }
+    }
+
+    // Where an answer sends whoever asked, or null when it doesn't.
+    private static Uri? SentOn(HttpResponseMessage response, Uri at) =>
+        (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location && Uri.TryCreate(at, location, out var next) ? next : null;
+
+    // One address that can't be asked costs that address, not everything read before it.
+    private static bool OnlyThisOne(Exception e, CancellationToken cancel) =>
+        e is HttpRequestException or IOException or NotSupportedException or InvalidOperationException or FormatException || (e is OperationCanceledException && !cancel.IsCancellationRequested);
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, Uri url, CancellationToken cancel)
     {
@@ -268,30 +303,22 @@ public sealed class SiteCrawler(HttpClient http)
         return await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
     }
 
-    private static async Task<string> ReadAsync(HttpResponseMessage response, CancellationToken cancel)
+    private async Task<string> ReadAsync(HttpResponseMessage response, CancellationToken cancel)
     {
-        await using var stream = await response.Content.ReadAsStreamAsync(cancel);
+        using var tooLong = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        tooLong.CancelAfter(mostWait);
+        await using var stream = await response.Content.ReadAsStreamAsync(tooLong.Token);
         using var kept = new MemoryStream();
         var buffer = new byte[16384];
         int read;
-        while (kept.Length < MostBytes && (read = await stream.ReadAsync(buffer, cancel)) > 0)
+        while (kept.Length < MostBytes && (read = await stream.ReadAsync(buffer, tooLong.Token)) > 0)
             kept.Write(buffer, 0, read);
-        var charset = response.Content.Headers.ContentType?.CharSet?.Trim('"');
-        System.Text.Encoding encoding;
-        try
-        {
-            encoding = string.IsNullOrEmpty(charset) ? System.Text.Encoding.UTF8 : System.Text.Encoding.GetEncoding(charset);
-        }
-        catch (ArgumentException)
-        {
-            encoding = System.Text.Encoding.UTF8;
-        }
-        return encoding.GetString(kept.GetBuffer(), 0, (int)kept.Length);
+        return PageLetters.Read(kept.GetBuffer().AsSpan(0, (int)kept.Length), response.Content.Headers.ContentType?.CharSet);
     }
 
     private static string Why(Exception e) => e switch
     {
-        TaskCanceledException => "it took too long to answer",
+        OperationCanceledException => "it took too long to answer",
         HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } => "there is no such server",
         HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => "its security certificate isn't right",
         HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError } => "the server couldn't be reached",

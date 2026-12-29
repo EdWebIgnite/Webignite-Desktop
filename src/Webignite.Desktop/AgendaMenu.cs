@@ -59,19 +59,9 @@ public static class AgendaMenu
     /// <summary>Takes a meeting out of the diary, or a to-do off the list; Undo puts it back.</summary>
     public static void Remove(AppServices services, AgendaItem item, Action refresh)
     {
-        if (item.Kind == AgendaKind.Event && services.Store.GetEvent(item.SourceId) is { GoogleId: not null } inGoogle)
+        if (item.Kind == AgendaKind.Event)
         {
-            services.ShowNote?.Invoke("Not taken out", AgendaMoves.InGoogle(inGoogle, "deleted"), null);
-        }
-        else if (item.Kind == AgendaKind.Event && services.Store.GetEvent(item.SourceId) is { } gone)
-        {
-            services.Store.DeleteEvent(gone.Id);
-            Changed(services, refresh);
-            services.OfferUndo($"Took {gone.Title} out of the diary", () =>
-            {
-                services.Store.SaveEvent(gone);
-                Changed(services, refresh);
-            });
+            AgendaMoves.Delete(services, item.SourceId, $"Took {item.Title} out of the diary", () => Changed(services, refresh));
         }
         else if (item.Kind == AgendaKind.Task && services.Store.ListTasks().FirstOrDefault(t => t.Id == item.SourceId) is { } todo)
         {

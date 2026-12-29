@@ -13,7 +13,7 @@ public sealed record PhoneRelease(int Version, string Name, Uri Download);
 /// </summary>
 public static class PhoneUpdates
 {
-    public const string Releases = "https://api.github.com/repos/EdWebIgnite/Webignite-Desktop/releases?per_page=30";
+    public const string Releases = "https://api.github.com/repos/EdWebIgnite/Webignite-Desktop/releases?per_page=100";
 
     public const string TagStart = "phone-";
 

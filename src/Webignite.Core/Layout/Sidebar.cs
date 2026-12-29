@@ -203,16 +203,18 @@ public static class Sidebar
         return null;
     }
 
-    public static bool CanMove(SidebarLayout layout, IReadOnlyList<string> defaults, string key, int by) =>
-        Moved(Resolve(layout, defaults), key, by) is not null;
+    /// <summary>Whether it can go that way. <paramref name="hidden"/> says what else isn't on the menus (a feature switched off).</summary>
+    public static bool CanMove(SidebarLayout layout, IReadOnlyList<string> defaults, string key, int by, Func<string, bool>? hidden = null) =>
+        Moved(Resolve(layout, defaults), key, by, k => layout.IsOff(k) || hidden?.Invoke(k) == true) is not null;
 
     /// <summary>
     /// Moves a page one place up (-1) or down (+1), past headings too, so it can change group. Moves a
-    /// heading with its whole group, past the neighbouring group. Nothing moves into or out of the bottom.
+    /// heading with its whole group, past the neighbouring group. Nothing moves into or out of the bottom. What isn't on
+    /// the menus is stepped over, or the move would change nothing anyone can see.
     /// </summary>
-    public static SidebarLayout Move(SidebarLayout layout, IReadOnlyList<string> defaults, string key, int by)
+    public static SidebarLayout Move(SidebarLayout layout, IReadOnlyList<string> defaults, string key, int by, Func<string, bool>? hidden = null)
     {
-        var moved = Moved(Resolve(layout, defaults), key, by);
+        var moved = Moved(Resolve(layout, defaults), key, by, k => layout.IsOff(k) || hidden?.Invoke(k) == true);
         return moved is null ? layout : layout with { Order = moved };
     }
 
@@ -264,7 +266,7 @@ public static class Sidebar
         return others;
     }
 
-    private static List<string>? Moved(List<string> order, string key, int by)
+    private static List<string>? Moved(List<string> order, string key, int by, Func<string, bool> hidden)
     {
         var at = order.IndexOf(key);
         var pinned = order.FindLastIndex(IsHeading);
@@ -274,9 +276,12 @@ public static class Sidebar
         if (!IsHeading(key))
         {
             var to = at + step;
+            while (to >= 0 && to < pinned && !IsHeading(order[to]) && hidden(order[to]))
+                to += step;
             if (to < 0 || to >= pinned || order[to] == First)
                 return null;
-            (order[at], order[to]) = (order[to], order[at]);
+            order.RemoveAt(at);
+            order.Insert(to, key);
             return order;
         }
         // A heading takes its pages with it and swaps with the group next to it.
@@ -284,15 +289,16 @@ public static class Sidebar
         var blocks = Blocks(order, firstHeading, pinned);
         var block = blocks.FindIndex(b => b.Start == at);
         var other = block + step;
+        // A group with nothing showing isn't on the menus either.
+        while (other >= 0 && other < blocks.Count && order.Skip(blocks[other].Start + 1).Take(blocks[other].Length - 1).All(hidden))
+            other += step;
         if (other < 0 || other >= blocks.Count)
             return null;
-        var (first, second) = step < 0 ? (blocks[other], blocks[block]) : (blocks[block], blocks[other]);
-        var result = order.Take(first.Start)
-            .Concat(order.Skip(second.Start).Take(second.Length))
-            .Concat(order.Skip(first.Start).Take(first.Length))
-            .Concat(order.Skip(second.Start + second.Length))
-            .ToList();
-        return result;
+        var moving = order.GetRange(at, blocks[block].Length);
+        var to2 = step < 0 ? blocks[other].Start : blocks[other].Start + blocks[other].Length - moving.Count;
+        order.RemoveRange(at, moving.Count);
+        order.InsertRange(to2, moving);
+        return order;
     }
 
     // The movable groups: each heading with its pages, from the first heading up to the pinned one.

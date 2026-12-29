@@ -77,6 +77,21 @@ public static class SetupGuide
     /// <summary>Where the guide starts: joining, unless this PC is signed in already, then the step after it.</summary>
     public static int Start(bool signedIn) => signedIn ? 1 : 0;
 
+    /// <summary>
+    /// Where the step on screen is once Xero was switched on or off part way, which adds or takes away a step before it.
+    /// A step that went is followed by the one after it.
+    /// </summary>
+    public static int Moved(IReadOnlyList<SetupStep> before, int at, IReadOnlyList<SetupStep> now)
+    {
+        for (var i = at; i < before.Count; i++)
+        {
+            var found = now.ToList().FindIndex(s => s.Key == before[i].Key);
+            if (found >= 0)
+                return found;
+        }
+        return Math.Min(at, now.Count - 1);
+    }
+
     public static int Next(IReadOnlyList<SetupStep> steps, int at) => Math.Min(at + 1, steps.Count - 1);
 
     public static int Back(int at) => Math.Max(at - 1, 0);

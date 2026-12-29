@@ -21,6 +21,12 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
 
     internal TypedBoxes Boxes { get; }
 
+    // What was typed for a company (none for the shared branding) before another one was picked, and not saved yet.
+    private readonly Dictionary<string, MailBrand> typedFor = new(StringComparer.Ordinal);
+
+    /// <summary>Whether branding is typed and not saved, for the company shown or for one picked before it.</summary>
+    internal bool HasTyped => Boxes.IsTyped || typedFor.Count > 0;
+
     /// <summary>Reads the companies and the saved branding again, unless something typed here isn't saved yet.</summary>
     public void Refresh()
     {
@@ -36,8 +42,11 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             readingCompanies = false;
             if (gone)
                 LoadBrand();
+            foreach (var id in typedFor.Keys.Where(id => id.Length > 0 && now.All(c => c.Value != id)).ToList())
+                typedFor.Remove(id);
         }
         Boxes.Read(LoadBrand);
+        OnPropertyChanged(nameof(HasOwnBrand));
     }
 
     private bool readingCompanies;
@@ -55,17 +64,55 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
     [ObservableProperty]
     public partial Choice<string?> BrandFor { get; set; }
 
+    // What is typed for the one shown is kept for when it is picked again, as it isn't saved yet.
+    partial void OnBrandForChanging(Choice<string?> oldValue, Choice<string?> newValue)
+    {
+        if (!readingCompanies && Boxes.IsTyped)
+            typedFor[oldValue?.Value ?? ""] = Typed();
+    }
+
     partial void OnBrandForChanged(Choice<string?> value)
     {
+        OnPropertyChanged(nameof(HasOwnBrand));
         if (readingCompanies)
             return;
         LoadBrand();
-        BrandMessage = value?.Value is { } id && !services.Settings.CompanyBrands.ContainsKey(id)
-            ? $"{value.Label} uses the shared branding until you save its own here." : "";
         BrandProblem = false;
+        if (typedFor.Remove(value?.Value ?? "", out var typed))
+        {
+            Show(typed);
+            BrandMessage = "This is as you typed it before, and isn't saved yet.";
+        }
+        else
+            BrandMessage = value?.Value is { } id && !services.Settings.CompanyBrands.ContainsKey(id)
+                ? $"{value.Label} uses the shared branding until you save its own here." : "";
+        if (typedFor.Count > 0)
+            BrandMessage = (BrandMessage + $" What you typed for {string.Join(" and ", BrandFors.Where(c => typedFor.ContainsKey(c.Value ?? "")).Select(c => c.Value is null ? "every company" : c.Label))} is kept there, not saved yet.").Trim();
     }
 
     private string? BrandCompanyId => BrandFor?.Value;
+
+    /// <summary>The company shown has branding of its own, so it can go back to the shared one.</summary>
+    public bool HasOwnBrand => BrandCompanyId is { } id && services.Settings.CompanyBrands.ContainsKey(id);
+
+    /// <summary>Takes a company's own branding off, so its mails use the shared one again. Undo brings it back.</summary>
+    [RelayCommand]
+    private void UseSharedBrand()
+    {
+        if (BrandCompanyId is not { } id || !services.Settings.CompanyBrands.TryGetValue(id, out var own))
+            return;
+        var name = BrandFor.Label;
+        services.Settings.RemoveBrandOf(id);
+        LoadBrand();
+        OnPropertyChanged(nameof(HasOwnBrand));
+        SayBrand($"{name} uses the shared branding again.", problem: false);
+        services.OfferUndo($"Took off {name}'s own branding", () =>
+        {
+            services.Settings.SetBrandFor(id, own);
+            Refresh();
+            SayBrand("", problem: false);
+        });
+    }
 
     /// <summary>Settings was let go: the picture drawn here is freed.</summary>
     public void Dispose()
@@ -96,7 +143,12 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
 
     public void LoadBrand()
     {
-        var brand = services.Settings.BrandFor(BrandCompanyId);
+        Show(services.Settings.BrandFor(BrandCompanyId));
+        Boxes.Kept();
+    }
+
+    private void Show(MailBrand brand)
+    {
         BrandCompany = brand.CompanyName;
         BrandAddress = brand.Address;
         BrandPhone = brand.Phone;
@@ -106,7 +158,6 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
         BrandTerms = brand.TermsLink;
         BrandPayFast = brand.PayFastMerchantId;
         ShowLogo(brand.Logo is { Length: > 0 } logo ? (logo, brand.LogoType) : null);
-        Boxes.Kept();
     }
 
     /// <summary>The logo picked in the view: PNG or JPEG, at most 400 KB.</summary>
@@ -137,6 +188,7 @@ public sealed partial class SettingsMailBrandViewModel : ViewModelBase, IDisposa
             return;
         services.Settings.SetBrandFor(BrandCompanyId, Typed());
         Boxes.Kept();
+        OnPropertyChanged(nameof(HasOwnBrand));
         SayBrand(BrandCompanyId is null
             ? $"Saved at {DateTime.Now:HH:mm}. Quote and invoice mails now go out in this layout, on both PCs."
             : $"Saved at {DateTime.Now:HH:mm}. {BrandFor.Label}'s quotes and invoices now go out in this layout, on both PCs.", problem: false);

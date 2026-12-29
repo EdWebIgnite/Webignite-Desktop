@@ -198,8 +198,17 @@ public static class RecordMerge
 
     private static readonly Dictionary<string, string[]> CommentMap = new(StringComparer.Ordinal) { ["text"] = ["Text", "Mentions"] };
 
-    // Lists of people, merged person by person by their own stamps ("follower:{id}"), not as one field.
-    private static readonly (string Prefix, string Property)[] TaskSets = [(Sets.Follower, "Followers"), (Sets.Like, "LikedBy")];
+    // Lists of people, tags and tasks waited on, merged one by one by their own stamps ("follower:{id}"), not as one field.
+    // Where the list also has a stamp as a whole (its Field), that decides for what has none of its own: a list last
+    // changed before they were kept.
+    private static readonly (string Prefix, string Property)[] TaskSets =
+        [(Sets.Follower, "Followers"), (Sets.Like, "LikedBy"), (Sets.Tag, "Tags"), (Sets.Waits, "BlockedBy")];
+    private static readonly (string Prefix, string Property)[] TaskItems = [(Sets.File, "Attachments"), (Sets.Value, "Values")];
+    private static readonly Dictionary<string, string> WholeList = new(StringComparer.Ordinal)
+    {
+        [Sets.Tag] = "tags", [Sets.Waits] = "blockedby", [Sets.File] = "attachments", [Sets.Value] = "values",
+        [Sets.Link] = "links", [Sets.Update] = "updates", [Sets.CustomField] = "customfields",
+    };
     private static readonly (string Prefix, string Property)[] CommentSets = [(Sets.Like, "LikedBy")];
     private static readonly (string Prefix, string Property)[] NoSets = [];
 
@@ -210,11 +219,27 @@ public static class RecordMerge
 
     // Lists of rows with their own ids, merged row by row by their own stamps ("person:{id}"): the row as the side
     // that changed it last has it, or gone when that side took it out.
-    private static readonly (string Prefix, string Property)[] ProjectItems = [(Sets.Person, "People")];
+    private static readonly (string Prefix, string Property)[] ProjectItems = [(Sets.Person, "People"), (Sets.Link, "Links"), (Sets.Update, "Updates"), (Sets.CustomField, "CustomFields")];
 
-    public static Project Merge(Project local, Project remote) => Merge(local, remote, ProjectMap, NoSets, ProjectItems);
+    public static Project Merge(Project local, Project remote)
+    {
+        var merged = Merge(local, remote, ProjectMap, NoSets, ProjectItems);
+        // Updates read newest first, whichever PC they were written on.
+        return merged with { Updates = [.. merged.Updates.OrderByDescending(u => u.At)] };
+    }
+
     public static Heading Merge(Heading local, Heading remote) => Merge(local, remote, HeadingMap, NoSets);
-    public static ProjectTask Merge(ProjectTask local, ProjectTask remote) => Merge(local, remote, TaskMap, TaskSets);
+    public static ProjectTask Merge(ProjectTask local, ProjectTask remote)
+    {
+        var merged = Merge(local, remote, TaskMap, TaskSets, TaskItems);
+        // The same tag typed on both PCs in another case is one tag; a cover taken off with its file is no cover.
+        return merged with
+        {
+            Tags = [.. merged.Tags.Distinct(StringComparer.OrdinalIgnoreCase)],
+            CoverId = merged.Attachments.Any(a => a.Id == merged.CoverId) ? merged.CoverId : null,
+        };
+    }
+
     public static TaskComment Merge(TaskComment local, TaskComment remote) => Merge(local, remote, CommentMap, CommentSets);
     public static ProjectMessage Merge(ProjectMessage local, ProjectMessage remote) => Merge(local, remote, MessageMap, CommentSets);
 
@@ -226,6 +251,17 @@ public static class RecordMerge
         var remoteNewer = Later(remote.Changed, local.Changed);
         var result = (remoteNewer ? theirs : mine).DeepClone().AsObject();
         var stamps = new Dictionary<string, Stamp>(local.Fields, StringComparer.Ordinal);
+        // Whose side a thing with no stamp of its own goes by: that of its whole list when it has one, else the copy changed last.
+        bool RemoteByList(string prefix) => WholeList.TryGetValue(prefix, out var field)
+            && (local.Fields.TryGetValue(field, out var ls) ? ls : (Stamp?)null, remote.Fields.TryGetValue(field, out var rs) ? rs : (Stamp?)null) is var (l, r)
+            ? (l, r) switch
+            {
+                (null, null) => remoteNewer,
+                (null, _) => true,
+                (_, null) => false,
+                _ => Later(r!.Value, l!.Value),
+            }
+            : remoteNewer;
         foreach (var (field, properties) in map)
         {
             var l = local.Fields.TryGetValue(field, out var ls) ? ls : (Stamp?)null;
@@ -247,6 +283,7 @@ public static class RecordMerge
             var mineList = Members(mine[property]);
             var theirList = Members(theirs[property]);
             var key = prefix + ":";
+            var unstamped = RemoteByList(prefix);
             var everyone = mineList.Concat(theirList)
                 .Concat(local.Fields.Keys.Concat(remote.Fields.Keys).Where(k => k.StartsWith(key, StringComparison.Ordinal)).Select(k => k[key.Length..]))
                 .Distinct(StringComparer.Ordinal);
@@ -257,7 +294,7 @@ public static class RecordMerge
                 var r = remote.Fields.TryGetValue(key + id, out var rs) ? rs : (Stamp?)null;
                 var takeRemote = (l, r) switch
                 {
-                    (null, null) => remoteNewer,
+                    (null, null) => unstamped,
                     (null, _) => true,
                     (_, null) => false,
                     _ => Later(r!.Value, l!.Value),
@@ -274,28 +311,32 @@ public static class RecordMerge
             var mineRows = Rows(mine[property]);
             var theirRows = Rows(theirs[property]);
             var key = prefix + ":";
+            var unstamped = RemoteByList(prefix);
             // In the order of the copy changed last, then the other's, then rows known only by a stamp (taken out).
             var everyone = (remoteNewer ? theirRows.Concat(mineRows) : mineRows.Concat(theirRows)).Select(r => r.Id)
                 .Concat(local.Fields.Keys.Concat(remote.Fields.Keys).Where(k => k.StartsWith(key, StringComparison.Ordinal)).Select(k => k[key.Length..]))
                 .Distinct(StringComparer.Ordinal);
-            var kept = new JsonArray();
+            var kept = new List<(string Id, JsonNode Row)>();
             foreach (var id in everyone)
             {
                 var l = local.Fields.TryGetValue(key + id, out var ls) ? ls : (Stamp?)null;
                 var r = remote.Fields.TryGetValue(key + id, out var rs) ? rs : (Stamp?)null;
                 var takeRemote = (l, r) switch
                 {
-                    (null, null) => remoteNewer,
+                    (null, null) => unstamped,
                     (null, _) => true,
                     (_, null) => false,
                     _ => Later(r!.Value, l!.Value),
                 };
                 if ((takeRemote ? theirRows : mineRows).FirstOrDefault(row => row.Id == id).Row is { } row)
-                    kept.Add(row.DeepClone());
+                    kept.Add((id, row));
                 if (takeRemote && r is { } stamp)
                     stamps[key + id] = stamp;
             }
-            result[property] = kept;
+            // A list of rows, or values by name.
+            result[property] = mine[property] is JsonObject
+                ? new JsonObject(kept.Select(x => KeyValuePair.Create(x.Id, (JsonNode?)x.Row.DeepClone())))
+                : new JsonArray([.. kept.Select(x => x.Row.DeepClone())]);
         }
         // Properties no field covers go with the copy changed last (already in result); the bookkeeping is worked out here.
         result["Created"] = JsonSerializer.SerializeToNode(Later(local.Created, remote.Created) ? remote.Created : local.Created, RecordLock.Json);
@@ -306,7 +347,12 @@ public static class RecordMerge
     }
 
     private static List<(string Id, JsonNode Row)> Rows(JsonNode? list) =>
-        list is JsonArray array ? [.. array.OfType<JsonObject>().Where(o => o["Id"] is not null).Select(o => (o["Id"]!.GetValue<string>(), (JsonNode)o))] : [];
+        list switch
+        {
+            JsonArray array => [.. array.OfType<JsonObject>().Where(o => o["Id"] is not null).Select(o => (o["Id"]!.GetValue<string>(), (JsonNode)o))],
+            JsonObject values => [.. values.Where(v => v.Value is not null).Select(v => (v.Key, v.Value!))],
+            _ => [],
+        };
 
     private static List<string> Members(JsonNode? list) =>
         list is JsonArray array ? [.. array.Select(n => n?.GetValue<string>()).OfType<string>()] : [];

@@ -75,6 +75,7 @@ public static class AssistantMailMoves
         FolderRole.Trash or FolderRole.Junk =>
             $"Assistants don't put mail in {folder.Name}: deleting is the user's. Move it to {ToDelete} instead (made if missing), for them to look through.",
         FolderRole.Drafts => "Mail can't be moved into Drafts.",
+        _ when Snooze.IsSnoozeFolder(folder) => $"{folder.Name} is where Ignis keeps mail put away until later, and nothing would bring this back. Pick another folder.",
         _ => null,
     };
 
@@ -131,13 +132,13 @@ public static class AssistantMailMoves
     /// </summary>
     public static string? CheckFolderMove(MailFolder moving, MailFolder into, IEnumerable<MailFolder> folders)
     {
-        if (FolderNames.IsAtOrInside(into.Path, moving.Path))
+        if (FolderNames.IsAtOrInside(into.Path, moving.Path, moving.Separator))
             return $"{moving.Name} can't go inside itself or a folder inside it.";
         if (into.Role is FolderRole.Trash or FolderRole.Junk or FolderRole.Drafts or FolderRole.Sent)
             return $"Folders don't go inside {into.Name}. Pick Inbox or another folder.";
-        if (FolderNames.Parent(moving.Path) == into.Path)
+        if (FolderNames.Parent(moving.Path, moving.Separator) == into.Path)
             return null;
-        var name = FolderNames.MovedInto(moving.Path, "");
+        var name = FolderNames.MovedInto(moving.Path, "", moving.Separator);
         if (FolderNames.Children(folders, into.Path).Any(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)))
             return $"{into.Name} already has a folder called {name}. Rename one first.";
         return null;

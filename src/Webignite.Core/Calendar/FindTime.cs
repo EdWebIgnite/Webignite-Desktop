@@ -115,6 +115,10 @@ public static partial class FindTime
         return found;
     }
 
+    /// <summary>What is in one of these diaries at a time that was offered; null while it is free.</summary>
+    public static CalendarEvent? Taken(TimeOption option, IReadOnlyCollection<string> diaries, IEnumerable<CalendarEvent> events) =>
+        On(option.Day, [.. diaries], [.. events]).FirstOrDefault(e => e.Start is { } start && start < option.End && DayHours.EndOf(start, e.End) > option.Start);
+
     /// <summary>The weekdays between the two dates not offered at all, with why, to say under the times found.</summary>
     public static IReadOnlyList<SkippedDay> Skipped(FindTimeAsk ask, IReadOnlyList<CalendarEvent> events)
     {
@@ -214,20 +218,43 @@ public static partial class FindTime
         _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1],
     };
 
-    [GeneratedRegex(@"\b(?:option|number|no\.?)\s*([1-5])\b|^\s*([1-5])\s*(?:[.)]|$|\s)|\bthe\s+(first|second|third|fourth|fifth)\b", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    // "Option 2", "2 works for me", "the second one"; not "3 pm on Tuesday", "2 December" or "the first of March".
+    [GeneratedRegex(@"\b(?:option|number|no\.?)\s*([1-5])\b(?!\s*(?:[ap]\.?m\b|o'?clock|[:.h][0-9]))|^\s*([1-5])(?:[.)](?=\s|$)|(?=$|\s))(?!\s*(?:[ap]\.?m\b|o'?clock|(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)))|\bthe\s+(first|second|third|fourth|fifth)\b(?!\s+(?:of|week|thing))", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex Numbered();
 
-    [GeneratedRegex(@"\b([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(am|pm)?\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<at>\bat\s+)?\b(?<h>[0-9]{1,2})(?:[:.h](?<m>[0-9]{2}))?\s*(?<ap>am|pm)?\b", RegexOptions.IgnoreCase)]
     private static partial Regex Clock();
+
+    // "2 December", "10th of Dec", "Dec 10", "the 10th".
+    [GeneratedRegex(@"\b(?<d>[0-3]?[0-9])(?:st|nd|rd|th)?\s+(?:of\s+)?(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?<d>[0-3]?[0-9])(?:st|nd|rd|th)?\b(?![:.h][0-9])|\b(?<d>[0-3]?[0-9])(?:st|nd|rd|th)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Dated();
+
+    [GeneratedRegex(@"\b(?:(mon|tues?|wed|thu(?:rs?)?|fri)|(monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Weekday();
+
+    // Where one thing said ends and the next begins, kept when splitting.
+    [GeneratedRegex(@"((?<!\bno)[.!?;,](?=\s|$)|\n|\bbut\b|\bhowever\b)", RegexOptions.IgnoreCase)]
+    private static partial Regex Clauses();
+
+    // What says a time doesn't suit.
+    [GeneratedRegex(@"n't\b|\b(?:not|cannot|cant|wont|doesnt|isnt|dont|unable|unfortunately|unavailable|busy|away|neither|except|no good)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Refused();
+
+    // Where the mail answered begins, in a preview that lost its lines.
+    [GeneratedRegex(@"\bOn\s[^\n]{4,200}?\swrote:|-{2,}\s*Original Message|^\s*From:\s", RegexOptions.Multiline)]
+    private static partial Regex Answered();
 
     /// <summary>
     /// Which offered time a reply picks, or null when it can't be told: a number ("option 2", "the second one"),
-    /// or a weekday named in the reply with, when two offers share that day, the time it gives. Quoted lines (from
-    /// the offer itself) are skipped.
+    /// or the day named in the reply, by weekday or date, with the time it gives. A day or time that isn't one offered
+    /// picks nothing, and neither does one the reply says doesn't suit. Quoted lines (from the offer itself) are skipped.
     /// </summary>
     public static int? Picked(string reply, IReadOnlyList<TimeOption> options)
     {
-        var text = string.Join("\n", reply.Split('\n').Where(l => !l.TrimStart().StartsWith('>')).TakeWhile(l => !l.TrimStart().StartsWith("On ", StringComparison.Ordinal) || !l.Contains("wrote", StringComparison.Ordinal)));
+        var text = string.Join("\n", reply.Split('\n').Where(l => !l.TrimStart().StartsWith('>'))).Replace('\u2019', '\'');
+        if (Answered().Match(text) is { Success: true } quoted)
+            text = text[..quoted.Index];
+        text = string.Concat(Clauses().Split(text).Select(part => Refused().IsMatch(part) ? "" : part));
         if (Numbered().Match(text) is { Success: true } numbered)
         {
             var n = numbered.Groups[1].Success ? numbered.Groups[1].Value : numbered.Groups[2].Success ? numbered.Groups[2].Value : numbered.Groups[3].Value.ToLowerInvariant() switch
@@ -241,23 +268,37 @@ public static partial class FindTime
             var index = int.Parse(n, CultureInfo.InvariantCulture) - 1;
             return index < options.Count ? index : null;
         }
-        var days = options.Select((o, i) => (o, i)).Where(x => Regex.IsMatch(text, $@"\b{x.o.Day.DayOfWeek}\b", RegexOptions.IgnoreCase)).ToList();
-        if (days.Count == 1)
-            return days[0].i;
-        if (days.Count > 1)
+        var left = options.Select((o, i) => (Option: o, Index: i)).ToList();
+        var dates = Dated().Matches(text).ToList();
+        var weekdays = Weekday().Matches(text).Select(m => m.Value[..3].ToLowerInvariant()).ToHashSet();
+        if (dates.Count == 0 && weekdays.Count == 0)
+            return null;
+        if (dates.Count > 0)
+            left = [.. left.Where(x => dates.Any(d => int.Parse(d.Groups["d"].Value, CultureInfo.InvariantCulture) == x.Option.Day.Day
+                && (!d.Groups["mon"].Success || x.Option.Day.ToString("MMM", CultureInfo.InvariantCulture).Equals(d.Groups["mon"].Value, StringComparison.OrdinalIgnoreCase))))];
+        if (weekdays.Count > 0)
+            left = [.. left.Where(x => weekdays.Contains(x.Option.Day.DayOfWeek.ToString()[..3].ToLowerInvariant()))];
+        // A time is one that says so: "10:00", "3 pm", "at 2"; a bare number counts only between two offers on the day named.
+        var times = Clock().Matches(Dated().Replace(text, " ")).ToList();
+        var said = times.Where(m => m.Groups["m"].Success || m.Groups["ap"].Success || m.Groups["at"].Success).ToList();
+        if (said.Count > 0 || left.Count > 1)
+            left = [.. left.Where(x => (said.Count > 0 ? said : times).Any(m => IsAt(m, x.Option.Start)))];
+        return left.Count == 1 ? left[0].Index : null;
+    }
+
+    private static bool IsAt(Match said, TimeOnly start)
+    {
+        var hour = int.Parse(said.Groups["h"].Value, CultureInfo.InvariantCulture);
+        var minute = said.Groups["m"].Success ? int.Parse(said.Groups["m"].Value, CultureInfo.InvariantCulture) : 0;
+        if (minute != start.Minute)
+            return false;
+        // "At 2" in the working day is 14:00, unless it says am.
+        return said.Groups["ap"].Value.ToLowerInvariant() switch
         {
-            foreach (Match m in Clock().Matches(text))
-            {
-                var hour = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
-                if (m.Groups[3].Value.Equals("pm", StringComparison.OrdinalIgnoreCase) && hour < 12)
-                    hour += 12;
-                var minute = m.Groups[2].Success ? int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : 0;
-                var match = days.Where(x => x.o.Start.Hour == hour && x.o.Start.Minute == minute).ToList();
-                if (match.Count == 1)
-                    return match[0].i;
-            }
-        }
-        return null;
+            "am" => hour % 12 == start.Hour,
+            "pm" => hour % 12 + 12 == start.Hour,
+            _ => hour == start.Hour || (hour is > 0 and < 8 && hour + 12 == start.Hour),
+        };
     }
 
     /// <summary>The meeting to put in the diary for the time picked, with everyone invited.</summary>

@@ -166,6 +166,14 @@ public static class CopyRules
     /// </summary>
     public static bool Queue(bool anyFolder, long fileBytes, bool move, bool sameDrive) =>
         !(move && sameDrive) && (anyFolder || fileBytes > BigBytes);
+
+    /// <summary>
+    /// The disk a path is on, from where the disks sit in the one tree a Mac (and Linux) has: the deepest of
+    /// <paramref name="disks"/> the path is under, e.g. "/Volumes/USB" for "/Volumes/USB/Photos".
+    /// </summary>
+    public static string DiskOf(string path, IEnumerable<string> disks) =>
+        disks.Select(d => d.TrimEnd('/')).Where(d => d.Length == 0 || path == d || path.StartsWith(d + "/", StringComparison.Ordinal))
+            .OrderByDescending(d => d.Length).FirstOrDefault() ?? "";
 }
 
 /// <summary>Words for a copy that takes a while: how far it is and how long is left.</summary>

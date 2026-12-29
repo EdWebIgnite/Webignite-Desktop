@@ -26,6 +26,14 @@ public sealed partial class ProjectFieldsPart(AppServices services, ProjectsView
 
     [ObservableProperty] public partial string NewFieldOptions { get; set; } = "";
 
+    /// <summary>Another project opened: the form for a new field starts afresh.</summary>
+    internal void ClearNew()
+    {
+        NewFieldName = "";
+        NewFieldOptions = "";
+        NewFieldKind = FieldKinds[0];
+    }
+
     private IReadOnlyList<CustomField> OpenFields => page.open?.CustomFields ?? [];
 
     internal void LoadFieldHeaders()

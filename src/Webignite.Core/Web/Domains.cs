@@ -28,4 +28,21 @@ public static class Domains
         }
         return text;
     }
+
+    // What stands before a country's two letters as part of the ending: co.za, org.za, co.uk, com.au.
+    private static readonly HashSet<string> UnderCountries = new(StringComparer.Ordinal)
+    {
+        "co", "com", "org", "net", "gov", "ac", "edu", "web", "law", "nom", "school", "mil", "ltd", "plc", "or", "ne", "go", "gob", "gen", "nic", "alt",
+    };
+
+    /// <summary>
+    /// The domain as it is bought, for a name inside it: "shop.karoo.co.za" is part of "karoo.co.za". A domain that is
+    /// already the bought one comes back as it is.
+    /// </summary>
+    public static string Main(string domain)
+    {
+        var labels = domain.Split('.');
+        var ending = labels.Length > 2 && labels[^1].Length == 2 && UnderCountries.Contains(labels[^2]) ? 2 : 1;
+        return labels.Length <= ending + 1 ? domain : string.Join('.', labels[^(ending + 1)..]);
+    }
 }

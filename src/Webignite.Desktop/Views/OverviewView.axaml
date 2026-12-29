@@ -71,6 +71,8 @@
           <TextBox Text="{Binding Link}" PlaceholderText="Link to join, if it's online" />
           <TextBox Text="{Binding Who}" PlaceholderText="Who's invited, separated by commas" />
           <TextBox Text="{Binding Agenda}" PlaceholderText="Agenda" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding GoogleHint}" TextWrapping="Wrap"
+                     IsVisible="{Binding GoogleHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <DockPanel>
             <Button DockPanel.Dock="Right" Classes="quiet" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding !IsNew}" />
             <StackPanel Orientation="Horizontal" Spacing="8">

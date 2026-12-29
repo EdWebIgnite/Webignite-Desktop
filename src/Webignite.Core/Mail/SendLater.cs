@@ -24,6 +24,9 @@ public sealed record ScheduledSend
     public string To { get; init; } = "";
     public string Subject { get; init; } = "";
 
+    /// <summary>"Nudge me if no reply" was ticked: once it has gone, the mail waits for a reply.</summary>
+    public bool Nudge { get; init; }
+
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 

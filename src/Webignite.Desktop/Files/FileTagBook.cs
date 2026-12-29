@@ -49,11 +49,23 @@ public sealed class FileTagBook(LocalStore store, AppSettings settings)
     }
 
     /// <summary>A file or folder moved or renamed in Files: its tags, and those of anything inside it, go with it.</summary>
-    public void Moved(string from, string to)
+    public void Moved(string from, string to) => Moved([(from, to)]);
+
+    /// <summary>Several at once, where one can take the name another had: each file's tags stay its own.</summary>
+    public void Moved(IReadOnlyList<(string From, string To)> moves)
     {
-        var moved = FileTags.Moved(Files.Values, from, to);
+        var moved = FileTags.Moved(Files.Values, moves);
+        // All off their old paths first, so one landing where another was doesn't lose it.
         foreach (var file in moved)
-            Repath(file);
+            if (Files.FirstOrDefault(p => p.Value.Id == file.Id).Key is { } old)
+                Files.Remove(old);
+        foreach (var file in moved)
+        {
+            // Something was there before and is not now: its tags don't pass to the file that took its place.
+            if (Files.Remove(FileTags.Key(file.Path), out var gone))
+                store.DeleteTaggedFile(gone.Id);
+            Files[FileTags.Key(file.Path)] = store.SaveTaggedFile(file);
+        }
         if (moved.Count > 0)
             Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -94,8 +106,8 @@ public sealed class FileTagBook(LocalStore store, AppSettings settings)
         return found;
     }
 
-    /// <summary>How many files and folders carry each tag, for the side list.</summary>
-    public int Count(string tagId) => Files.Values.Count(f => f.Tags.Contains(tagId));
+    /// <summary>How many files and folders carry the tag and are still there. Those on the network are counted without looking.</summary>
+    public int Count(string tagId) => Files.Values.Count(f => f.Tags.Contains(tagId) && (FileOps.OnNetwork(f.Path) || File.Exists(f.Path) || Directory.Exists(f.Path)));
 
     // The tag list itself, from Settings.
 

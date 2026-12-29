@@ -14,7 +14,12 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
     public SettingsAccountViewModel(AppServices services)
     {
         this.services = services;
+        ServerBox = new("the sync server's address", () => SyncServer);
+        TeamBoxes = new("your name and your partner's", () => string.Join('\n', MyName, PartnerName, PartnerEmail));
     }
+
+    internal TypedBoxes ServerBox { get; }
+    internal TypedBoxes TeamBoxes { get; }
 
     /// <summary>Settings was let go: the picture drawn here is freed.</summary>
     public void Dispose()
@@ -109,7 +114,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
     /// <summary>The recovery key of a new account, shown once until it's been kept.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNewRecoveryKey))]
-    public partial string NewRecoveryKey { get; private set; } = "";
+    public partial string NewRecoveryKey { get; internal set; } = "";
 
     public bool HasNewRecoveryKey => NewRecoveryKey.Length > 0;
 
@@ -140,7 +145,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
     [ObservableProperty] public partial Bitmap? TwoFactorQr { get; private set; }
     [ObservableProperty] public partial bool SettingUpTwoFactor { get; private set; }
     [ObservableProperty] public partial string TwoFactorCode { get; set; } = "";
-    [ObservableProperty] public partial string RecoveryCodesText { get; private set; } = "";
+    [ObservableProperty] public partial string RecoveryCodesText { get; internal set; } = "";
     public bool HasRecoveryCodes => RecoveryCodesText.Length > 0;
 
     [ObservableProperty] public partial string InviteText { get; private set; } = "";
@@ -175,7 +180,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
     public void LoadAccount()
     {
         var account = services.Account;
-        SyncServer = SyncAddress.OrOurs(account.Settings.ServerAddress);
+        ServerBox.Read(() => SyncServer = SyncAddress.OrOurs(account.Settings.ServerAddress));
         if (AccountEmail.Length == 0)
             AccountEmail = account.Settings.Email;
         IsSignedIn = account.IsSignedIn;
@@ -211,10 +216,16 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
         ShowMembers(account);
     }
 
-    private void ShowLastSynced() =>
+    /// <summary>Syncing waits since a backup was restored; said above Sync now.</summary>
+    public bool SyncHeld => IsSignedIn && services.SyncHeld;
+
+    private void ShowLastSynced()
+    {
+        OnPropertyChanged(nameof(SyncHeld));
         LastSyncedText = IsSignedIn && services.Sync.State.LastSynced is { } at
             ? $"Last synced {at.ToLocalTime():g}."
             : "Not synced on this PC yet.";
+    }
 
     [RelayCommand]
     private Task SyncNow() => Busy(async () =>
@@ -256,6 +267,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
             SaySync(problem, problem: true);
             return;
         }
+        ServerBox.Kept();
         AccountBusy = true;
         SaySync("");
         try
@@ -326,6 +338,24 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
     /// <summary>The recovery key has been written down: it goes from the screen.</summary>
     [RelayCommand]
     private void RecoveryKeyKept() => NewRecoveryKey = "";
+
+    /// <summary>The two-factor recovery codes have been kept: they go from the screen.</summary>
+    [RelayCommand]
+    private void RecoveryCodesKept() => RecoveryCodesText = "";
+
+    [RelayCommand]
+    private Task CopyRecoveryKey(Avalonia.Controls.TopLevel? top) => Copy(top, NewRecoveryKey, "The recovery key is copied. Paste it somewhere safe that isn't only on this PC, such as a password manager.");
+
+    [RelayCommand]
+    private Task CopyRecoveryCodes(Avalonia.Controls.TopLevel? top) => Copy(top, RecoveryCodesText, "The codes are copied. Paste them somewhere safe that isn't only on this PC, such as a password manager.");
+
+    private async Task Copy(Avalonia.Controls.TopLevel? top, string text, string say)
+    {
+        if (text.Length == 0 || top?.Clipboard is not { } clipboard)
+            return;
+        await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
+        SaySync(say);
+    }
 
     private void Signed(AccountInfo? account, string? problem)
     {
@@ -422,7 +452,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
             return;
         }
         InviteText = invite.Code;
-        InviteMessage = InvitePackage.Message(invite.Code, invite.Expires, services.Team().Me?.Name, System.Globalization.CultureInfo.CurrentCulture);
+        InviteMessage = InvitePackage.Message(invite.Code, invite.Expires, services.Team().Me?.Name, System.Globalization.CultureInfo.CurrentCulture, services.UsesXero);
         SaySync($"Send your partner the message below, by mail or WhatsApp, only to them: the code also unlocks your shared work. It works once, until {invite.Expires.ToLocalTime():d MMMM}.");
     });
 

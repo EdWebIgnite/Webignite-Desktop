@@ -41,7 +41,7 @@ public sealed partial class BrowserToolViewModel : ViewModelBase, IDisposable
     public bool HasBookmarks => Bookmarks.Count > 0;
 
     /// <summary>The page on screen is in the bookmarks: the star in the address bar is filled.</summary>
-    public bool IsBookmarked => services.Settings.Browser.Has(Page.CaptureAddress);
+    public bool IsBookmarked => services.Settings.Browser.Has(Page.PageAddress);
 
     public string BookmarkTip => IsBookmarked ? "Take this page out of your bookmarks (Ctrl+D)" : "Keep this page in your bookmarks (Ctrl+D)";
 
@@ -72,9 +72,14 @@ public sealed partial class BrowserToolViewModel : ViewModelBase, IDisposable
     private void ToggleBookmark()
     {
         var settings = services.Settings.Browser;
-        var address = Page.CaptureAddress.Trim();
+        var address = Page.PageAddress;
         if (address.Length == 0)
             return;
+        if (!settings.Has(address) && settings.IsFull)
+        {
+            Page.Say($"There is room for {BrowserSettings.MostBookmarks} bookmarks and all of it is used, so this page wasn't kept. Take one out first.", problem: true);
+            return;
+        }
         services.Settings.Browser = settings.Has(address) ? settings.Drop(address) : settings.Keep(Page.PageTitle, address);
         ShowBookmarks();
     }
@@ -90,11 +95,12 @@ public sealed partial class BrowserToolViewModel : ViewModelBase, IDisposable
 
     public void Drop(Bookmark bookmark)
     {
+        var place = services.Settings.Browser.PlaceOf(bookmark.Address);
         services.Settings.Browser = services.Settings.Browser.Drop(bookmark.Address);
         ShowBookmarks();
         services.OfferUndo($"Took {bookmark.Title} out of your bookmarks", () =>
         {
-            services.Settings.Browser = services.Settings.Browser.Keep(bookmark.Title, bookmark.Address);
+            services.Settings.Browser = services.Settings.Browser.PutBack(bookmark, place);
             ShowBookmarks();
         });
     }
@@ -174,14 +180,39 @@ public sealed partial class BrowserToolViewModel : ViewModelBase, IDisposable
     /// <summary>The name of the device the page on screen is shown as; empty when it fills the window.</summary>
     public string DeviceName => Page.CaptureDevice is { Device: { } device } ? device.Name : "";
 
-    private BrowserTab Add()
+    // A tab a page asked for goes next to that page's; any other goes last.
+    private BrowserTab Add(WantedWindow? wanted = null, BrowserTab? from = null)
     {
-        var tab = new BrowserTab(new PageCaptureToolViewModel(services) { Browses = true });
+        var tab = new BrowserTab(new PageCaptureToolViewModel(services) { Browses = true, For = wanted }) { From = from };
         tab.Page.PropertyChanged += PageChanged;
         tab.Page.Shortcut += Pressed;
-        Tabs.Add(tab);
+        tab.Page.WindowWanted += window => OpenWindow(tab, window);
+        tab.Page.CloseWanted += () => CloseDone(tab);
+        Tabs.Insert(from is null ? Tabs.Count : Tabs.IndexOf(from) + 1, tab);
         OnPropertyChanged(nameof(CanAddTab));
         return tab;
+    }
+
+    // A link meant for a new tab, or a sign-in window, which keeps its way back to the page that asked.
+    private void OpenWindow(BrowserTab from, WantedWindow window)
+    {
+        if (CanAddTab && Tabs.Contains(from))
+            Current = Add(window, from);
+        else
+            from.Page.OpenHere(window);
+    }
+
+    // A page may close only a tab a page asked for, as in any browser.
+    private void CloseDone(BrowserTab tab)
+    {
+        if (tab.From is null || !Tabs.Contains(tab))
+            return;
+        if (ReferenceEquals(tab, Current) && Tabs.Contains(tab.From))
+            Current = tab.From;
+        var kept = closed.Count;
+        CloseTab(tab);
+        // It closed itself, so Ctrl+Shift+T has nothing to bring back.
+        closed.RemoveRange(kept, closed.Count - kept);
     }
 
     private void PageChanged(object? sender, PropertyChangedEventArgs e)
@@ -190,7 +221,7 @@ public sealed partial class BrowserToolViewModel : ViewModelBase, IDisposable
             return;
         if (e.PropertyName is nameof(PageCaptureToolViewModel.CaptureDevice))
             DevicesChanged();
-        else if (e.PropertyName is nameof(PageCaptureToolViewModel.CaptureAddress))
+        else if (e.PropertyName is nameof(PageCaptureToolViewModel.PageAddress))
         {
             OnPropertyChanged(nameof(IsBookmarked));
             OnPropertyChanged(nameof(BookmarkTip));
@@ -238,7 +269,7 @@ public sealed partial class BrowserToolViewModel : ViewModelBase, IDisposable
         if (tab is null || !Tabs.Contains(tab))
             return;
         var at = Tabs.IndexOf(tab);
-        if (tab.Page.CaptureAddress.Trim() is { Length: > 0 } address)
+        if (tab.Page.PageAddress is { Length: > 0 } address)
             closed.Add(address);
         if (Tabs.Count == 1)
             Current = Add();
@@ -302,6 +333,9 @@ public sealed partial class BrowserTab : ObservableObject
     }
 
     public PageCaptureToolViewModel Page { get; }
+
+    /// <summary>The tab whose page asked for this one, or null when the person opened it.</summary>
+    public BrowserTab? From { get; init; }
 
     /// <summary>The page's own name; while it loads, its address; "New tab" before anything is opened.</summary>
     public string Title => Page.PageTitle.Length > 0 ? Page.PageTitle : Page.CaptureAddress.Trim().Length > 0 ? Page.CaptureAddress.Trim() : "New tab";

@@ -105,8 +105,14 @@ public sealed class PaTools(AssistantPa pa, LocalStore store)
     private string Prepare(McpServer? server, Func<AssistantPa.Prepared> work)
     {
         pa.Who = Assistant.Name(server);
-        var result = Run(work);
-        AssistantLog.Add(store, DateTimeOffset.UtcNow, pa.Who, "", "", "Prepared something for you to confirm");
+        var title = "";
+        var result = Run(() =>
+        {
+            var made = work();
+            title = made.Title;
+            return made;
+        });
+        AssistantLog.Add(store, DateTimeOffset.UtcNow, pa.Who, "", "", "Prepared for you to confirm: " + title);
         return result;
     }
 

@@ -26,6 +26,8 @@ public static partial class RichHtml
         var html = new StringBuilder();
         var inSignature = false;
         var blocks = document.Blocks;
+        var counting = new ListNumbers();
+        var numbers = blocks.Select(counting.Next).ToList();
         for (var i = 0; i < blocks.Count; i++)
         {
             var block = blocks[i];
@@ -37,7 +39,7 @@ public static partial class RichHtml
             switch (block)
             {
                 case TextBlock { List: not ListKind.None }:
-                    i = WriteList(html, blocks, i) - 1;
+                    i = WriteList(html, blocks, i, numbers[i] ?? 1) - 1;
                     break;
                 case TextBlock { Style: BlockStyle.Quote }:
                     html.Append("<blockquote style=\"margin:0 0 0 .8ex; border-left:2px solid ").Append(LineColour).Append("; padding-left:1ex\">");
@@ -95,13 +97,14 @@ public static partial class RichHtml
             .Append(paragraph.Length == 0 ? "<br>" : Runs(paragraph)).Append("</").Append(tag).Append('>');
     }
 
-    // Lists next to each other become one list; a deeper indent starts a list inside the last item's list.
-    private static int WriteList(StringBuilder html, List<Block> blocks, int i)
+    // Lists next to each other become one list; a point further in is a list of its own, and the one it broke goes on
+    // counting from where it was.
+    private static int WriteList(StringBuilder html, List<Block> blocks, int i, int number)
     {
         var first = (TextBlock)blocks[i];
         var tag = first.List == ListKind.Number ? "ol" : "ul";
         var check = first.List == ListKind.Check;
-        html.Append('<').Append(tag).Append(check ? " data-check style=\"margin:0; padding-left:4px; list-style:none" : " style=\"margin:0; padding-left:24px")
+        html.Append('<').Append(tag).Append(number > 1 ? $" start=\"{number.ToString(CultureInfo.InvariantCulture)}\"" : "").Append(check ? " data-check style=\"margin:0; padding-left:4px; list-style:none" : " style=\"margin:0; padding-left:24px")
             .Append(first.Indent > 0 ? $"; margin-left:{(first.Indent * 24).ToString(CultureInfo.InvariantCulture)}px" : "").Append("\">");
         while (i < blocks.Count && blocks[i] is TextBlock item && item.List == first.List && item.Indent == first.Indent && item.IsSignature == first.IsSignature)
         {
@@ -136,10 +139,11 @@ public static partial class RichHtml
     public static string Runs(TextBlock block)
     {
         var html = new StringBuilder();
+        var last = '\n';
         foreach (var run in block.Runs)
         {
             var f = run.Format;
-            var text = WebUtility.HtmlEncode(run.Text).Replace("\n", "<br>");
+            var text = WebUtility.HtmlEncode(block.Style == BlockStyle.Code ? run.Text : KeptSpaces(run.Text, ref last)).Replace("\n", "<br>");
             var styles = new List<string>();
             if (f.Colour is { } colour)
                 styles.Add("color:" + colour);
@@ -168,6 +172,19 @@ public static partial class RichHtml
             }
         }
         return html.ToString();
+    }
+
+    // HTML shows spaces next to each other, or at the start of a line, as one or none: every second one is written so it stays.
+    private static string KeptSpaces(string text, ref char last)
+    {
+        var kept = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            var hard = c == ' ' && last is ' ' or '\n';
+            kept.Append(hard ? '\u00A0' : c);
+            last = hard ? '\u00A0' : c;
+        }
+        return kept.ToString();
     }
 
     /// <summary>
@@ -199,11 +216,13 @@ public static partial class RichHtml
     /// fills a mail with them. Text without such codes is returned untouched, so an ampersand someone typed stays.
     /// Non-breaking spaces become ordinary ones.
     /// </summary>
-    public static string Uncoded(string text)
+    public static string Uncoded(string text) => Decoded(text).Replace('\u00A0', ' ');
+
+    private static string Decoded(string text)
     {
         for (var round = 0; round < 3 && LeftoverCode().IsMatch(text); round++)
             text = WebUtility.HtmlDecode(text);
-        return text.Replace('\u00A0', ' ');
+        return text;
     }
 
     // The codes that only ever come from a web page's source, never from someone's typing.
@@ -243,6 +262,7 @@ public static partial class RichHtml
 
         private readonly Stack<(string Tag, Context Saved)> open = new();
         private readonly Stack<ListKind> lists = new();
+        private readonly Stack<int> cellPoints = new(); // how far each list open in a table cell has counted
         private Context context = new(default, BlockStyle.Paragraph, Alignment.Left, 0, false, false);
         private TextBlock? paragraph;
         private TableBlock? table;
@@ -338,12 +358,20 @@ public static partial class RichHtml
                     break;
                 case "ul":
                     lists.Push(attrs.ContainsKey("data-check") ? ListKind.Check : ListKind.Bullet);
+                    cellPoints.Push(0);
                     break;
                 case "li":
                     ticked = attrs.ContainsKey("data-checked");
+                    // A cell holds words only, so a list in one keeps its marks as words.
+                    if (cell is not null && lists.TryPeek(out var kind) && kind != ListKind.Check && cellPoints.TryPop(out var count))
+                    {
+                        cellPoints.Push(count + 1);
+                        cell.Insert(cell.Length, kind == ListKind.Number ? $"{(count + 1).ToString(CultureInfo.InvariantCulture)}. " : "- ", default);
+                    }
                     break;
                 case "ol":
                     lists.Push(ListKind.Number);
+                    cellPoints.Push(attrs.GetValueOrDefault("start") is { } from && int.TryParse(from, NumberStyles.Integer, CultureInfo.InvariantCulture, out var first) ? first - 1 : 0);
                     break;
                 case "table" when cell is null:
                     EndParagraph();
@@ -386,7 +414,8 @@ public static partial class RichHtml
             else if (attrs.GetValueOrDefault("align")?.ToLowerInvariant() == "right")
                 align = Alignment.Right;
             var indent = context.Indent;
-            if (name is "p" or "div" && MarginLeft().Match(style) is { Success: true } margin
+            // A list by itself further in is how points further in are written (see WriteList).
+            if ((name is "p" or "div" || (name is "ul" or "ol" && lists.Count == 1)) && MarginLeft().Match(style) is { Success: true } margin
                 && double.TryParse(margin.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var px))
                 indent = Math.Clamp(context.Indent + (int)Math.Round(px / 24), 0, TextBlock.MaxIndent);
             var signature = context.Signature || attrs.GetValueOrDefault("class", "").Split(' ').Contains(SignatureClass);
@@ -408,7 +437,10 @@ public static partial class RichHtml
                 if (Blocks.Contains(tag))
                     BlockBreak();
                 if (tag is "ul" or "ol" && lists.Count > 0)
+                {
                     lists.Pop();
+                    cellPoints.TryPop(out _);
+                }
                 if (tag is "td" or "th")
                     cell = null;
                 if (tag == "table")
@@ -424,13 +456,13 @@ public static partial class RichHtml
             if (skipping > 0)
                 return;
             // Decoded, and once more when the page had its codes coded twice ("&amp;nbsp;").
-            var text = Uncoded(WebUtility.HtmlDecode(raw));
+            var text = Decoded(WebUtility.HtmlDecode(raw));
             if (!context.Pre)
             {
                 text = Spaces().Replace(text, " ");
                 var current = cell ?? paragraph;
                 if (current is null || current.Length == 0 || current.Text.EndsWith('\n') || current.Text.EndsWith(' '))
-                    text = text.TrimStart();
+                    text = text.TrimStart(' '); // not a non-breaking one, which is there to be seen
                 if (text.Length == 0)
                     return;
             }
@@ -506,7 +538,9 @@ public static partial class RichHtml
             foreach (var c in table.Rows.SelectMany(r => r))
             {
                 var text = c.Text;
-                if (text.EndsWith('\n'))
+                if (string.IsNullOrWhiteSpace(text)) // an empty cell is written with a space, so it keeps its height
+                    c.Delete(0, text.Length);
+                else if (text.EndsWith('\n'))
                     c.Delete(text.Length - 1, text.Length);
             }
             table.Rows.RemoveAll(r => r.Count == 0);
@@ -526,7 +560,8 @@ public static partial class RichHtml
 
         private void Picture(Dictionary<string, string> attrs)
         {
-            if (cell is not null || attrs.GetValueOrDefault("src") is not { Length: > 0 } src || picture(WebUtility.HtmlDecode(src)) is not { } found)
+            // One in a table cell, which holds words only, goes above the table rather than nowhere.
+            if (attrs.GetValueOrDefault("src") is not { Length: > 0 } src || picture(WebUtility.HtmlDecode(src)) is not { } found)
                 return;
             var size = ImageSize.Of(found.Data);
             var block = new PictureBlock(found.Data, found.Type, size?.Width ?? 0, size?.Height ?? 0) { Align = context.Align, IsSignature = context.Signature };
@@ -636,7 +671,7 @@ public static partial class RichHtml
     [GeneratedRegex(@"([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\s*=\s*(""([^""]*)""|'([^']*)'|([^\s""'>]+)))?")]
     private static partial Regex Attribute();
 
-    [GeneratedRegex(@"\s+")]
+    [GeneratedRegex(@"[ \t\r\n\f]+")]
     private static partial Regex Spaces();
 
     [GeneratedRegex(@"text-align\s*:\s*(left|center|right|justify)", RegexOptions.IgnoreCase)]

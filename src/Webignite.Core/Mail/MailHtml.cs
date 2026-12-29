@@ -10,8 +10,12 @@ namespace Webignite.Core.Mail;
 /// </summary>
 public static partial class MailHtml
 {
-    [GeneratedRegex(@"<(script|iframe|object|embed|form|frame|frameset|applet|meta|link|base)\b[^>]*>(.*?</\1\s*>)?", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex(@"<(script|iframe|object|embed|select|frame|frameset|applet|meta|link|base)\b[^>]*>(.*?</\1\s*>)?", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex Dangerous();
+
+    // A form's boxes and buttons go; the words in it stay, as some mail is one form from top to bottom.
+    [GeneratedRegex(@"</?(form|input|button|textarea)\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex FormParts();
 
     [GeneratedRegex(@"\s+on[a-z]+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase)]
     private static partial Regex EventAttributes();
@@ -49,6 +53,7 @@ public static partial class MailHtml
     public static string Sanitise(string html, bool allowRemoteImages)
     {
         var safe = Dangerous().Replace(html, "");
+        safe = FormParts().Replace(safe, "");
         safe = EventAttributes().Replace(safe, "");
         safe = ScriptLinks().Replace(safe, "$1=\"#\"");
         if (!allowRemoteImages)

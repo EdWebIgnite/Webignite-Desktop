@@ -24,6 +24,8 @@ public static class PdfMaker
                     try
                     {
                         using var source = Pdfium.Open(part);
+                        for (var i = 0; i < source.PageCount; i++)
+                            Pdfium.Flatten(source, i);
                         if (!Pdfium.FPDF_ImportPages(target, source.Handle, null, Pdfium.FPDF_GetPageCount(target)))
                             throw new IOException("One of the PDFs couldn't be copied in.");
                     }

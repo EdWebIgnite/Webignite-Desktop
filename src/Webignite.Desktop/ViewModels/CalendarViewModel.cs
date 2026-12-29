@@ -330,21 +330,10 @@ public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     private void DeleteEvent(AgendaItemViewModel item)
     {
-        var gone = services.Store.GetEvent(item.Item.SourceId);
-        // Deleted only here, a meeting read from Google would be back at the next read.
-        if (gone?.GoogleId is not null)
-        {
-            services.ShowNote?.Invoke("Not deleted", AgendaMoves.InGoogle(gone, "deleted"), null);
-            return;
-        }
-        services.Store.DeleteEvent(item.Item.SourceId);
-        Refresh();
-        if (gone is not null)
-            services.OfferUndo($"Deleted {gone.Title}", () =>
-            {
-                services.Store.SaveEvent(gone);
-                Refresh();
-            });
+        if (services.Store.GetEvent(item.Item.SourceId) is null)
+            Refresh();
+        else
+            AgendaMoves.Delete(services, item.Item.SourceId, $"Deleted {item.Title}", Refresh);
     }
 
     private void Show(DateOnly firstOfMonth)
@@ -375,6 +364,8 @@ public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
         if (IsDiary)
             diary?.Refresh();
         var (first, last) = Agenda.MonthGrid(month.Year, month.Month);
+        if (IsMonth)
+            services.GoogleDiaries.LookAt(first, last);
         var items = Agenda.Build(first, last, services.Store.ListEvents(first, last), services.Store.ListTasks(), services.Documents.List(),
             services.Projects.Agenda(first, last, services.Me().Id));
         byDay = items.ToLookup(i => i.Date);

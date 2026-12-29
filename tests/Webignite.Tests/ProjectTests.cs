@@ -97,7 +97,7 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
-    public void A_file_attached_is_copied_with_the_app_and_deleted_when_taken_off()
+    public void A_file_attached_is_copied_with_the_app_and_deleted_a_month_after_it_is_taken_off()
     {
         var project = NewProject();
         var task = NewTask(project.Id, "Home page photos");
@@ -118,6 +118,12 @@ public sealed class ProjectTests : IDisposable
         var after = projects.Detach(task.Id, attachment.Id)!;
         Assert.Empty(after.Attachments);
         Assert.Null(after.CoverId);
+        // Kept a while, so Undo can put it back; the clean-up takes it later.
+        clock.Now = clock.Now.AddDays(29);
+        projects.ClearDeletedFiles();
+        Assert.True(File.Exists(kept));
+        clock.Now = clock.Now.AddDays(2);
+        projects.ClearDeletedFiles();
         Assert.False(File.Exists(kept));
         Assert.NotNull(projects.Attach(task.Id, source).Problem);
     }

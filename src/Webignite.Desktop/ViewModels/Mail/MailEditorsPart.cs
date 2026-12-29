@@ -57,13 +57,18 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
         if (editor.Editing is not { } old)
             return;
         services.Settings.MailCategories = MailCategories.Remove(page.CategoryList, old.Keyword);
+        // A rule giving it stops giving it; one that did nothing else goes.
+        var gave = services.Settings.MailRules.Rules.Count(r => string.Equals(r.Category, old.Keyword, StringComparison.OrdinalIgnoreCase));
+        if (gave > 0)
+            services.Settings.ChangeMailRules(now => now with { Rules = MailRules.CategoryRemoved(now.Rules, old.Keyword) });
         CategoryEditor = null;
         if (page.CurrentCategory?.Keyword == old.Keyword)
             page.CurrentCategory = null;
         CategoriesChanged(null);
         if (page.CurrentCategory is null && page.CurrentFolder is null)
             page.Reload();
-        page.SetStatus($"Removed the category {old.Name}. The mail in it is still where it was.", false);
+        page.SetStatus($"Removed the category {old.Name}. The mail in it is still where it was."
+            + (gave == 0 ? "" : $" {Webignite.Core.Wording.Count(gave, "mail rule")} no longer {(gave == 1 ? "gives" : "give")} it."), false);
     }
 
     private void CategoriesChanged(string? keepOpen)
@@ -106,7 +111,8 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
             case FolderEditorMode.New:
             {
                 var parentPath = editor.Folder?.Path ?? folders.FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Path ?? "INBOX";
-                if (FolderNames.Check(editor.Name, FolderNames.Children(folders, parentPath)) is { } problem)
+                if ((FolderNames.Check(editor.Name, FolderNames.Children(folders, parentPath))
+                    ?? FolderNames.CheckOwn(editor.Name, parentPath, FolderNames.SeparatorOf(folders))) is { } problem)
                 {
                     editor.Problem = problem;
                     return;
@@ -123,8 +129,10 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
             }
             case FolderEditorMode.Rename when editor.Folder is { } folder:
             {
-                var siblings = FolderNames.Children(folders, FolderNames.Parent(folder.Path));
-                if (FolderNames.Check(editor.Name, siblings, folder.Name) is { } problem)
+                var parent = FolderNames.Parent(folder.Path, folder.Folder.Separator);
+                var siblings = FolderNames.Children(folders, parent);
+                if ((FolderNames.Check(editor.Name, siblings, folder.Name)
+                    ?? (editor.Name.Trim() == folder.Name ? null : FolderNames.CheckOwn(editor.Name, parent, folder.Folder.Separator))) is { } problem)
                 {
                     editor.Problem = problem;
                     return;
@@ -137,16 +145,7 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
                 if (!await page.Run(() => services.Mail.RenameFolderAsync(account, folder.Path, editor.Name), quiet: true, onError: e => editor.Problem = e))
                     return;
                 // Rules moving mail into it follow it, as does snoozed mail that goes back to it, and the money folders.
-                var path = FolderNames.Renamed(folder.Path, editor.Name);
-                services.Settings.ChangeMailRules(rules => rules with { Rules = MailRules.FolderRenamed(rules.Rules, account.Id, folder.Path, path) });
-                var snooze = services.Settings.Snooze;
-                if (snooze.Snoozed.Count > 0)
-                    services.Settings.Snooze = snooze with { Snoozed = Snooze.FolderRenamed(snooze.Snoozed, account.Id, folder.Path, path) };
-                // The money folders go by name, for every mailbox: another mailbox still using the old name keeps it.
-                var elsewhere = services.Store.ListMailAccounts().Where(a => a.Id != account.Id).SelectMany(a => services.Store.ListMailFolders(a.Id));
-                var money = services.Settings.MoneySort;
-                if (!elsewhere.Any(f => f.Name.Equals(folder.Name, StringComparison.OrdinalIgnoreCase)) && MoneyMail.FolderRenamed(money, folder.Name, editor.Name) is var follows && follows != money)
-                    services.Settings.MoneySort = follows;
+                Webignite.Mail.FolderFollowers.Follow(services.Store, account.Id, folder.Path, FolderNames.Renamed(folder.Path, editor.Name, folder.Folder.Separator), folder.Folder.Separator);
                 FolderEditor = null;
                 page.Reload();
                 page.SetStatus($"Renamed {folder.Name} to {editor.Name.Trim()}.", false);
@@ -154,7 +153,7 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
             }
             case FolderEditorMode.Remove when editor.Folder is { } folder:
             {
-                if (MailRules.MovingInto(services.Settings.MailRules.Rules, account.Id, folder.Path).Count is > 0 and var moving)
+                if (MailRules.MovingInto(services.Settings.MailRules.Rules, account.Id, folder.Path, folder.Folder.Separator).Count is > 0 and var moving)
                 {
                     editor.Problem = $"{moving} mail rule{(moving == 1 ? " moves" : "s move")} mail into {folder.Name}. Change or remove {(moving == 1 ? "it" : "them")} under Mail rules first.";
                     return;

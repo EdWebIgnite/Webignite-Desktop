@@ -216,6 +216,9 @@ public sealed partial class ProjectGlancePart : ViewModelBase
                     .DistinctBy(r => r.Project.ClientId).OrderBy(r => r.ClientName, StringComparer.CurrentCultureIgnoreCase)
                     .Select(r => new GlanceChoice<string?>(r.ClientName, r.Project.ClientId)),
             ];
+            // Filtered on a client with nothing running any more: still in the list, so it's plain why nothing shows.
+            if (settings.ClientId is { } filtered && ClientChoices.All(c => c.Value != filtered))
+                ClientChoices = [.. ClientChoices, new(services.Clients.Get(filtered)?.Name ?? "A client no longer here", filtered)];
             Client = ClientChoices.FirstOrDefault(c => c.Value == settings.ClientId) ?? ClientChoices[0];
             Status = StatusChoices.FirstOrDefault(c => c.Value == settings.Health) ?? StatusChoices[0];
             var partner = services.Team().Partner?.Name ?? "your partner";

@@ -92,6 +92,12 @@ public static class FileOps
         {
             try
             {
+                // One on the network isn't asked anything: switched off, it can take most of a minute to say so.
+                if (OperatingSystem.IsWindows() && drive.DriveType == DriveType.Network)
+                {
+                    drives.Add(($"Network drive ({drive.Name.TrimEnd('\\')})", drive.Name));
+                    continue;
+                }
                 if (!drive.IsReady || drive.DriveType is DriveType.Ram or DriveType.Unknown)
                     continue;
                 // A Mac's other disks (a USB stick, a shared drive) are under /Volumes; the rest there is its own housekeeping.
@@ -117,8 +123,11 @@ public static class FileOps
         return drives;
     }
 
-    /// <summary>Copies files and folders into a folder. A name already there gets "(2)", or "- Copy" when copying into its own folder.</summary>
-    public static IReadOnlyList<string> Copy(IEnumerable<string> paths, string into)
+    /// <summary>
+    /// Copies files and folders into a folder. A name already there gets "(2)", or "- Copy" when copying into its own folder.
+    /// When one fails, <paramref name="done"/> still says which were copied before it, and where to.
+    /// </summary>
+    public static IReadOnlyList<string> Copy(IEnumerable<string> paths, string into, ICollection<(string From, string To)>? done = null)
     {
         var made = new List<string>();
         foreach (var path in paths)
@@ -126,7 +135,7 @@ public static class FileOps
             var isFolder = Directory.Exists(path);
             var name = Path.GetFileName(path.TrimEnd('\\', '/'));
             var existing = Names(into);
-            var sameFolder = string.Equals(Path.GetDirectoryName(path.TrimEnd('\\', '/')), into.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+            var sameFolder = FilePaths.IsIn(path, into);
             var target = Path.Combine(into, sameFolder ? FileNames.CopyOf(name, isFolder, existing) : FileNames.Unique(name, isFolder, existing));
             if (isFolder)
             {
@@ -139,25 +148,30 @@ public static class FileOps
                 File.Copy(path, target);
             }
             made.Add(target);
+            done?.Add((path, target));
         }
         return made;
     }
 
-    /// <summary>Moves files and folders into a folder, each to a free name. Returns where each went.</summary>
-    public static IReadOnlyList<(string From, string To)> Move(IEnumerable<string> paths, string into)
+    /// <summary>
+    /// Moves files and folders into a folder, each to a free name. Returns where each went. When one fails,
+    /// <paramref name="done"/> still says which went before it.
+    /// </summary>
+    public static IReadOnlyList<(string From, string To)> Move(IEnumerable<string> paths, string into, ICollection<(string From, string To)>? done = null)
     {
         var moved = new List<(string, string)>();
         foreach (var path in paths)
         {
             var isFolder = Directory.Exists(path);
             var name = Path.GetFileName(path.TrimEnd('\\', '/'));
-            if (string.Equals(Path.GetDirectoryName(path.TrimEnd('\\', '/')), into.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            if (FilePaths.IsIn(path, into))
                 continue; // already there
             if (isFolder && IsInside(into, path))
                 throw new IOException($"{name} can't be moved into itself.");
             var target = Path.Combine(into, FileNames.Unique(name, isFolder, Names(into)));
             MoveOne(path, target);
             moved.Add((path, target));
+            done?.Add((path, target));
         }
         return moved;
     }
@@ -169,6 +183,25 @@ public static class FileOps
     {
         CopyFolder(from, to);
         Directory.Delete(from, recursive: true);
+    }
+
+    /// <summary>
+    /// Whether two places are on one drive, where a move is only a new name. A Mac's other disks (a USB stick) sit in the
+    /// same tree as its own, so there it is where the disks are that tells.
+    /// </summary>
+    public static bool SameDrive(string a, string b)
+    {
+        if (OperatingSystem.IsWindows())
+            return string.Equals(Path.GetPathRoot(a), Path.GetPathRoot(b), StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            var disks = DriveInfo.GetDrives().Select(d => d.Name).ToList();
+            return CopyRules.DiskOf(Path.GetFullPath(a), disks) == CopyRules.DiskOf(Path.GetFullPath(b), disks);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     /// <summary>Moves one file or folder to exactly this path, across drives too.</summary>
@@ -392,8 +425,11 @@ public abstract record FileChange(string What)
     public sealed record RenamedMany(IReadOnlyList<(string From, string To)> Items) : FileChange($"Renamed {Items.Count} items");
     public sealed record Rotated(IReadOnlyList<(string Path, string Copy)> Were) : FileChange(Were.Count == 1 ? $"Turned {System.IO.Path.GetFileName(Were[0].Path)}" : $"Turned {Were.Count} pictures");
 
-    /// <summary>Puts it back: a rename or move the other way; anything made (a copy, a new folder) to the Recycle Bin.</summary>
-    public void Undo()
+    /// <summary>
+    /// Puts it back: a rename or move the other way; anything made (a copy, a new folder) to the Recycle Bin. False when
+    /// nothing was: where there is no bin Windows asks before deleting, and the person said no.
+    /// </summary>
+    public bool Undo()
     {
         switch (this)
         {
@@ -413,9 +449,10 @@ public abstract record FileChange(string What)
                     File.Copy(copy, path, overwrite: true);
                 break;
             case Made made:
-                FileOps.Delete(made.Paths.Where(Exists));
-                break;
+                var there = made.Paths.Where(Exists).ToList();
+                return there.Count == 0 || FileOps.Delete(there) != Deleted.Kept;
         }
+        return true;
     }
 
     /// <summary>After an Undo that failed: whether trying again could work, as what it needs is still there.</summary>
