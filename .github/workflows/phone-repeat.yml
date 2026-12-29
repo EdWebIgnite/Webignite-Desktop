@@ -1,0 +1,56 @@
+name: Phone repeat (for this branch only)
+on:
+  push:
+    branches: [claude/project-thread-2g8zbb]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet workload install android
+      - run: dotnet build src/Webignite.Phone.Android -c Release -p:PhoneChip=android-x64 -p:TryOut=true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tryout
+          path: src/Webignite.Phone.Android/bin/Release/net10.0-android/*-Signed.apk
+          retention-days: 1
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: tryout
+          path: apk
+      - name: Start an emulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          sleep 10
+      - name: Try it
+        timeout-minutes: 15
+        run: |
+          timeout 240 adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+          tools/PhoneStart/check.sh "$(find apk -name '*-Signed.apk' | head -n 1)" pictures

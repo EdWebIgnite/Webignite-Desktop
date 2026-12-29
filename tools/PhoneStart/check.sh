@@ -15,15 +15,30 @@ stuck() {
   adb logcat -d -b all | grep -E "ANR in |am_anr|am_crash" | cut -c1-200 | tail -n 10 || true
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
 }
+# Why Ignis's process went: Android's own reason for it, the crash with where in the code, and what ended it.
+why() {
+  # Android writes a crash down a moment after the process is gone.
+  sleep 5
+  echo "--- Android's reason"
+  adb shell dumpsys activity exit-info $app | head -n 40 || true
+  echo "--- The crash"
+  adb logcat -d -b crash | cut -c1-300 | tail -n 150 || true
+  echo "--- What ended it"
+  adb logcat -d -b all | grep -E "am_proc_died|am_kill|am_crash|lowmemorykiller|lmkd|Zygote *: Process|libc *: Fatal|has died" | cut -c1-300 | tail -n 30 || true
+  echo "--- Ignis's last words"
+  adb logcat -d -b all | grep -E "^[0-9-]+ [0-9:.]+ +($first) |chromium|WebView|AndroidRuntime|DOTNET|mono" | cut -c1-300 | tail -n 120 || true
+}
 running() {
   if adb logcat -d -b all | grep -qE "ANR in $app"; then
     echo "FAIL Ignis stood still so long that Android said so: $1"
     adb logcat -d -b all | grep -A 40 "ANR in $app" | cut -c1-200 | head -n 60
     exit 1
   fi
-  if [ "$(adb shell pidof $app | tr -d '\r')" != "$first" ]; then
-    echo "FAIL Ignis stopped $1"
-    adb logcat -d | grep -E "FATAL|AndroidRuntime|DOTNET|mono|F DEBUG|Ignis" | tail -n 80
+  local now
+  now=$(adb shell pidof $app | tr -d '\r' || true)
+  if [ "$now" != "$first" ]; then
+    echo "FAIL Ignis stopped $1 (it was process $first, now ${now:-none})"
+    why
     exit 1
   fi
   echo "OK   $1"
