@@ -19,6 +19,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public PhoneShell(PhoneServices services)
     {
         Services = services;
+        services.SignedOutByItself += SignedOutByServer;
+        services.MailboxesCame += MailboxesCame;
     }
 
     public PhoneServices Services { get; }
@@ -142,6 +144,99 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(ShowsMailboxes));
     }
 
+    /// <summary>The first bringing over after signing in is under way; Welcome says so.</summary>
+    [ObservableProperty] public partial bool BringingOver { get; private set; }
+
+    /// <summary>Why the first bringing over didn't work, until it does; empty otherwise.</summary>
+    [ObservableProperty] public partial string BringOverProblem { get; private set; } = "";
+
+    /// <summary>
+    /// Brings the PC's mailboxes, clients, quotes and invoices over after signing in. Signed in from the welcome screen,
+    /// the inbox shows once a mailbox is here. When it can't (no signal, a server that doesn't answer) it says so, with
+    /// Try again, rather than leaving "on their way" to be believed.
+    /// </summary>
+    internal async Task BringOverAsync()
+    {
+        if (BringingOver || closing)
+            return;
+        (BringingOver, BringOverProblem) = (true, "");
+        Webignite.Services.SyncResult result;
+        try
+        {
+            result = await Services.SyncBusinessAsync();
+        }
+        finally
+        {
+            BringingOver = false;
+        }
+        // Signed out meanwhile, by the person or the server: that has been said.
+        if (closing || !Services.Account.IsSignedIn)
+            return;
+        if (result.Problem is { } problem)
+        {
+            BringOverProblem = problem;
+            Tell(problem + " Nothing has come over from the PC yet.", problem: true, actionText: "Try again", action: BringOverAsync, lasts: TimeSpan.FromMinutes(1));
+            return;
+        }
+        ShowMailboxesThatCame();
+    }
+
+    // Told on the thread the sync ran on.
+    private void MailboxesCame()
+    {
+        if (screen is { } on)
+            on.Post(_ => ShowMailboxesThatCame(), null);
+        else
+            ShowMailboxesThatCame();
+    }
+
+    // The welcome screen was only there for want of a mailbox: with one here, the inbox takes its place, and new mail is watched for.
+    private void ShowMailboxesThatCame()
+    {
+        if (closing || stack.Count == 0 || Services.Store.ListMailAccounts().Count == 0)
+            return;
+        WatchForMail();
+        if (stack.Count == 1 && Current is WelcomeViewModel)
+            Home();
+    }
+
+    // Told on the thread the sync ran on: the screens are the screen's.
+    private void SignedOutByServer()
+    {
+        if (screen is { } on)
+            on.Post(_ => AfterSignedOut(), null);
+        else
+            AfterSignedOut();
+    }
+
+    private void AfterSignedOut()
+    {
+        // Before the first screen is up there is nothing to put away, and Start says it.
+        if (closing || stack.Count == 0)
+            return;
+        SignInChanged();
+        SaySignedOut();
+    }
+
+    /// <summary>
+    /// The sync server ended the phone's sign-in, which shows only as the tabs going: says so, with how to sign in again,
+    /// each time Ignis is opened until OK is tapped.
+    /// </summary>
+    internal void SaySignedOut()
+    {
+        if (Services.Account.IsSignedIn || Services.SignedOut is not { Told: false } signedOut)
+            return;
+        Tell("This phone was signed out, so clients, billing, your tasks and calendar are off it. Mail carries on as before. "
+            + "To sign in again, open Settings on the PC, then Account and sync, and pick Put Ignis on a phone; then pick Sign in from the PC in Settings here."
+            + (signedOut.KeptUnsent ? " What you changed here that hadn't gone yet is kept, and goes once you've signed in again." : ""),
+            problem: true, actionText: "OK", action: () =>
+            {
+                Services.ToldSignedOut();
+                Note = null;
+                return Task.CompletedTask;
+            }, lasts: TimeSpan.FromMinutes(10));
+    }
+
     private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel or TaskViewModel or EventViewModel or TaskEditViewModel or EntryEditViewModel or DocumentEditViewModel;
 
     /// <summary>
@@ -207,6 +302,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         CheckForUpdateAsync().Forget("Looking for a newer Ignis");
         // What was changed just before Ignis was closed may not have gone.
         BackToChanges();
+        // The look in the background may have found the sign-in ended while Ignis was closed.
+        SaySignedOut();
     }
 
     private const string UpdateCheckedName = "phone-update-checked";
@@ -231,10 +328,10 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         var last = Services.Store.GetSetting<DateTimeOffset?>(UpdateCheckedName);
         if (!now && !PhoneUpdates.Due(last, Services.Now))
             return true;
-        string releases;
+        PhoneRelease? found;
         try
         {
-            releases = await Services.FetchReleases(cancel);
+            found = PhoneUpdates.Newest(await Services.FetchReleases(cancel), Services.Phone.Version);
         }
         catch (HttpRequestException)
         {
@@ -245,8 +342,14 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             // Timed out: no signal, try again next time.
             return false;
         }
+        catch (System.Text.Json.JsonException)
+        {
+            // Not GitHub's list at all: a Wi-Fi network's own sign-in page answers in its place. GitHub wasn't reached,
+            // so the look doesn't count and the next one isn't put off.
+            return false;
+        }
         Services.Store.SetSetting(UpdateCheckedName, Services.Now);
-        if (PhoneUpdates.Newest(releases, Services.Phone.Version) is not { } newer)
+        if (found is not { } newer)
             return true;
         Update = newer;
         Services.Store.SetSetting(UpdateFoundName, newer);
@@ -289,7 +392,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (!MoneyIsLocked)
             return true;
-        if (!await Services.Phone.UnlockAsync())
+        // The phone's own lock was taken off since Ignis locked (Android asks for it first): there is nothing left to
+        // ask for, as on a phone that never had one, and asking would only ever answer no.
+        if (Services.Phone.CanLock && !await Services.Phone.UnlockAsync())
             return false;
         MoneyIsLocked = false;
         var waited = Lock is not null;
@@ -484,12 +589,16 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (wentAway is { } away && Services.Phone.CanLock && !MoneyIsLocked && PhoneLock.LocksAgain(away, now))
             LockNow();
+        // Locked, and the phone's own lock was taken off meanwhile: open, as it is when Ignis starts on such a phone.
+        else if (MoneyIsLocked && !Services.Phone.CanLock)
+            UnlockMoneyAsync().Forget("Unlocking on a phone with no lock");
         if (wentAway is not null && !IsLocked && Current is { } page)
             page.CameBackAsync().Forget("Bringing the screen up to date");
         wentAway = null;
         BackToChanges();
         WatchForMail();
         CatchUpAsync().Forget("Mail set for later");
+        SaySignedOut();
     }
 
     private CancellationTokenSource? noteTimer;

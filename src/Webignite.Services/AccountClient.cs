@@ -23,7 +23,24 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     private const string PersonalKeyName = "webignite-personal-key";
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    private readonly HttpClient http = handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler, disposeHandler: false);
+    // Each request has its own wait (Wait, PullWait), so the client itself sets none.
+    private readonly HttpClient http = handler is null ? new HttpClient { Timeout = Timeout.InfiniteTimeSpan } : new HttpClient(handler, disposeHandler: false);
+
+    /// <summary>How long the server's answer is waited for before it counts as not reached.</summary>
+    public TimeSpan Wait { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long a pull's answer is waited for: <see cref="Wait"/> unless set. The phone sets it longer, as a page of
+    /// records can be megabytes and a cell line that is merely slow isn't a server that can't be reached: timing out
+    /// would have it ask for the same page again for ever.
+    /// </summary>
+    public TimeSpan? PullWait { get; init; }
+
+    /// <summary>
+    /// How many records a pull asks for at a time; 0 for as many as the server gives (<see cref="SyncLimits.RecordsPerPull"/>).
+    /// The phone asks for fewer, so each page is small enough to arrive whole on a poor line.
+    /// </summary>
+    public int PullAtMost { get; init; }
     private string? accessToken;
     private string? lastFailure;
     private DateTimeOffset accessExpires;
@@ -100,7 +117,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
 
     private static string DeviceName => Environment.MachineName;
 
-    private async Task<Reply<T>> Send<T>(HttpMethod method, string path, object? body, bool signedIn, CancellationToken cancel, int tries = 0)
+    private async Task<Reply<T>> Send<T>(HttpMethod method, string path, object? body, bool signedIn, CancellationToken cancel, int tries = 0, TimeSpan? wait = null)
     {
         if (SyncAddress.Problem(Settings.ServerAddress) is { } addressProblem)
             return new Reply<T>(default, addressProblem);
@@ -115,7 +132,9 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
                 request.Content = JsonContent.Create(body, body.GetType(), options: Json);
             if (signedIn)
                 request.Headers.Authorization = new("Bearer", used);
-            using var response = await http.SendAsync(request, cancel);
+            using var timed = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timed.CancelAfter(wait ?? Wait);
+            using var response = await http.SendAsync(request, timed.Token);
             if (response.Headers.Date is { } serverTime)
                 ServerAhead = serverTime - DateTimeOffset.UtcNow;
             // The access token was replaced meanwhile (the kept sign-in was refreshed elsewhere): refresh and try again. More
@@ -125,9 +144,9 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
                 // Another request here may have renewed it already: throwing that one away too would have them renew in turns.
                 if (accessToken == used)
                     accessToken = null;
-                return await Send<T>(method, path, body, signedIn, cancel, tries + 1);
+                return await Send<T>(method, path, body, signedIn, cancel, tries + 1, wait);
             }
-            var text = await response.Content.ReadAsStringAsync(cancel);
+            var text = await response.Content.ReadAsStringAsync(timed.Token);
             lastFailure = null;
             if (response.IsSuccessStatusCode)
                 return new Reply<T>(text.Length == 0 ? default : JsonSerializer.Deserialize<T>(text, Json));
@@ -135,7 +154,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             return new Reply<T>(default, problem?.Message ?? $"The server said no ({(int)response.StatusCode}).", problem?.Need, (int)response.StatusCode);
         }
         // A timeout is a server that didn't answer; a cancel asked for by the caller goes back to them as one.
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException && !cancel.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException && !cancel.IsCancellationRequested)
         {
             // Sync tries every minute; while the internet is down the same failure is logged once, not every time.
             if (e.Message != lastFailure)
@@ -386,6 +405,48 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
         Forget();
     }
 
+    /// <summary>
+    /// Signs out here at once, which needs no connection, and tells the server after: the task handed back is that
+    /// telling, for whoever wants to wait for it. A server that can't be reached is left be, as its copy of the sign-in
+    /// can't be used without what was just forgotten here and runs out by itself. For the phone, where a line that
+    /// hangs would otherwise leave Sign out looking as if it did nothing.
+    /// </summary>
+    public Task SignOutHereFirstAsync(CancellationToken cancel = default)
+    {
+        var token = accessToken is not null && accessExpires > DateTimeOffset.UtcNow.AddMinutes(1) ? accessToken : null;
+        var refresh = secrets.Read(RefreshName);
+        Forget();
+        return TellSignedOutAsync(token, refresh, cancel);
+    }
+
+    // With what was held a moment ago, as none of it is kept any more: nothing this is answered is kept either.
+    private async Task TellSignedOutAsync(string? token, string? refresh, CancellationToken cancel)
+    {
+        if (SyncAddress.Problem(Settings.ServerAddress) is not null)
+            return;
+        using var timed = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timed.CancelAfter(Wait + Wait);
+        try
+        {
+            if (token is null && refresh is { Length: > 0 })
+            {
+                using var asked = new HttpRequestMessage(HttpMethod.Post, Endpoint("api/sessions/refresh")) { Content = JsonContent.Create(new RefreshRequest(refresh), options: Json) };
+                using var answered = await http.SendAsync(asked, timed.Token);
+                if (answered.IsSuccessStatusCode)
+                    token = (await answered.Content.ReadFromJsonAsync<SessionInfo>(Json, timed.Token))?.AccessToken;
+            }
+            if (token is null)
+                return;
+            using var request = new HttpRequestMessage(HttpMethod.Delete, Endpoint("api/sessions/current"));
+            request.Headers.Authorization = new("Bearer", token);
+            using var response = await http.SendAsync(request, timed.Token);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or ObjectDisposedException && !cancel.IsCancellationRequested)
+        {
+            AppLog.Write("Telling the sync server about signing out", e);
+        }
+    }
+
     /// <summary>Signs out every other PC on this account; this one stays signed in.</summary>
     public async Task<Reply<bool>> SignOutOtherPcsAsync(CancellationToken cancel = default)
     {
@@ -531,7 +592,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
 
     /// <summary>Locked records changed on the server since the cursor.</summary>
     public Task<Reply<PullReply>> PullAsync(long since, string? mark = null, CancellationToken cancel = default) =>
-        Send<PullReply>(HttpMethod.Post, "api/sync/pull", new PullRequest(since, Mark: mark), signedIn: true, cancel);
+        Send<PullReply>(HttpMethod.Post, "api/sync/pull", new PullRequest(since, PullAtMost, mark), signedIn: true, cancel, wait: PullWait);
 
     /// <summary>When Ignis was last used on this PC; the server notes too that it's open now.</summary>
     public Task<Reply<object>> SendActivityAsync(DateTimeOffset? lastUsed, CancellationToken cancel = default) =>

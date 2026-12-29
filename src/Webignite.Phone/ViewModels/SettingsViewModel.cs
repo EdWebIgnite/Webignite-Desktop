@@ -50,24 +50,59 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
         ? "Some of what you changed on this phone couldn't be sent, so signing out now loses it. Sign out all the same?"
         : "Sign the phone out? To sign in again you'll need the PC to show a new code.";
 
+    /// <summary>Signing out is under way: what it is busy with, said in place of the question, so a tap is seen to have done something.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSigningOut), nameof(CanAskToSignOut))]
+    public partial string SigningOutNote { get; private set; } = "";
+
+    public bool IsSigningOut => SigningOutNote.Length > 0;
+
+    /// <summary>The Sign out link: there until it's tapped, and not while signing out is under way.</summary>
+    public bool CanAskToSignOut => !AskingToSignOut && !IsSigningOut;
+
+    partial void OnAskingToSignOutChanged(bool value) => OnPropertyChanged(nameof(CanAskToSignOut));
+
     [RelayCommand]
     private async Task ConfirmSignOut()
     {
-        AskingToSignOut = false;
-        // What was made or changed here and hasn't gone would go from the phone with the rest: it goes first.
-        if (!await Shell.SendAllAsync() && !AskingToLoseChanges)
-        {
-            AskingToLoseChanges = true;
-            AskingToSignOut = true;
+        if (IsSigningOut)
             return;
+        AskingToSignOut = false;
+        var waiting = Services.Queue.Waiting().Count > 0 || Services.Sync.DocumentsToSend.Count > 0;
+        SigningOutNote = waiting ? "Sending what you changed here first…" : "Signing out…";
+        try
+        {
+            // What was made or changed here and hasn't gone would go from the phone with the rest: it goes first.
+            var sent = await Shell.SendAllAsync();
+            // The server ended the sign-in while that was tried: the phone is signed out already, and has said so.
+            if (!Services.Account.IsSignedIn)
+            {
+                AskingToLoseChanges = false;
+                OnPropertyChanged(nameof(IsSignedIn));
+                return;
+            }
+            if (!sent && !AskingToLoseChanges)
+            {
+                AskingToLoseChanges = true;
+                AskingToSignOut = true;
+                return;
+            }
+            AskingToLoseChanges = false;
+            SigningOutNote = "Signing out…";
+            // Nothing a sync under way brings may land after this.
+            await Services.StopSyncAsync();
+            // On the phone first, which is what the person asked for and needs no signal; the sync server is told
+            // after, and isn't waited for.
+            Services.Account.SignOutHereFirstAsync().Forget("Telling the sync server this phone signed out");
+            Services.ForgetBusiness();
+            OnPropertyChanged(nameof(IsSignedIn));
+            Shell.SignInChanged();
+            Shell.Tell("Signed out on this phone. Clients, billing, your tasks and calendar are off it; mail stays as it is.");
         }
-        AskingToLoseChanges = false;
-        await Services.Account.SignOutAsync();
-        await Services.SettleAsync();
-        Services.ForgetBusiness();
-        OnPropertyChanged(nameof(IsSignedIn));
-        Shell.SignInChanged();
-        Shell.Tell("Signed out on this phone. Clients, billing, your tasks and calendar are off it; mail stays as it is.");
+        finally
+        {
+            SigningOutNote = "";
+        }
     }
 
     /// <summary>Light or dark: as the phone is set (the first time), or always one of them.</summary>
@@ -274,7 +309,10 @@ public sealed partial class MailboxSettings : ObservableObject
     private void SaveSignature()
     {
         var text = Signature.Replace("\r", "", StringComparison.Ordinal).Trim();
-        account = settings.Phone.Store.SaveMailAccount(account with { Signature = text.Length > 0 ? text : null });
+        // On the mailbox as it is kept now: the PC may have sent a new server or name for it since Settings was opened,
+        // which saving the copy this row started with would undo.
+        var kept = settings.Phone.Store.ListMailAccounts().FirstOrDefault(a => a.Id == account.Id) ?? account;
+        account = settings.Phone.Store.SaveMailAccount(kept with { Signature = text.Length > 0 ? text : null });
         settings.Phone.SignatureWritten(account.Address);
         Signature = text;
         OnPropertyChanged(nameof(SignatureChanged));

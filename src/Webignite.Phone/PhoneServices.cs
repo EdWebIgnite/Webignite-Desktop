@@ -26,7 +26,7 @@ public sealed class PhoneServices : IAsyncDisposable
         Store = new LocalStore(Path.Combine(phone.DataFolder, "ignis-phone.db"), new Vault(phone.VaultKey()), Clock);
         Mail = new MailService(Store, phone.Secrets);
         reading = new MailService(Store, phone.Secrets);
-        Account = new AccountClient(Store, phone.Secrets, syncHandler);
+        Account = new AccountClient(Store, phone.Secrets, syncHandler) { PullAtMost = PhoneBusiness.PullAtMost, PullWait = PhoneBusiness.PullWait };
         Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes, PhoneSends = ToSend };
         Queue = new PhoneQueue(Store, Clock);
         Billing = new PhoneBilling(Store, Sync, Account, Clock);
@@ -161,10 +161,33 @@ public sealed class PhoneServices : IAsyncDisposable
         // One at a time: asked again meanwhile (pulling the list down while it runs), the same one is waited for.
         if (syncing is { IsCompleted: false } running)
             return running;
-        return syncing = Task.Run(() => SyncNowAsync(cancel), CancellationToken.None);
+        var stop = stopSync = new CancellationTokenSource();
+        return syncing = Task.Run(async () =>
+        {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(cancel, stop.Token);
+            try
+            {
+                return await SyncNowAsync(either.Token);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested && !cancel.IsCancellationRequested)
+            {
+                return new SyncResult(Skipped: true);
+            }
+        }, CancellationToken.None);
     }
 
     private Task<SyncResult>? syncing;
+    private CancellationTokenSource? stopSync;
+
+    /// <summary>
+    /// Breaks off a sync under way and waits until it has let go, for signing out: a page on a slow line may take minutes
+    /// (<see cref="PhoneBusiness.PullWait"/>), and all it brings would go from the phone again at once.
+    /// </summary>
+    public Task StopSyncAsync()
+    {
+        stopSync?.Cancel();
+        return SettleAsync();
+    }
 
     /// <summary>Waits for a sync under way, so nothing it brings lands after signing out or once the phone app has closed.</summary>
     public Task SettleAsync() => syncing is { } running ? Task.WhenAny(running) : Task.CompletedTask;
@@ -180,11 +203,61 @@ public sealed class PhoneServices : IAsyncDisposable
             Store.SetSetting(TakesName, takes);
         }
         var result = await Sync.SyncAsync(cancel);
+        if (!Account.IsSignedIn)
+        {
+            // Signed in when this began and not now: the server said the sign-in is over.
+            SignedOutByServer();
+            return result;
+        }
         UseCurrency();
         if (result.Worked)
             await TakeMailboxesAsync(cancel);
         PhoneReminders.Plan(this);
         return result;
+    }
+
+    private const string SignedOutName = "phone-signed-out";
+
+    /// <summary>
+    /// The sync server ended this phone's sign-in (the password was changed, Sign out other PCs was picked on the PC, or it
+    /// ran its 90 days), which the phone only learns at its next sync, open or not. The shell puts the business screens
+    /// away and says so (<see cref="SignedOut"/>).
+    /// </summary>
+    public event Action? SignedOutByItself;
+
+    /// <summary>
+    /// Set once the server ended the sign-in, until the phone is signed in again or, with nothing kept, the person has
+    /// been told: whether something changed here that hadn't been sent was kept for then. Null otherwise.
+    /// </summary>
+    public PhoneSignedOut? SignedOut => Store.GetSetting<PhoneSignedOut>(SignedOutName);
+
+    /// <summary>The person was told. What was kept is still remembered, with the workspace it belongs to, until the phone is signed in again.</summary>
+    public void ToldSignedOut() => Store.SetSetting(SignedOutName, SignedOut is { KeptUnsent: true } kept ? kept with { Told = true } : null);
+
+    // As signing out in Settings: the business goes from the phone, so a phone that was lost has none of it. Nobody was
+    // asked this time, so what was made or changed here and never reached the server is kept, out of sight, and goes once
+    // the phone is signed in to the same workspace again.
+    private void SignedOutByServer()
+    {
+        var unsent = Sync.DocumentsToSend;
+        var kept = unsent.Count > 0 || Queue.Waiting().Count > 0;
+        var workspace = Sync.State.WorkspaceId;
+        Forget(kept ? unsent : null);
+        Store.SetSetting(SignedOutName, new PhoneSignedOut(kept, kept ? workspace : ""));
+        PhoneReminders.Plan(this);
+        Phone.DrawWidgets();
+        SignedOutByItself?.Invoke();
+    }
+
+    /// <summary>
+    /// The phone was signed in from the PC's code. What was kept from before the server ended the last sign-in belongs to
+    /// that workspace: signed in to another one, it is let go of rather than sent there.
+    /// </summary>
+    public void SignedInTo(string workspaceId)
+    {
+        if (SignedOut is { KeptUnsent: true } before && before.WorkspaceId != workspaceId)
+            Forget(null);
+        Store.SetSetting<PhoneSignedOut?>(SignedOutName, null);
     }
 
     private const string MailboxesFromPcName = "mailboxes-from-pc";
@@ -209,6 +282,9 @@ public sealed class PhoneServices : IAsyncDisposable
         var rest = (now ?? []).Where(a => !a.Equals(address, StringComparison.OrdinalIgnoreCase)).ToList();
         return on ? [.. rest, address] : rest;
     });
+
+    /// <summary>Mailboxes my PC sent were put on the phone just now; said on the thread the sync runs on.</summary>
+    public event Action? MailboxesCame;
 
     /// <summary>
     /// Matches the phone's mailboxes to the ones my PC last sent (<see cref="MyMailboxes"/>): new ones are added with
@@ -240,6 +316,9 @@ public sealed class PhoneServices : IAsyncDisposable
             added.Add(account);
         }
         Store.SetSetting(MailboxesFromPcName, fromPc.Select(m => m.Address).ToList());
+        // Said before their folders are fetched, which takes a while for each: the inbox can show meanwhile.
+        if (added.Count > 0)
+            MailboxesCame?.Invoke();
         foreach (var account in added)
         {
             try
@@ -284,14 +363,19 @@ public sealed class PhoneServices : IAsyncDisposable
     public bool CalendarLocked => Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy && MyCalendarCopies.Open(copy, Account.PersonalKey) is null;
 
     /// <summary>
-    /// Takes the business off the phone after signing out; signed in again, it all comes back from the server. The
-    /// mailboxes the PC sent stay, as ones put on the phone by hand do: mail goes straight to the mail server.
+    /// Takes the business off the phone after signing out, with the business's settings, who is who and where the sync was
+    /// up to; signed in again, it all comes back from the server, and signed in to another workspace nothing of this one
+    /// is left to mix with it. The mailboxes the PC sent stay, as ones put on the phone by hand do: mail goes straight to
+    /// the mail server.
     /// </summary>
-    public void ForgetBusiness()
+    public void ForgetBusiness() => Forget(null);
+
+    private void Forget(IReadOnlyCollection<string>? unsent)
     {
-        Store.ForgetBusiness();
+        Store.ForgetBusiness(unsent);
         Account.ForgetPersonalKey();
-        Sync.StartOver();
+        // The currency came with the business's settings, which went too.
+        UseCurrency();
     }
 
     /// <summary>GitHub's list of releases, for the update check; the tests hand back their own.</summary>
@@ -316,3 +400,9 @@ public sealed class PhoneServices : IAsyncDisposable
         Store.Dispose();
     }
 }
+
+/// <summary>The sync server ended the phone's sign-in.</summary>
+/// <param name="KeptUnsent">Something made or changed here hadn't been sent, and was kept.</param>
+/// <param name="WorkspaceId">The workspace that belongs to, so it never goes to another.</param>
+/// <param name="Told">The person has been told.</param>
+public sealed record PhoneSignedOut(bool KeptUnsent, string WorkspaceId, bool Told = false);
