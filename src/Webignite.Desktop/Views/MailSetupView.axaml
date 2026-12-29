@@ -28,6 +28,15 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="Which mail do you use?" />
+          <ComboBox ItemsSource="{Binding Providers}" SelectedItem="{Binding Provider}" DisplayMemberBinding="{Binding Label}" MinWidth="340" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding ProviderNote}"
+                     IsVisible="{Binding ProviderNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding !IsEditing}"
+                     Text="Ignis picks this from your address where it can, and fills in the servers for you." />
+        </StackPanel>
+
         <Grid ColumnDefinitions="*,12,*">
           <StackPanel Grid.Column="0">
             <TextBlock Classes="label" Text="Email address" />
@@ -38,15 +47,22 @@
             <TextBox Text="{Binding DisplayName}" PlaceholderText="e.g. Thandi, Karoo Coffee" />
           </StackPanel>
         </Grid>
+        <Border Classes="inset" Padding="14,12" CornerRadius="8" Background="{DynamicResource Surface2}" IsVisible="{Binding HasProviderHelp}">
+          <StackPanel Spacing="6">
+            <TextBlock TextWrapping="Wrap" Text="{Binding ProviderHelp}" />
+            <Button Classes="link" HorizontalAlignment="Left" Padding="0" Content="{Binding ProviderLinkText}" Command="{Binding OpenProviderLinkCommand}"
+                    IsVisible="{Binding HasProviderLink}" />
+          </StackPanel>
+        </Border>
         <StackPanel>
-          <TextBlock Classes="label" Text="Password" />
+          <TextBlock Classes="label" Text="{Binding PasswordLabel}" />
           <TextBox Text="{Binding Password}" PasswordChar="•" RevealPassword="False" PlaceholderText="{Binding PasswordHint}" />
         </StackPanel>
 
         <CheckBox Content="Show server settings" IsChecked="{Binding ShowServers}" />
         <StackPanel Spacing="10" IsVisible="{Binding ShowServers}">
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
-                     Text="Filled in from the address. With many hosts these are mail.yourdomain and smtp.yourdomain, with SSL on ports 993 and 465." />
+                     Text="Filled in from the mail service or the address. With many hosts these are mail.yourdomain and smtp.yourdomain, on ports 993 and 465; where those don't answer, Ignis tries the other usual names and port 587 when you save." />
           <Grid ColumnDefinitions="3*,12,*">
             <StackPanel Grid.Column="0">
               <TextBlock Classes="label" Text="Incoming mail server (IMAP)" />
@@ -65,6 +81,16 @@
             <StackPanel Grid.Column="2">
               <TextBlock Classes="label" Text="Port" />
               <TextBox Text="{Binding SmtpPort}" />
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="*,12,*">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="Sign-in name" />
+              <TextBox Text="{Binding UserName}" PlaceholderText="The email address, unless your mail host says otherwise" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="label" Text="Sign-in name for sending" />
+              <TextBox Text="{Binding SmtpUserName}" PlaceholderText="The same, unless your mail host says otherwise" />
             </StackPanel>
           </Grid>
         </StackPanel>

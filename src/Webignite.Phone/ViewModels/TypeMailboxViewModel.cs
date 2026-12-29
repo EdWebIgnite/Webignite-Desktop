@@ -5,10 +5,13 @@ using Webignite.Core.Mail;
 
 namespace Webignite.Phone.ViewModels;
 
-/// <summary>A mailbox typed in on the phone, with the servers filled in from the address as on the PC.</summary>
+/// <summary>
+/// A mailbox typed in on the phone, with the servers filled in from the address as on the PC: those of the mail
+/// service the address is with (<see cref="MailProviders"/>), else the usual guess.
+/// </summary>
 public sealed partial class TypeMailboxViewModel(PhoneShell shell) : PhonePage(shell)
 {
-    internal Func<MailAccount, string, Task<string?>>? Test { get; init; }
+    internal Func<MailAccount, string, Task<MailChecked>>? Test { get; init; }
 
     public override string Title => "Type in a mailbox";
 
@@ -21,13 +24,29 @@ public sealed partial class TypeMailboxViewModel(PhoneShell shell) : PhonePage(s
     [ObservableProperty] public partial string SmtpHost { get; set; } = "";
     [ObservableProperty] public partial string SmtpPort { get; set; } = "465";
 
+    /// <summary>What the address's mail service wants in the password box, e.g. an app password. Empty for most.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHelp))]
+    public partial string Help { get; set; } = "";
+
+    public bool HasHelp => Help.Length > 0;
+
+    [ObservableProperty] public partial string PasswordLabel { get; set; } = "Password";
+    [ObservableProperty] public partial string PasswordHint { get; set; } = MailProviders.PasswordHint(null);
+
     partial void OnAddressChanged(string value)
     {
         if (!value.Contains('@'))
             return;
         var suggested = MailAccounts.Suggest(value.Trim(), DisplayName);
         ImapHost = suggested.ImapHost;
+        ImapPort = suggested.ImapPort.ToString(CultureInfo.InvariantCulture);
         SmtpHost = suggested.SmtpHost;
+        SmtpPort = suggested.SmtpPort.ToString(CultureInfo.InvariantCulture);
+        var provider = MailProviders.ForAddress(value);
+        Help = MailProviders.HelpFor(provider, value);
+        PasswordLabel = MailProviders.PasswordLabel(provider);
+        PasswordHint = MailProviders.PasswordHint(provider);
     }
 
     [RelayCommand]
@@ -57,7 +76,6 @@ public sealed partial class TypeMailboxViewModel(PhoneShell shell) : PhonePage(s
             ImapPort = imapPort,
             SmtpHost = SmtpHost.Trim(),
             SmtpPort = smtpPort,
-            UserName = address,
         };
         IsBusy = true;
         Say("Checking " + address + " with its mail server…");

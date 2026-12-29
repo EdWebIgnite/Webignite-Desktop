@@ -199,6 +199,41 @@ public sealed class MailLowFixesTests : IDisposable
         return (new MailService(store, secrets), account);
     }
 
+    [Fact]
+    public async Task The_check_finds_the_sign_in_name_each_server_takes_and_mail_is_sent_with_the_one_for_sending()
+    {
+        using var store = Store();
+        // Like Apple's: incoming mail takes the short name, sending the whole address.
+        await using var imap = new FakeImapServer("INBOX", "INBOX.Sent") { LetsIn = name => name == "eddie" };
+        await using var smtp = new FakeSmtpServer { LetsIn = name => name == "eddie@webignite.co.za" };
+        var typed = Box with { ImapPort = imap.Port, SmtpPort = smtp.Port, UserName = "eddie" };
+
+        var check = await MailService.CheckAsync(typed, "karoo", Cancel);
+        Assert.Null(check.Problem);
+        Assert.Equal(("eddie", "eddie@webignite.co.za"), (check.Account.SignInName, check.Account.SmtpSignInName));
+        Assert.Equal(["eddie"], imap.SignIns);
+        Assert.Equal(["eddie", "eddie@webignite.co.za"], smtp.SignIns);
+
+        // A name neither takes: the server said no, which is not the same as not being there.
+        var wrong = await MailService.CheckAsync(typed with { UserName = "someone" }, "karoo", Cancel);
+        Assert.True(wrong.Refused);
+        Assert.Equal("The mail server didn't accept the password.", wrong.Problem);
+        var gone = await MailService.CheckAsync(typed with { ImapPort = 1 }, "karoo", Cancel);
+        Assert.False(gone.Refused);
+        Assert.NotNull(gone.Problem);
+
+        store.SaveMailAccount(check.Account);
+        var secrets = new MemorySecretStore();
+        secrets.Write(MailService.SecretName(check.Account), "karoo");
+        await using var mail = new MailService(store, secrets);
+        store.SaveMailFolder(Folder("INBOX.Sent", FolderRole.Sent));
+        var note = new OutgoingMail { AccountId = "a", To = [new MailPerson(null, "thandi@karoo.co.za")], Subject = "Site", Body = "Done" };
+        Assert.Null(await mail.SendAsync(check.Account, MailComposer.Build(note, check.Account), cancel: Cancel));
+        Assert.Single(smtp.Sent);
+        Assert.Equal("eddie@webignite.co.za", smtp.SignIns[^1]);
+        Assert.Equal("eddie", imap.SignIns[^1]);
+    }
+
     [Fact] // M11, M12
     public async Task A_reply_sent_from_drafts_marks_the_mail_answered_and_carries_no_marks_of_the_app()
     {
