@@ -19,6 +19,21 @@ public sealed class Rows<T>(Func<T, object> key, Action<T, T> update) : Observab
         var here = this.Select(key).ToHashSet();
         var goes = here.Count(k => !next.Contains(k));
         var comes = next.Count(k => !here.Contains(k));
+        // More of the same list, as scrolling down brings: the rows there stay as they are and the rest comes after them,
+        // rather than every row on the screen being made again in the middle of a scroll.
+        if (Count > 0 && goes == 0 && now.Count > Count && Enumerable.Range(0, Count).All(i => key(this[i]).Equals(key(now[i]))))
+        {
+            for (var i = 0; i < Count; i++)
+                update(this[i], now[i]);
+            var from = Count;
+            List<T> more = [.. now.Skip(from)];
+            foreach (var row in more)
+                Items.Add(row);
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, more, from));
+            return;
+        }
         if (Count == 0 || goes + comes > Most)
         {
             Swap(now);

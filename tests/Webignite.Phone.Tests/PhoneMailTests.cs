@@ -94,7 +94,7 @@ public sealed class PhoneMailTests : IAsyncDisposable
     public async Task A_reply_goes_to_the_sender_with_the_signature_and_leaving_it_untouched_keeps_nothing()
     {
         var reader = await Read(7);
-        reader.ReplyCommand.Execute(null);
+        await reader.ReplyCommand.ExecuteAsync(null);
         var reply = Assert.IsType<ComposeViewModel>(shell.Current);
         Assert.Equal("Reply", reply.Title);
         Assert.Contains("leah@greenway.example", reply.To, StringComparison.Ordinal);
@@ -112,7 +112,7 @@ public sealed class PhoneMailTests : IAsyncDisposable
     public async Task A_forward_carries_the_attachment()
     {
         var reader = await Read(7);
-        reader.ForwardCommand.Execute(null);
+        await reader.ForwardCommand.ExecuteAsync(null);
         var forward = Assert.IsType<ComposeViewModel>(shell.Current);
         Assert.Equal("Fwd: Contact form broken", forward.Subject);
         Assert.Equal("form.png", Assert.Single(forward.Files).Name);

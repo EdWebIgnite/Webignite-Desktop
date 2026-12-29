@@ -415,6 +415,7 @@ public sealed class PhoneShellTests : IAsyncDisposable
         shell.Start();
         shell.OpenMailboxesCommand.Execute(null);
         var boxes = Assert.IsType<MailboxesViewModel>(shell.Current);
+        await boxes.Reading;
         await boxes.ShownAsync();
         var group = Assert.Single(boxes.Mailboxes);
         Assert.Equal(["Inbox", "Clients"], group.Folders.Select(f => f.Name));

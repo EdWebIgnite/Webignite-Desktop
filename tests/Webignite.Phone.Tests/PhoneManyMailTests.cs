@@ -182,6 +182,33 @@ public sealed class PhoneManyMailTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_order_is_picked_above_the_list_and_kept_for_every_mail_list()
+    {
+        var list = await Inbox();
+        Assert.Equal("Newest first", list.OrderText);
+
+        list.ChooseOrderCommand.Execute(null);
+        Assert.True(list.IsSorting);
+        // Back closes the choice before anything else.
+        Assert.True(shell.Back());
+        Assert.False(list.IsSorting);
+
+        await list.SortByCommand.ExecuteAsync(MailOrder.Oldest);
+        Assert.Equal(["Mail 1", "Mail 2", "Mail 3", "Mail 4"], Subjects(list));
+        Assert.Equal("Oldest first", list.OrderText);
+
+        await shell.MarkMail(account, list.Mail[1].Summary, MailMark.Read, false);
+        await list.SortByCommand.ExecuteAsync(MailOrder.UnreadFirst);
+        Assert.Equal(["Mail 2", "Mail 4", "Mail 3", "Mail 1"], Subjects(list));
+
+        // Kept on the phone, so the next list opened is in the same order.
+        Assert.Equal(MailOrder.UnreadFirst, PhoneMailOrder.Get(shell.Services));
+        var again = new MailListViewModel(shell, account, "INBOX");
+        await again.Reload();
+        Assert.Equal(["Mail 2", "Mail 4", "Mail 3", "Mail 1"], Subjects(again));
+    }
+
+    [Fact]
     public async Task The_filters_narrow_the_list_and_back_shows_it_all_again()
     {
         var list = await Inbox();

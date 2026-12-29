@@ -60,6 +60,13 @@ public sealed class PhoneApp : Application
             var services = new PhoneServices(phone);
             PhoneLooks.Apply(PhoneLooks.Get(services));
             Shell = new PhoneShell(services);
+            // An error nobody caught on the screen's thread is noted and said, and the app carries on, as on the PC.
+            Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                PhoneBackground.Note("Something went wrong on the screen", e.Exception);
+                Shell?.Tell("Something went wrong: " + e.Exception.GetBaseException().Message, problem: true);
+                e.Handled = true;
+            };
             Shell.Start();
             if (opening is { } open)
             {

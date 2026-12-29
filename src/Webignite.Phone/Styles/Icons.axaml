@@ -60,5 +60,6 @@
   <StreamGeometry x:Key="Icon.Junk">M 19.141 5 C 17.326 3.149 14.797 2 12 2 C 6.477 2 2 6.477 2 12 C 2 14.726 3.09 17.196 4.859 19 M 19.141 5 C 20.91 6.804 22 9.275 22 12 C 22 17.523 17.523 22 12 22 C 9.203 22 6.673 20.851 4.859 19 M 19.141 5 L 4.859 19</StreamGeometry>
   <StreamGeometry x:Key="Icon.Check">M 5 13 L 9 17 L 19 7</StreamGeometry>
   <StreamGeometry x:Key="Icon.Snooze">M 17 13 H 12 V 8 M 5 3.5 L 7 2 M 19 3.5 L 17 2 M 12 22 C 16.971 22 21 17.971 21 13 C 21 8.029 16.971 4 12 4 C 7.029 4 3 8.029 3 13 C 3 17.971 7.029 22 12 22 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.Sort">M 7 4 V 20 M 7 20 L 4 17 M 7 20 L 10 17 M 17 20 V 4 M 17 4 L 14 7 M 17 4 L 20 7</StreamGeometry>
   <StreamGeometry x:Key="Icon.Snippets">M 7 12 L 17 12 M 7 8 L 13 8 M 3 20.29 V 5 C 3 3.895 3.895 3 5 3 H 19 C 20.105 3 21 3.895 21 5 V 15 C 21 16.105 20.105 17 19 17 H 7.961 C 7.354 17 6.779 17.276 6.4 17.751 L 4.069 20.664 C 3.714 21.107 3 20.857 3 20.29 Z</StreamGeometry>
 </ResourceDictionary>
