@@ -30,10 +30,10 @@ public static class BusinessCards
     public static HeadlineCard MoneyOwed(IEnumerable<StoredDocument> documents, DateOnly today)
     {
         var late = OverdueInvoices(documents, today);
-        var owed = documents.Where(d => d.Document.Kind == DocumentKind.Invoice).Sum(Receivables.Outstanding);
+        var owing = documents.Where(d => Receivables.Outstanding(d) > 0).ToList();
         return late.Count == 0
-            ? new(Money.Show(0), owed > 0 ? $"Nothing past its due date. {Money.Show(owed)} owed and not due yet." : "Nothing past its due date.", false)
-            : new(Money.Show(late.Sum(Receivables.Outstanding)), OverviewCards.Overdue(late, today), true);
+            ? new(Money.Show(0), owing.Count > 0 ? $"Nothing past its due date. {Money.ShowSum(owing, Receivables.Outstanding)} owed and not due yet." : "Nothing past its due date.", false)
+            : new(Money.ShowSum(late, Receivables.Outstanding), OverviewCards.Overdue(late, today), true);
     }
 
     /// <summary>Quotes the client has and hasn't answered, the one waiting longest first.</summary>
@@ -91,15 +91,15 @@ public static class BusinessCards
     public static string InvoiceLine(StoredDocument d, DateOnly today)
     {
         var late = d.Document.DueOrExpiryDate is { } due ? $", {Wording.Days(today.DayNumber - due.DayNumber)} late" : "";
-        return $"{Money.Show(Receivables.Outstanding(d))}{late}";
+        return $"{Money.Show(d, Receivables.Outstanding(d))}{late}";
     }
 
     /// <summary>"R 12 000.00, sent 12 days ago, expires 30 Jan."</summary>
     public static string QuoteLine(StoredDocument d, DateOnly today)
     {
-        var parts = new List<string> { Money.Show(d.Document.Total ?? 0) };
+        var parts = new List<string> { Money.Show(d, d.Document.Total ?? 0) };
         if (Sent(d) is { } sent)
-            parts.Add(sent == today ? "sent today" : $"sent {Wording.Days(today.DayNumber - sent.DayNumber)} ago");
+            parts.Add(sent == today ? "sent today" : sent > today ? "dated " + sent.ToString("d MMM", CultureInfo.CurrentCulture) : $"sent {Wording.Days(today.DayNumber - sent.DayNumber)} ago");
         if (d.Document.DueOrExpiryDate is { } expires)
             parts.Add("expires " + expires.ToString("d MMM", CultureInfo.CurrentCulture));
         return string.Join(", ", parts);
@@ -114,9 +114,11 @@ public static class BusinessCards
     /// first), invoices owed and not yet due, quotes waiting on them (the longest first), then drafts not sent yet
     /// (the newest first). Paid, accepted, declined and expired ones are left out.
     /// </summary>
-    public static IReadOnlyList<(StoredDocument Stored, ClientDocumentState State)> ForClient(IEnumerable<StoredDocument> documents, Client client, DateOnly today)
+    public static IReadOnlyList<(StoredDocument Stored, ClientDocumentState State)> ForClient(IEnumerable<StoredDocument> documents, Client client, DateOnly today,
+        IEnumerable<Client>? clients = null)
     {
-        var theirs = documents.Where(d => d.Document.Kind is DocumentKind.Invoice or DocumentKind.Quote && ClientDirectory.Matches(client, d.Document.Customer.Name)).ToList();
+        var names = ClientNames.Keys(clients ?? [], client);
+        var theirs = documents.Where(d => d.Document.Kind is DocumentKind.Invoice or DocumentKind.Quote && names.Contains(ClientDirectory.Key(d.Document.Customer.Name))).ToList();
         static bool IsDraft(StoredDocument d) => d.Settled is null
             && (d.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval || d.Status == DocumentStatus.InXero && XeroStatuses.IsDraft(d.Xero.Status) && d.Delivery.Emailed is null);
         return
@@ -131,12 +133,13 @@ public static class BusinessCards
     /// <summary>"R 3 500.00 owed, R 1 500.00 of it late. 1 quote waiting." for the top of the client's widget.</summary>
     public static string ClientLine(IReadOnlyList<(StoredDocument Stored, ClientDocumentState State)> rows)
     {
-        var owed = rows.Where(r => r.State is ClientDocumentState.Late or ClientDocumentState.Owed).Sum(r => Receivables.Outstanding(r.Stored));
-        var late = rows.Where(r => r.State == ClientDocumentState.Late).Sum(r => Receivables.Outstanding(r.Stored));
+        var owed = rows.Where(r => r.State is ClientDocumentState.Late or ClientDocumentState.Owed).Select(r => r.Stored).ToList();
+        var late = rows.Where(r => r.State == ClientDocumentState.Late).Select(r => r.Stored).ToList();
+        string Sum(IEnumerable<StoredDocument> documents) => Money.ShowSum(documents, Receivables.Outstanding);
         var quotes = rows.Count(r => r.State == ClientDocumentState.QuoteWaiting);
         var parts = new List<string>
         {
-            owed == 0 ? "Nothing owed." : late > 0 ? $"{Money.Show(owed)} owed, {Money.Show(late)} of it late." : $"{Money.Show(owed)} owed, none of it late.",
+            owed.Count == 0 ? "Nothing owed." : late.Count > 0 ? $"{Sum(owed)} owed, {Sum(late)} of it late." : $"{Sum(owed)} owed, none of it late.",
         };
         if (quotes > 0)
             parts.Add(quotes == 1 ? "1 quote waiting." : $"{Count(quotes)} quotes waiting.");
@@ -147,10 +150,10 @@ public static class BusinessCards
     public static string ClientDetail(StoredDocument d, ClientDocumentState state, DateOnly today) => state switch
     {
         ClientDocumentState.Late => "Invoice, " + InvoiceLine(d, today),
-        ClientDocumentState.Owed => $"Invoice, {Money.Show(Receivables.Outstanding(d))}"
+        ClientDocumentState.Owed => $"Invoice, {Money.Show(d, Receivables.Outstanding(d))}"
             + (d.Document.DueOrExpiryDate is { } due ? ", due " + due.ToString("d MMM", CultureInfo.CurrentCulture) : ""),
         ClientDocumentState.QuoteWaiting => "Quote, " + QuoteLine(d, today),
-        _ => $"{(d.Document.Kind == DocumentKind.Quote ? "Quote" : "Invoice")} draft, {Money.Show(d.Document.Total ?? 0)}",
+        _ => $"{(d.Document.Kind == DocumentKind.Quote ? "Quote" : "Invoice")} draft, {Money.Show(d, d.Document.Total ?? 0)}",
     };
 
     private static string Count(int n) => n.ToString(CultureInfo.InvariantCulture);

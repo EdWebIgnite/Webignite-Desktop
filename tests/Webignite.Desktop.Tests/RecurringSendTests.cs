@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Webignite.Core.Clients;
 using Webignite.Core.Mail;
+using Webignite.Core.People;
 using Webignite.Core.Retainers;
 using Webignite.Core.Xero;
 using Webignite.Desktop.Controls;
@@ -128,6 +129,24 @@ public sealed class RecurringSendTests
         Assert.Contains("[Payment Terms]", main.Mail.Composer!.Message, StringComparison.Ordinal);
         Assert.Equal(Page.Mail, main.Selected.Key);
         Assert.Empty(page.Message);
+    });
+
+    [Fact]
+    public Task Send_now_asks_with_the_amount_the_company_that_bills_the_client_would_charge() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        MadeHere(app);
+        app.Store.SetSetting("companies", new CompanySettings { Companies = [new Company("za", "Karoo Studio", "blue") { VatRegistered = true, VatRate = 15 }] });
+        var (main, page) = Open(app);
+        var asked = page.Rows.Single().SendDetail;
+        Assert.StartsWith(Money.Show(517.50m), asked, StringComparison.Ordinal);
+
+        await page.Rows.Single().SendNowCommand.ExecuteAsync(null);
+
+        var sent = Assert.Single(app.Store.List(DocumentKind.Invoice)).Document;
+        Assert.Equal(("za", 517.50m), (sent.CompanyId, sent.Total!.Value));
+        if (main.Mail.SendingPart.HasPendingSend)
+            main.Mail.SendingPart.UndoSendCommand.Execute(null);
     });
 
     [Theory]

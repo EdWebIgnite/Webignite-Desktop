@@ -23,23 +23,27 @@ public static class DocumentTiles
             var paid = mine.Where(d => d.Settled?.As == Settlement.Paid && d.Xero.PaidOn is { } on && Dates.MonthStart(on) == Dates.MonthStart(today)).ToList();
             return
             [
-                new("Owed to you", Money.Show(Receivables.Owed(owing)), Count(owing.Count, "invoice"), DocumentShow.Owing),
-                new("Overdue", Money.Show(Receivables.Overdue(overdue, today)), Count(overdue.Count, "invoice"), DocumentShow.Overdue, Problem: overdue.Count > 0),
-                new($"Paid in {month}", Money.Show(paid.Sum(Receivables.PaidAmount)), Count(paid.Count, "invoice"), DocumentShow.Settled),
+                new("Owed to you", Money.ShowSum(owing, Receivables.Outstanding), Count(owing.Count, "invoice"), DocumentShow.Owing),
+                new("Overdue", Money.ShowSum(overdue, Receivables.Outstanding), Count(overdue.Count, "invoice"), DocumentShow.Overdue, Problem: overdue.Count > 0),
+                new($"Paid in {month}", Money.ShowSum(paid, Receivables.PaidAmount), Count(paid.Count, "invoice"), DocumentShow.Settled),
             ];
         }
         var waiting = mine.Where(d => Receivables.IsOpenQuote(d, today)).ToList();
         var accepted = mine.Where(d => d.Settled?.As is Settlement.Accepted or Settlement.Invoiced && d.Settled.On is var at
             && Dates.MonthStart(DateOnly.FromDateTime(at.ToLocalTime().DateTime)) == Dates.MonthStart(today)).ToList();
-        var drafts = mine.Where(d => d.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval
-            || (d.Status == DocumentStatus.InXero && d.Settled is null && d.Delivery.Emailed is null && d.Xero.Status != XeroStatuses.Sent)).ToList();
+        var drafts = mine.Where(NotSent).ToList();
         return
         [
-            new("Waiting on clients", Money.Show(waiting.Sum(d => d.Document.Total ?? 0)), Count(waiting.Count, "quote"), DocumentShow.Waiting),
-            new($"Accepted in {month}", Money.Show(accepted.Sum(d => d.Document.Total ?? 0)), Count(accepted.Count, "quote"), DocumentShow.Settled),
-            new("Not sent yet", Money.Show(drafts.Sum(d => d.Document.Total ?? 0)), Count(drafts.Count, "quote"), DocumentShow.NotInXero),
+            new("Waiting on clients", Money.ShowSum(waiting, d => d.Document.Total ?? 0), Count(waiting.Count, "quote"), DocumentShow.Waiting),
+            new($"Accepted in {month}", Money.ShowSum(accepted, d => d.Document.Total ?? 0), Count(accepted.Count, "quote"), DocumentShow.Settled),
+            new("Not sent yet", Money.ShowSum(drafts, d => d.Document.Total ?? 0), Count(drafts.Count, "quote"), DocumentShow.NotSent),
         ];
     }
+
+    /// <summary>Not with the client yet: still on this PC, or a draft in Xero that wasn't emailed or marked sent.</summary>
+    public static bool NotSent(StoredDocument d) =>
+        d.Status is DocumentStatus.Draft or DocumentStatus.AwaitingApproval
+        || (d.Status == DocumentStatus.InXero && d.Settled is null && d.Delivery.Emailed is null && d.Xero.Status != XeroStatuses.Sent);
 
     private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : string.Create(CultureInfo.InvariantCulture, $"{n} {noun}s");
 }

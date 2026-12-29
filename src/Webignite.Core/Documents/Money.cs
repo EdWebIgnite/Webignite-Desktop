@@ -19,6 +19,36 @@ public static class Money
     public static string Show(decimal value, string? currency) =>
         Currencies.Format(value, currency is { Length: 3 } ? currency : Currency);
 
+    /// <summary>A price each, to the cent, or to as many as four decimals when it has them, as Xero keeps them.</summary>
+    public static string ShowPrice(decimal value, string? currency)
+    {
+        var price = Math.Round(value, 4, MidpointRounding.AwayFromZero);
+        var shown = Show(decimal.Truncate(price * 100) / 100, currency);
+        var rest = Math.Abs(price * 100 - decimal.Truncate(price * 100)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        return rest == "0" ? shown : (price < 0 && !shown.StartsWith('-') ? "-" : "") + shown + rest[2..];
+    }
+
+    /// <summary>The currency a document or an amount is in: its own when it has one, else the app's.</summary>
+    public static string CurrencyOf(string? currency) => currency is { Length: 3 } ? currency.ToUpperInvariant() : Currency;
+
+    /// <summary>
+    /// Amounts added up and shown, each currency on its own as they can't be added together: "R 5 600.00 + $200.00",
+    /// the app's currency first. Nothing at all is nought in the app's currency.
+    /// </summary>
+    public static string ShowSum(IEnumerable<(decimal Amount, string? Currency)> amounts)
+    {
+        var sums = amounts.GroupBy(a => CurrencyOf(a.Currency)).Select(g => (Code: g.Key, Amount: g.Sum(a => a.Amount)))
+            .Where(s => s.Amount != 0).OrderBy(s => s.Code == Currency ? 0 : 1).ThenBy(s => s.Code, StringComparer.Ordinal).ToList();
+        return sums.Count == 0 ? Show(0) : string.Join(" + ", sums.Select(s => Show(s.Amount, s.Code)));
+    }
+
+    /// <summary>The same for quotes and invoices: what <paramref name="amount"/> gives for each, in its own currency.</summary>
+    public static string ShowSum(IEnumerable<StoredDocument> documents, Func<StoredDocument, decimal> amount) =>
+        ShowSum(documents.Select(d => (amount(d), d.Document.Currency)));
+
+    /// <summary>One quote's or invoice's amount, in its own currency.</summary>
+    public static string Show(StoredDocument stored, decimal amount) => Show(amount, stored.Document.Currency);
+
     /// <summary>Reads an amount the way people type it: "£1,250", "R1 250", "1,250", "1250,50", "1,250.50" or "1.250,50". Null if it isn't a number.</summary>
     public static decimal? Parse(string? text)
     {

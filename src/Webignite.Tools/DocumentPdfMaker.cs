@@ -657,6 +657,9 @@ public static class DocumentPdfMaker
                 var fits = Math.Max(1, (int)font.BreakText(line, width));
                 if (fits >= line.Length)
                     break;
+                // Never through the middle of an emoji.
+                if (fits > 1 && char.IsHighSurrogate(line[fits - 1]))
+                    fits--;
                 lines.Add(line[..fits]);
                 line = line[fits..];
             }

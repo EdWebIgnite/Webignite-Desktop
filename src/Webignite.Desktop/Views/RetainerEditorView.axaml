@@ -16,7 +16,7 @@
     </StackPanel>
 
     <Border Classes="card" c:FormKeys.Enter="{Binding SaveCommand}">
-      <Grid ColumnDefinitions="2*,16,2*,16,90,16,*">
+      <Grid ColumnDefinitions="2*,16,2*,16,90,16,*" RowDefinitions="Auto,Auto">
         <StackPanel Grid.Column="0">
           <TextBlock Classes="label" Text="Client" />
           <AutoCompleteBox Text="{Binding ClientName}" ItemsSource="{Binding ClientNames}" FilterMode="ContainsOrdinal" PlaceholderText="Who pays it" />
@@ -32,6 +32,11 @@
         <StackPanel Grid.Column="6" IsVisible="{Binding IsNew}">
           <TextBlock Classes="label" Text="Starts" />
           <ComboBox ItemsSource="{Binding StartChoices}" SelectedItem="{Binding Start}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,14,0,0" HorizontalAlignment="Left" Width="240">
+          <TextBlock Classes="label" Text="Ends" />
+          <c:DateBox SelectedDate="{Binding Ends}" PlaceholderText="No end" HorizontalAlignment="Stretch"
+                     ToolTip.Tip="The last month it is invoiced. Clear it to let it go on, or to start one again that has ended." />
         </StackPanel>
       </Grid>
     </Border>

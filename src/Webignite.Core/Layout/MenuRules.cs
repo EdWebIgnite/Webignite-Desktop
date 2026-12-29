@@ -88,6 +88,9 @@ public sealed record MenuFacts
     /// <summary>What came in so far this month.</summary>
     public decimal ReceivedThisMonth { get; init; }
 
+    /// <summary>The currency <see cref="ReceivedThisMonth"/> is in; null for the app's.</summary>
+    public string? Currency { get; init; }
+
     public IReadOnlyList<Client> Clients { get; init; } = [];
 }
 
@@ -117,7 +120,7 @@ public static class MenuFigures
         if (facts.UnreadMail > 0)
             figures["Mail"] = new MenuFigure(string.Create(CultureInfo.InvariantCulture, $"{facts.UnreadMail} unread"));
         if (facts.ReceivedThisMonth > 0)
-            figures["Money"] = new MenuFigure(Whole(facts.ReceivedThisMonth) + " in");
+            figures["Money"] = new MenuFigure(Whole(facts.ReceivedThisMonth, facts.Currency) + " in");
         if (Renewing(facts.Renewals, today) is { } renewing)
             figures["Renewals"] = renewing;
         if (GoingOut(facts.Retainers, facts.Drafted, today) is { } goingOut)
@@ -166,9 +169,9 @@ public static class MenuFigures
     }
 
     // Whole rands, as there is little room: "R 6 825".
-    private static string Whole(decimal amount)
+    private static string Whole(decimal amount, string? currency = null)
     {
-        var rand = Money.Show(Math.Round(amount, 0, MidpointRounding.AwayFromZero));
+        var rand = Money.Show(Math.Round(amount, 0, MidpointRounding.AwayFromZero), currency);
         var cents = rand.LastIndexOf('.');
         return cents < 0 ? rand : rand[..cents];
     }

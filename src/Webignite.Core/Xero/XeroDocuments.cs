@@ -53,9 +53,10 @@ public static class XeroDocuments
     /// <summary>
     /// The new ones to add, and those brought in before that Xero has changed since. Deleted or voided ones are
     /// only brought in when they were here already, so old mistakes in Xero don't fill the lists.
+    /// <paramref name="companyId"/> is the company whose organisation this is, when known: what comes in is from it.
     /// </summary>
     public static XeroDocumentsPlan Plan(IEnumerable<StoredDocument> existing, IEnumerable<XeroSalesDocument> fromXero, DateTimeOffset now,
-        IReadOnlyCollection<string>? leftOut = null)
+        IReadOnlyCollection<string>? leftOut = null, string? companyId = null)
     {
         // Deleted in Ignis only (XeroLeftOuts): never brought in again.
         var skip = (leftOut ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -76,7 +77,7 @@ public static class XeroDocuments
         {
             if (byXeroId.TryGetValue(row.Id, out var known))
             {
-                if (known.Document.Origin == DocumentOrigin.Xero && ToStored(row, now, known) is var fresh && !Same(fresh, known))
+                if (known.Document.Origin == DocumentOrigin.Xero && ToStored(row, now, known, companyId) is var fresh && !Same(fresh, known))
                     refresh.Add(fresh);
                 else if (known.Document.Origin != DocumentOrigin.Xero && known.Settled is null && row.Status is XeroStatuses.Deleted or XeroStatuses.Voided)
                     gone.Add((known.Id, row.Status == XeroStatuses.Voided ? Settlement.Voided : Settlement.Deleted));
@@ -85,7 +86,7 @@ public static class XeroDocuments
             if (skip.Contains(row.Id) || takenOver.Contains(row.Id) || row.Status is XeroStatuses.Deleted or XeroStatuses.Voided || unsure.Any(d => MaybeSame(d, row))
                 || numberedHere.Any(d => d.Document.Kind == row.Kind && Same(d.Own!.Number, row.Number)))
                 continue;
-            add.Add(ToStored(row, now, null));
+            add.Add(ToStored(row, now, null, companyId));
         }
         return new XeroDocumentsPlan(add, refresh) { Gone = gone };
     }
@@ -103,8 +104,8 @@ public static class XeroDocuments
         System.Text.Json.JsonSerializer.Serialize(a with { Updated = b.Updated, Xero = a.Xero with { Checked = b.Xero.Checked } }, DocumentJson.Options)
         == System.Text.Json.JsonSerializer.Serialize(b, DocumentJson.Options);
 
-    /// <summary>The document as kept here, from Xero's copy; one brought in before keeps its id, chasing and when it was added.</summary>
-    public static StoredDocument ToStored(XeroSalesDocument row, DateTimeOffset now, StoredDocument? before)
+    /// <summary>The document as kept here, from Xero's copy; one brought in before keeps its id, company, chasing and when it was added.</summary>
+    public static StoredDocument ToStored(XeroSalesDocument row, DateTimeOffset now, StoredDocument? before, string? companyId = null)
     {
         var document = new Document
         {
@@ -116,6 +117,7 @@ public static class XeroDocuments
             Date = row.Date,
             DueOrExpiryDate = row.DueOrExpiry,
             Currency = row.Currency,
+            CompanyId = before?.Document.CompanyId ?? companyId,
             Lines = row.Lines,
             Subtotal = row.Subtotal,
             TaxTotal = row.Tax,

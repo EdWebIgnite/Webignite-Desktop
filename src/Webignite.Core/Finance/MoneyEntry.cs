@@ -74,6 +74,12 @@ public sealed record MoneyEntry
     /// <summary>The company (<see cref="People.Company"/>) it belongs to; null when no companies are set up.</summary>
     public string? CompanyId { get; init; }
 
+    /// <summary>
+    /// The currency it is in, for an entry made from an invoice in a currency of its own; null for its company's, else
+    /// the app's (<see cref="MoneyCurrency.Of"/>).
+    /// </summary>
+    public string? Currency { get; init; }
+
     /// <summary>The card it went on (<see cref="Card"/>), for a spend brought in from a card statement.</summary>
     public string? CardId { get; init; }
 
@@ -106,6 +112,10 @@ public sealed record RecurringExpense
     public DateOnly? Ends { get; init; }
 
     public bool Paused { get; init; }
+
+    /// <summary>The company (<see cref="People.Company"/>) that pays it; null when no companies are set up, or none was picked.</summary>
+    public string? CompanyId { get; init; }
+
     public DateTimeOffset Created { get; init; }
 
     public static string NewId() => Guid.CreateVersion7().ToString("N");

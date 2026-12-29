@@ -36,7 +36,12 @@ public partial class LineRowViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ItemHint { get; set; } = "";
 
-    public string AmountText => ToLine() is { } line ? Money.Show(line.Amount()) : "";
+    /// <summary>The document's currency, for the line's amount.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AmountText))]
+    public partial string? Currency { get; set; }
+
+    public string AmountText => ToLine() is { } line ? Money.Show(line.Amount(), Currency) : "";
 
     partial void OnDescriptionChanged(string value) => changed();
 
@@ -63,10 +68,13 @@ public partial class LineRowViewModel : ViewModelBase
         else if (Calculator.Amount(Quantity) is { } quantity)
             Quantity = Calculator.Plain(quantity);
         if (Calculator.LooksLikeSum(Price) && Calculator.Evaluate(Price) is { Ok: true } p)
-            Price = Money.Cents(p.Value!.Value).ToString("0.00", CultureInfo.InvariantCulture);
+            Price = Tidy(p.Value!.Value);
         else if (Calculator.Amount(Price) is { } price)
-            Price = Money.Cents(price).ToString("0.00", CultureInfo.InvariantCulture);
+            Price = Tidy(price);
     }
+
+    // To the cent, but a price with more decimals (an hourly rate worked out, or one from Xero) keeps up to four.
+    private static string Tidy(decimal price) => Math.Round(price, 4, MidpointRounding.AwayFromZero).ToString("0.00##", CultureInfo.InvariantCulture);
 
     public static LineRowViewModel From(Line line, Action changed) => new(changed)
     {

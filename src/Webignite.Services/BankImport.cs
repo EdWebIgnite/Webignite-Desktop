@@ -11,7 +11,12 @@ namespace Webignite.Services;
 public sealed class BankImport(LocalStore store, DocumentService documents)
 {
     /// <summary>The statement's new lines, newest first, each with its suggested match.</summary>
-    public IReadOnlyList<(BankLine Line, BankMatch Match)> Prepare(BankStatement statement, BankSettings settings)
+    /// <remarks>
+    /// Only what is in the bank account's currency can match, once it is known which: <paramref name="companyId"/>'s, the
+    /// company whose statement it is, or the app's with no companies.
+    /// </remarks>
+    public IReadOnlyList<(BankLine Line, BankMatch Match)> Prepare(BankStatement statement, BankSettings settings,
+        Webignite.Core.People.CompanySettings? companies = null, string? companyId = null)
     {
         var fresh = BankStatements.New(statement.Lines, settings.Seen.ToHashSet(StringComparer.Ordinal));
         if (fresh.Count == 0)
@@ -21,6 +26,14 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
         var entries = store.ListEntries(from, to);
         var invoices = documents.List().Where(d => d.Document.Kind == DocumentKind.Invoice).ToList();
         var bills = store.ListSupplierBills();
+        companies ??= new Webignite.Core.People.CompanySettings();
+        if (companyId is not null || companies.Companies.Count == 0)
+        {
+            var currency = MoneyCurrency.OfCompany(companies, companyId);
+            entries = MoneyCurrency.In(entries, companies, currency);
+            invoices = [.. MoneyCurrency.In(invoices, currency)];
+            bills = [.. bills.Where(b => MoneyCurrency.OfCompany(companies, b.CompanyId) == currency)];
+        }
         return [.. BankMatching.SuggestAll(fresh, invoices, bills, entries, settings.Rules).OrderByDescending(m => m.Line.Date)];
     }
 
@@ -60,16 +73,18 @@ public sealed class BankImport(LocalStore store, DocumentService documents)
                 store.SaveEntry(new MoneyEntry
                 {
                     Id = MoneyEntry.NewId(), Kind = EntryKind.Received, Date = line.Date, Amount = linked, Party = invoice.Document.Customer.Name,
-                    Original = MoneyEntry.OriginalFor(line.Description, invoice.Document.Customer.Name), Note = number, DocumentId = documentId, CompanyId = invoice.Document.CompanyId, Created = now,
+                    Original = MoneyEntry.OriginalFor(line.Description, invoice.Document.Customer.Name), Note = number, DocumentId = documentId, CompanyId = invoice.Document.CompanyId,
+                    Currency = invoice.Document.Currency, Created = now,
                 });
                 if (documentId is not null && amount > paying)
                 {
                     store.SaveEntry(ClientCredit.Keep(invoice.Document.Customer.Name, amount - paying, line.Date, invoice.Document.CompanyId,
-                        $"Paid more than {number} owed", now, line.Description));
+                        $"Paid more than {number} owed", now, line.Description, invoice.Document.Currency));
                     return $"{number} paid, with {Money.Show(amount - paying, invoice.Document.Currency)} more than it owed held as credit for {invoice.Document.Customer.Name}";
                 }
                 // Made here but the payment didn't go on: it is money received naming the invoice, not a payment on it.
-                return invoice.Status == DocumentStatus.Issued && documentId is null ? $"Money received, not put on {number}" : $"{number} paid";
+                return invoice.Status == DocumentStatus.Issued && documentId is null ? $"Money received, not put on {number}"
+                    : documentId is null ? $"Money received for {number}. Xero isn't told" : $"{number} paid";
             }
             case BankMatchKind.Bill when match.Id is { } id && store.GetSupplierBill(id) is { } bill && SupplierBills.Pay(bill, line.Date, now) is { } paid:
                 store.SavePaidBill(paid.Bill, paid.Expense with { Original = MoneyEntry.OriginalFor(line.Description, paid.Expense.Party) });

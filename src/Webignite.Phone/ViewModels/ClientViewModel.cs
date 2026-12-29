@@ -64,13 +64,14 @@ public sealed partial class ClientViewModel(PhoneShell shell, string clientId) :
         (People, Documents, Owed) = await Task.Run(() =>
         {
             IReadOnlyList<PersonRow> people = [.. ContactRules.Ordered(Services.Store.ListContacts().Where(p => p.ClientId == client.Id)).Select(p => new PersonRow(p))];
-            var summary = ClientDirectory.Summarise(client, Services.Store.List(), [], [], today);
+            var summary = ClientDirectory.Summarise(client, Services.Store.List(), [], [], today, Services.Store.ListClients());
             IReadOnlyList<DocumentRow> documents = [.. summary.Documents
                 .OrderByDescending(d => d.Document.Date ?? DateOnly.MinValue).ThenByDescending(d => d.Updated)
                 .Select(d => new DocumentRow(d, today) { OnClientPage = true })];
             var overdue = Receivables.Overdue(summary.Documents, today);
+            var late = Money.ShowSum(summary.Documents.GroupBy(d => d.Document.Currency).Select(g => (Receivables.Overdue(g, today), g.Key)));
             return (people, documents, summary.Owed <= 0 ? ""
-                : Money.Show(summary.Owed) + " owed" + (overdue > 0 ? ", " + Money.Show(overdue) + " of it overdue" : ""));
+                : summary.OwedShown + " owed" + (overdue > 0 ? ", " + late + " of it overdue" : ""));
         });
         OnPropertyChanged(string.Empty);
     }

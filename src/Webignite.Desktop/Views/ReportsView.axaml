@@ -31,6 +31,8 @@
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding TaxYearChange}" TextWrapping="Wrap"
                      IsVisible="{Binding TaxYearChange, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding AverageReceived}" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding NotCounted}" TextWrapping="Wrap"
+                     IsVisible="{Binding NotCounted, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
       </Border>
 
@@ -60,7 +62,7 @@
           <ItemsControl ItemsSource="{Binding Months}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:MonthRowViewModel">
-                <Border Classes="trow" Cursor="Hand" PointerPressed="MonthPressed" ToolTip.Tip="Open this month">
+                <Border Classes="trow" Cursor="Hand" Focusable="True" AutomationProperties.Name="{Binding Month}" PointerPressed="MonthPressed" KeyDown="MonthKey" ToolTip.Tip="Open this month">
                   <c:TableRow>
                     <TextBlock Grid.Column="0" Text="{Binding Month}" />
                     <StackPanel Grid.Column="1" Spacing="3">

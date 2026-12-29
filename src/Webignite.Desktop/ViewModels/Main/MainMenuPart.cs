@@ -335,6 +335,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
     {
         // Read when the menu opens, so what it says is as things stand now.
         var today = DateOnly.FromDateTime(DateTime.Today);
+        var (received, currency) = Webignite.Core.Finance.MoneyCurrency.Together(services.Store.ListEntries(Webignite.Core.Dates.MonthStart(today), today), services.Settings.Companies);
         var figures = MenuFigures.For(new MenuFacts
         {
             Today = today,
@@ -343,7 +344,8 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
             Renewals = services.Store.ListRenewals(),
             Retainers = services.Store.ListRetainers(),
             Drafted = services.Store.DraftsMade().Keys.ToHashSet(),
-            ReceivedThisMonth = Webignite.Core.Finance.Ledger.Sum(services.Store.ListEntries(Webignite.Core.Dates.MonthStart(today), today), Webignite.Core.Finance.EntryKind.Received),
+            ReceivedThisMonth = Webignite.Core.Finance.Ledger.Sum(received, Webignite.Core.Finance.EntryKind.Received),
+            Currency = currency,
             Clients = services.Clients.List(),
         });
         var dock = DockNow();

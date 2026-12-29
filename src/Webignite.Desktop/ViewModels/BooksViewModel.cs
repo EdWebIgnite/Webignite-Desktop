@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Books;
@@ -107,8 +108,12 @@ public partial class BooksViewModel : ViewModelBase, IRefreshable
         var currency = companies.FirstOrDefault(c => c.Id == id)?.Currency is { Length: 3 } own ? own : null;
         string Show(decimal amount) => Money.Show(amount, currency);
 
-        entries = BookExport.For(id, services.Documents.List(), services.Store.ListEntries(new DateOnly(2000, 1, 1), asOf), services.Store.ListSupplierBills(), chart,
-            services.Settings.BookOpenings.GetValueOrDefault(id ?? BookExport.NoCompany));
+        var documents = services.Documents.List();
+        var money = services.Store.ListEntries(new DateOnly(2000, 1, 1), asOf);
+        var bills = services.Store.ListSupplierBills();
+        entries = BookExport.For(id, documents, money, bills, chart,
+            services.Settings.BookOpenings.GetValueOrDefault(id ?? BookExport.NoCompany), CompanyBilling.HoldsTheRest(services.Settings.Companies, id),
+            services.Settings.Companies, Money.CurrencyOf(currency));
         if (openingFor != (id ?? BookExport.NoCompany))
         {
             openingFor = id ?? BookExport.NoCompany;
@@ -150,6 +155,8 @@ public partial class BooksViewModel : ViewModelBase, IRefreshable
             ? "Nothing in the books yet. Invoices made final in Ignis, money in and out, and supplier bills all post here by themselves."
             : $"{entries.Count} entries, from invoices made final in Ignis, payments, credit notes, money in and out, and supplier bills. "
               + (trial.Balances && sheet.Balances ? "Everything balances." : "Something doesn't balance: see above.");
+        if (BookExport.LeftOut(id, documents, money, bills, services.Settings.Companies, currency) is { Length: > 0 } leftOut)
+            Note += " " + leftOut;
     }
 
     /// <summary>
@@ -169,10 +176,11 @@ public partial class BooksViewModel : ViewModelBase, IRefreshable
             var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Webignite", BookExport.FolderName(asOf, company));
             Directory.CreateDirectory(folder);
             var from = TaxYears.Start(asOf);
-            File.WriteAllText(Path.Combine(folder, "Journal.csv"), BookExport.JournalCsv(entries, chart, from, asOf));
-            File.WriteAllText(Path.Combine(folder, "Trial balance.csv"), BookExport.TrialBalanceCsv(BookReports.Trial([.. chart], entries, asOf)));
-            File.WriteAllText(Path.Combine(folder, "Profit and loss.csv"), BookExport.ProfitAndLossCsv(BookReports.Profit([.. chart], entries, from, asOf)));
-            File.WriteAllText(Path.Combine(folder, "Balance sheet.csv"), BookExport.BalanceSheetCsv(BookReports.Balances([.. chart], entries, asOf)));
+            // With the mark that tells Excel it is UTF-8, or accents in names come out wrong.
+            File.WriteAllText(Path.Combine(folder, "Journal.csv"), BookExport.JournalCsv(entries, chart, from, asOf), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(folder, "Trial balance.csv"), BookExport.TrialBalanceCsv(BookReports.Trial([.. chart], entries, asOf)), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(folder, "Profit and loss.csv"), BookExport.ProfitAndLossCsv(BookReports.Profit([.. chart], entries, from, asOf)), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(folder, "Balance sheet.csv"), BookExport.BalanceSheetCsv(BookReports.Balances([.. chart], entries, asOf)), Encoding.UTF8);
             Note = $"Saved to {folder}. Send the four files to your accountant.";
             services.Go.Folder(folder);
         }

@@ -5,6 +5,12 @@ namespace Webignite.Core.Documents;
 /// <summary>One unpaid invoice on a statement, as Xero has it.</summary>
 public sealed record StatementLine(string Number, DateOnly? Date, DateOnly? Due, decimal Total, decimal AmountDue, string? Reference);
 
+/// <summary>
+/// One statement that is due: the customer, the company it comes from (null with no companies set up), what is open, and
+/// whether the customer also owes another company, so the line has to say which.
+/// </summary>
+public sealed record StatementDue(string Customer, string? CompanyId, decimal Open, string OpenShown, bool OneOfSeveral);
+
 /// <summary>Which clients get a statement this month, and what goes in it.</summary>
 public static class Statements
 {
@@ -17,29 +23,70 @@ public static class Statements
     /// Customers with invoices in Xero that still have money owing, who haven't had a statement this month.
     /// The amounts here are from this PC; the statement itself is built from Xero when it's drafted.
     /// </summary>
-    public static IReadOnlyList<(string Customer, decimal Open)> Due(IEnumerable<StoredDocument> documents, IReadOnlyDictionary<string, DateOnly> sent, DateOnly today)
+    /// <remarks>A statement comes from one company, so a customer owing two has two, each offered until it was sent.</remarks>
+    /// <param name="clients">The clients, so invoices made out to a client's old name go on their statement.</param>
+    public static IReadOnlyList<StatementDue> Due(IEnumerable<StoredDocument> documents, IReadOnlyDictionary<string, DateOnly> sent, DateOnly today,
+        IReadOnlyCollection<Clients.Client>? clients = null)
+    {
+        var all = documents.ToList();
+        var due = new List<StatementDue>();
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in all.Where(IsOwed).Select(d => d.Document.Customer.Name.Trim()))
+        {
+            var names = Clients.ClientNames.All(clients ?? [], name);
+            if (done.Add(Key(names[0])))
+                due.AddRange(ForOne(names, all, sent, today));
+        }
+        return [.. due.OrderByDescending(d => d.Open)];
+    }
+
+    /// <summary>One customer's statements still to go this month, the company they are usually billed by first.</summary>
+    /// <param name="names">What the customer goes by, the name now first (<see cref="Clients.ClientNames.All"/>).</param>
+    public static IReadOnlyList<StatementDue> ForOne(IReadOnlyList<string> names, IEnumerable<StoredDocument> documents, IReadOnlyDictionary<string, DateOnly> sent, DateOnly today)
+    {
+        var all = documents as IReadOnlyCollection<StoredDocument> ?? [.. documents];
+        var keys = names.Select(Key).ToHashSet(StringComparer.Ordinal);
+        var main = CompanyBilling.ForCustomer(all, names);
+        // What names no company goes on the usual company's statement.
+        var groups = all.Where(d => IsOwed(d) && keys.Contains(Key(d.Document.Customer.Name))).GroupBy(d => d.Document.CompanyId ?? main ?? "").ToList();
+        return [.. groups.OrderBy(g => g.Key == (main ?? "") ? 0 : 1)
+            .Where(g => !WasSent(names, g.Key.Length == 0 ? null : g.Key, groups.Count > 1, sent, today))
+            .Select(g => new StatementDue(names[0].Trim(), g.Key.Length == 0 ? null : g.Key, g.Sum(Receivables.Outstanding), Money.ShowSum(g, Receivables.Outstanding), groups.Count > 1))];
+    }
+
+    private static bool IsOwed(StoredDocument d) => (d.Xero.Id is not null || d.Own is not null) && Receivables.Outstanding(d) > 0;
+
+    // Sent this month, under any of their names. One noted without its company (from before each company had its own)
+    // counts while they owe only one company.
+    private static bool WasSent(IReadOnlyList<string> names, string? companyId, bool several, IReadOnlyDictionary<string, DateOnly> sent, DateOnly today)
     {
         var monthStart = Dates.MonthStart(today);
-        return documents
-            .Where(d => (d.Xero.Id is not null || d.Own is not null) && Receivables.Outstanding(d) > 0)
-            .GroupBy(d => Key(d.Document.Customer.Name))
-            .Where(g => !(sent.TryGetValue(g.Key, out var last) && last >= monthStart))
-            .Select(g => (g.First().Document.Customer.Name.Trim(), g.Sum(Receivables.Outstanding)))
-            .OrderByDescending(x => x.Item2)
-            .ToList();
+        bool Sent(string key) => sent.TryGetValue(key, out var last) && last >= monthStart;
+        return names.Any(n => Sent(SentKey(n, companyId)) || !several && Sent(Key(n)));
     }
+
+    /// <summary>How a statement sent is remembered: by the customer, and the company it came from when there is one.</summary>
+    public static string SentKey(string customer, string? companyId) => Key(customer) + (companyId is null ? "" : "|" + companyId);
 
     /// <summary>
     /// The customer's unpaid invoices made final in Webignite, as statement lines: what is still due after the
     /// payments and credit notes recorded here.
     /// </summary>
-    /// <remarks>With a company, only that company's invoices (and those with none), as the statement goes out in its name.</remarks>
-    public static IReadOnlyList<StatementLine> OwnLines(string customer, IEnumerable<StoredDocument> documents, string? companyId = null)
+    /// <remarks>
+    /// With a company, only that company's invoices, as the statement goes out in its name; those with none go on the
+    /// one from the company that usually bills them.
+    /// </remarks>
+    public static IReadOnlyList<StatementLine> OwnLines(string customer, IEnumerable<StoredDocument> documents, string? companyId = null) => OwnLines([customer], documents, companyId);
+
+    /// <summary>The same for a client who goes by several names (<see cref="Clients.ClientNames.All"/>).</summary>
+    public static IReadOnlyList<StatementLine> OwnLines(IReadOnlyList<string> names, IEnumerable<StoredDocument> documents, string? companyId = null)
     {
-        var key = Key(customer);
-        return [.. documents
-            .Where(d => d.Own is { Voided: null } && d.Document.Kind == DocumentKind.Invoice && Key(d.Document.Customer.Name) == key && OwnInvoicing.Due(d) > 0
-                && (companyId is null || d.Document.CompanyId is null || d.Document.CompanyId == companyId))
+        var keys = names.Select(Key).ToHashSet(StringComparer.Ordinal);
+        var all = documents as IReadOnlyCollection<StoredDocument> ?? [.. documents];
+        var main = CompanyBilling.ForCustomer(all, names);
+        return [.. all
+            .Where(d => d.Own is { Voided: null } && d.Document.Kind == DocumentKind.Invoice && keys.Contains(Key(d.Document.Customer.Name)) && OwnInvoicing.Due(d) > 0
+                && (companyId is null || (d.Document.CompanyId ?? main ?? companyId) == companyId))
             .Select(d => new StatementLine(OwnInvoicing.NumberOf(d) ?? "", d.Document.Date, d.Document.DueOrExpiryDate, d.Document.Total ?? 0, OwnInvoicing.Due(d), d.Document.Reference))];
     }
 
@@ -93,9 +140,9 @@ public static class Statements
     }
 
     /// <summary>Remembers that a customer had their statement, so it isn't offered again this month.</summary>
-    public static IReadOnlyDictionary<string, DateOnly> MarkSent(IReadOnlyDictionary<string, DateOnly> sent, string customer, DateOnly today)
+    public static IReadOnlyDictionary<string, DateOnly> MarkSent(IReadOnlyDictionary<string, DateOnly> sent, string customer, DateOnly today, string? companyId = null)
     {
-        var copy = new Dictionary<string, DateOnly>(sent) { [Key(customer)] = today };
+        var copy = new Dictionary<string, DateOnly>(sent) { [SentKey(customer, companyId)] = today };
         // Nothing older than a year matters any more.
         foreach (var old in copy.Where(p => p.Value < today.AddYears(-1)).Select(p => p.Key).ToList())
             copy.Remove(old);

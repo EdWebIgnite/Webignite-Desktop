@@ -382,9 +382,9 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
         var overdueTasks = tasks.Count(t => TaskGroups.Of(t, today) == TaskGroup.Overdue);
         OverdueText = overdueTasks switch { 0 => "", 1 => "1 overdue task", _ => $"{overdueTasks} overdue tasks" };
 
-        Owed = Money.Show(Receivables.Owed(documents));
-        Overdue = Money.Show(Receivables.Overdue(documents, today));
-        QuotesOut = Money.Show(Receivables.QuotesOut(documents, today));
+        Owed = Money.ShowSum(documents, Receivables.Outstanding);
+        Overdue = Money.ShowSum(documents.Where(d => Receivables.IsOverdue(d, today)), Receivables.Outstanding);
+        QuotesOut = Money.ShowSum(documents.Where(d => Receivables.IsOpenQuote(d, today)), d => d.Document.Total ?? 0);
         OwedLine = OverviewCards.Owed(documents);
         OverdueLine = OverviewCards.Overdue(documents, today);
         QuotesLine = OverviewCards.QuotesOut(documents, today);
@@ -393,9 +393,9 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
             : Bills.DueWithin(bills.Open, today, 7) is > 0 and var soon ? $"You owe {Money.Show(soon)} in bills due this week. " + Bills.Summary(bills.Open, today)
             : Bills.Summary(bills.Open, today);
 
-        var entries = services.Store.ListEntries(Dates.MonthStart(today).AddMonths(-5), today);
-        CameIn = Money.Show(Trends.ReceivedThisMonth(entries, today));
-        CameInLine = Trends.AgainstLastMonth(entries, today) ?? "Add money received under Money to see it here.";
+        var (entries, currency) = Webignite.Core.Finance.MoneyCurrency.Together(services.Store.ListEntries(Dates.MonthStart(today).AddMonths(-5), today), services.Settings.Companies);
+        CameIn = Money.Show(Trends.ReceivedThisMonth(entries, today), currency);
+        CameInLine = Trends.AgainstLastMonth(entries, today, currency) ?? "Add money received under Money to see it here.";
         CameInTrend = Trends.ReceivedByMonth(entries, today).Select(m => (double)m).ToList();
         PaymentsText = services.Payments.LastRun is { } checkedAt
             ? $"Payments from Xero, checked at {checkedAt.ToLocalTime():HH:mm}."
@@ -479,7 +479,7 @@ public sealed partial class SummaryLineViewModel(SummaryLine line, AppServices s
         try
         {
             var (message, problem) = line.Target == SummaryTarget.Statement
-                ? await Webignite.Desktop.Statementing.DraftAsync(services, line.Customer!)
+                ? await Webignite.Desktop.Statementing.DraftAsync(services, line.Customer!, line.CompanyId)
                 : await Webignite.Desktop.Chasing.DraftAsync(services, services.Documents.Get(line.Chase!.Stored.Id) ?? line.Chase.Stored);
             if (message is not null)
                 services.ShowNote?.Invoke(problem ? "Couldn't draft it" : line.Target == SummaryTarget.Statement ? "Nothing owed" : "Nothing to chase", message, null);

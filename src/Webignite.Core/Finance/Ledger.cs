@@ -36,31 +36,47 @@ public static class Ledger
     /// "On average R 12 500.00 a month came in over the last 9 full months.", from monthly totals oldest first
     /// ending with this month. This month isn't full yet, and empty months don't count. Empty when there's nothing.
     /// </summary>
-    public static string AverageReceived(IReadOnlyList<MonthTotals> months)
+    public static string AverageReceived(IReadOnlyList<MonthTotals> months, string? currency = null)
     {
         var full = months.Take(months.Count - 1).Where(m => m.Received > 0 || m.Expenses > 0).ToList();
         return full.Count == 0 ? ""
-            : $"On average {Webignite.Core.Documents.Money.Show(full.Average(m => m.Received))} a month came in over the last {Wording.Count(full.Count, "full month")}.";
+            : $"On average {Webignite.Core.Documents.Money.Show(full.Average(m => m.Received), currency)} a month came in over the last {Wording.Count(full.Count, "full month")}.";
     }
 
     /// <summary>
     /// What came in, or what the business spent. Someone's own spend on a business card (<see cref="Cards.Personal"/>)
-    /// isn't an expense: they pay it back.
+    /// isn't an expense: they pay it back. Credit held for a client isn't income, nor is paying it back an expense
+    /// (<see cref="ClientCredit"/>): it was theirs all along.
     /// </summary>
     public static decimal Sum(IEnumerable<MoneyEntry> entries, EntryKind kind) =>
-        entries.Where(e => e.Kind == kind && !IsPersonal(e)).Sum(e => e.Amount);
+        entries.Where(e => e.Kind == kind && !IsPersonal(e) && !e.ClientCredit).Sum(e => e.Amount);
 
     public static bool IsPersonal(MoneyEntry entry) => entry.Kind == EntryKind.Expense && entry.Category == Cards.Personal;
 
     /// <summary>"R 120.00 of personal spending isn't counted, as it gets paid back." Empty when there is none.</summary>
-    public static string PersonalLine(IEnumerable<MoneyEntry> entries) =>
+    public static string PersonalLine(IEnumerable<MoneyEntry> entries, string? currency = null) =>
         entries.Where(IsPersonal).Sum(e => e.Amount) is > 0 and var personal
-            ? $"{Money.Show(personal)} of personal spending isn't counted, as it gets paid back." : "";
+            ? $"{Money.Show(personal, currency)} of personal spending isn't counted, as it gets paid back." : "";
+
+    /// <summary>"R 200.00 held as credit for clients isn't counted, as it is owed to them." Empty when there is none.</summary>
+    public static string CreditLine(IEnumerable<MoneyEntry> entries, string? currency = null)
+    {
+        var credits = entries.Where(e => e.ClientCredit).ToList();
+        var kept = credits.Where(e => e.Kind == EntryKind.Received).Sum(e => e.Amount);
+        var back = credits.Where(e => e.Kind == EntryKind.Expense).Sum(e => e.Amount);
+        return (kept, back) switch
+        {
+            ( > 0, > 0) => $"{Money.Show(kept, currency)} kept as credit for clients and {Money.Show(back, currency)} of credit paid back aren't counted, as it is their money.",
+            ( > 0, _) => $"{Money.Show(kept, currency)} held as credit for clients isn't counted, as it is owed to them.",
+            (_, > 0) => $"{Money.Show(back, currency)} of credit paid back to clients isn't counted, as it was theirs.",
+            _ => "",
+        };
+    }
 
     /// <summary>Who paid the most between two dates, biggest first. Names are grouped the same way clients are matched.</summary>
     public static IReadOnlyList<NamedTotal> TopPayers(IEnumerable<MoneyEntry> entries, DateOnly from, DateOnly to, int take = 10) =>
         entries
-            .Where(e => e.Kind == EntryKind.Received && e.Date >= from && e.Date <= to)
+            .Where(e => e.Kind == EntryKind.Received && !e.ClientCredit && e.Date >= from && e.Date <= to)
             .GroupBy(e => ClientDirectory.Key(e.Party))
             .Select(g => new NamedTotal(g.Key.Length == 0 ? "Not said" : g.First().Party!.Trim(), g.Sum(e => e.Amount)))
             .OrderByDescending(t => t.Amount)
@@ -84,7 +100,7 @@ public static class Ledger
     /// <summary>Expenses between two dates by category, biggest first.</summary>
     public static IReadOnlyList<NamedTotal> ByCategory(IEnumerable<MoneyEntry> entries, DateOnly from, DateOnly to) =>
         entries
-            .Where(e => e.Kind == EntryKind.Expense && !IsPersonal(e) && e.Date >= from && e.Date <= to)
+            .Where(e => e.Kind == EntryKind.Expense && !IsPersonal(e) && !e.ClientCredit && e.Date >= from && e.Date <= to)
             .GroupBy(e => string.IsNullOrWhiteSpace(e.Category) ? "Other" : e.Category.Trim())
             .Select(g => new NamedTotal(g.Key, g.Sum(e => e.Amount)))
             .OrderByDescending(t => t.Amount)

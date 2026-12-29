@@ -146,7 +146,7 @@ public sealed class HeadlineTests
         var karoo = new Client { Id = "c1", Name = "Karoo Coffee Roasters" };
         var fynbos = new Client { Id = "c2", Name = "Fynbos Physio", Onboarding = [new OnboardingItem { Name = "Logo" }] };
         var documents = new[] { Invoice(2800m, Today.AddDays(5)), Invoice(450m, Today.AddDays(5)) };
-        var summaries = new[] { karoo, fynbos }.Select(c => ClientDirectory.Summarise(c, documents, [], [], Today)).ToList();
+        var summaries = new[] { karoo, fynbos }.Select(c => ClientDirectory.Summarise(c, documents, [], [], Today, [karoo, fynbos])).ToList();
 
         Assert.Equal($"2 clients, {Money.Show(3250m)} owed by 1, 1 new site underway", ClientDirectory.Headline(summaries));
     }

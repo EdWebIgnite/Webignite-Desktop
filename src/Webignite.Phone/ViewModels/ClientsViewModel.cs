@@ -43,7 +43,7 @@ public sealed partial class ClientsViewModel(PhoneShell shell) : BusinessPage(sh
         var headline = clients.Count == 0 ? "" : ClientDirectory.Headline(clients);
         IReadOnlyList<ClientRow> rows = [.. clients
             .OrderBy(c => c.Client.Called, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => new ClientRow(c.Client, c.Owed))];
+            .Select(c => new ClientRow(c.Client, c.Owed, c.OwedShown))];
         return () =>
         {
             (all, Headline, read) = (rows, headline, true);
@@ -70,7 +70,7 @@ public sealed partial class ClientsViewModel(PhoneShell shell) : BusinessPage(sh
 }
 
 /// <summary>One client in the list: what they're called, who to speak to, and what's owed.</summary>
-public sealed record ClientRow(Client Client, decimal Owed)
+public sealed record ClientRow(Client Client, decimal Owed, string OwedShown)
 {
     public string Name => Client.Called;
 
@@ -79,7 +79,7 @@ public sealed record ClientRow(Client Client, decimal Owed)
 
     public bool HasDetail => Detail.Length > 0;
 
-    public string OwedText => Owed > 0 ? Money.Show(Owed) + " owed" : "";
+    public string OwedText => Owed > 0 ? OwedShown + " owed" : "";
 
     public bool IsOwing => Owed > 0;
 }

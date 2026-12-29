@@ -230,7 +230,7 @@ public sealed partial class AssistantTools
         var brands = store.GetSetting<Dictionary<string, MailBrand>>("company-brands") ?? [];
         var brand = doc.CompanyId is { Length: > 0 } companyId && brands.TryGetValue(companyId, out var own) ? own
             : store.GetSetting<MailBrand>("mail-brand") ?? new MailBrand();
-        var vat = CompanyBilling.Of(store.GetSetting<CompanySettings>("companies") ?? new CompanySettings(), doc.CompanyId)?.VatNumber;
+        var vat = CompanyBilling.VatNumber(store.GetSetting<CompanySettings>("companies") ?? new CompanySettings(), doc.CompanyId, store.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings());
         var sheet = DocumentSheets.Build(stored, brand, ClientDirectory.Find(store.ListClients(), doc.Customer.Name), vat,
             (store.GetSetting<DocumentDesigns>("document-designs") ?? new DocumentDesigns()).For(doc.Kind, doc.CompanyId));
         return (sheet.FileName, files.DocumentPdf(sheet));

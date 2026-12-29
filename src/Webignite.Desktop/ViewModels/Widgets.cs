@@ -77,17 +77,21 @@ public sealed class FocusLookup
         tasks = services.Projects.Mine(services.Me().Id).ToDictionary(t => t.Id);
         this.events = events.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
         documents = services.Documents.List().ToDictionary(d => d.Id);
+        names = Client is null ? null : Webignite.Core.Clients.ClientNames.Keys(services.Clients.List(), Client);
         if (Client is { } client && new Webignite.Core.Mail.ClientMail(client) is { IsEmpty: false } theirs)
             clientMail = theirs.Matches;
     }
+
+    // What the client goes by, now and before being renamed.
+    private readonly IReadOnlySet<string>? names;
 
     /// <summary>The page's client, or its project's; null when there is none.</summary>
     public Client? Client { get; }
 
     public bool Keeps(Webignite.Core.Calendar.AgendaItem item) => FocusFilters.Keeps(focus, item, Client,
-        tasks.GetValueOrDefault, id => clientOf.GetValueOrDefault(id), events.GetValueOrDefault, documents.GetValueOrDefault);
+        tasks.GetValueOrDefault, id => clientOf.GetValueOrDefault(id), events.GetValueOrDefault, documents.GetValueOrDefault, names);
 
-    public bool Keeps(Webignite.Core.Overview.SummaryLine line) => FocusFilters.Keeps(focus, line, Client, clientMail);
+    public bool Keeps(Webignite.Core.Overview.SummaryLine line) => FocusFilters.Keeps(focus, line, Client, clientMail, names);
 }
 
 /// <summary>A kind this version doesn't know (from a newer one); kept on the page so nothing is lost.</summary>
@@ -572,7 +576,7 @@ public sealed partial class ClientMoneyBody : WidgetBody
             return;
         }
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var rows = Webignite.Core.Overview.BusinessCards.ForClient(services.Documents.List(), client, today);
+        var rows = Webignite.Core.Overview.BusinessCards.ForClient(services.Documents.List(), client, today, services.Clients.List());
         foreach (var (stored, state) in rows.Take(Shown))
             Rows.Add(FigureRow.ForDocument(services, stored, Webignite.Core.Overview.BusinessCards.ClientDetail(stored, state, today),
                 state == Webignite.Core.Overview.ClientDocumentState.Late,

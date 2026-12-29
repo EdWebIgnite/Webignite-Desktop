@@ -43,7 +43,7 @@ public sealed class AppServices : IDisposable
         Settings.XeroClientChanged += () => xero = null;
         Payments = new PaymentWatch(store, XeroApiFor);
         XeroClients = new XeroClientWatch(store, () => XeroApi);
-        XeroDocuments = new XeroDocumentWatch(store, () => XeroApi);
+        XeroDocuments = new XeroDocumentWatch(store, () => XeroApi, company: () => CompanyBilling.ForOrganisation(Settings.Companies, Settings.Xero.TenantId)?.Id);
         XeroBills = new XeroBillWatch(store, () => XeroApi);
         SiteWatch = new UptimeWatch(store.ListClients, () => Settings.Uptime, s => Settings.Uptime = s);
     }
@@ -608,12 +608,12 @@ public sealed class AppServices : IDisposable
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         Settings.NeedsYouDismissed = Webignite.Core.Overview.MorningSummary.Dismiss(Settings.NeedsYouDismissed, line, today);
-        if (line.Chase is { } chase)
-            Documents.TickOffChasing(chase.Stored.Id, DateTimeOffset.Now);
+        IReadOnlyList<Webignite.Core.Tasks.TaskItem> ticked = line.Chase is { } chase ? Documents.TickOffChasing(chase.Stored.Id, DateTimeOffset.Now) : [];
         RepliesChanged?.Invoke();
         OfferUndo("Dismissed from Needs you", () =>
         {
             Settings.NeedsYouDismissed = Webignite.Core.Overview.MorningSummary.PutBack(Settings.NeedsYouDismissed, line);
+            Store.PutBackChasing(ticked);
             RepliesChanged?.Invoke();
         });
     }
@@ -881,6 +881,9 @@ public sealed class AppServices : IDisposable
     /// <summary>A company set up in Settings, Companies, by its id; null for none or one not found.</summary>
     public Webignite.Core.People.Company? CompanyOf(string? id) => CompanyBilling.Of(Settings.Companies, id);
 
+    /// <summary>The VAT number for a company's documents, or the one in Settings for a document with no company.</summary>
+    public string? VatNumberFor(string? companyId) => CompanyBilling.VatNumber(Settings.Companies, companyId, Settings.Documents);
+
     /// <summary>
     /// A quote or invoice as Ignis prints it: the branding, client and VAT number that go with it, laid out by the
     /// design picked for its kind and company. <paramref name="onlineLink"/> is Xero's page to pay on, if it has one.
@@ -888,7 +891,7 @@ public sealed class AppServices : IDisposable
     public DocumentSheet SheetOf(StoredDocument stored, string? onlineLink = null)
     {
         var companyId = stored.Document.CompanyId;
-        return DocumentSheets.Build(stored, Settings.BrandFor(companyId), Clients.Find(stored.Document.Customer.Name), CompanyOf(companyId)?.VatNumber,
+        return DocumentSheets.Build(stored, Settings.BrandFor(companyId), Clients.Find(stored.Document.Customer.Name), VatNumberFor(companyId),
             Settings.DocumentDesigns.For(stored.Document.Kind, companyId), onlineLink);
     }
 
@@ -959,7 +962,7 @@ public sealed class AppServices : IDisposable
         XeroApiFor(companyId) is { } api ? new Webignite.Xero.XeroSending(api, (stored, change) => Documents.Change(stored.Id, change) ?? Documents.Put(change(stored))) : null;
 
     /// <summary>The company's id when just one is set up, so what isn't asked about still belongs to it; null with none or several.</summary>
-    public string? OnlyCompany => Settings.Companies.Companies is [{ } only] ? only.Id : null;
+    public string? OnlyCompany => CompanyBilling.Only(Settings.Companies)?.Id;
 
     /// <summary>
     /// The name a company's mails and PDFs go out under: its Xero organisation's, else the connected one's. Without
@@ -972,6 +975,7 @@ public sealed class AppServices : IDisposable
     // The PC
 
     private DateOnly caughtUpOn;
+    private DateTimeOffset nextCatchUp;
 
     /// <summary>
     /// Does what the calendar calls for since the app last looked: drafts retainer and renewal invoices that are due,
@@ -980,7 +984,7 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public void CatchUp()
     {
-        if (caughtUpOn != DateOnly.FromDateTime(DateTime.Today))
+        if (caughtUpOn != DateOnly.FromDateTime(DateTime.Today) && DateTimeOffset.Now >= nextCatchUp)
             CatchUpNow();
     }
 
@@ -988,16 +992,35 @@ public sealed class AppServices : IDisposable
     public void CatchUpNow()
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        caughtUpOn = today;
         var documents = Settings.Documents;
-        Store.DraftRetainerInvoices(documents, today);
-        Store.AddRecurringExpenses(today);
-        Store.RaiseRenewals(documents, today);
-        LapseLateDiscounts(today);
-        Projects.MergeClientProjects(Clients.List());
+        // Each step on its own, so one that fails doesn't hold up the rest. The day counts as done once all of them
+        // went through; until then it is tried again, a while later rather than on every page.
+        var done = true;
+        Step("Drafting retainer invoices", () => Store.DraftRetainerInvoices(documents, today));
+        Step("Adding monthly expenses", () => Store.AddRecurringExpenses(today));
+        Step("Looking at renewals", () => Store.RaiseRenewals(documents, today));
+        Step("Looking at discounts for paying on time", () => LapseLateDiscounts(today));
+        Step("Putting a client's projects together", () => Projects.MergeClientProjects(Clients.List()));
         // Without Xero, anything still open in it (from the other PC, or a sync that came late) is run here.
         if (!UsesXero)
-            TakeOverFromXero();
+            Step("Taking over from Xero", () => TakeOverFromXero());
+        if (done)
+            caughtUpOn = today;
+        else
+            nextCatchUp = DateTimeOffset.Now.AddMinutes(10);
+
+        void Step(string what, Action run)
+        {
+            try
+            {
+                run();
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                done = false;
+                AppLog.Write(what, e);
+            }
+        }
     }
 
     // Invoices made here not paid in full by the due date and the days of grace: their discount lapses, so the full

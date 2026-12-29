@@ -112,8 +112,8 @@ public static class RetainerSchedule
 
     public static string MonthName(DateOnly month) => month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
-    /// <summary>The draft invoice for one month, with "[Month]" filled in and totals worked out.</summary>
-    public static Document InvoiceFor(Retainer retainer, DateOnly month, DocumentSettings settings) =>
+    /// <summary>The draft invoice for one month, with "[Month]" filled in and totals worked out, from its company when known.</summary>
+    public static Document InvoiceFor(Retainer retainer, DateOnly month, DocumentSettings settings, People.Company? company = null) =>
         DocumentDefaults.Complete(new Document
         {
             Kind = DocumentKind.Invoice,
@@ -124,14 +124,15 @@ public static class RetainerSchedule
             Lines = retainer.Lines
                 .Select(l => l with { Description = l.Description.Replace(MonthPlaceholder, MonthName(month), StringComparison.OrdinalIgnoreCase) })
                 .ToList(),
-        }, settings, DateOf(retainer, month));
+        }, settings, DateOf(retainer, month), company);
 
     /// <summary>
     /// The invoices retainers call for up to today that haven't been drafted yet, as (key, document) pairs.
     /// <paramref name="drafted"/> holds every key ever drafted, so deleting a draft doesn't bring it back.
+    /// <paramref name="companyFor"/> gives the company that bills a client.
     /// </summary>
     public static IReadOnlyList<(string Key, Document Invoice)> Due(IEnumerable<Retainer> retainers, IReadOnlySet<string> drafted,
-        DocumentSettings settings, DateOnly today)
+        DocumentSettings settings, DateOnly today, Func<string, People.Company?>? companyFor = null)
     {
         var due = new List<(string, Document)>();
         foreach (var retainer in retainers.Where(r => !r.Paused))
@@ -140,7 +141,7 @@ public static class RetainerSchedule
             {
                 var key = Key(retainer, month);
                 if (DateOf(retainer, month) <= today && !drafted.Contains(key))
-                    due.Add((key, InvoiceFor(retainer, month, settings)));
+                    due.Add((key, InvoiceFor(retainer, month, settings, companyFor?.Invoke(retainer.ClientName))));
             }
         }
         return due;
@@ -186,6 +187,18 @@ public static class RetainerSchedule
     public static Retainer SetPaused(Retainer retainer, bool paused, DateOnly today) => paused
         ? retainer with { Paused = true }
         : retainer with { Paused = false, Starts = MonthlySchedule.ResumeFrom(retainer.Starts, today) };
+
+    /// <summary>
+    /// The retainer with another end, or none. One that had ended and goes on again starts from this month, as resuming
+    /// does, so the months it was off aren't drafted afterwards.
+    /// </summary>
+    public static Retainer WithEnd(Retainer retainer, DateOnly? ends, DateOnly today)
+    {
+        var month = Dates.MonthStart(today);
+        bool Over(DateOnly? end) => end is { } e && Dates.MonthStart(e) < month;
+        var changed = retainer with { Ends = ends };
+        return Over(retainer.Ends) && !Over(ends) ? changed with { Starts = MonthlySchedule.ResumeFrom(retainer.Starts, today) } : changed;
+    }
 
     public static decimal MonthlyTotal(IEnumerable<Retainer> retainers, DateOnly today) =>
         retainers.Where(r => MonthlySchedule.IsRunning(r.Paused, r.Ends, today)).Sum(r => r.MonthlyAmount);

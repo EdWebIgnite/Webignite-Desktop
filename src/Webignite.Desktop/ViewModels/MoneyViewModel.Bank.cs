@@ -32,9 +32,10 @@ public partial class MoneyViewModel
                 SayBank(problem, true);
                 return;
             }
-            var prepared = services.Bank.Prepare(statement, services.Settings.Bank);
+            var prepared = services.Bank.Prepare(statement, services.Settings.Bank, services.Settings.Companies, BankCompany);
+            var currency = PageCurrency;
             foreach (var (line, match) in prepared)
-                BankLines.Add(new BankLineRowViewModel(line, match));
+                BankLines.Add(new BankLineRowViewModel(line, match, currency));
             SayBank(prepared.Count == 0 ? "Nothing new: every line in this statement was brought in before."
                 : $"{prepared.Count} new {(prepared.Count == 1 ? "line" : "lines")}. The ticked ones are added when you click Add. Check the kind of each expense."
                 + (statement.UnreadLine.Length > 0 ? " " + statement.UnreadLine : ""), statement.Unread > 0);
@@ -93,8 +94,10 @@ public partial class MoneyViewModel
 /// <summary>One new statement line: what it most likely is, ticked when that's sure.</summary>
 public sealed partial class BankLineRowViewModel : ObservableObject
 {
-    public BankLineRowViewModel(BankLine line, BankMatch match)
+    /// <param name="currency">The currency the bank account is in, its company's.</param>
+    public BankLineRowViewModel(BankLine line, BankMatch match, string? currency = null)
     {
+        this.currency = currency;
         Line = line;
         Match = match;
         Include = startedTicked = match.Sure || match.Kind is BankMatchKind.NewIncome or BankMatchKind.NewExpense;
@@ -102,6 +105,7 @@ public sealed partial class BankLineRowViewModel : ObservableObject
         Party = match.Party ?? "";
     }
 
+    private readonly string? currency;
     private readonly bool startedTicked;
 
     /// <summary>Ticked, or unticked by the person. A maybe that was never ticked is still to be decided.</summary>
@@ -112,7 +116,7 @@ public sealed partial class BankLineRowViewModel : ObservableObject
 
     public string Date => Line.Date.ToString("d MMM");
     public string Description => Line.Description.Length > 0 ? Line.Description : "(no description)";
-    public string Amount => (Line.IsIn ? "" : "-") + Money.Show(Math.Abs(Line.Amount));
+    public string Amount => (Line.IsIn ? "" : "-") + Money.Show(Math.Abs(Line.Amount), currency);
     public string What => Match.Kind switch
     {
         BankMatchKind.Invoice => (Match.Sure ? "" : "Maybe ") + Match.Label,

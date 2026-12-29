@@ -111,7 +111,7 @@ public static partial class BillReader
         }
     }
 
-    [GeneratedRegex(@"(?:invoice|inv|bill|document)\s*(?:no\.?|number|num|#)\s*[:\-]?\s*(?<n>[A-Z0-9][A-Z0-9\-/]{1,24})", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:invoice|inv|bill|document)\s*(?:(?:number|num|no)(?![A-Z])\.?|#)\s*[:\-]?\s*(?<n>(?=[A-Z0-9\-/]*\d)[A-Z0-9][A-Z0-9\-/]{1,24})", RegexOptions.IgnoreCase)]
     private static partial Regex NumberPattern();
 
     [GeneratedRegex(@"^(?:tax\s+)?invoice\b|^statement\b|^page\b|^bill\s+to\b|^vat\b|^\d", RegexOptions.IgnoreCase)]

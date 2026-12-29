@@ -1,6 +1,7 @@
 using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Finance;
+using Webignite.Core.People;
 using Webignite.Core.Renewals;
 using Webignite.Core.Retainers;
 using Webignite.Core.Tasks;
@@ -31,7 +32,7 @@ public sealed partial class LocalStore
     /// <summary>Adds the expenses monthly items call for up to today. Returns how many were added.</summary>
     public int AddRecurringExpenses(DateOnly today)
     {
-        var due = RecurringExpenses.Due(ListRecurring(), RecurringKeys(), today, clock.GetUtcNow());
+        var due = RecurringExpenses.Due(ListRecurring(), RecurringKeys(), today, clock.GetUtcNow(), CompanyBilling.Only(Companies())?.Id);
         foreach (var entry in due)
             SaveEntry(entry);
         return due.Count;
@@ -63,16 +64,39 @@ public sealed partial class LocalStore
         return stored;
     });
 
+    private CompanySettings Companies() => GetSetting<CompanySettings>("companies") ?? new CompanySettings();
+
+    /// <summary>The company a client's quote, invoice or money belongs to when nobody picked one (<see cref="CompanyBilling.For"/>).</summary>
+    public Company? CompanyFor(string? client, string? known = null) =>
+        Companies() is { Companies.Count: > 0 } companies ? CompanyBilling.For(companies, List(), ClientNames.All(ListClients(), client ?? ""), known) : null;
+
     /// <summary>
     /// Drafts the invoices retainers call for up to today. They are drafts on this PC only;
     /// nothing goes to Xero until a person sends it. Returns how many were drafted.
     /// </summary>
     public int DraftRetainerInvoices(DocumentSettings settings, DateOnly today)
     {
-        var due = RetainerSchedule.Due(ListRetainers(), DraftsMade().Keys.ToHashSet(), settings, today);
+        var due = RetainerSchedule.Due(ListRetainers(), DraftsMade().Keys.ToHashSet(), settings, today, client => CompanyFor(client));
         foreach (var (key, invoice) in due)
             SaveAutomaticDraft(key, invoice);
         return due.Count;
+    }
+
+    /// <summary>
+    /// The invoices retainers would draft for these months, as they would be saved: from the company that bills the
+    /// client, with its currency and VAT. Nothing is saved.
+    /// </summary>
+    public IReadOnlyList<Document> RetainerInvoices(IReadOnlyList<(Retainer Retainer, DateOnly Month)> turns, DocumentSettings settings)
+    {
+        if (turns.Count == 0)
+            return [];
+        var clients = ListClients();
+        var companies = Companies();
+        var known = companies.Companies.Count > 0 ? List() : [];
+        return [.. turns.Select(t => VatRules.ForClient(
+            RetainerSchedule.InvoiceFor(t.Retainer, t.Month, settings,
+                companies.Companies.Count > 0 ? CompanyBilling.For(companies, known, ClientNames.All(clients, t.Retainer.ClientName), null) : null),
+            ClientDirectory.Find(clients, t.Retainer.ClientName)))];
     }
 
     /// <summary>
@@ -85,7 +109,7 @@ public sealed partial class LocalStore
             return null;
         // Dated today on the retainer too, so the diary and the other PC have it on the day it went.
         var moved = SaveRetainer(RetainerSchedule.Move(retainer, month, today));
-        return SaveAutomaticDraft(RetainerSchedule.Key(moved, month), RetainerSchedule.InvoiceFor(moved, month, settings));
+        return SaveAutomaticDraft(RetainerSchedule.Key(moved, month), RetainerInvoices([(moved, month)], settings)[0]);
     });
 
     /// <summary>
@@ -98,7 +122,7 @@ public sealed partial class LocalStore
         var reminders = RenewalRules.Reminders(renewals, AutoTaskKeys(), today, clock.GetUtcNow());
         foreach (var task in reminders)
             SaveTask(task);
-        var invoices = RenewalRules.InvoicesDue(renewals, DraftsMade().Keys.ToHashSet(), settings, today);
+        var invoices = RenewalRules.InvoicesDue(renewals, DraftsMade().Keys.ToHashSet(), settings, today, r => CompanyFor(r.ClientName, r.CompanyId));
         foreach (var (key, invoice) in invoices)
             SaveAutomaticDraft(key, invoice);
         return (reminders.Count, invoices.Count);
@@ -115,6 +139,14 @@ public sealed partial class LocalStore
         if (expense is not null)
             SaveEntry(expense);
         return (SaveRenewal(next), expense);
+    });
+
+    /// <summary>Takes a change to a renewal back: what the change set, where it still is so. Anything changed on it since stays.</summary>
+    public void UndoRenewalChange(Renewal before, Renewal after) => InOneGo(() =>
+    {
+        if (ListRenewals().FirstOrDefault(r => r.Id == before.Id) is { } now)
+            SaveRenewal(RenewalRules.TakeBack(now, before, after));
+        return true;
     });
 
     /// <summary>Takes a Renewed back: its date as it was, and what it cost off Money again. Anything else changed on it since stays.</summary>

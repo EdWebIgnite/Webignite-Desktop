@@ -30,8 +30,8 @@ public partial class DocumentEditorViewModel
     }
 
     /// <summary>The deposits on this invoice's quote, taken off what's owed when it is made final: "Less deposit, INV-0120: R 4 500.00".</summary>
-    public string DepositsNote => stored is { FromQuote: { } quoteId, Status: not DocumentStatus.Issued } && OwnMode && services.Documents.Get(quoteId) is { } quote
-        && Deposits.On(quote, services.Documents.List()) is { Count: > 0 } deposits
+    public string DepositsNote => stored is { FromQuote: { } quoteId, Status: not DocumentStatus.Issued } && OwnMode
+        && Deposits.On(quoteId, services.Documents.List()) is { Count: > 0 } deposits
         ? string.Join("\n", deposits.Select(d => $"Less deposit, {OwnInvoicing.NumberOf(d)}: {Money.Show(Deposits.Counts(d), d.Document.Currency)}")) + "\nThese come off what's owed when it is made final."
         : "";
 
@@ -63,5 +63,5 @@ public partial class DocumentEditorViewModel
 
     // A final invoice from a quote takes the quote's deposits off, as they stand when it is made final.
     private StoredDocument WithDeposits(StoredDocument invoice) =>
-        invoice.FromQuote is { } quoteId && services.Documents.Get(quoteId) is { } quote ? Deposits.Take(invoice, quote, services.Documents.List()) : invoice;
+        invoice.FromQuote is null ? invoice : Deposits.Take(invoice, services.Documents.List());
 }

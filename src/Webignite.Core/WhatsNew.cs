@@ -38,6 +38,12 @@ public static class WhatsNew
             "Archive or delete a mail on the phone and you're back in the list straight away, with Undo, while the mail server catches up. Scroll down for older mail and it keeps coming.",
         ],
         [Phone]),
+        new("2026-12-28-business-fixes",
+        [
+            "A retainer shows when it ends. Clear the date to let it go on, or to start one again that has ended.",
+            "Undo takes a card statement you brought in out again.",
+            "Money in another currency is shown on its own, never added in with the rest.",
+        ], [Billing, Clients, Overview, Assistants]),
         new("2026-12-28-recurring-send",
         [
             "On Recurring, pick another day for a client's next invoice right in the list. Only that one moves; the months after it stay on their usual day.",

@@ -14,6 +14,9 @@ public enum SummaryTarget { Invoices, Approvals, Mail, Renewals, Money, Settings
 /// <summary>One line of the morning summary. A problem shows in red; the rest are plain.</summary>
 public sealed record SummaryLine(string Text, SummaryTarget Target, bool Problem = false, MailSummary? Mail = null, ChaseItem? Chase = null, string? Customer = null, Client? Client = null)
 {
+    /// <summary>The company a statement is due from, when there are companies.</summary>
+    public string? CompanyId { get; init; }
+
     /// <summary>
     /// What the line is about, the same from day to day while its words change ("7 days ago", then 8): a line
     /// dismissed from Needs you is remembered by this. Set where the line is made; otherwise worked out from what
@@ -40,10 +43,14 @@ public sealed record SummaryInput
     public IReadOnlyList<StoredDocument> Documents { get; init; } = [];
     public IReadOnlyList<Renewal> Renewals { get; init; } = [];
     public IReadOnlyList<MoneyEntry> Entries { get; init; } = [];
+    /// <summary>The currency <see cref="Entries"/> are in; null for the app's.</summary>
+    public string? Currency { get; init; }
     public IReadOnlyList<MailSummary> Inbox { get; init; } = [];
     public IReadOnlyList<Client> Clients { get; init; } = [];
     public IReadOnlyCollection<string> OwnAddresses { get; init; } = [];
     public IReadOnlyDictionary<string, DateOnly> StatementsSent { get; init; } = new Dictionary<string, DateOnly>();
+    /// <summary>The companies set up, by id with their names, for a customer who owes more than one.</summary>
+    public IReadOnlyDictionary<string, string> CompanyNames { get; init; } = new Dictionary<string, string>();
     /// <summary>Watched websites, with what the last visits found.</summary>
     public IReadOnlyList<WatchedSite> Sites { get; init; } = [];
     public bool BackupsOn { get; init; } = true;
@@ -109,7 +116,7 @@ public static class MorningSummary
         var reminders = chases.Where(c => c.Kind == ChaseKind.Reminder).ToList();
         foreach (var chase in reminders.Take(MaxChaseLines))
         {
-            var text = $"{chase.Number} for {chase.Customer} is {Days(chase.Days)} overdue ({Money.Show(Receivables.Outstanding(chase.Stored))}{(chase.Stored.Xero.AmountPaid > 0 ? " still owed" : "")}).";
+            var text = $"{chase.Number} for {chase.Customer} is {Days(chase.Days)} overdue ({Money.Show(chase.Stored, Receivables.Outstanding(chase.Stored))}{(chase.Stored.Xero.AmountPaid > 0 ? " still owed" : "")}).";
             lines.Add(chase.Due
                 ? new(text, SummaryTarget.Chase, Problem: true, Chase: chase)
                 : new($"{text} Reminder sent {Day(DateOnly.FromDateTime(chase.Stored.Delivery.Chased!.Value.ToLocalTime().DateTime), today)}.",
@@ -141,10 +148,16 @@ public static class MorningSummary
 
         if (Statements.IsStatementWeek(today))
         {
-            var due = Statements.Due(input.Documents, input.StatementsSent, today);
-            foreach (var (customer, open) in due.Take(MaxChaseLines))
-                lines.Add(new($"{customer} has {Money.Show(open)} open. Send this month's statement.", SummaryTarget.Statement, Customer: customer)
-                    { Key = $"statement:{customer.ToLowerInvariant()}:{today:yyyy-MM}" });
+            var due = Statements.Due(input.Documents, input.StatementsSent, today, input.Clients);
+            foreach (var one in due.Take(MaxChaseLines))
+            {
+                var with = one is { OneOfSeveral: true, CompanyId: { } id } && input.CompanyNames.GetValueOrDefault(id) is { } company ? $" with {company}" : "";
+                lines.Add(new($"{one.Customer} has {one.OpenShown} open{with}. Send this month's statement.", SummaryTarget.Statement, Customer: one.Customer)
+                {
+                    Key = $"statement:{one.Customer.ToLowerInvariant()}:{today:yyyy-MM}" + (one.OneOfSeveral ? ":" + one.CompanyId : ""),
+                    CompanyId = one.CompanyId,
+                });
+            }
             if (due.Count > MaxChaseLines)
                 lines.Add(new($"{due.Count - MaxChaseLines} more clients are due a statement. Open a client to draft theirs.", SummaryTarget.Clients));
         }
@@ -168,7 +181,7 @@ public static class MorningSummary
 
         var received = Trends.ReceivedThisMonth(input.Entries, today);
         if (received > 0)
-            lines.Add(new($"{Money.Show(received)} has come in so far in {today.ToString("MMMM", CultureInfo.InvariantCulture)}.", SummaryTarget.Money)
+            lines.Add(new($"{Money.Show(received, input.Currency)} has come in so far in {today.ToString("MMMM", CultureInfo.InvariantCulture)}.", SummaryTarget.Money)
                 { Key = string.Create(CultureInfo.InvariantCulture, $"received:{today:yyyy-MM}") });
 
         return [.. lines.Where(line => !IsDismissed(input.Dismissed, line, today))];

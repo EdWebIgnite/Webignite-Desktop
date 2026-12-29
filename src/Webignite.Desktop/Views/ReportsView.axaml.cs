@@ -18,4 +18,14 @@ public partial class ReportsView : UserControl
             reports.OpenMonth(row);
         }
     }
+
+    // Enter or Space on a month reached with Tab does the same.
+    private void MonthKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Space && (sender as Control)?.DataContext is MonthRowViewModel row && DataContext is ReportsViewModel reports)
+        {
+            e.Handled = true;
+            reports.OpenMonth(row);
+        }
+    }
 }

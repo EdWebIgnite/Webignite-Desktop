@@ -114,11 +114,19 @@ public sealed partial class CardsViewModel : ObservableObject
     internal void RemoveCard(Card card)
     {
         var settings = services.Settings.Cards;
+        var at = settings.Cards.ToList().FindIndex(c => c.Id == card.Id);
+        var budgets = settings.Budgets.Where(b => b.CardId == card.Id).ToList();
         services.Settings.Cards = settings with { Cards = [.. settings.Cards.Where(c => c.Id != card.Id)], Budgets = [.. settings.Budgets.Where(b => b.CardId != card.Id)] };
         Refresh();
         services.OfferUndo($"Took the card {card.Name} off", () =>
         {
-            services.Settings.Cards = settings;
+            // Only the card and its budgets go back: anything else changed on the cards meanwhile stays.
+            var now = services.Settings.Cards;
+            if (now.Cards.Any(c => c.Id == card.Id))
+                return;
+            var cards = now.Cards.ToList();
+            cards.Insert(Math.Clamp(at, 0, cards.Count), card);
+            services.Settings.Cards = now with { Cards = cards, Budgets = [.. now.Budgets.Where(b => b.CardId != card.Id), .. budgets] };
             Refresh();
         });
     }
@@ -203,14 +211,7 @@ public sealed partial class CardsViewModel : ObservableObject
 
     internal void Move(WrongCompany wrong)
     {
-        var before = wrong.Entry;
-        services.Store.SaveEntry(before with { CompanyId = wrong.ShouldBe });
-        Refresh();
-        services.OfferUndo($"Moved {before.Party} to {Webignite.Core.People.WhoFor.Of(services.Settings.Companies, wrong.ShouldBe)?.Name}", () =>
-        {
-            services.Store.SaveEntry(before);
-            Refresh();
-        });
+        MoneyMenus.Move(services, wrong.Entry, wrong.ShouldBe, Refresh);
     }
 
     /// <summary>Brings in a card statement (CSV or OFX) for the card picked. Returns what to say.</summary>
@@ -229,15 +230,31 @@ public sealed partial class CardsViewModel : ObservableObject
             services.Store.SaveEntry(entry);
         services.Settings.Bank = bank.WithSeen(fresh.Select(l => l.Key));
         // A copy is kept for the month-end pack.
+        CardStatementFile? copy = null;
+        var copies = services.Settings.CardStatements.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         try
         {
-            CardStatementKeeping.Keep(services, card, fileName, text, statement.Lines);
+            copy = CardStatementKeeping.Keep(services, card, fileName, text, statement.Lines);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Webignite.Data.AppLog.Write("Keeping a card statement for the month-end", e);
         }
         Refresh();
+        if (made.Count > 0)
+            services.OfferUndo($"Brought in {Path.GetFileName(fileName)}", () =>
+            {
+                foreach (var entry in made)
+                    services.Store.DeleteEntry(entry.Id);
+                // Its lines can come in again, for another card say.
+                var keys = fresh.Select(l => l.Key).ToHashSet(StringComparer.Ordinal);
+                var now = services.Settings.Bank;
+                services.Settings.Bank = now with { Seen = [.. now.Seen.Where(k => !keys.Contains(k))] };
+                if (copy is not null && !copies.Contains(copy.Id))
+                    services.Settings.CardStatements = [.. services.Settings.CardStatements.Where(c => c.Id != copy.Id)];
+                Message = "Took the statement's spends out again.";
+                Refresh();
+            });
         var refunds = made.Count(e => e.Amount < 0);
         var spends = made.Count - refunds;
         var said = made.Count == 0 ? "Nothing new on that statement."

@@ -125,7 +125,9 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             FormMessage = "Type amounts as numbers, like 99 or 250,00, or leave them empty.";
             return;
         }
-        var renewal = (editing ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = Today, Created = DateTimeOffset.UtcNow }) with
+        // Onto the renewal as it is stored now: it may have been renewed since this opened.
+        var stored = editing is { } was ? Stored(was) ?? was : null;
+        var renewal = (stored ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = Today, Created = DateTimeOffset.UtcNow }) with
         {
             Name = FormName.Trim(),
             Kind = FormKind.Kind,
@@ -162,8 +164,17 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     private static string? Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    private Renewal? Stored(Renewal renewal) => services.Store.ListRenewals().FirstOrDefault(r => r.Id == renewal.Id);
+
     public void MarkRenewed(Renewal renewal)
     {
+        // Renewed on the other PC already, or gone: nothing to do twice.
+        if (Stored(renewal) is not { } now || now.RenewsOn != renewal.RenewsOn)
+        {
+            Refresh();
+            return;
+        }
+        renewal = now;
         var (next, expense) = services.Store.MarkRenewed(renewal, Today, CompanyBilling.ForCustomer(services.Documents.List(), renewal.ClientName) ?? services.OnlyCompany);
         Message = $"{renewal.Name} now renews on {next.RenewsOn:d MMM yyyy}."
                   + (renewal.Cost is > 0 ? $" {Money.Show(renewal.Cost.Value)} was added to this month's expenses." : "");
@@ -179,6 +190,7 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     public void Remove(Renewal renewal)
     {
+        renewal = Stored(renewal) ?? renewal;
         services.Store.DeleteRenewal(renewal.Id);
         Refresh();
         services.OfferUndo($"Removed {renewal.Name}", () =>

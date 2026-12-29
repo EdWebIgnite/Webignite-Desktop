@@ -62,7 +62,7 @@ public partial class DocumentsViewModel
             services.ShowNote?.Invoke("It can't be voided", locked, null);
             return;
         }
-        services.Documents.Change(now.Id, s => OwnInvoicing.Void(s, DateTimeOffset.Now));
+        services.Documents.Void(now.Id, DateTimeOffset.Now);
         Refresh();
     }
 

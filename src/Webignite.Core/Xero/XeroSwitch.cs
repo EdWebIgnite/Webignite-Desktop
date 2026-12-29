@@ -20,7 +20,14 @@ public static class XeroSwitch
     /// accepted, declined or invoiced is history and is left as it is.
     /// </summary>
     public static bool CanTakeOver(StoredDocument s) =>
-        s.Status == DocumentStatus.InXero && s.Own is null && s.Settled is null;
+        s.Status == DocumentStatus.InXero && s.Own is null && s.Settled is null || HalfWritten(s);
+
+    /// <summary>
+    /// A draft that was being written to Xero when it was cut off, so nobody knows whether Xero got it. With Xero off
+    /// there is nothing left to check it with, and it would stay locked: Ignis runs it as a draft of its own.
+    /// </summary>
+    public static bool HalfWritten(StoredDocument s) =>
+        s is { Own: null, Settled: null, Status: DocumentStatus.Draft or DocumentStatus.AwaitingApproval, Xero.State: XeroWriteState.Writing or XeroWriteState.Uncertain };
 
     /// <summary>
     /// The same quote or invoice run by Ignis from now on, its Xero copy kept in <see cref="StoredDocument.FromXero"/>
@@ -33,6 +40,8 @@ public static class XeroSwitch
     {
         if (!CanTakeOver(s))
             return null;
+        if (HalfWritten(s))
+            return s with { Xero = new XeroLink { ContactId = s.Xero.ContactId } };
         var number = s.Xero.Number ?? s.Document.Number;
         var link = s.Xero.Id is null ? null : s.Xero;
         var final = !string.IsNullOrWhiteSpace(number) && (s.Delivery.Approved is not null || s.Xero.Status is { } status && !XeroStatuses.IsDraft(status));

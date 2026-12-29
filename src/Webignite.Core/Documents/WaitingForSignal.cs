@@ -40,6 +40,16 @@ public static class WaitingForSignal
         all.Where(s => IsWaiting(s) && string.Equals(s.Waiting!.By, device, StringComparison.OrdinalIgnoreCase))
             .OrderBy(s => s.Waiting!.Since).ToList();
 
+    /// <summary>
+    /// Those this PC numbered and was about to mail when Ignis closed: final, their mail not known to have gone. They are
+    /// never mailed again by themselves, as the mail may have gone just before; the person is told instead.
+    /// </summary>
+    public static IReadOnlyList<StoredDocument> CutShort(IEnumerable<StoredDocument> all, string device) =>
+        [.. all.Where(s => s is { Status: DocumentStatus.Issued, Waiting: { Email: true } wait } && string.Equals(wait.By, device, StringComparison.OrdinalIgnoreCase))];
+
+    /// <summary>What the note says about one of <see cref="CutShort"/>.</summary>
+    public const string CutShortWhy = "Ignis closed before its mail was sent. Check Sent before emailing it.";
+
     /// <summary>Sets it waiting. Null when it isn't a draft any more (made final or sent meanwhile).</summary>
     public static StoredDocument? Start(StoredDocument s, string device, bool email, string? to, DateTimeOffset now, string? cc = null) =>
         !CanWait(s) ? null

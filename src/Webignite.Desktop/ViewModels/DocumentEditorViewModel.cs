@@ -211,7 +211,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
     {
         if (!HasContent)
             return;
-        if (IsEditable)
+        if (IsEditable && (changed || stored is null))
             Save();
         var source = stored ?? new StoredDocument { Id = StoredDocument.NewId(), Document = Build() };
         var copy = services.Documents.Copy(source, kind, services.Settings.Documents, DateOnly.FromDateTime(DateTime.Today));
@@ -334,7 +334,7 @@ public partial class DocumentEditorViewModel : ViewModelBase
     {
         var discount = DocumentDiscount.Read(DiscountText);
         var company = PickedCompany;
-        var doc = DocumentDefaults.Complete(new Document
+        var doc = DocumentDefaults.Complete(DocumentDefaults.TakenInHand(new Document
         {
             Kind = Kind,
             Number = string.IsNullOrWhiteSpace(NumberText) ? null : NumberText.Trim(),
@@ -351,8 +351,11 @@ public partial class DocumentEditorViewModel : ViewModelBase
             Lines = Lines.Select(row => row.ToLine()).OfType<Line>().ToList(),
             Fields = TypedFields(),
             CompanyId = stored?.Document.CompanyId,
-        }, documentSettings, DateOnly.FromDateTime(DateTime.Today), company);
-        // One brought in keeps its figures; it still says which company it is from.
+            // Set by an assistant, a copy or a spreadsheet and not shown here: kept.
+            Terms = stored?.Document.Terms,
+            Currency = stored?.Document.Currency,
+        }), documentSettings, DateOnly.FromDateTime(DateTime.Today), company);
+        // One read from Xero keeps its figures; it still says which company it is from.
         return company is not null && doc.CompanyId != company.Id ? doc with { CompanyId = company.Id } : doc;
     }
 
@@ -376,15 +379,18 @@ public partial class DocumentEditorViewModel : ViewModelBase
         if (loading)
             return;
         changed = true;
-        var doc = Build();
+        // Once it can't be changed it shows its own figures, not what today's settings would make of it.
+        var doc = !IsEditable && stored is { } final ? final.Document : Build();
+        foreach (var row in Lines)
+            row.Currency = doc.Currency;
         if (DateValue is null && doc.Date is not null)
             ShowDates(doc);
-        Subtotal = Money.Show(doc.Subtotal ?? 0, doc.Currency);
+        Subtotal = Money.Show(doc.Subtotal ?? doc.LinesTotal(), doc.Currency);
         DiscountShown = doc.Discount() is > 0 and var off ? "− " + Money.Show(off, doc.Currency) : "";
         DiscountLabel = DocumentDiscount.Label(doc);
         Vat = doc.VatRate is not null || doc.TaxTotal is > 0 ? Money.Show(doc.TaxTotal ?? 0, doc.Currency) : "";
         VatLabel = doc.VatRate is { } rate ? $"VAT {rate:0.##}%" : "VAT";
-        Total = Money.Show(doc.Total ?? 0, doc.Currency);
+        Total = Money.Show(doc.Total ?? Money.Cents(doc.NetSubtotal() + (doc.TaxTotal ?? 0)), doc.Currency);
         DateText = doc.Date?.ToString("d MMM yyyy") ?? "";
         DueText = doc.DueOrExpiryDate?.ToString("d MMM yyyy") ?? "";
         if (!SaveState.StartsWith("Saved ", StringComparison.Ordinal))

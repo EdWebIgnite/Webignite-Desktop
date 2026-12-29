@@ -22,6 +22,7 @@ public sealed partial class StudioViewModel : ViewModelBase, IRefreshable, IDisp
         Demo = demo;
         Show = show;
         services.Projects.Changed += WorkChanged;
+        services.SiteWatch.Checked += Refresh;
         Refresh();
     }
 
@@ -222,7 +223,11 @@ public sealed partial class StudioViewModel : ViewModelBase, IRefreshable, IDisp
             services.Go.Project(line.ProjectId);
     }
 
-    public void Dispose() => services.Projects.Changed -= WorkChanged;
+    public void Dispose()
+    {
+        services.Projects.Changed -= WorkChanged;
+        services.SiteWatch.Checked -= Refresh;
+    }
 }
 
 /// <summary>The pictures Studio can show.</summary>

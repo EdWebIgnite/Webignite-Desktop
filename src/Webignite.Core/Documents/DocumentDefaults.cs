@@ -2,6 +2,17 @@ namespace Webignite.Core.Documents;
 
 public static class DocumentDefaults
 {
+    /// <summary>
+    /// A draft brought in from a spreadsheet, once it is changed here: a draft like any other from then on, with its
+    /// totals worked out from the lines rather than kept as they came in. Anything else is returned as it is.
+    /// </summary>
+    public static Document TakenInHand(Document document) => document.Origin != DocumentOrigin.Import ? document : document with
+    {
+        Origin = DocumentOrigin.New,
+        Lines = [.. document.Lines.Select(l => l with { SourceLineTotal = null })],
+        Subtotal = null, TaxTotal = null, Total = null, AmountPaid = null, BalanceDue = null,
+    };
+
     /// <summary>Days typed for "due after" or "expires after": a whole number from 0 to 365, else null.</summary>
     public static int? ParseDays(string? text) =>
         int.TryParse(text?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var days)
@@ -34,7 +45,7 @@ public static class DocumentDefaults
 
         var date = document.Date ?? today;
         if (company is not null)
-            document = CompanyBilling.Apply(document with { CompanyId = company.Id }, company);
+            document = CompanyBilling.Apply(document, company);
         // A company's document completed without the company to hand keeps the VAT it was given.
         var rate = company is not null ? CompanyBilling.VatRate(company, date)
             : document.CompanyId is not null ? document.VatRate

@@ -53,7 +53,7 @@ public sealed class DocumentService(LocalStore store)
 
     /// <summary>A new draft copied from another: the same customer, lines and notes, with fresh dates.</summary>
     public StoredDocument Copy(StoredDocument source, DocumentKind kind, DocumentSettings settings, DateOnly today) =>
-        store.Save(DocumentCopies.Copy(source, kind, settings, today));
+        store.Save(DocumentCopies.Copy(source, kind, settings, today, store.CompanyFor(source.Document.Customer.Name, source.Document.CompanyId)));
 
     /// <summary>Changes a document as stored now. Null when it was deleted.</summary>
     public StoredDocument? Change(string id, Func<StoredDocument, StoredDocument?> change) => store.Update(id, change);
@@ -77,7 +77,7 @@ public sealed class DocumentService(LocalStore store)
     /// Deletes a quote or invoice that has never been in Xero (<see cref="Approvals.CanDeleteHere"/>), as it is stored
     /// now, on the other PC too. The lines its payments left under Money received go with it, so nothing points at an
     /// invoice that isn't there. Returns what was deleted, for Undo (<see cref="Restore(DeletedDocument)"/>), or null
-    /// with why when it can't be: it went to Xero meanwhile, is gone already, or is a deposit a final invoice takes off.
+    /// with why when it can't be: it went to Xero meanwhile, is gone already, is a deposit a final invoice takes off, or is a quote with a deposit no invoice takes off yet.
     /// </summary>
     public DeletedDocument? Delete(string id, out string? problem)
     {
@@ -94,6 +94,11 @@ public sealed class DocumentService(LocalStore store)
             problem = $"{OwnInvoicing.NumberOf(final) ?? "The final invoice"} takes this deposit off. Delete that invoice first.";
             return null;
         }
+        if (Deposits.HoldsQuote(gone, store.List(DocumentKind.Invoice)) is { } holds)
+        {
+            problem = holds;
+            return null;
+        }
         var payments = store.ListAllEntries().Where(e => e.DocumentId == gone.Id).ToList();
         foreach (var payment in payments)
             store.DeleteEntry(payment.Id);
@@ -102,7 +107,30 @@ public sealed class DocumentService(LocalStore store)
             SaveLeftOut(XeroLeftOuts.Add(LeftOut(), gone, DateTimeOffset.UtcNow));
         SaveDeletedNumbers(DeletedNumbers.Add(GoneNumbers, gone));
         store.DeleteDocument(gone.Id);
+        FreeQuoteOf(gone);
         return new DeletedDocument(gone, payments);
+    }
+
+    /// <summary>
+    /// Voids an invoice made final here. The quote it was made from is accepted again, so it can be invoiced once more.
+    /// Null when it was deleted; as it was when it can't be voided.
+    /// </summary>
+    public StoredDocument? Void(string id, DateTimeOffset now)
+    {
+        StoredDocument? made = null;
+        var saved = store.Update(id, s => made = OwnInvoicing.Void(s, now));
+        if (made is not null)
+            FreeQuoteOf(made);
+        return saved;
+    }
+
+    /// <summary>What follows once an invoice was voided another way: its quote is accepted again.</summary>
+    public void Voided(StoredDocument invoice) => FreeQuoteOf(invoice);
+
+    private void FreeQuoteOf(StoredDocument invoice)
+    {
+        if (invoice.FromQuote is { } quoteId && store.List(DocumentKind.Invoice) is var invoices)
+            store.Update(quoteId, q => OwnInvoicing.FreeQuote(q, invoices));
     }
 
     /// <summary>What the next number of a kind is counted from: the documents here, and the numbers of deleted ones.</summary>
@@ -132,6 +160,9 @@ public sealed class DocumentService(LocalStore store)
         SaveDeletedNumbers(DeletedNumbers.Without(GoneNumbers, deleted.Document));
         foreach (var payment in deleted.Payments)
             store.SaveEntry(payment);
+        // Its quote is invoiced again.
+        if (deleted.Document is { Own.Voided: null, FromQuote: { } quoteId })
+            store.Update(quoteId, q => OwnInvoicing.MarkInvoiced(q, DateTimeOffset.Now));
         return Restore(deleted.Document);
     }
 
@@ -187,7 +218,8 @@ public sealed class DocumentService(LocalStore store)
         store.Update(id, s => s with { Delivery = s.Delivery with { Chased = now, ChaseCount = s.Delivery.ChaseCount + 1 } });
 
     /// <summary>Ticks off a document's open follow-up and reminder to-dos, once the mail went or it's settled.</summary>
-    public void TickOffChasing(string id, DateTimeOffset now) => store.TickOffChasing(id, now);
+    /// <remarks>Returns the to-dos that were open, so Undo can open them again.</remarks>
+    public IReadOnlyList<Webignite.Core.Tasks.TaskItem> TickOffChasing(string id, DateTimeOffset now) => store.TickOffChasing(id, now);
 
     // Taking money off again (OwnInvoicing.TakeOff, SupplierBills.Unpay)
 
@@ -247,8 +279,13 @@ public sealed class DocumentService(LocalStore store)
     // Credit held for clients (ClientCredit)
 
     /// <summary>How much credit the client has with the company: paid over invoices and not yet used or paid back.</summary>
-    public decimal CreditHeld(string client, string? companyId) =>
-        ClientCredit.Held(ClientNames.All(store.ListClients(), client), companyId, store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice));
+    /// <param name="currency">Only credit in this currency; any when left out.</param>
+    public decimal CreditHeld(string client, string? companyId, string? currency = null) =>
+        ClientCredit.Held(ClientNames.All(store.ListClients(), client), companyId, store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice), currency);
+
+    /// <summary>The client's credit with each company and in each currency on its own, the most first.</summary>
+    public IReadOnlyList<HeldCredit> CreditByCompany(string client) =>
+        ClientCredit.ByCompany(ClientNames.All(store.ListClients(), client), store.ListEntries(DateOnly.MinValue, DateOnly.MaxValue), store.List(DocumentKind.Invoice));
 
     /// <summary>
     /// Sets the client's credit against the invoice made here, as a payment from credit. No money entry is added, as no
@@ -258,20 +295,20 @@ public sealed class DocumentService(LocalStore store)
     {
         if (store.Get(id) is not { } invoice)
             return null;
-        var held = CreditHeld(invoice.Document.Customer.Name, invoice.Document.CompanyId);
+        var held = CreditHeld(invoice.Document.Customer.Name, invoice.Document.CompanyId, Money.CurrencyOf(invoice.Document.Currency));
         return held > 0 ? store.Update(id, s => ClientCredit.Use(s, held, date, now)) : null;
     }
 
     /// <summary>Keeps an amount as credit for the client, e.g. what they paid over an invoice.</summary>
-    public Webignite.Core.Finance.MoneyEntry KeepCredit(string client, decimal amount, DateOnly date, string? companyId, string? note, DateTimeOffset now) =>
-        store.SaveEntry(ClientCredit.Keep(client, amount, date, companyId, note, now));
+    public Webignite.Core.Finance.MoneyEntry KeepCredit(string client, decimal amount, DateOnly date, string? companyId, string? note, DateTimeOffset now, string? currency = null) =>
+        store.SaveEntry(ClientCredit.Keep(client, amount, date, companyId, note, now, currency: currency));
 
     /// <summary>Records credit paid back to the client. Null, with the reason, when it can't be.</summary>
     public (Webignite.Core.Finance.MoneyEntry? Entry, string? Problem) RefundCredit(string client, decimal? amount, DateOnly? date, string? companyId, DateTimeOffset now, string? currency = null)
     {
-        if (ClientCredit.CheckRefund(amount, date, CreditHeld(client, companyId), DateOnly.FromDateTime(now.LocalDateTime), currency) is { } problem)
+        if (ClientCredit.CheckRefund(amount, date, CreditHeld(client, companyId, currency), DateOnly.FromDateTime(now.LocalDateTime), currency) is { } problem)
             return (null, problem);
-        return (store.SaveEntry(ClientCredit.Refund(client, amount!.Value, date!.Value, companyId, now)), null);
+        return (store.SaveEntry(ClientCredit.Refund(client, amount!.Value, date!.Value, companyId, now, currency)), null);
     }
 }
 

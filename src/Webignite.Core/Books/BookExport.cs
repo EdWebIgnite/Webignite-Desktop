@@ -19,15 +19,43 @@ public static class BookExport
 
     /// <summary>
     /// Every entry for one company: with <paramref name="companyId"/> null, what has no company; otherwise that
-    /// company's and what has none (from before companies were set up), as the numbering does.
+    /// company's, and with <paramref name="withRest"/> also what has none, from before companies were set up. Only one
+    /// company's books may hold those (<see cref="CompanyBilling.HoldsTheRest"/>), or they are counted twice.
+    /// Books are kept in one currency, <paramref name="currency"/>: what is in another is left out, as it can't be added in.
     /// <paramref name="inBankAtStart"/> is what was in its bank account before the first of them (<see cref="Journals.Opening"/>).
     /// </summary>
     public static IReadOnlyList<JournalEntry> For(string? companyId, IEnumerable<StoredDocument> documents, IEnumerable<MoneyEntry> money,
-        IEnumerable<SupplierBill> bills, IReadOnlyCollection<Account> chart, decimal inBankAtStart = 0)
+        IEnumerable<SupplierBill> bills, IReadOnlyCollection<Account> chart, decimal inBankAtStart = 0, bool withRest = true,
+        People.CompanySettings? companies = null, string? currency = null)
     {
-        bool Mine(string? id) => id is null || id == companyId;
-        var entries = Postings.Books(documents.Where(d => Mine(d.Document.CompanyId)), money.Where(m => Mine(m.CompanyId)), bills.Where(b => Mine(b.CompanyId)), chart);
+        bool Mine(string? id) => id is null ? withRest : id == companyId;
+        bool Same(string code) => currency is null || code == Money.CurrencyOf(currency);
+        var entries = Postings.Books(documents.Where(d => Mine(d.Document.CompanyId) && Same(Money.CurrencyOf(d.Document.Currency))),
+            money.Where(m => Mine(m.CompanyId) && Same(MoneyCurrency.Of(m, companies ?? new People.CompanySettings()))), bills.Where(b => Mine(b.CompanyId)), chart);
         return entries.Count > 0 && Journals.Opening(inBankAtStart, entries[0].Date, chart) is { } opening ? [opening, .. entries] : entries;
+    }
+
+    /// <summary>
+    /// What these books leave out that the person may look for in them: money and invoices with no company, which are in
+    /// another company's books, and what is in another currency. Empty when nothing is left out.
+    /// </summary>
+    public static string LeftOut(string? companyId, IEnumerable<StoredDocument> documents, IEnumerable<MoneyEntry> money, IEnumerable<SupplierBill> bills,
+        People.CompanySettings companies, string? currency)
+    {
+        var holds = CompanyBilling.HoldsTheRest(companies, companyId);
+        bool Mine(string? id) => id is null ? holds : id == companyId;
+        var made = documents.Where(d => d.Own is not null && d.Document.Kind == DocumentKind.Invoice).ToList();
+        var typed = money.Where(m => m.DocumentId is null && m.BillId is null).ToList();
+        var said = new List<string>();
+        if (!holds && companies.Companies.Count > 0
+            && (made.Any(d => d.Document.CompanyId is null) || typed.Any(m => m.CompanyId is null) || bills.Any(b => b.CompanyId is null)))
+            said.Add($"Money and invoices with no company are in {companies.Companies[0].Name}'s books, not these.");
+        var code = Money.CurrencyOf(currency);
+        var others = made.Count(d => Mine(d.Document.CompanyId) && Money.CurrencyOf(d.Document.Currency) != code)
+            + typed.Count(m => Mine(m.CompanyId) && MoneyCurrency.Of(m, companies) != code);
+        if (others > 0)
+            said.Add($"{others} invoices, payments or expenses in another currency are left out: these books are in {code}.".Replace("1 invoices, payments or expenses in another currency are", "1 invoice, payment or expense in another currency is", StringComparison.Ordinal));
+        return string.Join(" ", said);
     }
 
     /// <summary>The problems that stop the books being right: an entry that doesn't balance, or a trial balance that doesn't.</summary>

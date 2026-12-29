@@ -35,6 +35,11 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
+    // What the totals count: money in the currency of the company picked, or the one all of them use (MoneyCurrency.Page).
+    internal string PageCurrency => MoneyCurrency.Page(services.Settings.Companies, Companies.CompanyId);
+
+    internal string CurrencyOf(MoneyEntry entry) => MoneyCurrency.Of(entry, services.Settings.Companies);
+
     /// <summary>All companies or one: the month, the bills and what is added follow it.</summary>
     public CompanySwitch Companies { get; }
 
@@ -222,7 +227,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
             Amount = Money.Parse(InAmount) ?? 0,
             Party = Blank(InFrom),
             Note = Blank(InNote),
-            CompanyId = Companies.CompanyId,
+            CompanyId = BankCompany,
             Created = DateTimeOffset.UtcNow,
         };
         if (Problem(entry) is { } problem)
@@ -246,7 +251,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
             Amount = Money.Parse(OutAmount) ?? 0,
             Party = Blank(OutTo),
             Category = OutCategory,
-            CompanyId = Companies.CompanyId,
+            CompanyId = BankCompany,
             Created = DateTimeOffset.UtcNow,
         };
         if (Problem(entry) is { } problem)
@@ -274,6 +279,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
             Amount = Money.Parse(RecAmount) ?? 0,
             DayOfMonth = int.TryParse(RecDay.Trim(), out var day) ? day : 0,
             Category = RecCategory,
+            CompanyId = BankCompany,
             Starts = Dates.MonthStart(Today),
             Created = DateTimeOffset.UtcNow,
         };
@@ -299,7 +305,7 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         // Said, as it changes more than this page: the invoice or bill it paid is owed again.
         var owed = removed.Invoice is { } invoice ? $". {Webignite.Core.Documents.OwnInvoicing.NumberOf(invoice) ?? "The invoice"} is owed again"
             : removed.Bill is { } bill ? $". The bill from {bill.Supplier} is owed again" : "";
-        services.OfferUndo($"Removed {Money.Show(entry.Amount)}{(entry.Party is { } p ? " " + (entry.Kind == EntryKind.Received ? "from " : "to ") + p : "")}{owed}", () =>
+        services.OfferUndo($"Removed {Money.Show(entry.Amount, CurrencyOf(entry))}{(entry.Party is { } p ? " " + (entry.Kind == EntryKind.Received ? "from " : "to ") + p : "")}{owed}", () =>
         {
             services.Documents.PutBackMoney(removed, DateTimeOffset.Now);
             Refresh();
@@ -336,13 +342,22 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
 
     public void SetPaused(RecurringExpense recurring, bool paused)
     {
-        services.Store.SaveRecurring(RecurringExpenses.SetPaused(recurring, paused, Today));
+        // As it is stored now: its amount may have been changed on the other PC since this was shown.
+        if (Stored(recurring) is not { } now)
+        {
+            Refresh();
+            return;
+        }
+        services.Store.SaveRecurring(RecurringExpenses.SetPaused(now, paused, Today));
         services.CatchUpNow();
         Refresh();
     }
 
+    private RecurringExpense? Stored(RecurringExpense recurring) => services.Store.ListRecurring().FirstOrDefault(r => r.Id == recurring.Id);
+
     public void Stop(RecurringExpense recurring)
     {
+        recurring = Stored(recurring) ?? recurring;
         services.Store.DeleteRecurring(recurring.Id);
         Refresh();
         services.OfferUndo($"Stopped {recurring.Name}. Past months stay", () =>
@@ -355,6 +370,9 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
 
     private static string? Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    // The day the two date boxes were last filled in with.
+    private DateTime? datesFor;
+
     /// <summary>Shows the month. Monthly expenses that came round are added by <see cref="AppServices.CatchUp"/>.</summary>
     public void Refresh()
     {
@@ -364,6 +382,8 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
             expected?.Refresh();
         if (IsBooks)
             books?.Refresh();
+        if (IsCards)
+            cards?.Refresh();
         services.CatchUp();
         var entries = services.Store.ListEntries(Month, Month.AddMonths(1).AddDays(-1)).Where(e => Companies.Passes(e.CompanyId)).ToList();
         ShopList = services.Settings.Shops;
@@ -375,29 +395,40 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
         foreach (var e in entries.Where(e => e.Kind == EntryKind.Expense).OrderByDescending(e => e.Date))
             ExpenseRows.Add(new EntryRowViewModel(e, this) { Badge = Companies.Badge(e.CompanyId) });
 
-        MissingReceipts = string.Join(" ", new[] { Ledger.PersonalLine(entries), Receipts.MissingLine(entries) }.Where(l => !string.IsNullOrEmpty(l)));
-        var totals = Ledger.Months(entries, Month, 1)[0];
-        Received = Money.Show(totals.Received);
-        Expenses = Money.Show(totals.Expenses);
-        LeftOver = Money.Show(totals.LeftOver);
+        var currency = PageCurrency;
+        var companies = services.Settings.Companies;
+        var counted = MoneyCurrency.In(entries, companies, currency);
+        MissingReceipts = string.Join(" ", new[]
+        {
+            Ledger.PersonalLine(counted, currency), Ledger.CreditLine(counted, currency), MoneyCurrency.OtherLine(entries, companies, currency), Receipts.MissingLine(entries),
+        }.Where(l => !string.IsNullOrEmpty(l)));
+        var totals = Ledger.Months(counted, Month, 1)[0];
+        Received = Money.Show(totals.Received, currency);
+        Expenses = Money.Show(totals.Expenses, currency);
+        LeftOver = Money.Show(totals.LeftOver, currency);
         IsShort = totals.LeftOver < 0;
 
-        var recurring = services.Store.ListRecurring();
+        var recurring = services.Store.ListRecurring().Where(r => Companies.Passes(r.CompanyId)).ToList();
         RecurringRows.Clear();
         foreach (var r in recurring)
-            RecurringRows.Add(new RecurringRowViewModel(r, this));
-        var monthly = RecurringExpenses.MonthlyTotal(recurring, Today);
+            RecurringRows.Add(new RecurringRowViewModel(r, this) { Badge = Companies.Badge(r.CompanyId), Currency = MoneyCurrency.OfCompany(companies, r.CompanyId) });
+        var monthly = Money.ShowSum(recurring.GroupBy(r => MoneyCurrency.OfCompany(companies, r.CompanyId)).Select(g => (RecurringExpenses.MonthlyTotal(g, Today), (string?)g.Key)));
         RecurringSummary = recurring.Count == 0
             ? "Set up anything you pay every month once, and it is added to your expenses on its day."
-            : $"{Money.Show(monthly)} a month. Each one is added to your expenses on its day.";
+            : $"{monthly} a month. Each one is added to your expenses on its day.";
 
         ClientNames = ClientPicker.Names(services.Clients.List());
         OnPropertyChanged(nameof(ClientNames));
         RefreshBills();
 
         var defaultDate = (IsThisMonth ? Today : Month).ToDateTime(TimeOnly.MinValue);
-        InDate = defaultDate;
-        OutDate = defaultDate;
+        // Only when another month is shown (or a day went by), so a day picked stays while something else changes.
+        if (datesFor != defaultDate)
+        {
+            datesFor = defaultDate;
+            InDate = defaultDate;
+            OutDate = defaultDate;
+        }
 
         OnPropertyChanged(nameof(HasReceived));
         OnPropertyChanged(nameof(HasExpenses));
@@ -419,7 +450,7 @@ public partial class EntryRowViewModel(MoneyEntry entry, MoneyViewModel owner) :
     public string Detail => string.Join("  ·  ", new[] { entry.Category, entry.Note, entry.RecurringKey is null ? null : "Monthly" }
         .Where(s => !string.IsNullOrWhiteSpace(s)));
     public bool HasDetail => Detail.Length > 0;
-    public string Amount => Money.Show(entry.Amount);
+    public string Amount => Money.Show(entry.Amount, owner.CurrencyOf(entry));
 
     /// <summary>Which company it belongs to, while the page shows them all.</summary>
     public CompanyBadge? Badge { get; init; }
@@ -451,7 +482,14 @@ public partial class RecurringRowViewModel(RecurringExpense recurring, MoneyView
     public string Detail => recurring.Paused
         ? "Paused"
         : $"On the {Wording.DayOfMonth(recurring.DayOfMonth)} of the month" + (recurring.Category is { } c ? $"  ·  {c}" : "");
-    public string Amount => Money.Show(recurring.Amount);
+    public string Amount => Money.Show(recurring.Amount, Currency);
+
+    /// <summary>Its company's currency.</summary>
+    public string? Currency { get; init; }
+
+    /// <summary>Which company pays it, while the page shows them all.</summary>
+    public CompanyBadge? Badge { get; init; }
+
     public string PauseLabel => recurring.Paused ? "Resume" : "Pause";
     public bool IsPaused => recurring.Paused;
 
