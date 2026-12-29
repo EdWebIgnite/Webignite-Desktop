@@ -341,4 +341,113 @@ public sealed class PhoneChangesTests : IAsyncDisposable
         shell.Services.ForgetBusiness();
         Assert.Empty(shell.Services.Queue.Waiting());
     }
+
+    [Fact] // B5
+    public async Task An_entry_added_for_a_day_the_phone_doesnt_hold_says_it_is_on_the_pc()
+    {
+        await SignIn();
+        shell.ShowCalendarCommand.Execute(null);
+        var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        await calendar.Reading;
+
+        // Four months on: the PC keeps it, but the phone's copy only reaches two months ahead.
+        calendar.AddCommand.Execute(null);
+        var add = Assert.IsType<EntryEditViewModel>(shell.Current);
+        add.Name = "Dentist";
+        add.Day = new DateTimeOffset(Today.AddDays(120).ToDateTime(TimeOnly.MinValue));
+        add.SaveCommand.Execute(null);
+        Assert.StartsWith("Added to your calendar. It's on your PC, not here: only ", shell.Note!.Text, StringComparison.Ordinal);
+        Assert.EndsWith(" comes over to the phone.", shell.Note.Text, StringComparison.Ordinal);
+        Assert.Equal("Undo", shell.Note.ActionText);
+        await ThereAndBack();
+        Assert.Equal(Today.AddDays(120), Assert.Single(pcStore.ListEvents(Today.AddDays(100), Today.AddDays(140))).Date);
+        Assert.DoesNotContain(shell.Services.MyCalendar()!, e => e.Title == "Dentist");
+
+        // One for a day it holds says only that it was added.
+        await calendar.Reading;
+        calendar.AddCommand.Execute(null);
+        var near = Assert.IsType<EntryEditViewModel>(shell.Current);
+        near.Name = "Coffee with Pieter";
+        near.SaveCommand.Execute(null);
+        Assert.Equal("Added to your calendar.", shell.Note!.Text);
+    }
+
+    [Fact] // B12
+    public async Task An_entry_open_on_the_phone_is_still_found_once_google_gave_it_another_id()
+    {
+        await SignIn();
+        shell.ShowCalendarCommand.Execute(null);
+        var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        await calendar.Reading;
+        calendar.AddCommand.Execute(null);
+        var add = Assert.IsType<EntryEditViewModel>(shell.Current);
+        add.Name = "Coffee with Pieter";
+        add.Start = TimeSpan.FromHours(14);
+        add.SaveCommand.Execute(null);
+        await calendar.Reading;
+
+        // Opened straight away, under the id the phone gave it.
+        var mine = shell.Services.MyCalendar()!.Single(e => e.Title == "Coffee with Pieter").Id;
+        var page = new EventViewModel(shell, mine);
+        shell.Go(page);
+        await page.Reading;
+        Assert.Equal("Coffee with Pieter", page.Name);
+
+        diary.Renames = "google-1";
+        Assert.True((await ThereAndBack()) is { Calendar: true, Waiting: false });
+        Assert.DoesNotContain(shell.Services.MyCalendar()!, e => e.Id == mine);
+
+        // The same screen, and a reminder or widget made before the answer, still find it.
+        await page.ShownAsync();
+        Assert.False(page.MessageIsProblem);
+        Assert.Equal(("google-1", "Coffee with Pieter"), (page.Entry!.Id, page.Name));
+        shell.Open(PhonePlaces.Entry(mine));
+        var opened = Assert.IsType<EventViewModel>(shell.Current);
+        await opened.Reading;
+        Assert.Equal("google-1", opened.Entry!.Id);
+        Assert.Equal("google-1", shell.Services.EntryNow(mine));
+        Assert.Equal("dentist", shell.Services.EntryNow("dentist"));
+    }
+
+    [Fact] // B9
+    public async Task Move_to_next_week_is_the_coming_monday_wherever_the_week_starts()
+    {
+        pcStore.SaveTask(new TaskItem { Id = "bank", Title = "Phone the bank", Due = Today });
+        await SignIn();
+        var page = await MyDay();
+        page.OpenCommand.Execute(Row(page, "Phone the bank"));
+        var task = Assert.IsType<TaskViewModel>(shell.Current);
+        await task.Reading;
+        var was = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            // Weeks start on a Sunday in the US, and in South Africa as Android has it.
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+            task.MoveCommand.Execute("week");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = was;
+        }
+        var moved = Assert.Single(shell.Services.Queue.Waiting()).Day!.Value;
+        Assert.Equal(DayOfWeek.Monday, moved.DayOfWeek);
+        Assert.InRange(moved.DayNumber - Today.DayNumber, 1, 7);
+    }
+
+    [Fact] // B6
+    public async Task The_last_day_of_an_entry_over_several_days_is_not_the_next_appointment_nor_reminded_of()
+    {
+        // A conference from yesterday morning to tomorrow afternoon, a part for each day as Google's are kept.
+        var (from, to) = (Today.AddDays(-1).ToDateTime(new TimeOnly(9, 0)), Today.AddDays(1).ToDateTime(new TimeOnly(17, 0)));
+        pcStore.SaveEvent(new CalendarEvent { Id = "c1", Title = "Conference", Date = Today.AddDays(-1), Start = new TimeOnly(9, 0), End = new TimeOnly(23, 59), Span = new EventSpan(from, to, false, Today.AddDays(-1), new TimeOnly(9, 0)) });
+        pcStore.SaveEvent(new CalendarEvent { Id = "c2", Title = "Conference", Date = Today, Span = new EventSpan(from, to, false, Today, null) });
+        pcStore.SaveEvent(new CalendarEvent { Id = "c3", Title = "Conference", Date = Today.AddDays(1), Start = TimeOnly.MinValue, End = new TimeOnly(17, 0), Span = new EventSpan(from, to, false, Today.AddDays(1), TimeOnly.MinValue) });
+        await SignIn();
+
+        Assert.True(shell.Services.MyCalendar()!.Single(e => e.Id == "c3").Continues);
+        Assert.Equal("Nothing in the week ahead", PhoneWidgets.Next(shell.Services).What);
+        var midnight = Today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        Assert.Empty(PhoneReminders.Between(new PhoneReminderSettings { MinutesBefore = 10, Morning = null }, shell.Services.MyCalendar()!, [],
+            midnight.AddHours(-1), midnight.AddHours(1), System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

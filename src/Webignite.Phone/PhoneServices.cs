@@ -272,6 +272,14 @@ public sealed class PhoneServices : IAsyncDisposable
         Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy && MyCalendarCopies.Open(copy, Account.PersonalKey) is { } entries
             ? PhoneChanges.Over(entries, Queue.Waiting()) : null;
 
+    /// <summary>
+    /// The id an entry added on this phone has now: the PC's answer says so when it got another one there (an entry
+    /// Google keeps). The id itself for anything else.
+    /// </summary>
+    public string EntryNow(string id) =>
+        Sync.State.Me is { } me && Sync.PhoneAnswersOf(me) is { } copy && PhoneChanges.Open(copy, Account.PersonalKey) is { } answers
+        && answers.LastOrDefault(a => a.From == id && a.Became is not null) is { Became: { } became } ? became : id;
+
     /// <summary>A calendar came, but this phone hasn't the key for it: signed in before Ignis sent calendars, or from another PC.</summary>
     public bool CalendarLocked => Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy && MyCalendarCopies.Open(copy, Account.PersonalKey) is null;
 

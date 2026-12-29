@@ -50,7 +50,8 @@ public static class PhoneReminders
         var all = new List<PhoneReminder>();
         if (settings.MinutesBefore is { } before)
         {
-            foreach (var entry in entries.Where(e => e.Start is not null))
+            // A later day of an entry over several days, or over midnight, starts nothing: the PC doesn't remind of it either.
+            foreach (var entry in entries.Where(e => e.Start is not null && !e.Continues))
             {
                 var at = entry.Date.ToDateTime(entry.Start!.Value);
                 var where = entry.Location ?? (entry.JoinLink is null ? null : "online");
@@ -59,8 +60,11 @@ public static class PhoneReminders
             }
             foreach (var line in lines.Where(l => l is { Due: not null, DueTime: not null }))
             {
+                // The task's own choice on the PC comes first: no reminder, or how long before.
+                if (Reminders.LeadFor(line.RemindBefore, before) is not { } lead)
+                    continue;
                 var at = line.Due!.Value.ToDateTime(line.DueTime!.Value);
-                all.Add(new($"task:{line.Id}:{at:O}", at.AddMinutes(-before), line.Title, "Due at " + line.DueTime.Value.ToString("t", culture), PhonePlaces.Task(line.Id), line.Id));
+                all.Add(new($"task:{line.Id}:{at:O}", at - lead, line.Title, "Due at " + line.DueTime.Value.ToString("t", culture), PhonePlaces.Task(line.Id), line.Id));
             }
         }
         if (settings.Morning is { } morning)

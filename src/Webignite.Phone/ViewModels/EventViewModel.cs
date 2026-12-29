@@ -83,7 +83,13 @@ public sealed partial class EventViewModel(PhoneShell shell, string entryId) : P
     private async Task ReadAsync()
     {
         var mine = ++reading;
-        var found = await Task.Run(() => Services.MyCalendar()?.FirstOrDefault(e => e.Id == entryId));
+        var found = await Task.Run(() =>
+        {
+            var calendar = Services.MyCalendar();
+            // Added on this phone and since given another id on the PC (Google keeps it): the same entry, under that one.
+            return calendar?.FirstOrDefault(e => e.Id == entryId)
+                ?? (Services.EntryNow(entryId) is var now && now != entryId ? calendar?.FirstOrDefault(e => e.Id == now) : null);
+        });
         // A newer reading is on its way.
         if (mine != reading)
             return;
