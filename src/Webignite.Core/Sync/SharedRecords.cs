@@ -48,6 +48,9 @@ public static class SharedMerge
     /// </summary>
     public static StoredDocument Document(StoredDocument older, StoredDocument newer, bool combined = false) => OwnInvoicing.Settle(newer with
     {
+        // Made final on one of them while the other, not having heard yet, went on changing its draft: what was made
+        // final has its number and may be with the client, so its lines and amounts stand. The later copy's are a draft's.
+        Document = MadeFinalOnOneOnly(older, newer) && older.Own is not null ? older.Document : newer.Document,
         Delivery = new Delivery
         {
             Approved = Latest(older.Delivery.Approved, newer.Delivery.Approved),
@@ -67,6 +70,17 @@ public static class SharedMerge
         Own = Own(older.Own, newer.Own),
         Attachments = [.. newer.Attachments.Concat(older.Attachments).DistinctBy(a => a.Name, StringComparer.OrdinalIgnoreCase)],
     });
+
+    /// <summary>
+    /// One copy was made final in Ignis and the other is still the draft. Such a pair is never put together field by
+    /// field (<see cref="ThreeWay"/>), which would give the final one the draft's lines.
+    /// </summary>
+    public static bool MadeFinalOnOneOnly(StoredDocument one, StoredDocument other)
+    {
+        ArgumentNullException.ThrowIfNull(one);
+        ArgumentNullException.ThrowIfNull(other);
+        return (one.Own is null) != (other.Own is null);
+    }
 
     private static OwnIssue? Own(OwnIssue? older, OwnIssue? newer) => (older, newer) switch
     {

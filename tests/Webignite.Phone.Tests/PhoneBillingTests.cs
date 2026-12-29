@@ -138,6 +138,47 @@ public sealed class PhoneBillingTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_draft_changed_on_a_phone_that_hasnt_heard_never_rewrites_the_invoice_the_pc_made_final()
+    {
+        await SignIn(new DocumentSettings { UseXero = false, InvoiceDueDays = 14 });
+        var edit = await New(quote: false);
+        edit.ClientName = "karoo";
+        edit.PickClientCommand.Execute(Assert.Single(edit.Suggestions));
+        edit.AddPriceCommand.Execute(Assert.Single(edit.PriceChoices));
+        edit.SaveCommand.Execute(null);
+        var page = Assert.IsType<DocumentViewModel>(shell.Current);
+        await page.Reading;
+        await Both();
+        var id = Assert.Single(pcStore.List(DocumentKind.Invoice)).Id;
+        var total = pcStore.Get(id)!.Document.Total;
+
+        // Made final at the PC and sent to the server; the phone hasn't looked since.
+        var settings = pcStore.GetSetting<DocumentSettings>("documents") ?? new DocumentSettings();
+        pcStore.Update(id, s => CompanyBilling.Issue(s, pcStore.List(DocumentKind.Invoice), DateTimeOffset.Now, null,
+            settings.NextNumberFor(DocumentKind.Invoice), settings.QuoteExpiryDays, "INV-0900"));
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+
+        // Meanwhile, on the phone, its draft gets another line.
+        page.EditCommand.Execute(null);
+        var again = Assert.IsType<DocumentEditViewModel>(shell.Current);
+        again.AddLineCommand.Execute(null);
+        again.Lines[^1].Description = "Added on the phone";
+        again.Lines[^1].Quantity = "1";
+        again.Lines[^1].Price = "500";
+        again.SaveCommand.Execute(null);
+        await Both();
+        await Both();
+
+        // The invoice is what was made final, on both.
+        foreach (var kept in new[] { pcStore.Get(id)!, shell.Services.Store.Get(id)! })
+        {
+            Assert.Equal((DocumentStatus.Issued, "INV-0900"), (kept.Status, OwnInvoicing.NumberOf(kept)));
+            Assert.Equal(total, kept.Document.Total);
+            Assert.DoesNotContain(kept.Document.Lines, l => l.Description == "Added on the phone");
+        }
+    }
+
+    [Fact]
     public async Task An_invoice_made_on_the_phone_gets_its_number_goes_to_the_client_and_is_on_the_pc()
     {
         await SignIn(new DocumentSettings { UseXero = false, InvoiceDueDays = 14 });
