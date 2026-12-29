@@ -41,6 +41,9 @@ public sealed class ScreenRecorder
     /// <summary>Why there's no sound, when the microphone was asked for and couldn't be used.</summary>
     public string? SoundProblem { get; private set; }
 
+    /// <summary>Done when the recording is over: stopped, or ended by itself with why.</summary>
+    public Task Finished => finished.Task;
+
     /// <summary>Stops, finishes the file and returns once it can be played.</summary>
     public Task Stop()
     {
@@ -85,6 +88,8 @@ public sealed class ScreenRecorder
                     next = clock.Elapsed + interval;
             }
             microphone?.Stop();
+            if (microphone?.Failed is { } sound)
+                SoundProblem = "The sound stopped part way through. " + sound.Message;
             writer.Finish();
             finished.TrySetResult();
         }
@@ -201,6 +206,9 @@ internal sealed class Microphone : IDisposable
     private readonly ManualResetEventSlim stop = new();
     private Thread? thread;
 
+    /// <summary>What ended the sound before the recording did, if anything.</summary>
+    public Exception? Failed { get; private set; }
+
     private Microphone(IAudioClient client, IAudioCaptureClient capture)
     {
         this.client = client;
@@ -258,27 +266,40 @@ internal sealed class Microphone : IDisposable
         Check(client.Start());
         thread = new Thread(() =>
         {
-            var buffer = new byte[VideoWriter.AudioRate * VideoWriter.AudioBytesPerFrame];
-            while (!stop.Wait(10))
+            try
             {
-                while (capture.GetNextPacketSize(out var frames) >= 0 && frames > 0)
-                {
-                    if (capture.GetBuffer(out var data, out var count, out var flags, out _, out _) < 0)
-                        break;
-                    var length = (int)count * VideoWriter.AudioBytesPerFrame;
-                    if (buffer.Length < length)
-                        buffer = new byte[length];
-                    if ((flags & 2) != 0) // silent
-                        Array.Clear(buffer, 0, length);
-                    else
-                        Marshal.Copy(data, buffer, 0, length);
-                    capture.ReleaseBuffer(count);
-                    heard(buffer, length);
-                }
+                Listen(heard);
+            }
+            catch (Exception e)
+            {
+                // Any kind: this is a thread of its own, where an error nobody catches closes the app. The picture goes on.
+                Failed = e;
             }
         }) { IsBackground = true, Name = "Recording sound" };
         thread.SetApartmentState(ApartmentState.MTA);
         thread.Start();
+    }
+
+    private void Listen(Action<byte[], int> heard)
+    {
+        var buffer = new byte[VideoWriter.AudioRate * VideoWriter.AudioBytesPerFrame];
+        while (!stop.Wait(10))
+        {
+            while (capture.GetNextPacketSize(out var frames) >= 0 && frames > 0)
+            {
+                if (capture.GetBuffer(out var data, out var count, out var flags, out _, out _) < 0)
+                    break;
+                var length = (int)count * VideoWriter.AudioBytesPerFrame;
+                if (buffer.Length < length)
+                    buffer = new byte[length];
+                if ((flags & 2) != 0) // silent
+                    Array.Clear(buffer, 0, length);
+                else
+                    Marshal.Copy(data, buffer, 0, length);
+                capture.ReleaseBuffer(count);
+                heard(buffer, length);
+            }
+        }
     }
 
     public void Stop()

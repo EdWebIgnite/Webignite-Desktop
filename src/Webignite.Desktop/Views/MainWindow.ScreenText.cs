@@ -29,9 +29,8 @@ public partial class MainWindow
         if (services.ReadPictureText is not { } reader)
             return;
         string? text;
-        await using (var file = File.OpenRead(path))
+        using (var picture = UprightPicture.Read(path))
         {
-            using var picture = new Bitmap(file);
             text = await reader(Pixels(picture), picture.PixelSize.Width, picture.PixelSize.Height);
         }
         if (string.IsNullOrEmpty(text))
@@ -46,7 +45,7 @@ public partial class MainWindow
 
     private async Task ReadScreenText(AppServices services, Action<string>? read)
     {
-        if (!OperatingSystem.IsWindows() || readingScreen || services.ReadPictureText is not { } reader)
+        if (!OperatingSystem.IsWindows() || ScreenIsFrozen || services.ReadPictureText is not { } reader)
             return;
         readingScreen = true;
         var steppedAside = new List<(Window Window, WindowState Before)>();

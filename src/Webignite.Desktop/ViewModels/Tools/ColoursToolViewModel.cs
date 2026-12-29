@@ -143,7 +143,8 @@ public sealed partial class ColoursToolViewModel : ViewModelBase, IDisposable
     internal void SavePalette() =>
         services.Settings.Palette = new PaletteSettings { Swatches = [.. PaletteRows.Select(r => new Swatch(r.Name, r.Hex))] };
 
-    private IReadOnlyList<Swatch> PaletteNow => [.. PaletteRows.Select(r => new Swatch(r.Name, r.Hex))];
+    // As saved, which every change on screen is at once: the rows are only filled when Palette is opened.
+    private IReadOnlyList<Swatch> PaletteNow => services.Settings.Palette.Swatches;
 
     private void PutPalette(IReadOnlyList<Swatch> swatches)
     {

@@ -23,6 +23,14 @@ public partial class MainViewModel
 
     public bool IsSplit => Beside is not null;
 
+    /// <summary>The page beside is the one being worked in (clicked or typed in last), so Esc, Ctrl+N and F5 are for it.</summary>
+    public bool InBeside { get; set; }
+
+    /// <summary>The page Esc, Ctrl+N, F5 and the mouse's back button are for.</summary>
+    public PageHost Working => InBeside && Beside is { } beside ? beside : Current;
+
+    partial void OnBesideChanged(PageHost? value) => InBeside = false;
+
     partial void OnMainShareChanged(double value)
     {
         var kept = TabRules.Share(value);
@@ -81,6 +89,8 @@ public partial class MainViewModel
         if (Beside is not { } host)
             return;
         Beside = null;
+        // On screen until now, so not one nobody has looked at for a while.
+        host.LastSeen = DateTimeOffset.Now;
         Tabs.Insert(Tabs.IndexOf(Current) + 1, host);
         OnPropertyChanged(nameof(ShowTabs));
     }

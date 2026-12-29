@@ -12,12 +12,17 @@ public partial class PlannerView : UserControl
     private static readonly DataFormat<string> WeekDrag = DataFormat.CreateInProcessFormat<string>("webignite-week-item");
     private PointerPressedEventArgs? pressed;
     private Point pressedAt;
-    private AgendaItemViewModel? dragging;
+    // What is being dragged, for whichever week it is dropped on: two can be open side by side.
+    private static AgendaItemViewModel? dragging;
+    private AgendaItemViewModel? picked;
 
     public PlannerView()
     {
         InitializeComponent();
         AgendaChipMenus.Listen(this, () => Week is { } week ? week.Refresh : null);
+        // Let go without dragging, or pressed on something else: nothing is held any more.
+        AddHandler(PointerPressedEvent, (_, _) => pressed = null, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => pressed = null, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(DragDrop.DragOverEvent, DraggedOver);
         AddHandler(DragDrop.DropEvent, Dropped);
         // Whole weekday names while a day is wide enough for WEDNESDAY, short ones (WED) when it isn't.
@@ -32,22 +37,22 @@ public partial class PlannerView : UserControl
         pressed = null;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
-        dragging = (sender as Control)?.DataContext switch
+        picked = (sender as Control)?.DataContext switch
         {
             AgendaItemViewModel item => item,
             TimedItem timed => timed.Item,
             _ => null,
         };
         // A double-click opens what it is about: the task, the invoice or quote, or the diary at that day.
-        if (e.ClickCount == 2 && dragging is not null && Week is { } week)
+        if (e.ClickCount == 2 && picked is not null && Week is { } week)
         {
             e.Handled = true;
-            var open = dragging;
-            dragging = null;
+            var open = picked;
+            picked = null;
             week.Open(open.Item);
             return;
         }
-        if (dragging is null || dragging.IsQuote || dragging.IsInvoice)
+        if (picked is null || picked.IsQuote || picked.IsInvoice)
             return;
         pressed = e;
         pressedAt = e.GetPosition(this);
@@ -65,8 +70,15 @@ public partial class PlannerView : UserControl
         pressed = null;
         var data = new DataTransfer();
         data.Add(DataTransferItem.Create(WeekDrag, "item"));
-        await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Move);
-        dragging = null;
+        dragging = picked;
+        try
+        {
+            await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            dragging = null;
+        }
     }
 
     private static Border? Target(DragEventArgs e) =>

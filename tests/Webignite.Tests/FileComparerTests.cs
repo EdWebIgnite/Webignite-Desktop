@@ -98,7 +98,7 @@ public sealed class FileComparerTests : IDisposable
         Write("empty2.txt", "");
 
         var progress = new List<DuplicateProgress>();
-        var sets = FileComparer.Duplicates(root, new Told(progress), TestContext.Current.CancellationToken);
+        var sets = FileComparer.Duplicates(root, new Told(progress), TestContext.Current.CancellationToken).Sets;
 
         Assert.Equal(2, sets.Count);
         Assert.Equal(["Copy of work/logo final.psd", "logo.psd"], sets[0].Paths.Select(p => Path.GetRelativePath(root, p).Replace('\\', '/')));

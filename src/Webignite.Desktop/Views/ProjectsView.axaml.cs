@@ -391,12 +391,41 @@ public partial class ProjectsView : FullBleedView
     // A box rebuilt open after a card was added takes the cursor straight back.
     private void CardBoxLoaded(object? sender, RoutedEventArgs e)
     {
-        if (sender is TextBox { IsVisible: true } box && box.DataContext is BoardColumn { Add.IsTyping: true })
-            box.Focus();
+        AddBoxLoaded(sender, e);
+    }
+
+    private static AddTaskRow? AddOf(object? box) => (box as Control)?.DataContext switch
+    {
+        AddTaskRow add => add,
+        BoardColumn column => column.Add,
+        _ => null,
+    };
+
+    // The boxes for a new task are made again whenever the tasks are listed; the one the cursor was in gets it back.
+    private void AddBoxEntered(object? sender, FocusChangedEventArgs e)
+    {
+        if (AddOf(sender) is { } add)
+            add.HasCursor = true;
+    }
+
+    private void AddBoxLeft(object? sender, RoutedEventArgs e)
+    {
+        if (AddOf(sender) is { } add)
+            add.HasCursor = false;
+    }
+
+    private void AddBoxLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox { IsEffectivelyVisible: true } box || AddOf(box) is not { TakesCursor: true } add)
+            return;
+        add.TakesCursor = false;
+        box.Focus();
+        box.CaretIndex = box.Text?.Length ?? 0;
     }
 
     private void CardBoxLeft(object? sender, RoutedEventArgs e)
     {
+        AddBoxLeft(sender, e);
         if ((sender as Control)?.DataContext is BoardColumn { Add: { } add } && add.Title.Trim().Length == 0)
             add.IsTyping = false;
     }
@@ -952,14 +981,20 @@ public partial class ProjectsView : FullBleedView
         {
             // The value in full, not rounded as the cell shows it, and saved only when changed, so 2.125 stays 2.125.
             var typed = cell.Typed;
+            var leave = false;
             var box = new TextBox { Text = typed, Width = 200, PlaceholderText = cell.Field.Kind == FieldKind.Number ? "A number, then Enter" : "Type, then Enter" };
             box.KeyDown += (_, k) =>
             {
                 if (k.Key is not (Key.Enter or Key.Escape))
                     return;
                 k.Handled = true;
+                leave = k.Key == Key.Escape;
                 flyout.Hide();
-                if (k.Key == Key.Enter && (box.Text ?? "") != typed)
+            };
+            // Enter, or a click anywhere else, keeps what was typed; only Esc doesn't.
+            flyout.Closed += (_, _) =>
+            {
+                if (!leave && (box.Text ?? "") != typed)
                     cell.Page.FieldsPart.SetFieldValue(cell.TaskId, cell.Field.Id, box.Text ?? "");
             };
             flyout.Content = box;
@@ -1130,14 +1165,16 @@ public partial class ProjectsView : FullBleedView
     private static readonly DataFormat<string> MatrixDrag = DataFormat.CreateInProcessFormat<string>("webignite-matrix-task");
     private PointerPressedEventArgs? matrixPressed;
     private Point matrixPressedAt;
-    private TaskRow? matrixDragging;
+    // What is being dragged, for whichever My day it is dropped on, and the card last pressed.
+    private static TaskRow? matrixDragging;
+    private TaskRow? matrixPicked;
 
     private void MatrixCardPressed(object? sender, PointerPressedEventArgs e)
     {
         matrixPressed = null;
         if ((sender as Control)?.DataContext is not TaskRow row || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
-        matrixDragging = row;
+        matrixPicked = row;
         matrixPressed = e;
         matrixPressedAt = e.GetPosition(this);
         e.Handled = true;
@@ -1155,8 +1192,15 @@ public partial class ProjectsView : FullBleedView
         matrixPressed = null;
         var data = new DataTransfer();
         data.Add(DataTransferItem.Create(MatrixDrag, "task"));
-        await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Move);
-        matrixDragging = null;
+        matrixDragging = matrixPicked;
+        try
+        {
+            await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            matrixDragging = null;
+        }
     }
 
     private void MatrixCardReleased(object? sender, PointerReleasedEventArgs e)

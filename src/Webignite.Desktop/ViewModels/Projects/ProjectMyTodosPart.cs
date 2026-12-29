@@ -42,7 +42,15 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
 
     internal void TickTodo(TaskItem todo, bool done)
     {
+        var before = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
         services.Store.ChangeTask(todo.Id, t => t with { Done = done, DoneAt = done ? DateTimeOffset.UtcNow : null });
+        TaskMoving.TodosChanged(services);
+        services.OfferUndo(done ? $"Ticked off {todo.Title}" : $"{todo.Title} is back on the list", () =>
+        {
+            services.Store.ChangeTask(todo.Id, t => t with { Done = before.Done, DoneAt = before.DoneAt });
+            TaskMoving.TodosChanged(services);
+            page.ShowMyTasks();
+        });
         Feedback.After(done ? Feedback.DoneTime(services.Settings.Appearance.Motion) : TimeSpan.Zero, page.ShowMyTasks);
     }
 
@@ -50,8 +58,16 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
 
     internal void SetTodoDue(TaskItem todo, DateOnly? due)
     {
+        var before = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
         services.Store.ChangeTask(todo.Id, t => t with { Due = due, DueTime = due is null ? null : t.DueTime });
+        TaskMoving.TodosChanged(services);
         page.ShowMyTasks();
+        services.OfferUndo(due is { } day ? $"{todo.Title} moved to {Wording.DayPut(day, DateOnly.FromDateTime(DateTime.Today))}" : $"{todo.Title} has no date now", () =>
+        {
+            services.Store.ChangeTask(todo.Id, t => t with { Due = before.Due, DueTime = before.DueTime });
+            TaskMoving.TodosChanged(services);
+            page.ShowMyTasks();
+        });
     }
 
     internal void DeleteTodo(TaskItem todo)
@@ -59,10 +75,12 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
         // Kept as stored now, not as the row last showed it, so Undo doesn't put back an older copy.
         todo = services.Store.ListTasks().FirstOrDefault(t => t.Id == todo.Id) ?? todo;
         services.Store.DeleteTask(todo.Id);
+        TaskMoving.TodosChanged(services);
         page.ShowMyTasks();
         services.OfferUndo($"Removed \"{todo.Title}\"", () =>
         {
             services.Store.SaveTask(todo);
+            TaskMoving.TodosChanged(services);
             page.ShowMyTasks();
         });
     }

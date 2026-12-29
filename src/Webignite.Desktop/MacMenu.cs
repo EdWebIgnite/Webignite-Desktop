@@ -26,7 +26,7 @@ public static class MacMenu
     {
         if (App.Services is not { } services || Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
             return;
-        window.Activate();
+        Front.Bring(window);
         services.Go.Settings(section ?? "organisation");
     }
 }

@@ -30,11 +30,17 @@ public static class SingleCopy
         }
         if (!first)
         {
-            // Nobody answered: the other copy is closing. Wait for it, then carry on as the one copy.
+            // Nobody answered: the other copy is closing. Wait for it, then carry on as the one copy. Closing can be
+            // called off (a mail that wouldn't go), so it is asked again now and then; after a minute or so, say why.
             try
             {
-                if (!mutex.WaitOne(TimeSpan.FromSeconds(20)))
+                for (var tries = 0; !mutex.WaitOne(TimeSpan.FromSeconds(10)); tries++)
                 {
+                    var answered = Send(opening);
+                    if (!answered && tries < 6)
+                        continue;
+                    if (!answered)
+                        Program.Tell("Ignis is still busy closing from last time, so it can't be opened yet. Try again in a minute. If it stays like this, restart the computer.");
                     mutex.Dispose();
                     return false;
                 }

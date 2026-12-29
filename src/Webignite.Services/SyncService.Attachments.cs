@@ -55,24 +55,32 @@ public sealed partial class SyncService
         return all;
     }
 
-    private Taken TakeInAttachmentPart(string id, string json, string fingerprint, List<(string, string, string)> sent)
+    private Taken TakeInAttachmentPart(string id, string json, string fingerprint, List<(string, string, string)> sent, out bool missed)
     {
+        missed = false;
         if (JsonSerializer.Deserialize<AttachmentPart>(json, RecordLock.Json) is not { } part || !AttachmentParts.IsSound(part)
             || id != AttachmentParts.PartId(part.AttachmentId, part.Index))
             return Taken.Unreadable;
-        sent.Add((SyncKinds.AttachPart, id, fingerprint));
         if (AttachmentsFolder is null)
+        {
+            sent.Add((SyncKinds.AttachPart, id, fingerprint));
             return Taken.Same;
+        }
         var target = FileOf(part.TaskId, part.AttachmentId, part.FileName);
         try
         {
             if (File.Exists(target) && new FileInfo(target).Length == part.Bytes)
+            {
+                sent.Add((SyncKinds.AttachPart, id, fingerprint));
                 return Taken.Same;
+            }
             // Parts wait in a folder of their own until all have come, then make the file in one go.
             var folder = Path.GetDirectoryName(target)!;
             var parts = Path.Combine(folder, ".parts");
             Directory.CreateDirectory(parts);
             File.WriteAllBytes(Path.Combine(parts, part.Index.ToString(System.Globalization.CultureInfo.InvariantCulture)), part.Data);
+            // Only once it is on the disk does it count as received.
+            sent.Add((SyncKinds.AttachPart, id, fingerprint));
             var pieces = Enumerable.Range(0, part.Count)
                 .Select(i => Path.Combine(parts, i.ToString(System.Globalization.CultureInfo.InvariantCulture))).ToList();
             if (!pieces.All(File.Exists))
@@ -98,6 +106,8 @@ public sealed partial class SyncService
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             AppLog.Write($"Putting {part.FileName} together from sync", e);
+            sent.Remove((SyncKinds.AttachPart, id, fingerprint));
+            missed = true; // it comes again with the next full sync
             return Taken.Same;
         }
     }

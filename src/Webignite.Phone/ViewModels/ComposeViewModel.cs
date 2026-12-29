@@ -146,14 +146,25 @@ public sealed partial class ComposeViewModel : PhonePage
         var own = accounts.Select(a => a.Address).ToList();
         var now = Services.Now;
         var store = Services.Store;
-        // People written to or heard from in the newest mail on the phone; the phone keeps no Contacts or clients.
-        book = await Task.Run(() => AddressBook.Build([], store.FindMail(accounts.Select(a => a.Id), _ => true, 3000), own, now));
+        // As on the PC: clients and the people in Contacts, when they came over, and whoever is in the newest mail.
+        book = await Task.Run(() => AddressBook.Build(store.ListClients(), store.FindMail(accounts.Select(a => a.Id), _ => true, 3000), own, now, store.ListContacts()));
     }
 
     [RelayCommand]
     private async Task Attach()
     {
-        Add(await Services.Phone.PickFilesAsync());
+        IReadOnlyList<PickedFile> picked;
+        try
+        {
+            picked = await Services.Phone.PickFilesAsync();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            PhoneBackground.Note("Attaching a file", e);
+            Say("That file couldn't be read, so nothing was attached. If it's in Drive, check the connection and try again.", problem: true);
+            return;
+        }
+        Add(picked);
     }
 
     private void Add(IReadOnlyList<PickedFile> picked)
@@ -285,6 +296,13 @@ public sealed partial class ComposeViewModel : PhonePage
     /// <summary>Undo was tapped before the mail went: it's open again, as it was.</summary>
     internal void Undone() => handedOver = false;
 
+    /// <summary>It neither went nor could be kept: back up as it was typed, saying why.</summary>
+    internal void CameBack(string why)
+    {
+        handedOver = false;
+        Say(why, problem: true);
+    }
+
     // Going to Drafts while the Undo wait runs; anything else that touches the draft waits for it.
     private Task keeping = Task.CompletedTask;
 
@@ -307,7 +325,8 @@ public sealed partial class ComposeViewModel : PhonePage
     }
 
     /// <summary>Sends the mail now. A mail that didn't go is kept in Drafts, unless it may have gone after all.</summary>
-    internal async Task<(bool Sent, string Said)> SendNowAsync()
+    /// <summary>Sends it. When it neither went nor could be kept in Drafts, <c>Kept</c> is false and the mail must come back up.</summary>
+    internal async Task<(bool Sent, bool Kept, string Said)> SendNowAsync()
     {
         await keeping;
         try
@@ -319,22 +338,23 @@ public sealed partial class ComposeViewModel : PhonePage
                 sent([.. Recipients.Parse(To).People]);
                 Shell.DocumentsChanged();
             }
-            return (true, note ?? "Sent.");
+            return (true, true, note ?? "Sent.");
         }
         catch (MailMayHaveGoneException e)
         {
-            return (false, e.Message);
+            // Never offered again by itself, or it could go twice.
+            return (false, true, e.Message);
         }
         catch (MailException e)
         {
             try
             {
                 DraftUid = await SaveDraft();
-                return (false, e.Message + " It's kept in Drafts.");
+                return (false, true, e.Message + " It's kept in Drafts.");
             }
             catch (MailException)
             {
-                return (false, e.Message + " It couldn't be kept in Drafts either.");
+                return (false, false, e.Message + " The mail couldn't be kept in Drafts, so it's open again.");
             }
         }
     }
@@ -342,13 +362,16 @@ public sealed partial class ComposeViewModel : PhonePage
     [RelayCommand]
     private async Task KeepDraft()
     {
+        // Back pressed while this goes doesn't keep it a second time.
+        handedOver = true;
         await keeping;
         if (await Busy(async () => DraftUid = await SaveDraft()))
         {
-            handedOver = true;
-            Shell.Back();
+            Shell.Done(this);
             Shell.Tell("Kept in Drafts.");
         }
+        else
+            StillHere();
     }
 
     [RelayCommand]
@@ -361,18 +384,60 @@ public sealed partial class ComposeViewModel : PhonePage
     private async Task ConfirmThrowAway()
     {
         IsAskingToThrowAway = false;
+        // Back pressed while this goes doesn't keep it in Drafts again.
+        handedOver = true;
         await keeping;
         if (DraftUid is { } uid && !await Busy(() => Services.MailAsync(mail => mail.DeleteDraftAsync(From, uid))))
+        {
+            StillHere();
             return;
-        handedOver = true;
-        Shell.Back();
+        }
+        Shell.Done(this);
         Shell.Tell(DraftUid is null ? "Thrown away." : "Draft thrown away.");
+    }
+
+    // It didn't work: the mail is open as it was, and opened again when it was left meanwhile.
+    private void StillHere()
+    {
+        handedOver = false;
+        if (!Shell.Has(this))
+            Shell.Go(this);
     }
 
     /// <summary>
     /// Leaving with Back keeps anything typed in Drafts, so nothing is lost by a slip of the thumb. If it can't be kept
     /// there (no signal), the mail opens again with the reason, rather than what was typed being lost.
     /// </summary>
+    private WrittenMail? keptAs;
+
+    /// <summary>
+    /// Out of sight with a mail half written: Android may close Ignis behind the other app, so what is typed goes to
+    /// Drafts now, without a word. It stays the same draft as writing goes on, and goes when the mail is sent or thrown away.
+    /// </summary>
+    public override void GoingAway()
+    {
+        var written = Written();
+        if (handedOver || !PhoneWriting.Changed(keptAs ?? startedAs, written))
+            return;
+        keptAs = written;
+        keeping = KeepQuietly(keeping);
+        keeping.Forget("Keeping a mail in Drafts");
+    }
+
+    private async Task KeepQuietly(Task before)
+    {
+        await before;
+        try
+        {
+            DraftUid = await SaveDraft();
+        }
+        catch (MailException)
+        {
+            // No signal: it is still on the screen, and kept the next time.
+            keptAs = null;
+        }
+    }
+
     public override void Closed()
     {
         if (handedOver || !PhoneWriting.Changed(startedAs, Written()))

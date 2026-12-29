@@ -55,6 +55,24 @@ public sealed partial class ProjectOverviewPart(AppServices services, ProjectsVi
 
     [ObservableProperty] public partial string UpdateText { get; set; } = "";
 
+    partial void OnUpdateTextChanged(string value) => page.HalfTyped("update", value);
+    partial void OnUpdateHealthChanged(ProjectHealth value) => page.HalfTyped("update-status", value == ProjectHealth.None ? "" : value.ToString());
+    partial void OnNewLinkTitleChanged(string value) => page.HalfTyped("link", value);
+    partial void OnNewLinkUrlChanged(string value) => page.HalfTyped("link-address", value);
+    partial void OnNewMilestoneChanged(string value) => page.HalfTyped("milestone", value);
+
+    /// <summary>What was typed here for this project and not posted or added.</summary>
+    internal void BringBack(string projectId)
+    {
+        string Typed(string box) => services.HalfTyped($"{box}:{projectId}");
+        UpdateText = Typed("update");
+        UpdateHealth = Enum.TryParse<ProjectHealth>(Typed("update-status"), out var health) ? health : ProjectHealth.None;
+        NewLinkTitle = Typed("link");
+        NewLinkUrl = Typed("link-address");
+        IsAddingLink = NewLinkTitle.Length + NewLinkUrl.Length > 0;
+        NewMilestone = Typed("milestone");
+    }
+
     [ObservableProperty] public partial string ProgressText { get; private set; } = "";
     [ObservableProperty] public partial double ProgressShare { get; private set; }
     [ObservableProperty] public partial string LateText { get; private set; } = "";
@@ -73,11 +91,15 @@ public sealed partial class ProjectOverviewPart(AppServices services, ProjectsVi
     {
         if (page.open is null || !page.IsOverview)
             return;
-        var wasLoading = page.loading;
-        page.loading = true;
-        ProjectDescription = ProjectOverview.Description(page.open);
-        ProjectDescriptionRevision = 0;
-        page.loading = wasLoading;
+        // A description still being typed stays as typed; it is saved in a moment.
+        if (!page.IsWaiting(DescriptionTyped))
+        {
+            var wasLoading = page.loading;
+            page.loading = true;
+            ProjectDescription = ProjectOverview.Description(page.open);
+            ProjectDescriptionRevision = 0;
+            page.loading = wasLoading;
+        }
 
         var team = services.Team();
         Roles.Clear();
@@ -175,10 +197,21 @@ public sealed partial class ProjectOverviewPart(AppServices services, ProjectsVi
     {
         if (page.open is null)
             return;
-        var (saved, _) = page.Ours(() => services.Projects.RemoveLink(page.open.Id, row.Link.Id));
+        var projectId = page.open.Id;
+        var at = page.open.Links.ToList().FindIndex(l => l.Id == row.Link.Id);
+        var (saved, _) = page.Ours(() => services.Projects.RemoveLink(projectId, row.Link.Id));
         if (saved is not null)
             page.open = saved;
         LoadOverview();
+        if (saved is null || at < 0)
+            return;
+        // Undo puts back only this link, where it was; links added since stay.
+        services.OfferUndo($"Took off the link {row.Title}", () =>
+        {
+            services.Projects.Change(projectId, p => p.Links.Any(l => l.Id == row.Link.Id) ? p
+                : p with { Links = [.. p.Links.Take(at), row.Link, .. p.Links.Skip(at)] });
+            page.Refresh();
+        });
     }
 
     /// <summary>Adds a milestone: a task marked with a diamond, under no heading, as Asana's.</summary>

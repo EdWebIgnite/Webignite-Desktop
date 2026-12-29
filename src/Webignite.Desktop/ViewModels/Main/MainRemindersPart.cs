@@ -42,8 +42,13 @@ public partial class MainViewModel
             var me = services.Me().Id;
             // Events are read each time as well: one added a minute ago for ten minutes' time must not be missed.
             var events = Reminders.InPcTime(services.Store.ListEvents(today.AddDays(-1), today.AddDays(1)), services.Settings.Diaries.TheirZone, TimeZones.Pc);
-            coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me), names, events,
+            coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me, [.. new[] { services.Team().Me?.Id, services.Team().Partner?.Id }.OfType<string>()]), names, events,
                 now, settings.MinutesBefore, LookAhead + ReadEvery, services.Store.ListTasks(), settings.Snoozed);
+            // Done or gone since, on its page or by the other PC: its card goes too.
+            var todos = services.Store.ListTasks();
+            foreach (var card in ReminderCards.Where(c => c.Reminder.Kind == ReminderKind.Task && services.Projects.GetTask(c.Reminder.TargetId) is not { Done: false }
+                || c.Reminder.Kind == ReminderKind.ToDo && !todos.Any(t => t.Id == c.Reminder.TargetId && !t.Done)).ToList())
+                PutAway(card);
             comingReadAt = now;
             comingMark = mark;
         }

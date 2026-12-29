@@ -73,7 +73,7 @@ public sealed class AssistantMailPutBack(LocalStore store, MailService mail)
         if (AssistantMailMoves.FolderBack(entry.Before) is not { } back)
             return "That can't be put back.";
         var path = await mail.MoveFolderAsync(account, back.Path, back.Into, cancel);
-        RulesFollow(account, back.Path, path);
+        FolderFollowers.Follow(store, account.Id, back.Path, path, Separator(account));
         return null;
     }
 
@@ -81,7 +81,7 @@ public sealed class AssistantMailPutBack(LocalStore store, MailService mail)
     {
         if (string.IsNullOrEmpty(entry.Before))
             return "That can't be put back.";
-        if (MailRules.MovingInto(Rules().Rules, account.Id, entry.Before).Count > 0)
+        if (MailRules.MovingInto(Rules().Rules, account.Id, entry.Before, Separator(account)).Count > 0)
             return "A mail rule moves mail into that folder, so it stays. Change or remove the rule first.";
         await mail.DeleteFolderAsync(account, entry.Before, cancel);
         return null;
@@ -92,7 +92,7 @@ public sealed class AssistantMailPutBack(LocalStore store, MailService mail)
         if (AssistantMailMoves.FolderBack(entry.Before) is not { } back)
             return "That can't be put back.";
         await mail.RenameFolderAsync(account, back.Path, back.Into, cancel);
-        RulesFollow(account, back.Path, FolderNames.Renamed(back.Path, back.Into));
+        FolderFollowers.Follow(store, account.Id, back.Path, FolderNames.Renamed(back.Path, back.Into, Separator(account)), Separator(account));
         return null;
     }
 
@@ -102,17 +102,13 @@ public sealed class AssistantMailPutBack(LocalStore store, MailService mail)
             return "That can't be put back.";
         if (store.ListMailFolders(account.Id).Any(f => f.Path == entry.Before))
             return null;
-        var parent = FolderNames.Parent(entry.Before);
-        await mail.CreateFolderAsync(account, parent.Length == 0 ? null : parent, entry.Before[(parent.Length == 0 ? 0 : parent.Length + 1)..], cancel);
+        // One that was at the top, next to Inbox, goes back there.
+        var parent = FolderNames.Parent(entry.Before, Separator(account));
+        await mail.CreateFolderAsync(account, parent, entry.Before[(parent.Length == 0 ? 0 : parent.Length + 1)..], cancel);
         return null;
     }
 
     private MailRuleSettings Rules() => store.GetSetting<MailRuleSettings>(MailRuleSettings.SettingName) ?? new MailRuleSettings();
 
-    private void RulesFollow(MailAccount account, string from, string to)
-    {
-        if (from != to && MailRules.MovingInto(Rules().Rules, account.Id, from).Count > 0)
-            store.ChangeSetting<MailRuleSettings>(MailRuleSettings.SettingName, now =>
-                (now ?? new()) with { Rules = MailRules.FolderRenamed((now ?? new()).Rules, account.Id, from, to) });
-    }
+    private string? Separator(MailAccount account) => FolderNames.SeparatorOf(store.ListMailFolders(account.Id));
 }

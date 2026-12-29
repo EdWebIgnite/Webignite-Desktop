@@ -304,6 +304,8 @@ void Moves(object? sender, AvaloniaPropertyChangedEventArgs e)
         slid++;
 }
 swipeRow.Child!.PropertyChanged += Moves;
+// The finger comes to rest before it lets go; let go on the move, it would be a flick.
+Thread.Sleep(200);
 window.MouseUp(new Point(grab.X + 100, grab.Y), Avalonia.Input.MouseButton.Left);
 Rest();
 swipeRow.Child!.PropertyChanged -= Moves;
@@ -318,7 +320,44 @@ for (var step = 9; step >= 1; step--)
 window.MouseUp(new Point(grab.X + 20, grab.Y), Avalonia.Input.MouseButton.Left);
 Rest();
 Check("Back under the finger before letting go, nothing happens to the mail", Same(Picture(), still) && list.Mail.Count == 6);
+// A quick flick, as most people swipe: not far, but let go on the move. What it would do is only counted here.
+var flicked = 0;
+swipeRow.SwipedRight = new CommunityToolkit.Mvvm.Input.RelayCommand<object?>(_ => flicked++);
+window.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+for (var step = 1; step <= 4; step++)
+{
+    Thread.Sleep(12);
+    // A thumb's arc: it drifts down as it goes across.
+    window.MouseMove(new Point(grab.X + step * 18, grab.Y + step * 6), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+}
+window.MouseUp(new Point(grab.X + 72, grab.Y + 24), Avalonia.Input.MouseButton.Left);
+Rest();
+swipeRow.SwipedRight = list.SwipedRightCommand;
+Check("A quick flick along a thumb's arc does it too, without going a third of the way", flicked == 1 && buzzes == 2);
+Check("And the row is back in its place for the next mail", Same(Picture(), still));
 Webignite.Phone.Controls.Motion.Buzz = null;
+// With a finger, not a mouse: the list's own scrolling and pull-down listen to a finger too, and take it for
+// themselves once it has gone a few dots up or down. A thumb goes across in an arc, so a swipe has to keep it.
+foreach (var (drift, way) in new[] { (9.0, "down"), (-9.0, "up") })
+{
+    var swiped = 0;
+    swipeRow = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.SwipeRow>().First();
+    swipeRow.SwipedRight = new CommunityToolkit.Mvvm.Input.RelayCommand<object?>(_ => swiped++);
+    var finger = window.TouchBegin(grab);
+    var furthest = 0.0;
+    for (var step = 1; step <= 8; step++)
+    {
+        Thread.Sleep(12);
+        window.TouchMove(finger, new Point(grab.X + step * 20, grab.Y + step * drift));
+        furthest = Math.Max(furthest, swipeRow.Child?.RenderTransform?.Value.M31 ?? 0);
+    }
+    Thread.Sleep(200);
+    window.TouchEnd(finger, new Point(grab.X + 160, grab.Y + 8 * drift));
+    Rest();
+    swipeRow.SwipedRight = list.SwipedRightCommand;
+    Check($"A finger swiping a mail while drifting {way} keeps the mail, and the list doesn't take it", swiped == 1 && furthest > 120);
+}
+Check("And the list is where it was", Same(Picture(), still));
 Webignite.Phone.Controls.Motion.On = false;
 
 shell.Go(new PickTimeViewModel(shell, "Snooze until", "Snooze until then", _ => { }));
@@ -553,6 +592,26 @@ Check("Calendar opens on the month, today picked, busy days marked and today's e
 Save("calendar");
 Check("A problem coming up doesn't move the calendar either", StaysPut(calendarPage));
 Check("The month goes back to last month, which came over too", calendarPage.CanGoBack);
+// A finger across the month turns it, drifting up or down as a thumb does; the page's own scrolling and pull-down
+// would otherwise take the finger and nothing would turn.
+var thisMonth = calendarPage.Heading;
+var across = new Point(window.ClientSize.Width / 2 + 90, 330);
+foreach (var (step, drift, back) in new[] { (-22.0, 7.0, false), (22.0, -7.0, true) })
+{
+    var thumb = window.TouchBegin(across);
+    for (var i = 1; i <= 8; i++)
+    {
+        Thread.Sleep(10);
+        window.TouchMove(thumb, new Point(across.X + i * step, across.Y + i * drift));
+    }
+    window.TouchEnd(thumb, new Point(across.X + 8 * step, across.Y + 8 * drift));
+    Settle();
+    if (back)
+        Check("And a finger swiping the other way turns it back", calendarPage.Heading == thisMonth);
+    else
+        Check("A finger swiping across the month turns to the next one", calendarPage.Heading != thisMonth);
+}
+Check("With the day that was picked still open under it", calendarPage.IsMonth && shell.Current == calendarPage);
 calendarPage.ShowWeekCommand.Execute(null);
 Settle();
 Check("The week shows seven days across with the picked day's entries underneath", calendarPage.IsWeek && calendarPage.WeekCells.Count == 7 && calendarPage.PickedEntries.Count == 4);
@@ -593,6 +652,7 @@ Settle();
 var billingPage = (BillingViewModel)shell.Current!;
 Check("Billing opens on invoices, newest first, with what's owed and overdue", billingPage.ShowsInvoices && billingPage.Documents.Count == 5
     && billingPage.Headline.Contains("overdue", StringComparison.Ordinal));
+Check("With money on the screen it is kept out of Android's picture of recent apps", shell.ShowsMoney);
 Save("billing");
 Check("A problem coming up doesn't move the invoices either", StaysPut(billingPage));
 billingPage.ShowQuotesCommand.Execute(null);
@@ -641,6 +701,7 @@ Check("Billing waits for the fingerprint, with the tabs still there", shell.IsLo
 Save("locked");
 shell.ShowClientsCommand.Execute(null);
 Settle();
+Check("Nor is there money on the screen then for Android's picture of recent apps", !shell.ShowsMoney);
 Check("Clients opens without it, and leaves out what's owed", !shell.IsLocked && ((ClientsViewModel)shell.Current!).Clients is { Count: 5 } unowed && unowed.All(c => !c.IsOwing));
 Save("clients-locked");
 clientsPage = (ClientsViewModel)shell.Current!;
@@ -899,7 +960,7 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public Task<bool> UnlockAsync() => new TaskCompletionSource<bool>().Task;
     public Task<string?> ScanQrAsync() => Task.FromResult(NextScan);
     public IMailViewer NewMailViewer() => throw new NotSupportedException();
-    public void OpenLink(Uri link) { }
+    public bool OpenLink(Uri link) => true;
     public Task<IReadOnlyList<PickedFile>> PickFilesAsync() => Task.FromResult<IReadOnlyList<PickedFile>>([]);
     public Task<bool> SaveFileAsync(string name, byte[] data) => Task.FromResult(false);
     public void LookAgainAt(DateTimeOffset when) { }

@@ -46,6 +46,20 @@ public sealed class AccountClientTests : IDisposable
         return client;
     }
 
+    [Fact] // S45 in the bug review
+    public async Task The_password_can_be_changed_before_the_account_was_read()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        using (var first = Client())
+            Assert.True((await first.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, cancel)).Worked);
+
+        // The app started again, and nothing has asked the server about the account yet.
+        using var again = new AccountClient(store, secrets, server.Server.CreateHandler());
+        Assert.Null(again.Account);
+        var changed = await again.ChangePasswordAsync("karoo rooibos sunrise", "fynbos table mountain", cancel);
+        Assert.True(changed.Worked, changed.Problem);
+    }
+
     [Fact]
     public async Task Sign_up_stay_signed_in_and_sign_in_with_two_factor()
     {

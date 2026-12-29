@@ -45,6 +45,10 @@ public sealed record CalendarEvent
     /// <summary>The invite's own id (its UID), for an event added from one: a later mail about the same meeting finds it by this.</summary>
     public string? InviteId { get; init; }
 
+    /// <summary>Which version of the invite it is as (its SEQUENCE), and when that was written (its DTSTAMP), so an older mail about it is known for one.</summary>
+    public int? InviteSequence { get; init; }
+    public DateTimeOffset? InviteStamp { get; init; }
+
     /// <summary>Private: only the diary's owner sees what it is (Google shows others "busy").</summary>
     public bool Private { get; init; }
 

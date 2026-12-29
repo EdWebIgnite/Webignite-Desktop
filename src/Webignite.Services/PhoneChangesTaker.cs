@@ -69,10 +69,18 @@ public sealed class PhoneChangesTaker(LocalStore store, ProjectService projects,
                 else
                     problem = isEntry ? await ChangeEntryAsync(change) : ChangeTask(change);
             }
-            catch (HttpRequestException)
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
             {
-                // Google or Xero can't be reached: this one and those after it wait, as they may be about the same thing.
+                // Google or Xero can't be reached, or didn't answer in time: this one and those after it wait, as they may
+                // be about the same thing.
                 return new PhoneChangesDone(tasks, calendar, documents, Waiting: true);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // Whatever else goes wrong is this one's own problem, said on the phone: the ones after it go on, and it
+                // isn't tried again at every sync for ever.
+                AppLog.Write("Doing what was changed on the phone", e);
+                problem = $"Something went wrong on the PC ({e.Message}). Look there before trying it again.";
             }
             inbox.Answer(problem is null ? answer : answer with { Problem = problem, Name = change.Name });
             calendar |= isEntry && problem is null;

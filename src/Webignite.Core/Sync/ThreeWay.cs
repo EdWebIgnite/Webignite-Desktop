@@ -29,4 +29,63 @@ public static class ThreeWay
         }
         return merged;
     }
+
+    /// <summary>
+    /// The same, all the way down, for settings: a list's items are matched by what names them (an id, a sender, a
+    /// name) and each is merged on its own, so a company added on one PC and a colour changed on the other both stay.
+    /// A list whose items can't be told apart is taken whole from the later one.
+    /// </summary>
+    public static JsonNode? MergeDeep(JsonNode? agreed, JsonNode? older, JsonNode? newer)
+    {
+        if (JsonNode.DeepEquals(newer, agreed) || JsonNode.DeepEquals(older, newer))
+            return older?.DeepClone();
+        if (JsonNode.DeepEquals(older, agreed))
+            return newer?.DeepClone();
+        if (older is JsonObject first && newer is JsonObject last)
+        {
+            var was = agreed as JsonObject;
+            var merged = new JsonObject();
+            foreach (var name in last.Select(p => p.Key).Union(first.Select(p => p.Key)))
+            {
+                if (MergeDeep(was?[name], first[name], last[name]) is { } keep)
+                    merged[name] = keep;
+            }
+            return merged;
+        }
+        if (older is JsonArray firsts && newer is JsonArray lasts
+            && ByName(agreed as JsonArray ?? []) is { } before && ByName(firsts) is { } one && ByName(lasts) is { } other)
+        {
+            var merged = new JsonArray();
+            // In the later one's order, with what only the other PC added after it.
+            foreach (var name in other.Keys.Union(one.Keys))
+            {
+                if (MergeDeep(before.GetValueOrDefault(name), one.GetValueOrDefault(name), other.GetValueOrDefault(name)) is { } keep)
+                    merged.Add(keep);
+            }
+            return merged;
+        }
+        return newer?.DeepClone();
+    }
+
+    // What names an item of a list, the first of these it has.
+    private static readonly string[][] Names =
+        [["id"], ["xero_id"], ["sender", "shape"], ["keyword"], ["hex"], ["kind"], ["card_id", "category"], ["category"], ["name"]];
+
+    private static OrderedDictionary<string, JsonNode>? ByName(JsonArray list)
+    {
+        var all = new OrderedDictionary<string, JsonNode>(StringComparer.Ordinal);
+        foreach (var item in list)
+        {
+            var name = item switch
+            {
+                JsonValue value => value.ToJsonString(),
+                JsonObject o when Names.FirstOrDefault(n => n.All(o.ContainsKey)) is { } parts =>
+                    string.Join('\n', parts.Select(p => p + "=" + o[p]?.ToJsonString())),
+                _ => null,
+            };
+            if (name is null || !all.TryAdd(name, item!))
+                return null;
+        }
+        return all;
+    }
 }

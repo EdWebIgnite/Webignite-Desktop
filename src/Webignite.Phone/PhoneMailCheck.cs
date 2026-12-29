@@ -34,8 +34,7 @@ public static class PhoneMailCheck
                 PhoneBackground.Note("Looking for new mail in " + account.Address, e);
                 continue;
             }
-            var told = Told(services);
-            uint? last = told.TryGetValue(account.Id, out var t) ? t : null;
+            var last = LastTold(services, account.Id, inbox);
             var mail = services.Store.ListMailSummaries(account.Id, inbox, 200);
             found.AddRange(PhoneNewMail.ToTell(mail, last)
                 .Select(m => new ArrivedMail(account.Id, account.Address, inbox, m.Uid, m.From?.Display ?? "", m.Subject, m.Preview)));
@@ -51,9 +50,31 @@ public static class PhoneMailCheck
         ArgumentNullException.ThrowIfNull(account);
         if (path != InboxOf(services, account))
             return;
-        var told = Told(services);
-        uint? last = told.TryGetValue(account.Id, out var t) ? t : null;
+        var last = LastTold(services, account.Id, path);
         Remember(services, account.Id, PhoneNewMail.Told(services.Store.ListMailSummaries(account.Id, path, 200), last));
+    }
+
+    private const string NumberingName = "phone-mail-numbering";
+
+    // The newest mail told about. When the server has given the folder new numbers since, the old one means nothing, and
+    // would keep new mail from ever being told about: it starts afresh, as a mailbox just added does.
+    private static uint? LastTold(PhoneServices services, string accountId, string inbox)
+    {
+        var numbering = services.Store.ListMailFolders(accountId).FirstOrDefault(f => f.Path == inbox)?.UidValidity ?? 0;
+        lock (Writing)
+        {
+            var told = Told(services);
+            var numbers = services.Store.GetSetting<Dictionary<string, uint>>(NumberingName) ?? [];
+            var was = numbers.GetValueOrDefault(accountId);
+            if (numbering != 0 && was != numbering)
+            {
+                numbers[accountId] = numbering;
+                services.Store.SetSetting(NumberingName, numbers);
+                if (was != 0 && told.Remove(accountId))
+                    services.Store.SetSetting(ToldName, told);
+            }
+            return told.TryGetValue(accountId, out var last) ? last : null;
+        }
     }
 
     private const string QuietName = "phone-mail-quiet";

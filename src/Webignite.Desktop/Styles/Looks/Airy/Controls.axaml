@@ -78,6 +78,21 @@
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
 
+  <!-- A box whose text isn't right keeps its red edge, pointed at or not. -->
+  <Style Selector="Window.look-airy TextBox.problem /template/ Border#PART_BorderElement, Window.look-airy TextBox.problem:pointerover /template/ Border#PART_BorderElement, Window.look-airy TextBox.problem:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource Attention}" />
+  </Style>
+  <!-- Words typed on a PDF page sit where they will print, so nothing round them. -->
+  <Style Selector="Window.look-airy TextBox.stamptext">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="Window.look-airy TextBox.stamptext:pointerover /template/ Border#PART_BorderElement, Window.look-airy TextBox.stamptext:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <!-- Buttons: rounder, with more room round the words. -->
   <Style Selector="Window.look-airy Button.primary">
     <Setter Property="Padding" Value="17,9" />

@@ -24,7 +24,10 @@ public static class QrText
             return "Type the Wi-Fi password, or choose an open network.";
         if (kind == QrKind.Email && !text.Contains('@'))
             return "That doesn't look like an email address.";
-        if (Build(kind, text, wifiPassword, security).Length > 1200)
+        if (kind == QrKind.Phone && text.Count(char.IsAsciiDigit) < 3)
+            return "That doesn't look like a phone number.";
+        // An accent takes two places in the code and an emoji four, so it is their size that counts.
+        if (Encoding.UTF8.GetByteCount(Build(kind, text, wifiPassword, security)) > 1200)
             return "That's too long for a code a phone can read easily.";
         return null;
     }
@@ -34,7 +37,7 @@ public static class QrText
         text = text.Trim();
         return kind switch
         {
-            QrKind.Link => text.Contains("://", StringComparison.Ordinal) ? text : "https://" + text,
+            QrKind.Link => Web.AddressText.IsLink(text) ? text : "https://" + text,
             QrKind.Wifi => $"WIFI:T:{(security switch { WifiSecurity.Wep => "WEP", WifiSecurity.Open => "nopass", _ => "WPA" })};S:{Escape(text)};"
                 + (security == WifiSecurity.Open ? "" : $"P:{Escape(wifiPassword ?? "")};") + ";",
             QrKind.Email => "mailto:" + text,

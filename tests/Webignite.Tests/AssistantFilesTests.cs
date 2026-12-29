@@ -87,10 +87,10 @@ public sealed class AssistantFilesTests
     }
 
     [Fact]
-    public void One_mail_carries_at_most_25_MB()
+    public void One_mail_carries_at_most_what_Ignis_sends()
     {
-        Assert.Null(AssistantFiles.TooBig([10L * 1024 * 1024, 15L * 1024 * 1024]));
-        Assert.Contains("25", AssistantFiles.TooBig([20L * 1024 * 1024, 6L * 1024 * 1024]));
+        Assert.Null(AssistantFiles.TooBig([10L * 1024 * 1024, 8L * 1024 * 1024]));
+        Assert.Contains("18", AssistantFiles.TooBig([13L * 1024 * 1024, 6L * 1024 * 1024]));
     }
 
     [Fact]

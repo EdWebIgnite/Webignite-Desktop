@@ -101,11 +101,14 @@ public sealed class SoonBody : WidgetBody;
 public sealed partial class TaskLine : ObservableObject
 {
     private readonly AppServices services;
+    private readonly Webignite.Core.Tasks.TaskItem? todo;
     private bool loading = true;
 
-    public TaskLine(ProjectTask task, string about, bool overdue, AppServices services)
+    /// <param name="todo">For one of the person's own to-dos, which is in no project: <paramref name="task"/> is then just how it reads.</param>
+    public TaskLine(ProjectTask task, string about, bool overdue, AppServices services, Webignite.Core.Tasks.TaskItem? todo = null)
     {
         this.services = services;
+        this.todo = todo;
         Task = task;
         About = about;
         Overdue = overdue;
@@ -127,7 +130,7 @@ public sealed partial class TaskLine : ObservableObject
     partial void OnDoneChanged(bool value)
     {
         if (!loading)
-            services.Projects.ChangeTask(Task.Id, t => t with { Done = value });
+            Change(t => t with { Done = value });
     }
 
     /// <summary>The task's name, to type over right on the widget. Kept when the typing leaves it; an empty name puts the old one back.</summary>
@@ -188,12 +191,40 @@ public sealed partial class TaskLine : ObservableObject
 
     private void Change(Func<ProjectTask, ProjectTask> change)
     {
+        if (todo is not null)
+        {
+            ChangeTodo(change(Task));
+            return;
+        }
         if (services.Projects.ChangeTask(Task.Id, change).Saved is { } saved)
             Task = saved;
     }
 
+    private void ChangeTodo(ProjectTask changed)
+    {
+        if (services.Store.ListTasks().FirstOrDefault(t => t.Id == todo!.Id) is not { } before)
+            return;
+        services.Store.ChangeTask(before.Id, t => t with
+        {
+            Title = changed.Title, Due = changed.Due, DueTime = changed.DueTime, Done = changed.Done, DoneAt = changed.Done ? t.DoneAt ?? DateTimeOffset.UtcNow : null,
+        });
+        Task = changed;
+        TaskMoving.TodosChanged(services);
+        services.OfferUndo(changed.Done && !before.Done ? $"Ticked off {changed.Title}" : $"Changed {changed.Title}", () =>
+        {
+            services.Store.ChangeTask(before.Id, t => t with { Title = before.Title, Due = before.Due, DueTime = before.DueTime, Done = before.Done, DoneAt = before.DoneAt });
+            TaskMoving.TodosChanged(services);
+        });
+    }
+
     [RelayCommand]
-    private void Open() => services.Go.ProjectTask(Task.Id);
+    private void Open()
+    {
+        if (todo is not null)
+            services.Go.EditToDo(todo.Id);
+        else
+            services.Go.ProjectTask(Task.Id);
+    }
 }
 
 /// <summary>A heading inside a project's widget.</summary>
@@ -213,6 +244,24 @@ public sealed partial class TasksBody : WidgetBody
         this.projectId = projectId;
         this.focus = projectId is null ? focus : null;
         services.Projects.Changed += ProjectsChanged;
+        // My own to-dos are in no project, so they are heard of another way.
+        if (projectId is null)
+            services.RepliesChanged += Refresh;
+        Refresh();
+    }
+
+    private bool typing, waiting;
+
+    /// <summary>
+    /// A name or time is being typed on the widget: a change from elsewhere waits until the cursor leaves it, as listing
+    /// the tasks again would throw the typing away.
+    /// </summary>
+    public void SetTyping(bool now)
+    {
+        typing = now;
+        if (typing || !waiting)
+            return;
+        waiting = false;
         Refresh();
     }
 
@@ -231,6 +280,11 @@ public sealed partial class TasksBody : WidgetBody
 
     public override void Refresh()
     {
+        if (typing)
+        {
+            waiting = true;
+            return;
+        }
         Lines.Clear();
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (projectId is null)
@@ -249,12 +303,23 @@ public sealed partial class TasksBody : WidgetBody
             mine = [.. mine.Where(t => only.Holds(t, id => projects.GetValueOrDefault(id)?.ClientId))];
             Heading = "My tasks, " + FocusName(services, only);
         }
-        foreach (var (group, tasks) in ProjectRules.ByWhen(mine, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
+        // My own to-dos too, as My tasks has them; on a page for a client, those about that client.
+        var todos = services.Store.ListTasks().Where(t => !t.Done && (focus is null
+            || (focus.ProjectId is null && focus.ClientId is { } client && services.Clients.Find(t.Customer)?.Id == client))).ToList();
+        foreach (var (group, items) in MyWork.ByWhen(mine, todos, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
         {
             Lines.Add(new TaskHeadingLine(group));
-            foreach (var task in tasks)
+            foreach (var item in items)
+            {
+                if (item.Todo is { } todo)
+                {
+                    Lines.Add(new TaskLine(MyWork.ToTask(todo, "", services.Me().Id, null, todo.Id), todo.Customer ?? "", group == "Overdue", services, todo));
+                    continue;
+                }
+                var task = item.Task!;
                 // On a project's page every task is that project's, so it isn't named on each line.
                 Lines.Add(new TaskLine(task, focus?.ProjectId is null ? projects.GetValueOrDefault(task.ProjectId)?.Name ?? "" : "", group == "Overdue", services));
+            }
         }
         Empty = Lines.Count > 0 ? "" : focus is null ? "Nothing given to you right now." : "Nothing given to you here right now.";
     }
@@ -292,6 +357,7 @@ public sealed partial class TasksBody : WidgetBody
     public override void Dispose()
     {
         services.Projects.Changed -= ProjectsChanged;
+        services.RepliesChanged -= Refresh;
         base.Dispose();
     }
 }

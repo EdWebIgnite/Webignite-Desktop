@@ -8,4 +8,10 @@ namespace Webignite.Desktop.ViewModels;
 public interface IHoldsWork
 {
     bool HoldsWork { get; }
+
+    /// <summary>
+    /// There is something here worth keeping when the page is let go for not being looked at, though it may be closed
+    /// without asking: results that take long to find again.
+    /// </summary>
+    bool WorthKeeping => HoldsWork;
 }

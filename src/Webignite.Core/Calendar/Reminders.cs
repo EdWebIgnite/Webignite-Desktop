@@ -91,10 +91,11 @@ public static class Reminders
 
     /// <summary>
     /// The project tasks this person is reminded of: given to them, or given to nobody and made by them (or by no one
-    /// known), so a task for Jaco reminds Jaco and not everyone else as well.
+    /// known, or an assistant), so a task for Jaco reminds Jaco and not everyone else as well.
     /// </summary>
-    public static IEnumerable<ProjectTask> ForMe(IEnumerable<ProjectTask> mine, string meId) =>
-        mine.Where(t => t.AssignedTo == meId || (t.AssignedTo is null && (t.Created.By is null or "" || t.Created.By == meId)));
+    /// <param name="people">The ids of the people who share the work; anything else a task was made by is an assistant.</param>
+    public static IEnumerable<ProjectTask> ForMe(IEnumerable<ProjectTask> mine, string meId, IReadOnlyCollection<string> people) =>
+        mine.Where(t => t.AssignedTo == meId || (t.AssignedTo is null && (t.Created.By is null or "" || t.Created.By == meId || !people.Contains(t.Created.By))));
 
     /// <summary>
     /// Everything with a time whose reminder falls from an hour ago to <paramref name="ahead"/> from now: open tasks
@@ -135,20 +136,23 @@ public static class Reminders
             else
                 open.Add(todo.Id);
         }
+        var starts = new HashSet<(string, DateTime)>();
         foreach (var happening in events)
         {
             if (happening.Start is not { } time || happening.Span is { Continues: true })
                 continue;
             var at = happening.Date.ToDateTime(time);
+            starts.Add((happening.Id, at));
             if (at < earliest || at - lead > latest)
                 continue;
             found.Add(new Reminder(string.Create(CultureInfo.InvariantCulture, $"event:{happening.Id}:{at:yyyyMMddHHmm}"), ReminderKind.Event, happening.Id, happening.Title, at, at - lead,
                 happening.Location ?? ""));
         }
-        // Put off with Snooze: said again then, unless the task has been ticked off or deleted since.
+        // Put off with Snooze: said again then, unless the task has been ticked off or deleted since, or the meeting taken out or
+        // moved (at its new time it is said as any other).
         foreach (var put in snoozed ?? [])
         {
-            if (put.Until < earliest || put.Until > latest || (put.Kind != ReminderKind.Event && !open.Contains(put.TargetId)))
+            if (put.Until < earliest || put.Until > latest || (put.Kind == ReminderKind.Event ? !starts.Contains((put.TargetId, put.At)) : !open.Contains(put.TargetId)))
                 continue;
             found.Add(new Reminder(SnoozeKey(put), put.Kind, put.TargetId, put.Title, put.At, put.Until, put.Detail));
         }

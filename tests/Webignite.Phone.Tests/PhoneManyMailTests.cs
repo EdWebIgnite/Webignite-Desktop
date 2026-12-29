@@ -377,6 +377,33 @@ public sealed class PhoneManyMailTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Snoozed_undone_and_snoozed_again_for_later_a_mail_comes_back_at_the_later_time_only()
+    {
+        var list = await Inbox();
+        async Task Snooze(bool last)
+        {
+            list.PickCommand.Execute(list.Mail.Single(m => m.Subject == "Mail 1"));
+            list.SnoozePickedCommand.Execute(null);
+            var times = Assert.IsType<PickTimeViewModel>(shell.Current);
+            times.PickCommand.Execute(last ? times.Choices[^1] : times.Choices.First(c => c.Label.StartsWith("Tomorrow", StringComparison.Ordinal)));
+            await Until(() => server.FolderPaths().Contains("INBOX.Snoozed") && server.MessageIds("INBOX.Snoozed").Count == 1 && list.Mail.Count == 3);
+        }
+        await Snooze(last: false);
+        var first = Assert.Single(PhoneLater.Snoozes(shell.Services).Snoozed).Until;
+        await shell.Note!.ActCommand.ExecuteAsync(null);
+        await Until(() => server.MessageIds("INBOX").Count == 4 && list.Mail.Count == 4);
+
+        await Snooze(last: true);
+        var kept = Assert.Single(PhoneLater.Snoozes(shell.Services).Snoozed);
+        Assert.True(kept.Until > first);
+
+        // At the first time it stays away.
+        clock.Time = first.AddMinutes(1);
+        await PhoneLater.RunDueAsync(shell.Services, TestContext.Current.CancellationToken);
+        Assert.Single(server.MessageIds("INBOX.Snoozed"));
+    }
+
+    [Fact]
     public async Task A_snoozed_mail_goes_away_and_comes_back_unread_on_top_when_its_time_comes()
     {
         var list = await Inbox();
@@ -430,6 +457,28 @@ public sealed class PhoneManyMailTests : IAsyncDisposable
         var mail = Assert.IsType<ComposeViewModel>(shell.Current);
         (mail.To, mail.Subject, mail.Body) = ("leah@greenway.example", "Quote", "Here it is.");
         return mail;
+    }
+
+    [Fact]
+    public async Task A_mail_half_written_is_in_drafts_once_ignis_is_out_of_sight_and_stays_one_draft()
+    {
+        var mail = await Drafting();
+
+        // Off to another app to copy something: Android may close Ignis there.
+        shell.WentAway(Now);
+        await Until(() => server.MessageIds("INBOX.Drafts").Count == 1);
+        Assert.Same(mail, shell.Current);
+
+        // Back, more is typed, and away again: still the one draft, with the newer words.
+        shell.CameBack(Now);
+        mail.Body = "Here it is, with the hosting as well.";
+        shell.WentAway(Now);
+        await Until(() => mail.DraftUid is { } uid && server.MessageIds("INBOX.Drafts").Count == 1 && uid > 1);
+        // Nothing changed since: nothing is saved again.
+        var kept = mail.DraftUid;
+        shell.CameBack(Now);
+        shell.WentAway(Now);
+        Assert.Equal(kept, mail.DraftUid);
     }
 
     [Fact]

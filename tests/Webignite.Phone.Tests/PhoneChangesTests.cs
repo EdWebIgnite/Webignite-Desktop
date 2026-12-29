@@ -69,6 +69,8 @@ public sealed class PhoneChangesTests : IAsyncDisposable
     private sealed class StandInDiary(LocalStore store) : IPhoneDiary
     {
         public bool NoSignal { get; set; }
+        public bool TimesOut { get; set; }
+        public bool Breaks { get; set; }
         public string? SaysNo { get; set; }
         public string? Renames { get; set; }
         public string? Diary => "eddie";
@@ -77,6 +79,10 @@ public sealed class PhoneChangesTests : IAsyncDisposable
         {
             if (NoSignal)
                 throw new HttpRequestException("No signal");
+            if (TimesOut)
+                throw new TaskCanceledException("Google didn't answer in time");
+            if (Breaks)
+                throw new InvalidOperationException("The diary is gone");
         }
 
         public Task<(CalendarEvent? Added, string? Problem)> AddAsync(CalendarEvent entry)
@@ -215,6 +221,35 @@ public sealed class PhoneChangesTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task What_google_takes_too_long_over_waits_and_what_breaks_is_said_so_the_rest_goes_on()
+    {
+        await SignIn();
+        shell.ShowCalendarCommand.Execute(null);
+        var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        await calendar.Reading;
+        calendar.AddCommand.Execute(null);
+        var add = Assert.IsType<EntryEditViewModel>(shell.Current);
+        add.Name = "Coffee with Pieter";
+        add.Start = TimeSpan.FromHours(14);
+        add.SaveCommand.Execute(null);
+        await calendar.Reading;
+        var inbox = new PhoneInbox(pcStore);
+
+        // No answer in time is no answer: it stays to do, as with no signal.
+        diary.TimesOut = true;
+        Assert.True((await ThereAndBack()).Waiting);
+        Assert.Single(inbox.ToDo());
+        Assert.Empty(inbox.Answers());
+
+        // Anything else is that one's own problem: said on the phone, and not tried at every sync for ever.
+        (diary.TimesOut, diary.Breaks) = (false, true);
+        Assert.False((await ThereAndBack()).Waiting);
+        Assert.Empty(inbox.ToDo());
+        Assert.Contains("The diary is gone", Assert.Single(inbox.Answers()).Problem, StringComparison.Ordinal);
+        Assert.Empty(shell.Services.Queue.Waiting());
+    }
+
+    [Fact]
     public async Task Calendar_changes_wait_for_google_and_what_it_refuses_is_said_on_the_phone()
     {
         pcStore.SaveEvent(new CalendarEvent { Id = "dentist", Title = "Dentist", Date = Today, Start = new TimeOnly(9, 0), End = new TimeOnly(9, 45), Notes = "Bring the card" });
@@ -266,7 +301,15 @@ public sealed class PhoneChangesTests : IAsyncDisposable
         Assert.Equal(new TimeOnly(9, 0), shell.Services.MyCalendar()!.Single(e => e.Id == "dentist").Start);
         shell.SayNotDone();
         Assert.Contains("Only its organiser can move it.", shell.Note!.Text, StringComparison.Ordinal);
+        // Another note may take its place, so it is said again after each sync until OK is tapped.
+        shell.Tell("Sent.");
+        shell.SayNotDone();
+        Assert.Contains("Only its organiser can move it.", shell.Note!.Text, StringComparison.Ordinal);
+        await shell.Note.ActCommand.ExecuteAsync(null);
+        Assert.Null(shell.Note);
         Assert.Empty(shell.Services.NotDone);
+        shell.SayNotDone();
+        Assert.Null(shell.Note);
 
         // Deleted, after asking.
         var entry = Assert.IsType<EventViewModel>(shell.Current);

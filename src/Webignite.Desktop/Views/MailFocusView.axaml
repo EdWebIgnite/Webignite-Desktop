@@ -126,9 +126,30 @@
             </ContentControl.ContentTemplate>
           </ContentControl>
         </StackPanel>
+        <!-- Its files, each opened with a click, and what came of it. -->
+        <StackPanel DockPanel.Dock="Top" Margin="24,0,24,6" Spacing="6" IsVisible="{Binding HasAttachments}">
+          <ItemsControl ItemsSource="{Binding Attachments}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="6" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AttachmentViewModel">
+                <Button Classes="quiet" Command="{Binding OpenCommand}" ToolTip.Tip="Open this file">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <c:Icon Data="{StaticResource Icon.Paperclip}" Size="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" MaxWidth="280" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Size}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding AttachmentMessage}" TextWrapping="Wrap" IsVisible="{Binding HasAttachmentMessage}" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="problem" Margin="24,4,24,8" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
         <Grid>
           <TextBlock Classes="muted" Margin="24" Text="Opening…" IsVisible="{Binding IsLoading}" />
-          <Border Background="{DynamicResource Paper}" CornerRadius="6" Margin="16,4,16,12" Padding="16,10">
+          <Border Background="{DynamicResource Paper}" CornerRadius="6" Margin="16,4,16,12" Padding="16,10" IsVisible="{Binding !HasProblem}">
             <html:HtmlPanel x:Name="Body" Text="{Binding Html}" Background="{DynamicResource Paper}" />
           </Border>
         </Grid>

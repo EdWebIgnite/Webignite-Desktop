@@ -140,6 +140,12 @@ public sealed record TemplateTask
     public string? Heading { get; init; }
     public int? HeadingIndex { get; init; }
     public string Notes { get; init; } = "";
+
+    /// <summary>The description with its formatting, when it has any.</summary>
+    public string NotesHtml { get; init; } = "";
+
+    /// <summary>How long it should take, for Plan my day.</summary>
+    public int? Minutes { get; init; }
     public TaskPriority Priority { get; init; }
     public IReadOnlyList<string> Tags { get; init; } = [];
     public TaskRepeat Repeat { get; init; }
@@ -148,6 +154,9 @@ public sealed record TemplateTask
     public int? StartDay { get; init; }
     public int? DueDay { get; init; }
     public IReadOnlyList<string> Subtasks { get; init; } = [];
+
+    /// <summary>The same subtasks with their descriptions and dates, in the same order; empty in a template kept before this.</summary>
+    public IReadOnlyList<TemplateSubtask> SubtaskDetails { get; init; } = [];
 
     /// <summary>A milestone, shown with a diamond.</summary>
     public bool Milestone { get; init; }
@@ -161,6 +170,9 @@ public sealed record TemplateTask
     /// </summary>
     public IReadOnlyList<int> WaitsOn { get; init; } = [];
 }
+
+/// <summary>A subtask in a template: its name, description, and days counted from the start.</summary>
+public sealed record TemplateSubtask(string Title, string Notes = "", string NotesHtml = "", int? StartDay = null, int? DueDay = null, int? Minutes = null);
 
 /// <summary>A file attached to a task: its name as attached, its size, and who added it when. The file is kept on this PC.</summary>
 public sealed record TaskAttachment(string Id, string FileName, long Size, DateTimeOffset Added, string AddedBy)
@@ -698,6 +710,9 @@ public static class ProjectRules
         }
         if (TimeOnly.TryParse(text, culture, out var time) || TimeOnly.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out time))
             return time;
+        // "14h00", as the Calendar takes it.
+        if (Tools.QuickCapture.Time(text) is { } short_)
+            return short_;
         ok = false;
         return null;
     }
@@ -896,7 +911,8 @@ public static class ProjectRules
         var back = new List<ProjectTask>();
         foreach (var task in tasks.Where(t => t.Deleted is null && t.Repeat != TaskRepeat.None && t.BackOn is { } on && on <= today))
         {
-            back.Add(task with { Done = false, BackOn = null });
+            // Checked last time says nothing about this one: a both-tick to-do is checked every round.
+            back.Add(task with { Done = false, BackOn = null, Checked = false, SentBack = null });
             back.AddRange(tasks.Where(t => t.Deleted is null && t.ParentId == task.Id && t.Done).Select(t => t with { Done = false }));
         }
         return back;
@@ -915,6 +931,8 @@ public static class ProjectRules
             RepeatOf = done.Id,
             RepeatFrom = anchor,
             Done = false,
+            Checked = false,
+            SentBack = null,
             Due = due,
             Start = done.Start?.AddDays(shift),
             Attachments = [],
@@ -1005,7 +1023,7 @@ public static class ProjectRules
         var all = tasks.Where(t => t.Deleted is null && !(t.Done && t.Repeat != TaskRepeat.None && t.BackOn is null)).ToList();
         var top = Sections(live, all).SelectMany(s => s.Tasks).ToList();
         IReadOnlyList<ProjectTask> SubtasksOf(ProjectTask t) => [.. all.Where(s => s.ParentId == t.Id).OrderBy(s => s.Order)];
-        var dates = top.SelectMany(t => new[] { t.Start, t.Due }).OfType<DateOnly>().ToList();
+        var dates = top.SelectMany(t => SubtasksOf(t).Prepend(t)).SelectMany(t => new[] { t.Start, t.Due }).OfType<DateOnly>().ToList();
         var first = dates.Count == 0 ? (DateOnly?)null : dates.Min();
         int? Day(DateOnly? date) => date is { } d && first is { } f ? d.DayNumber - f.DayNumber : null;
         int? HeadingAt(string? id) => live.FindIndex(h => h.Id == id) is var at and >= 0 ? at : null;
@@ -1026,6 +1044,8 @@ public static class ProjectRules
                 Heading = live.FirstOrDefault(h => h.Id == t.HeadingId)?.Name,
                 HeadingIndex = HeadingAt(t.HeadingId),
                 Notes = t.Notes,
+                NotesHtml = t.NotesHtml,
+                Minutes = t.Minutes,
                 Priority = t.Priority,
                 Tags = t.Tags,
                 Repeat = t.Repeat,
@@ -1034,6 +1054,7 @@ public static class ProjectRules
                 StartDay = Day(t.Start),
                 DueDay = Day(t.Due),
                 Subtasks = [.. SubtasksOf(t).Select(s => s.Title)],
+                SubtaskDetails = [.. SubtasksOf(t).Select(s => new TemplateSubtask(s.Title, s.Notes, s.NotesHtml, Day(s.Start), Day(s.Due), s.Minutes))],
                 Milestone = t.Milestone,
                 Values = t.Values.Where(v => known.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value),
                 WaitsOn = [.. t.BlockedBy.Where(place.ContainsKey).Select(id => place[id])],
@@ -1106,6 +1127,8 @@ public static class ProjectRules
                 HeadingId = HeadingOf(t),
                 Title = t.Title,
                 Notes = t.Notes,
+                NotesHtml = t.NotesHtml,
+                Minutes = t.Minutes,
                 Priority = t.Priority,
                 Tags = t.Tags,
                 Repeat = t.Repeat,
@@ -1119,9 +1142,13 @@ public static class ProjectRules
             };
             made.Add(tasks.Count);
             tasks.Add(task);
-            tasks.AddRange(t.Subtasks.Select((title, i) => new ProjectTask
+            // With their details when the template has them; by name alone from one kept before, or changed by hand since.
+            var subtasks = t.SubtaskDetails.Select(s => s.Title).SequenceEqual(t.Subtasks) ? t.SubtaskDetails : [.. t.Subtasks.Select(title => new TemplateSubtask(title))];
+            tasks.AddRange(subtasks.Select((s, i) => new ProjectTask
             {
-                Id = NewId(), ProjectId = project.Id, HeadingId = task.HeadingId, ParentId = task.Id, Title = title, Order = i + 1,
+                Id = NewId(), ProjectId = project.Id, HeadingId = task.HeadingId, ParentId = task.Id, Title = s.Title, Order = i + 1,
+                Notes = s.Notes, NotesHtml = s.NotesHtml, Minutes = s.Minutes,
+                Start = s.StartDay is { } from ? start.AddDays(from) : null, Due = s.DueDay is { } to ? start.AddDays(to) : null,
             }));
         }
         // What each waits on, now that every task has its new id: by place among tasks and subtasks, or, for a
@@ -1235,13 +1262,20 @@ public static class ProjectRules
     // Lists of people (who follows, who liked) are stamped per person, as "follower:{id}", so two people joining
     // at once on two PCs are both kept when the copies are merged (see RecordMerge).
     private static readonly (string Prefix, Func<ProjectTask, IReadOnlyList<string>> Members)[] TaskSets =
-        [(Sets.Follower, t => t.Followers), (Sets.Like, t => t.LikedBy)];
+        [(Sets.Follower, t => t.Followers), (Sets.Like, t => t.LikedBy), (Sets.Tag, t => t.Tags), (Sets.Waits, t => t.BlockedBy)];
+
+    // Files and field values, stamped one by one as well: a file added on each PC between two syncs keeps both.
+    private static readonly (string Prefix, Func<ProjectTask, IEnumerable<(string Id, object Value)>> Items)[] TaskItems =
+        [(Sets.File, t => t.Attachments.Select(x => (x.Id, (object)x))), (Sets.Value, t => t.Values.Select(x => (x.Key, (object)x.Value)))];
 
     private static readonly (string Prefix, Func<TaskComment, IReadOnlyList<string>> Members)[] CommentSets = [(Sets.Like, c => c.LikedBy)];
 
-    // The people on a project are stamped one by one, as "person:{id}", each covering that person's whole row.
+    // The people, links, updates and fields on a project are stamped one by one, as "person:{id}", each covering its whole row.
     private static readonly (string Prefix, Func<Project, IEnumerable<(string Id, object Value)>> Items)[] ProjectItems =
-        [(Sets.Person, p => p.People.Select(x => (x.Id, (object)x)))];
+    [
+        (Sets.Person, p => p.People.Select(x => (x.Id, (object)x))), (Sets.Link, p => p.Links.Select(x => (x.Id, (object)x))),
+        (Sets.Update, p => p.Updates.Select(x => (x.Id, (object)x))), (Sets.CustomField, p => p.CustomFields.Select(x => (x.Id, (object)x))),
+    ];
 
     /// <summary>The project as saved: who made it, and who changed which field, now.</summary>
     public static Project Stamped(Project? before, Project after, Stamp now)
@@ -1276,7 +1310,7 @@ public static class ProjectRules
 
     public static ProjectTask Stamped(ProjectTask? before, ProjectTask after, Stamp now)
     {
-        var (created, fields, changed) = Mark(before, after, now, TaskFields, TaskSets);
+        var (created, fields, changed) = Mark(before, after, now, TaskFields, TaskSets, TaskItems);
         return after with { Created = created, Fields = fields, Changed = changed ? now : before!.Changed, Deleted = before?.Deleted };
     }
 
@@ -1316,8 +1350,8 @@ public static class ProjectRules
         }
         foreach (var (prefix, list) in items ?? [])
         {
-            var was = list(before).ToDictionary(i => i.Id, i => i.Value, StringComparer.Ordinal);
-            var now_ = list(after).ToDictionary(i => i.Id, i => i.Value, StringComparer.Ordinal);
+            var was = list(before).DistinctBy(i => i.Id, StringComparer.Ordinal).ToDictionary(i => i.Id, i => i.Value, StringComparer.Ordinal);
+            var now_ = list(after).DistinctBy(i => i.Id, StringComparer.Ordinal).ToDictionary(i => i.Id, i => i.Value, StringComparer.Ordinal);
             foreach (var id in was.Keys.Union(now_.Keys))
             {
                 if (was.TryGetValue(id, out var a) && now_.TryGetValue(id, out var b) && Equals(a, b))
@@ -1477,6 +1511,15 @@ public static class Sets
 
     /// <summary>A person on a project's client side (<see cref="Project.People"/>), stamped as a whole row.</summary>
     public const string Person = "person";
+
+    /// <summary>A link, status update and custom field on a project, and a tag, file, field value and task waited on.</summary>
+    public const string Link = "link";
+    public const string Update = "update";
+    public const string CustomField = "field";
+    public const string Tag = "tag";
+    public const string File = "file";
+    public const string Value = "value";
+    public const string Waits = "waits";
 
     public static string Key(string prefix, string id) => $"{prefix}:{id}";
 

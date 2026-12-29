@@ -106,6 +106,31 @@ public sealed class AppServices : IDisposable
     /// <summary>Projects, headings and tasks, stamped with who changed them (<see cref="Me"/>) and when.</summary>
     public ProjectService Projects => projects ??= WithUndo(new ProjectService(Store, () => Me().Id));
 
+    private const string HalfTypedName = "half-typed";
+    private Webignite.Core.Projects.HalfTyped? halfTyped;
+
+    /// <summary>Words left in a box on a project or task, not sent or added yet (<see cref="Webignite.Core.Projects.HalfTyped"/>).</summary>
+    public string HalfTyped(string box) => (halfTyped ??= Store.GetSetting<Webignite.Core.Projects.HalfTyped>(HalfTypedName) ?? new())[box];
+
+    /// <summary>What a box holds now; written down by <see cref="KeepHalfTyped"/>, not at each letter.</summary>
+    public void SetHalfTyped(string box, string text)
+    {
+        _ = HalfTyped(box); // read first
+        var next = halfTyped!.With(box, text);
+        halfTypedChanged |= !ReferenceEquals(next, halfTyped);
+        halfTyped = next;
+    }
+
+    private bool halfTypedChanged;
+
+    public void KeepHalfTyped()
+    {
+        if (!halfTypedChanged)
+            return;
+        halfTypedChanged = false;
+        Store.SetSetting(HalfTypedName, halfTyped!);
+    }
+
     // A task ticked off, dated, given to someone or moved can be undone, from the note or with Ctrl+Z.
     private ProjectService WithUndo(ProjectService service)
     {
@@ -128,7 +153,11 @@ public sealed class AppServices : IDisposable
     private ChatService? chat;
 
     /// <summary>Chat between the two of you; messages go with the sync.</summary>
-    public ChatService Chat => chat ??= new ChatService(Store) { LastActive = IdleClock.LastActive, AppVersion = AppVersion() };
+    public ChatService Chat => chat ??= new ChatService(Store) { LastActive = IdleClock.LastActive, AppVersion = AppVersion(), ServerAhead = () => account?.ServerAhead ?? TimeSpan.Zero };
+
+    /// <summary>What is being written in the chat, kept while its window is closed.</summary>
+    public ChatDraft ChatDraft => chatDraft ??= new ChatDraft(Store);
+    private ChatDraft? chatDraft;
 
     // "0.2.384" from the version the release was built with; a test build says none.
     private static string? AppVersion() =>
@@ -190,6 +219,22 @@ public sealed class AppServices : IDisposable
     /// <summary>Signed in to a sync server on this PC; looked at without making the account client when there's none set up.</summary>
     public bool MaySync => !IsDemo && (account is not null || Store.GetSetting<AccountSettings>("account") is { ServerAddress.Length: > 0 }) && Account.IsSignedIn;
 
+    /// <summary>
+    /// A backup was restored here while signed in to sync, so syncing waits for the person: the server still has
+    /// everything changed since the backup, and would bring it all straight back. Sync now in Settings lets it go.
+    /// </summary>
+    public bool SyncHeld
+    {
+        get => syncHeld ??= Store.GetSetting<bool?>("sync-held") == true;
+        set => Store.SetSetting("sync-held", syncHeld = value);
+    }
+
+    private bool? syncHeld;
+
+    /// <summary>What the person is told while syncing waits.</summary>
+    public const string SyncHeldText = "A backup was restored, so syncing is waiting. Sync now brings back everything changed since the backup, "
+        + "also what you wanted undone, so copy out what you need first. Signing out instead keeps this PC as the backup has it.";
+
     /// <summary>Set by the main window: tells the pages that are open which parts changed, e.g. projects after a sync.</summary>
     public Action<IReadOnlyList<string>>? AreasChanged { get; set; }
 
@@ -209,6 +254,12 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public async Task<SyncResult> SyncNowAsync(bool byHand = false, bool full = false)
     {
+        if (SyncHeld)
+        {
+            if (!byHand)
+                return new SyncResult(Skipped: true);
+            SyncHeld = false;
+        }
         var result = await SyncOnceAsync(byHand, full);
         // Asked for by hand, on closing or after a change here: a sync already running (the chat's, every few seconds
         // while you're at the PC, which only carries chat) is waited for and this one runs after it, rather than being
@@ -298,28 +349,40 @@ public sealed class AppServices : IDisposable
         phoneWaits = false;
         try
         {
-            var done = await new PhoneChangesTaker(Store, new ProjectService(Store, () => Me().Id, null, Projects.AttachmentsFolder), GoogleDiaries, new PhoneXero(this)).ApplyAsync();
-            phoneWaits = done.Waiting;
-            if (done.Tasks)
+            // Once more for what a sync brought while the last ones were being done: nothing else would look at those.
+            for (var round = 0; round < 5 && !disposed && await DoPhoneChangesOnceAsync(); round++)
             {
-                Projects.ChangedElsewhere();
-                TaskMoving.TodosChanged(this);
             }
-            if (done.Calendar)
-            {
-                GoogleDiaries.ChangedFromPhone();
-                AreasChanged?.Invoke(["calendar"]);
-            }
-            if (done.Documents)
-                AreasChanged?.Invoke(["documents", "clients"]);
-            // The answers go even when nothing changed here, or the phone would keep waiting for them.
-            if (!done.Waiting && new PhoneInbox(Store).Answers().Count > 0)
-                SendSoon();
         }
         finally
         {
             doingPhoneChanges = false;
+            // Whatever is left, for whatever reason, is looked at again after the next sync.
+            if (!disposed)
+                phoneWaits = new PhoneInbox(Store).ToDo().Count > 0;
         }
+    }
+
+    // True when more came in meanwhile and nothing is waiting for Google or Xero.
+    private async Task<bool> DoPhoneChangesOnceAsync()
+    {
+        var done = await new PhoneChangesTaker(Store, new ProjectService(Store, () => Me().Id, null, Projects.AttachmentsFolder), GoogleDiaries, new PhoneXero(this)).ApplyAsync();
+        if (done.Tasks)
+        {
+            Projects.ChangedElsewhere();
+            TaskMoving.TodosChanged(this);
+        }
+        if (done.Calendar)
+        {
+            GoogleDiaries.ChangedFromPhone();
+            AreasChanged?.Invoke(["calendar"]);
+        }
+        if (done.Documents)
+            AreasChanged?.Invoke(["documents", "clients"]);
+        // The answers go even when nothing changed here, or the phone would keep waiting for them.
+        if (!done.Waiting && new PhoneInbox(Store).Answers().Count > 0)
+            SendSoon();
+        return !done.Waiting && new PhoneInbox(Store).ToDo().Count > 0;
     }
 
     /// <summary>Shows amounts in the currency as saved now. True when that is another one than before.</summary>
@@ -489,7 +552,7 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public async Task SendChatNowAsync()
     {
-        for (var tries = 0; tries < 40 && MaySync; tries++)
+        for (var tries = 0; tries < 40 && MaySync && !SyncHeld; tries++)
         {
             if (!(await SyncNowAsync()).Skipped)
                 return;
@@ -735,8 +798,8 @@ public sealed class AppServices : IDisposable
             return new(false, Skipped: "A backup is already running. It finishes in a moment.");
         if (Secrets.Read(BackupPasswordName) is not { Length: > 0 } password)
             return new(false, Skipped: "Choose a backup password first.");
-        var settings = Settings.Backups;
         var started = DateTimeOffset.Now;
+        var settings = BackupRules.Believable(Settings.Backups, started);
         if (!now && !BackupRules.IsDue(settings, started))
             return new(false, Skipped: "No backup is due yet.");
         backingUp = true;
@@ -748,7 +811,8 @@ public sealed class AppServices : IDisposable
             var version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
             // Copying the database takes seconds once it is big, so it is done off the screen's thread too.
             var file = await Task.Run(() => Backups.Seal(Backups.Snapshot(Store), key, password, folder, started, version,
-                dataRoot: DataPaths.Root(), couldNotRead: (path, e) => AppLog.Write("A file was left out of the backup: " + Path.GetFileName(path), e)));
+                dataRoot: DataPaths.Root(), couldNotRead: (path, e) => AppLog.Write("A file was left out of the backup: " + Path.GetFileName(path), e),
+                pc: Environment.MachineName, couldNotRemove: (path, e) => AppLog.Write("An old backup couldn't be deleted: " + Path.GetFileName(path), e)));
             Settings.Backups = Settings.Backups with { LastBackup = started, LastFile = file, LastProblem = null, LastProblemAt = null };
             return new(true);
         }
@@ -756,7 +820,7 @@ public sealed class AppServices : IDisposable
                                       or System.Security.Cryptography.CryptographicException or PlatformNotSupportedException)
         {
             var problem = e is UnauthorizedAccessException ? "Ignis can't write to the backup folder." : e.Message;
-            Settings.Backups = Settings.Backups with { LastProblem = problem, LastProblemAt = DateTimeOffset.Now };
+            Settings.Backups = BackupRules.Believable(Settings.Backups, started) with { LastProblem = problem, LastProblemAt = DateTimeOffset.Now };
             return new(false, problem);
         }
         finally
@@ -803,6 +867,9 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public Func<Webignite.Core.Tools.GlobalShortcut, string?>? ApplyShortcut { get; set; }
 
+    /// <summary>Lets every shortcut that works from any program go while keys are being picked in Settings, and takes them again after.</summary>
+    public Action<bool>? HoldShortcuts { get; set; }
+
     /// <summary>A colour picked from the screen or a picture goes to the top of the recent colours.</summary>
     public void RememberColour(string hex)
     {
@@ -828,7 +895,7 @@ public sealed class AppServices : IDisposable
     private Files.CopyQueue? copyQueue;
 
     /// <summary>Big copies and moves from Files, one at a time, shared by every Files tab and window.</summary>
-    public Files.CopyQueue CopyQueue => copyQueue ??= new Files.CopyQueue(() => FileTags);
+    public Files.CopyQueue CopyQueue => copyQueue ??= new Files.CopyQueue(moves => Files.FolderOffers.Moved(this, moves), (from, to) => FileTags.Copied(from, to));
 
     /// <summary>Tags on files and folders, read from the database the first time Files needs them.</summary>
     public Files.FileTagBook FileTags => fileTags ??= new Files.FileTagBook(Store, Settings);

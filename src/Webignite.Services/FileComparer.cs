@@ -6,6 +6,11 @@ namespace Webignite.Services;
 /// <summary>What comparing two files found: rows to show side by side, or just whether they match when they aren't text.</summary>
 public sealed record FileComparison(IReadOnlyList<DiffRow>? Rows, bool Same, string Summary);
 
+/// <summary>What a search for duplicate files found.</summary>
+/// <param name="CutShort">There were more files than are looked at, so there may be more copies.</param>
+/// <param name="OnlineOnly">Files kept only online (OneDrive), left out so they aren't all downloaded.</param>
+public sealed record DuplicateSearch(IReadOnlyList<DuplicateSet> Sets, bool CutShort, int OnlineOnly);
+
 /// <summary>How far a search for duplicate files has got.</summary>
 public sealed record DuplicateProgress(int FilesSeen, int FilesRead, string Now);
 
@@ -47,7 +52,8 @@ public static class FileComparer
             var match = leftBytes.AsSpan().SequenceEqual(rightBytes);
             return new FileComparison(null, match, NotText(match, leftSize, rightSize));
         }
-        var same = leftSize == rightSize && SameBytes(left, right);
+        var same = leftSize == rightSize
+            && (Same(left, right) ?? throw new IOException("one of the two is open in another program, or may not be read."));
         return new FileComparison(null, same, NotText(same, leftSize, rightSize));
     }
 
@@ -73,7 +79,8 @@ public static class FileComparer
         var rows = FolderCompare.Rows(lefts, rights, path =>
         {
             cancel.ThrowIfCancellationRequested();
-            return SameBytes(Path.Combine(left, path), Path.Combine(right, path));
+            var (one, other) = (Path.Combine(left, path), Path.Combine(right, path));
+            return IsOnlineOnly(File.GetAttributes(one)) || IsOnlineOnly(File.GetAttributes(other)) ? null : Same(one, other);
         });
         return (rows, FolderCompare.Summary(rows));
     }
@@ -91,8 +98,32 @@ public static class FileComparer
         return items;
     }
 
-    /// <summary>True when two files hold the same bytes. A file that can't be read counts as different.</summary>
-    public static bool SameBytes(string left, string right)
+    // What Windows marks a file with whose content isn't on this PC: reading it would download it.
+    private const FileAttributes RecallOnOpen = (FileAttributes)0x40000, RecallOnRead = (FileAttributes)0x400000;
+
+    private static bool IsOnlineOnly(FileAttributes marks) =>
+        OperatingSystem.IsWindows() && (marks & (FileAttributes.Offline | RecallOnOpen | RecallOnRead)) != 0;
+
+    /// <summary>
+    /// The ticked copies of a set that may go now. The set is as it was found, and a copy counted on to stay may have been
+    /// moved or changed since, so what stays is looked at again: one that is still there and still the same, or else one
+    /// of the ticked stays.
+    /// </summary>
+    public static IReadOnlyList<string> SafeToRemove(DuplicateSet set, IReadOnlyCollection<string> ticked)
+    {
+        var there = set.Paths.Where(p => new FileInfo(p) is { Exists: true } file && file.Length == set.Size).ToList();
+        var going = there.Where(ticked.Contains).ToList();
+        if (going.Count == 0)
+            return [];
+        // Each of those going against one that stays: one changed since the search is no copy any more.
+        var stays = there.Except(going).FirstOrDefault(p => Same(p, going[0]) == true);
+        if (stays is null)
+            return Core.Files.Duplicates.SafeToRemove(set with { Paths = going }, going);
+        return going;
+    }
+
+    /// <summary>Whether two files hold the same bytes; null when one can't be read.</summary>
+    public static bool? Same(string left, string right)
     {
         try
         {
@@ -113,7 +144,7 @@ public static class FileComparer
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 
@@ -121,14 +152,23 @@ public static class FileComparer
     /// The files under a folder that are copies of each other. Sizes first, as only files of one size can match;
     /// then the first part of each, which rules most out cheaply; then the whole of what is left.
     /// </summary>
-    public static IReadOnlyList<DuplicateSet> Duplicates(string folder, IProgress<DuplicateProgress>? progress = null, CancellationToken cancel = default)
+    public static DuplicateSearch Duplicates(string folder, IProgress<DuplicateProgress>? progress = null, CancellationToken cancel = default)
     {
+        var (cutShort, onlineOnly) = (false, 0);
         var files = new List<(string Path, long Size)>();
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", Inside))
         {
             cancel.ThrowIfCancellationRequested();
             if (files.Count >= MostFiles)
+            {
+                cutShort = true;
                 break;
+            }
+            if (IsOnlineOnly(file.Attributes))
+            {
+                onlineOnly++;
+                continue;
+            }
             files.Add((file.FullName, file.Length));
             if (files.Count % 500 == 0)
                 progress?.Report(new DuplicateProgress(files.Count, 0, file.DirectoryName ?? ""));
@@ -153,7 +193,7 @@ public static class FileComparer
                 sets.AddRange(same.Select(paths => new DuplicateSet(size, paths)));
             }
         }
-        return Core.Files.Duplicates.Ordered(sets);
+        return new DuplicateSearch(Core.Files.Duplicates.Ordered(sets), cutShort, onlineOnly);
     }
 
     private const int FirstPart = 64 * 1024;

@@ -157,9 +157,13 @@ public sealed class AssistantPlanner
             [.. found.Attachments.Select(a => a.FileName)]);
     }
 
+    // The assistant routines are there only while the personal assistant tools are on, as in the gallery.
+    private IEnumerable<BuiltInTemplate> Offered =>
+        BuiltInTemplates.All.Where(t => t.Category != BuiltInTemplates.Assistant || store.GetSetting<bool?>(Core.Layout.PaSwitch.SettingName) == true);
+
     public IReadOnlyList<TemplateLine> ListTemplates() =>
         [.. (store.GetSetting<List<ProjectTemplate>>("project-templates") ?? []).Select(t => new TemplateLine(t.Id, t.Name, "the user's own", $"{t.Tasks.Count} tasks")),
-            .. BuiltInTemplates.All.Select(t => new TemplateLine(t.Id, t.Name, t.Category, t.Description))];
+            .. Offered.Select(t => new TemplateLine(t.Id, t.Name, t.Category, t.Description))];
 
     // Projects
 
@@ -180,7 +184,7 @@ public sealed class AssistantPlanner
         {
             var own = store.GetSetting<List<ProjectTemplate>>("project-templates") ?? [];
             var choices = own.Select(t => (Template: t, Look: (BuiltInTemplate?)null))
-                .Concat(BuiltInTemplates.All.Select(b => (b.Template, Look: (BuiltInTemplate?)b))).ToList();
+                .Concat(Offered.Select(b => (b.Template, Look: (BuiltInTemplate?)b))).ToList();
             var (picked, problem) = AssistantLookup.Find(choices.Select(c => new Picked(c.Template, c.Look)), template, p => p.Template.Id, p => p.Template.Name, "template");
             if (picked is null)
                 throw new ArgumentException(problem);

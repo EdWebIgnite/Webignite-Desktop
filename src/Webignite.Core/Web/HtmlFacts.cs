@@ -61,6 +61,13 @@ public static class HtmlFacts
                 Words(text.AsSpan(at));
                 break;
             }
+            // A "<" that starts no tag, as in "under < R100", is one of the page's words.
+            if (open + 1 >= text.Length || !(char.IsAsciiLetter(text[open + 1]) || text[open + 1] is '/' or '!' or '?'))
+            {
+                Words(text.AsSpan(at, open + 1 - at));
+                at = open + 1;
+                continue;
+            }
             Words(text.AsSpan(at, open - at));
             if (text.AsSpan(open).StartsWith("<!--", StringComparison.Ordinal))
             {
@@ -80,7 +87,7 @@ public static class HtmlFacts
             while (nameEnd < tag.Length && (char.IsAsciiLetterOrDigit(tag[nameEnd]) || tag[nameEnd] is '-' or ':'))
                 nameEnd++;
             if (nameEnd == 0)
-                continue; // <!doctype>, <?xml?>, a stray <
+                continue; // <!doctype>, <?xml?>
             var name = tag[..nameEnd].ToString().ToLowerInvariant();
 
             if (closing)

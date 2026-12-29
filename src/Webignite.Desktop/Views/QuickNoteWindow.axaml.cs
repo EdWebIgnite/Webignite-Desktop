@@ -181,8 +181,9 @@ public partial class QuickNoteWindow : Window
                     Say(problem);
                     return false;
                 }
-                // Closing anyway: kept as a note, with the time as typed, so nothing is lost.
-                typed += Time.Trim().Length > 0 ? "\n" + Time.Trim() : "";
+                // Closing anyway: kept as a note, with the day and the time as typed, so nothing is lost.
+                var when = $"{(Day is { } day ? day.ToString("d MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture) : "")} {Time.Trim()}".Trim();
+                typed += when.Length > 0 ? "\n" + when : "";
                 break;
         }
         done = true;

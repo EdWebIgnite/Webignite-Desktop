@@ -49,8 +49,11 @@ public sealed partial class OverviewViewModel : ViewModelBase, IRefreshable, IHo
     // Overview is the person's to arrange: any of its own parts can be taken off, and widgets of their own (the
     // same ones My pages has) put under what is left.
 
-    /// <summary>A note being typed into one of the person's widgets keeps the page from being let go.</summary>
-    public bool HoldsWork => Board?.HoldsWork == true;
+    /// <summary>A note being typed into one of the person's widgets, or an appointment being added or changed, keeps the page from being let go.</summary>
+    public bool HoldsWork => Board?.HoldsWork == true || HasAppointmentTyped;
+
+    /// <summary>The add or change appointment form has something typed that isn't saved.</summary>
+    internal bool HasAppointmentTyped => DiaryPart.Editor?.HasTyping == true;
 
     private Webignite.Core.Layout.OverviewParts Parts => services.Settings.OverviewParts;
 

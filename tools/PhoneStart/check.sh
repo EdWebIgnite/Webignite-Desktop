@@ -27,6 +27,8 @@ why() {
   adb logcat -d -b all | grep -E "am_proc_died|am_kill|am_crash|lowmemorykiller|lmkd|Zygote *: Process|libc *: Fatal|has died" | cut -c1-300 | tail -n 30 || true
   echo "--- Ignis's last words"
   adb logcat -d -b all | grep -E "^[0-9-]+ [0-9:.]+ +($first) |chromium|WebView|AndroidRuntime|DOTNET|mono" | cut -c1-300 | tail -n 120 || true
+  echo "--- Memory"
+  adb shell cat /proc/meminfo | head -n 3 || true
 }
 running() {
   if adb logcat -d -b all | grep -qE "ANR in $app"; then
@@ -236,6 +238,9 @@ sleep 1
 adb shell am start -W -a android.intent.action.SENDTO -d "mailto:thandi%40example.com?subject=Hours" -n "$screen" > /dev/null
 show 8-mail-link 3
 running "A mail link opens a mail"
+
+# How long each mail's words took to be in the viewer, from the app itself.
+echo "A mail's words were there after (ms): $(adb logcat -d -s IgnisTryOut:I | grep -oE "Words after [0-9]+" | grep -oE "[0-9]+" | tr '\n' ' ')"
 
 # The made-up mailbox has no password and no server, which Ignis notes, rightly, whenever it would fetch or mark mail.
 if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -vE "Ignis: [^:]+: The password for tryout@"; then

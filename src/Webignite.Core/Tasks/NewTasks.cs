@@ -170,6 +170,32 @@ public static class NewTasks
         return null;
     }
 
+    /// <summary>
+    /// What a to-do in My tasks can't hold of a task, to say when it moves there: "Its priority and tags didn't come
+    /// along." Empty when everything did.
+    /// </summary>
+    public static string LeftBehind(ProjectTask task)
+    {
+        var lost = new List<string>();
+        if (task.Priority != TaskPriority.Normal || task.Urgent)
+            lost.Add("priority");
+        if (task.Tags.Count > 0)
+            lost.Add("tags");
+        if (task.Start is not null)
+            lost.Add("start date");
+        if (task.Minutes is not null)
+            lost.Add("time planned");
+        if (!string.IsNullOrWhiteSpace(task.WaitingFor) || task.BlockedBy.Count > 0)
+            lost.Add("what it waits on");
+        if (task.Values.Count > 0)
+            lost.Add("the project's own fields");
+        if (task.Milestone)
+            lost.Add("milestone mark");
+        if (!string.IsNullOrEmpty(task.NotesHtml))
+            lost.Add("the formatting of its notes");
+        return lost.Count == 0 ? "" : $"Left behind, as a to-do can't hold them: {Calendar.FindTime.Names(lost)}.";
+    }
+
     /// <summary>A project task as a to-do in My tasks: its words, day and time with its reminder, notes, who it's for and the client by name.</summary>
     public static TaskItem ToTodo(ProjectTask task, string? customer, DateTimeOffset now, string id) => new()
     {

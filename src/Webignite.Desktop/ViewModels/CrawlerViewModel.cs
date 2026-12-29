@@ -25,6 +25,9 @@ public sealed partial class CrawlerViewModel(AppServices services) : ViewModelBa
     private CancellationTokenSource? stop;
     private IReadOnlyList<CrawlRow> all = [];
 
+    // The site the table is of, whatever is in the box by now.
+    private Uri? crawled;
+
     public IReadOnlyList<int> PageLimits { get; } = [50, SiteCrawl.UsualPages, 500, SiteCrawl.MostPages];
 
     [ObservableProperty]
@@ -75,11 +78,14 @@ public sealed partial class CrawlerViewModel(AppServices services) : ViewModelBa
     /// <summary>A crawl in progress keeps the page from being let go.</summary>
     public bool HoldsWork => IsCrawling;
 
+    /// <summary>What a crawl found is kept while nobody looks at it: it can take many minutes to find again.</summary>
+    public bool WorthKeeping => IsCrawling || HasResults;
+
     /// <summary>The table as a spreadsheet, for the view to save.</summary>
     public string Csv => SiteCrawl.Csv(all);
 
     /// <summary>A name for the spreadsheet: the site and the day, so two crawls don't overwrite each other.</summary>
-    public string CsvName => string.Create(CultureInfo.InvariantCulture, $"{Domains.Of(Address) ?? "site"} crawl {DateTime.Today:yyyy-MM-dd}.csv");
+    public string CsvName => string.Create(CultureInfo.InvariantCulture, $"{(crawled is null ? null : Domains.Of(crawled.Host)) ?? "site"} crawl {DateTime.Today:yyyy-MM-dd}.csv");
 
     private bool CanStart() => IsIdle && SiteCrawl.Start(Address) is not null;
 
@@ -172,7 +178,8 @@ public sealed partial class CrawlerViewModel(AppServices services) : ViewModelBa
     private void Show(IReadOnlyList<CrawlRow> rows)
     {
         all = rows;
-        var home = rows.Count > 0 ? rows[0].Page.Url.Host : "";
+        crawled = rows.Count > 0 ? rows[0].Page.Url : null;
+        var home = crawled?.Host ?? "";
         Rows.Clear();
         foreach (var row in rows.Where(Fits))
             Rows.Add(new CrawlRowView(row, home));
@@ -218,7 +225,7 @@ public sealed class CrawlRowView(CrawlRow row, string home)
     public string Title => Row.Page.Facts?.Title is { Length: > 0 } title ? title : Row.Page.RedirectedTo is not null ? "Sends visitors elsewhere" : "No title";
     public bool Untitled => Row.Page.Facts is { Title.Length: 0 };
     public string Status => Row.Page.Status == 0 ? "No answer" : string.Create(CultureInfo.InvariantCulture, $"{Row.Page.Status} {SiteCrawl.StatusWords(Row.Page.Status)}");
-    public bool StatusIsProblem => Row.Page.Status is 0 or >= 400;
+    public bool StatusIsProblem => SiteCrawl.IsBroken(Row.Page.Status);
     public IReadOnlyList<string> Problems => Row.Problems;
     public bool IsFine => Row.Problems.Count == 0;
     public string FoundOn => Row.Page.FoundOn is { } on && StatusIsProblem ? $"Linked from {on.PathAndQuery}" : "";

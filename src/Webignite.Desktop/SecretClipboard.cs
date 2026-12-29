@@ -36,16 +36,41 @@ public static class SecretClipboard
         var data = new DataTransfer();
         data.Add(item);
         await clipboard.SetDataAsync(data);
+        waiting = (clipboard, secret);
         ClearLater(clipboard, secret).Forget("Clearing a copied password");
     }
 
     private static async Task ClearLater(IClipboard clipboard, string secret)
     {
         await Task.Delay(SiteLogins.ClipboardLife);
-        await Dispatcher.UIThread.InvokeAsync(async () =>
+        await Dispatcher.UIThread.InvokeAsync(() => Clear(clipboard, secret));
+    }
+
+    // The last password copied, until it has been cleared.
+    private static (IClipboard Clipboard, string Secret)? waiting;
+
+    private static async Task Clear(IClipboard clipboard, string secret)
+    {
+        if (waiting?.Secret == secret)
+            waiting = null;
+        if (await clipboard.TryGetTextAsync() == secret)
+            await clipboard.ClearAsync();
+    }
+
+    /// <summary>The app is closing: a password still on the clipboard goes now, as nothing is left to clear it later.</summary>
+    public static async Task ClearNowAsync()
+    {
+        if (waiting is not { } last)
+            return;
+        try
         {
-            if (await clipboard.TryGetTextAsync() == secret)
-                await clipboard.ClearAsync();
-        });
+            await Clear(last.Clipboard, last.Secret);
+        }
+#pragma warning disable CA1031 // Whatever the clipboard says, the app still closes.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Webignite.Data.AppLog.Write("Clearing a copied password", e);
+        }
     }
 }

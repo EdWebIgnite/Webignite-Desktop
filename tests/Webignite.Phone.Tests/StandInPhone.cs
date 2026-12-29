@@ -32,7 +32,18 @@ public sealed class StandInPhone : IPhone, IDisposable
 
     public IMailViewer NewMailViewer() => throw new NotSupportedException("The tests show no mail.");
 
-    public void OpenLink(Uri link) => Links.Add(link);
+    /// <summary>Whether the phone has an app for the links it is given.</summary>
+    public bool OpensLinks { get; set; } = true;
+
+    public bool OpenLink(Uri link)
+    {
+        if (OpensLinks)
+            Links.Add(link);
+        return OpensLinks;
+    }
+
+    /// <summary>The picked file can't be read, as one in Drive with no signal.</summary>
+    public bool PickFails { get; set; }
 
     /// <summary>What the next Attach picks.</summary>
     public List<PickedFile> NextPick { get; } = [];
@@ -43,6 +54,8 @@ public sealed class StandInPhone : IPhone, IDisposable
 
     public Task<IReadOnlyList<PickedFile>> PickFilesAsync()
     {
+        if (PickFails)
+            throw new IOException("The file is in Drive and there's no signal.");
         IReadOnlyList<PickedFile> picked = [.. NextPick];
         NextPick.Clear();
         return Task.FromResult(picked);

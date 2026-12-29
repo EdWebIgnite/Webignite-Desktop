@@ -92,7 +92,7 @@ public partial class UpdateViewModel : ViewModelBase
             ReadyVersion = newest;
             return Found.Ready;
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or OperationCanceledException)
+        catch (Exception e) // whatever it was (an answer that can't be read, a folder Windows won't let it write to): said, and tried again within the hour
         {
             Webignite.Data.AppLog.Write("Checking for an update", e);
             return Found.Unreachable;

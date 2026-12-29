@@ -197,6 +197,19 @@
           <Button Classes="ext" Command="{Binding Page.OpenOutsideCommand}" ToolTip.Tip="Open this page in your normal browser">
             <c:Icon Data="{StaticResource Icon.NewWindow}" Size="16" />
           </Button>
+          <Button Classes="ext" ToolTip.Tip="Cookies and sign-ins">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Spacing="10" Width="280">
+                  <TextBlock Classes="h2" Text="Cookies and sign-ins" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="Sites you sign in to here stay signed in the next time you open the Browser. Clearing signs you out of all of them." />
+                  <CheckBox Content="Also the passwords kept here" IsChecked="{Binding Page.ForgetPasswords}" IsVisible="{x:Static vm:PageCaptureToolViewModel.KeepsPasswords}" />
+                  <Button Classes="quiet" Content="Clear them" Command="{Binding Page.ForgetSitesCommand}" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+            <c:Icon Data="{StaticResource Icon.More}" Size="16" />
+          </Button>
         </StackPanel>
         <Border Classes="addressbar">
           <DockPanel>

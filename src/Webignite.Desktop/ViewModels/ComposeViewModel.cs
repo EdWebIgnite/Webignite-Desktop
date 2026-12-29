@@ -340,13 +340,28 @@ public partial class ComposeViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private Task Send() => SendNow(checkAttachment: true);
+    private Task Send()
+    {
+        laterAsked = null;
+        return SendNow(checkAttachment: true);
+    }
+
+    /// <summary>"Send without": the mail goes as it was asked to, now or at the time picked for it.</summary>
+    [RelayCommand]
+    private Task SendAnyway()
+    {
+        if (laterAsked is not { } when)
+            return SendNow(checkAttachment: false);
+        laterAsked = null;
+        return SendAt(when, checkAttachment: false);
+    }
 
     [RelayCommand]
-    private Task SendAnyway() => SendNow(checkAttachment: false);
-
-    [RelayCommand]
-    private void AddAttachmentFirst() => AskingAboutAttachment = false;
+    private void AddAttachmentFirst()
+    {
+        laterAsked = null;
+        AskingAboutAttachment = false;
+    }
 
     /// <summary>Checks the mail, then hands it to the Mail page, which sends it after a few seconds unless Undo is clicked.</summary>
     private Task SendNow(bool checkAttachment)
@@ -530,8 +545,12 @@ public partial class ComposeViewModel : ViewModelBase
         Say("Saving the draft…", false);
         try
         {
+            // What is saved is the mail as it is now: the editor stays open meanwhile, so what is typed while the
+            // server is busy still counts as a change afterwards, as does another mailbox picked.
+            var from = From;
+            var saving = State();
             var (mail, _) = Current();
-            var message = MailComposer.Build(mail, From, source);
+            var message = MailComposer.Build(mail, from, source);
             // Saved here, an assistant's draft still says who drafted it, and that it has been changed since, so
             // Claude or ChatGPT saving the same mail again doesn't replace it.
             if (DraftedBy is not null)
@@ -541,13 +560,13 @@ public partial class ComposeViewModel : ViewModelBase
             }
             var previous = draftUid;
             // A draft moved to another mailbox is saved there first, then removed from the one it was in.
-            var movedFrom = previous is not null && draftAccountId != From.Id ? Accounts.FirstOrDefault(a => a.Id == draftAccountId) : null;
+            var movedFrom = previous is not null && draftAccountId != from.Id ? Accounts.FirstOrDefault(a => a.Id == draftAccountId) : null;
             if (movedFrom is not null)
                 previous = null;
             var replacedIn = draftAccountId;
             var replaced = draftUid;
-            draftUid = await services.Mail.SaveDraftAsync(From, message, previous);
-            draftAccountId = From.Id;
+            draftUid = await services.Mail.SaveDraftAsync(from, message, previous);
+            draftAccountId = from.Id;
             draftMessageId = message.MessageId ?? "";
             MarkOpen(replacedIn, replaced);
             if (movedFrom is not null && replaced is { } left)
@@ -555,12 +574,12 @@ public partial class ComposeViewModel : ViewModelBase
                 try { await services.Mail.DeleteDraftAsync(movedFrom, left); }
                 catch (MailException e) { Webignite.Data.AppLog.Write("Removing a draft from the mailbox it moved out of", e); }
             }
-            savedState = State();
+            savedState = saving;
             // A quote, invoice, statement or chaser mail is only marked sent (and its PDF made fresh) when it goes
             // from this editor; sent later from Drafts it is an ordinary mail.
             Say(afterSent is not null || beforeSend is not null
-                ? $"Draft saved in {From.Address} at {DateTime.Now:HH:mm}. Send it from here: sent later from Drafts, " + (services.UsesXero ? "Ignis and Xero won't" : "Ignis won't") + " know it went."
-                : $"Draft saved in {From.Address} at {DateTime.Now:HH:mm}.", false);
+                ? $"Draft saved in {from.Address} at {DateTime.Now:HH:mm}. Send it from here: sent later from Drafts, " + (services.UsesXero ? "Ignis and Xero won't" : "Ignis won't") + " know it went."
+                : $"Draft saved in {from.Address} at {DateTime.Now:HH:mm}.", false);
             owner.DraftSaved(replacedIn, replaced);
         }
         catch (MailException e)
@@ -609,9 +628,13 @@ public partial class ComposeViewModel : ViewModelBase
     /// </summary>
     internal async Task<bool> KeepAsync()
     {
-        if (!HasChanges)
-            return true;
-        await SaveDraft();
+        // Words typed while it was saving are saved in their turn.
+        for (var turn = 0; turn < 3 && HasChanges && !IsWorking; turn++)
+        {
+            await SaveDraft();
+            if (MessageIsProblem)
+                break;
+        }
         return !HasChanges;
     }
 

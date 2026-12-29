@@ -289,18 +289,21 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
     {
         if (page is null)
             return;
-        var was = page;
+        // What was typed in it last is kept first, so Undo brings that back too.
         widget.Body.Keep();
+        var (pageId, gone) = (page.Id, page.Widgets.FirstOrDefault(w => w.Id == widget.Id));
         Widgets.Remove(widget);
         widget.Dispose();
         Save(MyPages.Remove(page, widget.Id));
         OnPropertyChanged(nameof(IsEmptyPage));
         services.OfferUndo($"Removed {widget.Title}", () =>
         {
-            if (page?.Id != was.Id)
+            // Only this widget goes back: the others stay as they are now, moved, typed in or removed since.
+            if (page?.Id != pageId || gone is null)
                 return;
-            Save(was);
-            Show(was);
+            KeepAll();
+            Save(MyPages.PutBack(page, gone));
+            Show(page);
         });
     }
 

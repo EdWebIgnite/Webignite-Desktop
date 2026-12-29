@@ -13,6 +13,8 @@ public partial class MainWindow
 {
     private void WireSplit(MainViewModel main)
     {
+        foreach (var list in new[] { Nav, PlannerNav, NavIcons })
+            list.AddHandler(PointerPressedEvent, NavPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         main.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MainViewModel.Beside) or nameof(MainViewModel.BesideOnLeft))
@@ -21,7 +23,19 @@ public partial class MainWindow
         Divider.DragCompleted += (_, _) => KeepShare(main);
         WireSideDrag(MainHeader, main, beside: false);
         WireSideDrag(BesideHeader, main, beside: true);
+        // Esc, Ctrl+N, F5 and the mouse's back button go to the side being worked in.
+        AddHandler(GotFocusEvent, (_, e) => PickSide(main, e.Source), Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         ArrangeSplit(main);
+    }
+
+    private void PickSide(MainViewModel main, object? source)
+    {
+        if (!main.IsSplit || source is not Visual at)
+            return;
+        if (at == BesidePane || BesidePane.IsVisualAncestorOf(at))
+            main.InBeside = true;
+        else if (at == MainPane || MainPane.IsVisualAncestorOf(at))
+            main.InBeside = false;
     }
 
     // A side's header dragged and let go: to the other side swaps, onto the tabs makes the page beside a tab

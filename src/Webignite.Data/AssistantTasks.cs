@@ -82,12 +82,13 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             Source = source,
             Created = clock.GetUtcNow(),
         });
+        AssistantLog.Add(store, clock.GetUtcNow(), source == TaskSource.ChatGpt ? "ChatGPT" : "Claude", "todos", task.Id, $"Added the to-do {task.Title}");
         return new Added(task.Id, task.Title, task.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), task.Customer, false,
             "Added to the user's to-do list in Ignis, marked as from you.");
     }
 
     /// <summary>Changes a to-do, found by id or title, and ticks it off or opens it again. What's left out stays as it is.</summary>
-    public Listed Update(string todo, string? title = null, string? due = null, string? notes = null, bool? done = null, string? dueTime = null)
+    public Listed Update(string todo, string? title = null, string? due = null, string? notes = null, bool? done = null, string? dueTime = null, string who = "Claude or ChatGPT")
     {
         var typed = (todo ?? "").Trim();
         var all = store.ListTasks();
@@ -114,8 +115,9 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
                 Webignite.Core.Assistants.AssistantLimits.Emptying(task.Notes, notes, "the notes"),
                 Webignite.Core.Assistants.AssistantLimits.TooLong(notes, "the notes", Webignite.Core.Assistants.AssistantLimits.Text)) is { Length: > 0 } notesProblem)
             throw new ArgumentException(notesProblem);
-        if (notes is not null && !string.IsNullOrWhiteSpace(task.Notes) && notes.Trim() != task.Notes)
-            AssistantLog.Add(store, clock.GetUtcNow(), "Claude or ChatGPT", "todos", task.Id, $"Changed the notes on {task.Title}", field: "todo-notes", before: task.Notes);
+        var notesNoted = notes is not null && !string.IsNullOrWhiteSpace(task.Notes) && notes.Trim() != task.Notes;
+        if (notesNoted)
+            AssistantLog.Add(store, clock.GetUtcNow(), who, "todos", task.Id, $"Changed the notes on {task.Title}", field: "todo-notes", before: task.Notes);
         var nowDone = done ?? task.Done;
         var saved = Saved(task with
         {
@@ -126,6 +128,10 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             Done = nowDone,
             DoneAt = nowDone == task.Done ? task.DoneAt : nowDone ? clock.GetUtcNow() : null,
         });
+        // The notes have a line of their own, which keeps what they said.
+        if ((notesNoted ? saved with { Notes = task.Notes } : saved) != task)
+            AssistantLog.Add(store, clock.GetUtcNow(), who, "todos", saved.Id,
+                (saved.Done == task.Done ? "Changed the to-do " : saved.Done ? "Ticked off the to-do " : "Opened the to-do again: ") + saved.Title);
         return List(includeDone: true, limit: 200).FirstOrDefault(t => t.Id == saved.Id)
             ?? new Listed(saved.Id, saved.Title, saved.Notes, saved.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), saved.Customer,
                 saved.Done, "the user", false);

@@ -70,14 +70,14 @@ public sealed partial class DnsToolViewModel : ViewModelBase
     private bool DnsIdle => !DnsBusy;
 
     [RelayCommand(CanExecute = nameof(DnsIdle))]
-    private Task LookUpDns() => AskDns(async name =>
+    private Task LookUpDns() => AskDns(ClearRows, async name =>
     {
         var answer = await services.Dns.LookupAsync(name, DnsTypeChoice);
         ShowDnsAnswer(name, answer);
     });
 
     [RelayCommand(CanExecute = nameof(DnsIdle))]
-    private Task CheckSpread() => AskDns(async name =>
+    private Task CheckSpread() => AskDns(ClearSpread, async name =>
     {
         var result = await services.Dns.SpreadAsync(name, DnsTypeChoice);
         ShowSpread(result.Sightings, result.TtlSeconds);
@@ -118,8 +118,33 @@ public sealed partial class DnsToolViewModel : ViewModelBase
         DnsProblem = false;
     }
 
-    private async Task AskDns(Func<string, Task> ask)
+    private void ClearRows()
     {
+        DnsRows.Clear();
+        OnPropertyChanged(nameof(HasDnsRows));
+    }
+
+    private void ClearSpread()
+    {
+        SpreadRows.Clear();
+        SpreadVerdict = "";
+        OnPropertyChanged(nameof(HasSpreadRows));
+    }
+
+    // The name and kind the last question was for: what the other part shows is about those as well.
+    private (string? Name, DnsType Type) lastAsked;
+
+    // What is on screen goes before the new question is asked, so an answer that never comes doesn't leave the old one standing.
+    private async Task AskDns(Action clear, Func<string, Task> ask)
+    {
+        var asking = (DnsMessage.NameFor(DnsName, DnsTypeChoice), DnsTypeChoice);
+        clear();
+        if (asking != lastAsked)
+        {
+            ClearRows();
+            ClearSpread();
+        }
+        lastAsked = asking;
         if (DnsMessage.NameFor(DnsName, DnsTypeChoice) is not { } name)
         {
             DnsNote = DnsTypeChoice == DnsType.PTR ? "Type a server's address, such as 41.203.18.10." : "Type a domain, such as karoocoffee.co.za.";
@@ -146,7 +171,16 @@ public sealed partial class DnsToolViewModel : ViewModelBase
 
     // Mail records
 
-    [ObservableProperty] public partial string MailDomain { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DmarcRecord))]
+    public partial string MailDomain { get; set; } = "";
+
+    // What was read is about the domain that was in the box then.
+    partial void OnMailDomainChanged(string value)
+    {
+        ShowMailNow([]);
+        DkimVerdict = "";
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SpfRecord))]
@@ -188,13 +222,15 @@ public sealed partial class DnsToolViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(DmarcRecord))]
     public partial string DmarcReports { get; set; } = "";
 
-    public BuiltRecord DmarcRecord => MailRecords.Dmarc((DmarcPolicy)Math.Max(0, DmarcPolicies.ToList().IndexOf(DmarcPolicyChoice)), DmarcReports);
+    public BuiltRecord DmarcRecord => MailRecords.Dmarc((DmarcPolicy)Math.Max(0, DmarcPolicies.ToList().IndexOf(DmarcPolicyChoice)), DmarcReports, domain: MailDomain);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DkimHost), nameof(HasDkimHost))]
     public partial string DkimSelector { get; set; } = "";
 
     [ObservableProperty] public partial string DkimVerdict { get; set; } = "";
+
+    partial void OnDkimSelectorChanged(string value) => DkimVerdict = "";
 
     public string DkimHost => MailRecords.DkimHost(DkimSelector);
     public bool HasDkimHost => DkimHost.Length > 0;
@@ -209,11 +245,8 @@ public sealed partial class DnsToolViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(DnsIdle))]
     private Task ReadMailRecords() => AskMail(async domain =>
     {
-        var txt = services.Dns.LookupAsync(domain, DnsType.TXT);
-        var dmarc = services.Dns.LookupAsync("_dmarc." + domain, DnsType.TXT);
-        var mx = services.Dns.LookupAsync(domain, DnsType.MX);
-        await Task.WhenAll(txt, dmarc, mx);
-        ShowMailNow(MailRecords.Now(txt.Result.Values(DnsType.TXT), dmarc.Result.Values(DnsType.TXT), mx.Result.Values(DnsType.MX).Count > 0));
+        ShowMailNow([]);
+        ShowMailNow(await services.Dns.MailRecordsAsync(domain));
     });
 
     [RelayCommand(CanExecute = nameof(DnsIdle))]
@@ -224,7 +257,9 @@ public sealed partial class DnsToolViewModel : ViewModelBase
             DkimVerdict = "Type the selector the mail host gave, such as default or google.";
             return;
         }
-        DkimVerdict = MailRecords.DkimVerdict((await services.Dns.LookupAsync($"{DkimHost}.{domain}", DnsType.TXT)).Values(DnsType.TXT));
+        DkimVerdict = "";
+        var answer = await services.Dns.LookupAsync($"{DkimHost}.{domain}", DnsType.TXT);
+        DkimVerdict = answer.Refused ? Webignite.Services.DnsClient.CouldntRead : MailRecords.DkimVerdict(answer.Values(DnsType.TXT));
     });
 
     public void ShowMailNow(IReadOnlyList<DomainFinding> findings)

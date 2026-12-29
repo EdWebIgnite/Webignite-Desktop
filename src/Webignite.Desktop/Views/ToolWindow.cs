@@ -87,12 +87,13 @@ public sealed class ToolWindow : Window
     /// <summary>
     /// Esc closes the window, as it does the file picker and pictures, unless something inside used it first: a
     /// list or menu that was open, a box clearing itself. Popups and flyouts are windows of their own, so Esc there
-    /// closes only them.
+    /// closes only them. The Browser stays: Esc there is for the page or the address box, and closing it would lose
+    /// every tab.
     /// </summary>
     protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || e.Key != Avalonia.Input.Key.Escape || e.KeyModifiers != Avalonia.Input.KeyModifiers.None)
+        if (e.Handled || Kind == ToolKind.Browser || e.Key != Avalonia.Input.Key.Escape || e.KeyModifiers != Avalonia.Input.KeyModifiers.None)
             return;
         e.Handled = true;
         Close();

@@ -40,7 +40,7 @@ public static class DiaryProposals
             TimeOnly? start = flag.Kind switch
             {
                 DiaryFlagKind.Clash => FirstFree(End(staying), length, others),
-                DiaryFlagKind.NoTravelTime => FirstFree(End(staying).AddMinutes(settings.TravelMinutes), length, others),
+                DiaryFlagKind.NoTravelTime => FirstFree(End(staying) + TimeSpan.FromMinutes(settings.TravelMinutes), length, others),
                 _ => null,
             };
             if (start is not { } at)
@@ -58,22 +58,23 @@ public static class DiaryProposals
 
     private static TimeSpan Length(CalendarEvent e) => e.End is { } end && end > e.Start ? end - e.Start!.Value : TimeSpan.FromHours(1);
 
-    private static TimeOnly End(CalendarEvent e) => e.Start!.Value.Add(Length(e));
+    // Counted from midnight, so what runs late doesn't come round to the morning.
+    private static TimeSpan End(CalendarEvent e) => e.Start!.Value.ToTimeSpan() + Length(e);
 
     // The first start from `from` on where a meeting this long fits before the day ends, clear of the others.
-    private static TimeOnly? FirstFree(TimeOnly from, TimeSpan length, IReadOnlyList<CalendarEvent> others)
+    private static TimeOnly? FirstFree(TimeSpan from, TimeSpan length, IReadOnlyList<CalendarEvent> others)
     {
         var start = from;
         foreach (var other in others.OrderBy(o => o.Start))
         {
-            var (otherStart, otherEnd) = (other.Start!.Value, End(other));
+            var (otherStart, otherEnd) = (other.Start!.Value.ToTimeSpan(), End(other));
             if (otherEnd <= start)
                 continue;
-            if (start.Add(length) <= otherStart)
+            if (start + length <= otherStart)
                 break;
             start = otherEnd;
         }
-        return start.Add(length) <= DayEnds && start >= from ? start : null;
+        return start + length <= DayEnds.ToTimeSpan() ? TimeOnly.FromTimeSpan(start) : null;
     }
 
     private static string Clock(TimeOnly t) => t.ToString("HH:mm", CultureInfo.InvariantCulture);

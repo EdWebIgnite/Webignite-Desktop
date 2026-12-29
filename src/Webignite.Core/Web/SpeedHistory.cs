@@ -14,6 +14,16 @@ public static class SpeedHistory
 {
     public const int Keep = 12;
 
+    /// <summary>
+    /// What a page's tests are kept under: "karoo.co.za" for the home page and "karoo.co.za/menu" for another, as two
+    /// pages of one site say nothing about each other's speed.
+    /// </summary>
+    public static string KeyFor(string address)
+    {
+        var site = Domains.Of(address) ?? address;
+        return Uri.TryCreate(address, UriKind.Absolute, out var page) ? site + page.PathAndQuery.TrimEnd('/') : site;
+    }
+
     /// <summary>Adds a test. A second test on the same day replaces the first.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<SpeedRun>> Add(IReadOnlyDictionary<string, IReadOnlyList<SpeedRun>> history,
         string domain, SpeedReport report, DateOnly today)

@@ -24,8 +24,18 @@ public sealed partial class SettingsFileTagsViewModel : ViewModelBase
 
     [ObservableProperty] public partial string FileTagMessage { get; set; } = "";
 
+    private readonly ReadBefore read = new();
+
+    /// <summary>Reads the tags again if they changed elsewhere since, such as one added in Files.</summary>
+    public void Refresh()
+    {
+        if (!read.IsSame(services.FileTags.Tags))
+            LoadFileTags();
+    }
+
     public void LoadFileTags()
     {
+        read.Take(services.FileTags.Tags);
         FileTagRows.Clear();
         foreach (var tag in services.FileTags.Tags)
             FileTagRows.Add(new FileTagRow(tag, this));

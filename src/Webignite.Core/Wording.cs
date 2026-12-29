@@ -33,10 +33,13 @@ public static class Wording
         -1 => "yesterday",
         < 0 and var back => Ago(-back),
         < 7 => day.ToString("dddd", CultureInfo.InvariantCulture),
-        _ => day.Year == today.Year
-            ? day.ToString("d MMM", CultureInfo.InvariantCulture)
-            : day.ToString("d MMM yyyy", CultureInfo.InvariantCulture),
+        _ => Date(day, today),
     };
+
+    /// <summary>A day something is put on, after "is due" or "moved to": as <see cref="Day"/>, but one that has been is its date, not "5 days ago".</summary>
+    public static string DayPut(DateOnly day, DateOnly today) => day < today ? Date(day, today) : Day(day, today);
+
+    private static string Date(DateOnly day, DateOnly today) => day.ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>A day of the month for "On the ... of the month": "1st", "22nd", "3rd", "15th", and 31 as "last day".</summary>
     public static string DayOfMonth(int day) => day switch

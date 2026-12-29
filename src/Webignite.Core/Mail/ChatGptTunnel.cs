@@ -48,6 +48,12 @@ public static partial class ChatGptTunnel
             : "That isn't an OpenAI key. It starts with sk-. Copy it again from the API keys page.";
     }
 
+    /// <summary>How often a newer tunnel program is looked for while the tunnel is on.</summary>
+    public static readonly TimeSpan LookEvery = TimeSpan.FromDays(1);
+
+    /// <summary>Whether to look for a newer tunnel program: never looked, or not for a day. A look that hasn't happened yet (a wrong clock) counts as none.</summary>
+    public static bool LookDue(DateTimeOffset? looked, DateTimeOffset now) => looked is not { } last || last > now || now - last >= LookEvery;
+
     /// <summary>
     /// Which file of a tunnel-client release to download for this computer: the plain client for its system and processor
     /// (not the runtime builds), e.g. tunnel-client-v0.0.12-windows-amd64.zip. Null when the release has none.

@@ -36,6 +36,21 @@ public sealed class PhoneShellTests : IAsyncDisposable
         """;
 
     [Fact]
+    public async Task News_of_a_newer_ignis_never_takes_the_place_of_a_note_that_offers_undo()
+    {
+        Releases = Newer;
+        shell.Start();
+        // GitHub answers whenever it does, which may be just after something was deleted.
+        var undo = shell.Tell("Draft deleted.", actionText: "Undo", action: () => Task.CompletedTask);
+
+        await shell.CheckForUpdateAsync(now: true, cancel: TestContext.Current.CancellationToken);
+
+        Assert.Same(undo, shell.Note);
+        // Mailboxes offers it all the same.
+        Assert.True(shell.HasUpdate);
+    }
+
+    [Fact]
     public async Task A_newer_ignis_on_github_is_offered_once_and_get_it_downloads_it_in_the_browser()
     {
         Releases = Newer;

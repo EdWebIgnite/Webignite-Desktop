@@ -17,13 +17,15 @@ public static class TaskUndo
     {
         var title = after.Title.Length > 0 ? after.Title : "the task";
         var changed = Fields.Where(f => !f.Same(before, after)).Select(f => f.Name).ToList();
+        if (changed.Contains("Done") && after is { Done: false, SentBack: not null } && before.SentBack != after.SentBack)
+            return $"Sent back {title}";
         if (changed.Contains("Done") && after.Done)
             return $"Ticked off {title}";
         if (changed.Contains("Done"))
             return $"{title} is back on the list";
         if (changed is ["Due"] or ["Due", "DueTime"] or ["DueTime"])
             return after.Due is { } due
-                ? $"{title} is due {Wording.Day(due, today)}" + (after.DueTime is { } time ? " at " + time.ToString("HH:mm", CultureInfo.InvariantCulture) : "")
+                ? $"{title} is due {Wording.DayPut(due, today)}" + (after.DueTime is { } time ? " at " + time.ToString("HH:mm", CultureInfo.InvariantCulture) : "")
                 : $"{title} has no due date";
         if (changed is ["RemindBefore"])
             return after.RemindBefore == Calendar.Reminders.None ? $"No reminder for {title}" : $"Changed the reminder for {title}";
@@ -58,7 +60,8 @@ public static class TaskUndo
 
     private static readonly Field[] Fields =
     [
-        new("Done", (a, b) => a.Done == b.Done, (t, from) => t with { Done = from.Done }),
+        // With whether it was checked, and why it was sent back: both go with the tick.
+        new("Done", (a, b) => a.Done == b.Done, (t, from) => t with { Done = from.Done, Checked = from.Checked, SentBack = from.SentBack }),
         new("BackOn", (a, b) => a.BackOn == b.BackOn, (t, from) => t with { BackOn = from.BackOn }),
         new("Due", (a, b) => a.Due == b.Due, (t, from) => t with { Due = from.Due }),
         new("DueTime", (a, b) => a.DueTime == b.DueTime, (t, from) => t with { DueTime = from.DueTime }),
@@ -70,7 +73,7 @@ public static class TaskUndo
         new("Urgent", (a, b) => a.Urgent == b.Urgent, (t, from) => t with { Urgent = from.Urgent }),
         new("Waiting", (a, b) => a.WaitingFor == b.WaitingFor && a.WaitingSince == b.WaitingSince,
             (t, from) => t with { WaitingFor = from.WaitingFor, WaitingSince = from.WaitingSince }),
-        new("HeadingId", (a, b) => a.HeadingId == b.HeadingId, (t, from) => t with { HeadingId = from.HeadingId }),
+        new("HeadingId", (a, b) => a.HeadingId == b.HeadingId, (t, from) => t with { HeadingId = from.HeadingId, Order = from.Order }),
         new("Priority", (a, b) => a.Priority == b.Priority, (t, from) => t with { Priority = from.Priority }),
         new("Tags", (a, b) => a.Tags.SequenceEqual(b.Tags), (t, from) => t with { Tags = from.Tags }),
         new("Repeat", (a, b) => a.Repeat == b.Repeat && a.RepeatEvery == b.RepeatEvery && a.RepeatOn == b.RepeatOn,

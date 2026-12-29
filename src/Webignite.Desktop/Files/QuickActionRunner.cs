@@ -12,34 +12,44 @@ public static class QuickActionRunner
 {
     /// <summary>
     /// Turns pictures in their own files. Returns a copy of each as it was, for Undo: turning a photo back would save it
-    /// a second time and lose a little more of it.
+    /// a second time and lose a little more of it. One that can't be turned doesn't stop the rest; it comes back with why.
     /// </summary>
-    public static Task<IReadOnlyList<(string Path, string Copy)>> Rotate(IReadOnlyList<string> pictures, int degrees) => Task.Run(() =>
+    public static Task<(IReadOnlyList<(string Path, string Copy)> Were, IReadOnlyList<string> Problems)> Rotate(IReadOnlyList<string> pictures, int degrees) => Task.Run(() =>
     {
         var folder = Directory.CreateTempSubdirectory(Webignite.Services.TemporaryFiles.Pictures).FullName;
         var were = new List<(string, string)>();
-        foreach (var picture in pictures)
+        var problems = new List<string>();
+        for (var i = 0; i < pictures.Count; i++)
         {
-            var copy = Path.Combine(folder, $"{were.Count}{Path.GetExtension(picture)}");
-            File.Copy(picture, copy);
-            Webignite.Tools.PictureTools.Rotate(picture, degrees);
-            were.Add((picture, copy));
+            var copy = Path.Combine(folder, $"{i}{Path.GetExtension(pictures[i])}");
+            try
+            {
+                File.Copy(pictures[i], copy);
+                Webignite.Tools.PictureTools.Rotate(pictures[i], degrees);
+                were.Add((pictures[i], copy));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
+            {
+                problems.Add($"{Path.GetFileName(pictures[i])}: {e.Message}");
+            }
         }
-        return (IReadOnlyList<(string, string)>)were;
+        return ((IReadOnlyList<(string, string)>)were, (IReadOnlyList<string>)problems);
     });
 
-    /// <summary>Web-sized copies beside the originals, as Tools' image shrinker makes them.</summary>
-    public static Task<IReadOnlyList<string>> Shrink(IReadOnlyList<string> pictures) => Task.Run(() =>
+    /// <summary>Web-sized copies beside the originals, as Tools' image shrinker makes them, and why for any that couldn't be.</summary>
+    public static Task<(IReadOnlyList<string> Made, IReadOnlyList<string> Problems)> Shrink(IReadOnlyList<string> pictures) => Task.Run(() =>
     {
         var made = new List<string>();
+        var problems = new List<string>();
         foreach (var picture in pictures)
         {
             var result = Webignite.Tools.ImageShrinker.Shrink(picture, new Webignite.Core.Tools.ImageJob());
             if (result.Problem is { } problem)
-                throw new IOException($"{Path.GetFileName(picture)}: {problem}");
-            made.Add(result.Output!);
+                problems.Add($"{Path.GetFileName(picture)}: {problem}");
+            else
+                made.Add(result.Output!);
         }
-        return (IReadOnlyList<string>)made;
+        return ((IReadOnlyList<string>)made, (IReadOnlyList<string>)problems);
     });
 
     public static Task<string> Combine(IReadOnlyList<string> paths, string folder) => Task.Run(() =>
@@ -51,7 +61,7 @@ public static class QuickActionRunner
 
     public static Task<string> Zip(IReadOnlyList<string> paths, string folder) => Task.Run(() =>
     {
-        var name = QuickActions.ZipName([.. paths.Select(Path.GetFileName).OfType<string>()], Path.GetFileName(folder.TrimEnd('\\', '/')));
+        var name = QuickActions.ZipName([.. paths.Select(Path.GetFileName).OfType<string>()], Path.GetFileName(folder.TrimEnd('\\', '/')), Directory.Exists(paths[0]));
         var output = Path.Combine(folder, FileNames.Unique(name, false, Names(folder)));
         try
         {

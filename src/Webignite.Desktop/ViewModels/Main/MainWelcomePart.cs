@@ -54,8 +54,26 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
 
     [ObservableProperty] public partial bool ShowingGuide { get; private set; }
 
-    /// <summary>The guide's steps: Connect Xero only while Xero is used.</summary>
-    private IReadOnlyList<SetupStep> GuideSteps => SetupGuide.Steps(services.Settings.UsesXero);
+    /// <summary>The guide's steps: Connect Xero only while Xero is used. Kept until <see cref="StepsAgain"/>, so the count and the step agree.</summary>
+    private IReadOnlyList<SetupStep> GuideSteps => steps ??= SetupGuide.Steps(services.Settings.UsesXero);
+    private IReadOnlyList<SetupStep>? steps;
+
+    // Xero switched on or off part way: the same step stays on screen, with the right number of steps round it. True
+    // when the step on screen was the one that went, so the next one shows already.
+    private bool StepsAgain()
+    {
+        var now = SetupGuide.Steps(services.Settings.UsesXero);
+        if (steps is null || ReferenceEquals(now, steps))
+            return false;
+        var was = GuideStep.Key;
+        var at = SetupGuide.Moved(steps, GuideAt, now);
+        steps = now;
+        GuideAt = at;
+        foreach (var name in new[] { nameof(GuideStep), nameof(GuideProgress), nameof(GuideFraction) })
+            OnPropertyChanged(name);
+        GuideStatusChanged();
+        return GuideStep.Key != was;
+    }
 
     public SetupStep GuideStep => GuideSteps[Math.Min(GuideAt, GuideSteps.Count - 1)];
     public string GuideProgress => SetupGuide.Progress(GuideSteps, GuideAt);
@@ -70,14 +88,20 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
     [RelayCommand]
     private void GuideNext()
     {
-        if (SetupGuide.IsLast(GuideSteps, GuideAt))
+        if (StepsAgain())
+            GoToStep(GuideAt, null);
+        else if (SetupGuide.IsLast(GuideSteps, GuideAt))
             EndGuide();
         else
             GoToStep(SetupGuide.Next(GuideSteps, GuideAt), null);
     }
 
     [RelayCommand]
-    private void GuideBack() => GoToStep(SetupGuide.Back(GuideAt), null);
+    private void GuideBack()
+    {
+        StepsAgain();
+        GoToStep(SetupGuide.Back(GuideAt), null);
+    }
 
     /// <summary>Closes the guide; it doesn't come back on its own. Settings, Account and sync can start it again.</summary>
     [RelayCommand]
@@ -94,6 +118,7 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
     {
         ShowingWelcome = false;
         ShowingGuide = true;
+        steps = SetupGuide.Steps(services.Settings.UsesXero);
         GoToStep(at, form);
     }
 
@@ -124,6 +149,8 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
     // Signing in, connecting Xero or ChatGPT on the Settings page ticks the step off.
     private void SettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(SettingsViewModel.UsesXero))
+            StepsAgain();
         if (e.PropertyName is nameof(SettingsAccountViewModel.IsSignedIn) or nameof(SettingsViewModel.IsConnected) or nameof(SettingsChatGptViewModel.ChatGptConnected))
             GuideStatusChanged();
     }

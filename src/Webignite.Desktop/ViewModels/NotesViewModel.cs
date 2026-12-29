@@ -327,7 +327,12 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
             case NotePlace.Folder:
                 Ask("Rename the folder", place.Folder!, name =>
                 {
-                    services.Notes.RenameFolder(place.NotebookId!, place.Folder!, name);
+                    if (!services.Notes.RenameFolder(place.NotebookId!, place.Folder!, name))
+                    {
+                        Message = "There's a folder by that name already, or the name is empty.";
+                        return;
+                    }
+                    Message = "";
                     Place = place with { Title = name.Trim(), Folder = name.Trim() };
                     Reload();
                 });
