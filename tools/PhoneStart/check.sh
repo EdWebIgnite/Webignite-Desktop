@@ -15,28 +15,32 @@ stuck() {
   adb logcat -d -b all | grep -E "ANR in |am_anr|am_crash" | cut -c1-200 | tail -n 10 || true
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
 }
-# Why Ignis ended, as Android keeps it: a crash, a kill by Android and why, or being short of memory. Without this an app
-# that Android ended leaves nothing in its own log to go on.
-ended() {
-  echo "Its process was $first, and is now: ${1:-none}"
-  sleep 3
+# Why Ignis's process went: Android's own reason for it, the crash with where in the code, and what ended it.
+why() {
+  # Android writes a crash down a moment after the process is gone.
+  sleep 5
+  echo "--- Android's reason"
   adb shell dumpsys activity exit-info $app | head -n 40 || true
-  adb logcat -d -b all | grep -E "am_kill|am_proc_died|am_low_memory|Killing |has died|lowmemorykiller|lmkd|Fatal signal|libc *:|WebViewFactory|chromium" \
-    | cut -c1-260 | tail -n 60 || true
+  echo "--- The crash"
+  adb logcat -d -b crash | cut -c1-300 | tail -n 150 || true
+  echo "--- What ended it"
+  adb logcat -d -b all | grep -E "am_proc_died|am_kill|am_crash|lowmemorykiller|lmkd|Zygote *: Process|libc *: Fatal|has died" | cut -c1-300 | tail -n 30 || true
+  echo "--- Ignis's last words"
+  adb logcat -d -b all | grep -E "^[0-9-]+ [0-9:.]+ +($first) |chromium|WebView|AndroidRuntime|DOTNET|mono" | cut -c1-300 | tail -n 120 || true
+  echo "--- Memory"
   adb shell cat /proc/meminfo | head -n 3 || true
 }
 running() {
-  local now
   if adb logcat -d -b all | grep -qE "ANR in $app"; then
     echo "FAIL Ignis stood still so long that Android said so: $1"
     adb logcat -d -b all | grep -A 40 "ANR in $app" | cut -c1-200 | head -n 60
     exit 1
   fi
+  local now
   now=$(adb shell pidof $app | tr -d '\r' || true)
   if [ "$now" != "$first" ]; then
-    echo "FAIL Ignis stopped: $1"
-    ended "$now"
-    adb logcat -d | grep -E "FATAL|AndroidRuntime|DOTNET|mono|F DEBUG|Ignis" | tail -n 80 || true
+    echo "FAIL Ignis stopped $1 (it was process $first, now ${now:-none})"
+    why
     exit 1
   fi
   echo "OK   $1"
@@ -89,6 +93,14 @@ until_shows() {
       stuck
       exit 1
     fi
+    sleep 0.3
+  done
+}
+
+opened() {
+  local since=$SECONDS
+  until shows | grep -q "Mail number"; do
+    if [ $((SECONDS - since)) -ge "$1" ]; then return 1; fi
     sleep 0.3
   done
 }
@@ -149,6 +161,13 @@ declare -A mails
 for round in 1 2 3 4; do
   for n in 1 2 3; do
     adb shell input tap $middle $((high * (20 + n * 12) / 100))
+    # A tap right after a scroll can be taken as stopping the scroll, which nobody would see on the screen. Then a
+    # person taps again, and so does this, once.
+    if ! opened 5; then
+      echo "The first tap on mail $n opened nothing; tapping again"
+      show "tap-lost-$round-$n" 0
+      adb shell input tap $middle $((high * (20 + n * 12) / 100))
+    fi
     until_shows "Mail number" "The tap on mail $n opened nothing"
     if [ "$round" = 1 ]; then
       show "3-mail-$n" 3

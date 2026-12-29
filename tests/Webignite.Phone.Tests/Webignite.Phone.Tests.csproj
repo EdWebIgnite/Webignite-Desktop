@@ -15,6 +15,10 @@
     <Compile Include="..\Webignite.Tests\FakeSmtpServer.cs" Link="FakeSmtpServer.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- One thread for every test, as a phone has one for its screen (ScreenThreadTests). -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Webignite.Phone\Webignite.Phone.csproj" />
     <ProjectReference Include="..\..\src\Webignite.Server\Webignite.Server.csproj" />
   </ItemGroup>
