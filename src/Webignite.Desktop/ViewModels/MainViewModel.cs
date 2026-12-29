@@ -517,6 +517,22 @@ public partial class MainViewModel : ViewModelBase
             }
             return true;
         };
+        go.IsWritingAction = () => Mail.Composer is { HoldsWork: true };
+        go.SendWritingAction = () =>
+        {
+            if (Mail.Composer is not { } composer)
+                return false;
+            composer.SendCommand.Execute(null);
+            return Mail.Composer != composer; // it closes once it is in its undo wait
+        };
+        go.SendInvoiceAction = async draft =>
+        {
+            go.Document(draft);
+            if (Invoices.Editor is not { } editor || await editor.SendNowAsync() is not { } said)
+                return null;
+            Selected = this[Page.Retainers];
+            return said;
+        };
         go.ShowWritingAction = () =>
         {
             Selected = mailModule;

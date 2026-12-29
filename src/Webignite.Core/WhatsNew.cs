@@ -38,6 +38,12 @@ public static class WhatsNew
             "Archive or delete a mail on the phone and you're back in the list straight away, with Undo, while the mail server catches up. Scroll down for older mail and it keeps coming.",
         ],
         [Phone]),
+        new("2026-12-28-recurring-send",
+        [
+            "On Recurring, pick another day for a client's next invoice right in the list. Only that one moves; the months after it stay on their usual day.",
+            "Send now on a recurring invoice makes it final and emails it there and then, and it doesn't go again on its usual day.",
+        ],
+        [Billing]),
         new("2026-12-28-document-design",
         [
             "Lay out your quotes and invoices yourself: drag the logo, details, totals and banking details where you want them, make columns, and pick the colours, letters and table columns on a live page. Open it from Settings, Quotes and invoices, or Change how it looks beside See as PDF.",

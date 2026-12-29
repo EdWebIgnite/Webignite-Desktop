@@ -60,10 +60,9 @@ public static class Diary
             items.Add(new AgendaItem(r.RenewsOn, AgendaKind.Renewal,
                 string.IsNullOrWhiteSpace(r.ClientName) ? $"{r.Name} renews" : $"{r.Name} renews ({r.ClientName})", null, r.Id));
         foreach (var r in retainers.Where(r => !r.Paused))
-            for (var month = Dates.MonthStart(from); month <= to; month = month.AddMonths(1))
+            foreach (var (month, date) in RetainerSchedule.Between(r, from, to))
             {
-                var date = RetainerSchedule.DateIn(r, month);
-                if (date >= from && date <= to && date >= r.Starts && (r.Ends is not { } ends || date <= ends))
+                if (RetainerSchedule.IsMoved(r, month) || date >= r.Starts && (r.Ends is not { } ends || date <= ends))
                     items.Add(new AgendaItem(date, AgendaKind.Retainer, $"{r.Title} invoice goes out ({r.ClientName})", null, r.Id));
             }
         return items;

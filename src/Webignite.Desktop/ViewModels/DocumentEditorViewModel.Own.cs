@@ -144,7 +144,7 @@ public partial class DocumentEditorViewModel
                 return;
             }
             var id = stored.Id;
-            var opened = services.Drafts.Open(new MailDraft(mail.Mailbox, mail.To, mail.Filled.Subject, mail.Filled.Body)
+            var opened = OpenMail(new MailDraft(mail.Mailbox, mail.To, mail.Filled.Subject, mail.Filled.Body)
             {
                 Cc = mail.Cc,
                 Attachments = [mail.Pdf],

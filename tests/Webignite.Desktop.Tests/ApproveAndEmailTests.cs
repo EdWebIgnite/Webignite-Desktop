@@ -121,7 +121,7 @@ public sealed class ApproveAndEmailTests
     });
 
     /// <summary>Xero, as far as approving and mailing an invoice needs: one draft invoice that becomes approved when told to.</summary>
-    private sealed class FakeXero : HttpMessageHandler
+    internal sealed class FakeXero : HttpMessageHandler
     {
         public List<(string Path, JsonObject Body)> Posts { get; } = [];
         private string status = "DRAFT";
