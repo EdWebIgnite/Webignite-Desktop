@@ -23,13 +23,22 @@ public sealed class MacWebCore : IDisposable
     private IntPtr view;
     private int status;
 
-    public MacWebCore() : this(IntPtr.Zero)
+    // A window a page asked for runs in that page's process, so the process ends only with the last of them.
+    private readonly Sharing sharing;
+
+    private sealed class Sharing
+    {
+        public int Open { get; set; }
+    }
+
+    public MacWebCore() : this(IntPtr.Zero, new Sharing())
     {
     }
 
     // For a window a page asked for, WebKit hands over the settings it must be made with, which tie it to that page.
-    private MacWebCore(IntPtr given)
+    private MacWebCore(IntPtr given, Sharing with)
     {
+        sharing = with;
         ObjC.Load("WebKit");
         var settings = given == IntPtr.Zero ? ObjC.New("WKWebViewConfiguration") : given;
         view = ObjC.Send(ObjC.Alloc("WKWebView"), "initWithFrame:configuration:", new ObjC.Rect(0, 0, 100, 100), settings);
@@ -37,6 +46,7 @@ public sealed class MacWebCore : IDisposable
             ObjC.Release(settings);
         if (view == IntPtr.Zero)
             throw new WebEngineException("The Mac's web viewer didn't start.");
+        sharing.Open++;
         listener = ObjC.Send(ListenerClass(), "new");
         Listening[listener] = this;
         WatchKeys();
@@ -287,7 +297,7 @@ public sealed class MacWebCore : IDisposable
                 return;
             }
             var address = Uri.TryCreate(ObjC.Words(ObjC.Send(ObjC.Send(request, "URL"), "absoluteString")), UriKind.Absolute, out var where) ? where : null;
-            var window = new MacWebWindow(address, new MacWebCore(settings));
+            var window = new MacWebWindow(address, new MacWebCore(settings, core.sharing));
             wanted(window);
             given = window.View;
         });
@@ -527,7 +537,8 @@ public sealed class MacWebCore : IDisposable
         ObjC.Send(going, "removeObserver:forKeyPath:", listener, ObjC.Text("URL"));
         ObjC.Send(going, "removeFromSuperview");
         // Not in Apple's published list, so asked for first: without them the page still closes, only its process stays a while.
-        foreach (var end in new[] { "_killWebContentProcess", "_close" })
+        sharing.Open--;
+        foreach (var end in sharing.Open == 0 ? new[] { "_killWebContentProcess", "_close" } : ["_close"])
         {
             if (ObjC.Ask(going, "respondsToSelector:", ObjC.Selector(end)))
                 ObjC.Send(going, end);

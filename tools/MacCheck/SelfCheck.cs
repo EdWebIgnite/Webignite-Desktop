@@ -102,6 +102,8 @@ internal static class SelfCheck
             }
             Say(opener == "true", $"a window a page asked for keeps its way back to the page ({opener ?? "no window"})");
             Say(closed, "that window can say it is done");
+            var still = await core.AskPageAsync("document.title");
+            Say(still == "Trial page", $"the page that asked for it carries on once it is closed ({still ?? "no answer"})");
 
             // A file: it goes to Downloads and the page stays.
             string? naming = null, saved = null;
@@ -118,7 +120,7 @@ internal static class SelfCheck
             core.Downloading -= Named;
             core.Downloaded -= Ended;
             core.Opened -= Opened;
-            Say(naming?.StartsWith("ignis-check", StringComparison.Ordinal) == true && File.Exists(saved) && wrong is null, $"a file is downloaded and is no failed page ({naming}, {saved}, {wrong?.Problem})");
+            Say(naming?.StartsWith("ignis-check", StringComparison.Ordinal) == true && File.Exists(saved) && wrong is null, $"a file is downloaded and is no failed page ({naming ?? "never started"}, {saved ?? (ended ? "failed" : "never ended")}, {wrong?.Problem})");
             if (saved is not null)
                 File.Delete(saved);
 
