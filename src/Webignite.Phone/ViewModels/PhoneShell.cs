@@ -19,6 +19,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public PhoneShell(PhoneServices services)
     {
         Services = services;
+        services.SignedOutByItself += SignedOutByServer;
     }
 
     public PhoneServices Services { get; }
@@ -142,6 +143,43 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(ShowsMailboxes));
     }
 
+    // Told on the thread the sync ran on: the screens are the screen's.
+    private void SignedOutByServer()
+    {
+        if (screen is { } on)
+            on.Post(_ => AfterSignedOut(), null);
+        else
+            AfterSignedOut();
+    }
+
+    private void AfterSignedOut()
+    {
+        // Before the first screen is up there is nothing to put away, and Start says it.
+        if (closing || stack.Count == 0)
+            return;
+        SignInChanged();
+        SaySignedOut();
+    }
+
+    /// <summary>
+    /// The sync server ended the phone's sign-in, which shows only as the tabs going: says so, with how to sign in again,
+    /// each time Ignis is opened until OK is tapped.
+    /// </summary>
+    internal void SaySignedOut()
+    {
+        if (Services.Account.IsSignedIn || Services.SignedOut is not { Told: false } signedOut)
+            return;
+        Tell("This phone was signed out, so clients, billing, your tasks and calendar are off it. Mail carries on as before. "
+            + "To sign in again, open Settings on the PC, then Account and sync, and pick Put Ignis on a phone; then pick Sign in from the PC in Settings here."
+            + (signedOut.KeptUnsent ? " What you changed here that hadn't gone yet is kept, and goes once you've signed in again." : ""),
+            problem: true, actionText: "OK", action: () =>
+            {
+                Services.ToldSignedOut();
+                Note = null;
+                return Task.CompletedTask;
+            }, lasts: TimeSpan.FromMinutes(10));
+    }
+
     private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel or TaskViewModel or EventViewModel or TaskEditViewModel or EntryEditViewModel or DocumentEditViewModel;
 
     /// <summary>
@@ -201,6 +239,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         CheckForUpdateAsync().Forget("Looking for a newer Ignis");
         // What was changed just before Ignis was closed may not have gone.
         BackToChanges();
+        // The look in the background may have found the sign-in ended while Ignis was closed.
+        SaySignedOut();
     }
 
     private const string UpdateCheckedName = "phone-update-checked";
@@ -481,6 +521,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         BackToChanges();
         WatchForMail();
         CatchUpAsync().Forget("Mail set for later");
+        SaySignedOut();
     }
 
     private CancellationTokenSource? noteTimer;

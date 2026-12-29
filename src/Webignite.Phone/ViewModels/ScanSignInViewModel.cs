@@ -57,6 +57,8 @@ public sealed partial class ScanSignInViewModel(PhoneShell shell) : PhonePage(sh
                 Say(reply.Problem!, problem: true);
                 return;
             }
+            // What was kept from a sign-in the server ended belongs to that workspace only.
+            Services.SignedInTo(reply.Value!.Workspace.Id);
             Shell.Back();
             Shell.SignInChanged();
             Shell.Tell("Signed in as " + reply.Value!.Email + ". Your mailboxes, clients, quotes and invoices are on their way.");
