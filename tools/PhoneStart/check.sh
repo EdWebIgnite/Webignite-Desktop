@@ -105,6 +105,27 @@ opened() {
   done
 }
 
+# Drags a finger slowly up the screen, as a person reading does, and sees that what is under it moves. A quick flick
+# scrolls even when a slow finger can't, so only this tells.
+drags() {
+  adb exec-out screencap > "$RUNNER_TEMP/before.raw"
+  adb shell input swipe $((middle + 40)) $((high * 70 / 100)) $((middle - 20)) $((high * 48 / 100)) 1500
+  sleep 1
+  adb exec-out screencap > "$RUNNER_TEMP/after.raw"
+  python3 - "$1" "$RUNNER_TEMP" <<'PY'
+import struct, sys
+def middle(name):
+    dots = open(f"{sys.argv[2]}/{name}.raw", "rb").read()
+    wide, high = struct.unpack("<II", dots[:8])
+    dots = dots[len(dots) - wide * high * 4:]
+    return [g < 128 for g in dots[wide * (high * 35 // 100) * 4 + 1:wide * (high * 80 // 100) * 4:4]]
+moved = sum(a != b for a, b in zip(middle("before"), middle("after")))
+if moved < 2000:
+    sys.exit(f"FAIL A slow finger doesn't scroll {sys.argv[1]} ({moved} dots changed)")
+print(f"OK   A slow finger scrolls {sys.argv[1]} ({moved} dots changed)")
+PY
+}
+
 # Until the list has stopped moving: a tap on one that still glides stops it, and lands on another mail.
 still() {
   local before="" now
@@ -151,7 +172,9 @@ adb shell dumpsys gfxinfo $app reset > /dev/null
 for _ in 1 2 3 4 5 6; do adb shell input swipe $middle $((high * 3 / 4)) $middle $((high / 4)) 120; done
 show 2-scrolled
 running "The list scrolls"
-for _ in 1 2 3 4 5 6 7; do adb shell input swipe $middle $((high / 3)) $middle $((high * 3 / 4)) 120; done
+still
+drags "the list"
+for _ in 1 2 3 4 5 6 7 8; do adb shell input swipe $middle $((high / 3)) $middle $((high * 3 / 4)) 120; done
 sleep 2
 
 # Four times over the same three mails, as what goes wrong now and then wouldn't show in one. The app says which mail is
@@ -185,6 +208,8 @@ for round in 1 2 3 4; do
       exit 1
     fi
     echo "OK   It shows its own words"
+    # Two of the three, as every other mail locks its page.
+    if [ "$round" = 1 ] && [ "$n" != 3 ]; then drags "${mails[$n]}"; show "3-mail-$n-dragged" 0; fi
     adb shell input keyevent BACK
     until_shows "MailList" "Back from mail $n did nothing"
     if [ "$round" = 1 ]; then show "4-back-$n"; fi

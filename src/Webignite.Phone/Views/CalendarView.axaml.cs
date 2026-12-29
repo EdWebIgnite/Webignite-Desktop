@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Webignite.Phone.Controls;
 using Webignite.Phone.ViewModels;
 
 namespace Webignite.Phone.Views;
@@ -32,10 +33,13 @@ public partial class CalendarView : UserControl
         if (down is not { } from || scrolling)
             return;
         var moved = e.GetPosition(this) - from;
-        if (PhoneSwipes.IsSwipe(moved.X, moved.Y) == false)
+        if (PhoneSwipes.IsSwipe(moved.X, moved.Y) == false || PhoneSwipes.IsScrollAfterAll(moved.X, moved.Y))
+        {
             scrolling = true;
+            ScrollHold.GiveBack(e);
+        }
         else
-            e.PreventGestureRecognition();
+            ScrollHold.Keep(e);
     }
 
     private void Released(object? sender, PointerReleasedEventArgs e)

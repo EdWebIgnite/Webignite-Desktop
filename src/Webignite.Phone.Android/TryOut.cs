@@ -36,7 +36,9 @@ internal static class TryOut
             store.SaveMailBody(account.Id, "INBOX", (uint)n, Encoding.UTF8.GetBytes(
                 $"From: Sender {n} <sender@example.com>\r\nTo: tryout@webignite.example\r\nSubject: Mail number {n}\r\nMIME-Version: 1.0\r\n" +
                 "Content-Type: text/html; charset=utf-8\r\n\r\n" +
-                $"<html><body><h1>Mail number {n}</h1><p>{string.Concat(Enumerable.Repeat($"Words of mail {n} to scroll through. ", 200))}</p></body></html>\r\n"));
+                // Every other one locks its page, as newsletters do: it has to scroll all the same.
+                (n % 2 == 1 ? "<html><head><style>html,body{height:100%;overflow:hidden}</style></head><body>" : "<html><body>") +
+                $"<h1>Mail number {n}</h1><p>{string.Concat(Enumerable.Repeat($"Words of mail {n} to scroll through. ", 200))}</p></body></html>\r\n"));
         services.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 

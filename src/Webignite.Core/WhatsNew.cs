@@ -33,6 +33,10 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-31-phone-scrolling",
+        [
+            "The mail list and the calendar on the phone scroll again under a slow finger, and so does an open mail that locks its own page.",
+        ], [Phone, Mail]),
         new("2026-12-31-phone-bug-run",
         [
             "A quote or invoice changed on the phone keeps its quantities and prices to the last decimal, and takes the currency of the company you pick.",

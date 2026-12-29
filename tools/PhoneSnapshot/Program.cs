@@ -660,6 +660,21 @@ Settle();
 Check("The day shows its hours, all-day entries above, and the entries that share time side by side",
     calendarPage.IsDay && calendarPage.HourLines.Count >= 10 && calendarPage.Blocks.Count == 4 && calendarPage.Blocks.Count(b => b.Lanes == 2) == 2);
 Save("calendar-day");
+// A slow finger scrolls the day: small movements, at a slant, as a thumb goes.
+var dayScroll = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Name == "Scroller" && s.IsEffectivelyVisible);
+var slowly = window.TouchBegin(new Point(200, 600));
+for (var up = 1.5; up <= 150; up += 1.5)
+{
+    Thread.Sleep(2);
+    window.TouchMove(slowly, new Point(200 + up * 0.4, 600 - up));
+    Dispatcher.UIThread.RunJobs();
+}
+Check("A slow finger scrolls the day in the calendar", dayScroll.Extent.Height > dayScroll.Viewport.Height + 20
+    && Math.Abs(dayScroll.Offset.Y - Math.Min(150, dayScroll.Extent.Height - dayScroll.Viewport.Height)) < 15 && calendarPage.Heading == "Today");
+Thread.Sleep(220);
+window.TouchEnd(slowly, new Point(260, 450));
+dayScroll.Offset = default;
+Settle();
 calendarPage.GoBackCommand.Execute(null);
 Check("Back a day shows yesterday", calendarPage.Heading != "Today");
 calendarPage.GoTodayCommand.Execute(null);

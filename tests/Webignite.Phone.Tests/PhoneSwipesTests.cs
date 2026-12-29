@@ -24,6 +24,28 @@ public sealed class PhoneSwipesTests
     }
 
     [Fact]
+    public void A_thumb_that_hooks_sideways_and_then_goes_down_scrolls_after_all()
+    {
+        // Taken for a swipe as it landed, then down.
+        Assert.True(PhoneSwipes.IsSwipe(12, 3));
+        Assert.True(PhoneSwipes.IsScrollAfterAll(14, 20));
+        // Still going across, or drifting a little: a swipe.
+        Assert.False(PhoneSwipes.IsScrollAfterAll(20, 9));
+        Assert.False(PhoneSwipes.IsScrollAfterAll(12, 11));
+        // Well on its way, the mail stays the swipe's.
+        Assert.False(PhoneSwipes.IsScrollAfterAll(80, 90));
+    }
+
+    [Fact]
+    public void A_mail_that_locks_its_page_can_still_be_scrolled()
+    {
+        var page = PhoneMailPage.For("<html><head><style>html,body{height:100%!important;overflow:hidden!important}</style></head><body>Hi</body></html>");
+        // Weighed above the mail's own rules, though those come later.
+        Assert.Contains("html:root:not(#ignis) body:not(#ignis){overflow:visible!important;height:auto!important;", page, StringComparison.Ordinal);
+        Assert.Contains("touch-action:auto!important", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Flicked_back_the_other_way_before_letting_go_it_does_nothing()
     {
         Assert.False(PhoneSwipes.Acts(60, Wide, -900));

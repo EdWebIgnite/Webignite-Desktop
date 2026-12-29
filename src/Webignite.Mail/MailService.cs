@@ -51,6 +51,19 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     /// <summary>How long, in thousandths of a second, the mail server gets to answer before a job gives up; the tests wait less.</summary>
     internal int AnswerWithin { get; init; } = 60_000;
 
+    /// <summary>
+    /// Moves the unread counts kept of a mailbox's folders along with what is marked and moved (the phone; the PC's list
+    /// does so itself). Done while the mailbox's connection is still held: a check of the folder let in between has
+    /// already kept the server's own count, and the same mail would be counted a second time on top of it.
+    /// </summary>
+    public bool CountsUnread { get; init; }
+
+    private void Recount(MailAccount account, IEnumerable<(string Path, int Change)> changes)
+    {
+        if (CountsUnread && changes.ToList() is { Count: > 0 } list)
+            store.ChangeMailFolders(account.Id, folders => MailFolders.Recounted(folders, list));
+    }
+
     // Shared by every request: the connector serves two assistant requests at once, so a plain dictionary could
     // give one mailbox two connections or lose one.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Connection> connections = new();
@@ -504,7 +517,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             MailMark.Important => MessageFlags.Flagged,
             _ => MessageFlags.Answered,
         };
-        await StoreAsync(account, mail, new StoreFlagsRequest(on ? StoreAction.Add : StoreAction.Remove, flag) { Silent = true }, cancel);
+        await StoreAsync(account, mail, new StoreFlagsRequest(on ? StoreAction.Add : StoreAction.Remove, flag) { Silent = true }, cancel,
+            () => Recount(account, mark == MailMark.Read ? MailFolders.ReadChange(mail, on) : []));
         var updated = mail.Select(s => mark switch
         {
             MailMark.Read => s with { Seen = on },
@@ -543,7 +557,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     internal static bool KeepsKeywords(IMailFolder folder, IEnumerable<string> keywords) =>
         folder.PermanentFlags == MessageFlags.None || folder.PermanentFlags.HasFlag(MessageFlags.UserDefined) || keywords.All(folder.PermanentKeywords.Contains);
 
-    private Task StoreAsync(MailAccount account, IReadOnlyList<MailSummary> mail, StoreFlagsRequest request, CancellationToken cancel) =>
+    // done: what follows once the server has it, before anything else gets the mailbox's connection.
+    private Task StoreAsync(MailAccount account, IReadOnlyList<MailSummary> mail, StoreFlagsRequest request, CancellationToken cancel, Action? done = null) =>
         mail.Count == 0 ? Task.CompletedTask : WithImap(account, async imap =>
         {
             foreach (var group in mail.GroupBy(m => m.Folder))
@@ -568,6 +583,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                     await folder.CloseAsync(false, cancel);
                 }
             }
+            done?.Invoke();
             return true;
         }, cancel);
 
@@ -642,6 +658,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                     await destination.CloseAsync(false, cancel);
                 }
             }
+            var left = moving.Where(m => emptied.Contains(m.Folder)).ToList();
+            Recount(account, MailFolders.MoveChange(left, MailMoves.Moved(left, target, newUids)));
             return true;
         }, cancel);
     }
@@ -734,6 +752,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                     await folder.CloseAsync(false, cancel);
                 }
             }
+            Recount(account, MailFolders.MoveChange(forGood, []));
             return true;
         }, cancel);
         foreach (var group in forGood.GroupBy(m => m.Folder))

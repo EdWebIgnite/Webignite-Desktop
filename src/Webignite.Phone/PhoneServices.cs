@@ -24,7 +24,7 @@ public sealed class PhoneServices : IAsyncDisposable
         Clock = clock ?? TimeProvider.System;
         Directory.CreateDirectory(phone.DataFolder);
         Store = new LocalStore(Path.Combine(phone.DataFolder, "ignis-phone.db"), new Vault(phone.VaultKey()), Clock);
-        Mail = new MailService(Store, phone.Secrets);
+        Mail = new MailService(Store, phone.Secrets) { CountsUnread = true };
         reading = new MailService(Store, phone.Secrets);
         Account = new AccountClient(Store, phone.Secrets, syncHandler) { PullAtMost = PhoneBusiness.PullAtMost, PullWait = PhoneBusiness.PullWait };
         Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes, PhoneSends = ToSend };
@@ -66,18 +66,6 @@ public sealed class PhoneServices : IAsyncDisposable
         await reading.RemoveAccountAsync(account);
         await Mail.RemoveAccountAsync(account);
     });
-
-    /// <summary>
-    /// Moves the unread counts Mailboxes shows by what was just done to a mailbox's mail (<see cref="MailFolders.Recounted"/>),
-    /// so it says the right number without each folder being checked again. Read and written in one go, away from the screen.
-    /// </summary>
-    internal void Recount(string accountId, IEnumerable<(string Path, int Change)> changes)
-    {
-        List<(string, int)> list = [.. changes];
-        if (list.Count == 0)
-            return;
-        Store.ChangeMailFolders(accountId, folders => MailFolders.Recounted(folders, list));
-    }
 
     /// <summary>What was just done to mail that the server hasn't answered to yet.</summary>
     public MailPending Pending { get; } = new();

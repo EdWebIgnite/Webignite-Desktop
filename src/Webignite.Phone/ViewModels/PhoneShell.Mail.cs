@@ -124,13 +124,7 @@ public sealed partial class PhoneShell
         {
             var account = g.First().Account;
             IReadOnlyList<MailSummary> some = [.. g.Select(m => m.Mail)];
-            return (Account: account, Holds: some.Select(Services.Pending.Leave).ToList(), Moving: Services.MailAsync(async service =>
-            {
-                var moved = await move(service, account, some);
-                // Mailboxes says how much is unread in each folder: right at once, not when each is next checked.
-                Services.Recount(account.Id, MailFolders.MoveChange(some, moved));
-                return moved;
-            }));
+            return (Account: account, Holds: some.Select(Services.Pending.Leave).ToList(), Moving: Services.MailAsync(service => move(service, account, some)));
         }).ToList();
         var undone = false;
         void LetGo((MailAccount, List<IDisposable> Holds, Task<IReadOnlyList<MailMoved>>) part) => part.Holds.ForEach(h => h.Dispose());
@@ -190,12 +184,7 @@ public sealed partial class PhoneShell
         {
             await Task.WhenAll(mail.GroupBy(m => m.Account.Id)
                 .Select(g => (g.First().Account, Mail: g.Select(m => m.Mail).ToList()))
-                .Select(g => Services.MailAsync(async service =>
-                {
-                    await service.MarkAsync(g.Account, g.Mail, mark, on);
-                    if (mark == MailMark.Read)
-                        Services.Recount(g.Account.Id, MailFolders.ReadChange(g.Mail, on));
-                })));
+                .Select(g => Services.MailAsync(service => service.MarkAsync(g.Account, g.Mail, mark, on))));
             return true;
         }
         catch (MailException e)
@@ -227,7 +216,7 @@ public sealed partial class PhoneShell
             await Services.MailAsync(async service =>
             {
                 foreach (var (_, folder, mail) in MailMoves.PutBack(moved))
-                    Services.Recount(account.Id, MailFolders.MoveChange(mail, await service.MoveAsync(account, mail, folder)));
+                    await service.MoveAsync(account, mail, folder);
             });
         }
         catch (MailException e)
