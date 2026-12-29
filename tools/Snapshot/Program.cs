@@ -1811,6 +1811,17 @@ vm.Mail.Setup.Address = "eddie@webignite.co.za";
 vm.Mail.Setup.DisplayName = "Eddie, Webignite";
 vm.Mail.Setup.ShowServers = true;
 Save("mail-setup");
+// A known mail service: its own servers go in, and the page says which password it wants and where to make one.
+vm.Mail.Setup.Address = "thandi@icloud.com";
+vm.Mail.Setup.DisplayName = "Thandi, Karoo Coffee";
+Check("An iCloud address picks Apple and fills in its servers", vm.Mail.Setup.Provider.Label == "iCloud Mail (Apple)"
+    && (vm.Mail.Setup.ImapHost, vm.Mail.Setup.SmtpHost, vm.Mail.Setup.SmtpPort) == ("imap.mail.me.com", "smtp.mail.me.com", "587"));
+Check("Apple's mailbox asks for an app password and links to where one is made", vm.Mail.Setup.PasswordLabel == "App password"
+    && vm.Mail.Setup.ProviderHelp.StartsWith("Apple wants an app-specific password", StringComparison.Ordinal) && vm.Mail.Setup.HasProviderLink);
+Save("mail-setup-apple");
+vm.Mail.Setup.Provider = vm.Mail.Setup.Providers.First(p => p.Provider?.Id == "outlook");
+Check("Microsoft's mail says plainly that it can't be added yet", vm.Mail.Setup.ProviderHelp.Contains("its own sign-in window", StringComparison.Ordinal)
+    && vm.Mail.Setup.ImapHost == "outlook.office365.com");
 SeedMail();
 // Putting a mailbox on the phone: its QR code and the 8-letter code that unlocks it, which goes nowhere but the screen.
 {

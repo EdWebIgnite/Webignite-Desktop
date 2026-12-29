@@ -278,7 +278,7 @@ public sealed class PhoneShellTests : IAsyncDisposable
     public async Task A_mailbox_from_the_pc_is_added_with_the_code_and_opens_its_inbox()
     {
         shell.Start();
-        var scan = new ScanMailboxViewModel(shell) { Test = (_, _) => Task.FromResult<string?>(null) };
+        var scan = new ScanMailboxViewModel(shell) { Test = (account, _) => Task.FromResult(new MailChecked(account)) };
         shell.Go(scan);
 
         phone.NextScan = "https://example.com";
@@ -310,7 +310,7 @@ public sealed class PhoneShellTests : IAsyncDisposable
     public async Task A_typed_mailbox_the_server_turns_down_is_not_kept()
     {
         shell.Start();
-        var typed = new TypeMailboxViewModel(shell) { Test = (_, _) => Task.FromResult<string?>("The password was turned down.") };
+        var typed = new TypeMailboxViewModel(shell) { Test = (account, _) => Task.FromResult(new MailChecked(account, "The password was turned down.", Refused: true)) };
         shell.Go(typed);
         typed.Address = "eddie@webignite.example";
         await typed.Add();
@@ -321,6 +321,42 @@ public sealed class PhoneShellTests : IAsyncDisposable
         Assert.Equal("The password was turned down.", typed.Message);
         Assert.True(typed.ShowServers);
         Assert.Empty(shell.Services.Store.ListMailAccounts());
+    }
+
+    [Fact]
+    public async Task A_typed_iCloud_mailbox_gets_Apples_servers_and_is_kept_as_it_signed_in()
+    {
+        shell.Start();
+        // Apple's incoming server took the part before the @, and its outgoing one the whole address. The mailbox is
+        // kept on a server that isn't there: the phone fetches a new mailbox's folders, and no test signs in to Apple.
+        var typed = new TypeMailboxViewModel(shell)
+        {
+            Test = (account, password) => Task.FromResult(password == "abcd-efgh-ijkl-mnop"
+                ? new MailChecked(account with { UserName = "thandi", SmtpUserName = account.Address, ImapHost = "127.0.0.1", ImapPort = 1 })
+                : new MailChecked(account, "The mail server didn't accept the password.", Refused: true)),
+        };
+        shell.Go(typed);
+        typed.Address = "thandi@icloud.com";
+        Assert.Equal(("imap.mail.me.com", "993", "smtp.mail.me.com", "587"), (typed.ImapHost, typed.ImapPort, typed.SmtpHost, typed.SmtpPort));
+        Assert.Equal("App password", typed.PasswordLabel);
+        Assert.Contains("app-specific password", typed.Help, StringComparison.Ordinal);
+
+        // Her everyday Apple password is turned down, and the note says what Apple wants.
+        typed.Password = "everyday";
+        await typed.Add();
+        Assert.StartsWith("The mail server didn't accept the password. Apple wants an app-specific password", typed.Message, StringComparison.Ordinal);
+        Assert.Empty(shell.Services.Store.ListMailAccounts());
+
+        typed.Password = "abcd-efgh-ijkl-mnop";
+        await typed.Add();
+        var kept = Assert.Single(shell.Services.Store.ListMailAccounts());
+        Assert.Equal(("thandi", "thandi@icloud.com"), (kept.SignInName, kept.SmtpSignInName));
+
+        // An address on a domain of her own goes back to the usual guess, with nothing to know first.
+        var other = new TypeMailboxViewModel(shell);
+        other.Address = "thandi@karoocoffee.co.za";
+        Assert.Equal(("mail.karoocoffee.co.za", "993", "smtp.karoocoffee.co.za", "465", "Password", false),
+            (other.ImapHost, other.ImapPort, other.SmtpHost, other.SmtpPort, other.PasswordLabel, other.HasHelp));
     }
 
     [Fact]

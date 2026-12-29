@@ -20,6 +20,12 @@ public sealed record MailAccount
     /// <summary>Sign-in name. Most servers, xneelo included, use the full address.</summary>
     public string? UserName { get; init; }
 
+    /// <summary>
+    /// Sign-in name for sending, where the outgoing server wants another than the incoming one: Apple's takes the full
+    /// address while its incoming server usually takes the part before the @. Null when it is the same.
+    /// </summary>
+    public string? SmtpUserName { get; init; }
+
     public string? Signature { get; init; }
 
     /// <summary>A logo or banner shown under the signature in the HTML version of mail sent from here.</summary>
@@ -38,6 +44,9 @@ public sealed record MailAccount
 
     public string SignInName => string.IsNullOrWhiteSpace(UserName) ? Address : UserName;
 
+    /// <summary>The name the outgoing server is signed in to with.</summary>
+    public string SmtpSignInName => string.IsNullOrWhiteSpace(SmtpUserName) ? SignInName : SmtpUserName;
+
     public static string NewId() => Guid.CreateVersion7().ToString("N");
 }
 
@@ -53,7 +62,7 @@ public static class MailAccounts
         return SentKeepers.Any(k => host.Equals(k, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + k, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static readonly string[] SentKeepers = ["gmail.com", "googlemail.com", "office365.com", "outlook.com", "hotmail.com", "live.com"];
+    private static readonly string[] SentKeepers = ["gmail.com", "googlemail.com", "office365.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "aol.com"];
 
     /// <summary>Whether two versions of a mailbox sign in to incoming mail the same way (the watch and open connections can stay).</summary>
     public static bool SameSignIn(MailAccount a, MailAccount b) =>
@@ -70,19 +79,23 @@ public static class MailAccounts
     }
 
     /// <summary>
-    /// Server settings for a webignite.co.za mailbox on xneelo, so only the password has to be typed.
-    /// Other domains get guesses in the usual mail.domain / smtp.domain shape.
+    /// Server settings worked out so only the password has to be typed: those of the mail service picked, else of the
+    /// one the address is with (<see cref="MailProviders"/>), else guesses in the usual mail.domain and smtp.domain
+    /// shape, which is right for webignite.co.za on xneelo and many other hosts.
     /// </summary>
-    public static MailAccount Suggest(string address, string displayName)
+    public static MailAccount Suggest(string address, string displayName, MailProvider? picked = null)
     {
-        var domain = address.Contains('@') ? address[(address.LastIndexOf('@') + 1)..].Trim().ToLowerInvariant() : "";
+        var domain = MailProviders.DomainOf(address);
+        var provider = picked ?? MailProviders.ForAddress(address);
         return new MailAccount
         {
             Id = MailAccount.NewId(),
             DisplayName = displayName.Trim(),
             Address = address.Trim().ToLowerInvariant(),
-            ImapHost = domain.Length == 0 ? "" : "mail." + domain,
-            SmtpHost = domain.Length == 0 ? "" : "smtp." + domain,
+            ImapHost = provider?.ImapHost ?? (domain.Length == 0 ? "" : "mail." + domain),
+            ImapPort = provider?.ImapPort ?? 993,
+            SmtpHost = provider?.SmtpHost ?? (domain.Length == 0 ? "" : "smtp." + domain),
+            SmtpPort = provider?.SmtpPort ?? 465,
             SendsInvoices = address.Trim().StartsWith("accounts@", StringComparison.OrdinalIgnoreCase),
         };
     }

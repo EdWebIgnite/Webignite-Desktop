@@ -51,6 +51,20 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         }
     }
 
+    /// <summary>Whether a sign-in name is let in. Everyone is when null.</summary>
+    public Func<string, bool>? LetsIn { get; init; }
+
+    /// <summary>The names that tried to sign in, in order.</summary>
+    public IReadOnlyList<string> SignIns
+    {
+        get
+        {
+            lock (gate)
+                return [.. signIns];
+        }
+    }
+
+    private readonly List<string> signIns = [];
     private readonly List<string> marked = [];
     private readonly List<(string Folder, string Mail)> added = [];
 
@@ -225,6 +239,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                     {
                         case "CAPABILITY":
                             reply.Add($"* CAPABILITY {capabilities}");
+                            break;
+                        case "LOGIN":
+                            var who = Name(Words().Matches(command[6..])[0].Value);
+                            signIns.Add(who);
+                            if (LetsIn?.Invoke(who) == false)
+                                reply.Add($"{tag} NO [AUTHENTICATIONFAILED] not let in");
                             break;
                         case "NAMESPACE":
                             reply.Add("* NAMESPACE ((\"INBOX.\" \".\")) NIL NIL");

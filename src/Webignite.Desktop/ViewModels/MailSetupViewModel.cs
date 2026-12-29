@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Mail;
@@ -8,7 +9,9 @@ namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
 /// Adding and changing mailboxes. The password is typed here, checked against the server, and kept in
-/// Windows Credential Manager. It is never written to the database or shown again.
+/// Windows Credential Manager. It is never written to the database or shown again. The servers are filled in from the
+/// mail service picked, or worked out from the address: a known service by what follows the @, and an own domain by
+/// who takes in its mail (its MX records), so only the address and a password are typed (<see cref="MailProviders"/>).
 /// </summary>
 public partial class MailSetupViewModel(AppServices services, Action<bool> done) : ViewModelBase
 {
@@ -26,6 +29,12 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     [ObservableProperty] public partial string ImapPort { get; set; } = "993";
     [ObservableProperty] public partial string SmtpHost { get; set; } = "";
     [ObservableProperty] public partial string SmtpPort { get; set; } = "465";
+
+    /// <summary>The sign-in name for incoming mail, when it isn't the address. Empty: the address.</summary>
+    [ObservableProperty] public partial string UserName { get; set; } = "";
+
+    /// <summary>The sign-in name for sending, when it isn't the one for incoming mail. Empty: the same.</summary>
+    [ObservableProperty] public partial string SmtpUserName { get; set; } = "";
     [ObservableProperty] public partial string Signature { get; set; } = "";
     [ObservableProperty] public partial bool SendsInvoices { get; set; }
     [ObservableProperty] public partial bool AssistantsMayRead { get; set; } = true;
@@ -92,29 +101,141 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     }
 
     public bool IsEditing => editing is not null;
-    public string PasswordHint => editing is null ? "The mailbox password" : "Leave empty to keep the saved password";
+    public string PasswordLabel => MailProviders.PasswordLabel(Picked);
+    public string PasswordHint => editing is not null ? "Leave empty to keep the saved password" : MailProviders.PasswordHint(Picked);
     public bool CanCancel => services.Store.ListMailAccounts().Count > 0;
+
+    /// <summary>The mail services to pick from: the person's own domain or anything else first, then the ones Ignis knows.</summary>
+    public IReadOnlyList<MailProviderChoice> Providers { get; } =
+        [MailProviderChoice.Other, .. MailProviders.All.Select(p => new MailProviderChoice(p, p.Name))];
+
+    /// <summary>The mail service picked, or worked out from the address.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProviderHelp), nameof(HasProviderHelp), nameof(ProviderLinkText), nameof(HasProviderLink), nameof(PasswordLabel), nameof(PasswordHint))]
+    public partial MailProviderChoice Provider { get; set; } = MailProviderChoice.Other;
+
+    // A list that is being put away can hand back no pick at all: that is the same as none known.
+    private MailProvider? Picked => Provider?.Provider;
+
+    /// <summary>Said under the pick when it came from looking up the domain: "karoocoffee.co.za's mail is with Gmail or Google Workspace."</summary>
+    [ObservableProperty] public partial string ProviderNote { get; set; } = "";
+
+    /// <summary>What the service wants in the password box, e.g. an app password, and where to make one.</summary>
+    public string ProviderHelp => MailProviders.HelpFor(Picked, Address);
+    public bool HasProviderHelp => ProviderHelp.Length > 0;
+    public string ProviderLinkText => Picked?.HelpLinkText ?? "";
+    public bool HasProviderLink => Picked?.HelpLink is not null;
+
+    [RelayCommand]
+    private Task OpenProviderLink() => Picked?.HelpLink is { } link ? AppServices.OpenInBrowser(link) : Task.CompletedTask;
+
+    // The person picked the service themselves, so the address no longer changes it.
+    private bool pickedByHand;
+    // Set while the pick is changed from here, which is not the person picking.
+    private bool settingProvider;
+    // Counts the lookups started, so one that comes back after the address moved on is dropped.
+    private int looking;
+
+    /// <summary>How long after the last letter of the address its domain is looked up.</summary>
+    internal TimeSpan LooksUpAfter { get; set; } = TimeSpan.FromMilliseconds(700);
+
+    /// <summary>The lookup of the address's domain, if one is running; done when it has been used or dropped.</summary>
+    internal Task LookedUp { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Starts watching the saved mailboxes' inboxes for new mail. Stood in for in tests, which have no mail server to wait on.</summary>
+    internal Action<IReadOnlyList<MailAccount>> Watch { get; set; } = accounts => services.MailWatch.Keep(accounts);
+
+    /// <summary>Checks a mailbox with its servers. Stood in for in tests.</summary>
+    internal Func<MailAccount, string, Task<MailChecked>> Check { get; set; } = (account, password) => MailService.CheckAsync(account, password);
 
     partial void OnAddressChanged(string value)
     {
+        OnPropertyChanged(nameof(ProviderHelp));
+        OnPropertyChanged(nameof(HasProviderHelp));
         if (editing is not null || !value.Contains('@'))
             return;
-        var suggested = MailAccounts.Suggest(value, DisplayName);
+        StopLooking();
+        var known = MailProviders.ForAddress(value);
+        if (!pickedByHand)
+            Show(known);
+        FillServers();
+        SendsInvoices = MailAccounts.Suggest(value, DisplayName).SendsInvoices;
+        if (!pickedByHand && known is null)
+            (LookedUp = LookUpAsync(value.Trim())).Forget("Finding out who has a domain's mail");
+    }
+
+    partial void OnProviderChanged(MailProviderChoice value)
+    {
+        if (settingProvider || value is null)
+            return;
+        // Picked by the person: it stays as the address is typed, and its servers go in at once.
+        pickedByHand = true;
+        StopLooking();
+        ProviderNote = "";
+        FillServers();
+    }
+
+    // Shows a service as the pick without treating it as the person's own choice.
+    private void Show(MailProvider? provider)
+    {
+        settingProvider = true;
+        Provider = Providers.FirstOrDefault(c => c.Provider == provider) ?? MailProviderChoice.Other;
+        settingProvider = false;
+        ProviderNote = "";
+    }
+
+    private void FillServers()
+    {
+        // With no address yet and no service picked there is nothing to fill in, and what an earlier pick put there goes.
+        var suggested = MailAccounts.Suggest(Address, DisplayName, Picked);
         ImapHost = suggested.ImapHost;
+        ImapPort = suggested.ImapPort.ToString(CultureInfo.InvariantCulture);
         SmtpHost = suggested.SmtpHost;
-        SendsInvoices = suggested.SendsInvoices;
+        SmtpPort = suggested.SmtpPort.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private void StopLooking() => looking++;
+
+    // An own domain's mail is often with Google or Microsoft: who takes in its mail (MX) says so. Only the domain is asked about.
+    private async Task LookUpAsync(string address)
+    {
+        if (!Addresses.LooksValid(address))
+            return;
+        var run = ++looking;
+        var domain = MailProviders.DomainOf(address);
+        try
+        {
+            await Task.Delay(LooksUpAfter);
+            if (run != looking)
+                return;
+            var answer = await services.Dns.LookupAsync(domain, Webignite.Core.Web.DnsType.MX);
+            if (run != looking || editing is not null || pickedByHand || Address.Trim() != address)
+                return;
+            if (MailProviders.ForMailExchangers(answer.Values(Webignite.Core.Web.DnsType.MX)) is not { } provider)
+                return;
+            Show(provider);
+            FillServers();
+            ProviderNote = $"{domain}'s mail is with {provider.Name}.";
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or FormatException or ArgumentException)
+        {
+            // Offline, or the address changed meanwhile: the servers guessed from the address stay.
+        }
     }
 
     public void StartNew()
     {
         HidePhoneCode();
+        StopLooking();
+        pickedByHand = false;
+        Show(null);
         editing = null;
         IsOpen = true;
         Heading = services.Store.ListMailAccounts().Count == 0 ? "Add your first mailbox" : "Add a mailbox";
         Address = DisplayName = Password = Signature = Message = "";
         SignatureImage = null;
         signatureImageType = null;
-        ImapHost = SmtpHost = "";
+        ImapHost = SmtpHost = UserName = SmtpUserName = "";
         ImapPort = "993";
         SmtpPort = "465";
         SendsInvoices = false;
@@ -126,6 +247,8 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     public void Edit(MailAccount account)
     {
         HidePhoneCode();
+        StopLooking();
+        pickedByHand = false;
         editing = account;
         IsOpen = true;
         Heading = account.Address;
@@ -136,6 +259,9 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         ImapPort = account.ImapPort.ToString();
         SmtpHost = account.SmtpHost;
         SmtpPort = account.SmtpPort.ToString();
+        UserName = account.UserName ?? "";
+        SmtpUserName = account.SmtpUserName ?? "";
+        Show(MailProviders.ForServers(account.ImapHost, account.SmtpHost));
         Signature = account.Signature ?? "";
         SignatureImage = account.SignatureImage;
         signatureImageType = account.SignatureImageType;
@@ -225,6 +351,8 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         ImapPort = int.TryParse(ImapPort, out var imap) ? imap : 0,
         SmtpHost = SmtpHost.Trim(),
         SmtpPort = int.TryParse(SmtpPort, out var smtp) ? smtp : 0,
+        UserName = string.IsNullOrWhiteSpace(UserName) ? null : UserName.Trim(),
+        SmtpUserName = string.IsNullOrWhiteSpace(SmtpUserName) ? null : SmtpUserName.Trim(),
         Signature = string.IsNullOrWhiteSpace(Signature) ? null : Signature.TrimEnd(),
         SignatureImage = SignatureImage,
         SignatureImageType = SignatureImage is null ? null : signatureImageType,
@@ -244,31 +372,37 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         var needsPassword = editing is null || !services.Mail.HasPassword(account);
         if (Password.Length == 0 && needsPassword)
         {
-            Say("Type the mailbox password.", true);
+            Say(Picked?.SignIn == MailSignIn.AppPassword ? "Type the app password." : "Type the mailbox password.", true);
             return;
         }
+        StopLooking();
 
         var serverChanged = editing is null || editing.ImapHost != account.ImapHost || editing.SmtpHost != account.SmtpHost
-            || editing.ImapPort != account.ImapPort || editing.SmtpPort != account.SmtpPort || editing.Address != account.Address;
+            || editing.ImapPort != account.ImapPort || editing.SmtpPort != account.SmtpPort || editing.Address != account.Address
+            || editing.UserName != account.UserName || editing.SmtpUserName != account.SmtpUserName;
         if (Password.Length > 0 || serverChanged)
         {
             IsChecking = true;
             Say("Checking with the mail server…", false);
             var password = Password.Length > 0 ? Password : services.Secrets.Read(MailService.SecretName(editing!)) ?? "";
-            string? error;
+            MailChecked check;
             try
             {
-                error = await MailService.TestAsync(account, password);
+                check = await Check(account, password);
             }
             finally
             {
                 IsChecking = false; // a surprise error still frees the Save button
             }
-            if (error is not null)
+            if (MailSetupCheck.Said(check) is { } error)
             {
+                // A server that couldn't be reached is fixed in the server settings, so they are shown.
+                ShowServers |= !check.Refused;
                 Say(error, true);
                 return;
             }
+            // As it worked: the servers and sign-in names that got in, where more than one was tried.
+            account = check.Account;
             if (editing is not null && editing.Address != account.Address)
                 services.Secrets.Delete(MailService.SecretName(editing));
             services.Mail.SavePassword(account, password);
@@ -281,7 +415,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
             services.Store.KeepOnlyMailFolders(account.Id, []);
             services.Settings.ChangeMailRules(rules => rules with { RanUpTo = rules.RanUpTo.Where(r => r.Key != account.Id).ToDictionary(), LookedAt = rules.LookedAt.Where(r => r.Key != account.Id).ToDictionary() });
         }
-        services.MailWatch.Keep(services.Store.ListMailAccounts());
+        Watch(services.Store.ListMailAccounts());
         Password = "";
         IsOpen = false;
         done(true);
@@ -293,6 +427,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     {
         if (!CanCancel)
             return;
+        StopLooking();
         Password = "";
         IsOpen = false;
         done(false);
@@ -317,4 +452,10 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         Message = message;
         MessageIsProblem = problem;
     }
+}
+
+/// <summary>One line of "Which mail do you use?": a service Ignis knows, or none for an own domain or anything else.</summary>
+public sealed record MailProviderChoice(MailProvider? Provider, string Label)
+{
+    public static MailProviderChoice Other { get; } = new(null, "My own domain, or another service");
 }
