@@ -57,7 +57,7 @@ public sealed partial class PhoneShell
         List<MailAt> going = [.. mail.Where(m => folders[m.Account.Id] is { } to && to != m.Mail.Folder)];
         if (going.Count == 0)
         {
-            Tell("This mailbox has no junk folder on the phone yet. Open Mailboxes and check for mail, then try again.", problem: true);
+            Tell("This mailbox has no junk folder on the phone yet. Open Mailboxes and pull down to read its folders again, then try again.", problem: true);
             return Task.CompletedTask;
         }
         return MoveMail(going, back ? "Moved to the inbox" : going.Count == 1 ? "Moved to Junk" : going.Count + " moved to Junk",
@@ -124,7 +124,13 @@ public sealed partial class PhoneShell
         {
             var account = g.First().Account;
             IReadOnlyList<MailSummary> some = [.. g.Select(m => m.Mail)];
-            return (Account: account, Holds: some.Select(Services.Pending.Leave).ToList(), Moving: Services.MailAsync(service => move(service, account, some)));
+            return (Account: account, Holds: some.Select(Services.Pending.Leave).ToList(), Moving: Services.MailAsync(async service =>
+            {
+                var moved = await move(service, account, some);
+                // Mailboxes says how much is unread in each folder: right at once, not when each is next checked.
+                Services.Recount(account.Id, MailFolders.MoveChange(some, moved));
+                return moved;
+            }));
         }).ToList();
         var undone = false;
         void LetGo((MailAccount, List<IDisposable> Holds, Task<IReadOnlyList<MailMoved>>) part) => part.Holds.ForEach(h => h.Dispose());
@@ -184,7 +190,12 @@ public sealed partial class PhoneShell
         {
             await Task.WhenAll(mail.GroupBy(m => m.Account.Id)
                 .Select(g => (g.First().Account, Mail: g.Select(m => m.Mail).ToList()))
-                .Select(g => Services.MailAsync(service => service.MarkAsync(g.Account, g.Mail, mark, on))));
+                .Select(g => Services.MailAsync(async service =>
+                {
+                    await service.MarkAsync(g.Account, g.Mail, mark, on);
+                    if (mark == MailMark.Read)
+                        Services.Recount(g.Account.Id, MailFolders.ReadChange(g.Mail, on));
+                })));
             return true;
         }
         catch (MailException e)
@@ -216,7 +227,7 @@ public sealed partial class PhoneShell
             await Services.MailAsync(async service =>
             {
                 foreach (var (_, folder, mail) in MailMoves.PutBack(moved))
-                    await service.MoveAsync(account, mail, folder);
+                    Services.Recount(account.Id, MailFolders.MoveChange(mail, await service.MoveAsync(account, mail, folder)));
             });
         }
         catch (MailException e)

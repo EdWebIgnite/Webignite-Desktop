@@ -130,6 +130,8 @@
     </Border>
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
             Padding="12,4" IsVisible="{Binding HasAttachments}">
+      <!-- Three files show at once and the rest scroll: a mail with twenty photos still has room for its words. -->
+      <ScrollViewer x:Name="Files" MaxHeight="148" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Attachments}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="core:MailAttachment">
@@ -151,6 +153,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </ScrollViewer>
     </Border>
     <Panel Background="{DynamicResource Surface}">
       <TextBlock Classes="muted" Text="{Binding Message}" Margin="16" TextWrapping="Wrap" IsVisible="{Binding !MessageIsProblem}" />

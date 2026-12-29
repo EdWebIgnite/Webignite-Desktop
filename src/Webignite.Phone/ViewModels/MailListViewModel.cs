@@ -351,7 +351,7 @@ public sealed partial class MailListViewModel : PhonePage
             {
                 List<MailSummary> all = [.. row.Conversation.Select(Services.Pending.Now).OfType<MailSummary>()];
                 if (!all.SequenceEqual(row.Conversation))
-                    row.Take(new MailRow(now, row.When, row.FolderName, all));
+                    row.Take(new MailRow(now, row.When, row.FolderName, all, row.IsOutgoing));
             }
         }
         SayPicked();
@@ -460,9 +460,10 @@ public sealed partial class MailListViewModel : PhonePage
         var now = Services.Now;
         var zone = Services.Clock.LocalTimeZone;
         var accounts = Services.Store.ListMailAccounts().ToDictionary(a => a.Id);
-        var folders = searchResults
-            ? Shown.SelectMany(s => Services.Store.ListMailFolders(s.Account.Id)).ToLookup(f => (f.AccountId, f.Path), f => f.Name)
-            : null;
+        var known = Shown.SelectMany(s => Services.Store.ListMailFolders(s.Account.Id)).ToList();
+        var folders = searchResults ? known.ToLookup(f => (f.AccountId, f.Path), f => f.Name) : null;
+        // In Sent and Drafts a row names who the mail goes to: it is from the person themselves on every one.
+        var outgoing = known.Where(f => MailFolders.IsOutgoing(f.Role)).Select(f => (f.AccountId, f.Path)).ToHashSet();
         string? Where(MailSummary m)
         {
             var folder = folders?[(m.AccountId, m.Folder)].FirstOrDefault() ?? (folders is null ? null : m.Folder);
@@ -487,7 +488,8 @@ public sealed partial class MailListViewModel : PhonePage
         var kept = threads.Where(t => t.Messages.Any(m => MailFilters.Keep(m, Filter)));
         // Newest first is how they come; any other order is made here.
         return [.. (order == MailOrder.Newest ? kept : MailOrders.Sort(kept, order, Arrived))
-            .Select(t => new MailRow(t.Latest, PhoneDates.ForList(Arrived(t.Latest), now, zone, CultureInfo.CurrentCulture), Later(t.Latest) ?? Where(t.Latest), t.Messages))];
+            .Select(t => new MailRow(t.Latest, PhoneDates.ForList(Arrived(t.Latest), now, zone, CultureInfo.CurrentCulture), Later(t.Latest) ?? Where(t.Latest), t.Messages,
+                outgoing.Contains((t.Latest.AccountId, t.Latest.Folder))))];
     }
 
     private void Show(IReadOnlyList<MailRow> rows)

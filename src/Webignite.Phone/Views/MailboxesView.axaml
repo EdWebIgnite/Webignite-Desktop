@@ -4,6 +4,8 @@
              xmlns:vm="using:Webignite.Phone.ViewModels"
              x:Class="Webignite.Phone.Views.MailboxesView"
              x:DataType="vm:MailboxesViewModel">
+  <!-- Pull down to read each mailbox's folders again, and what is unread in each. -->
+  <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
   <ScrollViewer>
     <StackPanel Margin="0,8,0,24">
       <!-- A newer Ignis, found by the update check: Get it downloads it, and Android installs it over this one. -->
@@ -55,4 +57,5 @@
       <TextBlock Classes="muted" Text="{Binding Version}" HorizontalAlignment="Center" Margin="16,4" />
     </StackPanel>
   </ScrollViewer>
+  </RefreshContainer>
 </UserControl>

@@ -67,6 +67,18 @@ public sealed class PhoneServices : IAsyncDisposable
         await Mail.RemoveAccountAsync(account);
     });
 
+    /// <summary>
+    /// Moves the unread counts Mailboxes shows by what was just done to a mailbox's mail (<see cref="MailFolders.Recounted"/>),
+    /// so it says the right number without each folder being checked again. Read and written in one go, away from the screen.
+    /// </summary>
+    internal void Recount(string accountId, IEnumerable<(string Path, int Change)> changes)
+    {
+        List<(string, int)> list = [.. changes];
+        if (list.Count == 0)
+            return;
+        Store.ChangeMailFolders(accountId, folders => MailFolders.Recounted(folders, list));
+    }
+
     /// <summary>What was just done to mail that the server hasn't answered to yet.</summary>
     public MailPending Pending { get; } = new();
 

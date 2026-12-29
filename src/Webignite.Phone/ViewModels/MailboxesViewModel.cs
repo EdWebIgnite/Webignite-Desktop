@@ -1,9 +1,14 @@
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Mail;
+using Webignite.Mail;
 
 namespace Webignite.Phone.ViewModels;
 
-/// <summary>Every mailbox on the phone with its folders (Inbox, Sent and Drafts first, as on the PC).</summary>
+/// <summary>
+/// Every mailbox on the phone with its folders (Inbox, Sent and Drafts first, as on the PC). Opened, it asks each mail
+/// server for its folders again and how much is unread in each, so a folder made elsewhere shows and one that is gone
+/// goes; pulled down, it does the same and says when a server couldn't be reached.
+/// </summary>
 public sealed partial class MailboxesViewModel : PhonePage
 {
     // Opens on what was read the time before, so the screen comes in filled; the reading that follows puts it right.
@@ -25,7 +30,59 @@ public sealed partial class MailboxesViewModel : PhonePage
         // Mailboxes added on the PC come over by themselves once the phone is signed in from it.
         if (Services.Account.IsSignedIn && PhoneBusiness.Due(Services.Sync.State.LastSynced, Services.Now))
             BringFromPcAsync().Forget("Bringing mailboxes over from the PC");
+        // Nobody asked, so no busy mark and no word when a server can't be reached: what the phone has stays up.
+        Folders = FoldersAsync();
+        Folders.Forget("Reading the folders again");
         return Reading;
+    }
+
+    /// <summary>The folders being read from the mail servers again; the tests wait for it.</summary>
+    internal Task Folders { get; private set; } = Task.CompletedTask;
+
+    private async Task FoldersAsync()
+    {
+        if (await ReadFoldersAsync() is { } problem)
+            PhoneBackground.Note("Reading the folders again", problem);
+    }
+
+    /// <summary>Pulled down: the folders and what is unread in each are read from the mail servers again.</summary>
+    [RelayCommand]
+    public async Task Refresh()
+    {
+        if (IsBusy)
+            return;
+        IsBusy = true;
+        try
+        {
+            if (await ReadFoldersAsync() is { } problem)
+                Shell.Tell(problem.Message, problem: true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    // Each mailbox has its own line to its server, so they are asked at the same time; one that can't be reached doesn't
+    // stop the rest, and the first problem is handed back.
+    private async Task<MailException?> ReadFoldersAsync()
+    {
+        var accounts = await Task.Run(() => Services.Store.ListMailAccounts());
+        var asked = accounts.Select(a => Services.MailAsync(mail => mail.SyncFoldersAsync(a, counts: true))).ToList();
+        MailException? first = null;
+        foreach (var one in asked)
+        {
+            try
+            {
+                await one;
+            }
+            catch (MailException e)
+            {
+                first ??= e;
+            }
+        }
+        await ReadAsync();
+        return first;
     }
 
     private async Task BringFromPcAsync()

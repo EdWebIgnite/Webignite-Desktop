@@ -249,6 +249,14 @@ public static class Replies
     /// <summary>Marks the typed part of the HTML, so a reopened draft gets back exactly what was written.</summary>
     public const string BodyClass = "webignite-body";
 
+    /// <summary>
+    /// Marks the typed part of a reply or forward written as plain words (on the phone, from a notification, by an
+    /// assistant), signature picture included, so a draft opened again finds where the earlier mail starts and quotes it
+    /// laid out as it was. Unlike <see cref="BodyClass"/> it says nothing about the words themselves: those are read
+    /// back from the mail's text.
+    /// </summary>
+    public const string TypedClass = "webignite-typed";
+
     /// <summary>How the quoted mail starts in a reply's HTML, so a reopened draft finds it again.</summary>
     public const string QuoteOpen = "<blockquote style=\"margin:0 0 0 .8ex; border-left:1px solid #ccc; padding-left:1ex\">";
 
@@ -257,12 +265,17 @@ public static class Replies
     {
         // Inside a layout, the words take the layout's own type; plain mail sets its own.
         var html = new StringBuilder(mail.Layout is null ? "<div style=\"font-family: Arial, sans-serif; font-size: 10.5pt\">" : "<div>");
+        // Words typed plainly above an earlier mail are marked too, or the draft opened again couldn't tell where that
+        // mail starts and quoted it as plain text, its layout and pictures gone.
+        var marksTyped = mail.Html is null && mail.Quote is not null;
         if (mail.Html is not null)
             html.Append("<div class=\"").Append(BodyClass).Append("\">").Append(mail.Html).Append("</div>");
         else
-            html.Append(MailFormat.ToHtml(mail.Body.TrimEnd()));
+            html.Append(marksTyped ? "<div class=\"" + TypedClass + "\">" : "").Append(MailFormat.ToHtml(mail.Body.TrimEnd()));
         if (signatureImageId is not null)
             html.Append("<p><img src=\"cid:").Append(signatureImageId).Append("\" alt=\"\" style=\"max-width:400px\"></p>");
+        if (marksTyped)
+            html.Append("</div>");
         if (mail.Quote is { } quote)
         {
             html.Append("<br><div>").Append(WebUtility.HtmlEncode(quote.Header).Replace("\n", "<br>")).Append("</div>");
