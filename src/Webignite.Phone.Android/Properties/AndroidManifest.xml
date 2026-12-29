@@ -8,7 +8,11 @@
   <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-  <application android:label="Ignis" android:icon="@drawable/icon" android:allowBackup="false">
+  <!-- Nothing of Ignis goes into a backup or over to a new phone: it is locked with a key only this phone's key store
+       holds, so there it could never be opened, and Ignis wouldn't start. allowBackup alone doesn't stop a
+       phone-to-phone transfer on Android 12 and newer; the rules do. -->
+  <application android:label="Ignis" android:icon="@drawable/icon" android:allowBackup="false"
+               android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules">
     <!-- Lets the app a person opens an attachment in read that one file, and nothing else of Ignis's. -->
     <provider android:name="androidx.core.content.FileProvider" android:authorities="za.co.webignite.ignis.files"
               android:exported="false" android:grantUriPermissions="true">

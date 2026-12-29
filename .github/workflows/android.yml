@@ -182,7 +182,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" = "push" ] \
-             && ! git diff --name-only HEAD~1 HEAD | grep -qE '^src/(Webignite\.Phone|Webignite\.Mail/|Webignite\.Data/|Webignite\.Core/Phone/)'; then
+             && ! git diff --name-only HEAD~1 HEAD | grep -vxF 'src/Webignite.Core/WhatsNew.cs' \
+                  | grep -qE '^src/(Webignite\.Phone|Webignite\.Mail/|Webignite\.Data/|Webignite\.Core/|Webignite\.Services/)'; then
             echo "This merge didn't change the phone app: no new release."
             exit 0
           fi
