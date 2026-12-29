@@ -34,6 +34,12 @@
                 <TextBlock Text="Mail" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
+            <Button Command="{Binding AddTaskCommand}" IsVisible="{Binding CanAddTask}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="icon" Data="{StaticResource Icon.Todo}" />
+                <TextBlock Text="Add a task" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
             <Button Command="{Binding OpenWebsiteCommand}" IsVisible="{Binding HasWebsite}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Path Classes="icon" Data="{StaticResource Icon.Link}" />
@@ -78,6 +84,12 @@
           </ItemsControl>
         </Border>
       </StackPanel>
+      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ShowMoneyCommand}" IsVisible="{Binding HidesMoney}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon" Data="{StaticResource Icon.Key}" />
+          <TextBlock Text="Show quotes and invoices" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
       <StackPanel Spacing="8" IsVisible="{Binding HasDocuments}">
         <TextBlock Classes="label" Text="Quotes and invoices" Margin="4,0" />
         <TextBlock Text="{Binding Owed}" FontWeight="SemiBold" Margin="4,0" IsVisible="{Binding IsOwing}" TextWrapping="Wrap" />

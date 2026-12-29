@@ -677,7 +677,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         CancellationToken cancel = default)
     {
         var password = secrets.Read(SecretName(account))
-            ?? throw new MailException($"The password for {account.Address} isn't saved on this PC yet. Add it under Manage mailboxes.");
+            ?? throw new MailException($"The password for {account.Address} isn't saved yet. Add it under Manage mailboxes.");
         var handedOver = false;
         try
         {
@@ -910,7 +910,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         try
         {
             var password = secrets.Read(SecretName(account))
-                ?? throw new MailException($"The password for {account.Address} isn't saved on this PC yet. Add it under Mail settings.");
+                ?? throw new MailException($"The password for {account.Address} isn't saved yet. Add it under Mail settings.");
             // Signed in as it was before its address, server or password changed: that connection reads the wrong mailbox.
             if (connection.SignedIn is { } was && (!MailAccounts.SameSignIn(was.Account, account) || was.Password != password))
                 connection.Reset();

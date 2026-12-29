@@ -39,7 +39,7 @@ public class MyCalendarViewsTests
         Assert.Equal(new DateOnly(2026, 12, 14), week[0]);
         Assert.Equal(new DateOnly(2026, 12, 20), week[6]);
         Assert.Equal("14 to 20 December 2026", MyCalendarViews.Heading(CalendarLook.Week, Today, Today, DayOfWeek.Monday, Culture));
-        Assert.Equal("28 December 2026 to 3 January 2027", MyCalendarViews.Heading(CalendarLook.Week, new DateOnly(2026, 12, 30), Today, DayOfWeek.Monday, Culture));
+        Assert.Equal("28 Dec 2026 to 3 Jan 2027", MyCalendarViews.Heading(CalendarLook.Week, new DateOnly(2026, 12, 30), Today, DayOfWeek.Monday, Culture));
         Assert.Equal("30 November to 6 December 2026", MyCalendarViews.Heading(CalendarLook.Week, new DateOnly(2026, 12, 2), Today, DayOfWeek.Monday, Culture));
         Assert.Equal("December 2026", MyCalendarViews.Heading(CalendarLook.Month, Today, Today, DayOfWeek.Monday, Culture));
         Assert.Equal("Today", MyCalendarViews.Heading(CalendarLook.Day, Today, Today, DayOfWeek.Monday, Culture));

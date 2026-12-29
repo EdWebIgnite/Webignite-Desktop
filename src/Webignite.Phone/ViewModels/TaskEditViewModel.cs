@@ -1,0 +1,118 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Webignite.Core;
+using Webignite.Core.Phone;
+using Webignite.Core.Projects;
+
+namespace Webignite.Phone.ViewModels;
+
+/// <summary>
+/// A new to-do, or one of my tasks changed: its name, when it's due, whether it's high, and words to add to its notes.
+/// A new one can say when in its name ("Phone the bank Friday 10:00"), as on the PC. My PC then does it.
+/// </summary>
+public sealed partial class TaskEditViewModel : PhonePage
+{
+    private readonly MyWorkLine? line;
+    private readonly string? customer;
+
+    /// <param name="line">The task to change; null for a new to-do.</param>
+    /// <param name="customer">The client a new one is for.</param>
+    public TaskEditViewModel(PhoneShell shell, MyWorkLine? line = null, string? customer = null, DateOnly? day = null) : base(shell)
+    {
+        this.line = line;
+        this.customer = customer;
+        Name = line?.Title ?? "";
+        Day = AsPicked(line is null ? day : line.Due);
+        HasTime = line?.DueTime is not null;
+        Time = line?.DueTime?.ToTimeSpan() ?? TimeSpan.FromHours(9);
+        High = line?.Priority == TaskPriority.High;
+    }
+
+    public override string Title => line is null ? "New task" : "Change the task";
+
+    public override string? Subtitle => customer is null ? null : "For " + customer;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Understood), nameof(HasUnderstood))]
+    public partial string Name { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDay), nameof(Understood), nameof(HasUnderstood))]
+    public partial DateTimeOffset? Day { get; set; }
+
+    [ObservableProperty] public partial bool HasTime { get; set; }
+    [ObservableProperty] public partial TimeSpan? Time { get; set; }
+    [ObservableProperty] public partial bool High { get; set; }
+    [ObservableProperty] public partial string Note { get; set; } = "";
+
+    public bool HasDay => Day is not null;
+
+    /// <summary>To-dos have no priority; tasks in a project do.</summary>
+    public bool CanBeHigh => line is { Todo: false };
+
+    /// <summary>"Due Friday at 10:00", read from a new task's name while no day is picked.</summary>
+    public string Understood => line is null && Day is null && Read() is { Due: { } due } typed
+        ? "Due " + Lower(ProjectRules.DueLabel(due, Today)) + (typed.DueTime is { } at ? " at " + at.ToString("t", CultureInfo.CurrentCulture) : "")
+        : "";
+
+    public bool HasUnderstood => Understood.Length > 0;
+
+    private DateOnly Today => DateOnly.FromDateTime(Services.Now.DateTime);
+
+    private TypedTask Read() => TaskTyping.Read(Name, Today, [], []);
+
+    private static DateTimeOffset? AsPicked(DateOnly? day) => day is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue)) : null;
+
+    [RelayCommand]
+    private void PickDay(string which) => Day = which switch
+    {
+        "today" => AsPicked(Today),
+        "tomorrow" => AsPicked(Today.AddDays(1)),
+        "week" => AsPicked(Dates.WeekStart(Today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek).AddDays(7)),
+        _ => null,
+    };
+
+    [RelayCommand]
+    private void Save()
+    {
+        var title = Name.Trim();
+        var day = Day is { } picked ? DateOnly.FromDateTime(picked.Date) : (DateOnly?)null;
+        var time = day is not null && HasTime && Time is { } at ? TimeOnly.FromTimeSpan(at) : (TimeOnly?)null;
+        if (line is null && day is null && Read() is { Due: not null } typed)
+            (title, day, time) = (TaskTyping.TitleWithoutProject(typed).Trim(), typed.Due, typed.DueTime);
+        if (title.Length == 0)
+        {
+            Say("Say what the task is first.", problem: true);
+            return;
+        }
+        var note = Note.Trim().Length > 0 ? Note.Trim() : null;
+        PhoneChange change;
+        if (line is null)
+            change = new PhoneChange
+            {
+                Id = PhoneChange.NewId(), At = Services.Clock.GetUtcNow(), Kind = PhoneChangeKind.TaskAdd, Target = PhoneChange.NewId(), Name = title,
+                Title = title, Day = day, Time = time, Note = note, Customer = customer,
+            };
+        else
+        {
+            var sets = (title != line.Title ? PhoneFields.Title : 0) | (day != line.Due || time != line.DueTime ? PhoneFields.When : 0)
+                | (CanBeHigh && High != (line.Priority == TaskPriority.High) ? PhoneFields.High : 0) | (note is not null ? PhoneFields.Note : 0);
+            if (sets == PhoneFields.None)
+            {
+                Shell.Back();
+                return;
+            }
+            change = new PhoneChange
+            {
+                Id = PhoneChange.NewId(), At = Services.Clock.GetUtcNow(), Kind = PhoneChangeKind.TaskEdit, Target = line.Id, Name = line.Title,
+                Sets = sets, Title = title, Day = day, Time = time, High = High, Note = note,
+            };
+        }
+        Shell.Back();
+        Shell.Change(change, line is null ? day is { } due ? $"Added, due {Lower(ProjectRules.DueLabel(due, Today))}." : "Added." : "Changed.");
+    }
+
+    // "Today" reads "due today"; a day's name or a date stays as it is.
+    internal static string Lower(string label) => label is "Today" or "Tomorrow" or "Yesterday" ? label.ToLowerInvariant() : label;
+}

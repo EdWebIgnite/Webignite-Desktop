@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What holding Ignis's icon offers. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="write" android:enabled="true" android:icon="@drawable/sc_write" android:shortcutShortLabel="@string/write_mail">
+    <intent android:action="android.intent.action.MAIN" android:targetPackage="za.co.webignite.ignis" android:targetClass="za.co.webignite.ignis.Main">
+      <extra android:name="ignis.place" android:value="write" />
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="task" android:enabled="true" android:icon="@drawable/sc_task" android:shortcutShortLabel="@string/new_task">
+    <intent android:action="android.intent.action.MAIN" android:targetPackage="za.co.webignite.ignis" android:targetClass="za.co.webignite.ignis.Main">
+      <extra android:name="ignis.place" android:value="new-task" />
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="entry" android:enabled="true" android:icon="@drawable/sc_calendar" android:shortcutShortLabel="@string/new_entry">
+    <intent android:action="android.intent.action.MAIN" android:targetPackage="za.co.webignite.ignis" android:targetClass="za.co.webignite.ignis.Main">
+      <extra android:name="ignis.place" android:value="new-entry" />
+    </intent>
+  </shortcut>
+  <shortcut android:shortcutId="quote" android:enabled="true" android:icon="@drawable/sc_quote" android:shortcutShortLabel="@string/new_quote">
+    <intent android:action="android.intent.action.MAIN" android:targetPackage="za.co.webignite.ignis" android:targetClass="za.co.webignite.ignis.Main">
+      <extra android:name="ignis.place" android:value="new-quote" />
+    </intent>
+  </shortcut>
+</shortcuts>

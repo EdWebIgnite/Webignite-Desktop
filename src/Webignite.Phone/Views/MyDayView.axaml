@@ -5,6 +5,7 @@
              xmlns:v="using:Webignite.Phone.Views"
              x:Class="Webignite.Phone.Views.MyDayView"
              x:DataType="vm:MyDayViewModel">
+  <Panel>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
       <Grid ColumnDefinitions="*,Auto">
@@ -19,7 +20,7 @@
       </StackPanel>
       <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
         <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding Lines}" Margin="0,0,0,16">
+          <ItemsControl ItemsSource="{Binding Lines}" Margin="0,0,0,96">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel CacheLength="0.5" />
@@ -48,13 +49,18 @@
                 <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MyDayViewModel)DataContext).OpenCommand}"
                         CommandParameter="{Binding}">
                   <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="2">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <!-- The circle has room around it, so a thumb gets it without opening the task. -->
+                      <Button Classes="tick" Margin="-16,-12,0,-12" IsVisible="{Binding CanTick}" AutomationProperties.Name="Tick off"
+                              Command="{Binding $parent[UserControl].((vm:MyDayViewModel)DataContext).TickCommand}" CommandParameter="{Binding}">
+                        <Border Classes="ring"><Path Classes="icon" Data="{StaticResource Icon.Check}" /></Border>
+                      </Button>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text16}" TextWrapping="Wrap" MaxLines="2"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock Classes="muted small" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
                       </StackPanel>
-                      <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="2" VerticalAlignment="Top">
+                      <StackPanel Grid.Column="2" Margin="12,0,0,0" Spacing="2" VerticalAlignment="Top">
                         <TextBlock Classes="small" Classes.overdue="{Binding IsOverdue}" Text="{Binding When}" HorizontalAlignment="Right" />
                         <TextBlock Classes="small high" Text="High" HorizontalAlignment="Right" IsVisible="{Binding IsHigh}" />
                       </StackPanel>
@@ -71,7 +77,41 @@
       </RefreshContainer>
     </Panel>
   </DockPanel>
+    <Button Classes="primary" Command="{Binding AddCommand}" IsVisible="{Binding CanAdd}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Path Classes="icon" Data="{StaticResource Icon.Plus}" Stroke="{DynamicResource OnPrimary}" />
+        <TextBlock Text="Add a task" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" />
+      </StackPanel>
+    </Button>
+  </Panel>
   <UserControl.Styles>
+    <Style Selector="Button.tick">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="16,0,14,0" />
+      <Setter Property="MinHeight" Value="52" />
+    </Style>
+    <Style Selector="Border.ring">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="Border.ring Path">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Button.tick:pressed Border.ring">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    </Style>
+    <Style Selector="Button.tick:pressed Border.ring Path">
+      <Setter Property="Stroke" Value="{DynamicResource OnPrimary}" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="TextBlock.group">
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>

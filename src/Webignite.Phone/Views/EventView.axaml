@@ -1,4 +1,4 @@
-<!-- One calendar entry, to read: when, where with the map a tap away, Join for an online meeting, who's on it and the notes. -->
+<!-- One calendar entry, to change or delete: when, where with the map a tap away, Join for an online meeting, who's on it and the notes. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
@@ -29,8 +29,21 @@
       <Border Classes="card" IsVisible="{Binding HasNotes}">
         <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" />
       </Border>
-      <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding Entry, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 Text="To change it, use Ignis on the PC." />
+      <StackPanel Spacing="12" IsVisible="{Binding CanChange}">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding !AskingToDelete}">
+          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Change" Command="{Binding EditCommand}" />
+          <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Delete" Command="{Binding DeleteCommand}" />
+        </Grid>
+        <Border Classes="problem" IsVisible="{Binding AskingToDelete}">
+          <StackPanel Spacing="8">
+            <TextBlock TextWrapping="Wrap" Text="{Binding DeleteQuestion}" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Classes="primary" Content="Yes, delete it" Command="{Binding ConfirmDeleteCommand}" />
+              <Button Content="Keep it" Command="{Binding KeepItCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

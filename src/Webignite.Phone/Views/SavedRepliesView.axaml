@@ -1,0 +1,47 @@
+<!-- Words written often: tap one to put it in the mail, or keep new ones. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:core="using:Webignite.Core.Mail"
+             x:Class="Webignite.Phone.Views.SavedRepliesView"
+             x:DataType="vm:SavedRepliesViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}"
+                 Text="Keep words you write often here, then put them in a mail with one tap." />
+      <Border Classes="card" Padding="0" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
+        <ItemsControl ItemsSource="{Binding Replies}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="core:SavedReply">
+              <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto">
+                  <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:SavedRepliesViewModel)DataContext).UseCommand}" CommandParameter="{Binding}">
+                    <StackPanel Margin="16,12" Spacing="2">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted small" Text="{Binding Text}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Button>
+                  <Button Grid.Column="1" Classes="tool" ToolTip.Tip="Delete"
+                          Command="{Binding $parent[UserControl].((vm:SavedRepliesViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}">
+                    <Path Classes="icon" Data="{StaticResource Icon.Trash}" Stroke="{DynamicResource Muted}" />
+                  </Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Keep a new one" FontWeight="SemiBold" />
+          <TextBox Text="{Binding Name}" PlaceholderText="Short name, such as Payment received" />
+          <TextBox Text="{Binding Text}" PlaceholderText="Hi {name}, thanks for your payment." AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120"
+                   VerticalContentAlignment="Top" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{}{name} becomes the person's first name and {client} the client." />
+          <TextBlock Classes="problem" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding MessageIsProblem}" />
+          <Button Classes="primary" Content="Keep it" Command="{Binding AddCommand}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

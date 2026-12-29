@@ -2,14 +2,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:c="using:Webignite.Phone.Controls"
              x:Class="Webignite.Phone.Views.ClientsView"
              x:DataType="vm:ClientsViewModel">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
-            Padding="12,8">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" CornerRadius="24" Margin="12,2,12,10" Padding="14,2,6,2">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <Path Classes="icon" Data="{StaticResource Icon.Search}" Stroke="{DynamicResource Muted}" Margin="4,0,8,0" />
-        <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search clients" BorderThickness="0" Background="Transparent" />
+        <Path Classes="icon" Data="{StaticResource Icon.Search}" Stroke="{DynamicResource Muted}" Margin="0,0,8,0" />
+        <TextBox Classes="bare" Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search clients" />
         <Button Grid.Column="2" Classes="tool" Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearching}" ToolTip.Tip="Clear">
           <Path Classes="icon" Data="{StaticResource Icon.Close}" Stroke="{DynamicResource Muted}" />
         </Button>
@@ -30,8 +30,11 @@
       <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
         <ScrollViewer>
           <StackPanel>
-            <TextBlock Classes="muted small" Text="{Binding Headline}" Margin="16,12,16,6" TextWrapping="Wrap"
-                       IsVisible="{Binding !IsEmpty}" />
+            <Grid ColumnDefinitions="*,Auto" Margin="16,0" MinHeight="40" IsVisible="{Binding !IsEmpty}">
+              <TextBlock Classes="muted small" Text="{Binding Headline}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="link" Command="{Binding ShowMoneyCommand}" IsVisible="{Binding HidesMoney}"
+                      Content="Show what's owed" FontSize="{DynamicResource Text12}" MinHeight="40" />
+            </Grid>
             <ItemsControl ItemsSource="{Binding Clients}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -43,12 +46,13 @@
                   <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:ClientsViewModel)DataContext).OpenCommand}"
                           CommandParameter="{Binding}">
                     <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,12">
-                      <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <c:PersonCircle Text="{Binding Name}" Margin="0,0,12,0" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text16}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Classes="muted small" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Classes="small" Text="{Binding OwedText}" VerticalAlignment="Center" Margin="12,0,0,0"
+                        <TextBlock Grid.Column="2" Classes="small" Text="{Binding OwedText}" VerticalAlignment="Center" Margin="12,0,0,0"
                                    FontWeight="SemiBold" IsVisible="{Binding IsOwing}" />
                       </Grid>
                     </Border>

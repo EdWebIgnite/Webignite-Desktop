@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Webignite.Core.Mail;
 using Webignite.Core.Xero;
 using Webignite.Desktop.ViewModels;
+using Webignite.Tests;
 
 namespace Webignite.Desktop.Tests;
 
@@ -118,6 +119,64 @@ public sealed class ApproveAndEmailTests
         Assert.Empty(opened);
         Assert.Equal(MailDrafts.NoInvoiceMailbox, editor.XeroMessage);
         Assert.Null(app.Store.Get(invoice.Id)!.Delivery.Approved);
+    });
+
+    // Asked for on the phone (PhoneXero): the same steps, done by the PC with nobody at it.
+
+    private static async Task<(FakeImapServer Imap, FakeSmtpServer Smtp)> WorkingMailbox(TestApp app)
+    {
+        await Task.Yield();
+        var (imap, smtp) = (new FakeImapServer(), new FakeSmtpServer());
+        var mailbox = app.Store.SaveMailAccount(app.Store.ListMailAccounts()[0] with
+            { ImapHost = "127.0.0.1", ImapPort = imap.Port, SmtpHost = "127.0.0.1", SmtpPort = smtp.Port });
+        app.Services.Mail.SavePassword(mailbox, "secret");
+        return (imap, smtp);
+    }
+
+    [Fact]
+    public Task Asked_on_the_phone_the_pc_approves_and_emails_it_once() => Ui.Run(async () =>
+    {
+        var (app, xero, invoice, opened) = Start();
+        using var _ = app;
+        var (imap, smtp) = await WorkingMailbox(app);
+        await using var __ = imap;
+        await using var ___ = smtp;
+        var asked = DateTimeOffset.UtcNow;
+        var phone = new PhoneXero(app.Services);
+
+        Assert.Null(await phone.EmailAsync(invoice.Id, "thandi@karoocoffee.co.za", "accounts@karoocoffee.co.za", asked));
+
+        Assert.Single(xero.Posts, p => p.Body["Status"]?.GetValue<string>() == "AUTHORISED");
+        var mail = Assert.Single(smtp.Sent);
+        Assert.Contains("thandi@karoocoffee.co.za", mail, StringComparison.Ordinal);
+        Assert.Contains("INV-0111", mail, StringComparison.Ordinal);
+        Assert.Contains("application/pdf", mail, StringComparison.Ordinal);
+        var stored = app.Store.Get(invoice.Id)!;
+        Assert.NotNull(stored.Delivery.Approved);
+        Assert.NotNull(stored.Delivery.Emailed);
+        Assert.Empty(opened);
+
+        // The same ask read again, as after a restart, sends nothing twice.
+        Assert.Null(await phone.EmailAsync(invoice.Id, "thandi@karoocoffee.co.za", null, asked));
+        Assert.Single(smtp.Sent);
+    });
+
+    [Fact]
+    public Task Asked_on_the_phone_nothing_is_approved_when_it_cannot_be_sent_and_it_says_why() => Ui.Run(async () =>
+    {
+        var (app, xero, invoice, _) = Start(withMailbox: false);
+        using var __ = app;
+        var phone = new PhoneXero(app.Services);
+        Assert.Contains("isn't an email address", await phone.EmailAsync(invoice.Id, "thandi", null, DateTimeOffset.UtcNow), StringComparison.Ordinal);
+        Assert.Equal(MailDrafts.NoInvoiceMailbox, await phone.EmailAsync(invoice.Id, "thandi@karoocoffee.co.za", null, DateTimeOffset.UtcNow));
+        Assert.Empty(xero.Posts);
+
+        // A draft whose client isn't one of Xero's contacts waits for a person to pick who it is.
+        app.Services.Settings.Xero = app.Services.Settings.Xero with { AccountCode = "200" };
+        var draft = app.Add(DocumentKind.Quote, "Nobody Known", "Website", 900m, DocumentStatus.Draft);
+        Assert.Contains("doesn't match one contact in Xero", await phone.ToXeroAsync(draft.Id), StringComparison.Ordinal);
+        Assert.Empty(xero.Posts);
+        Assert.Contains("no longer on the PC", await phone.ToXeroAsync("gone"), StringComparison.Ordinal);
     });
 
     /// <summary>Xero, as far as approving and mailing an invoice needs: one draft invoice that becomes approved when told to.</summary>

@@ -319,11 +319,11 @@ public sealed class PhoneMailTests : IAsyncDisposable
             await Task.Delay(10, TestContext.Current.CancellationToken);
         var row = list.Mail.First(m => m.Summary.Uid == 7);
 
-        await list.ArchiveRowCommand.ExecuteAsync(row);
+        await list.SwipedRightCommand.ExecuteAsync(row);
         Assert.Contains(list.Mail, m => m.Summary.Uid == 7);
         Assert.True(shell.Note?.IsProblem);
 
-        await list.TrashRowCommand.ExecuteAsync(list.Mail.First(m => m.Summary.Uid == 7));
+        await list.SwipedLeftCommand.ExecuteAsync(list.Mail.First(m => m.Summary.Uid == 7));
         Assert.Contains(list.Mail, m => m.Summary.Uid == 7);
     }
 
@@ -338,7 +338,7 @@ public sealed class PhoneMailTests : IAsyncDisposable
         // Its first look at the server, started on opening, fails here as nothing listens; wait for it to finish.
         while (list.IsBusy)
             await Task.Delay(10, TestContext.Current.CancellationToken);
-        await list.TrashRowCommand.ExecuteAsync(list.Mail.Single());
+        await list.SwipedLeftCommand.ExecuteAsync(list.Mail.Single());
         Assert.Single(list.Mail);
         Assert.Equal("It's in Trash already. Open it to delete it for good.", shell.Note?.Text);
     }
@@ -393,7 +393,7 @@ public sealed class PhoneMailTests : IAsyncDisposable
         phone.Dispose();
     }
 
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.CreateCustomTimeZone("SAST", TimeSpan.FromHours(2), "SAST", "SAST");

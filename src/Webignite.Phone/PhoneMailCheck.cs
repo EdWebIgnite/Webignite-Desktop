@@ -17,7 +17,8 @@ public static class PhoneMailCheck
     {
         ArgumentNullException.ThrowIfNull(services);
         // Mailboxes added or changed on the PC come first, so their new mail is looked for too.
-        if (services.Account.IsSignedIn && PhoneBusiness.Due(services.Sync.State.LastSynced, services.Now))
+        if (services.Account.IsSignedIn && (PhoneBusiness.Due(services.Sync.State.LastSynced, services.Now)
+            || services.Queue.Ready().Count > 0 || services.Sync.DocumentsToSend.Count > 0))
             await services.SyncBusinessAsync(cancel);
         var found = new List<ArrivedMail>();
         var quiet = Quiet(services);
@@ -37,7 +38,7 @@ public static class PhoneMailCheck
             uint? last = told.TryGetValue(account.Id, out var t) ? t : null;
             var mail = services.Store.ListMailSummaries(account.Id, inbox, 200);
             found.AddRange(PhoneNewMail.ToTell(mail, last)
-                .Select(m => new ArrivedMail(account.Id, account.Address, inbox, m.Uid, m.From?.Display ?? "", m.Subject)));
+                .Select(m => new ArrivedMail(account.Id, account.Address, inbox, m.Uid, m.From?.Display ?? "", m.Subject, m.Preview)));
             Remember(services, account.Id, PhoneNewMail.Told(mail, last));
         }
         return found;

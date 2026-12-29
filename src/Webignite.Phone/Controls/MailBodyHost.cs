@@ -31,6 +31,7 @@ public sealed class MailBodyHost : ContentControl
         if (Viewers is { } make)
         {
             viewer = make();
+            viewer.View.IsVisible = !PageHost.GetIsMoving(this);
             Content = viewer.View;
         }
         Show();
@@ -49,6 +50,8 @@ public sealed class MailBodyHost : ContentControl
         base.OnPropertyChanged(change);
         if (change.Property == HtmlProperty || change.Property == PicturesProperty)
             Show();
+        else if (change.Property == PageHost.IsMovingProperty && viewer is not null)
+            viewer.View.IsVisible = !PageHost.GetIsMoving(this);
     }
 
     private void Show()

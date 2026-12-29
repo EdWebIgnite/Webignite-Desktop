@@ -1,4 +1,4 @@
-<!-- One quote or invoice, to read: where it stands, its dates, each line, the totals and what's still owed. -->
+<!-- One quote or invoice: where it stands, its dates, each line, the totals and what's still owed, then what can be done with it. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
@@ -56,8 +56,52 @@
           </Grid>
         </StackPanel>
       </Border>
-      <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0"
-                 Text="To change it, send it or record a payment, use Ignis on the PC." />
+      <TextBlock Classes="muted small" Text="{Binding WaitingText}" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding IsWaiting}" />
+      <Border Classes="card" IsVisible="{Binding AskingToIssue}">
+        <StackPanel Spacing="12">
+          <TextBlock TextWrapping="Wrap" Text="Make it final and email it? It gets its number now and can't be changed after. You see the mail before it goes." />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Classes="primary" Content="Yes, go on" Command="{Binding ConfirmIssueCommand}" />
+            <Button Content="Not now" Command="{Binding LeaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding AskingWho}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Text="To" />
+          <TextBox Text="{Binding To}" TextInputOptions.ContentType="Email" />
+          <TextBlock Classes="label" Text="Cc" />
+          <TextBox Text="{Binding Cc}" TextInputOptions.ContentType="Email" />
+          <TextBlock Classes="muted small" Text="{Binding XeroNote}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
+            <Button Classes="primary" Content="Email it" Command="{Binding ConfirmWhoCommand}" />
+            <Button Content="Not now" Command="{Binding LeaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding AskingToDelete}">
+        <StackPanel Spacing="12">
+          <TextBlock TextWrapping="Wrap" Text="Delete this draft, on your PC too?" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Classes="primary" Content="Yes, delete it" Command="{Binding ConfirmDeleteCommand}" />
+            <Button Content="Keep it" Command="{Binding LeaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding EmailText}"
+              Command="{Binding EmailCommand}" IsVisible="{Binding CanEmail}" />
+      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Put it in Xero as a draft" Command="{Binding PutInXeroCommand}"
+              IsVisible="{Binding CanGoToXero}" />
+      <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Make an invoice from it" Command="{Binding MakeInvoiceCommand}"
+              IsVisible="{Binding CanInvoice}" />
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding CanChange}">
+        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Change" Command="{Binding EditCommand}" />
+        <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Delete" Command="{Binding DeleteCommand}" />
+      </Grid>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding HasPdf}">
+        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Open the PDF" Command="{Binding OpenPdfCommand}" />
+        <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save the PDF" Command="{Binding SavePdfCommand}" />
+      </Grid>
     </StackPanel>
   </ScrollViewer>
   <UserControl.Styles>

@@ -17,11 +17,25 @@
       <SolidColorBrush x:Key="Line" Color="#E1E6E3" />
       <!-- A row under a finger. -->
       <SolidColorBrush x:Key="Pressed" Color="#ECF0EE" />
+      <!-- A button that isn't the main one. -->
+      <SolidColorBrush x:Key="Soft" Color="#E3E8E5" />
       <SolidColorBrush x:Key="Text" Color="#1F2A26" />
       <SolidColorBrush x:Key="Muted" Color="#5F6B66" />
-      <SolidColorBrush x:Key="Bar" Color="#1C1D21" />
-      <SolidColorBrush x:Key="BarText" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="BarMuted" Color="#A3A6AD" />
+      <!-- The top bar and the status bar over it are the canvas's own colour; the lock and the notes are the dark one. -->
+      <SolidColorBrush x:Key="Bar" Color="#F2F4F3" />
+      <SolidColorBrush x:Key="BarText" Color="#1F2A26" />
+      <SolidColorBrush x:Key="BarMuted" Color="#5F6B66" />
+      <SolidColorBrush x:Key="Deep" Color="#1C1D21" />
+      <SolidColorBrush x:Key="OnDeep" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="OnDeepMuted" Color="#A3A6AD" />
+      <!-- The circle with a sender's initials: the PC's badge colours, deep enough for white letters. -->
+      <SolidColorBrush x:Key="PersonBlue" Color="#3D7BD9" />
+      <SolidColorBrush x:Key="PersonPurple" Color="#8B62C4" />
+      <SolidColorBrush x:Key="PersonOrange" Color="#B8742C" />
+      <SolidColorBrush x:Key="PersonTeal" Color="#2B8699" />
+      <SolidColorBrush x:Key="PersonPink" Color="#B95A84" />
+      <SolidColorBrush x:Key="PersonGrey" Color="#7A8188" />
+      <SolidColorBrush x:Key="OnPerson" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Primary" Color="#1C1D21" />
       <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
       <!-- The dot beside unread mail and its count: blue, as the PC marks where something lands. -->
@@ -45,11 +59,23 @@
       <SolidColorBrush x:Key="Surface2" Color="#31343A" />
       <SolidColorBrush x:Key="Line" Color="#3A3D44" />
       <SolidColorBrush x:Key="Pressed" Color="#363941" />
+      <SolidColorBrush x:Key="Soft" Color="#3F434B" />
       <SolidColorBrush x:Key="Text" Color="#E8E9EC" />
       <SolidColorBrush x:Key="Muted" Color="#A3A7B0" />
-      <SolidColorBrush x:Key="Bar" Color="#141518" />
-      <SolidColorBrush x:Key="BarText" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="BarMuted" Color="#A3A6AD" />
+      <SolidColorBrush x:Key="Bar" Color="#1E1F23" />
+      <SolidColorBrush x:Key="BarText" Color="#E8E9EC" />
+      <SolidColorBrush x:Key="BarMuted" Color="#A3A7B0" />
+      <SolidColorBrush x:Key="Deep" Color="#141518" />
+      <SolidColorBrush x:Key="OnDeep" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="OnDeepMuted" Color="#A3A6AD" />
+      <!-- The circle with a sender's initials: the PC's badge colours, deep enough for white letters. -->
+      <SolidColorBrush x:Key="PersonBlue" Color="#3F73BF" />
+      <SolidColorBrush x:Key="PersonPurple" Color="#7F5DB0" />
+      <SolidColorBrush x:Key="PersonOrange" Color="#A2692C" />
+      <SolidColorBrush x:Key="PersonTeal" Color="#2C7888" />
+      <SolidColorBrush x:Key="PersonPink" Color="#A25376" />
+      <SolidColorBrush x:Key="PersonGrey" Color="#6B7178" />
+      <SolidColorBrush x:Key="OnPerson" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Primary" Color="#E8E9EC" />
       <SolidColorBrush x:Key="OnPrimary" Color="#1C1D21" />
       <SolidColorBrush x:Key="Unread" Color="#5B9BFF" />

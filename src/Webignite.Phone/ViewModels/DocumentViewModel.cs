@@ -1,13 +1,17 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Clients;
 using Webignite.Core.Documents;
+using Webignite.Core.Phone;
+using Webignite.Core.Xero;
 
 namespace Webignite.Phone.ViewModels;
 
 /// <summary>
-/// One quote or invoice as it came from the PC: where it stands, its lines and totals, and what's still owed.
-/// Only to read: approving, sending and payments stay on the PC.
+/// One quote or invoice: where it stands, its lines and totals, and what's still owed. A draft can be changed or
+/// deleted, and one emailed: made in Ignis, from this phone with its PDF; in Xero, by my PC, which is signed in there.
+/// Payments stay on the PC.
 /// </summary>
 public sealed partial class DocumentViewModel(PhoneShell shell, string documentId) : PhonePage(shell)
 {
@@ -22,6 +26,8 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         : IsQuote ? "Draft quote" : "Draft invoice";
 
     public override string? Subtitle => Doc?.Customer.Name;
+
+    public override bool IsMoney => true;
 
     public string Status { get; private set; } = "";
     public bool IsDone { get; private set; }
@@ -85,6 +91,197 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         client = ClientDirectory.Find(Services.Store.ListClients(), doc.Customer.Name);
         OnPropertyChanged(string.Empty);
         return Task.CompletedTask;
+    }
+
+    // What can be done with it from here.
+
+    private PhoneChange? Waiting => Services.Queue.Waiting().LastOrDefault(c => c.Target == documentId);
+
+    /// <summary>"Your PC emails it once Ignis is open there." while what was asked is on its way.</summary>
+    public string WaitingText => Waiting?.Kind switch
+    {
+        PhoneChangeKind.ToXero => "Your PC puts it in Xero once Ignis is open there.",
+        PhoneChangeKind.EmailFromXero => "Your PC emails it once Ignis is open there.",
+        _ => "",
+    };
+
+    public bool IsWaiting => WaitingText.Length > 0;
+
+    private bool Own => Stored?.Own is not null || Services.Billing.Own;
+
+    public bool CanChange => Stored is { } s && PhoneBilling.CanChange(s) && !IsWaiting;
+
+    /// <summary>Made in Ignis: numbered here when it's still a draft, and mailed from this phone.</summary>
+    private bool EmailsHere => Stored is { } s && Own && s.Own?.Voided is null && (s.Status == DocumentStatus.Issued || CanChange);
+
+    /// <summary>In Xero, or on its way there: my PC sends it.</summary>
+    private bool EmailsFromXero => Stored is { Settled: null } s && !Own && Services.CanChange && !IsWaiting
+        && (CanChange || s.Xero.State == XeroWriteState.Verified && s.Document.Origin == DocumentOrigin.New);
+
+    public bool CanEmail => EmailsHere || EmailsFromXero;
+
+    public string EmailText => Stored?.Delivery.Emailed is not null ? "Email it again" : IsQuote ? "Email the quote" : "Email the invoice";
+
+    public bool CanGoToXero => CanChange && !Own && Services.CanChange;
+
+    public bool HasPdf => Stored is not null && Own && Stored.Xero.Id is null;
+
+    public bool CanInvoice => IsQuote && Stored?.Settled?.As is null or Settlement.Accepted && !CanChange;
+
+    [ObservableProperty] public partial bool AskingToIssue { get; private set; }
+    [ObservableProperty] public partial bool AskingWho { get; private set; }
+    [ObservableProperty] public partial bool AskingToDelete { get; private set; }
+    [ObservableProperty] public partial string To { get; set; } = "";
+    [ObservableProperty] public partial string Cc { get; set; } = "";
+
+    public string XeroNote => (IsQuote ? "Your PC emails it" : "Your PC approves it in Xero, so it counts as owed, and emails it")
+        + " with its PDF, as soon as Ignis is open there.";
+
+    [RelayCommand]
+    private void Edit()
+    {
+        if (Stored is { } stored && CanChange)
+            Shell.Go(new DocumentEditViewModel(Shell, stored, isNew: false));
+    }
+
+    [RelayCommand]
+    private void MakeInvoice()
+    {
+        if (Stored is { } stored)
+            Shell.Go(new DocumentEditViewModel(Shell, Services.Billing.Copy(stored, DocumentKind.Invoice), isNew: true));
+    }
+
+    [RelayCommand]
+    private void Delete() => AskingToDelete = true;
+
+    [RelayCommand]
+    private void Leave() => AskingToDelete = AskingToIssue = AskingWho = false;
+
+    [RelayCommand]
+    private void ConfirmDelete()
+    {
+        AskingToDelete = false;
+        if (Services.Billing.Delete(documentId) is not { } gone)
+        {
+            Say("It can't be deleted here any more: it was made final or put in Xero meanwhile.", problem: true);
+            return;
+        }
+        Shell.Back();
+        Shell.DocumentsChanged();
+        Shell.Tell("Draft deleted.", actionText: "Undo", action: () =>
+        {
+            Services.Billing.PutBack(gone);
+            Shell.DocumentsChanged();
+            return Task.CompletedTask;
+        });
+    }
+
+    [RelayCommand]
+    private async Task Email()
+    {
+        if (Stored is not { } stored)
+            return;
+        Say("");
+        if (DocumentValidator.Validate(stored.Document) is { Count: > 0 } problems && CanChange)
+        {
+            Say("It isn't ready to send. " + string.Join(" ", problems), problem: true);
+            return;
+        }
+        if (!Own)
+        {
+            var (to, cc) = Services.Billing.AddressFor(stored);
+            (To, Cc, AskingWho) = (to ?? "", cc ?? "", true);
+            return;
+        }
+        if (Services.Billing.Mailbox is null)
+        {
+            Say("Put a mailbox on this phone first, in Mailboxes.", problem: true);
+            return;
+        }
+        if (stored.Status != DocumentStatus.Issued)
+            AskingToIssue = true;
+        else
+            await OpenMailAsync(stored);
+    }
+
+    /// <summary>Made final with its number, then its mail opens to look over and send.</summary>
+    [RelayCommand]
+    private async Task ConfirmIssue()
+    {
+        AskingToIssue = false;
+        IsBusy = true;
+        try
+        {
+            var (issued, problem) = await Task.Run(() => Services.Billing.IssueAsync(documentId));
+            if (issued is null)
+            {
+                Say(problem ?? "", problem: true);
+                return;
+            }
+            Shell.DocumentsChanged();
+            await OpenMailAsync(issued);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task OpenMailAsync(StoredDocument stored)
+    {
+        if (Services.Billing.Mailbox is not { } mailbox)
+            return;
+        var (name, data) = await Task.Run(() => Services.Billing.Pdf(stored));
+        Shell.Go(new ComposeViewModel(Shell, mailbox, Services.Billing.MailFor(stored, mailbox), files: [new PickedFile(name, data)],
+            sent: to => Services.Billing.Emailed(stored.Id, to)));
+    }
+
+    [RelayCommand]
+    private void ConfirmWho()
+    {
+        var to = Core.Mail.Recipients.Parse(To);
+        var cc = Core.Mail.Recipients.Parse(Cc);
+        if (to.People.Count == 0 || to.Bad.Count + cc.Bad.Count > 0)
+        {
+            Say(to.People.Count == 0 && to.Bad.Count == 0 ? "Type who it goes to first." : "That isn't an email address: " + string.Join(", ", to.Bad.Concat(cc.Bad)) + ".", problem: true);
+            return;
+        }
+        Say("");
+        AskingWho = false;
+        Ask(PhoneChangeKind.EmailFromXero, "Your PC emails it once Ignis is open there.", To.Trim(), Cc.Trim());
+    }
+
+    [RelayCommand]
+    private void PutInXero()
+    {
+        if (Stored is { } stored && DocumentValidator.Validate(stored.Document) is { Count: > 0 } problems)
+            Say("It isn't ready for Xero. " + string.Join(" ", problems), problem: true);
+        else
+            Ask(PhoneChangeKind.ToXero, "Your PC puts it in Xero once Ignis is open there.");
+    }
+
+    private void Ask(PhoneChangeKind kind, string said, string? to = null, string? cc = null) => Shell.Change(new PhoneChange
+    {
+        Id = PhoneChange.NewId(), At = Services.Clock.GetUtcNow(), Kind = kind, Target = documentId, Name = $"{Title} for {Subtitle}", To = to, Cc = cc,
+    }, said);
+
+    [RelayCommand]
+    private async Task OpenPdf()
+    {
+        if (Stored is not { } stored)
+            return;
+        var (name, data) = await Task.Run(() => Services.Billing.Pdf(stored));
+        await Services.Phone.OpenFileAsync(name, "application/pdf", data);
+    }
+
+    [RelayCommand]
+    private async Task SavePdf()
+    {
+        if (Stored is not { } stored)
+            return;
+        var (name, data) = await Task.Run(() => Services.Billing.Pdf(stored));
+        if (await Services.Phone.SaveFileAsync(name, data))
+            Shell.Tell("Saved.");
     }
 
     private static string Day(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.CurrentCulture);

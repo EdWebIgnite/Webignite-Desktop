@@ -5,15 +5,17 @@ using Webignite.Core.Documents;
 namespace Webignite.Phone.ViewModels;
 
 /// <summary>
-/// Invoices or quotes from the PC, newest first, with the line that says where things stand ("4 invoices, R 5 600.00
-/// owed, 1 overdue"); tap one to see it. Invoices first, as what's owed matters most away from the desk.
+/// Invoices or quotes, newest first, with the line that says where things stand ("4 invoices, R 5 600.00
+/// owed, 1 overdue"); tap one to see it, or make a new one. Invoices first, as what's owed matters most away from the desk.
 /// </summary>
 public sealed partial class BillingViewModel(PhoneShell shell) : BusinessPage(shell)
 {
     public override string Title => "Billing";
 
+    public override bool IsMoney => true;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsInvoices))]
+    [NotifyPropertyChangedFor(nameof(ShowsInvoices), nameof(NewText))]
     public partial bool ShowsQuotes { get; set; }
 
     public bool ShowsInvoices => !ShowsQuotes;
@@ -58,7 +60,7 @@ public sealed partial class BillingViewModel(PhoneShell shell) : BusinessPage(sh
     protected override Action Read()
     {
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
-        var own = Services.Store.GetSetting<DocumentSettings>("documents")?.MakeInWebignite ?? false;
+        var own = Services.Billing.Own;
         Kept Of(DocumentKind kind)
         {
             var all = Services.Store.List(kind);
@@ -90,6 +92,11 @@ public sealed partial class BillingViewModel(PhoneShell shell) : BusinessPage(sh
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
     }
+
+    public string NewText => ShowsQuotes ? "New quote" : "New invoice";
+
+    [RelayCommand]
+    private void New() => Shell.Go(DocumentEditViewModel.New(Shell, ShowsQuotes ? DocumentKind.Quote : DocumentKind.Invoice));
 
     [RelayCommand]
     private void Open(DocumentRow row) => Shell.Go(new DocumentViewModel(Shell, row.Stored.Id));

@@ -1,0 +1,33 @@
+<!-- When a mail comes back or goes: the quick choices, then a day and time of your own. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             x:Class="Webignite.Phone.Views.PickTimeView"
+             x:DataType="vm:PickTimeViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12,16,32" Spacing="16">
+      <Border Classes="card" Padding="0" ClipToBounds="True">
+        <ItemsControl ItemsSource="{Binding Choices}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TimeChoice">
+              <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:PickTimeViewModel)DataContext).PickCommand}" CommandParameter="{Binding}">
+                <Border Padding="16,14" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                  <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Text16}" />
+                </Border>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Another day or time" FontWeight="SemiBold" />
+          <DatePicker SelectedDate="{Binding Day}" HorizontalAlignment="Stretch" />
+          <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="24HourClock" MinuteIncrement="5" HorizontalAlignment="Stretch" />
+          <TextBlock Classes="problem" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding MessageIsProblem}" />
+          <Button Classes="primary" Content="{Binding Button}" Command="{Binding PickOwnCommand}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -3,14 +3,21 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Runtime;
+using Android.Views;
 using Avalonia;
 using Avalonia.Android;
+using Webignite.Phone.Controls;
 
 namespace Webignite.Phone.Android;
 
-[Activity(Label = "Ignis", Icon = "@drawable/icon", MainLauncher = true, Theme = "@style/Ignis.NoActionBar",
+[Activity(Name = "za.co.webignite.ignis.Main", Label = "Ignis", Icon = "@drawable/icon", MainLauncher = true, Exported = true, Theme = "@style/Ignis.NoActionBar",
     LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize)]
+[MetaData("android.app.shortcuts", Resource = "@xml/shortcuts")]
+// Ignis in Android's list when something is shared, and for mail links.
+[IntentFilter([Intent.ActionSend, Intent.ActionSendMultiple], Categories = [Intent.CategoryDefault], DataMimeType = "*/*")]
+[IntentFilter([Intent.ActionSendto], Categories = [Intent.CategoryDefault], DataScheme = "mailto")]
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataScheme = "mailto")]
 public sealed class MainActivity : AvaloniaMainActivity
 {
     /// <summary>The open screen, for the fingerprint prompt and the scanner, which need one to show over.</summary>
@@ -21,6 +28,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         Showing = this;
         base.OnCreate(savedInstanceState);
         DrawAsFastAsTheScreen();
+        Motion.Buzz = () => Window?.DecorView.PerformHapticFeedback(FeedbackConstants.ClockTick);
         Opened(Intent);
         // Once the first screen is up and nothing is moving, the viewer mail opens in is made ready.
         new Handler(Looper.MainLooper!).PostDelayed(() => Looper.MyQueue().AddIdleHandler(new WhenIdle(() =>
@@ -63,25 +71,54 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
+        // What making the screen anew reads: this one, already done with, not the one Ignis was first opened by.
+        Intent = intent;
         Opened(intent);
     }
 
-    // A new mail notification was tapped: open the mail (or inbox) it carries, once.
-    private static void Opened(Intent? intent)
+    // A new mail notification was tapped, or anything else outside opened Ignis: done once.
+    private void Opened(Intent? intent)
     {
-        if (intent?.GetStringExtra(MailCheckWorker.AccountExtra) is not { } account
-            || intent.GetStringExtra(MailCheckWorker.FolderExtra) is not { } folder)
-            return;
-        var uid = intent.GetLongExtra(MailCheckWorker.UidExtra, -1);
-        intent.RemoveExtra(MailCheckWorker.AccountExtra);
-        PhoneApp.Open(new Webignite.Core.Phone.MailTarget(account, folder, uid is >= 0 and <= uint.MaxValue ? (uint)uid : null));
+        if (MailNotes.Take(intent) is { } target)
+            PhoneApp.Open(target);
+        else
+            Places.Take(this, intent);
+    }
+
+    private const int Asking = 7301;
+    private TaskCompletionSource<bool>? asking;
+
+    /// <summary>Opens another app for an answer, such as the camera; true when the person finished there rather than backing out.</summary>
+    internal Task<bool> AskAsync(Intent intent)
+    {
+        asking?.TrySetResult(false);
+        asking = new TaskCompletionSource<bool>();
+        try
+        {
+            StartActivityForResult(intent, Asking);
+        }
+        catch (ActivityNotFoundException)
+        {
+            asking.TrySetResult(false);
+        }
+        return asking.Task;
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode == Asking)
+            asking?.TrySetResult(resultCode == Result.Ok);
     }
 
     protected override void OnResume()
     {
         base.OnResume();
         Showing = this;
+        // "Remove animations" in the phone's accessibility settings sets this to nought.
+        Motion.On = global::Android.Provider.Settings.Global.GetFloat(ContentResolver, global::Android.Provider.Settings.Global.AnimatorDurationScale, 1) > 0;
         PhoneApp.Shell?.CameBack(DateTimeOffset.Now);
+        MailNotes.Clear(this);
 #if TRYOUT
         TryOut.Follow(PhoneApp.Shell);
 #endif

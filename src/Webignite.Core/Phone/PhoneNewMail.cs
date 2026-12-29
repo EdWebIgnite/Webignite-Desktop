@@ -3,8 +3,8 @@ using Webignite.Core.Mail;
 
 namespace Webignite.Core.Phone;
 
-/// <summary>A mail the phone tells about: where it is (mailbox, folder and number there), who it's from and its subject.</summary>
-public sealed record ArrivedMail(string AccountId, string Mailbox, string Folder, uint Uid, string From, string Subject);
+/// <summary>A mail the phone tells about: where it is (mailbox, folder and number there), who it's from, its subject and a line of it.</summary>
+public sealed record ArrivedMail(string AccountId, string Mailbox, string Folder, uint Uid, string From, string Subject, string Preview = "");
 
 /// <summary>What tapping the notification opens: one mail, or a folder's list when <see cref="Uid"/> is null.</summary>
 public sealed record MailTarget(string AccountId, string Folder, uint? Uid);

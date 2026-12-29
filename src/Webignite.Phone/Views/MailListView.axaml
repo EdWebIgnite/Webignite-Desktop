@@ -3,20 +3,65 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
              xmlns:c="using:Webignite.Phone.Controls"
+             xmlns:mail="using:Webignite.Core.Mail"
              x:Class="Webignite.Phone.Views.MailListView"
              x:DataType="vm:MailListViewModel">
   <Panel>
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
-            Padding="12,8">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <Path Classes="icon" Data="{StaticResource Icon.Search}" Stroke="{DynamicResource Muted}" Margin="4,0,8,0" />
-        <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="{Binding SearchHint}" BorderThickness="0" Background="Transparent" />
-        <Button Grid.Column="2" Classes="tool" Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearching}" ToolTip.Tip="Clear">
-          <Path Classes="icon" Data="{StaticResource Icon.Close}" Stroke="{DynamicResource Muted}" />
-        </Button>
-      </Grid>
-    </Border>
+    <Panel DockPanel.Dock="Top">
+      <Border Background="{DynamicResource Surface}" CornerRadius="24" Margin="12,2,12,8" Padding="14,2,6,2" IsVisible="{Binding !IsPicking}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Path Classes="icon" Data="{StaticResource Icon.Search}" Stroke="{DynamicResource Muted}" Margin="0,0,8,0" />
+          <TextBox Classes="bare" Grid.Column="1" Text="{Binding Search}" PlaceholderText="{Binding SearchHint}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding SearchServerCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Grid.Column="2" Classes="tool" Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearching}" ToolTip.Tip="Clear">
+            <Path Classes="icon" Data="{StaticResource Icon.Close}" Stroke="{DynamicResource Muted}" />
+          </Button>
+        </Grid>
+      </Border>
+      <!-- In place of the search while mails are picked: how many, and what can be done with them. -->
+      <Border Background="{DynamicResource MarkSoft}" CornerRadius="24" Margin="12,2,12,8" Padding="4,2" IsVisible="{Binding IsPicking}">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+          <Button Classes="tool" Command="{Binding StopPickingCommand}" ToolTip.Tip="Stop picking">
+            <Path Classes="icon" Data="{StaticResource Icon.Close}" />
+          </Button>
+          <TextBlock Grid.Column="1" Text="{Binding PickedText}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <Button Grid.Column="2" Classes="tool" Command="{Binding ArchivePickedCommand}" ToolTip.Tip="Archive">
+            <Path Classes="icon" Data="{StaticResource Icon.Archive}" />
+          </Button>
+          <Button Grid.Column="3" Classes="tool" Command="{Binding TrashPickedCommand}" ToolTip.Tip="Move to Trash">
+            <Path Classes="icon" Data="{StaticResource Icon.Trash}" />
+          </Button>
+          <Button Grid.Column="4" Classes="tool" Command="{Binding MarkPickedCommand}" ToolTip.Tip="{Binding PickedReadText}">
+            <Panel>
+              <Path Classes="icon" Data="{StaticResource Icon.MailOpen}" IsVisible="{Binding PickedHasUnread}" />
+              <Path Classes="icon" Data="{StaticResource Icon.Mail}" IsVisible="{Binding !PickedHasUnread}" />
+            </Panel>
+          </Button>
+        </Grid>
+      </Border>
+    </Panel>
+    <!-- The filters, and in the same place the rest for picked mails, so the list doesn't jump under the finger as picking starts. -->
+    <ScrollViewer DockPanel.Dock="Top" Classes="chips" IsVisible="{Binding IsPicking}">
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,12,10">
+        <Button Classes="chip" Content="Pick all" Command="{Binding PickAllCommand}" />
+        <Button Classes="chip" Content="Snooze" Command="{Binding SnoozePickedCommand}" />
+        <Button Classes="chip" Content="Move to a folder" Command="{Binding MovePickedCommand}" />
+        <Button Classes="chip" Content="Flag" Command="{Binding FlagPickedCommand}" />
+        <Button Classes="chip" Content="Junk" Command="{Binding JunkPickedCommand}" />
+      </StackPanel>
+    </ScrollViewer>
+    <ScrollViewer DockPanel.Dock="Top" Classes="chips" IsVisible="{Binding !IsPicking}">
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,12,10">
+        <Button Classes="chip" Classes.on="{Binding ShowsAll}" Content="All" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.All}" />
+        <Button Classes="chip" Classes.on="{Binding ShowsUnread}" Content="Unread" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.Unread}" />
+        <Button Classes="chip" Classes.on="{Binding ShowsFlagged}" Content="Flagged" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.Important}" />
+        <Button Classes="chip" Classes.on="{Binding ShowsWithFiles}" Content="With files" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.Attachments}" />
+      </StackPanel>
+    </ScrollViewer>
     <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -32,15 +77,21 @@
       <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
       <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
-          <!-- Only the mails in view have a row. Swipe right to archive, left to Trash; tap to open. -->
-          <c:MailRows ItemsSource="{Binding Mail}" Open="{Binding OpenCommand}" SwipedRight="{Binding ArchiveRowCommand}"
-                      SwipedLeft="{Binding TrashRowCommand}">
+          <!-- Only the mails in view have a row. Swipe to archive or bin, or what Settings says; tap to open, hold to pick. -->
+          <c:MailRows ItemsSource="{Binding Mail}" Open="{Binding OpenCommand}" Pick="{Binding PickCommand}" IsPicking="{Binding IsPicking}"
+                      SwipedRight="{Binding SwipedRightCommand}" SwipedLeft="{Binding SwipedLeftCommand}"
+                      RightDoes="{Binding SwipeRightDoes}" LeftDoes="{Binding SwipeLeftDoes}">
             <c:MailRows.ItemsPanel>
               <ItemsPanelTemplate>
                 <VirtualizingStackPanel CacheLength="0.5" />
               </ItemsPanelTemplate>
             </c:MailRows.ItemsPanel>
           </c:MailRows>
+          <StackPanel IsVisible="{Binding IsSearching}" Margin="0,8,0,96">
+            <Button Classes="link" HorizontalAlignment="Center" Content="Search the mail server too" Command="{Binding SearchServerCommand}"
+                    IsVisible="{Binding CanAskServer}" />
+            <TextBlock Classes="muted small" HorizontalAlignment="Center" Text="Searching the mail server…" Margin="0,12" IsVisible="{Binding IsAskingServer}" />
+          </StackPanel>
           <Button Classes="link" HorizontalAlignment="Center" Content="Load older mail" Command="{Binding OlderCommand}"
                   IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !IsSearching}" Margin="0,8,0,96" />
         </StackPanel>
@@ -58,12 +109,6 @@
   </Panel>
   <UserControl.Styles>
     <Style Selector="c|SwipeRow">
-      <Setter Property="RightFill" Value="{DynamicResource SwipeArchive}" />
-      <Setter Property="LeftFill" Value="{DynamicResource SwipeTrash}" />
-      <Setter Property="RightIcon" Value="{StaticResource Icon.Archive}" />
-      <Setter Property="LeftIcon" Value="{StaticResource Icon.Trash}" />
-      <Setter Property="RightText" Value="Archive" />
-      <Setter Property="LeftText" Value="Trash" />
       <Setter Property="Ink" Value="{DynamicResource OnSwipe}" />
     </Style>
     <Style Selector="c|MailLine">
@@ -74,6 +119,17 @@
       <Setter Property="Dot" Value="{DynamicResource Unread}" />
       <Setter Property="Line" Value="{DynamicResource Line}" />
       <Setter Property="ClipIcon" Value="{StaticResource Icon.Paperclip}" />
+      <Setter Property="FlagIcon" Value="{StaticResource Icon.Flag}" />
+      <Setter Property="TickIcon" Value="{StaticResource Icon.Check}" />
+      <Setter Property="PickedFill" Value="{DynamicResource MarkSoft}" />
+      <Setter Property="PickedCircle" Value="{DynamicResource Mark}" />
+      <Setter Property="Initials" Value="{DynamicResource OnPerson}" />
+      <Setter Property="Blue" Value="{DynamicResource PersonBlue}" />
+      <Setter Property="Purple" Value="{DynamicResource PersonPurple}" />
+      <Setter Property="Orange" Value="{DynamicResource PersonOrange}" />
+      <Setter Property="Teal" Value="{DynamicResource PersonTeal}" />
+      <Setter Property="Pink" Value="{DynamicResource PersonPink}" />
+      <Setter Property="Grey" Value="{DynamicResource PersonGrey}" />
       <Setter Property="Big" Value="{DynamicResource Text16}" />
       <Setter Property="Normal" Value="{DynamicResource Text14}" />
       <Setter Property="Small" Value="{DynamicResource Text12}" />

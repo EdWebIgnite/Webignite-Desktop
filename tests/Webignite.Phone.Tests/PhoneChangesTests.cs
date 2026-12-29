@@ -1,0 +1,296 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Webignite.Core.Calendar;
+using Webignite.Core.Phone;
+using Webignite.Core.Projects;
+using Webignite.Core.Tasks;
+using Webignite.Data;
+using Webignite.Phone.ViewModels;
+using Webignite.Services;
+
+namespace Webignite.Phone.Tests;
+
+/// <summary>Tasks and calendar entries changed on the phone, done by the PC, through the real sync server in memory.</summary>
+public sealed class PhoneChangesTests : IAsyncDisposable
+{
+    private readonly string folder = Directory.CreateTempSubdirectory("ignis-phone-changes-").FullName;
+    private readonly WebApplicationFactory<Program> server;
+    private readonly LocalStore pcStore;
+    private readonly AccountClient pc;
+    private readonly SyncService pcSync;
+    private readonly ProjectService projects;
+    private readonly StandInDiary diary;
+    private readonly StandInXero xero = new();
+    private readonly StandInPhone phone = new();
+    private readonly PhoneShell shell;
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Now);
+
+    public PhoneChangesTests()
+    {
+        server = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Testing");
+            b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Webignite:Database"] = Path.Combine(folder, "server.db"),
+                ["Webignite:SignInPerMinute"] = "1000",
+            }));
+        });
+        pcStore = new LocalStore(Path.Combine(folder, "pc.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        pcStore.SetSetting("team", ProjectRules.Ensure(new TeamSettings(), "Eddie"));
+        pc = new AccountClient(pcStore, new MemorySecretStore(), server.Server.CreateHandler());
+        Assert.Null(pc.UseServer("http://localhost"));
+        pcSync = new SyncService(pcStore, pc);
+        projects = new ProjectService(pcStore, () => pcStore.GetSetting<TeamSettings>("team")!.Me!.Id, null, folder);
+        diary = new StandInDiary(pcStore);
+        shell = new PhoneShell(new PhoneServices(phone, syncHandler: server.Server.CreateHandler()))
+        {
+            // Nothing goes by itself: each test says when.
+            Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel),
+        };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await shell.DisposeAsync();
+        pcSync.Dispose();
+        pc.Dispose();
+        pcStore.Dispose();
+        await server.DisposeAsync();
+        phone.Dispose();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Directory.Delete(folder, recursive: true);
+    }
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private sealed class StandInDiary(LocalStore store) : IPhoneDiary
+    {
+        public bool NoSignal { get; set; }
+        public string? SaysNo { get; set; }
+        public string? Renames { get; set; }
+        public string? Diary => "eddie";
+
+        private void Reach()
+        {
+            if (NoSignal)
+                throw new HttpRequestException("No signal");
+        }
+
+        public Task<(CalendarEvent? Added, string? Problem)> AddAsync(CalendarEvent entry)
+        {
+            Reach();
+            return Task.FromResult<(CalendarEvent?, string?)>((store.SaveEvent(Renames is null ? entry : entry with { Id = Renames }), null));
+        }
+
+        public Task<string?> ChangeAsync(CalendarEvent changed)
+        {
+            Reach();
+            if (SaysNo is null)
+                store.SaveEvent(changed);
+            return Task.FromResult(SaysNo);
+        }
+
+        public Task<string?> DeleteAsync(CalendarEvent entry)
+        {
+            Reach();
+            store.DeleteEvent(entry.Id);
+            return Task.FromResult<string?>(null);
+        }
+    }
+
+    private sealed class StandInXero : IPhoneXero
+    {
+        public Task<string?> ToXeroAsync(string documentId) => Task.FromResult<string?>("Not here");
+
+        public Task<string?> EmailAsync(string documentId, string? to, string? cc, DateTimeOffset asked) => Task.FromResult<string?>("Not here");
+    }
+
+    private async Task SignIn()
+    {
+        Assert.True((await pc.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, Cancel)).Worked);
+        shell.Start();
+        var code = (await pc.PairPhoneAsync(Cancel)).Value!;
+        var (handover, _) = PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        Assert.True((await shell.Services.Account.SignInFromPcAsync(handover! with { ServerAddress = "http://localhost" }, phone.DeviceName, Cancel)).Worked);
+        shell.SignInChanged();
+        pcSync.SendMyWorkToPhone();
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+        Assert.True((await shell.Services.SyncBusinessAsync(Cancel)).Worked);
+    }
+
+    /// <summary>The phone sends, the PC takes it in, does it and answers, and the phone hears.</summary>
+    private async Task<PhoneChangesDone> ThereAndBack()
+    {
+        shell.Services.SendsAll = true;
+        Assert.Null((await shell.Services.SyncBusinessAsync(Cancel)).Problem);
+        shell.Services.SendsAll = false;
+        Assert.True((await pcSync.SyncAsync(quick: true, Cancel)).Worked);
+        var done = await new PhoneChangesTaker(pcStore, projects, diary, xero).ApplyAsync();
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+        Assert.True((await shell.Services.SyncBusinessAsync(Cancel)).Worked);
+        return done;
+    }
+
+    private async Task<MyDayViewModel> MyDay()
+    {
+        shell.ShowMyDayCommand.Execute(null);
+        var page = Assert.IsType<MyDayViewModel>(shell.Current);
+        await page.Reading;
+        return page;
+    }
+
+    private static MyWorkRow Row(MyDayViewModel page, string title) => page.Groups.SelectMany(g => g.Rows).Single(r => r.Title == title);
+
+    [Fact]
+    public async Task Ticking_off_adding_and_moving_tasks_on_the_phone_happens_on_the_pc()
+    {
+        var me = pcStore.GetSetting<TeamSettings>("team")!.Me!.Id;
+        var stamp = new Stamp(me, DateTimeOffset.UtcNow);
+        pcStore.SaveProject(new Project { Id = "site", Name = "Karoo website", Created = stamp, Changed = stamp });
+        pcStore.SaveProjectTask(new ProjectTask { Id = "map", ProjectId = "site", Title = "Send the sitemap", Due = Today, Notes = "Long", Created = stamp, Changed = stamp });
+        pcStore.SaveTask(new TaskItem { Id = "bank", Title = "Phone the bank", Due = Today });
+        await SignIn();
+        var page = await MyDay();
+        Assert.True(page.CanAdd);
+
+        // Ticked: gone from the list at once, back with Undo.
+        page.TickCommand.Execute(Row(page, "Phone the bank"));
+        await page.Reading;
+        Assert.DoesNotContain(page.Groups.SelectMany(g => g.Rows), r => r.Title == "Phone the bank");
+        Assert.Equal("Ticked off Phone the bank", shell.Note!.Text);
+        await shell.Note.Act();
+        Assert.Null(shell.Note);
+        await page.Reading;
+        Assert.NotNull(Row(page, "Phone the bank"));
+        Assert.Empty(shell.Services.Queue.Waiting());
+
+        page.TickCommand.Execute(Row(page, "Phone the bank"));
+        await page.Reading;
+        // The project's task moved to tomorrow with a note, meanwhile renamed on the PC.
+        page.OpenCommand.Execute(Row(page, "Send the sitemap"));
+        var task = Assert.IsType<TaskViewModel>(shell.Current);
+        task.MoveCommand.Execute("tomorrow");
+        Assert.Equal("Due tomorrow", task.Due);
+        task.EditCommand.Execute(null);
+        var edit = Assert.IsType<TaskEditViewModel>(shell.Current);
+        edit.Note = "Thandi has it";
+        edit.High = true;
+        edit.SaveCommand.Execute(null);
+        Assert.Same(task, shell.Current);
+        Assert.True(task.IsHigh);
+        Assert.True(shell.Back());
+        projects.ChangeTask("map", t => t with { Title = "Send Thandi the sitemap" });
+        // A new one, with its day in its name.
+        page.AddCommand.Execute(null);
+        var add = Assert.IsType<TaskEditViewModel>(shell.Current);
+        add.Name = "Order cartridges tomorrow 15:00";
+        Assert.Equal("Due tomorrow at " + new TimeOnly(15, 0).ToString("t", System.Globalization.CultureInfo.CurrentCulture), add.Understood);
+        add.SaveCommand.Execute(null);
+        await page.Reading;
+        Assert.NotNull(Row(page, "Order cartridges"));
+
+        var done = await ThereAndBack();
+        Assert.True(done is { Tasks: true, Calendar: false, Waiting: false });
+        Assert.True(pcStore.ListTasks().Single(t => t.Id == "bank").Done);
+        var onPc = pcStore.GetProjectTask("map")!;
+        Assert.Equal(("Send Thandi the sitemap", Today.AddDays(1), TaskPriority.High, "Long\nThandi has it"), (onPc.Title, onPc.Due!.Value, onPc.Priority, onPc.Notes));
+        var added = pcStore.ListTasks().Single(t => t.Title == "Order cartridges");
+        Assert.Equal((Today.AddDays(1), new TimeOnly(15, 0)), (added.Due!.Value, added.DueTime!.Value));
+
+        // Answered, so nothing waits any more, and the phone shows the PC's own copy.
+        Assert.Empty(shell.Services.Queue.Waiting());
+        Assert.Equal(["Order cartridges", "Send Thandi the sitemap"], shell.Services.MyWork()!.Lines.Select(l => l.Title).Order());
+
+        // Sent again, or read from the start again, none of it is done twice.
+        pcStore.ChangeTask("bank", t => t with { Done = false });
+        pcSync.StartOver();
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+        Assert.Empty(new PhoneInbox(pcStore).ToDo());
+    }
+
+    [Fact]
+    public async Task Calendar_changes_wait_for_google_and_what_it_refuses_is_said_on_the_phone()
+    {
+        pcStore.SaveEvent(new CalendarEvent { Id = "dentist", Title = "Dentist", Date = Today, Start = new TimeOnly(9, 0), End = new TimeOnly(9, 45), Notes = "Bring the card" });
+        await SignIn();
+        shell.ShowCalendarCommand.Execute(null);
+        var calendar = Assert.IsType<CalendarViewModel>(shell.Current);
+        await calendar.Reading;
+        calendar.GoOn();
+        var day = calendar.Picked;
+        calendar.AddCommand.Execute(null);
+        var add = Assert.IsType<EntryEditViewModel>(shell.Current);
+        add.SaveCommand.Execute(null);
+        Assert.True(add.MessageIsProblem);
+        add.Name = "Coffee with Pieter";
+        add.Start = TimeSpan.FromHours(14);
+        Assert.Equal(TimeSpan.FromHours(15), add.End);
+        add.SaveCommand.Execute(null);
+        await calendar.Reading;
+        Assert.Equal("Coffee with Pieter", Assert.Single(shell.Services.MyCalendar()!, e => e.Date == day).Title);
+
+        // Google out of reach: it stays on the PC's list, and the phone goes on showing it as added.
+        diary.NoSignal = true;
+        Assert.True((await ThereAndBack()).Waiting);
+        Assert.Single(shell.Services.Queue.Waiting());
+        Assert.Single(new PhoneInbox(pcStore).ToDo());
+
+        // Back again, Google gives it an id of its own; a change the phone made under the old id still finds it.
+        var made = shell.Services.MyCalendar()!.Single(e => e.Title == "Coffee with Pieter");
+        shell.Go(new EntryEditViewModel(shell, made.Date, made) { Place = "Truth Coffee" });
+        ((EntryEditViewModel)shell.Current!).SaveCommand.Execute(null);
+        diary.NoSignal = false;
+        diary.Renames = "google-1";
+        Assert.True((await ThereAndBack()) is { Calendar: true, Waiting: false });
+        Assert.Equal("Truth Coffee", pcStore.GetEvent("google-1")!.Location);
+        Assert.Empty(shell.Services.Queue.Waiting());
+        Assert.Equal(["Coffee with Pieter", "Dentist"], shell.Services.MyCalendar()!.Select(e => e.Title).Order());
+
+        // Refused: the phone goes back to what the PC has, and says why once.
+        diary.SaysNo = "Only its organiser can move it.";
+        shell.Go(new EventViewModel(shell, "dentist"));
+        ((EventViewModel)shell.Current!).EditCommand.Execute(null);
+        var edit = Assert.IsType<EntryEditViewModel>(shell.Current);
+        edit.Start = TimeSpan.FromHours(11);
+        Assert.Equal(new TimeSpan(11, 45, 0), edit.End);
+        edit.SaveCommand.Execute(null);
+        Assert.Equal(new TimeOnly(11, 0), shell.Services.MyCalendar()!.Single(e => e.Id == "dentist").Start);
+        await ThereAndBack();
+        Assert.Equal(new TimeOnly(9, 0), shell.Services.MyCalendar()!.Single(e => e.Id == "dentist").Start);
+        shell.SayNotDone();
+        Assert.Contains("Only its organiser can move it.", shell.Note!.Text, StringComparison.Ordinal);
+        Assert.Empty(shell.Services.NotDone);
+
+        // Deleted, after asking.
+        var entry = Assert.IsType<EventViewModel>(shell.Current);
+        await entry.ShownAsync();
+        entry.DeleteCommand.Execute(null);
+        Assert.True(entry.AskingToDelete);
+        entry.ConfirmDeleteCommand.Execute(null);
+        await ThereAndBack();
+        Assert.Null(pcStore.GetEvent("dentist"));
+    }
+
+    [Fact]
+    public async Task What_was_just_done_goes_when_ignis_is_put_away_but_not_before_its_undo_has_passed()
+    {
+        pcStore.SaveTask(new TaskItem { Id = "bank", Title = "Phone the bank", Due = Today });
+        await SignIn();
+        var page = await MyDay();
+        page.TickCommand.Execute(Row(page, "Phone the bank"));
+        // A sync for some other reason leaves it be while it can still be undone.
+        Assert.Equal(0, (await shell.Services.SyncBusinessAsync(Cancel)).Sent);
+        shell.WentAway(DateTimeOffset.Now);
+        await shell.Sending;
+        Assert.Null(shell.Note);
+        Assert.True((await pcSync.SyncAsync(quick: true, Cancel)).Worked);
+        Assert.Equal("bank", Assert.Single(new PhoneInbox(pcStore).ToDo()).Target);
+
+        // Signed out, nothing of it stays on the phone.
+        shell.Services.ForgetBusiness();
+        Assert.Empty(shell.Services.Queue.Waiting());
+    }
+}

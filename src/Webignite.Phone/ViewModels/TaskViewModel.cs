@@ -1,14 +1,17 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Webignite.Core;
 using Webignite.Core.Clients;
 using Webignite.Core.Documents;
+using Webignite.Core.Phone;
 using Webignite.Core.Projects;
 
 namespace Webignite.Phone.ViewModels;
 
 /// <summary>
 /// One of my tasks as the PC sent it: when it's due, where it's from, who it waits on, its notes, and the client or
-/// quote or invoice it's about, a tap away. Only to read: ticking it off and changing it stay on the PC.
+/// quote or invoice it's about, a tap away. It can be ticked off, moved to another day, changed or deleted; my PC does it too.
 /// </summary>
 public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : PhonePage(shell)
 {
@@ -43,6 +46,11 @@ public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : Pho
     public string DocumentName { get; private set; } = "";
     public bool HasDocument => document is not null;
 
+    public bool CanChange => Line is not null && Services.CanChange;
+
+    /// <summary>Delete was tapped: it asks first.</summary>
+    [ObservableProperty] public partial bool AskingToDelete { get; private set; }
+
     private Client? client;
     private StoredDocument? document;
 
@@ -57,7 +65,7 @@ public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : Pho
         }
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
         Due = line.Due is { } due
-            ? "Due " + Lower(ProjectRules.DueLabel(due, today)) + (line.DueTime is { } time ? " at " + time.ToString("t", CultureInfo.CurrentCulture) : "")
+            ? "Due " + TaskEditViewModel.Lower(ProjectRules.DueLabel(due, today)) + (line.DueTime is { } time ? " at " + time.ToString("t", CultureInfo.CurrentCulture) : "")
             : "No due date";
         IsOverdue = line.Due < today;
         Waiting = MyWorkCopies.WaitingLine(line, today) ?? "";
@@ -72,8 +80,66 @@ public sealed partial class TaskViewModel(PhoneShell shell, string lineId) : Pho
         return Task.CompletedTask;
     }
 
-    // "Today" reads "Due today"; a day's name or a date stays as it is.
-    private static string Lower(string label) => label is "Today" or "Tomorrow" or "Yesterday" ? label.ToLowerInvariant() : label;
+    internal static PhoneChange Done(MyWorkLine line, DateTimeOffset now) => new()
+    {
+        Id = PhoneChange.NewId(), At = now, Kind = PhoneChangeKind.TaskDone, Target = line.Id, Name = line.Title,
+    };
+
+    [RelayCommand]
+    private void Tick()
+    {
+        if (Line is not { } line)
+            return;
+        Shell.Back();
+        Shell.Change(Done(line, Services.Clock.GetUtcNow()), $"Ticked off {line.Title}");
+    }
+
+    /// <summary>Tomorrow or next week, at the time it had.</summary>
+    [RelayCommand]
+    private void Move(string to)
+    {
+        if (Line is not { } line)
+            return;
+        var today = DateOnly.FromDateTime(Services.Now.DateTime);
+        var day = to switch
+        {
+            "today" => today,
+            "tomorrow" => today.AddDays(1),
+            _ => Dates.WeekStart(today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek).AddDays(7),
+        };
+        if (line.Due == day)
+            return;
+        Shell.Change(new PhoneChange
+        {
+            Id = PhoneChange.NewId(), At = Services.Clock.GetUtcNow(), Kind = PhoneChangeKind.TaskEdit, Target = line.Id, Name = line.Title,
+            Sets = PhoneFields.When, Day = day, Time = line.DueTime,
+        }, "Moved to " + TaskEditViewModel.Lower(ProjectRules.DueLabel(day, today)) + ".");
+    }
+
+    [RelayCommand]
+    private void Edit()
+    {
+        if (Line is { } line)
+            Shell.Go(new TaskEditViewModel(Shell, line));
+    }
+
+    [RelayCommand]
+    private void Delete() => AskingToDelete = true;
+
+    [RelayCommand]
+    private void KeepIt() => AskingToDelete = false;
+
+    [RelayCommand]
+    private void ConfirmDelete()
+    {
+        if (Line is not { } line)
+            return;
+        Shell.Back();
+        Shell.Change(new PhoneChange
+        {
+            Id = PhoneChange.NewId(), At = Services.Clock.GetUtcNow(), Kind = PhoneChangeKind.TaskDelete, Target = line.Id, Name = line.Title,
+        }, $"Deleted {line.Title}");
+    }
 
     [RelayCommand]
     private void OpenClient()

@@ -60,6 +60,24 @@ public sealed class StandInPhone : IPhone, IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>When Android was asked to run the look for mail again.</summary>
+    public List<DateTimeOffset> Looks { get; } = [];
+
+    public void LookAgainAt(DateTimeOffset when) => Looks.Add(when);
+
+    /// <summary>When Android was last asked to wake Ignis for a reminder.</summary>
+    public DateTimeOffset? Reminds { get; private set; }
+
+    public void RemindAt(DateTimeOffset? when) => Reminds = when;
+
+    public int WidgetsDrawn { get; private set; }
+
+    public void DrawWidgets() => WidgetsDrawn++;
+
+    public PickedFile? NextPhoto { get; set; }
+
+    public Task<PickedFile?> TakePhotoAsync() => Task.FromResult(NextPhoto);
+
     public void Dispose()
     {
         try

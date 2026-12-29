@@ -10,6 +10,9 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- The made-up mail server the PC's mail is tested against. -->
+    <Compile Include="..\Webignite.Tests\FakeImapServer.cs" Link="FakeImapServer.cs" />
+    <Compile Include="..\Webignite.Tests\FakeSmtpServer.cs" Link="FakeSmtpServer.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Webignite.Phone\Webignite.Phone.csproj" />

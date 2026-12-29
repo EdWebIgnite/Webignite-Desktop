@@ -4,7 +4,8 @@ namespace Webignite.Phone;
 
 /// <summary>
 /// The business on the phone: clients, the people in Contacts, quotes and invoices, and my tasks and calendar as my PC
-/// has them (<see cref="Webignite.Core.Projects.MyWorkCopy"/>, <see cref="Webignite.Core.Calendar.MyCalendarCopy"/>), read from the sync server and never changed on the phone. The
+/// has them (<see cref="Webignite.Core.Projects.MyWorkCopy"/>, <see cref="Webignite.Core.Calendar.MyCalendarCopy"/>), read from the sync server. The
+/// phone changes none of them there: what is done on it goes to my PC (<see cref="PhoneQueue"/>), which does it. The
 /// team, names and the PC's shared settings come too, for the currency and who is who.
 /// </summary>
 public static class PhoneBusiness
@@ -13,7 +14,7 @@ public static class PhoneBusiness
     public static readonly IReadOnlySet<string> Takes = new HashSet<string>(StringComparer.Ordinal)
     {
         SyncKinds.Team, SyncKinds.Person, SyncKinds.Setting, SyncKinds.Document, SyncKinds.Client, SyncKinds.Contact,
-        SyncKinds.MyWork, SyncKinds.MyCalendar, SyncKinds.MyMailboxes,
+        SyncKinds.MyWork, SyncKinds.MyCalendar, SyncKinds.MyMailboxes, SyncKinds.PhoneAnswers,
     };
 
     /// <summary>The kinds taken, as one line; when a newer Ignis takes more, the phone reads the server again from the start.</summary>

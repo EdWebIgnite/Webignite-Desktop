@@ -60,7 +60,7 @@ public sealed partial class LocalStore
     {
         foreach (var table in BusinessTables)
             Run($"DELETE FROM {table}");
-        Run("DELETE FROM settings WHERE name IN ('my-work', 'my-calendar', 'my-mailboxes', 'mailboxes-from-pc')");
+        Run("DELETE FROM settings WHERE name IN ('my-work', 'my-calendar', 'my-mailboxes', 'mailboxes-from-pc', 'phone-answers', 'phone-changes', 'phone-changes-not-done', 'phone-changes-sent', 'phone-documents', 'phone-id')");
         return 0;
     });
 
