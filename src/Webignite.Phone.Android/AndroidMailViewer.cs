@@ -15,14 +15,14 @@ namespace Webignite.Phone.Android;
 
 /// <summary>
 /// A mail shown in Android System WebView, the viewer Gmail and Outlook use on Android, so it adds nothing to the app.
-/// Scripts are off and links open in the phone's browser. Starting one takes the phone a while, so one is always made
-/// ahead (<see cref="Ready"/>): once Ignis has settled, and again after a mail is closed. Each mail has one of its own,
-/// so nothing of the mail before is ever in it. The spare is freed when the app closes, and when the phone wants
-/// the memory while Ignis is out of sight (<see cref="LetGo"/>).
+/// Scripts are off and links open in the phone's browser. Starting one takes the phone a while, so one is made ahead
+/// once Ignis has settled (<see cref="Ready"/>) and used again for each mail: emptied when a mail closes, and out of sight
+/// until the next mail's own words are in it, so nothing of the mail before is ever seen. It is freed when the app
+/// closes, and when the phone wants the memory while Ignis is out of sight (<see cref="LetGo"/>).
 /// </summary>
 internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) : IMailViewer
 {
-    // The one made ahead, with the screen it was made for: Android ties it to that.
+    // The one kept between mails, with the screen it was made for: Android ties it to that.
     private static (Context For, WebView Web)? kept;
 
     private readonly Host host = new(context, openLink);
@@ -46,12 +46,24 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
             kept = (context, Make(context));
     }
 
-    // After the screen has moved back to the list and has nothing else to do, so it isn't felt.
-    private static void ReadySoon(Context context) => new Handler(Looper.MainLooper!).PostDelayed(() => Looper.MyQueue().AddIdleHandler(new WhenIdle(() =>
+    // A mail was closed: its viewer is emptied and kept for the next one, unless one is kept already (two mails were
+    // open, one over the other) or the screen it belongs to has gone.
+    private static void GiveBack(Context context, WebView web)
     {
-        if (MainActivity.Showing is { IsFinishing: false } showing && showing == context)
-            Ready(context);
-    })), 600);
+        (web.Parent as ViewGroup)?.RemoveView(web);
+        if (kept is not null || MainActivity.Showing is not { IsFinishing: false } showing || showing != context)
+        {
+            End(web);
+            return;
+        }
+        web.Animate()?.Cancel();
+        web.StopLoading();
+        web.SetWebViewClient(new Spare());
+        web.LoadUrl("about:blank");
+        web.ClearHistory();
+        (web.Alpha, web.TranslationX) = (1, 0);
+        kept = (context, web);
+    }
 
     public static void LetGo()
     {
@@ -119,6 +131,10 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
         // How its screen is moving, kept for a viewer that is only made a moment later.
         private ScreenMove? move;
         private Animator? moving;
+        private FrameLayout? holder;
+        // Whether this mail's words have been in the viewer yet, and a count that tells a late answer from a current one.
+        private bool shownOnce;
+        private int showing;
 
         /// <summary>
         /// Does what the screen around it does (<see cref="ScreenChange"/>), with Android's own animation as Ignis can't
@@ -129,7 +145,7 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
             move = how;
             moving?.Cancel();
             moving = null;
-            if (web is not { } view)
+            if (holder is not { } view)
                 return;
             if (how is null)
             {
@@ -168,6 +184,18 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
             if (web is null || html is null)
                 return;
             web.Settings.BlockNetworkLoads = !pictures;
+            if (!shownOnce)
+            {
+                // Used for the mail before: out of sight until this one's words are in it, or after a moment whatever
+                // the viewer says, so a mail is never left blank.
+                web.Alpha = 0;
+                var mine = ++showing;
+                new Handler(Looper.MainLooper!).PostDelayed(() =>
+                {
+                    if (mine == showing)
+                        Shown();
+                }, 700);
+            }
             web.LoadDataWithBaseURL(null, html, "text/html", "utf-8", null);
         }
 
@@ -177,10 +205,11 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
                 return;
             moving?.Cancel();
             moving = null;
+            showing++;
             web = null;
+            holder = null;
             frame = null;
-            End(used);
-            ReadySoon(context);
+            GiveBack(context, used);
         }
 
         // Android stopped the viewer's process with this mail open: a new one shows it again.
@@ -192,15 +221,29 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
             Fill(frame);
         }
 
+        // The frame is Avalonia's to place; the holder moves and fades with the screen; the viewer in it stays out of
+        // sight until this mail's own words are in it.
         private void Fill(FrameLayout into)
         {
+            var all = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent);
             web = Take(context);
-            web.SetWebViewClient(new Links(openLink, Renew));
-            // One used before comes back as it was left.
+            web.SetWebViewClient(new Links(openLink, Renew, Shown));
             (web.Alpha, web.TranslationX) = (1, 0);
-            into.AddView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+            holder = new FrameLayout(context);
+            into.RemoveAllViews();
+            into.AddView(holder, all);
+            holder.AddView(web, all);
+            shownOnce = false;
             Load();
             Move(move);
+        }
+
+        // The viewer says the page just loaded is the one it draws from now on: whatever was in it before is gone.
+        private void Shown()
+        {
+            showing++;
+            shownOnce = true;
+            web?.Animate()?.Alpha(1)?.SetDuration(90)?.Start();
         }
 
         public void Dispose() => Free();
@@ -219,8 +262,14 @@ internal sealed class AndroidMailViewer(Context context, Action<Uri> openLink) :
     }
 
     /// <summary>A tapped link goes to the phone's browser, never inside the mail.</summary>
-    private sealed class Links(Action<Uri> openLink, Action renew) : WebViewClient
+    private sealed class Links(Action<Uri> openLink, Action renew, Action shown) : WebViewClient
     {
+        public override void OnPageCommitVisible(WebView? view, string? url)
+        {
+            base.OnPageCommitVisible(view, url);
+            shown();
+        }
+
         public override bool OnRenderProcessGone(WebView? view, RenderProcessGoneDetail? detail)
         {
             renew();
