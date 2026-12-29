@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_whole" android:layout_width="match_parent" android:layout_height="match_parent"
+              android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_card" android:padding="8dp">
+  <ImageView android:id="@+id/quick_mail" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:padding="12dp"
+             android:src="@drawable/ic_write" android:tint="@color/ignis_text" android:background="@drawable/widget_soft" android:layout_margin="4dp"
+             android:contentDescription="@string/write_mail" />
+  <ImageView android:id="@+id/quick_task" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:padding="12dp"
+             android:src="@drawable/ic_task" android:tint="@color/ignis_text" android:background="@drawable/widget_soft" android:layout_margin="4dp"
+             android:contentDescription="@string/new_task" />
+  <ImageView android:id="@+id/quick_entry" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:padding="12dp"
+             android:src="@drawable/ic_calendar" android:tint="@color/ignis_text" android:background="@drawable/widget_soft" android:layout_margin="4dp"
+             android:contentDescription="@string/new_entry" />
+  <ImageView android:id="@+id/quick_quote" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:padding="12dp"
+             android:src="@drawable/ic_quote" android:tint="@color/ignis_text" android:background="@drawable/widget_soft" android:layout_margin="4dp"
+             android:contentDescription="@string/new_quote" />
+</LinearLayout>

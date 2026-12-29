@@ -10,7 +10,8 @@ namespace Webignite.Phone.ViewModels;
 /// One mail, read: who it's from and to, when, the mail itself in the phone's built-in viewer with pictures from the
 /// internet held back until asked for (as on the PC), and its attachments. Opening it marks it read.
 /// </summary>
-public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount account, MailSummary summary) : PhonePage(shell)
+/// <param name="conversation">The conversation's mails in the list it was opened from, which Archive, Delete, Snooze, Junk and Move take along; the mail alone otherwise.</param>
+public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount account, MailSummary summary, IReadOnlyList<MailSummary>? conversation = null) : PhonePage(shell)
 {
     private byte[]? mime;
 
@@ -53,7 +54,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         return opening = OpenAsync();
     }
 
-    private sealed record Opened(byte[] Mime, MailBody? Body, string? Html, string? Problem);
+    private sealed record Opened(byte[] Mime, MailBody? Body, string? Html, string? Problem, Unsubscribing? Off = null);
 
     private async Task OpenAsync()
     {
@@ -74,6 +75,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
             return;
         Say(opened.Problem ?? "");
         Show(opened, allowPictures: false);
+        FindOthersAsync().Forget("Looking for the rest of the conversation");
         if (Summary.Seen)
             return;
         // Read from now on, so whatever else is done to the mail meanwhile carries that along.
@@ -87,7 +89,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         try
         {
             var body = MailReader.Read(message, allowPictures, forViewer: true);
-            return new Opened(message, body, body.Html ?? MailHtml.FromText(body.Text), null);
+            return new Opened(message, body, body.Html ?? MailHtml.FromText(body.Text), null, MailReader.Unsubscribe(message));
         }
         catch (MailException e)
         {
@@ -98,6 +100,8 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     private void Show(Opened opened, bool allowPictures)
     {
         mime = opened.Mime;
+        unsubscribing = opened.Off;
+        OnPropertyChanged(nameof(CanUnsubscribe));
         if (opened.Body is not { } body)
             return;
         ShowsPictures = allowPictures;
@@ -146,7 +150,72 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     }
 
     [RelayCommand]
-    private Task Archive() => BackAnd(() => Shell.ArchiveMail(Account, Summary));
+    private Task Archive() => BackAnd(() => Shell.ArchiveMail(All));
+
+    // The mail as it is now, with the rest of its conversation.
+    private List<MailAt> All => [.. (conversation ?? [Summary]).Select(m => new MailAt(Account, m.Uid == Summary.Uid && m.Folder == Summary.Folder ? Summary : m))];
+
+    /// <summary>The other mails of the conversation on this phone, sent ones too, newest first; tapping one opens it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOthers), nameof(OthersText))]
+    public partial IReadOnlyList<OtherMail> Others { get; private set; } = [];
+
+    public bool HasOthers => Others.Count > 0;
+
+    public string OthersText => Others.Count == 1 ? "1 more in this conversation" : Others.Count + " more in this conversation";
+
+    [ObservableProperty] public partial bool ShowsOthers { get; private set; }
+
+    [RelayCommand]
+    private void ToggleOthers() => ShowsOthers = !ShowsOthers;
+
+    [RelayCommand]
+    private void OpenOther(OtherMail other) => Shell.Go(new ReaderViewModel(Shell, Account, other.Mail));
+
+    private async Task FindOthersAsync()
+    {
+        var (store, now, zone) = (Services.Store, Services.Now, Services.Clock.LocalTimeZone);
+        var topic = MailThreads.Topic(Summary.Subject);
+        var mail = Summary;
+        Others = await Task.Run(() =>
+        {
+            var own = store.ListMailAccounts().Select(a => a.Address).ToList();
+            var leftOut = store.ListMailFolders(mail.AccountId).Where(f => f.Role is FolderRole.Trash or FolderRole.Junk or FolderRole.Drafts).Select(f => f.Path).ToHashSet();
+            var near = store.FindMail([mail.AccountId], m => !leftOut.Contains(m.Folder)
+                && (MailThreads.Topic(m.Subject) == topic || m.InReplyTo is { } to && to == mail.MessageId || m.MessageId is { } id && id == mail.InReplyTo), 500);
+            var thread = MailThreads.Group(near.Append(mail).DistinctBy(MailKey.Of), own: own).FirstOrDefault(t => t.Messages.Any(m => MailKey.Of(m) == MailKey.Of(mail)));
+            return (IReadOnlyList<OtherMail>)[.. (thread?.Messages ?? []).Where(m => MailKey.Of(m) != MailKey.Of(mail))
+                // The same mail in two folders (a copy in Archive, say) is one mail to read.
+                .DistinctBy(m => m.MessageId ?? m.Folder + m.Uid).OrderByDescending(m => m.Date)
+                .Select(m => new OtherMail(m, own.Contains(m.From?.Address ?? "", StringComparer.OrdinalIgnoreCase) ? "You" : m.From?.Display ?? "(no sender)",
+                    Core.Phone.PhoneDates.ForList(m.Date, now, zone, CultureInfo.CurrentCulture)))];
+        });
+    }
+
+    [RelayCommand]
+    private void Snooze()
+    {
+        ShowsMore = false;
+        var mail = All;
+        Shell.Go(Shell.PickSnooze(when => BackAnd(() => Shell.SnoozeMail(mail, when)).Forget("Snoozing mail")));
+    }
+
+    private Unsubscribing? unsubscribing;
+
+    /// <summary>The mail says how to be taken off its list.</summary>
+    public bool CanUnsubscribe => unsubscribing is not null;
+
+    /// <summary>Opens the list's own page, or a mail to it ready to send: nothing goes without the person seeing it.</summary>
+    [RelayCommand]
+    private void Unsubscribe()
+    {
+        ShowsMore = false;
+        if (unsubscribing?.Page is { } page)
+            Services.Phone.OpenLink(page);
+        else if (unsubscribing is { Address: { } to } way)
+            Shell.Go(new ComposeViewModel(Shell, Account, new OutgoingMail { AccountId = Account.Id, To = [new MailPerson(null, to)], Subject = way.Subject ?? "Unsubscribe" }));
+    }
+
 
     [RelayCommand]
     private async Task Delete()
@@ -156,7 +225,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
             IsAskingToDelete = true;
             return;
         }
-        await BackAnd(() => Shell.TrashMail(Account, Summary));
+        await BackAnd(() => Shell.TrashMail(All));
     }
 
     [RelayCommand]
@@ -180,14 +249,18 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     private void PickFolder()
     {
         ShowsMore = false;
-        Shell.Go(new MovePickerViewModel(Shell, this));
+        Shell.Go(new MovePickerViewModel(Shell, All));
     }
 
-    /// <summary>Moves the mail to one of the mailbox's folders, from the folder picker.</summary>
-    internal Task MoveTo(MailFolder folder) =>
-        BackAnd(() => Shell.MoveMail(Account, Summary, "Moved to " + folder.Name, mail => mail.MoveAsync(Account, [Summary], folder.Path)));
+    /// <summary>In Junk, the button puts the mail back in the inbox.</summary>
+    public bool InJunk => Folder?.Role == FolderRole.Junk;
 
-    /// <summary>Back to the list straight away, past the folder picker too, while the mail server does what was asked.</summary>
+    public string JunkText => InJunk ? "Not junk" : "Move to Junk";
+
+    [RelayCommand]
+    private Task Junk() => BackAnd(() => Shell.JunkMail(All));
+
+    /// <summary>Back to the list straight away, while the mail server does what was asked.</summary>
     private Task BackAnd(Func<Task> work)
     {
         while (Shell.Current is not MailListViewModel && Shell.Back())
@@ -257,6 +330,12 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
         MailReader.SaveAttachment(mime!, attachment.Index, data);
         return data.ToArray();
     }
+}
+
+/// <summary>Another mail of the conversation: who wrote it and when.</summary>
+public sealed record OtherMail(MailSummary Mail, string From, string When)
+{
+    public string Preview => Mail.Preview;
 }
 
 public static class ReaderConverters

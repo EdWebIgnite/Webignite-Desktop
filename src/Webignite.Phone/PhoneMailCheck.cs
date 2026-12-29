@@ -17,7 +17,8 @@ public static class PhoneMailCheck
     {
         ArgumentNullException.ThrowIfNull(services);
         // Mailboxes added or changed on the PC come first, so their new mail is looked for too.
-        if (services.Account.IsSignedIn && PhoneBusiness.Due(services.Sync.State.LastSynced, services.Now))
+        if (services.Account.IsSignedIn && (PhoneBusiness.Due(services.Sync.State.LastSynced, services.Now)
+            || services.Queue.Ready().Count > 0 || services.Sync.DocumentsToSend.Count > 0))
             await services.SyncBusinessAsync(cancel);
         var found = new List<ArrivedMail>();
         var quiet = Quiet(services);
@@ -36,7 +37,7 @@ public static class PhoneMailCheck
             var last = LastTold(services, account.Id, inbox);
             var mail = services.Store.ListMailSummaries(account.Id, inbox, 200);
             found.AddRange(PhoneNewMail.ToTell(mail, last)
-                .Select(m => new ArrivedMail(account.Id, account.Address, inbox, m.Uid, m.From?.Display ?? "", m.Subject)));
+                .Select(m => new ArrivedMail(account.Id, account.Address, inbox, m.Uid, m.From?.Display ?? "", m.Subject, m.Preview)));
             Remember(services, account.Id, PhoneNewMail.Told(mail, last));
         }
         return found;
@@ -51,24 +52,6 @@ public static class PhoneMailCheck
             return;
         var last = LastTold(services, account.Id, path);
         Remember(services, account.Id, PhoneNewMail.Told(services.Store.ListMailSummaries(account.Id, path, 200), last));
-    }
-
-    private const string ShownName = "phone-mail-shown";
-
-    /// <summary>
-    /// What the notification lists: the mail just found and, while the last notification is still up
-    /// (<paramref name="stillUp"/>), what it told about that is unread yet. Kept for the next one.
-    /// </summary>
-    public static IReadOnlyList<ArrivedMail> ToShow(PhoneServices services, IReadOnlyList<ArrivedMail> found, bool stillUp)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(found);
-        if (found.Count == 0)
-            return found;
-        var earlier = stillUp ? services.Store.GetSetting<List<ArrivedMail>>(ShownName) ?? [] : [];
-        var all = PhoneNewMail.With(found, earlier, m => services.Store.GetMailSummary(m.AccountId, m.Folder, m.Uid) is { Seen: false });
-        services.Store.SetSetting(ShownName, all);
-        return all;
     }
 
     private const string NumberingName = "phone-mail-numbering";

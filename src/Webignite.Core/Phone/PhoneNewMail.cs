@@ -3,8 +3,8 @@ using Webignite.Core.Mail;
 
 namespace Webignite.Core.Phone;
 
-/// <summary>A mail the phone tells about: where it is (mailbox, folder and number there), who it's from and its subject.</summary>
-public sealed record ArrivedMail(string AccountId, string Mailbox, string Folder, uint Uid, string From, string Subject);
+/// <summary>A mail the phone tells about: where it is (mailbox, folder and number there), who it's from, its subject and a line of it.</summary>
+public sealed record ArrivedMail(string AccountId, string Mailbox, string Folder, uint Uid, string From, string Subject, string Preview = "");
 
 /// <summary>What tapping the notification opens: one mail, or a folder's list when <see cref="Uid"/> is null.</summary>
 public sealed record MailTarget(string AccountId, string Folder, uint? Uid);
@@ -37,13 +37,6 @@ public static class PhoneNewMail
         var newest = inbox.Select(m => (uint?)m.Uid).DefaultIfEmpty(null).Max();
         return newest is { } n && (lastTold is not { } t || n > t) ? n : lastTold;
     }
-
-    /// <summary>
-    /// What the notification says while an earlier one is still up: the new mail first, then what that one told about
-    /// that hasn't been read since, so a second one doesn't lose the first.
-    /// </summary>
-    public static IReadOnlyList<ArrivedMail> With(IReadOnlyList<ArrivedMail> found, IEnumerable<ArrivedMail> earlier, Func<ArrivedMail, bool> stillUnread) =>
-        [.. found, .. earlier.Where(e => !found.Any(f => f.AccountId == e.AccountId && f.Folder == e.Folder && f.Uid == e.Uid) && stillUnread(e))];
 
     /// <summary>
     /// What tapping the notification opens: the mail itself when there's one, the inbox when they all came to one

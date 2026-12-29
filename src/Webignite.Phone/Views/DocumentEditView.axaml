@@ -1,0 +1,116 @@
+<!-- Making or changing a quote or invoice: who it's for, its lines and the price list, the total, the date, a reference and notes. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:people="using:Webignite.Core.People"
+             x:Class="Webignite.Phone.Views.DocumentEditView"
+             x:DataType="vm:DocumentEditViewModel">
+  <DockPanel>
+    <!-- The total and Save stay in sight while the lines are typed. -->
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Total}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" />
+          <TextBlock Classes="muted small" Text="{Binding TotalNote}" IsVisible="{Binding HasTotalNote}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="primary" Content="Save" Command="{Binding SaveCommand}" Padding="28,10" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <ScrollViewer>
+      <StackPanel Margin="16,12,16,32" Spacing="16">
+        <Border Classes="card" IsVisible="{Binding AskingToLeave}">
+          <StackPanel Spacing="12">
+            <TextBlock Text="Leave without saving what you typed?" TextWrapping="Wrap" />
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+              <Button Classes="primary" Content="Save it" Command="{Binding SaveCommand}" />
+              <Button Content="Leave" Command="{Binding LeaveItCommand}" />
+              <Button Content="Carry on" Command="{Binding StayCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="Client" />
+            <TextBox x:Name="ClientBox" Text="{Binding ClientName}" PlaceholderText="Start typing a name" />
+            <ItemsControl ItemsSource="{Binding Suggestions}" IsVisible="{Binding HasSuggestions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:DocumentEditViewModel)DataContext).PickClientCommand}" CommandParameter="{Binding}">
+                    <TextBlock Text="{Binding}" Margin="4,12" TextTrimming="CharacterEllipsis" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Spacing="8" IsVisible="{Binding PicksCompany}" Margin="0,8,0,0">
+              <TextBlock Classes="label" Text="From" />
+              <ComboBox ItemsSource="{Binding Companies}" SelectedItem="{Binding PickedCompany}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="people:Company"><TextBlock Text="{Binding Name}" /></DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:LineEdit">
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="muted small" Text="{Binding Item}" IsVisible="{Binding HasItem}" />
+                  <TextBox Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="What it's for" />
+                  <Grid ColumnDefinitions="72,8,*,12,Auto" RowDefinitions="Auto,Auto">
+                    <TextBlock Classes="muted small" Text="How many" />
+                    <TextBlock Grid.Column="2" Classes="muted small" Text="Price each" />
+                    <TextBox Grid.Row="1" Text="{Binding Quantity}" TextInputOptions.ContentType="Number" />
+                    <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Price}" TextInputOptions.ContentType="Number" />
+                    <Button Grid.Row="1" Grid.Column="4" Classes="tool" ToolTip.Tip="Take this line off" AutomationProperties.Name="Take this line off"
+                            Command="{Binding $parent[UserControl].((vm:DocumentEditViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}">
+                      <Path Classes="icon" Data="{StaticResource Icon.Trash}" Stroke="{DynamicResource Muted}" />
+                    </Button>
+                  </Grid>
+                  <TextBlock Text="{Binding Amount}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+          <Button Content="Add a line" Command="{Binding AddLineCommand}" />
+          <Button Content="From the price list" Command="{Binding TogglePriceListCommand}" IsVisible="{Binding HasPriceList}" />
+        </WrapPanel>
+        <Border Classes="card" Padding="0" ClipToBounds="True" IsVisible="{Binding ShowsPriceList}">
+          <ItemsControl ItemsSource="{Binding PriceChoices}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PriceChoice">
+                <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:DocumentEditViewModel)DataContext).AddPriceCommand}" CommandParameter="{Binding}">
+                  <Border Padding="16,14" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Price}" Margin="12,0,0,0" />
+                    </Grid>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="{Binding DueLabel}" />
+            <DatePicker SelectedDate="{Binding Due}" HorizontalAlignment="Stretch" />
+            <TextBlock Classes="label" Text="Reference" Margin="0,8,0,0" />
+            <TextBox Text="{Binding Reference}" />
+            <TextBlock Classes="label" Text="Notes for the client" Margin="0,8,0,0" />
+            <TextBox Text="{Binding Notes}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" VerticalContentAlignment="Top" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

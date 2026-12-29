@@ -1,19 +1,17 @@
-<!-- Ignis locked: asks for the fingerprint, face or the phone's PIN as soon as it shows. -->
+<!-- Over Billing, a quote or an invoice until the fingerprint, face or the phone's PIN, which it asks for as soon as it shows. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
              x:Class="Webignite.Phone.Views.LockView"
              x:DataType="vm:LockViewModel"
-             Background="{DynamicResource Bar}">
-  <StackPanel VerticalAlignment="Center" Margin="32" Spacing="18">
-    <Path Classes="icon" Data="{StaticResource Icon.Key}" Stroke="{DynamicResource BarText}" HorizontalAlignment="Center"
-          RenderTransform="scale(2)" Margin="0,0,0,18" />
-    <TextBlock Text="Ignis is locked" Foreground="{DynamicResource BarText}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold"
-               HorizontalAlignment="Center" />
-    <TextBlock Text="Use your fingerprint, face or the phone's PIN to open your mail." Foreground="{DynamicResource BarMuted}"
-               TextWrapping="Wrap" TextAlignment="Center" />
-    <Button Classes="primary" Content="Unlock" Command="{Binding UnlockCommand}" Background="{DynamicResource Surface}"
-            Foreground="{DynamicResource Text}" />
-    <TextBlock Text="{Binding Note}" Foreground="{DynamicResource BarMuted}" TextAlignment="Center" TextWrapping="Wrap" />
+             Background="{DynamicResource Canvas}">
+  <StackPanel VerticalAlignment="Center" Margin="32" Spacing="14">
+    <Border Background="{DynamicResource Soft}" Width="72" Height="72" CornerRadius="36" HorizontalAlignment="Center" Margin="0,0,0,6">
+      <Path Classes="icon" Data="{StaticResource Icon.Key}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Border>
+    <TextBlock Classes="h1" Text="Quotes and invoices are locked" TextAlignment="Center" />
+    <TextBlock Classes="muted" Text="Use your fingerprint, face or the phone's PIN to see them." TextWrapping="Wrap" TextAlignment="Center" />
+    <Button Classes="primary" Content="Unlock" Command="{Binding UnlockCommand}" Margin="0,8,0,0" />
+    <TextBlock Classes="muted" Text="{Binding Note}" TextAlignment="Center" TextWrapping="Wrap" />
   </StackPanel>
 </UserControl>

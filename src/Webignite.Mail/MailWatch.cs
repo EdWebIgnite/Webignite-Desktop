@@ -20,6 +20,12 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
     public Action<string>? NewMail { get; set; }
 
     /// <summary>
+    /// Asked as the watch on an inbox starts, with the number the server gives its next mail: whether mail landed that
+    /// nobody has fetched, in the moment between the last look and the watch. Then <see cref="NewMail"/> is told at once.
+    /// </summary>
+    public Func<string, uint, bool>? Missed { get; set; }
+
+    /// <summary>
     /// Watches exactly these mailboxes: new ones start, ones no longer there stop, and one whose server, sign-in or
     /// password changed starts again with the new ones.
     /// </summary>
@@ -72,6 +78,8 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
                     changed = true;
                     waiting?.Cancel(); // ends this wait at once, so the app hears straight away
                 };
+                if (inbox.UidNext is { } next && Missed?.Invoke(account.Id, next.Id) == true)
+                    NewMail?.Invoke(account.Id);
                 while (!stop.IsCancellationRequested)
                 {
                     using (waiting = CancellationTokenSource.CreateLinkedTokenSource(stop))

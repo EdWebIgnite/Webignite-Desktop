@@ -130,20 +130,6 @@ public sealed class PhoneSecondPassTests : IAsyncDisposable
         Assert.Empty(shell.Services.Store.GetSetting<List<string>>("mailboxes-taken-off")!);
     }
 
-    [Fact] // X84
-    public void The_notification_keeps_the_earlier_unread_mail_while_it_is_up()
-    {
-        shell.Services.Store.SaveMailSummaries([Summary(9, seen: false), Summary(10, seen: false)]);
-        ArrivedMail Mail(uint uid) => new(account.Id, account.Address, "INBOX", uid, "Leah Green", "Mail " + uid);
-        Assert.Equal([9u], PhoneMailCheck.ToShow(shell.Services, [Mail(9)], stillUp: false).Select(m => m.Uid));
-        Assert.Equal([10u, 9u], PhoneMailCheck.ToShow(shell.Services, [Mail(10)], stillUp: true).Select(m => m.Uid));
-        shell.Services.Store.SaveMailSummaries([Summary(9, seen: true), Summary(11, seen: false)]);
-        Assert.Equal([11u, 10u], PhoneMailCheck.ToShow(shell.Services, [Mail(11)], stillUp: true).Select(m => m.Uid));
-        // Swiped away: only what is new.
-        shell.Services.Store.SaveMailSummaries([Summary(12, seen: false)]);
-        Assert.Equal([12u], PhoneMailCheck.ToShow(shell.Services, [Mail(12)], stillUp: false).Select(m => m.Uid));
-    }
-
     [Fact] // X85
     public async Task The_address_book_has_clients_and_contacts_that_came_over()
     {
@@ -177,21 +163,17 @@ public sealed class PhoneSecondPassTests : IAsyncDisposable
     }
 
     [Fact] // X84
-    public async Task Unlocked_after_a_while_away_it_looks_for_new_mail()
+    public async Task Back_after_a_while_away_it_looks_for_new_mail_without_the_fingerprint()
     {
         phone.CanLock = true;
-        shell.Start();
-        await shell.Lock!.Unlock();
-        await Until(() => shell.Current is MailListViewModel { IsBusy: false });
-        var list = (MailListViewModel)shell.Current!;
+        var list = await Inbox();
         var looks = 0;
         list.PropertyChanged += (_, e) => looks += e.PropertyName == nameof(list.IsBusy) && list.IsBusy ? 1 : 0;
         shell.WentAway(clock.Now);
         clock.Now = Now + PhoneLock.Away + TimeSpan.FromMinutes(1);
         shell.CameBack(clock.Now);
-        Assert.True(shell.IsLocked);
-        Assert.Equal(0, looks);
-        await shell.Lock!.Unlock();
+        Assert.False(shell.IsLocked);
+        Assert.True(shell.MoneyIsLocked);
         await Until(() => looks > 0 && !list.IsBusy);
     }
 

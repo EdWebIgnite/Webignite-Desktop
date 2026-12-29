@@ -6,7 +6,8 @@
              xmlns:c="using:Webignite.Phone.Controls"
              x:Class="Webignite.Phone.Views.ShellView"
              x:DataType="vm:PhoneShell"
-             Background="{DynamicResource Canvas}">
+             Background="{DynamicResource Canvas}"
+             TopLevel.SystemBarColor="{DynamicResource Bar}">
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:WelcomeViewModel"><v:WelcomeView /></DataTemplate>
     <DataTemplate DataType="vm:ScanMailboxViewModel"><v:ScanMailboxView /></DataTemplate>
@@ -16,6 +17,8 @@
     <DataTemplate DataType="vm:MailListViewModel"><v:MailListView /></DataTemplate>
     <DataTemplate DataType="vm:ReaderViewModel"><v:ReaderView /></DataTemplate>
     <DataTemplate DataType="vm:ComposeViewModel"><v:ComposeView /></DataTemplate>
+    <DataTemplate DataType="vm:PickTimeViewModel"><v:PickTimeView /></DataTemplate>
+    <DataTemplate DataType="vm:SavedRepliesViewModel"><v:SavedRepliesView /></DataTemplate>
     <DataTemplate DataType="vm:MovePickerViewModel"><v:MovePickerView /></DataTemplate>
     <DataTemplate DataType="vm:LockViewModel"><v:LockView /></DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel"><v:SettingsView /></DataTemplate>
@@ -23,14 +26,17 @@
     <DataTemplate DataType="vm:ClientViewModel"><v:ClientView /></DataTemplate>
     <DataTemplate DataType="vm:BillingViewModel"><v:BillingView /></DataTemplate>
     <DataTemplate DataType="vm:DocumentViewModel"><v:DocumentView /></DataTemplate>
+    <DataTemplate DataType="vm:ShareViewModel"><v:ShareView /></DataTemplate>
+    <DataTemplate DataType="vm:DocumentEditViewModel"><v:DocumentEditView /></DataTemplate>
     <DataTemplate DataType="vm:MyDayViewModel"><v:MyDayView /></DataTemplate>
     <DataTemplate DataType="vm:TaskViewModel"><v:TaskView /></DataTemplate>
     <DataTemplate DataType="vm:CalendarViewModel"><v:CalendarView /></DataTemplate>
     <DataTemplate DataType="vm:EventViewModel"><v:EventView /></DataTemplate>
+    <DataTemplate DataType="vm:TaskEditViewModel"><v:TaskEditView /></DataTemplate>
+    <DataTemplate DataType="vm:EntryEditViewModel"><v:EntryEditView /></DataTemplate>
   </UserControl.DataTemplates>
   <Panel>
-    <!-- Not shown at all while locked: an open mail is a view of Android's own, which would sit on top of the lock. -->
-    <DockPanel IsVisible="{Binding !IsLocked}">
+    <DockPanel>
       <Border DockPanel.Dock="Top" Background="{DynamicResource Bar}" Padding="4,6" MinHeight="56">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <Panel Grid.Column="0" VerticalAlignment="Center">
@@ -42,7 +48,7 @@
             </Button>
           </Panel>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-            <TextBlock Text="{Binding Current.Title}" Foreground="{DynamicResource BarText}" FontSize="{DynamicResource Text16}"
+            <TextBlock Text="{Binding Current.Title}" Foreground="{DynamicResource BarText}" FontSize="{DynamicResource Text20}"
                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{Binding Current.Subtitle}" Foreground="{DynamicResource BarMuted}" FontSize="{DynamicResource Text12}"
                        TextTrimming="CharacterEllipsis" IsVisible="{Binding Current.Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -57,31 +63,31 @@
         <UniformGrid Columns="5">
           <Button Classes="tab" Classes.on="{Binding OnMail}" Command="{Binding ShowMailCommand}">
             <StackPanel Spacing="2">
-              <Path Classes="icon" Data="{StaticResource Icon.Mail}" HorizontalAlignment="Center" />
+              <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Mail}" /></Border>
               <TextBlock Text="Mail" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="tab" Classes.on="{Binding OnMyDay}" Command="{Binding ShowMyDayCommand}">
             <StackPanel Spacing="2">
-              <Path Classes="icon" Data="{StaticResource Icon.Todo}" HorizontalAlignment="Center" />
+              <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Todo}" /></Border>
               <TextBlock Text="My day" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="tab" Classes.on="{Binding OnCalendar}" Command="{Binding ShowCalendarCommand}">
             <StackPanel Spacing="2">
-              <Path Classes="icon" Data="{StaticResource Icon.Calendar}" HorizontalAlignment="Center" />
+              <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Calendar}" /></Border>
               <TextBlock Text="Calendar" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="tab" Classes.on="{Binding OnClients}" Command="{Binding ShowClientsCommand}">
             <StackPanel Spacing="2">
-              <Path Classes="icon" Data="{StaticResource Icon.Clients}" HorizontalAlignment="Center" />
+              <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Clients}" /></Border>
               <TextBlock Text="Clients" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Classes="tab" Classes.on="{Binding OnBilling}" Command="{Binding ShowBillingCommand}">
             <StackPanel Spacing="2">
-              <Path Classes="icon" Data="{StaticResource Icon.Invoices}" HorizontalAlignment="Center" />
+              <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Invoices}" /></Border>
               <TextBlock Text="Billing" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -90,9 +96,11 @@
       <!-- The note floats over the bottom of the screen, except over an open mail: that is a view of Android's own and
            would cover it, so there the note gets a place under it. -->
       <Grid RowDefinitions="*,Auto">
-        <c:PageHost Shell="{Binding}" Classes.above="{Binding OnOpenMail}" />
+        <c:PageHost Shell="{Binding}" Classes.above="{Binding OnOpenMail}" IsVisible="{Binding !IsLocked}" />
+        <!-- Over the screen only, so Back and the tabs still lead away from it. -->
+        <ContentControl Grid.RowSpan="2" Content="{Binding Lock}" IsVisible="{Binding IsLocked}" />
         <Border Grid.Row="1" Classes="note" Classes.bad="{Binding Note.IsProblem, FallbackValue=False}" Classes.under="{Binding OnOpenMail}"
-                Padding="16,6,8,6" CornerRadius="8" MinHeight="48" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
+                Padding="16,6,8,6" CornerRadius="14" MinHeight="48" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{Binding Note.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button Grid.Column="1" Classes="link" Content="{Binding Note.ActionText}" Command="{Binding Note.ActCommand}"
@@ -101,14 +109,13 @@
         </Border>
       </Grid>
     </DockPanel>
-    <ContentControl Content="{Binding Lock}" IsVisible="{Binding IsLocked}" />
   </Panel>
   <UserControl.Styles>
     <Style Selector="Button.tab">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="0,8,0,10" />
+      <Setter Property="Padding" Value="0,8,0,8" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
     <Style Selector="Button.tab TextBlock">
@@ -122,6 +129,23 @@
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Button.tab:pointerover /template/ ContentPresenter, Button.tab:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.pill Path.icon">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.tab.on Border.pill">
+      <Setter Property="Background" Value="{DynamicResource MarkSoft}" />
+    </Style>
     <Style Selector="Button.tab.on Path.icon">
       <Setter Property="Stroke" Value="{DynamicResource Text}" />
       <Setter Property="StrokeThickness" Value="2" />
@@ -134,16 +158,16 @@
     </Style>
     <Style Selector="Border.note">
       <Setter Property="Margin" Value="12,0,12,88" />
-      <Setter Property="Background" Value="{DynamicResource Bar}" />
+      <Setter Property="Background" Value="{DynamicResource Deep}" />
     </Style>
     <Style Selector="Border.note.under">
       <Setter Property="Margin" Value="12,8" />
     </Style>
     <Style Selector="Border.note TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnDeep}" />
     </Style>
     <Style Selector="Border.note Button">
-      <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnDeep}" />
     </Style>
     <Style Selector="Border.note.bad">
       <Setter Property="Background" Value="{DynamicResource AttentionSoft}" />

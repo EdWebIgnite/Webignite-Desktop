@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widgets' colours: the same as in Webignite.Phone/Styles/Palette.axaml, by the same names (a test holds them together), as Android can't read that file. -->
+<resources>
+  <color name="ignis_surface">#FFFFFF</color>
+  <color name="ignis_line">#E1E6E3</color>
+  <color name="ignis_text">#1F2A26</color>
+  <color name="ignis_muted">#5F6B66</color>
+  <color name="ignis_primary">#1C1D21</color>
+  <color name="ignis_on_primary">#FFFFFF</color>
+  <color name="ignis_soft">#E3E8E5</color>
+  <color name="ignis_attention">#B4462F</color>
+</resources>

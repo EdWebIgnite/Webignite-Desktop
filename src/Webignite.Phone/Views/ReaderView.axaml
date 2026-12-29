@@ -22,6 +22,22 @@
             <Run Text="Replies go to " /><Run Text="{Binding RepliesElsewhere}" FontWeight="SemiBold" /><Run Text=", not the sender's own address." />
           </TextBlock>
         </Border>
+        <Button Classes="link" Command="{Binding ToggleOthersCommand}" IsVisible="{Binding HasOthers}" Content="{Binding OthersText}" MinHeight="36" Padding="0,4" />
+        <ScrollViewer MaxHeight="260" IsVisible="{Binding ShowsOthers}">
+          <ItemsControl ItemsSource="{Binding Others}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:OtherMail">
+                <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:ReaderViewModel)DataContext).OpenOtherCommand}" CommandParameter="{Binding}">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,8">
+                    <TextBlock Text="{Binding From}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Classes="muted small" Text="{Binding When}" Margin="12,0,0,0" />
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted small" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
         <Button Classes="link" Content="Show pictures" Command="{Binding ShowPicturesCommand}" IsVisible="{Binding HasRemoteImages}" />
       </StackPanel>
     </Border>
@@ -38,6 +54,12 @@
           </StackPanel>
         </Border>
         <StackPanel IsVisible="{Binding ShowsMore}" Margin="0,0,0,4">
+          <Button Classes="plain" Command="{Binding SnoozeCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,10">
+              <Path Classes="icon" Data="{StaticResource Icon.Snooze}" />
+              <TextBlock Text="Snooze" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Button Classes="plain" Command="{Binding PickFolderCommand}">
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,10">
               <Path Classes="icon" Data="{StaticResource Icon.FolderMove}" />
@@ -54,6 +76,18 @@
             <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,10">
               <Path Classes="icon" Data="{StaticResource Icon.Flag}" />
               <TextBlock Text="{Binding IsFlagged, Converter={x:Static vm:ReaderConverters.FlagText}}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="plain" Command="{Binding JunkCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,10">
+              <Path Classes="icon" Data="{StaticResource Icon.Junk}" />
+              <TextBlock Text="{Binding JunkText}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="plain" Command="{Binding UnsubscribeCommand}" IsVisible="{Binding CanUnsubscribe}">
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,10">
+              <Path Classes="icon" Data="{StaticResource Icon.Close}" />
+              <TextBlock Text="Unsubscribe" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
         </StackPanel>

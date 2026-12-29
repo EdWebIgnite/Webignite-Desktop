@@ -229,13 +229,6 @@ public sealed class ShellSecondPassTests : IDisposable
         Assert.Equal("From the PC", MyMailboxes.Plan([kept], _ => "pw", [FromPc("info@webignite.co.za")], []).Change.Single().Account.Signature);
     }
 
-    [Fact] // X84
-    public void A_second_notification_keeps_what_the_first_told_about_until_it_is_read()
-    {
-        ArrivedMail Mail(uint uid) => new("a", "eddie@webignite.co.za", "INBOX", uid, "Leah", "Mail " + uid);
-        Assert.Equal([3u, 2u], PhoneNewMail.With([Mail(3)], [Mail(3), Mail(2), Mail(1)], m => m.Uid != 1).Select(m => m.Uid));
-    }
-
     [Fact] // X85
     public void A_mail_link_is_read_into_the_mail_it_starts()
     {

@@ -8,9 +8,18 @@
   <DockPanel Background="{DynamicResource Surface}">
     <Border DockPanel.Dock="Top" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1"
             Padding="8,6">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
         <Button Classes="tool" Command="{Binding AttachCommand}" ToolTip.Tip="Attach files">
           <Path Classes="icon" Data="{StaticResource Icon.Paperclip}" />
+        </Button>
+        <Button Grid.Column="3" Classes="tool" Command="{Binding TakePhotoCommand}" ToolTip.Tip="Take a photo">
+          <Path Classes="icon" Data="{StaticResource Icon.Camera}" />
+        </Button>
+        <Button Grid.Column="4" Classes="tool" Command="{Binding PickSavedReplyCommand}" ToolTip.Tip="Saved replies">
+          <Path Classes="icon" Data="{StaticResource Icon.Snippets}" />
+        </Button>
+        <Button Grid.Column="6" Classes="tool" Command="{Binding SendLaterCommand}" IsVisible="{Binding CanSendLater}" ToolTip.Tip="Send later">
+          <Path Classes="icon" Data="{StaticResource Icon.Snooze}" />
         </Button>
         <Button Grid.Column="1" Classes="tool" Command="{Binding KeepDraftCommand}" ToolTip.Tip="Keep in Drafts">
           <Path Classes="icon" Data="{StaticResource Icon.Draft}" />
@@ -18,7 +27,7 @@
         <Button Grid.Column="2" Classes="tool" Command="{Binding ThrowAwayCommand}" ToolTip.Tip="Throw away">
           <Path Classes="icon" Data="{StaticResource Icon.Trash}" />
         </Button>
-        <Button Grid.Column="4" Classes="primary" Command="{Binding SendCommand}" HorizontalAlignment="Right" Padding="20,10">
+        <Button Grid.Column="7" Classes="primary" Command="{Binding SendCommand}" HorizontalAlignment="Right" Padding="20,10">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icon" Data="{StaticResource Icon.Send}" Stroke="{DynamicResource OnPrimary}" Width="20" Height="20"
                   RenderTransform="scale(0.85)" />
@@ -56,6 +65,8 @@
         <Border Margin="16,10,16,0" Padding="12,8" CornerRadius="8" Background="{DynamicResource MarkSoft}" IsVisible="{Binding HasDraftedBy}">
           <TextBlock Classes="small" Text="{Binding DraftedByText}" TextWrapping="Wrap" />
         </Border>
+        <TextBlock Classes="muted small" Margin="16,10,16,0" TextWrapping="Wrap" IsVisible="{Binding HasLayout}"
+                   Text="This goes out in your branded layout: logo, the amount, banking details and terms around your words." />
         <Border Classes="field" IsVisible="{Binding CanPickFrom}">
           <Grid ColumnDefinitions="64,*">
             <TextBlock Classes="muted" Text="From" VerticalAlignment="Center" />
@@ -128,7 +139,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBox Classes="bare" Text="{Binding Body}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220"
+        <TextBox Classes="bare" Text="{Binding Body}" CaretIndex="{Binding Caret, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220"
                  VerticalContentAlignment="Top" Margin="16,8" PlaceholderText="Write your mail" />
         <Border Margin="16,0,16,24" Padding="12,0,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="3,0,0,0"
                 IsVisible="{Binding Quoted, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

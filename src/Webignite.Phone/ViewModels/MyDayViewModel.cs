@@ -9,8 +9,8 @@ namespace Webignite.Phone.ViewModels;
 
 /// <summary>
 /// My day as my PC has it: what's in my calendar today, then my tasks, overdue, due today, this week, later and with
-/// no date, the tasks given to me in projects (mine and shared ones) and my to-dos together. Tap one to read it.
-/// Ticking off stays on the PC.
+/// no date, the tasks given to me in projects (mine and shared ones) and my to-dos together. Tap one to read or change
+/// it, or its circle to tick it off; my PC does it too.
 /// </summary>
 public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shell)
 {
@@ -52,7 +52,12 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
     /// Everything on the screen as one list, so only the rows in view are drawn: today's calendar, the headings, the
     /// tasks and the Show all lines.
     /// </summary>
-    public IReadOnlyList<object> Lines { get; private set; } = [];
+    public Rows<object> Lines { get; } = new(Looks, (_, _) => { });
+
+    /// <summary>Whether a tick or a new task here can reach my PC.</summary>
+    public bool CanChange { get; private set; }
+
+    public bool CanAdd => CanChange && HasCopy;
 
     private bool read;
 
@@ -61,10 +66,12 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
         var copy = Services.MyWork();
         var locked = copy is null && Services.WorkLocked;
         var today = DateOnly.FromDateTime(Services.Now.DateTime);
+        var can = Services.CanChange;
+        var waiting = Services.Queue.Waiting().Count;
         var lines = copy?.Lines ?? [];
         List<(string Title, IReadOnlyList<MyWorkRow> Rows)> groups =
             [.. MyWorkCopies.ByWhen(lines, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek)
-                .Select(g => (g.Title, (IReadOnlyList<MyWorkRow>)[.. g.Lines.Select(l => new MyWorkRow(l, today))]))];
+                .Select(g => (g.Title, (IReadOnlyList<MyWorkRow>)[.. g.Lines.Select(l => new MyWorkRow(l, today, can))]))];
         var headline = copy is null ? "" : MyWorkCopies.Headline(lines, today);
         var calendar = Services.MyCalendar() ?? [];
         IReadOnlyList<CalendarRow> on = [.. calendar.Where(e => e.Date == today).OrderBy(e => e.Start ?? TimeOnly.MinValue).Select(e => new CalendarRow(e))];
@@ -74,6 +81,8 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
             read = true;
             HasCopy = copy is not null;
             isLocked = locked;
+            CanChange = can;
+            waits = waiting;
             var open = Groups.Where(g => g.ShowsAll).Select(g => g.Title).ToHashSet(StringComparer.Ordinal);
             Groups.Clear();
             foreach (var (title, rows) in groups)
@@ -83,12 +92,13 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
             TodayLine = todayLine;
             ShowLines();
             foreach (var name in (string[])[nameof(Today), nameof(HasToday), nameof(TodayLine), nameof(ShowsEmpty), nameof(ShowsClear),
-                         nameof(Headline), nameof(HasCopy), nameof(IsEmpty), nameof(EmptyText)])
+                         nameof(Headline), nameof(HasCopy), nameof(IsEmpty), nameof(EmptyText), nameof(CanChange), nameof(CanAdd)])
                 OnPropertyChanged(name);
         };
     }
 
     private bool isLocked;
+    private int waits;
 
     private void ShowLines()
     {
@@ -108,24 +118,29 @@ public sealed partial class MyDayViewModel(PhoneShell shell) : BusinessPage(shel
             if (group.HasMore)
                 lines.Add(group);
         }
-        if (!IsEmpty)
-            lines.Add(new MyDayNote("To tick a task off or change it, use Ignis on the PC."));
-        if (ShownRows.Same(Lines, lines, Looks))
-            return;
-        Lines = lines;
-        OnPropertyChanged(nameof(Lines));
+        if (waits > 0)
+            lines.Add(new MyDayNote(waits == 1 ? "1 change goes to your PC once Ignis is open there." : $"{waits} changes go to your PC once Ignis is open there."));
+        else if (!IsEmpty && !CanChange)
+            lines.Add(new MyDayNote("To tick tasks off here, sign out in Settings, then sign in from the PC again."));
+        Lines.Show(lines);
     }
 
     // What a line shows. A group's Show all line does its own work, so a new one always counts as different.
     private static object Looks(object line) => line switch
     {
-        MyWorkRow row => (row.Line.Id, row.Title, row.Detail, row.When, row.IsOverdue, row.IsHigh),
+        MyWorkRow row => (row.Line.Id, row.Title, row.Detail, row.When, row.IsOverdue, row.IsHigh, row.CanTick),
         CalendarRow row => (row.Entry.Id, row.Title, row.Times, row.Where),
         _ => line,
     };
 
     [RelayCommand]
     private void Open(MyWorkRow row) => Shell.Go(new TaskViewModel(Shell, row.Line.Id));
+
+    [RelayCommand]
+    private void Tick(MyWorkRow row) => Shell.Change(TaskViewModel.Done(row.Line, Services.Clock.GetUtcNow()), $"Ticked off {row.Title}");
+
+    [RelayCommand]
+    private void Add() => Shell.Go(new TaskEditViewModel(Shell));
 
     [RelayCommand]
     private void OpenEntry(CalendarRow row) => Shell.Go(new EventViewModel(Shell, row.Entry.Id));
@@ -168,7 +183,7 @@ public sealed partial class MyWorkGroup(string title, IReadOnlyList<MyWorkRow> a
 }
 
 /// <summary>One task in the list: its name, where it's from and when it's due (red once overdue).</summary>
-public sealed record MyWorkRow(MyWorkLine Line, DateOnly Today)
+public sealed record MyWorkRow(MyWorkLine Line, DateOnly Today, bool CanTick = false)
 {
     public string Title => Line.Title;
 

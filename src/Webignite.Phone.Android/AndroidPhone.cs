@@ -60,7 +60,7 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
             return Task.FromResult(false);
         var answer = new TaskCompletionSource<bool>();
         var builder = new BiometricPrompt.PromptInfo.Builder()
-            .SetTitle("Unlock Ignis")
+            .SetTitle("Quotes and invoices")
             .SetSubtitle("Use your fingerprint, face or the phone's PIN");
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
             builder.SetAllowedAuthenticators(BiometricManager.Authenticators.BiometricWeak | BiometricManager.Authenticators.DeviceCredential);
@@ -167,6 +167,54 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
         // Throws when no app on the phone opens this kind of file; the reader then says to save it instead.
         (activity() as Context ?? app).StartActivity(open);
         return Task.CompletedTask;
+    }
+
+    public void LookAgainAt(DateTimeOffset when) => MailCheckWorker.ScheduleAt(app, when);
+
+    public void RemindAt(DateTimeOffset? when) => ReminderNotes.WakeAt(app, when);
+
+    public void DrawWidgets() => Task.Run(() => HomeWidgets.DrawAsync(app)).Forget("Drawing the widgets");
+
+    /// <summary>The phone's own camera app takes it, into a file of Ignis's own that goes once it's read.</summary>
+    public async Task<PickedFile?> TakePhotoAsync()
+    {
+        if (activity() is not MainActivity host)
+            return null;
+        var folder = Directory.CreateDirectory(Path.Combine(app.CacheDir!.AbsolutePath, "open"));
+        var path = Path.Combine(folder.FullName, "photo.jpg");
+        File.Delete(path);
+        var into = FileProvider.GetUriForFile(app, "za.co.webignite.ignis.files", new Java.IO.File(path));
+        var take = new Intent(global::Android.Provider.MediaStore.ActionImageCapture);
+        take.PutExtra(global::Android.Provider.MediaStore.ExtraOutput, into);
+        take.AddFlags(ActivityFlags.GrantWriteUriPermission | ActivityFlags.GrantReadUriPermission);
+        if (!await host.AskAsync(take) || !File.Exists(path) || new FileInfo(path).Length == 0)
+            return null;
+        var data = await Task.Run(() => Smaller(File.ReadAllBytes(path)));
+        File.Delete(path);
+        return new PickedFile(DateTime.Now.ToString("'Photo' yyyy-MM-dd HH.mm.ss", System.Globalization.CultureInfo.InvariantCulture) + ".jpg", data);
+    }
+
+    // A phone's photo is 5 MB and more; at 2 000 dots across it still shows everything a mail needs, in well under one.
+    private static byte[] Smaller(byte[] photo)
+    {
+        const int across = 2000;
+        var size = new global::Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
+        global::Android.Graphics.BitmapFactory.DecodeByteArray(photo, 0, photo.Length, size);
+        var longest = Math.Max(size.OutWidth, size.OutHeight);
+        if (longest <= across)
+            return photo;
+        using var source = global::Android.Graphics.ImageDecoder.CreateSource(Java.Nio.ByteBuffer.Wrap(photo)!);
+        // Decoded this way round too: the camera only notes which way up it was held.
+        using var smaller = global::Android.Graphics.ImageDecoder.DecodeBitmap(source, new To((double)across / longest));
+        using var data = new MemoryStream();
+        smaller.Compress(global::Android.Graphics.Bitmap.CompressFormat.Jpeg!, 85, data);
+        return data.ToArray();
+    }
+
+    private sealed class To(double scale) : Java.Lang.Object, global::Android.Graphics.ImageDecoder.IOnHeaderDecodedListener
+    {
+        public void OnHeaderDecoded(global::Android.Graphics.ImageDecoder decoder, global::Android.Graphics.ImageDecoder.ImageInfo info, global::Android.Graphics.ImageDecoder.Source source) =>
+            decoder.SetTargetSize((int)(info.Size.Width * scale), (int)(info.Size.Height * scale));
     }
 
     private sealed class Answer(TaskCompletionSource<bool> answer) : BiometricPrompt.AuthenticationCallback

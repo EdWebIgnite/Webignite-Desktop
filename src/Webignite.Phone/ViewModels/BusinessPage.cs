@@ -4,7 +4,7 @@ namespace Webignite.Phone.ViewModels;
 
 /// <summary>
 /// A screen showing what came over from the PC (clients, quotes, invoices): shown at once from the phone, then
-/// brought up to date from the sync server when it's been a while. Nothing on it is changed from the phone.
+/// brought up to date from the sync server when it's been a while.
 /// </summary>
 public abstract partial class BusinessPage(PhoneShell shell) : PhonePage(shell)
 {
@@ -24,6 +24,9 @@ public abstract partial class BusinessPage(PhoneShell shell) : PhonePage(shell)
     /// quotes and invoices takes a while; hands back what puts it on the screen.
     /// </summary>
     protected abstract Action Read();
+
+    /// <summary>Something on it was changed on the phone: shown as it is now.</summary>
+    internal void ShowAgain() => ReloadAsync().Forget("Showing a change");
 
     private int reading;
 
@@ -63,6 +66,7 @@ public abstract partial class BusinessPage(PhoneShell shell) : PhonePage(shell)
         }
         await ReloadAsync();
         OnPropertyChanged(nameof(Subtitle));
+        Shell.SayNotDone();
     }
 
     /// <summary>"Updated at 14:32", under the title, so it's plain how fresh it is.</summary>

@@ -64,6 +64,15 @@ public static class SyncKinds
     /// </summary>
     public const string MyMailboxes = "mymailboxes";
 
+    /// <summary>
+    /// What was done on my phone to my tasks and calendar (<see cref="Phone.PhoneChangesCopy"/>), one record for each
+    /// phone, locked a second time with the personal key: only the PC the phone was signed in from can read it, and does it.
+    /// </summary>
+    public const string PhoneChanges = "phonechanges";
+
+    /// <summary>That PC's answers to them (<see cref="Phone.PhoneAnswersCopy"/>), locked the same way, for the phone only.</summary>
+    public const string PhoneAnswers = "phoneanswers";
+
     /// <summary>Every part of the app, as pages are told what to read again.</summary>
     public static readonly IReadOnlyList<string> AllAreas = ["projects", "documents", "clients", "contacts", "chat", "settings"];
 
@@ -74,7 +83,7 @@ public static class SyncKinds
     /// </summary>
     public static IReadOnlyList<string> Areas(string kind) => kind switch
     {
-        Project or Heading or Task or Comment or Activity or Message or Person or AttachPart or MyWork or MyCalendar or MyMailboxes => ["projects"],
+        Project or Heading or Task or Comment or Activity or Message or Person or AttachPart or MyWork or MyCalendar or MyMailboxes or PhoneChanges or PhoneAnswers => ["projects"],
         Document => ["documents", "clients"], // a client's page shows what they owe
         Entry or Bill or Retainer => ["documents"], // Money and Recurring read again with the quotes and invoices
         Client => ["clients"],
@@ -92,7 +101,7 @@ public static class SyncKinds
     }
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
-        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Entry, Bill, Retainer, Chat, ChatPart, Sticker, Setting, Presence, Person, AttachPart, MyWork, MyCalendar };
+        { Project, Heading, Task, Comment, Activity, Team, Message, Document, Client, Contact, Entry, Bill, Retainer, Chat, ChatPart, Sticker, Setting, Presence, Person, AttachPart, MyWork, MyCalendar, MyMailboxes, PhoneChanges, PhoneAnswers };
 }
 
 /// <summary>

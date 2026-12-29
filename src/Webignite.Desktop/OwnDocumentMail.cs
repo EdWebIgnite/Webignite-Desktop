@@ -20,9 +20,7 @@ internal static class OwnDocumentMail
     public static (string? To, string? Cc) AddressFor(AppServices services, StoredDocument stored)
     {
         var client = services.Clients.Find(stored.Document.Customer.Name);
-        var (to, cc) = services.Contacts.SendTo(client, stored.Document.Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Invoices);
-        var address = to ?? ClientMail.First(client?.Email) ?? stored.Document.Customer.Email;
-        return (string.IsNullOrWhiteSpace(address) ? null : address.Trim(), to is null ? null : cc);
+        return OwnDocumentEmail.AddressFor(stored, client, services.Store.GetContact);
     }
 
     /// <summary>Builds the PDF and the words. Null with why when there's no mailbox to send it from.</summary>
@@ -37,27 +35,10 @@ internal static class OwnDocumentMail
         var sheet = services.SheetOf(stored);
         var bytes = await Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
         var pdf = await services.Drafts.AttachAsync(sheet.FileName, bytes);
-        var values = new DocumentEmailValues
-        {
-            Currency = stored.Document.Currency,
-            Kind = kind,
-            ContactName = client?.Called ?? stored.Document.Customer.Name,
-            FirstName = FirstName(client?.ContactPerson),
-            Number = OwnInvoicing.NumberOf(stored) ?? "",
-            Total = stored.Document.Total ?? 0,
-            AmountDue = kind == DocumentKind.Invoice ? OwnInvoicing.Due(stored) : null,
-            DueOrExpiryDate = stored.Document.DueOrExpiryDate,
-            Reference = stored.Document.Reference,
-            OnlineLink = sheet.PayLink,
-            TradingName = string.IsNullOrWhiteSpace(brand.CompanyName) ? "Webignite" : brand.CompanyName.Trim(),
-        };
+        var values = OwnDocumentEmail.Values(stored, client, brand, sheet.PayLink);
         var filled = DocumentEmail.FillOwn(services.Settings.EmailTemplates.For(kind), values);
-        // A quote's Accept this quote button replies to the email in the layout's footer, else this mailbox.
-        var acceptTo = brand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address;
+        var acceptTo = OwnDocumentEmail.AcceptTo(brand, mailbox.Address);
         var (to, cc) = AddressFor(services, stored);
         return (new OwnMail(mailbox, to, cc, values.ContactName, filled, pdf, () => DocumentMailLayout.Build(values, brand, acceptTo)), null);
     }
-
-    private static string? FirstName(string? person) =>
-        string.IsNullOrWhiteSpace(person) ? null : person.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
 }

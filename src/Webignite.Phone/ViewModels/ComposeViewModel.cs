@@ -21,9 +21,15 @@ public sealed partial class ComposeViewModel : PhonePage
     private bool handedOver;
     private bool settingBox;
 
-    public ComposeViewModel(PhoneShell shell, MailAccount account, OutgoingMail start, byte[]? source = null, MailSummary? answering = null)
+    private readonly Action<IReadOnlyList<MailPerson>>? sent;
+
+    /// <param name="files">Files made on the phone that go with it, such as an invoice's PDF.</param>
+    /// <param name="sent">What follows once it has gone, with who it went to.</param>
+    public ComposeViewModel(PhoneShell shell, MailAccount account, OutgoingMail start, byte[]? source = null, MailSummary? answering = null,
+        IReadOnlyList<PickedFile>? files = null, Action<IReadOnlyList<MailPerson>>? sent = null)
         : base(shell)
     {
+        this.sent = sent;
         this.start = start;
         this.source = source;
         this.answering = answering;
@@ -38,8 +44,16 @@ public sealed partial class ComposeViewModel : PhonePage
         Body = start.DraftUid is null && start.Html is null ? start.Body + PhoneWriting.Starting(account.Signature) : start.Body;
         foreach (var attachment in start.Attachments)
             Files.Add(new ComposeFile(attachment.FileName, attachment.Size, attachment.SourceIndex, null));
+        foreach (var file in files ?? [])
+            Files.Add(new ComposeFile(file.Name, file.Data.Length, null, file.Data));
         startedAs = Written();
     }
+
+    /// <summary>A quote or invoice goes now, as it is marked emailed the moment it has.</summary>
+    public bool CanSendLater => sent is null;
+
+    /// <summary>A quote or invoice mail goes out in the layout set up on the PC, around the words.</summary>
+    public bool HasLayout => start.Layout is not null;
 
     /// <summary>Claude or ChatGPT, when one of them drafted this mail; said above it.</summary>
     public string? DraftedBy => start.DraftedBy;
@@ -150,6 +164,11 @@ public sealed partial class ComposeViewModel : PhonePage
             Say("That file couldn't be read, so nothing was attached. If it's in Drive, check the connection and try again.", problem: true);
             return;
         }
+        Add(picked);
+    }
+
+    private void Add(IReadOnlyList<PickedFile> picked)
+    {
         foreach (var file in picked)
         {
             if (Files.Sum(f => f.Size) + file.Data.Length > OutgoingRules.MaxAttachmentBytes)
@@ -176,7 +195,80 @@ public sealed partial class ComposeViewModel : PhonePage
     [RelayCommand]
     private void KeepWriting() => IsAskingNoAttachment = false;
 
+    /// <summary>Sends it at a time picked now: it waits in Drafts and the phone sends it, open or not.</summary>
+    [RelayCommand]
+    private void SendLater()
+    {
+        if (Ready(askAboutAttachment: false) is null)
+            return;
+        Shell.Go(new PickTimeViewModel(Shell, "Send later", "Send it then", when => SendAt(when).Forget("Setting a mail to go later")));
+    }
+
+    internal async Task SendAt(DateTimeOffset when)
+    {
+        await keeping;
+        string messageId = "";
+        if (!await Busy(async () =>
+        {
+            var (from, uid, draft) = (From, DraftUid, Draft());
+            DraftUid = await Services.MailAsync(async mail =>
+            {
+                var message = draft();
+                messageId = message.MessageId ?? "";
+                return await mail.SaveDraftAsync(from, message, uid);
+            });
+        }))
+            return;
+        if (DraftUid is not { } kept)
+        {
+            Say("The mail server didn't say where it kept the draft, so it can't go by itself. Send it now, or find it in Drafts later.", problem: true);
+            return;
+        }
+        var people = Recipients.Parse(To).People.Concat(Recipients.Parse(Cc).People).Concat(Recipients.Parse(Bcc).People).ToList();
+        PhoneLater.SendAt(Services, new ScheduledSend
+        {
+            Id = ScheduledSend.NewId(), AccountId = From.Id, DraftUid = kept, MessageId = messageId, SendAt = when, To = Recipients.Short(people), Subject = Subject,
+        });
+        handedOver = true;
+        Shell.Back();
+        Shell.Tell("It goes " + Core.Mail.SendLater.When(when, Services.Now) + " and waits in Drafts until then.");
+    }
+
+    /// <summary>Where the cursor is in the words, so a saved reply goes in there.</summary>
+    [ObservableProperty] public partial int Caret { get; set; }
+
+    [RelayCommand]
+    private void PickSavedReply()
+    {
+        // What was typed above the signature, to keep as a reply of its own.
+        var signature = PhoneWriting.Starting(From.Signature);
+        var typed = signature.Length > 0 && Body.EndsWith(signature, StringComparison.Ordinal) ? Body[..^signature.Length] : Body;
+        Shell.Go(new SavedRepliesViewModel(Shell, typed, text =>
+        {
+            var to = Recipients.Parse(To).People.FirstOrDefault();
+            var client = SavedReplies.ClientFor(Services.Store.ListClients(), to?.Address);
+            (Body, Caret) = SavedReplies.Insert(Body, Caret, SavedReplies.Fill(text, SavedReplies.FirstName(to, client, Services.Store.ListContacts()), client?.Called));
+        }));
+    }
+
+    [RelayCommand]
+    private async Task TakePhoto()
+    {
+        if (await Services.Phone.TakePhotoAsync() is { } photo)
+            Add([photo]);
+    }
+
     private void TrySend(bool askAboutAttachment)
+    {
+        if (Ready(askAboutAttachment) is null)
+            return;
+        handedOver = true;
+        Shell.Back();
+        Shell.SendAfterUndo(this).Forget("Sending a mail");
+    }
+
+    // The mail checked for sending; null, with what's wrong said, when it can't go yet.
+    private OutgoingMail? Ready(bool askAboutAttachment)
     {
         IsAskingNoAttachment = false;
         var to = Recipients.Parse(To);
@@ -190,17 +282,15 @@ public sealed partial class ComposeViewModel : PhonePage
         if (problems.Count > 0)
         {
             Say(string.Join(" ", problems), problem: true);
-            return;
+            return null;
         }
         if (askAboutAttachment && OutgoingRules.MentionsMissingAttachment(checking))
         {
             IsAskingNoAttachment = true;
-            return;
+            return null;
         }
         Say("");
-        handedOver = true;
-        Shell.Back();
-        Shell.SendAfterUndo(this).Forget("Sending a mail");
+        return checking;
     }
 
     /// <summary>Undo was tapped before the mail went: it's open again, as it was.</summary>
@@ -235,6 +325,11 @@ public sealed partial class ComposeViewModel : PhonePage
         {
             var (from, uid, build) = (From, DraftUid, Built());
             var note = await Services.MailAsync(mail => mail.SendAsync(from, build(), answering, uid));
+            if (sent is not null)
+            {
+                sent([.. Recipients.Parse(To).People]);
+                Shell.DocumentsChanged();
+            }
             return (true, note ?? "Sent.");
         }
         catch (MailMayHaveGoneException e)

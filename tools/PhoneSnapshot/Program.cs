@@ -79,6 +79,7 @@ Check("The inbox lists the mail kept on the phone, newest first", list.Mail.Coun
 Check("Unread mail is marked", list.Mail.Count(m => m.Unread) == 2);
 Save("inbox");
 
+Check("A problem coming up doesn't move the mails under the finger", StaysPut(list));
 list.Message = "Couldn't reach mail.webignite.co.za. Check that the phone is online.";
 list.MessageIsProblem = true;
 Save("inbox-offline");
@@ -100,6 +101,163 @@ window.MouseMove(new Point(grab.X + 10, grab.Y), Avalonia.Input.RawInputModifier
 window.MouseUp(new Point(grab.X + 10, grab.Y), Avalonia.Input.MouseButton.Left);
 Settle();
 Check("Let go short of a third of the way, it springs back and the mail stays", !swipeRow.IsSwipingRight && list.Mail.Count == 6 && shell.Current == list);
+
+// A finger held on a mail picks it; a tap on another's circle, or anywhere on it from then on, picks that too.
+var rowAt = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.SwipeRow>().OrderBy(r => r.TranslatePoint(default, window)?.Y).Take(3)
+    .Select(r => r.TranslatePoint(new Point(200, r.Bounds.Height / 2), window) ?? default).ToList();
+window.MouseDown(rowAt[0], Avalonia.Input.MouseButton.Left);
+Rest();
+Rest();
+window.MouseUp(rowAt[0], Avalonia.Input.MouseButton.Left);
+Settle();
+Check("A mail held down is picked, not opened", list.IsPicking && list.PickedText == "1 picked" && shell.Current == list);
+void Tap(Point at)
+{
+    window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+    window.MouseUp(at, Avalonia.Input.MouseButton.Left);
+    Settle();
+}
+Tap(rowAt[2]);
+Check("While picking, a tap picks", list.PickedText == "2 picked" && shell.Current == list);
+Save("inbox-picking");
+Tap(rowAt[0]);
+Tap(rowAt[2]);
+Check("Letting go of the last one ends it", !list.IsPicking);
+Tap(new Point(30, rowAt[1].Y));
+Check("A tap on a mail's circle picks it", list.PickedText == "1 picked" && shell.Current == list);
+shell.Back();
+Settle();
+Check("Back ends the picking and stays on the list", !list.IsPicking && shell.Current == list);
+
+// The movement: screens slide and rows settle, and once still it looks the same as without it, however fast it's tapped.
+void Shift(double by) =>
+    window.GetVisualDescendants().OfType<Webignite.Phone.Controls.MailRows>().First().RenderTransform = new Avalonia.Media.TranslateTransform(0, by);
+byte[] Picture()
+{
+    Settle();
+    return Now();
+}
+byte[] Now()
+{
+    using var frame = window.CaptureRenderedFrame()!;
+    var dots = new byte[frame.PixelSize.Width * frame.PixelSize.Height * 4];
+    using var held = frame.Lock();
+    System.Runtime.InteropServices.Marshal.Copy(held.Address, dots, 0, Math.Min(dots.Length, held.RowBytes * held.Size.Height));
+    return dots;
+}
+// Block by block, as a curved edge smoothed a hair differently is no difference anyone sees; a letter out of place is.
+bool Same(byte[] one, byte[] other)
+{
+    const int block = 6;
+    var wide = (int)window.ClientSize.Width * 4;
+    for (var top = 0; top + block * wide <= one.Length; top += block * wide)
+        for (var left = 0; left + block * 4 <= wide; left += block * 4)
+        {
+            var (first, second) = (0, 0);
+            for (var line = 0; line < block; line++)
+                for (var dot = 0; dot < block * 4; dot++)
+                {
+                    first += one[top + line * wide + left + dot];
+                    second += other[top + line * wide + left + dot];
+                }
+            if (Math.Abs(first - second) > 8 * block * block * 4)
+                return false;
+        }
+    return one.Length == other.Length;
+}
+void Rest()
+{
+    // Longer than any of the movements takes. Run as an app runs, timers too, which RunJobs alone leaves out: the frames
+    // the movements ask for come from one.
+    for (var part = 0; part < 4; part++)
+    {
+        var running = new DispatcherFrame();
+        using var enough = new Timer(_ => running.Continue = false, null, 100, Timeout.Infinite);
+        Dispatcher.UIThread.PushFrame(running);
+        Now();
+    }
+}
+var still = Picture();
+Shift(1);
+Check("(These pictures notice a list that is one dot out of place)", !Same(Picture(), still));
+Shift(0);
+Check("(And that it's back)", Same(Picture(), still));
+list.OpenCommand.Execute(list.Mail[3]);
+Settle();
+var openStill = Picture();
+shell.Back();
+Settle();
+Webignite.Phone.Controls.Motion.On = true;
+list.OpenCommand.Execute(list.Mail[3]);
+Dispatcher.UIThread.RunJobs();
+Now();
+Thread.Sleep(30);
+Check("A mail opened slides in", !Same(Now(), openStill));
+Rest();
+Check("Once it lies still it looks the same as without the movement", Same(Picture(), openStill));
+shell.Back();
+Rest();
+Check("Going back ends on the list as it was", Same(Picture(), still));
+for (var turn = 0; turn < 6; turn++)
+{
+    list.OpenCommand.Execute(list.Mail[3]);
+    Dispatcher.UIThread.RunJobs();
+    Now();
+    shell.Back();
+    if (turn % 2 == 0)
+        Now();
+}
+Rest();
+var host = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.PageHost>().First();
+Check("Opened and closed faster than it moves, it still ends on the list, and every closed screen is let go of",
+    Same(Picture(), still) && host.Children.Count == host.Kept && host.Children.Count(c => c.IsVisible) == 1);
+var buzzes = 0;
+Webignite.Phone.Controls.Motion.Buzz = () => buzzes++;
+swipeRow = window.GetVisualDescendants().OfType<Webignite.Phone.Controls.SwipeRow>().First();
+window.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+for (var step = 1; step <= 5; step++)
+    window.MouseMove(new Point(grab.X + step * 20, grab.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+// Counted as it moves, as a busy PC can take longer over one frame than the whole slide back lasts.
+var slid = 0;
+void Moves(object? sender, AvaloniaPropertyChangedEventArgs e)
+{
+    if (e.Property == Visual.RenderTransformProperty && e.NewValue is not null)
+        slid++;
+}
+swipeRow.Child!.PropertyChanged += Moves;
+window.MouseUp(new Point(grab.X + 100, grab.Y), Avalonia.Input.MouseButton.Left);
+Rest();
+swipeRow.Child!.PropertyChanged -= Moves;
+Check("Let go short, the row slides back rather than jumping", slid > 0 && buzzes == 0);
+Check("And ends where it was, with the mail still there", Same(Picture(), still) && list.Mail.Count == 6);
+window.MouseDown(grab, Avalonia.Input.MouseButton.Left);
+for (var step = 1; step <= 10; step++)
+    window.MouseMove(new Point(grab.X + step * 20, grab.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+Check("Far enough to act, the phone buzzes once", buzzes == 1);
+for (var step = 9; step >= 1; step--)
+    window.MouseMove(new Point(grab.X + step * 20, grab.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+window.MouseUp(new Point(grab.X + 20, grab.Y), Avalonia.Input.MouseButton.Left);
+Rest();
+Check("Back under the finger before letting go, nothing happens to the mail", Same(Picture(), still) && list.Mail.Count == 6);
+Webignite.Phone.Controls.Motion.Buzz = null;
+Webignite.Phone.Controls.Motion.On = false;
+
+shell.Go(new PickTimeViewModel(shell, "Snooze until", "Snooze until then", _ => { }));
+Settle();
+Check("Snooze offers the quick times", ((PickTimeViewModel)shell.Current!).Choices.Count >= 2);
+Save("snooze");
+shell.Back();
+var saved = new SavedRepliesViewModel(shell, "", _ => { });
+shell.Go(saved);
+(saved.Name, saved.Text) = ("Payment received", "Hi {name}, thanks, your payment came in. Have a good day.");
+saved.AddCommand.Execute(null);
+(saved.Name, saved.Text) = ("Quote on its way", "Hi {name}, I'll have your quote ready by tomorrow afternoon.");
+saved.AddCommand.Execute(null);
+Settle();
+Check("Saved replies keeps the words written often", saved.Replies.Count == 2);
+Save("saved-replies");
+shell.Back();
+Settle();
 
 shell.OpenMailboxesCommand.Execute(null);
 Settle();
@@ -260,6 +418,7 @@ Settle();
 var clientsPage = (ClientsViewModel)shell.Current!;
 Check("Clients lists every client A to Z with what's owed", clientsPage.Clients.Count == 5 && clientsPage.Clients.Count(c => c.IsOwing) == 2);
 Save("clients");
+Check("A problem coming up doesn't move the clients either", StaysPut(clientsPage));
 clientsPage.OpenCommand.Execute(clientsPage.Clients.First(c => c.Name == "Kendal Coffee Roasters"));
 Settle();
 var clientPage = (ClientViewModel)shell.Current!;
@@ -277,11 +436,34 @@ var myDayPage = (MyDayViewModel)shell.Current!;
 Check("My day shows today's calendar, then my tasks from the PC by when they're due, overdue first",
     myDayPage.Today.Count == 4 && myDayPage.Groups.Count >= 3 && myDayPage.Groups[0].Title == "Overdue" && myDayPage.Headline.Contains("overdue", StringComparison.Ordinal));
 Save("myday");
+Check("A problem coming up doesn't move the tasks either", StaysPut(myDayPage));
 myDayPage.OpenCommand.Execute(myDayPage.Groups[0].Rows[0]);
 Settle();
 var taskPage = (TaskViewModel)shell.Current!;
 Check("A task shows when it's due, who it waits on, its notes and its client", taskPage.IsOverdue && taskPage.HasWaiting && taskPage.HasNotes && taskPage.HasClient);
 Save("task");
+taskPage.EditCommand.Execute(null);
+Settle();
+Check("A task can be changed: its name, day, time and priority, with a note to add", shell.Current is TaskEditViewModel { CanBeHigh: true, HasDay: true } changing && changing.Name == taskPage.Name);
+Save("task-edit");
+shell.Back();
+shell.Back();
+Settle();
+myDayPage.AddCommand.Execute(null);
+((TaskEditViewModel)shell.Current!).Name = "Phone Lucy about the photos tomorrow 10:00";
+Settle();
+Check("A new task reads its day and time from what's typed", ((TaskEditViewModel)shell.Current!).Understood.StartsWith("Due tomorrow at", StringComparison.Ordinal));
+Save("task-new");
+shell.Back();
+Settle();
+var ticked = myDayPage.Groups[0].Rows[0].Title;
+myDayPage.TickCommand.Execute(myDayPage.Groups[0].Rows[0]);
+Settle();
+Check("Ticked off, a task goes from the list at once, with Undo", myDayPage.Groups.All(g => g.Rows.All(r => r.Title != ticked)) && shell.Note is { HasAction: true });
+Save("myday-ticked");
+shell.Note!.ActCommand.Execute(null);
+Settle();
+Check("Undo puts it back", myDayPage.Groups[0].Rows.Any(r => r.Title == ticked) && shell.Services.Queue.Waiting().Count == 0);
 shell.ShowCalendarCommand.Execute(null);
 Settle();
 var calendarPage = (CalendarViewModel)shell.Current!;
@@ -290,6 +472,7 @@ Check("Calendar opens on the month, today picked, busy days marked and today's e
     calendarPage.IsMonth && !calendarPage.IsLocked && calendarPage.MonthCells.Count % 7 == 0 && calendarPage.MonthCells.Single(c => c.IsPicked).IsToday
     && calendarPage.MonthCells.Count(c => c.HasEntries) >= 3 && calendarPage.PickedTitle == "Today" && calendarPage.PickedEntries.Count == 4);
 Save("calendar");
+Check("A problem coming up doesn't move the calendar either", StaysPut(calendarPage));
 Check("The month goes back to last month, which came over too", calendarPage.CanGoBack);
 calendarPage.ShowWeekCommand.Execute(null);
 Settle();
@@ -311,16 +494,61 @@ var eventPage = (EventViewModel)shell.Current!;
 Check("An entry shows when, where with a map, who's coming, and Join for an online meeting",
     eventPage.HasLocation && eventPage.CanJoin && eventPage.HasPeople && eventPage.HasNotes);
 Save("event");
+eventPage.EditCommand.Execute(null);
+Settle();
+Check("An entry can be changed: what, where, the day and the times", shell.Current is EntryEditViewModel { AllDay: false, HasGuests: true });
+Save("event-edit");
+shell.Back();
+shell.Take(new SharedToIgnis("Kendal Coffee's new opening hours", "Open until 18:00 on weekdays from January.\nhttps://kendalcoffee.co.za/hours", []));
+Settle();
+Check("Something shared from another app becomes a mail, a task or an entry", shell.Current is ShareViewModel { CanMail: true, CanKeep: true, HasDetail: true });
+Save("share");
+((ShareViewModel)shell.Current!).TaskCommand.Execute(null);
+Settle();
+Check("As a task it keeps the name, with the rest in its notes", shell.Current is TaskEditViewModel { Name: "Kendal Coffee's new opening hours" } sharedTask && sharedTask.Note.Contains("18:00", StringComparison.Ordinal));
+shell.Back();
+var homeToday = Webignite.Phone.PhoneWidgets.Today(shell.Services);
+Check("The home screen's widgets have today and the unread mail on them", homeToday.Lines.Count > 1 && Webignite.Phone.PhoneWidgets.Mail(shell.Services).Heading.EndsWith("unread", StringComparison.Ordinal));
 shell.ShowBillingCommand.Execute(null);
 Settle();
 var billingPage = (BillingViewModel)shell.Current!;
 Check("Billing opens on invoices, newest first, with what's owed and overdue", billingPage.ShowsInvoices && billingPage.Documents.Count == 5
     && billingPage.Headline.Contains("overdue", StringComparison.Ordinal));
 Save("billing");
+Check("A problem coming up doesn't move the invoices either", StaysPut(billingPage));
 billingPage.ShowQuotesCommand.Execute(null);
 Settle();
 Check("Quotes are a tap away", billingPage.Documents.Count == 2);
 Save("billing-quotes");
+shell.Services.Store.SetSetting("price-list", new List<Webignite.Core.Documents.PriceEntry>
+{
+    new() { Id = "care", Name = "Website care", Lines = [new Webignite.Core.Documents.Line { Description = "Website care, monthly", Quantity = 1, UnitPrice = 950m, Product = "Website care" }] },
+    new() { Id = "shop", Name = "Online shop, up to 50 products", Lines = [new Webignite.Core.Documents.Line { Description = "Online shop", Quantity = 1, UnitPrice = 18500m }] },
+});
+billingPage.NewCommand.Execute(null);
+var making = (DocumentEditViewModel)shell.Current!;
+making.ClientName = "kend";
+Settle();
+Check("A new quote offers the clients that match what's typed", making.Suggestions.Count == 1);
+making.PickClientCommand.Execute(making.Suggestions[0]);
+making.AddPriceCommand.Execute(making.PriceChoices[1]);
+making.AddLineCommand.Execute(null);
+making.Lines[1].Description = "Photos for the shop, half a day";
+making.Lines[1].Price = "2 400";
+Settle();
+Check("Its lines come from the price list or are typed, with the total as you go", making.Total == Webignite.Core.Documents.Money.Show(20900m));
+Save("quote-new");
+making.SaveCommand.Execute(null);
+Settle();
+Check("Saved, it's a draft to change, email or delete", shell.Current is DocumentViewModel { CanChange: true, CanEmail: true, HasPdf: true });
+Save("quote-draft");
+var (pdfName, pdf) = shell.Services.Billing.Pdf(((DocumentViewModel)shell.Current!).Stored!);
+File.WriteAllBytes(Path.Combine(output, "phone-quote.pdf"), pdf);
+Check("Its PDF is made on the phone", pdfName == "Quote Draft.pdf" && pdf.Length > 2000);
+((DocumentViewModel)shell.Current!).DeleteCommand.Execute(null);
+((DocumentViewModel)shell.Current!).ConfirmDeleteCommand.Execute(null);
+shell.CloseNoteCommand.Execute(null);
+Settle();
 billingPage.ShowInvoicesCommand.Execute(null);
 settings.LooksDark = true;
 Save("billing-dark");
@@ -330,7 +558,18 @@ Settle();
 phone.CanLock = true;
 shell.LockNow();
 Settle();
+Check("Billing waits for the fingerprint, with the tabs still there", shell.IsLocked && shell.ShowsTabs);
 Save("locked");
+shell.ShowClientsCommand.Execute(null);
+Settle();
+Check("Clients opens without it, and leaves out what's owed", !shell.IsLocked && ((ClientsViewModel)shell.Current!).Clients is { Count: 5 } unowed && unowed.All(c => !c.IsOwing));
+Save("clients-locked");
+clientsPage = (ClientsViewModel)shell.Current!;
+clientsPage.OpenCommand.Execute(clientsPage.Clients.First(c => c.Name == "Kendal Coffee Roasters"));
+Settle();
+Settle();
+Check("A client's quotes and invoices wait for it too", ((ClientViewModel)shell.Current!).HidesMoney);
+Save("client-locked");
 
 Console.WriteLine(failures == 0 ? "All phone checks passed." : $"{failures} phone check(s) failed.");
 return failures == 0 ? 0 : 1;
@@ -344,11 +583,38 @@ void Check(string what, bool ok)
 
 void Settle()
 {
-    for (var i = 0; i < 5; i++)
+    // A page reads its records away from the screen's thread, which takes as long as the PC is busy.
+    var until = DateTime.UtcNow.AddSeconds(20);
+    for (var i = 0; i < 5 || IsReading() && DateTime.UtcNow < until; i++)
     {
         Dispatcher.UIThread.RunJobs();
         Thread.Sleep(15);
     }
+}
+
+bool IsReading() => shell.Current switch
+{
+    BusinessPage page => !page.Reading.IsCompleted,
+    ClientViewModel page => !page.Reading.IsCompleted,
+    _ => false,
+};
+
+// Whether everything written in the upper half of the screen is still where it was once the page says something is wrong.
+bool StaysPut(PhonePage page)
+{
+    var before = Written();
+    page.Message = "Couldn't reach the sync server. Check that the phone is online.";
+    page.MessageIsProblem = true;
+    Settle();
+    var after = Written();
+    page.Message = "";
+    page.MessageIsProblem = false;
+    Settle();
+    return before.Count > 3 && before.SequenceEqual(after);
+
+    List<(string, double)> Written() => [.. window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is (TextBlock or Webignite.Phone.Controls.SwipeRow))
+        .Select(c => (c is TextBlock words ? words.Text ?? "" : c.GetType().Name, c.TranslatePoint(default, window)?.Y ?? -1))
+        .Where(c => c.Item2 is >= 0 and < 430)];
 }
 
 void Wait(Task task)
@@ -553,6 +819,12 @@ internal sealed class StandInPhone : IPhone, IDisposable
     public bool OpenLink(Uri link) => true;
     public Task<IReadOnlyList<PickedFile>> PickFilesAsync() => Task.FromResult<IReadOnlyList<PickedFile>>([]);
     public Task<bool> SaveFileAsync(string name, byte[] data) => Task.FromResult(false);
+    public void LookAgainAt(DateTimeOffset when) { }
+
+    public void RemindAt(DateTimeOffset? when) { }
+
+    public void DrawWidgets() { }
+    public Task<PickedFile?> TakePhotoAsync() => Task.FromResult<PickedFile?>(null);
     public Task OpenFileAsync(string name, string contentType, byte[] data) => Task.CompletedTask;
     public void Dispose()
     {

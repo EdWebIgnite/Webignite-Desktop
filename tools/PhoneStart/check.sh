@@ -190,6 +190,36 @@ running "It comes back with the mail still open"
 shown 4
 echo "OK   The mail can still be read"
 
+# The home screen's widgets, as Android draws them, and what another app shares.
+says() {
+  # The screen can still be moving when it's first looked at.
+  for _ in $(seq 8); do
+    adb shell uiautomator dump /sdcard/seen.xml > /dev/null 2>&1 || true
+    if adb shell cat /sdcard/seen.xml | grep -q "$1"; then echo "OK   $2"; return; fi
+    sleep 2
+  done
+  echo "FAIL $2"
+  adb shell cat /sdcard/seen.xml | grep -oE 'text="[^"]+"' | head -n 30
+  stuck
+  exit 1
+}
+adb shell am start -W -n $app/$app.TryOutWidgets > /dev/null
+show 6-widgets 3
+running "The widgets are drawn"
+says "unread" "The mail widget counts the unread"
+says "Sender 500\|Sender 499\|Sender 49" "It lists who they're from"
+says "Next up" "What's next is there"
+adb shell input keyevent BACK
+sleep 1
+adb shell am start -W -n "$screen" -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://example.com/hours" > /dev/null
+show 7-shared 3
+running "Something shared opens in Ignis"
+adb shell input keyevent BACK
+sleep 1
+adb shell am start -W -a android.intent.action.SENDTO -d "mailto:thandi%40example.com?subject=Hours" -n "$screen" > /dev/null
+show 8-mail-link 3
+running "A mail link opens a mail"
+
 # The made-up mailbox has no server to tell that a mail was read, which Ignis notes, rightly.
 if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -v "Ignis: Marking a mail: The password for tryout@"; then
   echo "FAIL Something went wrong along the way (above)"

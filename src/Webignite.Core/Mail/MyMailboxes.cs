@@ -15,6 +15,9 @@ public sealed record MailboxFromPc
     public string? UserName { get; init; }
     public string? Signature { get; init; }
 
+    /// <summary>Quotes and invoices go out from this one.</summary>
+    public bool SendsInvoices { get; init; }
+
     /// <summary>Null when the PC has no password saved for it: the phone keeps the one it has, and can't add it without one.</summary>
     public string? Password { get; init; }
 }
@@ -58,6 +61,7 @@ public static class MyMailboxes
                 SmtpPort = m.Account.SmtpPort,
                 UserName = m.Account.UserName,
                 Signature = m.Account.Signature is { Length: <= LongestSignature } s ? s : null,
+                SendsInvoices = m.Account.SendsInvoices,
                 Password = string.IsNullOrEmpty(m.Password) ? null : m.Password,
             }).ToList();
         return new MyMailboxesCopy(meId, PersonalLock.Seal(JsonSerializer.Serialize(list, Json), personalKey));
@@ -117,6 +121,7 @@ public static class MyMailboxes
                 SmtpPort = mailbox.SmtpPort,
                 UserName = mailbox.UserName,
                 Signature = signed.Contains(mailbox.Address) ? account.Signature : mailbox.Signature ?? account.Signature,
+                SendsInvoices = mailbox.SendsInvoices,
             };
             var password = mailbox.Password is { } p && p != passwordOnPhone(account) ? p : null;
             if (updated != account || password is not null)
@@ -143,6 +148,7 @@ public static class MyMailboxes
             SmtpPort = mailbox.SmtpPort,
             UserName = mailbox.UserName,
             Signature = mailbox.Signature,
+            SendsInvoices = mailbox.SendsInvoices,
             Created = created,
         };
     }
