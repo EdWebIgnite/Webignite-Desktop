@@ -16,11 +16,14 @@ public static class AttachmentPreview
         ".exe", ".com", ".bat", ".cmd", ".scr", ".pif", ".msi", ".msp", ".js", ".jse", ".vbs", ".vbe", ".wsf", ".wsh",
         ".ps1", ".psm1", ".hta", ".jar", ".lnk", ".reg", ".cpl", ".dll", ".iso", ".img", ".vhd", ".vhdx", ".appx", ".msix",
         ".url", ".chm", ".msc", ".application", ".appref-ms", ".xll", ".settingcontent-ms", ".diagcab", ".wsc", ".sct", ".scf",
-        ".inf", ".gadget", ".mht", ".mhtml", ".vb", ".ws", ".psd1", ".ps1xml", ".msh", ".appinstaller", ".library-ms", ".search-ms",
+        ".inf", ".gadget", ".mht", ".mhtml", ".vb", ".ws", ".psd1", ".ps1xml", ".msh", ".appinstaller", ".library-ms", ".search-ms", ".sys",
+        // The same on a Mac.
+        ".app", ".command", ".tool", ".terminal", ".sh", ".zsh", ".dmg", ".pkg", ".mpkg", ".scpt", ".scptd", ".applescript",
+        ".workflow", ".action", ".mobileconfig", ".webloc", ".fileloc", ".inetloc",
     };
 
     /// <summary>Whether an attachment would run as a program if opened. A security rule: such files are only saved.</summary>
-    public static bool IsProgram(string fileName) => Programs.Contains(Path.GetExtension(fileName.Trim().TrimEnd('.')));
+    public static bool IsProgram(string fileName) => Programs.Contains(Path.GetExtension(fileName.Trim().TrimEnd('.', ' ')));
 
     /// <summary>Bigger than this opens in another program, so a huge scan doesn't stall the app.</summary>
     public const long MaxSize = 30 * 1024 * 1024;

@@ -117,25 +117,28 @@ public sealed partial class RichTextEditor
     /// <summary>Puts prepared writing in where the caret is, such as a saved reply.</summary>
     public void InsertDocument(RichDocument piece)
     {
-        Change(d => RichEditing.InsertDocument(d, HasSelection ? RichEditing.Delete(d, Selection.Start, Selection.End) : caret, piece));
+        Change(d => RichEditing.InsertDocument(d, Replacing(d), piece));
         Focus();
     }
 
+    // Where something put in goes: the caret, with what was picked taken out first.
+    private DocPosition Replacing(RichDocument document) => HasSelection ? RichEditing.Delete(document, Selection.Start, Selection.End) : caret;
+
     public void InsertPicture(byte[] data, string contentType, int width, int height)
     {
-        Change(d => RichEditing.InsertBlock(d, caret, new PictureBlock(data, contentType, width, height)));
+        Change(d => RichEditing.InsertBlock(d, Replacing(d), new PictureBlock(data, contentType, width, height)));
         Focus();
     }
 
     public void InsertTable(int rows, int columns)
     {
-        Change(d => RichEditing.InsertBlock(d, caret, TableBlock.Empty(rows, columns)));
+        Change(d => RichEditing.InsertBlock(d, Replacing(d), TableBlock.Empty(rows, columns)));
         Focus();
     }
 
     public void InsertRule()
     {
-        Change(d => RichEditing.InsertBlock(d, caret, new RuleBlock()));
+        Change(d => RichEditing.InsertBlock(d, Replacing(d), new RuleBlock()));
         Focus();
     }
 

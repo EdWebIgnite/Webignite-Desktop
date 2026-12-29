@@ -203,6 +203,17 @@ public static class Minify
             // An unquoted url( ) is copied as it is: it may hold // or spaces that mean something.
             if (c == '(' && result.Length >= 4 && result.ToString(result.Length - 4, 4).Equals("url(", StringComparison.OrdinalIgnoreCase))
             {
+                var inside = i + 1;
+                while (inside < text.Length && char.IsWhiteSpace(text[inside]))
+                    inside++;
+                // In quotes, what is in them is copied, and a ) there isn't the end.
+                if (inside < text.Length && text[inside] is '"' or '\'')
+                {
+                    i = Quoted(text, inside, result);
+                    while (i + 1 < text.Length && char.IsWhiteSpace(text[i + 1]))
+                        i++;
+                    continue;
+                }
                 var close = text.IndexOf(')', i + 1);
                 if (close > i)
                 {
@@ -397,13 +408,16 @@ public sealed record JsonTidied(string Text, string? Problem)
 /// <summary>JSON laid out to read, or on one line to send. Says where it is broken when it is.</summary>
 public static class JsonTidy
 {
+    /// <summary>How deep lists and objects may sit inside each other: far past what anybody writes, and short of what the PC can't follow.</summary>
+    private const int Deepest = 1000;
+
     public static JsonTidied Tidy(string? json, bool oneLine = false, int indent = 2)
     {
         if (string.IsNullOrWhiteSpace(json))
             return new JsonTidied("", null);
         try
         {
-            using var document = JsonDocument.Parse(json);
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = Deepest });
             using var stream = new MemoryStream();
             var options = new JsonWriterOptions
             {
@@ -412,6 +426,7 @@ public static class JsonTidy
                 // Left as typed: accents and the like aren't turned into \u codes.
                 Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
                 NewLine = "\n",
+                MaxDepth = Deepest,
             };
             using (var writer = new Utf8JsonWriter(stream, options))
                 document.RootElement.WriteTo(writer);
@@ -424,7 +439,37 @@ public static class JsonTidy
                 : "";
             return new JsonTidied("", "This isn't valid JSON yet." + where);
         }
+        catch (InvalidOperationException)
+        {
+            // An emoji is written as two codes, and one of a pair by itself is no character at all.
+            return new JsonTidied("", "There is half of an emoji's code in it, such as \\ud83d without the code that goes after it, which most programs refuse." + HalfEmoji(json));
+        }
     }
+
+    // Where the first code is that lacks its other half.
+    private static string HalfEmoji(string json)
+    {
+        for (var i = 0; i + 5 < json.Length; i++)
+        {
+            if (json[i] != '\\')
+                continue;
+            if (Code(json, i) is { } code && char.IsSurrogate(code))
+            {
+                if (char.IsHighSurrogate(code) && Code(json, i + 6) is { } next && char.IsLowSurrogate(next))
+                {
+                    i += 11;
+                    continue;
+                }
+                return string.Create(CultureInfo.InvariantCulture, $" Look at line {json.AsSpan(0, i).Count('\n') + 1}.");
+            }
+            i++;
+        }
+        return "";
+    }
+
+    private static char? Code(string json, int at) =>
+        at + 6 <= json.Length && json[at] == '\\' && json[at + 1] == 'u' && ushort.TryParse(json.AsSpan(at + 2, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code)
+            ? (char)code : null;
 }
 
 public sealed record TextCase(string Name, string Text);
@@ -484,15 +529,19 @@ public static class TextCases
     {
         var chars = (text ?? "").ToLowerInvariant().ToCharArray();
         var start = true;
+        // A dot ends a sentence only when a space follows it: not in R3.50 or karoocoffee.co.za.
+        var ended = false;
         for (var i = 0; i < chars.Length; i++)
         {
-            if (start && char.IsLetter(chars[i]))
+            var c = chars[i];
+            if (c == '\n' || (ended && char.IsWhiteSpace(c)))
+                start = true;
+            else if (start && char.IsLetter(c))
             {
-                chars[i] = char.ToUpperInvariant(chars[i]);
+                chars[i] = char.ToUpperInvariant(c);
                 start = false;
             }
-            else if (chars[i] is '.' or '!' or '?' or '\n')
-                start = true;
+            ended = c is '.' or '!' or '?' || (ended && c is ')' or ']' or '"' or '\'' or '’' or '”');
         }
         return new string(chars);
     }
@@ -540,15 +589,7 @@ public static class TextCases
 
     private static string Capital(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
 
-    // Accents off: "Café Süd" reads "Cafe Sud".
-    private static string Plain(string text)
-    {
-        var plain = new StringBuilder(text.Length);
-        foreach (var c in Writing.PlainText.Decomposed(text))
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                plain.Append(c);
-        return plain.ToString().Normalize(NormalizationForm.FormC);
-    }
+    private static string Plain(string text) => Writing.PlainText.PlainLetters(text);
 }
 
 public sealed record UtmLink(string Link, string? Problem)
@@ -564,7 +605,7 @@ public static class UtmLinks
         var typed = (address ?? "").Trim();
         if (typed.Length == 0)
             return new UtmLink("", null);
-        if (!typed.Contains("://", StringComparison.Ordinal))
+        if (!Web.AddressText.IsWhole(typed))
             typed = "https://" + typed;
         if (!Uri.TryCreate(typed, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || !uri.Host.Contains('.'))
             return new UtmLink("", "That doesn't look like a web address.");

@@ -64,16 +64,25 @@ public sealed class SettingsShortcutTests
     });
 
     [Fact]
-    public Task Keys_another_program_holds_are_kept_but_said_to_be_taken() => Ui.Run(() =>
+    public Task Keys_another_program_holds_are_said_to_be_taken_and_the_old_ones_go_on_working() => Ui.Run(() =>
     {
         using var app = new TestApp();
-        app.Services.ApplyShortcut = _ => "Another program already uses Ctrl+Alt+P. Pick other keys in Settings, Screenshots.";
+        var held = new List<string>();
+        app.Services.ApplyShortcut = _ =>
+        {
+            held.Add(app.Services.Settings.Screenshots.TextShortcut);
+            return held[^1] == "Ctrl+Alt+P" ? "Another program already uses Ctrl+Alt+P. Pick other keys in Settings, Screenshots." : null;
+        };
         var settings = new SettingsViewModel(app.Services);
 
         settings.SetShortcut(GlobalShortcut.ScreenText, "Ctrl+Alt+P");
 
         Assert.True(settings.ShortcutProblem);
         Assert.StartsWith("Another program already uses", settings.ShortcutMessage, StringComparison.Ordinal);
+        Assert.EndsWith(ScreenshotSettings.DefaultTextShortcut + " still works.", settings.ShortcutMessage, StringComparison.Ordinal);
+        Assert.Equal(ScreenshotSettings.DefaultTextShortcut, app.Services.Settings.Screenshots.TextShortcut);
+        Assert.Equal(ScreenshotSettings.DefaultTextShortcut, settings.TextShortcut);
+        Assert.Equal(["Ctrl+Alt+P", ScreenshotSettings.DefaultTextShortcut], held); // tried, then the old ones taken again
         settings.Dispose();
     });
 

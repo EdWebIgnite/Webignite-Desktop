@@ -25,20 +25,27 @@ public static class BrandSheetMaker
         using var heading = Face(content.HeadingFont, SKFontStyle.Bold, missing) ?? SKTypeface.FromFamilyName(null, SKFontStyle.Bold) ?? SKTypeface.Default;
         using var body = Face(content.BodyFont, SKFontStyle.Normal, missing) ?? SKTypeface.FromFamilyName(null) ?? SKTypeface.Default;
 
-        using var file = File.Create(pdfPath);
-        using (var document = SKDocument.CreatePdf(file, new SKDocumentPdfMetadata { Title = content.Name.Trim() + " brand sheet", Creation = DateTime.Now }))
+        // Read and drawn before anything is saved, so a logo that is gone doesn't cost the sheet that is there.
+        using var logo = content.LogoPath.Length > 0 ? LogoMaster.Open(content.LogoPath) : null;
+        using var sheet = new MemoryStream();
+        using (var document = SKDocument.CreatePdf(sheet, new SKDocumentPdfMetadata { Title = content.Name.Trim() + " brand sheet", Creation = DateTime.Now }))
         {
             var canvas = document.BeginPage(PageWidth, PageHeight);
             var y = Margin;
 
             Text(canvas, "BRAND SHEET", plain, 9, Muted, Margin, y + 9);
-            Text(canvas, content.Name.Trim(), heading, 28, Ink, Margin, y + 44);
+            // A long name is written smaller to fit across, and cut short only past that.
+            var name = content.Name.Trim();
+            var size = 28f;
+            while (size > 14 && Wide(name, heading, size) > PageWidth - 2 * Margin)
+                size--;
+            Text(canvas, Fit(name, heading, size, PageWidth - 2 * Margin), heading, size, Ink, Margin, y + 44);
             y += 62;
             Rule(canvas, y);
             y += 22;
 
-            if (content.LogoPath.Length > 0)
-                y = Logo(canvas, content.LogoPath, plain, y);
+            if (logo is not null)
+                y = Logo(canvas, logo, plain, y);
             var colours = BrandSheet.Shown(content.Colours);
             if (colours.Count > 0)
                 y = Swatches(canvas, colours, plain, y);
@@ -48,18 +55,26 @@ public static class BrandSheetMaker
             if (content.PreparedBy.Trim().Length > 0)
             {
                 Rule(canvas, PageHeight - Margin - 16);
-                Text(canvas, "Prepared by " + content.PreparedBy.Trim(), plain, 8.5f, Muted, Margin, PageHeight - Margin);
+                Text(canvas, Fit("Prepared by " + content.PreparedBy.Trim(), plain, 8.5f, PageWidth - 2 * Margin), plain, 8.5f, Muted, Margin, PageHeight - Margin);
             }
             document.EndPage();
             document.Close();
         }
+        var beside = pdfPath + ".saving";
+        File.WriteAllBytes(beside, sheet.ToArray());
+        File.Move(beside, pdfPath, overwrite: true);
         return missing;
     }
 
-    // The logo on white, and beside it in white on dark when it has no background of its own.
-    private static float Logo(SKCanvas canvas, string path, SKTypeface plain, float y)
+    private static float Wide(string words, SKTypeface face, float size)
     {
-        using var logo = LogoMaster.Open(path);
+        using var font = new SKFont(face, size);
+        return font.MeasureText(words);
+    }
+
+    // The logo on white, and beside it in white on dark when it has no background of its own.
+    private static float Logo(SKCanvas canvas, LogoMaster logo, SKTypeface plain, float y)
+    {
         Label(canvas, "LOGO", plain, y);
         y += 12;
         const float height = 150;
@@ -174,7 +189,7 @@ public static class BrandSheetMaker
             return words;
         var cut = words;
         while (cut.Length > 1 && font.MeasureText(cut + "…") > width)
-            cut = cut[..^1];
+            cut = Webignite.Core.Writing.PlainText.Cut(cut, cut.Length - 1);
         return cut.TrimEnd() + "…";
     }
 

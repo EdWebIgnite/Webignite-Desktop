@@ -37,6 +37,22 @@ public sealed record BrowserSettings
         return this with { Bookmarks = [.. Bookmarks, new Bookmark(name, uri.AbsoluteUri)] };
     }
 
+    /// <summary>There is no room for another bookmark.</summary>
+    public bool IsFull => Bookmarks.Count >= MostBookmarks;
+
+    /// <summary>Where a page is among the bookmarks, or -1.</summary>
+    public int PlaceOf(string address) => Bookmarks.ToList().FindIndex(b => Key(b.Address) == Key(address));
+
+    /// <summary>A bookmark taken out put back where it was.</summary>
+    public BrowserSettings PutBack(Bookmark bookmark, int place)
+    {
+        if (Has(bookmark.Address))
+            return this;
+        var all = Bookmarks.ToList();
+        all.Insert(Math.Clamp(place, 0, all.Count), bookmark);
+        return this with { Bookmarks = all };
+    }
+
     /// <summary>The page taken out of the bookmarks.</summary>
     public BrowserSettings Drop(string address)
     {

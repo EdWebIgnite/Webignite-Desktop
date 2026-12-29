@@ -83,16 +83,17 @@ public sealed partial class LogosToolViewModel : ViewModelBase, IDisposable
                     previews.Add(("All white", LogoMaker.Preview(master, 160, LogoInk.White, onBlack: true)));
                     previews.Add(("All black", LogoMaker.Preview(master, 160, LogoInk.Black, onBlack: false)));
                 }
-                return (Vector: master.IsVector, Width: (int)master.Width, Height: (int)master.Height, master.SeeThrough, previews);
+                return (Vector: master.IsVector, Width: (int)master.Width, Height: (int)master.Height, master.SeeThrough, master.ClearEdges, previews);
             });
             ClearLogoPreviews();
             foreach (var (label, picture) in read.previews)
                 LogoPreviews.Add(new LogoPreview(label, picture.Pixels, picture.Width, picture.Height));
             LogoPath = path;
-            if (LogoName.Trim().Length == 0)
-                LogoName = Names(Path.GetFileNameWithoutExtension(path));
-            LogoInfo = read.Vector ? "An SVG: sharp at any size." : $"A picture, {read.Width:N0} × {read.Height:N0} pixels" + (read.SeeThrough ? ", with a see-through background." : ", on a solid background.");
-            LogoWarning = LogoPack.Warning(read.Width, read.Vector, read.SeeThrough) ?? "";
+            // The name goes with the logo, unless one was typed.
+            if (LogoName.Trim().Length == 0 || LogoName == nameFromFile)
+                LogoName = nameFromFile = Names(Path.GetFileNameWithoutExtension(path));
+            LogoInfo = read.Vector ? "An SVG: sharp at any size." : $"A picture, {read.Width:N0} × {read.Height:N0} pixels" + (read.SeeThrough ? ", with a see-through background." : read.ClearEdges ? ", on a tile with clear corners." : ", on a solid background.");
+            LogoWarning = LogoPack.Warning(read.Width, read.Vector, read.SeeThrough, read.ClearEdges) ?? "";
             FaviconHtml = "";
             LogoSaid("", problem: false);
         }
@@ -105,6 +106,8 @@ public sealed partial class LogosToolViewModel : ViewModelBase, IDisposable
             LogoBusy = false;
         }
     }
+
+    private string? nameFromFile;
 
     // "karoo-coffee_logo-final" reads better as "Karoo coffee logo final" in the name box.
     private static string Names(string stem)
@@ -147,7 +150,8 @@ public sealed partial class LogosToolViewModel : ViewModelBase, IDisposable
             var into = LogoMaker.FaviconFolder(folder);
             html = LogoMaker.WriteFavicons(master, name, into, fill, theme);
             var others = into == folder ? "" : " The folder had favicons already, so these are in one of their own.";
-            return (Path.Combine(into, "favicon.ico"), $"The favicon set is in {Path.GetFileName(into.TrimEnd(Path.DirectorySeparatorChar))}.{others} {Favicons.WhereItGoes}");
+            return (Path.Combine(into, "favicon.ico"), $"The favicon set is in {Path.GetFileName(into.TrimEnd(Path.DirectorySeparatorChar))}.{others} {Favicons.WhereItGoes}"
+                + (Favicons.Warning(master.Width, master.Height, master.IsVector) is { } soft ? " " + soft : ""));
         });
         if (!LogoProblem)
             FaviconHtml = html;
@@ -171,9 +175,14 @@ public sealed partial class LogosToolViewModel : ViewModelBase, IDisposable
         foreach (var (swatch, colour) in BrandSheet.Shown(services.Settings.Palette.Swatches))
             BrandColours.Add(new ShadeRow(colour, swatch.Name));
         OnPropertyChanged(nameof(HasBrandColours));
-        if (BrandPreparedBy.Length == 0)
-            BrandPreparedBy = services.Settings.Xero.TenantName ?? "";
+        // Filled in once: taken out, it stays out when the window comes forward again.
+        if (brandLoaded)
+            return;
+        brandLoaded = true;
+        BrandPreparedBy = services.Settings.Xero.TenantName ?? "";
     }
+
+    private bool brandLoaded;
 
     [RelayCommand]
     private void OpenColoursForBrand() => services.Go.Tool(ToolKind.Colours);

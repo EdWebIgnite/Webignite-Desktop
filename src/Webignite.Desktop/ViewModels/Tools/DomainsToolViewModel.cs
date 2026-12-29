@@ -47,8 +47,7 @@ public sealed partial class DomainsToolViewModel(AppServices services) : ViewMod
             var checks = await Task.WhenAll(names.Select(n => services.SiteChecker.AvailabilityAsync(n)));
             foreach (var check in checks)
                 FreeResults.Add(check);
-            var free = checks.Count(c => c.CanBeHad);
-            FreeMessage = free == 0 ? "None of these is free." : free == 1 ? "1 of these is free." : $"{free} of these are free.";
+            FreeMessage = DomainAvailability.Summary(checks);
         }
         finally
         {

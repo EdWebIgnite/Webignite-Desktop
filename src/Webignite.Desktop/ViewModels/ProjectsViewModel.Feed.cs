@@ -89,6 +89,7 @@ public sealed partial class TaskDetail
 
     partial void OnNewCommentChanged(string value)
     {
+        services.SetHalfTyped("comment:" + Task.Id, value);
         MentionSuggestions.Clear();
         if (TaskTalk.MentionTyped(value) is { } typed)
         {

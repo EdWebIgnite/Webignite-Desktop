@@ -15,12 +15,18 @@ public partial class MainWindow
     private readonly Dictionary<GlobalShortcut, Action> shortcutActions = [];
     private readonly Dictionary<GlobalShortcut, IShortcutKeys> shortcutKeys = [];
 
+    // Keys are being picked in Settings: none of the shortcuts is held, so pressing one only sets it.
+    private bool shortcutsHeld;
+
     /// <summary>What pressing a shortcut does. Called while the window is being wired, before it opens.</summary>
     private void OnShortcut(GlobalShortcut which, Action pressed) => shortcutActions[which] = pressed;
 
     private void WireShortcuts(AppServices services)
     {
         services.ApplyShortcut = which => ApplyShortcut(services, which);
+        services.HoldShortcuts = hold => HoldShortcuts(services, hold);
+        // Another program in front: they have to work there again, whatever has the cursor here.
+        Deactivated += (_, _) => HoldShortcuts(services, false);
         Opened += (_, _) =>
         {
             // The walkthrough runs beside the real copy, which holds these keys already.
@@ -54,6 +60,24 @@ public partial class MainWindow
         if (string.IsNullOrWhiteSpace(saved))
             return key.Set(null);
         var (keys, problem) = Hotkey.Parse(saved);
-        return problem ?? key.Set(keys);
+        var taken = problem ?? key.Set(keys);
+        // Tried, so what Windows says is known; then let go again until the box is left.
+        if (shortcutsHeld)
+            key.Set(null);
+        return taken;
+    }
+
+    private void HoldShortcuts(AppServices services, bool hold)
+    {
+        if (hold == shortcutsHeld)
+            return;
+        shortcutsHeld = hold;
+        foreach (var (which, key) in shortcutKeys)
+        {
+            if (hold)
+                key.Set(null);
+            else
+                ApplyShortcut(services, which);
+        }
     }
 }

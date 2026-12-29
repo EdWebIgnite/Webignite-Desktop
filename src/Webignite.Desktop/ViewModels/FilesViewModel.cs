@@ -70,12 +70,35 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         if (Path.GetDirectoryName(path.TrimEnd('\\', '/')) is not { Length: > 0 } folder)
             return;
         GoTo(folder);
-        if (Items.OfType<FileRowViewModel>().FirstOrDefault(r => FileTags.Same(r.Entry.Path, path)) is { } row)
+        Pick(path);
+    }
+
+    // The row to pick, and maybe rename, once a folder on the network has been read.
+    private (string Path, bool Rename)? pickWhenRead;
+    private bool readingLater;
+
+    /// <summary>
+    /// Picks one file or folder in the list, as soon as the list is there. One the Show or Tags filter hides brings
+    /// everything back, as it was asked for by name.
+    /// </summary>
+    private void Pick(string path, bool rename = false)
+    {
+        if (readingLater)
         {
-            Selected = [row];
-            Restored?.Invoke(Selected);
-            PickChanged();
+            pickWhenRead = (path, rename);
+            return;
         }
+        FileRowViewModel? Row() => Items.OfType<FileRowViewModel>().FirstOrDefault(r => FileTags.Same(r.Entry.Path, path));
+        if (Row() is null && (IsFiltered || IsShowFiltered) && entries.FirstOrDefault(e => FileTags.Same(e.Path, path)) is { } hidden
+            && (hidden.IsFolder || PickFilter?.Invoke(hidden.Name) != false))
+            ShowEverything();
+        if (Row() is not { } row)
+            return;
+        Selected = [row];
+        Restored?.Invoke(Selected, true);
+        PickChanged();
+        if (rename)
+            StartRename(row);
     }
 
     /// <summary>The side list and the files: the side list can be hidden, moved and sized.</summary>
@@ -214,15 +237,47 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         return documents.Length > 0 && Directory.Exists(documents) ? documents : Path.GetPathRoot(Environment.CurrentDirectory) ?? "/";
     }
 
-    /// <summary>Where client folders live: the one set in Settings, else C:\Projects when it exists.</summary>
-    public string? ClientRoot() => FileOps.ClientRoot(services.Settings.Files);
+    /// <summary>
+    /// Where client folders live: the one set in Settings, else C:\Projects when it exists. One on the network is taken at
+    /// its word, as looking whether it's there can hold the window up.
+    /// </summary>
+    public string? ClientRoot() => services.Settings.Files.ClientRoot is { Length: > 0 } set && SlowToRead(set) ? set : FileOps.ClientRoot(services.Settings.Files);
+
+    // The clients' folders when they are on the network: read in the background once, and again on F5.
+    private IReadOnlyList<string>? slowClientFolders;
+    private bool fetchingClientFolders;
+
+    private IReadOnlyList<string> ClientFolderList(string root)
+    {
+        if (!SlowToRead(root))
+            return FileOps.ClientFolderChoices(services.Settings.Files);
+        if (slowClientFolders is null && !fetchingClientFolders)
+            FetchClientFolders().Forget("Reading the client folders");
+        return slowClientFolders ?? [];
+    }
+
+    private async Task FetchClientFolders()
+    {
+        fetchingClientFolders = true;
+        try
+        {
+            var settings = services.Settings.Files;
+            slowClientFolders = await Task.Run(() => FileOps.ClientFolderChoices(settings));
+        }
+        finally
+        {
+            fetchingClientFolders = false;
+        }
+        if (!disposed)
+            PlacesChanged();
+    }
 
     private List<FilePlaceGroup> BuildPlaces()
     {
         var groups = new List<FilePlaceGroup>();
         if (ClientRoot() is { } root)
         {
-            var folders = FileOps.Folders(root);
+            var folders = ClientFolderList(root);
             var clients = services.Clients.List()
                 .Select(c => (Client: c, Match: ClientFolders.For(c, folders)))
                 .Where(c => c.Match.Fit == ClientFolders.Fit.Sure && c.Match.Folder is not null)
@@ -255,6 +310,9 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         path = path.Trim().Trim('"');
         if (path.Length == 0)
             return;
+        // "D:" alone means wherever a program last was on that drive; what's meant is the drive.
+        if (path.Length == 2 && path[1] == ':' && OperatingSystem.IsWindows())
+            path += "\\";
         if (path.StartsWith(TagPrefix, StringComparison.Ordinal))
         {
             if (TagCalled(path) is null)
@@ -286,6 +344,8 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
             return; // a tag taken off the list since
         StopSearch(clear: true);
         CloseQuickLook();
+        StopCounting();
+        pickWhenRead = null;
         ShowingTag = tag;
         ShowingRecents = location == RecentsLocation;
         if (tag is null && !ShowingRecents)
@@ -300,7 +360,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         StopWatching();
         if (!IsGathered && SlowToRead(Folder))
         {
-            LoadLater(Folder, keepSelection: false).Forget("Reading a folder");
+            LoadLater(Folder, fresh: true, keepSelection: false).Forget("Reading a folder");
         }
         else
         {
@@ -324,22 +384,28 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
     private bool CanGoForward() => forward.Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
-    private void Back()
+    private void Back() => Step(back, forward);
+
+    // To the last place on one pile, putting this one on the other. A tag taken off the list since is passed over.
+    private void Step(Stack<string> from, Stack<string> onto)
     {
-        if (back.Count == 0)
+        while (from.TryPop(out var place))
+        {
+            if (!StillThere(place))
+                continue;
+            onto.Push(Location);
+            Show(place);
             return;
-        forward.Push(Location);
-        Show(back.Pop());
+        }
+        BackCommand.NotifyCanExecuteChanged();
+        ForwardCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanGoBack));
     }
 
+    private bool StillThere(string location) => !location.StartsWith(TagPrefix, StringComparison.Ordinal) || TagCalled(location) is not null;
+
     [RelayCommand(CanExecute = nameof(CanGoForward))]
-    private void Forward()
-    {
-        if (forward.Count == 0)
-            return;
-        back.Push(Location);
-        Show(forward.Pop());
-    }
+    private void Forward() => Step(forward, back);
 
     [RelayCommand(CanExecute = nameof(CanGoUp))]
     private void Up()
@@ -401,9 +467,22 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         LoadPreviewAsync(preview, path).Forget("Showing the file");
     }
 
-    private static async Task LoadPreviewAsync(AttachmentPreviewViewModel preview, string path)
+    private async Task LoadPreviewAsync(AttachmentPreviewViewModel preview, string path)
     {
-        var data = await File.ReadAllBytesAsync(path);
+        byte[] data;
+        try
+        {
+            data = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (Preview == preview)
+            {
+                ClosePreview();
+                Say($"Couldn't open it: {e.Message}", problem: true);
+            }
+            return;
+        }
         await preview.Load(data, FileKinds.IsPdf(path) ? Webignite.Core.Mail.PreviewKind.Pdf : Webignite.Core.Mail.PreviewKind.Picture);
     }
 
@@ -418,12 +497,21 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
     {
         if (!loaded)
             return;
-        Places = BuildPlaces();
-        MarkPlace();
-        FetchPlaceIcons();
-        OnPropertyChanged(nameof(Places));
+        PlacesChanged();
         OnPropertyChanged(nameof(AllTags));
-        Load(keepSelection: true);
+        ReadAgain(keepSelection: true);
+    }
+
+    /// <summary>F5 and the Refresh button: everything looked at afresh, folder sizes and a search too.</summary>
+    public void RefreshAll()
+    {
+        slowClientFolders = null;
+        foreach (var entry in entries.Where(e => e.IsFolder))
+            recount.Add(entry.Path);
+        Refresh();
+        if (IsSearching)
+            StartSearch();
+        CountSizes();
     }
 
     // The list
@@ -437,26 +525,55 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
 
     private int reading;
 
+    private bool IsTypingName => Items.OfType<FileRowViewModel>().Any(r => r.IsRenaming);
+
     // Something changed in the folder on screen. While a name is being typed it waits, as the list is made again.
     private void Reread()
     {
-        if (Items.OfType<FileRowViewModel>().Any(r => r.IsRenaming))
+        if (IsTypingName)
+        {
             reloadSoon.Start();
-        else if (!IsGathered && !IsSearching && SlowToRead(Folder))
-            LoadLater(Folder, keepSelection: true).Forget("Reading a folder");
-        else
-            Load(keepSelection: true);
+            return;
+        }
+        recount.UnionWith(changedFolders);
+        changedFolders.Clear();
+        ReadAgain(keepSelection: true);
+        CountSizes();
     }
 
+    // The same rows laid out again (a folder's size came in, a tag changed). A name being typed is left alone till it's done.
+    private void LayAgain()
+    {
+        if (IsTypingName)
+            reloadSoon.Start();
+        else
+            Lay(SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase), scroll: false);
+    }
+
+    // The list read again after a change, off the screen's thread for a folder on the network. The list stays where it is
+    // scrolled to, unless there is one to pick.
+    private void ReadAgain(bool keepSelection = false, string? pick = null, bool rename = false)
+    {
+        if (!IsGathered && SlowToRead(Folder))
+            LoadLater(Folder, fresh: false, keepSelection).Forget("Reading a folder");
+        else
+            Load(keepSelection, scroll: false);
+        if (pick is not null)
+            Pick(pick, rename);
+    }
+
+    private const string ReadingText = "Reading the folder…";
+
     // A folder on the network, read in the background. A folder opened meanwhile, or a later read, wins.
-    private async Task LoadLater(string folder, bool keepSelection)
+    private async Task LoadLater(string folder, bool fresh, bool keepSelection)
     {
         var turn = ++reading;
-        if (!keepSelection)
+        readingLater = true;
+        if (fresh)
         {
             entries = [];
             Lay(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-            Say("Reading the folder…", problem: false);
+            Say(ReadingText, problem: false);
         }
         IReadOnlyList<FileEntry> read = [];
         var problem = "";
@@ -468,27 +585,40 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         {
             problem = $"Couldn't read {folder}: {e.Message}";
         }
-        if (disposed || turn != reading || IsGathered || !string.Equals(Folder, folder, StringComparison.OrdinalIgnoreCase))
+        if (disposed || turn != reading)
             return;
-        if (Items.OfType<FileRowViewModel>().Any(r => r.IsRenaming))
+        readingLater = false;
+        var pick = pickWhenRead;
+        pickWhenRead = null;
+        if (IsGathered || !string.Equals(Folder, folder, StringComparison.OrdinalIgnoreCase))
+            return;
+        if (IsTypingName)
         {
             reloadSoon.Start();
             return;
         }
         entries = read;
-        Lay(keepSelection ? SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-        if (problem.Length > 0 || !keepSelection)
+        Lay(keepSelection ? SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase), scroll: fresh);
+        if (problem.Length > 0 || Message == ReadingText)
             Say(problem, problem: problem.Length > 0);
-        if (keepSelection || problem.Length > 0)
+        if (pick is { } wanted)
+            Pick(wanted.Path, wanted.Rename);
+        if (problem.Length > 0)
             return;
-        Watch();
-        BuildColumns();
+        // The first read that gets here, which isn't always the first one started.
+        if (watcher is null)
+        {
+            Watch();
+            BuildColumns();
+        }
         CountSizes();
     }
 
-    private void Load(bool keepSelection)
+    private void Load(bool keepSelection, bool scroll = true)
     {
         reading++;
+        readingLater = false;
+        pickWhenRead = null;
         var picked = keepSelection ? SelectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
@@ -502,10 +632,10 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
             entries = [];
             Say($"Couldn't read {Folder}: {e.Message}", problem: true);
         }
-        Lay(picked);
+        Lay(picked, scroll);
     }
 
-    private void Lay(HashSet<string> picked)
+    private void Lay(HashSet<string> picked, bool scroll = true)
     {
         FreeRows();
         Items.Clear();
@@ -547,13 +677,16 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
             }
         }
         Selected = [.. rows.Where(r => picked.Contains(r.Entry.Path))];
-        Restored?.Invoke(Selected);
+        Restored?.Invoke(Selected, scroll);
         OnPropertyChanged(nameof(IsEmpty));
         PickChanged();
     }
 
-    /// <summary>Set by the view: picks rows again after the list was laid out afresh.</summary>
-    public Action<IReadOnlyList<FileRowViewModel>>? Restored { get; set; }
+    /// <summary>
+    /// Set by the view: picks rows again after the list was laid out afresh, and scrolls to them when told to. When the list
+    /// only changed under the person (a download landing), it stays where they had it.
+    /// </summary>
+    public Action<IReadOnlyList<FileRowViewModel>, bool>? Restored { get; set; }
 
     public void UpdateStatus()
     {
@@ -649,8 +782,12 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         }
     }
 
+    // Folders in this one with something new in them, to be added up again in Space.
+    private readonly HashSet<string> changedFolders = new(StringComparer.OrdinalIgnoreCase);
+
     private void Changed(object sender, FileSystemEventArgs e) => Dispatcher.UIThread.Post(() =>
     {
+        changedFolders.Add(e.FullPath);
         reloadSoon.Stop();
         reloadSoon.Start();
     });
@@ -821,11 +958,7 @@ public sealed partial class FileRowViewModel(FileEntry entry, FilesViewModel own
     {
         try
         {
-            var bitmap = await Task.Run(() =>
-            {
-                using var stream = File.OpenRead(entry.Path);
-                return Bitmap.DecodeToWidth(stream, Math.Max(width, 32), BitmapInterpolationMode.MediumQuality);
-            });
+            var bitmap = await Task.Run(() => UprightPicture.ToWidth(entry.Path, Math.Max(width, 32)));
             if (freed)
                 bitmap.Dispose();
             else

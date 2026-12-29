@@ -150,20 +150,20 @@ public static class TaskTyping
                     continue;
                 }
             }
-            if (due is null && DayAndMonth(lower, next, today) is { } dated)
+            if (due is null && DayAndMonth(lower, next, today, i + 2 < words.Count ? words[i + 2] : null) is { } dated)
             {
                 DropCues(kept);
-                due = dated;
-                i++;
+                due = dated.Date;
+                i += dated.WithYear ? 2 : 1;
                 continue;
             }
-            if (time is null && lower == "at" && next is not null && QuickCapture.Time(next) is { } atTime && LooksLikeTime(next))
+            if (time is null && lower == "at" && next is not null && QuickCapture.Time(next) is { } atTime && LooksLikeTime(next) && !IsAddress(words, i + 1))
             {
                 time = atTime;
                 i++;
                 continue;
             }
-            if (time is null && LooksLikeTime(lower) && (lower.Contains(':') || lower.EndsWith("am", StringComparison.Ordinal) || lower.EndsWith("pm", StringComparison.Ordinal))
+            if (time is null && LooksLikeTime(lower) && (lower.Contains(':') || HourAndMinutes(lower) || lower.EndsWith("am", StringComparison.Ordinal) || lower.EndsWith("pm", StringComparison.Ordinal))
                 && QuickCapture.Time(lower) is { } plainTime)
             {
                 time = plainTime;
@@ -171,6 +171,10 @@ public static class TaskTyping
             }
             kept.Add(word);
         }
+
+        // "Prepare the agenda for Friday": with the day taken out, nothing follows the "for".
+        if (due is not null && kept.Count > 1 && kept[^1].Equals("for", StringComparison.OrdinalIgnoreCase) && !words[^1].Equals("for", StringComparison.OrdinalIgnoreCase))
+            kept.RemoveAt(kept.Count - 1);
 
         // Phrases the words above don't cover ("by the 12th", "end of the month", "EOD", "within 2 days") are read as a
         // mail's are, and taken out of the title. Dates in figures are left alone, as the order isn't known here.
@@ -225,7 +229,7 @@ public static class TaskTyping
         if (ShortDaysThatAreWords.Contains(word) && !last && (before is null || !DayCues.Contains(before)))
             return null;
         for (var d = 0; d < 7; d++)
-            if (Weekdays[d].StartsWith(word, StringComparison.Ordinal) && (word.Length == Weekdays[d].Length || word.Length <= 4))
+            if (Weekdays[d].StartsWith(word, StringComparison.Ordinal) && (word.Length == Weekdays[d].Length || word.Length <= 4 || word == "thurs"))
                 return (DayOfWeek)d;
         return null;
     }
@@ -237,8 +241,26 @@ public static class TaskTyping
         return today.AddDays(ahead == 0 ? 7 : ahead);
     }
 
-    // "4 dec" or "dec 4" (this year, or next once it has passed).
-    private static DateOnly? DayAndMonth(string word, string? next, DateOnly today)
+    // "at 14 Main Road" is a place: a bare number, then a name or a word for a street, not a day.
+    private static bool IsAddress(List<string> words, int at)
+    {
+        if (!words[at].All(char.IsDigit) || at + 1 >= words.Count)
+            return false;
+        var after = words[at + 1];
+        var lower = after.ToLowerInvariant().TrimEnd(',', '.');
+        if (Weekdays.Any(d => d.StartsWith(lower, StringComparison.Ordinal) && lower.Length >= 3) || lower is "thurs" or "today" or "tomorrow" or "tonight" or "next" or "on"
+            || Months.Any(m => lower.StartsWith(m, StringComparison.Ordinal)))
+            return false;
+        return char.IsUpper(after[0]) || (at + 2 < words.Count && Streets.Contains(words[at + 2].ToLowerInvariant().TrimEnd(',', '.')));
+    }
+
+    private static readonly string[] Streets = ["road", "rd", "street", "st", "avenue", "ave", "drive", "dr", "lane", "close", "crescent", "way", "boulevard", "straat", "weg", "laan"];
+
+    // "14h00", as times are written here.
+    private static bool HourAndMinutes(string word) => word.Split('h') is [{ Length: 1 or 2 } h, { Length: 2 } m] && h.All(char.IsDigit) && m.All(char.IsDigit);
+
+    // "4 dec" or "dec 4" (this year, or next once it has passed), or "4 dec 2027" when that day is still to come.
+    private static (DateOnly Date, bool WithYear)? DayAndMonth(string word, string? next, DateOnly today, string? after)
     {
         if (next is null)
             return null;
@@ -254,12 +276,14 @@ public static class TaskTyping
         var (day, month) = (Day(word), Month(next)) is ({ } d1, { } m1) ? (d1, m1) : (Day(next), Month(word)) is ({ } d2, { } m2) ? (d2, m2) : (0, 0);
         if (day == 0)
             return null;
+        if (after?.TrimEnd(',', '.') is { Length: 4 } typed && int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var named) && named is >= 2000 and < 2100)
+            return day <= DateTime.DaysInMonth(named, month) && new DateOnly(named, month, day) is var exact && exact >= today ? (exact, true) : null;
         // The next time that day comes round: "29 feb" waits for a leap year rather than being no date this year, or
         // the 28th a year after it has passed. A day its month never has ("31 apr") is no date.
         for (var year = today.Year; year <= today.Year + 8; year++)
         {
             if (day <= DateTime.DaysInMonth(year, month) && new DateOnly(year, month, day) is var date && date >= today)
-                return date;
+                return (date, false);
         }
         return null;
     }

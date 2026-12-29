@@ -13,14 +13,15 @@ public sealed class LogoMaster : IDisposable
     private readonly Svg.Skia.SKSvg? vector;
     private readonly SKBitmap? picture;
 
-    private LogoMaster(string path, Svg.Skia.SKSvg? vector, SKBitmap? picture, float width, float height, bool seeThrough)
+    private LogoMaster(string path, Svg.Skia.SKSvg? vector, SKBitmap? picture, float width, float height, Clear clear)
     {
         Path = path;
         this.vector = vector;
         this.picture = picture;
         Width = width;
         Height = height;
-        SeeThrough = seeThrough;
+        SeeThrough = clear == Clear.Round;
+        ClearEdges = clear != Clear.None;
     }
 
     public string Path { get; }
@@ -31,9 +32,16 @@ public sealed class LogoMaster : IDisposable
     /// <summary>True when the logo has a see-through background, so all-white and all-black versions make sense.</summary>
     public bool SeeThrough { get; }
 
+    /// <summary>True when any of it is clear, if only round the corners of a tile it sits on.</summary>
+    public bool ClearEdges { get; }
+
+    private enum Clear { None, Edges, Round }
+
     /// <summary>Opens a logo. Throws <see cref="IOException"/> in plain words when it can't be read as one.</summary>
     public static LogoMaster Open(string path)
     {
+        if (!File.Exists(path))
+            throw new IOException($"{System.IO.Path.GetFileName(path)} isn't where it was. Choose the logo again.");
         if (string.Equals(System.IO.Path.GetExtension(path), ".svg", StringComparison.OrdinalIgnoreCase))
         {
             var svg = new Svg.Skia.SKSvg();
@@ -52,27 +60,35 @@ public sealed class LogoMaster : IDisposable
                 throw new IOException("That SVG couldn't be read, or has no size.");
             }
             // An SVG can have a background drawn in too; drawn small, its corners say whether it does.
-            var asVector = new LogoMaster(path, svg, null, drawn.CullRect.Width, drawn.CullRect.Height, seeThrough: true);
+            var asVector = new LogoMaster(path, svg, null, drawn.CullRect.Width, drawn.CullRect.Height, Clear.Round);
             using var small = asVector.Draw(96, Math.Max(1, (int)Math.Round(96 * drawn.CullRect.Height / drawn.CullRect.Width)), LogoInk.Colour);
-            return HasClearPixels(small) ? asVector : new LogoMaster(path, svg, null, drawn.CullRect.Width, drawn.CullRect.Height, seeThrough: false);
+            return new LogoMaster(path, svg, null, drawn.CullRect.Width, drawn.CullRect.Height, ClearIn(small));
         }
-        var decoded = SKBitmap.Decode(path) ?? throw new IOException("That file isn't a picture that can be read. Use a PNG, JPG, WebP or SVG.");
-        return new LogoMaster(path, null, decoded, decoded.Width, decoded.Height, HasClearPixels(decoded));
+        using var codec = SKCodec.Create(path);
+        var decoded = (codec is null ? null : PictureTools.Decoded(codec)) ?? throw new IOException("That file isn't a picture that can be read. Use a PNG, JPG, WebP or SVG.");
+        return new LogoMaster(path, null, decoded, decoded.Width, decoded.Height, ClearIn(decoded));
     }
 
-    // A logo on a see-through background has clear corners; a photo or a logo on white doesn't.
-    private static bool HasClearPixels(SKBitmap bitmap)
+    // A logo on a see-through background is clear round and between its shapes. A photo or a logo on white isn't, and one
+    // on a tile with rounded corners is clear only in the corners: all white, it would be a white tile.
+    private static Clear ClearIn(SKBitmap bitmap)
     {
         if (bitmap.AlphaType == SKAlphaType.Opaque)
-            return false;
+            return Clear.None;
         var clear = 0;
+        var seen = new List<(int X, int Y)>();
         var stepX = Math.Max(1, bitmap.Width / 64);
         var stepY = Math.Max(1, bitmap.Height / 64);
         for (var y = 0; y < bitmap.Height; y += stepY)
             for (var x = 0; x < bitmap.Width; x += stepX)
-                if (bitmap.GetPixel(x, y).Alpha < 32)
+                if (bitmap.GetPixel(x, y).Alpha >= 32)
+                    seen.Add((x / stepX, y / stepY));
+                else
                     clear++;
-        return clear > 8;
+        if (seen.Count == 0)
+            return Clear.Round;
+        var box = (seen.Max(p => p.X) - seen.Min(p => p.X) + 1) * (seen.Max(p => p.Y) - seen.Min(p => p.Y) + 1);
+        return box - seen.Count > box * 0.1 ? Clear.Round : clear > 8 ? Clear.Edges : Clear.None;
     }
 
     /// <summary>The logo drawn to fit inside a box, in its own colours or all one, on a see-through bitmap of exactly that box.</summary>
@@ -108,7 +124,9 @@ public sealed class LogoMaster : IDisposable
         }
         else if (picture is not null)
         {
-            using var image = SKImage.FromBitmap(picture);
+            // How big it will be in dots: the canvas may be shrunk itself.
+            using var nearer = PictureTools.Stepped(picture, scale * canvas.TotalMatrix.ScaleX);
+            using var image = SKImage.FromBitmap(nearer ?? picture);
             canvas.DrawImage(image, into, new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
         }
     }
@@ -169,13 +187,13 @@ public static class LogoMaker
     /// </summary>
     public static int WritePack(LogoMaster master, string? name, string zipPath)
     {
-        var files = LogoPack.Plan(name, (int)master.Width, master.IsVector, master.SeeThrough);
+        var files = LogoPack.Plan(name, (int)master.Width, master.IsVector, master.SeeThrough, master.ClearEdges);
         using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
         foreach (var file in files)
             Put(zip, file.Path, Make(master, file));
         if (master.IsVector)
             Put(zip, $"Vector/{LogoPack.Stem(name)}.svg", File.ReadAllBytes(master.Path));
-        Put(zip, "Read me.txt", System.Text.Encoding.UTF8.GetBytes(LogoPack.ReadMe(name, master.IsVector, master.SeeThrough)));
+        Put(zip, "Read me.txt", System.Text.Encoding.UTF8.GetBytes(LogoPack.ReadMe(name, master.IsVector, master.SeeThrough, master.ClearEdges)));
         return files.Count;
     }
 

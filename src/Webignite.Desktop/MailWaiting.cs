@@ -36,10 +36,8 @@ public static class MailWaiting
             return null;
         try
         {
-            var text = Webignite.Mail.MailReader.Text(Webignite.Mail.MailReader.Parse(mime));
-            // The words above the quoted mail only, so a question someone else asked isn't taken for ours.
-            var quoted = text.IndexOf("\n>", StringComparison.Ordinal);
-            return quoted > 0 ? text[..quoted] : text;
+            // Without the quoted mail, however it is marked, so a question someone else asked isn't taken for ours.
+            return ThreadSummaries.WithoutQuoted(Webignite.Mail.MailReader.Text(Webignite.Mail.MailReader.Parse(mime)));
         }
         catch (Webignite.Mail.MailException)
         {

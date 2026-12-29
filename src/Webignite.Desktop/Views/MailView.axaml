@@ -192,7 +192,7 @@
       <Setter Property="CornerRadius" Value="5" />
     </Style>
     <Style Selector="TextBlock.readersubject">
-      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontSize" Value="{DynamicResource Text15}" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
     </Style>
@@ -368,11 +368,11 @@
             <Border Classes="card editor" IsVisible="{Binding EditorsPart.HasFolderEditor}">
               <StackPanel Spacing="8" DataContext="{Binding EditorsPart.FolderEditor}" x:DataType="vm:FolderEditorViewModel">
                 <TextBlock FontWeight="SemiBold" Text="{Binding Heading}" TextWrapping="Wrap" />
-                <TextBox Text="{Binding Name}" PlaceholderText="Folder name" IsVisible="{Binding AsksName}" x:Name="FolderName" />
+                <TextBox Text="{Binding Name}" PlaceholderText="Folder name" IsVisible="{Binding AsksName}" x:Name="FolderName"><TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" /></TextBox.KeyBindings></TextBox>
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Note}" TextWrapping="Wrap" />
                 <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Button Classes="primary" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" IsDefault="True" />
+                  <Button Classes="primary" Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" />
                   <Button Classes="link" Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
                 </StackPanel>
               </StackPanel>
@@ -381,7 +381,7 @@
             <Border Classes="card editor" IsVisible="{Binding EditorsPart.HasCategoryEditor}">
               <StackPanel Spacing="8" DataContext="{Binding EditorsPart.CategoryEditor}" x:DataType="vm:CategoryEditorViewModel">
                 <TextBlock FontWeight="SemiBold" Text="{Binding Heading}" TextWrapping="Wrap" />
-                <TextBox Text="{Binding Name}" PlaceholderText="e.g. Waiting on client" x:Name="CategoryName" />
+                <TextBox Text="{Binding Name}" PlaceholderText="e.g. Waiting on client" x:Name="CategoryName"><TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" /></TextBox.KeyBindings></TextBox>
                 <ItemsControl ItemsSource="{Binding Colours}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel ItemSpacing="2" LineSpacing="2" /></ItemsPanelTemplate>
@@ -398,7 +398,7 @@
                 <c:ColourButton Code="{Binding Colour}" ShowAlpha="False" MarkOwn="True" PickCommand="{Binding PickOwnCommand}" HorizontalAlignment="Left" />
                 <TextBlock Classes="problem" FontSize="{DynamicResource Text12}" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" IsDefault="True" />
+                  <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
                   <Button Classes="link" Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
                   <Button Classes="link" Content="Remove" IsVisible="{Binding IsEditing}"
                           c:ConfirmFlyout.Question="Remove this category?" c:ConfirmFlyout.Detail="The category goes from this list. Mail keeps it on the server, so making it again brings the mail back."
@@ -1073,7 +1073,7 @@
                             ToolTip.Tip="Opens the answer in Mail for you to send; the meeting comes out of your calendar if it is there" />
                   </WrapPanel>
                   <Button Classes="quiet" HorizontalAlignment="Left" Content="Take it out of the calendar" Command="{Binding TakeOutMeetingCommand}" IsVisible="{Binding CanTakeOutMeeting}" />
-                  <Button Classes="quiet" HorizontalAlignment="Left" Content="Move it in the calendar" Command="{Binding MoveMeetingCommand}" IsVisible="{Binding MeetingHasChanged}" />
+                  <Button Classes="quiet" HorizontalAlignment="Left" Content="Change it in the calendar" Command="{Binding MoveMeetingCommand}" IsVisible="{Binding CanMoveMeeting}" />
                   <TextBlock Classes="short" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding MeetingMessage}"
                              IsVisible="{Binding MeetingMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>

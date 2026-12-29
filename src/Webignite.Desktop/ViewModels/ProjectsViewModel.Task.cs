@@ -175,8 +175,19 @@ public sealed partial class TaskDetail : ObservableObject
         ForChoices = page.ForChoices;
         CompanyChoices = page.CompanyChoices;
         Clients = page.ClientChoices;
+        // A comment or subtask typed here before and not posted is still there, also after another task was opened.
+        NewComment = services.HalfTyped("comment:" + task.Id);
+        if (NewComment.Length > 0 && services.HalfTyped("comment-changed:" + task.Id) is { Length: > 0 } changing
+            && services.Projects.Comments(task.Id).Any(c => c.Id == changing))
+            EditingCommentId = changing;
+        NewSubtask = services.HalfTyped("subtask:" + task.Id);
+        AddingSubtask = NewSubtask.Length > 0;
         Reload();
     }
+
+    partial void OnNewSubtaskChanged(string value) => services.SetHalfTyped("subtask:" + Task.Id, value);
+
+    partial void OnEditingCommentIdChanged(string? value) => services.SetHalfTyped("comment-changed:" + Task.Id, value ?? "");
 
     public ProjectTask Task { get; private set; }
 
@@ -209,7 +220,7 @@ public sealed partial class TaskDetail : ObservableObject
     [ObservableProperty] public partial string SubtaskTally { get; private set; } = "";
 
     /// <summary>Who it's for and what project and heading it's in, for the fields at the top.</summary>
-    public string ProjectName => page.OpenProjectName;
+    public string ProjectName => services.Projects.Get(Task.ProjectId)?.Name ?? page.OpenProjectName;
 
     [ObservableProperty] public partial Choice<string?>? AssignedTo { get; set; }
 
@@ -709,11 +720,7 @@ public sealed partial class TaskDetail : ObservableObject
     private void StartTimer() => page.StartTimer(Task);
 
     [RelayCommand]
-    private void Delete()
-    {
-        if (page.Rows.OfType<TaskRow>().Concat(page.MyRows.OfType<TaskRow>()).FirstOrDefault(r => r.Task.Id == Task.Id) is { } row)
-            page.DeleteTask(row);
-    }
+    private void Delete() => page.DeleteTask(Task);
 
     [RelayCommand]
     private void OpenClient()

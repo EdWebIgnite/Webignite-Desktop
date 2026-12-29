@@ -14,7 +14,10 @@ public sealed partial class SettingsChatGptViewModel : ViewModelBase
     public SettingsChatGptViewModel(AppServices services)
     {
         this.services = services;
+        Boxes = new("the ChatGPT tunnel", () => ChatGptTunnelId + "\n" + ChatGptKey);
     }
+
+    internal TypedBoxes Boxes { get; }
 
     [ObservableProperty] public partial string ChatGptTunnelId { get; set; } = "";
     [ObservableProperty] public partial string ChatGptKey { get; set; } = "";
@@ -39,15 +42,21 @@ public sealed partial class SettingsChatGptViewModel : ViewModelBase
     public void LoadChatGpt()
     {
         var tunnel = services.Settings.ChatGptTunnel;
-        ChatGptTunnelId = tunnel.TunnelId;
-        ChatGptKey = "";
+        Boxes.Read(() =>
+        {
+            ChatGptTunnelId = tunnel.TunnelId;
+            ChatGptKey = "";
+        });
+        OnPropertyChanged(nameof(ChatGptHasKey));
+        OnPropertyChanged(nameof(ChatGptKeyHint));
+        // Connecting, or still looking whether it connected: that says how it stands by itself.
+        if (ChatGptBusy || (checking is not null && tunnel.On))
+            return;
         ChatGptConnected = tunnel.On;
         ChatGptProblem = false;
         ChatGptStatus = tunnel.On
             ? services.ChatGpt.IsRunning ? "Running on this PC. Checking it's connected to OpenAI…" : "Connected before; starting the tunnel again."
             : "Not connected yet.";
-        OnPropertyChanged(nameof(ChatGptHasKey));
-        OnPropertyChanged(nameof(ChatGptKeyHint));
         if (tunnel.On)
             CheckChatGptAsync().Forget("Checking ChatGPT's tunnel");
     }
@@ -88,6 +97,7 @@ public sealed partial class SettingsChatGptViewModel : ViewModelBase
                 return;
             }
             ChatGptKey = "";
+            Boxes.Kept();
             ChatGptConnected = true;
             OnPropertyChanged(nameof(ChatGptHasKey));
             OnPropertyChanged(nameof(ChatGptKeyHint));
@@ -107,24 +117,49 @@ public sealed partial class SettingsChatGptViewModel : ViewModelBase
     [RelayCommand]
     private void DisconnectChatGpt()
     {
+        checking?.Cancel();
         services.ChatGpt.Disconnect();
         ChatGptConnected = false;
         SayChatGpt("Stopped. ChatGPT can't reach Ignis on this PC until you connect again.", problem: false);
     }
 
-    // Waits a little for the tunnel to reach OpenAI, then says how it stands.
+    private CancellationTokenSource? checking;
+
+    // Waits a little for the tunnel to reach OpenAI, then says how it stands. One at a time: a newer look, or Stop, ends
+    // the one before without a word.
     private async Task CheckChatGptAsync()
+    {
+        checking?.Cancel();
+        using var look = new CancellationTokenSource();
+        checking = look;
+        try
+        {
+            await CheckChatGptAsync(look.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (checking == look)
+                checking = null;
+        }
+    }
+
+    private async Task CheckChatGptAsync(CancellationToken cancel)
     {
         for (var i = 0; i < 10; i++)
         {
-            if (await services.ChatGpt.ReadyAsync())
+            var ready = await services.ChatGpt.ReadyAsync(cancel);
+            cancel.ThrowIfCancellationRequested();
+            if (ready)
             {
                 SayChatGpt("Connected to OpenAI. Now add it in ChatGPT (step 4) if you haven't yet.", problem: false);
                 return;
             }
             if (!services.ChatGpt.IsRunning && i > 0)
                 break;
-            await Task.Delay(TimeSpan.FromSeconds(2));
+            await Task.Delay(TimeSpan.FromSeconds(2), cancel);
         }
         SayChatGpt(services.ChatGpt.IsRunning
             ? "The tunnel is running but isn't connected to OpenAI yet. Check the tunnel ID and key match the same OpenAI organisation."

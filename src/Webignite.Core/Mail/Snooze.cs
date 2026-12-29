@@ -23,6 +23,9 @@ public sealed record WokenMail(string AccountId, string MessageId, DateTimeOffse
 
 public sealed record SnoozeSettings
 {
+    /// <summary>The setting snoozed mail is kept in on this PC.</summary>
+    public const string SettingName = "mail-snooze";
+
     public IReadOnlyList<SnoozedMail> Snoozed { get; init; } = [];
     public IReadOnlyList<WokenMail> Woken { get; init; } = [];
 }
@@ -109,6 +112,21 @@ public static class Snooze
         woken.Where(w => now - w.At < TopFor).ToList();
 
     /// <summary>
+    /// The folder to put a mail back in when it is snoozed: where it is now or, for one snoozed again out of the Snoozed
+    /// folder, where it came from the first time (the inbox when that isn't known), so it never goes back to Snoozed.
+    /// </summary>
+    public static string ComesFrom(MailSummary mail, IEnumerable<SnoozedMail> snoozed, IReadOnlyList<MailFolder> folders) =>
+        folders.FirstOrDefault(f => f.Path == mail.Folder) is not { } folder || !IsSnoozeFolder(folder) ? mail.Folder
+        : snoozed.FirstOrDefault(s => IsFor(s, mail))?.BackTo ?? folders.FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Path ?? "INBOX";
+
+    /// <summary>The snoozed mail with these added; one snoozed again goes by its new time.</summary>
+    public static IReadOnlyList<SnoozedMail> With(IEnumerable<SnoozedMail> snoozed, IReadOnlyCollection<SnoozedMail> added) =>
+        [.. snoozed.Where(s => !added.Any(a => a.AccountId == s.AccountId && a.MessageId.Trim() == s.MessageId.Trim())), .. added];
+
+    private static bool IsFor(SnoozedMail snoozed, MailSummary mail) =>
+        mail.AccountId == snoozed.AccountId && string.Equals(mail.MessageId?.Trim(), snoozed.MessageId.Trim(), StringComparison.Ordinal);
+
+    /// <summary>
     /// The folder a snoozed mail goes back to: the one it came from, or the inbox when that one is gone, so it never
     /// stays behind in the Snoozed folder. Null when neither is known.
     /// </summary>
@@ -116,8 +134,8 @@ public static class Snooze
         folders.FirstOrDefault(f => f.Path == snoozed.BackTo) ?? folders.FirstOrDefault(f => f.Role == FolderRole.Inbox);
 
     /// <summary>The snoozed mail once a folder is renamed: mail from it, or from a folder inside it, goes back to the new path.</summary>
-    public static IReadOnlyList<SnoozedMail> FolderRenamed(IEnumerable<SnoozedMail> snoozed, string accountId, string oldPath, string newPath) =>
-        [.. snoozed.Select(s => s.AccountId == accountId && FolderNames.IsAtOrInside(s.BackTo, oldPath) ? s with { BackTo = newPath + s.BackTo[oldPath.Length..] } : s)];
+    public static IReadOnlyList<SnoozedMail> FolderRenamed(IEnumerable<SnoozedMail> snoozed, string accountId, string oldPath, string newPath, string? separator = null) =>
+        [.. snoozed.Select(s => s.AccountId == accountId && FolderNames.IsAtOrInside(s.BackTo, oldPath, separator) ? s with { BackTo = newPath + s.BackTo[oldPath.Length..] } : s)];
 
     /// <summary>
     /// Whether the Snoozed folder holds mail this PC won't bring back: snoozed on another PC, which keeps its own times.

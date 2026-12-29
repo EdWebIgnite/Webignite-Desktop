@@ -80,6 +80,9 @@ public sealed class PanelGrid : Grid
     // The fixed panes' columns with the widths they'd like; they get less while the window is too narrow (Fit).
     private readonly List<(ColumnDefinition Column, double Wanted)> fixedColumns = [];
 
+    // The width each was last given here, to tell the ones a drag changed.
+    private readonly Dictionary<ColumnDefinition, double> given = [];
+
     private void Rebuild()
     {
         var panes = Panes.ToDictionary(c => GetPane(c)!, c => c);
@@ -92,14 +95,17 @@ public sealed class PanelGrid : Grid
         {
             foreach (var (pane, control) in panes)
             {
-                if (!control.IsVisible || !layout.Widths.TryGetValue(pane, out var width))
+                if (!control.IsVisible)
                     continue;
+                // No width kept any more, after Put the panes back: its usual one.
+                var width = layout.Widths.TryGetValue(pane, out var kept) ? kept : GetDefaultWidth(control);
                 var column = ColumnDefinitions[GetColumn(control)];
                 var at = fixedColumns.FindIndex(f => f.Column == column);
                 if (at >= 0)
                     fixedColumns[at] = (column, width);
             }
-            Fit();
+            if (!reporting)
+                Fit();
             return;
         }
         shown = visible;
@@ -114,6 +120,7 @@ public sealed class PanelGrid : Grid
 
         ColumnDefinitions.Clear();
         fixedColumns.Clear();
+        given.Clear();
         foreach (var (pane, control) in panes)
             control.IsVisible = visible.Contains(pane);
         // A hidden pane leaves a strip where it was, to bring it back with a click.
@@ -215,6 +222,7 @@ public sealed class PanelGrid : Grid
             var column = fixedColumns[i].Column;
             if (Math.Abs(column.Width.Value - widths[i]) > 0.5)
                 column.Width = new GridLength(widths[i], GridUnitType.Pixel);
+            given[column] = column.Width.Value;
         }
     }
 
@@ -296,16 +304,30 @@ public sealed class PanelGrid : Grid
         return menu;
     }
 
-    // Every pane with a pixel column: the last one is whatever is left, so it has no width to remember.
-    // The widths are gathered first: reporting one changes the layout, which must not happen mid-walk.
-    private void ReportWidths()
+    private bool reporting;
+
+    // The panes the drag made wider or narrower: the last one is whatever is left, so it has no width to remember, and
+    // one only squeezed by a narrow window keeps the width it is remembered at. The widths are gathered first:
+    // reporting one changes the layout, which must not happen mid-walk.
+    internal void ReportWidths()
     {
         var widths = Panes.Where(c => c.IsVisible)
             .Select(c => (Pane: GetPane(c)!, Column: ColumnDefinitions[GetColumn(c)]))
-            .Where(p => !p.Column.Width.IsStar)
-            .Select(p => (p.Pane, p.Column.ActualWidth))
+            .Where(p => !p.Column.Width.IsStar && !(given.TryGetValue(p.Column, out var width) && Math.Abs(width - p.Column.Width.Value) <= 0.5))
+            .Select(p => (p.Pane, p.Column.Width.Value))
             .ToList();
-        foreach (var (pane, width) in widths)
-            Resized?.Invoke(pane, width);
+        // Left as dragged: in a narrow window the others would otherwise push it back at once.
+        reporting = true;
+        try
+        {
+            foreach (var (pane, width) in widths)
+                Resized?.Invoke(pane, width);
+        }
+        finally
+        {
+            reporting = false;
+        }
+        foreach (var (column, _) in fixedColumns)
+            given[column] = column.Width.Value;
     }
 }

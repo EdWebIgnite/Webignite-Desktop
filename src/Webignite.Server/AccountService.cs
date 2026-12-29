@@ -176,8 +176,8 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
             _ = KeyHash(request.SignInKey!, Encoding.UTF8.GetBytes(keys.FakeSalt(AccountRules.Normal(request.Email ?? ""))));
             return Outcome.Fail<SessionInfo>(401, WrongDetails);
         }
-        if ((account.LockedUntil is { } locked && locked > Now) || (store.LockedFrom(account.Id, address) is { } here && here > Now))
-            return Outcome.Fail<SessionInfo>(429, "Too many wrong tries. Wait a quarter of an hour and try again.");
+        if (LockedOut(account, address))
+            return Outcome.Fail<SessionInfo>(429, TooManyTries);
         if (!CryptographicOperations.FixedTimeEquals(KeyHash(request.SignInKey, account.KeySalt), account.KeyHash))
             return Failed(account, address);
         long? step = null;
@@ -194,6 +194,11 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
         store.ClearFailuresFrom(account.Id, address);
         return new Result<SessionInfo>(StartSession(account.Id, request.DeviceName));
     }
+
+    private const string TooManyTries = "Too many wrong tries. Wait a quarter of an hour and try again.";
+
+    private bool LockedOut(ServerStore.Account account, string address) =>
+        (account.LockedUntil is { } locked && locked > Now) || (store.LockedFrom(account.Id, address) is { } here && here > Now);
 
     private Result<SessionInfo> Failed(ServerStore.Account account, string address, string message = WrongDetails, string? need = null)
     {
@@ -285,13 +290,19 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
     }
 
     /// <summary>Two-factor off, with a current code to prove it's you; every other device is signed out.</summary>
-    public Result<bool> StopTwoFactor(ServerStore.Session session, string code)
+    public Result<bool> StopTwoFactor(ServerStore.Session session, string code, string address = "unknown")
     {
         var account = store.AccountById(session.AccountId)!;
         if (account.Totp is not { } sealedSecret)
             return new Result<bool>(true);
+        if (store.LockedFrom(account.Id, address) is { } here && here > Now)
+            return Outcome.Fail<bool>(429, TooManyTries);
         if (Totp.Verify(keys.Open(sealedSecret), code, Now, account.TotpLast) is null && !store.UseRecoveryCode(account.Id, Hash(RecoveryCodeText.Normal(code))))
+        {
+            store.FailedFrom(account.Id, address, TriesBeforeLock, Now + LockFor);
             return Outcome.Fail<bool>(400, "That code isn't right.");
+        }
+        store.ClearFailuresFrom(account.Id, address);
         store.SetTotp(account.Id, null, -1, []);
         store.RemoveSessionsOf(account.Id, keep: session.Id);
         return new Result<bool>(true);
@@ -338,7 +349,7 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
             || !IsSalt(request.Salt) || !Locked(request.WrappedKey))
             return Outcome.Fail<bool>(400, "Something was missing. Update Webignite and try again.");
         if (store.LockedFrom(account.Id, address) is { } here && here > Now)
-            return Outcome.Fail<bool>(429, "Too many wrong tries. Wait a quarter of an hour and try again.");
+            return Outcome.Fail<bool>(429, TooManyTries);
         if (!CryptographicOperations.FixedTimeEquals(KeyHash(request.CurrentSignInKey, account.KeySalt), account.KeyHash))
         {
             store.FailedFrom(account.Id, address, TriesBeforeLock, Now + LockFor);
@@ -416,6 +427,8 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
             return Outcome.Fail<SessionInfo>(400, "Something was missing. Update Webignite and try again.");
         if (account.Totp is { } sealedSecret)
         {
+            if (LockedOut(account, address))
+                return Outcome.Fail<SessionInfo>(429, TooManyTries);
             if (string.IsNullOrWhiteSpace(request.Code))
                 return Outcome.Fail<SessionInfo>(401, "Two-factor is on: type the code from your authenticator app, or one of your recovery codes.", Needs.Code);
             var step = Totp.Verify(keys.Open(sealedSecret), request.Code, Now, account.TotpLast);
@@ -427,6 +440,7 @@ public sealed class AccountService(ServerStore store, ServerKeys keys, TimeProvi
         var keySalt = RandomNumberGenerator.GetBytes(16);
         store.ResetPassword(account.Id, request.Salt, request.Rounds, KeyHash(request.SignInKey, keySalt), keySalt, request.WrappedKey,
             request.NewRecoveryWrappedKey!, Hash(request.NewRecoveryCheck!));
+        store.ClearFailuresFrom(account.Id, address);
         return new Result<SessionInfo>(StartSession(account.Id, request.DeviceName));
     }
 }

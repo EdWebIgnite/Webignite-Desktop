@@ -26,6 +26,7 @@ public sealed partial class LocalStore
             Stamp(name, clock.GetUtcNow());
             return 0;
         });
+        SharedChanged?.Invoke();
     }
 
     /// <summary>

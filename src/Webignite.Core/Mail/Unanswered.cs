@@ -59,7 +59,7 @@ public static class Unanswered
 
     private static readonly string[] AutomaticNames = ["noreply", "no-reply", "donotreply", "do-not-reply", "mailer-daemon", "postmaster", "notifications", "bounce"];
 
-    private static readonly string[] NewsletterWords = ["unsubscribe", "newsletter", "view in your browser", "view this email in your browser"];
+    private static readonly string[] NewsletterWords = ["unsubscribe", "view in your browser", "view this email in your browser"];
 
     /// <summary>Whether the words ask for an answer: a question mark, or a word that asks.</summary>
     public static bool ExpectsReply(string subject, string text)

@@ -31,6 +31,12 @@ public sealed record DnsAnswer(IReadOnlyList<DnsRecord> Records, int Code, bool 
 
     public bool Refused => Code is 2 or 5;
 
+    /// <summary>
+    /// The server that answered holds the domain's records itself. One that doesn't say so is passing on what it
+    /// remembers, as some networks do with every question whoever it was sent to.
+    /// </summary>
+    public bool FromTheSource { get; init; }
+
     /// <summary>The values of the kind asked for, in an order that doesn't depend on the server's.</summary>
     public IReadOnlyList<string> Values(DnsType type) =>
         [.. Records.Where(r => r.Type == type).Select(r => r.Value).Order(StringComparer.OrdinalIgnoreCase)];
@@ -97,7 +103,7 @@ public static class DnsMessage
                     records.Add(new DnsRecord(name, (DnsType)type, Math.Max(0, ttl), value));
                 at += length;
             }
-            return new DnsAnswer(records, code, truncated);
+            return new DnsAnswer(records, code, truncated) { FromTheSource = (message[2] & 0x04) != 0 };
         }
         catch (Exception e) when (e is ArgumentOutOfRangeException or IndexOutOfRangeException or FormatException)
         {

@@ -84,7 +84,7 @@ public sealed partial class OverviewViewModel
     {
         OwedCard = BusinessCards.MoneyOwed(documents, today);
         QuotesCard = BusinessCards.QuotesWaiting(documents, today);
-        TasksCard = BusinessCards.TasksOverdue(BusinessCards.OverdueTasks(services.Projects.EveryTask(), services.Projects.Projects(), today),
+        TasksCard = BusinessCards.TasksOverdue(BusinessCards.OverdueTasks(services.Projects.Mine(services.Me().Id), services.Projects.Projects(), today),
             services.Projects.Projects(), today);
         decisionKeyword = AssistantCards.DecisionKeyword(services.Settings.MailCategories);
         DecisionsCard = decisionKeyword is { } decision
@@ -140,7 +140,7 @@ public sealed partial class OverviewViewModel
     private IEnumerable<FigureRow> TaskRows(DateOnly today)
     {
         var projects = services.Projects.Projects().ToDictionary(p => p.Id, p => p.Name, StringComparer.Ordinal);
-        foreach (var task in BusinessCards.OverdueTasks(services.Projects.EveryTask(), services.Projects.Projects(), today))
+        foreach (var task in BusinessCards.OverdueTasks(services.Projects.Mine(services.Me().Id), services.Projects.Projects(), today))
         {
             var late = Wording.Days(today.DayNumber - task.Due!.Value.DayNumber) + " late";
             var detail = projects.TryGetValue(task.ProjectId, out var name) ? $"{name}, {late}" : late;

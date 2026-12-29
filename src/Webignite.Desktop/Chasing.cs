@@ -36,7 +36,7 @@ public static class Chasing
                 Attachments = [pdf],
                 NoAddress = $"Xero has no email address for {ready.Values.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
-                Note = ViewModels.DocumentEditorViewModel.BrandedNote,
+                Note = services.Drafts.WithMailboxNote(stored.Document.CompanyId, ViewModels.DocumentEditorViewModel.BrandedNote),
                 Layout = () => DocumentMailLayout.Build(ready.Values, services.Settings.BrandFor(stored.Document.CompanyId),
                     services.Settings.BrandFor(stored.Document.CompanyId).Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address),
                 AfterSent = _ =>
@@ -97,7 +97,7 @@ public static class Chasing
                 Attachments = [pdf],
                 NoAddress = $"No email address is saved for {values.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
-                Note = ViewModels.DocumentEditorViewModel.BrandedNote,
+                Note = services.Drafts.WithMailboxNote(companyId, ViewModels.DocumentEditorViewModel.BrandedNote),
                 Layout = () => DocumentMailLayout.Build(values, brand, brand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox.Address),
                 AfterSent = _ =>
                 {

@@ -65,5 +65,7 @@ public static class MyWork
         AssignedTo = meId,
         ClientId = clientId,
         DocumentId = todo.DocumentId,
+        For = todo.For,
+        CompanyId = todo.CompanyId,
     };
 }

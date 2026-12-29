@@ -82,7 +82,7 @@ public static class ImageRules
     /// <summary>Lower case, letters and digits joined by dashes, which is what website file names want.</summary>
     public static string Slug(string name)
     {
-        var folded = Search.QuickSearch.Fold(name);
+        var folded = Writing.PlainText.PlainLetters(name).ToLowerInvariant();
         var parts = new List<string>();
         var current = new System.Text.StringBuilder();
         foreach (var c in folded)

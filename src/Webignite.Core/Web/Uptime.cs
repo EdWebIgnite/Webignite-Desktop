@@ -17,6 +17,10 @@ public sealed record WatchedSite
     /// <summary>Failed checks in a row. One failure can be a blip; two in a row counts as down.</summary>
     public int Failures { get; init; }
     public DateTimeOffset? DownSince { get; init; }
+    /// <summary>How long this app has itself seen it down, visit to visit: the time the PC was off or offline isn't in it.</summary>
+    public TimeSpan SeenDown { get; init; }
+    /// <summary>There were hours in this outage when nobody looked, so it may have been up in between.</summary>
+    public bool Unseen { get; init; }
     /// <summary>Whether the "down" alert has gone out for this outage.</summary>
     public bool DownAlerted { get; init; }
     /// <summary>The certificate expiry date already warned about, so the warning goes out once per certificate.</summary>
@@ -51,6 +55,9 @@ public static class Uptime
     public const int FailuresForDown = 2;
     public const int KeepDays = 30;
     public const int SlowMilliseconds = 5000;
+
+    /// <summary>Visits further apart than this had the PC off or offline between them.</summary>
+    public static readonly TimeSpan LongestGap = TimeSpan.FromHours(1);
 
     /// <summary>
     /// What an answer from a home page means: whether the site is up, and what to say about it. A server error or a
@@ -87,8 +94,9 @@ public static class Uptime
     /// <summary>Adds a site to watch. A client's site that was switched off is switched back on instead.</summary>
     public static UptimeSettings Add(UptimeSettings settings, string domain, IEnumerable<Client> clients)
     {
+        // Switched off while it was a client's: when no client has it now, being off the list isn't enough to be watched.
         if (settings.Off.Contains(domain, StringComparer.OrdinalIgnoreCase))
-            return settings with { Off = settings.Off.Where(d => !string.Equals(d, domain, StringComparison.OrdinalIgnoreCase)).ToList() };
+            settings = settings with { Off = settings.Off.Where(d => !string.Equals(d, domain, StringComparison.OrdinalIgnoreCase)).ToList() };
         if (clients.Any(c => string.Equals(Webignite.Core.Web.Domains.Of(c.Website), domain, StringComparison.OrdinalIgnoreCase))
             || settings.Extra.Contains(domain, StringComparer.OrdinalIgnoreCase))
             return settings;
@@ -104,6 +112,21 @@ public static class Uptime
         {
             Extra = settings.Extra.Where(d => !string.Equals(d, domain, StringComparison.OrdinalIgnoreCase)).ToList(),
             Off = isClient && !settings.Off.Contains(domain, StringComparer.OrdinalIgnoreCase) ? [.. settings.Off, domain] : settings.Off,
+            Sites = sites,
+        };
+    }
+
+    /// <summary>Watches a site again as it was, with the days it had, after <see cref="Remove"/>.</summary>
+    public static UptimeSettings PutBack(UptimeSettings settings, UptimeSettings before, string domain)
+    {
+        bool Same(string other) => string.Equals(other, domain, StringComparison.OrdinalIgnoreCase);
+        var sites = settings.Sites.ToDictionary(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase);
+        if (before.Sites.FirstOrDefault(s => Same(s.Key)) is { Value: { } had } && !sites.ContainsKey(domain))
+            sites[domain] = had;
+        return settings with
+        {
+            Extra = before.Extra.Any(Same) && !settings.Extra.Any(Same) ? [.. settings.Extra, domain] : settings.Extra,
+            Off = before.Off.Any(Same) ? settings.Off : [.. settings.Off.Where(d => !Same(d))],
             Sites = sites,
         };
     }
@@ -127,11 +150,17 @@ public static class Uptime
 
         UptimeAlert? alert = null;
         var updated = site with { Last = ping, Days = days };
+        // Between two visits close together it was down the whole time; over a longer gap nobody knows.
+        if (site.DownSince is not null && site.Last is { } before)
+        {
+            var gap = ping.At - before.At;
+            updated = gap > LongestGap ? updated with { Unseen = true } : updated with { SeenDown = site.SeenDown + gap };
+        }
         if (ping.Up)
         {
             if (site.DownAlerted && site.DownSince is { } since)
-                alert = new(domain, $"{domain} is back up", $"It was down for {Duration(ping.At - since)}.", Problem: false);
-            updated = updated with { Failures = 0, DownSince = null, DownAlerted = false };
+                alert = new(domain, $"{domain} is back up", updated.Unseen ? $"Ignis saw it down for {Duration(updated.SeenDown)}, not counting the time this PC was off." : $"It was down for {Duration(ping.At - since)}.", Problem: false);
+            updated = updated with { Failures = 0, DownSince = null, DownAlerted = false, SeenDown = TimeSpan.Zero, Unseen = false };
         }
         else
         {
@@ -176,7 +205,7 @@ public static class Uptime
         if (site?.Last is not { } last)
             return "Not checked yet";
         if (IsDown(site))
-            return $"Down since {When(site.DownSince ?? last.At, now)}";
+            return site.Unseen ? $"Down at {When(last.At, now)}, first seen down {When(site.DownSince ?? last.At, now)}" : $"Down since {When(site.DownSince ?? last.At, now)}";
         if (!last.Up)
             return "Didn't answer once. Checking again.";
         return last.Milliseconds >= SlowMilliseconds
@@ -196,6 +225,35 @@ public static class Uptime
     public static bool CertificateProblem(WatchedSite? site, DateOnly today) =>
         site?.Last?.CertificateExpires is { } expires
         && DateOnly.FromDateTime(expires.UtcDateTime).DayNumber - today.DayNumber <= DomainReport.CertificateWarnDays;
+
+    /// <summary>The certificate has run out already, so visitors get a warning now.</summary>
+    public static bool CertificateExpired(WatchedSite? site, DateOnly today) =>
+        site?.Last?.CertificateExpires is { } expires && DateOnly.FromDateTime(expires.UtcDateTime) < today;
+
+    /// <summary>One line over the watched sites: what is wrong, or that all is well and when that was seen.</summary>
+    /// <param name="offline">This PC had no internet at the last round, so nothing was found out.</param>
+    public static (string Text, bool Problem) Summary(IReadOnlyCollection<WatchedSite?> sites, UptimeSettings settings, DateTimeOffset? lastRun, bool offline, DateOnly today)
+    {
+        if (sites.Count == 0)
+            return ("Add a website to a client page, or watch one from the box above.", false);
+        if (offline)
+            return ("This PC is offline, so the sites weren't checked.", false);
+        var off = settings.On ? "" : " The watch is off, so they are only checked when you click Check now.";
+        if (!settings.On && lastRun is null)
+            return ("The watch is off. Tick Watch sites and they are checked every 15 minutes while Ignis is open.", false);
+        var down = sites.Count(s => s is not null && IsDown(s));
+        var expired = sites.Count(s => CertificateExpired(s, today));
+        var soon = sites.Count(s => CertificateProblem(s, today)) - expired;
+        var wrong = string.Join(" ", new[]
+        {
+            down == 0 ? "" : down == 1 ? "1 site is down." : $"{down} sites are down.",
+            expired == 0 ? "" : expired == 1 ? "1 certificate has run out." : $"{expired} certificates have run out.",
+            soon == 0 ? "" : soon == 1 ? "1 certificate runs out soon." : $"{soon} certificates run out soon.",
+        }.Where(w => w.Length > 0));
+        return wrong.Length > 0 ? (wrong + off, true)
+            : lastRun is { } last ? (string.Create(CultureInfo.InvariantCulture, $"All up. Last checked at {last:HH:mm}.") + off, false)
+            : ("Checked every 15 minutes while Ignis is open.", false);
+    }
 
     private static string CertificateText(int left) => left switch
     {

@@ -47,7 +47,7 @@ public partial class PageCaptureView : UserControl
     private static void MainToFront()
     {
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
-            main.Activate();
+            Front.Bring(main);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

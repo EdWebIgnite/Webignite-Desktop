@@ -14,11 +14,7 @@ public static class Browsing
         var text = (typed ?? "").Trim();
         if (text.Length == 0)
             return null;
-        // Words with spaces, or with no dot in them, are a search; "localhost" and addresses with a scheme are not.
-        var looksLikeAddress = !text.Contains(' ') && (text.Contains('.') || text.Contains("://", StringComparison.Ordinal) || text.StartsWith("localhost", StringComparison.OrdinalIgnoreCase));
-        if (looksLikeAddress && PageCapture.Address(text) is { } address)
-            return address;
-        return new Uri("https://www.google.com/search?q=" + Uri.EscapeDataString(text));
+        return PageCapture.Address(text) ?? new Uri("https://www.google.com/search?q=" + Uri.EscapeDataString(text));
     }
 
     /// <summary>

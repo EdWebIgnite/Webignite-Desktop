@@ -90,6 +90,10 @@ public sealed partial class SnippetsToolViewModel : ViewModelBase
     [ObservableProperty] public partial string SnippetText { get; set; } = "";
 
     private string? editingSnippet;
+    private (string, string, string) openedAs = ("", "", "");
+
+    /// <summary>One is being written or changed, with something typed.</summary>
+    public bool HasUnsavedSnippet => IsEditingSnippet && (SnippetName, SnippetCode, SnippetText) != openedAs;
 
     public string SnippetEditTitle => editingSnippet is null ? "New snippet" : "Change the snippet";
     public bool CanRemoveSnippet => editingSnippet is not null;
@@ -103,6 +107,7 @@ public sealed partial class SnippetsToolViewModel : ViewModelBase
         SnippetName = snippet?.Name ?? "";
         SnippetCode = snippet?.Code ?? "";
         SnippetText = snippet?.Text ?? "";
+        openedAs = (SnippetName, SnippetCode, SnippetText);
         SnippetMessage = "";
         SnippetProblem = false;
         IsEditingSnippet = true;
@@ -137,7 +142,11 @@ public sealed partial class SnippetsToolViewModel : ViewModelBase
             services.OfferUndo($"Removed the snippet {gone.Name}", () =>
             {
                 services.Settings.Snippets = new SnippetSettings { Items = Snippets.Save(services.Settings.Snippets.Items, gone) };
-                CloseSnippetEditor("");
+                // One being written meanwhile stays open.
+                if (IsEditingSnippet)
+                    LoadSnippets();
+                else
+                    CloseSnippetEditor("");
             });
     }
 

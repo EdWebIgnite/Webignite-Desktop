@@ -126,6 +126,12 @@ public sealed partial class SettingsMonthEndViewModel(AppServices services, Acti
             await services.MonthEnd.RunNowAsync();
             Message = "Done: see Your month-end on My day.";
         }
+        catch
+        {
+            // The app says what went wrong; this line mustn't go on saying it is running.
+            Message = "It stopped before the end.";
+            throw;
+        }
         finally
         {
             Running = false;

@@ -98,8 +98,7 @@ public static class PlannerPicks
         if (pack.Client is not { } client)
             return pack;
         // The client's folder is read only once the client is known, and only its top level and one below.
-        var root = Files.FileOps.ClientRoot(services.Settings.Files);
-        var match = Webignite.Core.Files.ClientFolders.For(client, root is null ? [] : Files.FileOps.Folders(root));
+        var match = Files.FolderOffers.Of(services, client);
         if (match.Fit != Webignite.Core.Files.ClientFolders.Fit.Sure || match.Folder is not { } folder || !Directory.Exists(folder))
             return pack;
         var files = new List<BriefFile>();

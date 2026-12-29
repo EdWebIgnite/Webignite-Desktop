@@ -24,7 +24,8 @@ public partial class FilesView : FullBleedView
     private PointerPressedEventArgs? pressed;
     private Point pressedAt;
     private IReadOnlyList<string> pressedPaths = [];
-    private IReadOnlyList<string> dragging = [];
+    // What is being dragged out of Files. Shared by every Files view, so a drag from one pane into the other is known for what it is.
+    private static IReadOnlyList<string> dragging = [];
     private Point? menuAt;
 
     public FilesView()
@@ -117,7 +118,7 @@ public partial class FilesView : FullBleedView
         files.PickChanged();
     }
 
-    private void Restore(IReadOnlyList<FileRowViewModel> rows)
+    private void Restore(IReadOnlyList<FileRowViewModel> rows, bool scroll)
     {
         if (Files is not { } files)
             return;
@@ -132,7 +133,7 @@ public partial class FilesView : FullBleedView
         {
             syncing = false;
         }
-        if (rows.Count > 0)
+        if (rows.Count > 0 && scroll)
             FileList.ScrollIntoView(rows[0]);
     }
 
@@ -214,7 +215,7 @@ public partial class FilesView : FullBleedView
                 files.DeleteCommand.Execute(null);
                 break;
             case Key.F5:
-                files.Refresh();
+                files.RefreshAll();
                 break;
             case Key.C when ctrl && shift:
                 CopyPath();
@@ -377,8 +378,9 @@ public partial class FilesView : FullBleedView
         if (row is null)
             FileList.Selection.Clear();
         else if (!files.Selected.Contains(row))
-            Restore([row]);
+            Restore([row], scroll: false);
         files.Selected = [.. FileList.Selection.SelectedItems.OfType<FileRowViewModel>()];
+        files.PickChanged(); // the details, the status and the buttons follow the row right-clicked
         // Short first, as Windows 11 does: Cut, Copy, Rename and Delete as big buttons along the top, the everyday
         // lines under them, and More options for the rest.
         Menus.OpenShort(FileList, MenuItems(files));
@@ -402,7 +404,7 @@ public partial class FilesView : FullBleedView
             items.Add(Extra(Item("Quick Look", "Space", files.ToggleQuickLook)));
             if (files.CanMarkup)
                 items.Add(Extra(Item("Draw on it in Mark-up", null, files.MarkupPicked)));
-            if (picked.All(r => !r.IsFolder && (Webignite.Core.Files.FileKinds.IsPdf(r.Name) || Webignite.Core.Files.QuickActions.CanRotate(r.Name))) && picked.Any(r => Webignite.Core.Files.FileKinds.IsPdf(r.Name)))
+            if (picked.All(r => !r.IsFolder && (Webignite.Core.Files.FileKinds.IsPdf(r.Name) || Webignite.Core.Files.QuickActions.IsStillPicture(r.Name))) && picked.Any(r => Webignite.Core.Files.FileKinds.IsPdf(r.Name)))
                 items.Add(Extra(Item("PDF tools", null, () => App.Services?.Go.Pdf([.. picked.Select(r => r.Entry.Path)]))));
             if (files.IsGathered && picked.Count == 1)
                 items.Add(Item("Show in its folder", null, () => files.ShowInItsFolder(picked[0])));
@@ -452,7 +454,7 @@ public partial class FilesView : FullBleedView
         {
             items.Add(new Separator());
             items.Add(ViewMenu(files));
-            items.Add(Item("Refresh", "F5", files.Refresh));
+            items.Add(Item("Refresh", "F5", files.RefreshAll));
             if (System.IO.Directory.Exists(files.Folder))
                 items.Add(Extra(files.FolderIsFavourite
                     ? Item("Remove this folder from Favourites", null, () => files.RemoveFavourite(files.Folder))
@@ -685,7 +687,7 @@ public partial class FilesView : FullBleedView
             return;
         var items = await StorageItems(top.StorageProvider, files.SelectedPaths);
         if (items.Count > 0)
-            await clipboard.SetFilesAsync(items);
+            await clipboard.SetDataAsync(FileCut.Put(items, files.IsCutNow));
     }
 
     private async Task PasteAsync()
@@ -693,13 +695,21 @@ public partial class FilesView : FullBleedView
         if (Files is not { } files)
             return;
         IReadOnlyList<string> fromWindows = [];
-        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard && await clipboard.TryGetFilesAsync() is { } items)
+        var cut = false;
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is not null && await clipboard.TryGetFilesAsync() is { } items)
+        {
             fromWindows = [.. items.Select(i => i.TryGetLocalPath()).OfType<string>()];
+            cut = await FileCut.WasCut(clipboard);
+        }
         // Files copied in another program since: those win over what was copied here.
         var app = App.Services?.FileClipboard;
         if (app is not null && fromWindows.Count > 0 && !fromWindows.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(app.Paths))
             app.Clear();
-        files.Paste(fromWindows);
+        files.Paste(fromWindows, cut);
+        // What was cut has moved, so it can't be pasted a second time.
+        if (cut && clipboard is not null)
+            await clipboard.ClearAsync();
     }
 
     private static async Task<IReadOnlyList<IStorageItem>> StorageItems(IStorageProvider storage, IEnumerable<string> paths)
@@ -782,15 +792,17 @@ public partial class FilesView : FullBleedView
         var paths = dropped.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
         if (paths.Count == 0)
             return null;
+        // Recent files, a tag's files and search results come from all over, so between the rows there is no folder to drop into.
         var into = RowAt(e.Source) is { IsFolder: true } folder && !paths.Contains(folder.Entry.Path, StringComparer.OrdinalIgnoreCase)
             ? folder.Entry.Path
-            : files.Folder;
-        var ours = dragging.Count > 0;
-        // Dragged from this folder onto its own background: nothing to do.
-        if (ours && string.Equals(into, files.Folder, StringComparison.OrdinalIgnoreCase)
-            && paths.All(p => string.Equals(Path.GetDirectoryName(p.TrimEnd('\\', '/')), into.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)))
+            : files.IsGathered ? null : files.Folder;
+        if (into is null)
             return null;
-        var sameDrive = paths.All(p => string.Equals(Path.GetPathRoot(p), Path.GetPathRoot(into), StringComparison.OrdinalIgnoreCase));
+        var ours = dragging.Count > 0;
+        // Dragged onto the folder they are in, in this pane or the other: nothing to do.
+        if (ours && paths.All(p => Webignite.Core.Files.FilePaths.IsIn(p, into)))
+            return null;
+        var sameDrive = paths.All(p => FileOps.SameDrive(p, into));
         var move = e.KeyModifiers.HasFlag(KeyModifiers.Shift) || (ours && sameDrive && !e.KeyModifiers.HasFlag(Here.MainKey));
         return (into, paths, move);
     }
@@ -922,7 +934,7 @@ public partial class FilesView : FullBleedView
     private void SearchLost(object? sender, RoutedEventArgs e) => Files?.SearchLeft();
 
     // The toolbar: the same as the keys and the right-click menu.
-    private void RefreshClicked(object? sender, RoutedEventArgs e) => Files?.Refresh();
+    private void RefreshClicked(object? sender, RoutedEventArgs e) => Files?.RefreshAll();
 
     private void CutClicked(object? sender, RoutedEventArgs e)
     {
@@ -1014,7 +1026,7 @@ public partial class FilesView : FullBleedView
     private void FocusFirstRow() => Dispatcher.UIThread.Post(() =>
     {
         if (Files is { } files && files.Items.OfType<FileRowViewModel>().FirstOrDefault() is { } first && files.Selected.Count == 0)
-            Restore([first]);
+            Restore([first], scroll: true);
         FileList.Focus();
     }, DispatcherPriority.Loaded);
 

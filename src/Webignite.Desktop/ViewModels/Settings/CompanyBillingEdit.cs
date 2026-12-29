@@ -25,8 +25,11 @@ public sealed partial class CompanyBillingEdit : ObservableObject
         loading = true;
         Currencies = [new Choice<string?>("As in Settings", null), .. Webignite.Core.Documents.Currencies.All.Select(c => new Choice<string?>(c.Name, c.Code))];
         Currency = Currencies.FirstOrDefault(c => c.Value == company.Currency) ?? Currencies[0];
-        Mailboxes = [new Choice<string?>("The invoices mailbox", null), .. services.Store.ListMailAccounts().Select(a => new Choice<string?>(a.Address, a.Id))];
-        Mailbox = Mailboxes.FirstOrDefault(m => m.Value == company.MailboxId) ?? Mailboxes[0];
+        var accounts = services.Store.ListMailAccounts();
+        var own = company.MailboxAmong(accounts);
+        Mailboxes = [new Choice<string?>("The invoices mailbox", null), .. accounts.Select(a => new Choice<string?>(a.Address, a.Id)),
+            .. company.MailboxId is { } gone && own is null ? [new Choice<string?>((company.MailboxAddress ?? "Its own mailbox") + ", not on this PC", gone)] : Array.Empty<Choice<string?>>()];
+        Mailbox = Mailboxes.FirstOrDefault(m => m.Value == (own?.Id ?? company.MailboxId)) ?? Mailboxes[0];
         var connected = new Choice<string?>("The one connected in Settings", null);
         Organisations = company.XeroTenantId is { } id ? [connected, new Choice<string?>(company.XeroTenantName ?? id, id)] : [connected];
         Organisation = Organisations.FirstOrDefault(o => o.Value == company.XeroTenantId) ?? connected;
@@ -39,8 +42,8 @@ public sealed partial class CompanyBillingEdit : ObservableObject
         InvoicePrefix = company.InvoicePrefix ?? "";
         AccountantName = company.AccountantName ?? "";
         AccountantEmail = company.AccountantEmail ?? "";
-        Folder = company.Folder ?? "";
-        FolderHint = services.MonthEnd.CompanyFolder(company with { Folder = null }, company.Name);
+        Folder = services.Settings.FolderOf(company) ?? "";
+        FolderHint = services.MonthEnd.CompanyFolder(null, company.Name);
         loading = false;
         // One switched on before the number and date were asked for: say so, and leave its VAT as it is.
         if (VatRegistered)
@@ -103,7 +106,13 @@ public sealed partial class CompanyBillingEdit : ObservableObject
     }
 
     partial void OnCurrencyChanged(Choice<string?> value) => Keep(c => c with { Currency = value?.Value });
-    partial void OnMailboxChanged(Choice<string?> value) => Keep(c => c with { MailboxId = value?.Value });
+    partial void OnMailboxChanged(Choice<string?> value)
+    {
+        if (services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == value?.Value) is { } mailbox)
+            Keep(c => c with { MailboxId = mailbox.Id, MailboxAddress = mailbox.Address });
+        else if (value?.Value is null)
+            Keep(c => c with { MailboxId = null, MailboxAddress = null });
+    }
     partial void OnVatRegisteredChanged(bool value) => KeepVat();
     partial void OnVatFromChanged(DateTime? value) => KeepVat();
     partial void OnVatNumberChanged(string value) => KeepVat();
@@ -113,7 +122,16 @@ public sealed partial class CompanyBillingEdit : ObservableObject
     partial void OnInvoicePrefixChanged(string value) => Keep(c => c with { InvoicePrefix = Blank(value) });
     partial void OnAccountantNameChanged(string value) => Keep(c => c with { AccountantName = Blank(value) });
     partial void OnAccountantEmailChanged(string value) => Keep(c => c with { AccountantEmail = Blank(value) });
-    partial void OnFolderChanged(string value) => Keep(c => c with { Folder = Blank(value) });
+
+    // On this PC only: the same folder is somewhere else, or nowhere, on another.
+    partial void OnFolderChanged(string value)
+    {
+        if (!loading)
+            services.Settings.CompanyFolders = new Dictionary<string, string>(services.Settings.CompanyFolders, StringComparer.Ordinal) { [companyId] = Blank(value) ?? "" };
+    }
+
+    /// <summary>VAT typed part of the way, which isn't saved until it is whole.</summary>
+    internal bool IsHalfTyped => VatRegistered && VatProblem is not null;
 
     private DateOnly? VatDay => VatFrom is { } day ? DateOnly.FromDateTime(day) : null;
 

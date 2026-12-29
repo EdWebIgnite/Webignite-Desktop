@@ -6,8 +6,26 @@ using Webignite.Core.Web;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>Checks a client's domain (DNS, mail set-up, certificate, registration) and how fast the site loads.</summary>
-public sealed partial class SiteCheckViewModel(AppServices services) : ViewModelBase
+public sealed partial class SiteCheckViewModel : ViewModelBase
 {
+    private readonly AppServices services;
+
+    public SiteCheckViewModel(AppServices services)
+    {
+        this.services = services;
+        // Neither check starts while the other runs, so when one ends both buttons are asked again.
+        CheckDomainCommand.PropertyChanged += RunningChanged;
+        TestSpeedCommand.PropertyChanged += RunningChanged;
+    }
+
+    private void RunningChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(IAsyncRelayCommand.IsRunning))
+            return;
+        CheckDomainCommand.NotifyCanExecuteChanged();
+        TestSpeedCommand.NotifyCanExecuteChanged();
+    }
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckDomainCommand), nameof(TestSpeedCommand), nameof(WatchCommand))]
     public partial string Address { get; set; } = "";
@@ -132,7 +150,7 @@ public sealed partial class SiteCheckViewModel(AppServices services) : ViewModel
     // Keeps the score, and says how it compares with the last test of the same site.
     private void Remember(string address, SpeedReport report)
     {
-        speedDomain = Domains.Of(address) ?? address;
+        speedDomain = SpeedHistory.KeyFor(address);
         var today = DateOnly.FromDateTime(DateTime.Today);
         var history = services.Settings.SpeedHistory;
         previousRun = SpeedHistory.Previous(history, speedDomain, today);

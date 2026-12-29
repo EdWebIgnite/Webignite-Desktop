@@ -31,6 +31,12 @@ public sealed record XeroSettings
 
     /// <summary>The bank account payments were last recorded into, picked again next time.</summary>
     public string? PaymentAccountId { get; init; }
+
+    /// <summary>Signed in to an organisation. Another one has accounts, themes and codes of its own, so those picked for the last one go.</summary>
+    public XeroSettings ConnectedTo(string tenantId, string tenantName) =>
+        TenantId is null || TenantId == tenantId
+            ? this with { TenantId = tenantId, TenantName = tenantName }
+            : new XeroSettings { ClientId = ClientId, TenantId = tenantId, TenantName = tenantName };
 }
 
 /// <summary>Webignite's own Google app, for reading the diaries. The id isn't secret; the secret is in Credential Manager.</summary>
@@ -840,6 +846,31 @@ public sealed class AppSettings(LocalStore store)
         var all = CompanyBrands.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
         all[id] = brand;
         CompanyBrands = all;
+    }
+
+    /// <summary>Takes a company's own branding off: it uses the shared one again.</summary>
+    public void RemoveBrandOf(string companyId) =>
+        CompanyBrands = CompanyBrands.Where(p => p.Key != companyId).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+
+    /// <summary>
+    /// The folder picked for each company on this PC, by company id: never shared, as a folder on one PC means nothing
+    /// on another. Empty text is one emptied here, whatever another PC had.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> CompanyFolders
+    {
+        get => store.GetSetting<Dictionary<string, string>>("company-folders") ?? [];
+        set => store.SetSetting("company-folders", value.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// A company's own folder on this PC, or none. One kept with the company, as earlier versions shared it, counts only
+    /// where it is there.
+    /// </summary>
+    public string? FolderOf(Webignite.Core.People.Company company)
+    {
+        if (CompanyFolders.TryGetValue(company.Id, out var here))
+            return here.Length > 0 ? here : null;
+        return company.Folder is { Length: > 0 } shared && Directory.Exists(shared) ? shared : null;
     }
 
     /// <summary>Where this PC is in the setup guide; null when it was never started here.</summary>

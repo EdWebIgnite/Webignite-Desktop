@@ -34,13 +34,31 @@ public sealed partial class FilesViewModel
         if (made is null)
             return;
         Record(new FileChange.Made([made]));
-        Load(keepSelection: false);
-        if (Items.OfType<FileRowViewModel>().FirstOrDefault(r => string.Equals(r.Entry.Path, made, StringComparison.OrdinalIgnoreCase)) is { } row)
+        ReadAgain(pick: made, rename: true);
+    }
+
+    // What was renamed or moved, in the results of a search: they follow, as the search isn't run again for it.
+    private void HitsFollow(IReadOnlyList<(string From, string To)> moves)
+    {
+        if (searchHits is not { } hits)
+            return;
+        var now = new Dictionary<string, FileHit>(StringComparer.OrdinalIgnoreCase);
+        foreach (var hit in hits.Values)
         {
-            Selected = [row];
-            Restored?.Invoke(Selected);
-            StartRename(row);
+            var path = moves.Select(m => FilePaths.Follow(hit.Entry.Path, m.From, m.To)).FirstOrDefault(p => p != hit.Entry.Path) ?? hit.Entry.Path;
+            now[path] = path == hit.Entry.Path ? hit : hit with { Entry = hit.Entry with { Path = path, Name = Path.GetFileName(path) } };
         }
+        searchHits = now;
+    }
+
+    // What was deleted, out of the results of a search.
+    private void HitsGo(IReadOnlyList<string> paths)
+    {
+        if (searchHits is not { } hits)
+            return;
+        foreach (var gone in paths.Where(p => !File.Exists(p) && !Directory.Exists(p)))
+            foreach (var hit in hits.Keys.Where(k => FilePaths.Follow(k, gone, "") != k).ToList())
+                hits.Remove(hit);
     }
 
     /// <summary>F2: the name becomes a box to type in. Enter keeps it, Esc puts it back.</summary>
@@ -81,15 +99,10 @@ public sealed partial class FilesViewModel
         try
         {
             var to = FileOps.Rename(row.Entry.Path, row.RenameText);
-            services.FileTags.Moved(row.Entry.Path, to);
-            Record(new FileChange.Renamed(row.Entry.Path, to));
             row.IsRenaming = false;
-            Load(keepSelection: false);
-            if (Items.OfType<FileRowViewModel>().FirstOrDefault(r => string.Equals(r.Entry.Path, to, StringComparison.OrdinalIgnoreCase)) is { } renamed)
-            {
-                Selected = [renamed];
-                Restored?.Invoke(Selected);
-            }
+            Followed([(row.Entry.Path, to)]);
+            Record(new FileChange.Renamed(row.Entry.Path, to));
+            ReadAgain(pick: to);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -97,6 +110,15 @@ public sealed partial class FilesViewModel
             row.RenameProblem = e.Message;
             return false;
         }
+    }
+
+    // Tags, clients' and projects' folders, Favourites and search results go with what was renamed or moved.
+    private void Followed(IReadOnlyList<(string From, string To)> moves)
+    {
+        HitsFollow(moves);
+        FolderOffers.Moved(services, moves);
+        if (moves.Any(m => Directory.Exists(m.To)))
+            PlacesChanged();
     }
 
     public static void CancelRename(FileRowViewModel row) => row.IsRenaming = false;
@@ -118,8 +140,10 @@ public sealed partial class FilesViewModel
         {
             Say($"Couldn't delete it: {e.Message}", problem: true);
         }
-        if (!disposed)
-            Load(keepSelection: false);
+        if (disposed)
+            return;
+        HitsGo(paths);
+        ReadAgain();
     }
 
     /// <summary>Ctrl+C. The view also puts the files on Windows' clipboard, to paste in other programs.</summary>
@@ -144,6 +168,9 @@ public sealed partial class FilesViewModel
         Say(Selected.Count == 1 ? $"Cut {Selected[0].Name}. Paste it where it should go." : $"Cut {Selected.Count} items.", problem: false);
     }
 
+    /// <summary>What was put on the clipboard last was cut, not copied.</summary>
+    public bool IsCutNow => services.FileClipboard.Cut;
+
     private void MarkCut()
     {
         foreach (var row in Items.OfType<FileRowViewModel>())
@@ -151,7 +178,7 @@ public sealed partial class FilesViewModel
     }
 
     /// <summary>Ctrl+V: what was copied or cut in Files goes here; failing that, files the view found on Windows' clipboard.</summary>
-    public void Paste(IReadOnlyList<string>? fromWindows = null)
+    public void Paste(IReadOnlyList<string>? fromWindows = null, bool cutInWindows = false)
     {
         if (NotInTagView())
             return;
@@ -163,7 +190,7 @@ public sealed partial class FilesViewModel
             Say("There's nothing to paste.", problem: false);
             return;
         }
-        Bring(paths, move: clipboard.Cut && clipboard.Paths.Count > 0);
+        Bring(paths, move: clipboard.Paths.Count > 0 ? clipboard.Cut : cutInWindows);
         if (clipboard.Cut)
             clipboard.Clear();
     }
@@ -182,29 +209,43 @@ public sealed partial class FilesViewModel
             Queue(paths, move, into);
             return;
         }
-        Try(() =>
+        var done = new List<(string From, string To)>();
+        var problem = "";
+        try
         {
             if (move)
-            {
-                var moved = FileOps.Move(paths, into);
-                foreach (var (from, to) in moved)
-                    services.FileTags.Moved(from, to);
-                if (moved.Count > 0)
-                    Record(new FileChange.Moved(moved));
-                var where = into == Folder ? "here" : "to " + Path.GetFileName(into.TrimEnd('\\', '/'));
-                Say(moved.Count == 1 ? $"Moved {Path.GetFileName(moved[0].To)} {where}." : $"Moved {moved.Count} items {where}.", problem: false);
-            }
+                FileOps.Move(paths, into, done);
             else
-            {
-                var made = FileOps.Copy(paths, into);
-                for (var i = 0; i < made.Count; i++)
-                    services.FileTags.Copied(paths[i], made[i]);
-                Record(new FileChange.Made(made));
-                var where = into == Folder ? "here" : "to " + Path.GetFileName(into.TrimEnd('\\', '/'));
-                Say(made.Count == 1 ? $"Copied {Path.GetFileName(made[0])} {where}." : $"Copied {made.Count} items {where}.", problem: false);
-            }
-        }, move ? "Couldn't move it" : "Couldn't copy it");
-        Load(keepSelection: false);
+                FileOps.Copy(paths, into, done);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            problem = e.Message;
+        }
+        // Those that went before one failed count too: their tags go with them, and Undo puts them back.
+        if (done.Count > 0 && move)
+        {
+            Followed(done);
+            Record(new FileChange.Moved(done));
+        }
+        else if (done.Count > 0)
+        {
+            foreach (var (from, to) in done)
+                services.FileTags.Copied(from, to);
+            Record(new FileChange.Made([.. done.Select(d => d.To)]));
+        }
+        var did = move ? "Moved" : "Copied";
+        if (problem.Length > 0)
+            Say($"Couldn't {(move ? "move" : "copy")} {(paths.Count == 1 ? "it" : "them all")}: {problem}"
+                + (done.Count > 0 ? $" {did} {done.Count} of {paths.Count} before that; Undo puts {(done.Count == 1 ? "it" : "them")} back." : ""), problem: true);
+        else if (done.Count == 0)
+            Say(paths.Count == 1 ? $"{Path.GetFileName(paths[0].TrimEnd('\\', '/'))} is here already." : "They're here already.", problem: false);
+        else
+        {
+            var where = into == Folder ? "here" : "to " + Path.GetFileName(into.TrimEnd('\\', '/'));
+            Say($"{did} {(done.Count == 1 ? Path.GetFileName(done[0].To) : $"{done.Count} items")} {where}.", problem: false);
+        }
+        ReadAgain();
     }
 
     /// <summary>Ctrl+Z: puts back the last rename, move, copy or new folder made here.</summary>
@@ -214,29 +255,34 @@ public sealed partial class FilesViewModel
         if (!changes.TryPeek(out var last))
             return;
         var back = false;
+        var made = last is FileChange.Made { Paths: var were } ? were : [];
+        IReadOnlyList<(string From, string To)> home = last switch
+        {
+            FileChange.Renamed r => [(r.To, r.From)],
+            FileChange.RenamedMany many => [.. many.Items.Select(i => (i.To, i.From))],
+            FileChange.Moved moved => [.. moved.Items.Select(i => (i.To, i.From))],
+            _ => [],
+        };
         Try(() =>
         {
-            last.Undo();
-            back = true;
-            // Tags go back with the file.
-            if (last is FileChange.Renamed renamed)
-                services.FileTags.Moved(renamed.To, renamed.From);
-            else if (last is FileChange.RenamedMany many)
-                foreach (var (from, to) in many.Items)
-                    services.FileTags.Moved(to, from);
-            else if (last is FileChange.Moved moved)
-                foreach (var (from, to) in moved.Items)
-                    services.FileTags.Moved(to, from);
-            Say("Put back: " + last.What.ToLowerInvariant() + ".", problem: false);
+            back = last.Undo();
+            Say(back ? "Put back: " + last.What.ToLowerInvariant() + "." : "Nothing was put back.", problem: false);
         }, "Couldn't put it back");
+        // Tags and links go back with the file. When a move went only part of the way back, those that did.
+        if (!back)
+            home = last is FileChange.Moved ? [.. home.Where(h => There(h.To) && !There(h.From))] : [];
+        Followed(home);
+        HitsGo(made);
         // One that failed stays, to try again once what was in the way is gone (a file open elsewhere).
         if (back || !last.CanTryAgain)
             changes.Pop();
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(UndoText));
         UndoCommand.NotifyCanExecuteChanged();
-        Load(keepSelection: false);
+        ReadAgain();
     }
+
+    private static bool There(string path) => File.Exists(path) || Directory.Exists(path);
 
     /// <summary>The path to put on the clipboard for "Copy path": the picked items', or this folder's.</summary>
     public string PathsToCopy() => Selected.Count == 0 ? Folder : string.Join(Environment.NewLine, SelectedPaths);
@@ -281,6 +327,12 @@ public sealed partial class FilesViewModel
     {
         if (Selected.Count == 1)
             Open(Selected[0]);
+        // In an Open box the files picked together are the pick, not something to open in their own programs.
+        else if (PickFile is { } pick)
+        {
+            if (Selected.FirstOrDefault(r => !r.IsFolder) is { } first)
+                pick(first);
+        }
         else
             foreach (var row in Selected.Where(r => !r.IsFolder))
                 Try(() => FileOps.Open(row.Entry.Path), "Couldn't open it");
@@ -334,19 +386,13 @@ public sealed partial class FilesViewModel
         if (FilePaths.Parent(path) is not { } parent)
             return;
         GoTo(parent);
-        if (Items.OfType<FileRowViewModel>().FirstOrDefault(r => string.Equals(r.Entry.Path, path, StringComparison.OrdinalIgnoreCase)) is { } found)
-        {
-            Selected = [found];
-            Restored?.Invoke(Selected);
-            PickChanged();
-        }
+        Pick(path);
     }
 
     // Tags changed here, in another Files tab or in Settings: the side list and the rows show it.
     private void TagsChanged(object? sender, EventArgs e)
     {
-        Places = BuildPlaces();
-        OnPropertyChanged(nameof(Places));
+        PlacesChanged();
         OnPropertyChanged(nameof(AllTags));
         if (ShowingTag is { } shown)
         {
@@ -359,7 +405,12 @@ public sealed partial class FilesViewModel
         }
         if (FilterTag is { } filter)
             FilterTag = services.FileTags.Tags.FirstOrDefault(t => t.Id == filter.Id);
-        Load(keepSelection: true);
+        ListTabs();
+        // Only a tag's own list has other files in it now; a folder has the same ones, with other tags.
+        if (IsTagView && !IsTypingName)
+            Load(keepSelection: true, scroll: false);
+        else
+            LayAgain();
     }
 
     private bool NotInTagView()

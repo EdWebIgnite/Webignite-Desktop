@@ -106,6 +106,13 @@ public static class FileTags
         return moved;
     }
 
+    /// <summary>
+    /// The same for several renamed or moved together. Each file follows its own move once, from where it was before any
+    /// of them: "scan 1" to "scan 2" and "scan 2" to "scan 3" leaves each tag on its own file.
+    /// </summary>
+    public static IReadOnlyList<TaggedFile> Moved(IEnumerable<TaggedFile> files, IReadOnlyList<(string From, string To)> moves) =>
+        [.. files.Select(f => moves.Select(m => Moved([f], m.From, m.To)).FirstOrDefault(m => m.Count > 0)).OfType<IReadOnlyList<TaggedFile>>().Select(m => m[0])];
+
     /// <summary>The tags a file has, in the order of the tag list. Tags since removed are left out.</summary>
     public static IReadOnlyList<FileTag> Of(IReadOnlyList<FileTag> all, TaggedFile? file) =>
         file is null || file.Tags.Count == 0 ? [] : [.. all.Where(t => file.Tags.Contains(t.Id))];

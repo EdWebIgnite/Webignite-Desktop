@@ -35,6 +35,11 @@ public partial class ChatView : UserControl
         // Enter is caught on its way in: the box, taking new lines, would otherwise keep Enter for itself.
         DraftBox.AddHandler(KeyDownEvent, DraftKeyDown, RoutingStrategies.Tunnel);
         // A file in a message can be dragged out; caught on the way in, as the button keeps the press for its click.
+        Scroller.ScrollChanged += (_, _) =>
+        {
+            if (IsAtEnd)
+                AtEndNow?.Invoke();
+        };
         Scroller.AddHandler(PointerPressedEvent, FilePressed, RoutingStrategies.Tunnel);
         Scroller.AddHandler(PointerMovedEvent, FileMoved, RoutingStrategies.Tunnel);
         Scroller.AddHandler(PointerReleasedEvent, FileReleased, RoutingStrategies.Tunnel);
@@ -72,6 +77,12 @@ public partial class ChatView : UserControl
     /// <summary>Shows the newest message at the bottom.</summary>
     public void ScrollToEnd() => Dispatcher.UIThread.Post(() => Scroller.ScrollToEnd(), DispatcherPriority.Background);
 
+    /// <summary>Scrolled to the newest message.</summary>
+    public event Action? AtEndNow;
+
+    /// <summary>The newest message is on screen, or as good as.</summary>
+    public bool IsAtEnd => Scroller.Offset.Y + Scroller.Viewport.Height >= Scroller.Extent.Height - 60;
+
     public void FocusDraft() => DraftBox.Focus();
 
     private static bool HasFiles(DragEventArgs e) => e.DataTransfer.Contains(DataFormat.File);
@@ -90,7 +101,7 @@ public partial class ChatView : UserControl
         if (dragging || DataContext is not ChatViewModel chat || e.DataTransfer.TryGetFiles() is not { } files)
             return;
         e.Handled = true;
-        chat.AddFiles(files.Select(f => f.TryGetLocalPath()).OfType<string>());
+        chat.AddFilesAsync([.. files.Select(f => f.TryGetLocalPath()).OfType<string>()]).Forget("Attaching files in the chat", tell: true);
         DraftBox.Focus();
     }
 
@@ -120,7 +131,7 @@ public partial class ChatView : UserControl
         {
             case ChatPaste.Files:
                 if (await clipboard.TryGetFilesAsync() is { } items)
-                    chat.AddFiles(items.Select(i => i.TryGetLocalPath()).OfType<string>());
+                    await chat.AddFilesAsync([.. items.Select(i => i.TryGetLocalPath()).OfType<string>()]);
                 break;
             case ChatPaste.Picture:
                 if (await clipboard.TryGetBitmapAsync() is { } bitmap)
@@ -178,7 +189,7 @@ public partial class ChatView : UserControl
     private async Task AttachAsync()
     {
         if (DataContext is ChatViewModel chat)
-            chat.AddFiles(await Picker.Files(this, "Attach files", many: true));
+            await chat.AddFilesAsync([.. await Picker.Files(this, "Attach files", many: true)]);
     }
 
     // A file in a message: right-click to open, copy or save it.

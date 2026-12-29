@@ -82,6 +82,18 @@ public partial class MyPagesView : UserControl
     }
 
     // Enter in a task's name or time on a widget is "done": the typing leaves it, which keeps what was typed.
+    private static TasksBody? TasksOf(object? box) =>
+        (box as Control)?.GetVisualAncestors().OfType<Control>().Select(c => c.DataContext).OfType<TasksBody>().FirstOrDefault();
+
+    private void TaskBoxEntered(object? sender, Avalonia.Input.FocusChangedEventArgs e) => TasksOf(sender)?.SetTyping(true);
+
+    // After the box has handed over what was typed, which it does as the cursor leaves it.
+    private void TaskBoxLeft(object? sender, Avalonia.Input.FocusChangedEventArgs e)
+    {
+        if (TasksOf(sender) is { } tasks)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => tasks.SetTyping(false));
+    }
+
     private void TaskNameKey(object? sender, Avalonia.Input.KeyEventArgs e)
     {
         if (e.Key != Avalonia.Input.Key.Enter)

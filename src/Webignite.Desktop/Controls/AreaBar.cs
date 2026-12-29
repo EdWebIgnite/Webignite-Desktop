@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
@@ -57,6 +58,8 @@ public sealed class AreaBar : Control
     public AreaBar()
     {
         Cursor = new Cursor(StandardCursorType.Hand);
+        // One stop for Tab, as a row of tabs is: the arrows go along it, Enter or Space opens the one with the ring.
+        Focusable = true;
         // An area's colour changed in Settings, Colours (or another look) is in the resources: draw it again.
         ResourcesChanged += (_, _) => InvalidateVisual();
     }
@@ -239,6 +242,8 @@ public sealed class AreaBar : Control
             if (lit >= 0 && lit < places.Count)
                 context.DrawRectangle(wash, null, new RoundedRect(Current(lit), Corner), OnShadow);
         }
+        if (keyed && IsFocused && at >= 0 && at < places.Count && OnForeground is { } ring)
+            context.DrawRectangle(null, new Pen(ring, 1.5), new RoundedRect(places[at].Deflate(1), Cards ? CardCorner : Corner));
         for (var i = 0; i < tabs.Count && i < places.Count; i++)
         {
             var tab = tabs[i];
@@ -277,6 +282,46 @@ public sealed class AreaBar : Control
         var at = places.FindIndex(place => place.Contains(point));
         return at >= 0 && Tabs is { } tabs && at < tabs.Count ? tabs[at] : null;
     }
+
+    // The tab the keyboard is on, shown with a ring once the keyboard is used.
+    private int at = -1;
+    private bool keyed;
+
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        at = Math.Max(0, Tabs is { } tabs ? tabs.ToList().FindIndex(t => t.IsOn) : 0);
+        keyed = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+        InvalidateVisual();
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        keyed = false;
+        InvalidateVisual();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || Tabs is not { Count: > 0 } tabs || e.KeyModifiers != KeyModifiers.None)
+            return;
+        switch (e.Key)
+        {
+            case Key.Left: at = Math.Max(0, at - 1); break;
+            case Key.Right: at = Math.Min(tabs.Count - 1, at + 1); break;
+            case Key.Home: at = 0; break;
+            case Key.End: at = tabs.Count - 1; break;
+            case Key.Enter or Key.Space when at >= 0 && at < tabs.Count: tabs[at].PickCommand.Execute(null); break;
+            default: return;
+        }
+        keyed = true;
+        e.Handled = true;
+        InvalidateVisual();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AreaBarPeer(this);
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {

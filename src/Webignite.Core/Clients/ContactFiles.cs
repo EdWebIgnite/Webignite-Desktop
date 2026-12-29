@@ -33,6 +33,16 @@ public static class ContactFiles
                 Line(text, "CATEGORIES", string.Join(',', person.Groups.Select(Escape)));
             if (person.Notes is { Length: > 0 } notes)
                 Line(text, "NOTE", Escape(notes));
+            if (person.Birthday is { } born && PeopleNotes.IsReal(born))
+                Line(text, born.Year is null ? "BDAY;X-APPLE-OMIT-YEAR=1604" : "BDAY", string.Create(CultureInfo.InvariantCulture, $"{born.Year ?? NoYear:0000}-{born.Month:00}-{born.Day:00}"));
+            foreach (var remember in person.Preferences)
+                Line(text, "X-REMEMBER", Escape(remember));
+            if (person.Assistant?.Name is { Length: > 0 } helper)
+                Line(text, "X-ASSISTANT", Escape(helper));
+            if (person.Assistant?.Email is { Length: > 0 } helperEmail)
+                Line(text, "X-ASSISTANT-EMAIL", Escape(helperEmail));
+            if (person.Assistant?.Phone is { Length: > 0 } helperPhone)
+                Line(text, "X-ASSISTANT-PHONE", Escape(helperPhone));
             text.Append("END:VCARD\r\n");
         }
         return text.ToString();
@@ -95,9 +105,52 @@ public static class ContactFiles
                 case "NOTE" when current is not null:
                     current = current with { Notes = Unescape(value).Trim() };
                     break;
+                case "BDAY" when current is not null:
+                    current = current with { Birthday = ReadBirthday(Unescape(value)) ?? current.Birthday };
+                    break;
+                case "X-REMEMBER" when current is not null:
+                    current = current with { Preferences = [.. current.Preferences, Unescape(value).Trim()] };
+                    break;
+                case "X-ASSISTANT" or "X-MS-ASSISTANT" when current is not null:
+                    current = current with { Assistant = (current.Assistant ?? Nobody) with { Name = Unescape(value).Trim() } };
+                    break;
+                case "X-ASSISTANT-EMAIL" when current is not null:
+                    current = current with { Assistant = (current.Assistant ?? Nobody) with { Email = Unescape(value).Trim() } };
+                    break;
+                case "X-ASSISTANT-PHONE" when current is not null:
+                    current = current with { Assistant = (current.Assistant ?? Nobody) with { Phone = Unescape(value).Trim() } };
+                    break;
             }
         }
         return people;
+    }
+
+    private static readonly PersonAssistant Nobody = new(null, null, null);
+
+    // The year phones write for a birthday whose year isn't known. It is a leap year, so the 29th of February fits.
+    private const int NoYear = 1604;
+
+    /// <summary>
+    /// A birthday as files have it: "1980-03-14", "19800314", "--03-14" with no year, "14 March 1980", "14 March", or as this
+    /// PC writes a date. Null when it isn't a real day.
+    /// </summary>
+    internal static Birthday? ReadBirthday(string? text)
+    {
+        var typed = (text ?? "").Trim();
+        if (typed.IndexOf('T', StringComparison.Ordinal) is > 5 and var time && char.IsDigit(typed[time - 1]))
+            typed = typed[..time]; // "1980-03-14T00:00:00Z"
+        if (typed.Length == 0)
+            return null;
+        Birthday? found = null;
+        if (typed.StartsWith("--", StringComparison.Ordinal) && typed[2..].Replace("-", "", StringComparison.Ordinal) is { Length: 4 } day && int.TryParse(day, NumberStyles.None, CultureInfo.InvariantCulture, out var both))
+            found = new Birthday(both % 100, both / 100);
+        else if (DateOnly.TryParseExact(typed, ["yyyy-MM-dd", "yyyyMMdd", "d MMMM yyyy", "d MMM yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var full))
+            found = new Birthday(full.Day, full.Month, full.Year == NoYear ? null : full.Year);
+        else if (DateOnly.TryParseExact(typed + " 2024", ["d MMMM yyyy", "d MMM yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var yearless))
+            found = new Birthday(yearless.Day, yearless.Month);
+        else if (typed.Any(char.IsDigit) && DateOnly.TryParse(typed, CultureInfo.CurrentCulture, DateTimeStyles.None, out var here))
+            found = new Birthday(here.Day, here.Month, here.Year);
+        return found is not null && PeopleNotes.IsReal(found) ? found : null;
     }
 
     private static void Line(StringBuilder text, string name, string value)
@@ -211,13 +264,15 @@ public static class ContactFiles
     /// <summary>Everyone as a CSV file for a spreadsheet: one row a person, extra addresses and numbers joined with "; ".</summary>
     public static string ToCsv(IEnumerable<Person> people, Func<string?, string?> clientName)
     {
-        var text = new StringBuilder("Name,Role,Client,Company,Email,Other emails,Phone,Other phones,Groups,Notes\r\n");
+        var text = new StringBuilder("Name,Role,Client,Company,Email,Other emails,Phone,Other phones,Groups,Notes,Birthday,Remember,Assistant,Assistant email,Assistant phone\r\n");
         foreach (var p in people)
         {
             text.AppendJoin(',', new[]
             {
                 p.Name, p.Role, clientName(p.ClientId), p.Company, p.Email, string.Join("; ", p.Emails.Skip(1).Select(e => e.Value)),
                 p.Phone, string.Join("; ", p.Phones.Skip(1).Select(e => e.Value)), string.Join("; ", p.Groups), p.Notes,
+                p.Birthday is { } born && PeopleNotes.IsReal(born) ? PeopleNotes.Show(born) : null, string.Join('\n', p.Preferences),
+                p.Assistant?.Name, p.Assistant?.Email, p.Assistant?.Phone,
             }.Select(Cell)).Append("\r\n");
         }
         return text.ToString();
@@ -248,21 +303,31 @@ public static class ContactFiles
         var name = Col("name", "full name", "display name");
         var first = Col("first name", "given name");
         var last = Col("last name", "family name", "surname");
-        var company = Col("company", "organisation", "organization", "organization 1 - name");
+        var company = Col("company", "organisation", "organization", "organization name", "organization 1 - name");
         var client = Col("client");
-        var role = Col("role", "job title", "title", "organization 1 - title");
+        // Outlook's own Title is "Mr" or "Dr", next to Job Title, which is looked for first.
+        var role = Col("role", "job title", "organization title", "organization 1 - title", "title");
         var notes = Col("notes");
-        var groups = Col("groups", "categories", "group membership");
+        var groups = Col("groups", "categories", "group membership", "labels");
+        var born = Col("birthday");
+        var remember = Col("remember");
+        var helper = Col("assistant", "assistant's name");
+        var helperEmail = Col("assistant email");
+        var helperPhone = Col("assistant phone", "assistant's phone");
+        // "E-mail 2 Display Name", "E-mail Type" and "Phone 1 - Label" say something about an address or number; they aren't one.
+        // The assistant's are the assistant's.
+        static bool IsWay(string header) => !header.EndsWith("display name", StringComparison.Ordinal) && !header.EndsWith("type", StringComparison.Ordinal)
+            && !header.EndsWith("label", StringComparison.Ordinal) && !header.StartsWith("assistant", StringComparison.Ordinal) && !header.Contains("phonetic", StringComparison.Ordinal);
         var people = new List<Person>();
         foreach (var row in rows.Skip(1))
         {
             var full = Get(row, name);
             if (full.Length == 0)
                 full = string.Join(' ', new[] { Get(row, first), Get(row, last) }.Where(p => p.Length > 0));
-            var emails = All(row, h => h.Contains("e-mail", StringComparison.Ordinal) || h.Contains("email", StringComparison.Ordinal))
+            var emails = All(row, h => IsWay(h) && (h.Contains("e-mail", StringComparison.Ordinal) || h.Contains("email", StringComparison.Ordinal)))
                 .Where(v => v.Contains('@')).SelectMany(v => v.Split([';', ':'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 .Where(v => v.Contains('@')).Distinct(StringComparer.OrdinalIgnoreCase).Select((v, i) => new ContactWay(i == 0 ? "Work" : "Other", v)).ToList();
-            var phones = All(row, h => (h.Contains("phone", StringComparison.Ordinal) || h.Contains("mobile", StringComparison.Ordinal)) && !h.Contains("type", StringComparison.Ordinal))
+            var phones = All(row, h => IsWay(h) && (h.Contains("phone", StringComparison.Ordinal) || h.Contains("mobile", StringComparison.Ordinal)))
                 .SelectMany(v => v.Split([';', ':'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 .Distinct().Select((v, i) => new ContactWay(i == 0 ? "Mobile" : "Work", v)).ToList();
             if (full.Length == 0)
@@ -283,6 +348,9 @@ public static class ContactFiles
                 Phones = phones,
                 Groups = ContactRules.Groups(Get(row, groups).Replace(" ::: ", ",", StringComparison.Ordinal).Replace(';', ',').Split(',')
                     .Where(g => !g.Trim().StartsWith('*'))), // Google's "* myContacts" isn't a group
+                Birthday = ReadBirthday(Get(row, born)),
+                Preferences = [.. Get(row, remember).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+                Assistant = new PersonAssistant(Get(row, helper), Get(row, helperEmail), Get(row, helperPhone)) is { IsEmpty: false } theirs ? theirs : null,
                 Created = now,
                 Changed = now,
             });
@@ -310,7 +378,7 @@ public static class ContactFiles
         var names = new HashSet<string>(existing.Where(p => p.Emails.Count == 0).Select(p => ClientDirectory.Key(p.Name)));
         var add = new List<Person>();
         var already = 0;
-        foreach (var person in imported)
+        foreach (var person in imported.Select(OnlyRealAddresses))
         {
             var known = person.Emails.Count > 0 ? person.Emails.Any(e => emails.Contains(e.Value)) : names.Contains(ClientDirectory.Key(person.Name));
             if (known)
@@ -325,6 +393,19 @@ public static class ContactFiles
             add.Add(ContactRules.Tidy(person with { ClientId = person.ClientId ?? ClientDirectory.Find(clients, person.Company)?.Id }));
         }
         return new ImportPlan(add, already);
+    }
+
+    // An address that can't be one is kept in the notes: Contacts wouldn't take the person with it, and they'd be left out.
+    private static Person OnlyRealAddresses(Person person)
+    {
+        static bool Fine(string? address) => string.IsNullOrWhiteSpace(address) || Webignite.Core.Mail.Addresses.LooksValid(address.Trim());
+        var bad = person.Emails.Select(e => e.Value).Append(person.Assistant?.Email).Where(a => !Fine(a)).Select(a => a!.Trim()).ToList();
+        return bad.Count == 0 ? person : person with
+        {
+            Emails = [.. person.Emails.Where(e => Fine(e.Value))],
+            Assistant = Fine(person.Assistant?.Email) ? person.Assistant : person.Assistant! with { Email = null },
+            Notes = string.Join('\n', new[] { person.Notes, "Address that couldn't be read: " + string.Join(", ", bad) }.Where(n => !string.IsNullOrWhiteSpace(n))),
+        };
     }
 
     /// <summary>"Added 12 people. 3 were in Contacts already."</summary>

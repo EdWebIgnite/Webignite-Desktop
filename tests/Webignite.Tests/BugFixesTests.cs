@@ -213,7 +213,8 @@ public sealed class BugFixesTests
         Assert.InRange(days[^1], new(2027, 4, 26), new(2027, 5, 2));
         Assert.Equal([new(2027, 1, 31), new(2027, 3, 31)], InviteRepeats.Days("FREQ=MONTHLY;COUNT=2", new(2027, 1, 31), [], new(2027, 1, 31))!);
         Assert.Equal([new(2026, 11, 27), new(2026, 12, 25)], InviteRepeats.Days("FREQ=MONTHLY;BYDAY=-1FR;COUNT=2", new(2026, 11, 27), [], new(2026, 11, 27))!);
-        Assert.Null(InviteRepeats.Days("FREQ=YEARLY", new(2026, 11, 2), [], new(2026, 11, 2)));
+        // A yearly one is read two years ahead (P40).
+        Assert.Equal([new(2026, 11, 2), new(2027, 11, 2), new(2028, 11, 2)], InviteRepeats.Days("FREQ=YEARLY", new(2026, 11, 2), [], new(2026, 11, 2))!);
     }
 
     [Fact] // X4

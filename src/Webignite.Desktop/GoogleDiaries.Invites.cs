@@ -27,15 +27,16 @@ public sealed partial class GoogleDiaries
     /// Puts a meeting from a mail in the calendar, in Google too for a diary read from there. When Google can't take it,
     /// it is kept on this PC and that is said. <paramref name="entries"/> is every date of it, the first one first.
     /// </summary>
+    /// <param name="everyDate">Whether a repeating one goes in on all its dates; Google works them out from its rule, also one not understood here.</param>
     /// <param name="answer">What the person said to it, put on the meeting when Google has it already; null when they only added it.</param>
-    public async Task<(IReadOnlyList<CalendarEvent> Made, string? Note)> PutInviteAsync(MeetingInvite invite, IReadOnlyList<CalendarEvent> entries, DiaryCalendar? diary, InviteAnswer? answer, Action? undone = null)
+    public async Task<(IReadOnlyList<CalendarEvent> Made, string? Note)> PutInviteAsync(MeetingInvite invite, IReadOnlyList<CalendarEvent> entries, DiaryCalendar? diary, InviteAnswer? answer, Action? undone = null, bool everyDate = true)
     {
         var first = entries[0];
         string? note = null;
         if (IsOn && diary?.GoogleId is { Length: > 0 } calendar && services.Google is { } google)
         {
-            // Google keeps no link of ours on an entry, so it goes in the notes, where it is read back from.
-            var there = first.JoinLink is { } link && MeetingInvites.JoinLink(first.Notes) is null ? first with { Notes = string.Join("\n\n", new[] { first.Notes, link }.OfType<string>()) } : first;
+            var taken = false;
+            var there = GoogleEvents.WithLink(first);
             try
             {
                 var zoneId = services.Settings.Diaries.TheirZone;
@@ -46,8 +47,9 @@ public sealed partial class GoogleDiaries
                         ? await google.PatchEventAsync(calendar, (string)one["id"]!, change, CancellationToken.None, tell: false) : one);
                 if (had.Count == 0)
                     meetings.Add(invite.InviteId is { } uid
-                        ? await google.ImportEventAsync(calendar, GoogleEvents.Import(there, zoneId, uid, entries.Count > 1 ? invite.Repeats : null, invite.LeftOut), CancellationToken.None)
+                        ? await google.ImportEventAsync(calendar, GoogleEvents.Import(there, zoneId, uid, everyDate ? invite.Repeats : null, invite.LeftOut), CancellationToken.None)
                         : await google.InsertEventAsync(calendar, GoogleEvents.New(there, zoneId, []), CancellationToken.None));
+                taken = true;
                 var kept = await KeepAsync(google, diary, calendar, meetings, there, invite.OneDate);
                 if (kept.Count > 0)
                 {
@@ -60,10 +62,15 @@ public sealed partial class GoogleDiaries
                     Told();
                     return (kept, null);
                 }
+                Told();
+                return ([], InGoogleNow);
             }
             catch (Exception e) when (e is GoogleCalendarException or HttpRequestException or Webignite.Xero.XeroException or TaskCanceledException)
             {
                 Webignite.Data.AppLog.Write("Putting a meeting in Google", e);
+                // Google has it: a copy kept here as well would show twice once Google's is read.
+                if (taken)
+                    return ([], InGoogleNow);
                 note = (e is GoogleCalendarException ? e.Message : "Google couldn't be reached.") + " The meeting is in the calendar on this PC only.";
             }
         }
@@ -73,6 +80,8 @@ public sealed partial class GoogleDiaries
         Told();
         return (made, note);
     }
+
+    private const string InGoogleNow = "The meeting is in Google Calendar. It shows here the next time your calendar is read.";
 
     /// <summary>
     /// Takes a meeting from an invite out again, with Undo: it was cancelled, or the person declined it. In Google the
@@ -142,10 +151,14 @@ public sealed partial class GoogleDiaries
             try
             {
                 var zone = Zone(services.Settings.Diaries.TheirZone);
-                if ((await StandingAsync(google, calendar, uid)).Select(m => GoogleEvents.Read(m, diary, calendar, zone))
-                    .FirstOrDefault(m => m is not null && m.GoogleId == id && m.Date == moved.Date && m.Start == moved.Start) is { } there)
+                var there = (await StandingAsync(google, calendar, uid)).Where(m => (string?)m["id"] == id)
+                    .SelectMany(m => GoogleEvents.ReadDays(m, diary, calendar, zone, DateOnly.MinValue, DateOnly.MaxValue)).ToList();
+                if (there.Count > 0 && EventDays.Starts(there[0]) == EventDays.Starts(moved) && there[0].Span?.To == moved.Span?.To)
                 {
-                    services.Store.SaveEvent(there with { MailId = moved.MailId, Customer = moved.Customer, TimeZone = moved.TimeZone });
+                    foreach (var part in there)
+                        services.Store.SaveEvent(part with { MailId = moved.MailId, Customer = moved.Customer, TimeZone = moved.TimeZone, InviteSequence = moved.InviteSequence, InviteStamp = moved.InviteStamp });
+                    if (there.Count > 1 || was.Span is not null)
+                        lastRead = DateTimeOffset.MinValue;
                     Told();
                     return null;
                 }
@@ -207,7 +220,11 @@ public sealed partial class GoogleDiaries
             IReadOnlyList<JsonObject> dates = one["recurrence"] is JsonArray
                 ? await google.DatesAsync(calendar, (string)one["id"]!, new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue)), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue)), CancellationToken.None) : [one];
             foreach (var entry in dates.SelectMany(d => GoogleEvents.ReadDays(d, diary.Key, calendar, zone, DateOnly.MinValue, DateOnly.MaxValue)))
-                kept.Add(services.Store.SaveEvent(entry with { MailId = first.MailId, Customer = first.Customer, TimeZone = first.TimeZone, InviteId = first.InviteId ?? entry.InviteId, JoinLink = entry.JoinLink ?? first.JoinLink }));
+                kept.Add(services.Store.SaveEvent(entry with
+                {
+                    MailId = first.MailId, Customer = first.Customer, TimeZone = first.TimeZone, InviteId = first.InviteId ?? entry.InviteId, JoinLink = entry.JoinLink ?? first.JoinLink,
+                    InviteSequence = first.InviteSequence ?? entry.InviteSequence, InviteStamp = first.InviteStamp,
+                }));
         }
         return [.. kept.OrderBy(e => e.Date)];
     }

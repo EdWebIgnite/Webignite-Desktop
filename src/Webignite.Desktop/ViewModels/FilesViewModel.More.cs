@@ -28,7 +28,7 @@ public partial class FilesViewModel
         services.Drafts.Open(new MailDraft(mailbox, null, subject, "") { Attachments = attachments });
     }
 
-    public bool CanMarkup => Selected is [{ IsFolder: false } one] && QuickActions.CanRotate(one.Name);
+    public bool CanMarkup => Selected is [{ IsFolder: false } one] && QuickActions.IsStillPicture(one.Name);
 
     public void MarkupPicked()
     {

@@ -231,6 +231,8 @@ public enum FolderDiff
     OnlyLeft,
     OnlyRight,
     Different,
+    /// <summary>In both, but one couldn't be read, so whether they are the same isn't known.</summary>
+    NotRead,
 }
 
 public sealed record FolderRow(string Path, FolderDiff Kind, FolderItem? Left, FolderItem? Right);
@@ -240,9 +242,9 @@ public static class FolderCompare
 {
     /// <summary>
     /// A row for every file in either folder, in path order. Files of different sizes differ; files of the same
-    /// size and time are taken as the same; the rest are read, through <paramref name="sameContent"/>.
+    /// size and time are taken as the same; the rest are read, through <paramref name="sameContent"/>, which gives null for one it couldn't read.
     /// </summary>
-    public static IReadOnlyList<FolderRow> Rows(IEnumerable<FolderItem> left, IEnumerable<FolderItem> right, Func<string, bool> sameContent)
+    public static IReadOnlyList<FolderRow> Rows(IEnumerable<FolderItem> left, IEnumerable<FolderItem> right, Func<string, bool?> sameContent)
     {
         var lefts = left.ToDictionary(f => f.RelativePath, StringComparer.OrdinalIgnoreCase);
         var rights = right.ToDictionary(f => f.RelativePath, StringComparer.OrdinalIgnoreCase);
@@ -254,7 +256,8 @@ public static class FolderCompare
             var kind = l is null ? FolderDiff.OnlyRight
                 : r is null ? FolderDiff.OnlyLeft
                 : l.Size != r.Size ? FolderDiff.Different
-                : l.Modified == r.Modified || sameContent(path) ? FolderDiff.Same : FolderDiff.Different;
+                : l.Modified == r.Modified ? FolderDiff.Same
+                : sameContent(path) switch { true => FolderDiff.Same, false => FolderDiff.Different, null => FolderDiff.NotRead };
             rows.Add(new FolderRow(path, kind, l, r));
         }
         return rows;
@@ -265,6 +268,7 @@ public static class FolderCompare
         FolderDiff.OnlyLeft => "Only on the left",
         FolderDiff.OnlyRight => "Only on the right",
         FolderDiff.Different => "Different",
+        FolderDiff.NotRead => "Couldn't be read",
         _ => "The same",
     };
 
@@ -274,9 +278,14 @@ public static class FolderCompare
         var different = rows.Count(r => r.Kind == FolderDiff.Different);
         var onlyLeft = rows.Count(r => r.Kind == FolderDiff.OnlyLeft);
         var onlyRight = rows.Count(r => r.Kind == FolderDiff.OnlyRight);
+        var notRead = rows.Count(r => r.Kind == FolderDiff.NotRead);
         var all = different + onlyLeft + onlyRight;
+        // Not counted as different, nor as the same: nobody looked.
+        var unknown = notRead == 0 ? "" : notRead == 1 ? " 1 file couldn't be read, so it wasn't compared." : $" {notRead:N0} files couldn't be read, so they weren't compared.";
         if (rows.Count == 0)
             return "Both folders are empty.";
+        if (all == 0 && notRead > 0)
+            return "Nothing differs in what could be read." + unknown;
         if (all == 0)
             return rows.Count == 1 ? "The two folders hold the same file." : $"The two folders hold the same {rows.Count:N0} files.";
         var parts = new List<string>();
@@ -286,7 +295,7 @@ public static class FolderCompare
             parts.Add($"{onlyLeft:N0} only on the left");
         if (onlyRight > 0)
             parts.Add($"{onlyRight:N0} only on the right");
-        return $"{all:N0} of {rows.Count:N0} files differ: " + string.Join(", ", parts) + ".";
+        return $"{all:N0} of {rows.Count:N0} files differ: " + string.Join(", ", parts) + "." + unknown;
     }
 }
 
@@ -334,6 +343,16 @@ public static class Duplicates
         var wanted = set.Paths.Where(ticked.Contains).ToList();
         return wanted.Count < set.Paths.Count ? wanted : Extras(set);
     }
+
+    /// <summary>What the list or the search left out, to say after the summary; empty when it is all there.</summary>
+    /// <param name="found">Sets found.</param>
+    /// <param name="shown">Sets in the list.</param>
+    /// <param name="most">The most files looked at, when there were more than that.</param>
+    /// <param name="onlineOnly">Files kept only online.</param>
+    public static string LeftOut(int found, int shown, int? most, int onlineOnly) =>
+        (found > shown ? $" The {shown:N0} sets that free the most are listed; the rest follow as those go." : "")
+        + (most is { } files ? $" Only the first {files:N0} files were looked at, so there may be more. Pick a folder further in to see the rest." : "")
+        + (onlineOnly == 0 ? "" : onlineOnly == 1 ? " 1 file kept only online was left out." : $" {onlineOnly:N0} files kept only online were left out.");
 
     /// <summary>"14 files are copies of others, in 5 sets. Removing the extra copies would free 340 MB."</summary>
     public static string Summary(IReadOnlyList<DuplicateSet> sets)

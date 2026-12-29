@@ -54,9 +54,10 @@ public sealed class WindowsNotifier : IDisposable
                 added = true;
                 onClick = clicked;
             }
-            else if (!added && Shell_NotifyIcon(Modify, ref data))
+            else if (Shell_NotifyIcon(added ? Add : Modify, ref data))
             {
-                // The icon was there already (left by a copy that ended badly): use it.
+                // The icon was there already (left by a copy that ended badly), or is gone since Windows Explorer
+                // started again: use it, or put it back.
                 added = true;
                 onClick = clicked;
             }

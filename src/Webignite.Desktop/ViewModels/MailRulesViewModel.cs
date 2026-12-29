@@ -65,9 +65,12 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
     }
 
     private IEnumerable<Choice<string?>> FoldersOf(string? accountId) => accountId is null ? [] :
-        Services.Store.ListMailFolders(accountId)
-            .Where(f => f.Role is FolderRole.Other or FolderRole.Archive or FolderRole.Junk)
-            .Select(f => new Choice<string?>(f.Name, f.Path));
+        Labelled(Services.Store.ListMailFolders(accountId));
+
+    // Snoozed isn't offered: nothing would bring the mail back out of it.
+    private static IEnumerable<Choice<string?>> Labelled(IReadOnlyList<MailFolder> folders) =>
+        folders.Where(f => f.Role is FolderRole.Other or FolderRole.Archive or FolderRole.Junk && !Snooze.IsSnoozeFolder(f))
+            .Select(f => new Choice<string?>(FolderLabels.Of(f, folders), f.Path));
 
     /// <summary>Reads the rules and the choices again, as mailboxes, folders and categories can change between visits.</summary>
     public void Load()
@@ -94,7 +97,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
     }
 
     private string Describe(MailRule rule) => MailRules.Describe(rule,
-        path => (rule.AccountId is null ? null : Services.Store.ListMailFolders(rule.AccountId).FirstOrDefault(f => f.Path == path)?.Name) ?? path,
+        path => rule.AccountId is null ? path : FolderLabels.Of(path, Services.Store.ListMailFolders(rule.AccountId)),
         keyword => owner.CategoryList.FirstOrDefault(c => c.Keyword.Equals(keyword, StringComparison.OrdinalIgnoreCase))?.Name ?? keyword)
         + (rule.AccountId is { } id && owner.Accounts.Count > 1 ? $" ({owner.Accounts.FirstOrDefault(a => a.Id == id)?.Address})" : "");
 
@@ -170,9 +173,11 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
         if (doing.Count == 0)
             return;
         Message = "Running the rules…";
-        await owner.RulesPart.RunRulesNow(doing);
+        var (changed, problem) = await owner.RulesPart.RunRulesNow(doing);
         owner.Reload();
-        Message = $"The rules changed {MailViewModel.Count(doing.Count)}. Undo puts it back.";
+        Message = problem is null ? $"The rules changed {MailViewModel.Count(changed)}. Undo puts it back."
+            : changed == 0 ? $"The rules changed nothing: {problem}"
+            : $"The rules changed {changed} of {doing.Count} messages, and Undo puts that back. The rest: {problem}";
     }
 
     [RelayCommand]

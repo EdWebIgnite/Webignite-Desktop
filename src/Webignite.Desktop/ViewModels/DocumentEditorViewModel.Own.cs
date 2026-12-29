@@ -165,7 +165,7 @@ public partial class DocumentEditorViewModel
                     AfterOwnChange();
                     return Task.CompletedTask;
                 },
-                Note = BrandedNote,
+                Note = services.Drafts.WithMailboxNote(CompanyIdNow, BrandedNote),
                 Layout = mail.Layout,
             });
             ShowXero(opened ? "" : MailDrafts.AnotherOpen, problem: !opened);

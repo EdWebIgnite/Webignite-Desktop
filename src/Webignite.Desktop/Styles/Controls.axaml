@@ -865,6 +865,9 @@
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />
   </Style>
+  <Style Selector="TextBox.inline.problem /template/ Border#PART_BorderElement, TextBox.inline.problem:pointerover /template/ Border#PART_BorderElement, TextBox.inline.problem:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource Attention}" />
+  </Style>
   <Style Selector="TextBox.inline.heading">
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontSize" Value="15" />
