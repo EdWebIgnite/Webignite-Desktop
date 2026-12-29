@@ -49,6 +49,22 @@ public sealed class InvoiceEmailTests
     }
 
     [Fact]
+    public void One_made_here_with_no_pay_link_leaves_out_the_words_that_offer_it()
+    {
+        var noLink = Karoo with { OnlineLink = null };
+        foreach (var template in new[] { new EmailTemplates().Invoice, new EmailTemplates().Reminder })
+        {
+            var filled = DocumentEmail.FillOwn(template, noLink with { DaysOverdue = 3 });
+            Assert.Empty(filled.Unfilled);
+            Assert.DoesNotContain("online", filled.Body, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("\n\n\n", filled.Body, StringComparison.Ordinal);
+            Assert.EndsWith("Webignite", filled.Body, StringComparison.Ordinal);
+        }
+        Assert.Equal("Thanks. See you soon.", DocumentEmail.FillOwn(new EmailTemplate("a", "Thanks. Pay at [Online Invoice Link]. See you soon."), noLink).Body);
+        Assert.Contains("https://in.xero.com/abc", DocumentEmail.FillOwn(new EmailTemplates().Invoice, Karoo).Body);
+    }
+
+    [Fact]
     public void Signature_pictures_are_checked_and_go_into_the_html()
     {
         byte[] png = [0x89, (byte)'P', (byte)'N', (byte)'G', 1, 2, 3];

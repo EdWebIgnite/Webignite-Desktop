@@ -344,8 +344,10 @@ public partial class DocumentEditorViewModel
     /// When Claude or ChatGPT changed this client's email or name and Eddie hasn't said it's right yet, what to say
     /// instead of emailing or making the Xero contact; null when there's nothing to check.
     /// </summary>
-    private string? ClientToCheck() =>
-        Webignite.Core.Clients.ClientDirectory.Find(services.Clients.List(), CustomerName) is { Check: { } check } client
+    private string? ClientToCheck() => ClientToCheck(services, CustomerName);
+
+    internal static string? ClientToCheck(AppServices services, string customer) =>
+        Webignite.Core.Clients.ClientDirectory.Find(services.Clients.List(), customer) is { Check: { } check } client
             ? $"{check.What} Open {client.Name}'s page and click It's right first, so nothing goes to the wrong address."
             : null;
 
@@ -402,7 +404,7 @@ public partial class DocumentEditorViewModel
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(Kind), ready.Values);
             var stamped = stored;
             var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Invoices);
-            var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? ready.ContactEmail, filled.Subject, filled.Body)
+            var opened = OpenMail(new MailDraft(mailbox, to ?? ready.ContactEmail, filled.Subject, filled.Body)
             {
                 Cc = cc,
                 Attachments = [pdf],

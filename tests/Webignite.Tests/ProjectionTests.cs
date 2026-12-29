@@ -70,6 +70,14 @@ public sealed class ProjectionTests
     }
 
     [Fact]
+    public void A_retainer_invoice_moved_to_another_month_is_counted_there()
+    {
+        var moved = RetainerSchedule.Move(Seo(Nov), Nov, Nov.AddDays(-2));
+        Assert.Empty(Projection.ExpectedIn(Nov, [], [moved], [], new HashSet<string>()));
+        Assert.Equal(Nov.AddDays(-2), Assert.Single(Projection.ExpectedIn(Nov.AddMonths(-1), [], [moved], [], new HashSet<string>())).Date);
+    }
+
+    [Fact]
     public void Paused_ended_and_not_started_retainers_are_left_out()
     {
         Retainer[] retainers =
