@@ -51,6 +51,12 @@ public static class PhoneSwipes
     }
 
     /// <summary>
+    /// Taken for a swipe as the thumb hooked sideways on landing, but going up or down from there: it is a scroll after
+    /// all. Only near where it started; a mail well on its way across stays the swipe's whatever the thumb does.
+    /// </summary>
+    public static bool IsScrollAfterAll(double dx, double dy) => Math.Abs(dx) < FlickFrom && Math.Abs(dy) >= 2 * Scrolls && Math.Abs(dy) > Math.Abs(dx);
+
+    /// <summary>
     /// Whether letting go does what the swipe is for: dragged far enough, or flicked that way. Dragged back the other way
     /// before letting go, it doesn't.
     /// </summary>

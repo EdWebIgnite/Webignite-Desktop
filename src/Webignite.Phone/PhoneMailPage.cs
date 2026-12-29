@@ -19,6 +19,11 @@ public static partial class PhoneMailPage
         "img{max-width:100%!important;height:auto!important}" +
         "table{max-width:100%!important}" +
         "pre{white-space:pre-wrap;font:inherit}" +
+        // A mail that locks its page (overflow hidden, a fixed height or place) can't be scrolled at all; Gmail takes no
+        // notice of that either. The odd selectors outweigh the mail's own rules, which come after these.
+        "html:root:not(#ignis),html:root:not(#ignis) body:not(#ignis){overflow:visible!important;height:auto!important;" +
+        "max-height:none!important;position:static!important}" +
+        "html:root:not(#ignis),html:root:not(#ignis) *{touch-action:auto!important}" +
         "blockquote{margin:8px 0 8px 4px;padding-left:10px;border-left:3px solid #9aa0a6}" +
         "</style>";
 

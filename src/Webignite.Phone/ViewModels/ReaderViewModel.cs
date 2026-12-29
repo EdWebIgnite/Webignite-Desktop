@@ -294,11 +294,7 @@ public sealed partial class ReaderViewModel(PhoneShell shell, MailAccount accoun
     {
         IsAskingToDelete = false;
         var gone = Summary;
-        if (await Busy(() => Services.MailAsync(async mail =>
-            {
-                await mail.DeleteAsync(Account, [gone]);
-                Services.Recount(Account.Id, MailFolders.MoveChange([gone], []));
-            })))
+        if (await Busy(() => Services.MailAsync(mail => mail.DeleteAsync(Account, [gone]))))
         {
             Shell.Done(this);
             Shell.Tell("Deleted for good.");

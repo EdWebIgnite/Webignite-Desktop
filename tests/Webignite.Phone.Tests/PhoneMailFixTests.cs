@@ -426,6 +426,22 @@ public sealed class PhoneMailFixTests : IAsyncDisposable
         // Undo: back in the inbox, and off Archive's count.
         await shell.Note!.ActCommand.ExecuteAsync(null);
         await Until(() => Kept("INBOX.Archive").Unread == 0 && Kept("INBOX").Unread == 1);
+        // The server agrees: a check of the inbox, which mail coming back sets off, leaves the count as it is.
+        await shell.BringAsync(eddie.Id);
+        Assert.Equal(1, Kept("INBOX").Unread);
+    }
+
+    [Fact]
+    public async Task The_counts_are_right_the_moment_a_move_is_done_whatever_check_is_waiting_behind_it()
+    {
+        first.Unread.Add(1);
+        await Inbox();
+        var mail = Assert.Single(shell.Services.Store.ListMailSummaries(eddie.Id, "INBOX", 10));
+        // Counted as part of the move, before the mailbox is let go to a check, which keeps the server's own count.
+        var moved = await shell.Services.MailAsync(m => m.ArchiveAsync(eddie, [mail]));
+        Assert.Equal((0, 1), (Kept("INBOX").Unread, Kept("INBOX.Archive").Unread));
+        await Task.WhenAll(shell.PutBackAsync(eddie, moved), shell.BringAsync(eddie.Id));
+        Assert.Equal((1, 0), (Kept("INBOX").Unread, Kept("INBOX.Archive").Unread));
     }
 
     [Fact]

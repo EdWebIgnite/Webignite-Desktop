@@ -119,6 +119,7 @@ public sealed class SwipeRow : Decorator
             return;
         pressedAt = e.GetPosition(this);
         swiping = false;
+        keeps = false;
         moved = 0;
         // Darkened once the finger has rested a moment, as Android does it: a scroll starts sooner, and no row flashes for it.
         var mine = ++press;
@@ -155,7 +156,12 @@ public sealed class SwipeRow : Decorator
     private void Moved(object? sender, PointerEventArgs e)
     {
         if (pressedAt is not { } from || Child is null)
+        {
+            // Held until it was picked, and then moved: the list scrolls for it.
+            if (keeps)
+                GiveBack(e);
             return;
+        }
         var at = e.GetPosition(this);
         var (dx, dy) = (at.X - from.X, at.Y - from.Y);
         if (!swiping)
@@ -166,11 +172,13 @@ public sealed class SwipeRow : Decorator
                     // Up or down: the list scrolls, this row stays put.
                     pressedAt = null;
                     IsPressed = false;
+                    GiveBack(e);
                     return;
                 case null:
                     // Too little to say yet. Until it is said, the list's own scrolling and pull-down don't get to see
                     // the finger: they would take it for themselves after a few dots up or down, swipe or not.
-                    e.PreventGestureRecognition();
+                    keeps = true;
+                    ScrollHold.Keep(e);
                     return;
             }
             swiping = true;
@@ -179,9 +187,16 @@ public sealed class SwipeRow : Decorator
             // From here the finger is this row's: the list under it no longer scrolls.
             e.Pointer.Capture(this);
         }
+        else if (PhoneSwipes.IsScrollAfterAll(dx, dy))
+        {
+            Reset();
+            GiveBack(e);
+            return;
+        }
         // A thumb goes across in an arc. Unless told so on every move, the list starts scrolling as soon as the finger
         // has drifted a little up or down, takes the finger, and the mail springs back.
-        e.PreventGestureRecognition();
+        keeps = true;
+        ScrollHold.Keep(e);
         // Only the ways that do something move the row.
         Slide(dx switch
         {
@@ -196,6 +211,15 @@ public sealed class SwipeRow : Decorator
         if (acts != willAct && (willAct = acts))
             Motion.Buzz?.Invoke();
         e.Handled = true;
+    }
+
+    // Set while the finger is kept from the list (ScrollHold), which lasts until it is given back or lifted.
+    private bool keeps;
+
+    private void GiveBack(PointerEventArgs e)
+    {
+        keeps = false;
+        ScrollHold.GiveBack(e);
     }
 
     // How fast the mail was going as the finger left, in dots a second; nought when the finger had come to rest.

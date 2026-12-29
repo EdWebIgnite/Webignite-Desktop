@@ -107,6 +107,32 @@ internal static class Speed
                 .OrderBy(r => r.TranslatePoint(default, window)?.Y).ElementAt(3);
             var grab = row.TranslatePoint(new Point(60, row.Bounds.Height / 2), window) ?? default;
 
+            // As a real finger does it: many small movements, straight up or at a slant, often with a little hook
+            // sideways as the thumb lands. One big movement says at once that it's a scroll, which hides a list that
+            // doesn't scroll for a slow finger.
+            foreach (var (across, each, hook) in new[] { (0.0, 1.5, 0), (0.5, 1.5, 0), (0.8, 1.5, 5), (0.2, 1.5, 9), (0.5, 6.0, 5), (0.5, 6.0, 9) })
+            {
+                var slow = window.TouchBegin(grab);
+                for (var side = 1; side <= hook; side++)
+                {
+                    window.TouchMove(slow, new Point(grab.X + side, grab.Y));
+                    Pump();
+                }
+                for (var up = each; up <= 150; up += each)
+                {
+                    Thread.Sleep(2);
+                    window.TouchMove(slow, new Point(grab.X + hook + up * across, grab.Y - up));
+                    Pump();
+                }
+                var went = scroll.Offset.Y;
+                Thread.Sleep(220);
+                window.TouchEnd(slow, new Point(grab.X + hook + 150 * across, grab.Y - 150));
+                Pump();
+                Say($"A slow finger scrolls the list (slant {across}, {each} at a time, landing {hook} sideways): it went {went:0}", went > 110);
+                scroll.Offset = default;
+                Pump();
+            }
+
             var finger = window.TouchBegin(grab);
             for (var step = 1; step <= 10; step++)
             {
