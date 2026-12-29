@@ -426,7 +426,11 @@ public sealed partial class MailListViewModel : PhonePage
     private int reading;
 
     /// <summary>Reads the list from the phone again, away from the screen, and brings the rows up to date in place.</summary>
-    internal async Task Reload(int? first = null)
+    internal Task Reload(int? first = null) => newest = ReadAgain(first);
+
+    private Task newest = Task.CompletedTask;
+
+    private async Task ReadAgain(int? first)
     {
         if (IsSearching)
         {
@@ -445,9 +449,14 @@ public sealed partial class MailListViewModel : PhonePage
             var mail = shown.SelectMany(s => Services.Store.ListMailSummaries(s.Account.Id, s.Path, most));
             return RowsOf(shown.Count > 1 ? mail.OrderByDescending(m => m.Date).Take(most) : mail, searchResults: false, order);
         });
-        // A newer reading is on its way, or a search began meanwhile.
         if (mine != reading)
+        {
+            // A newer reading is on its way and shows what is there now: whoever waits for this one waits for that, or
+            // they would go on with the list as it was before.
+            await newest;
             return;
+        }
+        // A search may have begun meanwhile.
         folderRows = rows;
         if (!IsSearching)
             Show(rows);
