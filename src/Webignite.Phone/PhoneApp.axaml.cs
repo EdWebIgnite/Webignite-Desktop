@@ -18,17 +18,23 @@ public sealed class PhoneApp : Application
     /// <summary>The open app's frame, for the Android app to tell it about the back button and going out of sight.</summary>
     public static PhoneShell? Shell { get; private set; }
 
-    private static MailTarget? opening;
+    private static Action<PhoneShell>? opening;
 
     /// <summary>
     /// A new mail notification was tapped: opens what it points at, now if the app is running, else once it has started.
     /// </summary>
-    public static void Open(MailTarget target)
+    public static void Open(MailTarget target) => WhenOpen(shell => shell.Open(target));
+
+    /// <summary>
+    /// A reminder, a widget or something shared opened Ignis: done now if the app is running, else once it has started.
+    /// </summary>
+    public static void WhenOpen(Action<PhoneShell> open)
     {
+        ArgumentNullException.ThrowIfNull(open);
         if (Shell is { } shell)
-            shell.Open(target);
+            open(shell);
         else
-            opening = target;
+            opening = open;
     }
 
     /// <summary>The app's screen, for the Android app's file pickers, which open over it.</summary>
@@ -55,10 +61,10 @@ public sealed class PhoneApp : Application
             PhoneLooks.Apply(PhoneLooks.Get(services));
             Shell = new PhoneShell(services);
             Shell.Start();
-            if (opening is { } target)
+            if (opening is { } open)
             {
                 opening = null;
-                Shell.Open(target);
+                open(Shell);
             }
         }
         var view = new ShellView { DataContext = Shell };

@@ -267,6 +267,8 @@ public sealed class AppServices : IDisposable
             AnnounceChat(await Task.Run(Chat.NewlyArrived));
             AnnounceInbox(await Task.Run(Inbox.NewlyArrived));
         }
+        if (!result.Skipped && (phoneWaits || result.Kinds.Contains(Webignite.Core.Sync.SyncKinds.PhoneChanges)))
+            DoPhoneChangesAsync().Forget("Doing what was changed on the phone");
         if (!result.Skipped)
             PresenceChanged?.Invoke();
         // Logged once when it starts going wrong, not every minute while the internet is down.
@@ -278,6 +280,46 @@ public sealed class AppServices : IDisposable
             NoteSyncTrouble(Webignite.Core.Sync.SyncTroubles.After(syncTrouble, result.Problem, DateTimeOffset.UtcNow));
         }
         return result;
+    }
+
+    // Looked at after the first sync too, for what came in just before Ignis was closed.
+    private bool phoneWaits = true;
+    private bool doingPhoneChanges;
+
+    /// <summary>
+    /// Does what my phone changed to my tasks and calendar and asked of Xero (<see cref="PhoneChangesTaker"/>), then sends
+    /// the answers and the new lists back. What Google or Xero can't be reached for is tried again after the next sync.
+    /// </summary>
+    internal async Task DoPhoneChangesAsync()
+    {
+        if (doingPhoneChanges || disposed)
+            return;
+        doingPhoneChanges = true;
+        phoneWaits = false;
+        try
+        {
+            var done = await new PhoneChangesTaker(Store, new ProjectService(Store, () => Me().Id, null, Projects.AttachmentsFolder), GoogleDiaries, new PhoneXero(this)).ApplyAsync();
+            phoneWaits = done.Waiting;
+            if (done.Tasks)
+            {
+                Projects.ChangedElsewhere();
+                TaskMoving.TodosChanged(this);
+            }
+            if (done.Calendar)
+            {
+                GoogleDiaries.ChangedFromPhone();
+                AreasChanged?.Invoke(["calendar"]);
+            }
+            if (done.Documents)
+                AreasChanged?.Invoke(["documents", "clients"]);
+            // The answers go even when nothing changed here, or the phone would keep waiting for them.
+            if (!done.Waiting && new PhoneInbox(Store).Answers().Count > 0)
+                SendSoon();
+        }
+        finally
+        {
+            doingPhoneChanges = false;
+        }
     }
 
     /// <summary>Shows amounts in the currency as saved now. True when that is another one than before.</summary>

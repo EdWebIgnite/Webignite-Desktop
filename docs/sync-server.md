@@ -107,11 +107,14 @@ kinds is `SyncRecords` in Core.
 
 ## What goes to the phone
 
-A phone signed in from the PC (`/api/sessions/pair`) only reads: clients, contacts, quotes and invoices, plus three
+A phone signed in from the PC (`/api/sessions/pair`) reads clients, contacts, quotes and invoices, plus three
 kinds the PCs never take in. `mywork` is the person's open tasks as their PC has them, `mycalendar` their calendar and
 `mymailboxes` their mailboxes with the passwords; the last two are locked a second time with a personal key only that
-PC and its phones hold (`PersonalLock` in Core), so neither the server nor the partner's PC can read them. The phone
-sends nothing.
+PC and its phones hold (`PersonalLock` in Core), so neither the server nor the partner's PC can read them.
+
+The phone sends two kinds back. Quotes and invoices made, changed or deleted on it go as `document` records, as from any
+PC. `phonechanges` is what was done on it to the person's tasks and calendar, and what it asks of Xero, locked with the
+same personal key, so only the PC it was signed in from can open it. That PC does it and answers with `phoneanswers`.
 
 ## How the chat travels
 

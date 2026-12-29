@@ -1,12 +1,14 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Webignite.Core.Calendar;
+using Webignite.Core.Phone;
 
 namespace Webignite.Phone.ViewModels;
 
 /// <summary>
-/// One entry of my calendar: when, where (a tap opens the map), the link to join, who's on it and the notes. Only to
-/// read: changing it stays on the PC.
+/// One entry of my calendar: when, where (a tap opens the map), the link to join, who's on it and the notes. It
+/// can be changed or deleted; my PC does it too, in Google when it's kept there.
 /// </summary>
 public sealed partial class EventViewModel(PhoneShell shell, string entryId) : PhonePage(shell)
 {
@@ -33,6 +35,40 @@ public sealed partial class EventViewModel(PhoneShell shell, string entryId) : P
 
     public string Notes => Entry?.Notes ?? "";
     public bool HasNotes => Notes.Length > 0;
+
+    public bool CanChange => Entry is not null && Services.CanChange;
+
+    /// <summary>Delete was tapped: it asks first.</summary>
+    [ObservableProperty] public partial bool AskingToDelete { get; private set; }
+
+    public string DeleteQuestion => HasPeople
+        ? "Delete this from your calendar? If it's in Google Calendar, everyone on it is told it's cancelled."
+        : "Delete this from your calendar?";
+
+    [RelayCommand]
+    private void Edit()
+    {
+        if (Entry is { } entry)
+            Shell.Go(new EntryEditViewModel(Shell, entry.Date, entry));
+    }
+
+    [RelayCommand]
+    private void Delete() => AskingToDelete = true;
+
+    [RelayCommand]
+    private void KeepIt() => AskingToDelete = false;
+
+    [RelayCommand]
+    private void ConfirmDelete()
+    {
+        if (Entry is not { } entry)
+            return;
+        Shell.Back();
+        Shell.Change(new PhoneChange
+        {
+            Id = PhoneChange.NewId(), At = Services.Clock.GetUtcNow(), Kind = PhoneChangeKind.EntryDelete, Target = entry.Id, Name = entry.Title,
+        }, $"Deleted {entry.Title}");
+    }
 
     public override Task ShownAsync()
     {

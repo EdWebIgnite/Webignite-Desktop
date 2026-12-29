@@ -72,6 +72,9 @@ public sealed record MailSummary
     public long Size { get; init; }
 }
 
+/// <summary>How to be taken off a mailing list: its web page, or the address to mail and the subject to give.</summary>
+public sealed record Unsubscribing(Uri? Page, string? Address, string? Subject);
+
 public sealed record MailAttachment(string FileName, string ContentType, long Size, int Index);
 
 /// <summary>A downloaded message, ready to show: sanitised HTML or plain text, and its attachments.</summary>

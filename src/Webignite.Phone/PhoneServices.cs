@@ -1,6 +1,7 @@
 using Webignite.Core.Calendar;
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
+using Webignite.Core.Phone;
 using Webignite.Core.Projects;
 using Webignite.Data;
 using Webignite.Mail;
@@ -11,7 +12,7 @@ namespace Webignite.Phone;
 /// <summary>
 /// Everything the phone's screens share: its own database (the same tables as the PC, kept only on the phone),
 /// the mail service the PC uses, the sign-in to the sync server and what it brings (clients, contacts, quotes,
-/// invoices, my tasks and calendar, only ever read), and the phone itself. Mail goes straight between the phone and the mail server; it
+/// invoices, my tasks and calendar) and takes back to my PC (<see cref="Queue"/>), and the phone itself. Mail goes straight between the phone and the mail server; it
 /// never passes through the sync server.
 /// </summary>
 public sealed class PhoneServices : IAsyncDisposable
@@ -26,7 +27,9 @@ public sealed class PhoneServices : IAsyncDisposable
         Mail = new MailService(Store, phone.Secrets);
         reading = new MailService(Store, phone.Secrets);
         Account = new AccountClient(Store, phone.Secrets, syncHandler);
-        Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes };
+        Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes, PhoneSends = ToSend };
+        Queue = new PhoneQueue(Store, Clock);
+        Billing = new PhoneBilling(Store, Sync, Account, Clock);
     }
 
     public IPhone Phone { get; }
@@ -49,6 +52,13 @@ public sealed class PhoneServices : IAsyncDisposable
     /// <summary>A whole mail, from the phone when it was fetched before, otherwise from the server.</summary>
     public Task<byte[]> ReadMailAsync(MailAccount account, string folder, uint uid, CancellationToken cancel = default) =>
         Task.Run(() => reading.GetMessageAsync(account, folder, uid, cancel), cancel);
+
+    /// <summary>
+    /// Looks for words in every mail on the server (<see cref="MailService.SearchServerAsync"/>), on the line of its own that opening a
+    /// mail uses, so a check of the folders isn't held up meanwhile.
+    /// </summary>
+    public Task<IReadOnlyList<MailSummary>> SearchServerAsync(MailAccount account, string words, CancellationToken cancel = default) =>
+        Task.Run(() => reading.SearchServerAsync(account, words, cancel), cancel);
 
     /// <summary>Takes a mailbox and its mail off the phone; nothing changes on the server.</summary>
     public Task RemoveMailboxAsync(MailAccount account) => Task.Run(async () =>
@@ -99,8 +109,44 @@ public sealed class PhoneServices : IAsyncDisposable
     /// <summary>The sign-in to the sync server, as on the PC; the phone signs in from the PC's QR code, never with the password.</summary>
     public AccountClient Account { get; }
 
-    /// <summary>Brings clients, contacts, quotes and invoices from the sync server; it only reads, and never sends anything.</summary>
+    /// <summary>
+    /// Brings clients, contacts, quotes and invoices from the sync server. All it sends is what was changed here for
+    /// my PC to do (<see cref="Queue"/>).
+    /// </summary>
     public SyncService Sync { get; }
+
+    /// <summary>What was changed on the phone and my PC still has to do.</summary>
+    public PhoneQueue Queue { get; }
+
+    /// <summary>Quotes and invoices made on the phone.</summary>
+    public PhoneBilling Billing { get; }
+
+    /// <summary>Set while Ignis is put away: what can still be undone goes too, as nobody is there to undo it.</summary>
+    public bool SendsAll { get; set; }
+
+    private IReadOnlyList<PhoneChange> ToSend()
+    {
+        Settle();
+        return Queue.Ready(SendsAll);
+    }
+
+    /// <summary>What my PC couldn't do, with why, until someone has been told.</summary>
+    public IReadOnlyList<PhoneAnswer> NotDone => Store.GetSetting<List<PhoneAnswer>>(NotDoneName) ?? [];
+
+    public void ToldNotDone() => Store.SetSetting(NotDoneName, new List<PhoneAnswer>());
+
+    private const string NotDoneName = "phone-changes-not-done";
+
+    private void Settle()
+    {
+        if (Sync.State.Me is not { } me || Sync.PhoneAnswersOf(me) is not { } copy || PhoneChanges.Open(copy, Account.PersonalKey) is not { } answers)
+            return;
+        if (Queue.Settle(answers) is { Count: > 0 } problems)
+            Store.SetSetting(NotDoneName, NotDone.Concat(problems).ToList());
+    }
+
+    /// <summary>Whether something done here can reach my PC: signed in from it, with the key only the two hold.</summary>
+    public bool CanChange => Account.IsSignedIn && Account.PersonalKey is not null;
 
     public DateTimeOffset Now => Clock.GetLocalNow();
 
@@ -137,6 +183,7 @@ public sealed class PhoneServices : IAsyncDisposable
         UseCurrency();
         if (result.Worked)
             await TakeMailboxesAsync(cancel);
+        PhoneReminders.Plan(this);
         return result;
     }
 
@@ -188,18 +235,20 @@ public sealed class PhoneServices : IAsyncDisposable
     public void UseCurrency() =>
         Money.Currency = Store.GetSetting<DocumentSettings>("documents")?.Currency ?? Currencies.Default;
 
-    /// <summary>My tasks as my PC last sent them; null before any came, or when no PC sends them yet.</summary>
-    public MyWorkCopy? MyWork() => Sync.State.Me is { } me && Sync.MyWorkOf(me) is { } copy ? MyWorkCopies.Open(copy, Account.PersonalKey) : null;
+    /// <summary>My tasks as my PC last sent them, with what was changed here since; null before any came, or when no PC sends them yet.</summary>
+    public MyWorkCopy? MyWork() => Sync.State.Me is { } me && Sync.MyWorkOf(me) is { } copy && MyWorkCopies.Open(copy, Account.PersonalKey) is { } open
+        ? open with { Lines = PhoneChanges.Over(open.Lines, Queue.Waiting()) } : null;
 
     /// <summary>Tasks came, but this phone hasn't the key for them, as with <see cref="CalendarLocked"/>.</summary>
     public bool WorkLocked => Sync.State.Me is { } me && Sync.MyWorkOf(me) is not null && MyWork() is null;
 
     /// <summary>
-    /// My calendar as my PC last sent it, opened with the personal key the PC's code gave this phone. Null before any
+    /// My calendar as my PC last sent it, with what was changed here since, opened with the personal key the PC's code gave this phone. Null before any
     /// came; <see cref="CalendarLocked"/> says when one came but this phone can't open it.
     /// </summary>
     public IReadOnlyList<MyCalendarEntry>? MyCalendar() =>
-        Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy ? MyCalendarCopies.Open(copy, Account.PersonalKey) : null;
+        Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy && MyCalendarCopies.Open(copy, Account.PersonalKey) is { } entries
+            ? PhoneChanges.Over(entries, Queue.Waiting()) : null;
 
     /// <summary>A calendar came, but this phone hasn't the key for it: signed in before Ignis sent calendars, or from another PC.</summary>
     public bool CalendarLocked => Sync.State.Me is { } me && Sync.MyCalendarOf(me) is { } copy && MyCalendarCopies.Open(copy, Account.PersonalKey) is null;

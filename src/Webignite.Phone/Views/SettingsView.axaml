@@ -15,7 +15,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="New mail notifications" />
-                    <TextBlock Classes="muted small" Text="Looked for about every 15 minutes." TextWrapping="Wrap" />
+                    <TextBlock Classes="muted small" Text="Straight away while Ignis is open, otherwise within about 15 minutes." TextWrapping="Wrap" />
                   </StackPanel>
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding Tells}" OnContent="" OffContent="" />
                 </Grid>
@@ -45,6 +45,29 @@
       </ItemsControl>
       <Border Classes="card">
         <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Conversations" FontWeight="SemiBold" />
+              <TextBlock Classes="muted small" Text="A mail and the replies to it are one row." TextWrapping="Wrap" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Conversations}" OnContent="" OffContent="" />
+          </Grid>
+          <TextBlock Text="Swiping a mail" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="8">
+            <TextBlock Text="To the right" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" MinWidth="200" ItemsSource="{x:Static vm:SettingsViewModel.SwipeChoices}" SelectedIndex="{Binding SwipeRight}" />
+            <TextBlock Grid.Row="1" Text="To the left" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="1" Grid.Column="1" MinWidth="200" ItemsSource="{x:Static vm:SettingsViewModel.SwipeChoices}" SelectedIndex="{Binding SwipeLeft}" />
+          </Grid>
+          <TextBlock Text="Buttons on a new mail notification" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Reply, Delete and" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" MinWidth="200" ItemsSource="{x:Static vm:SettingsViewModel.NoteChoices}" SelectedIndex="{Binding NoteThird}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="10">
           <TextBlock Text="Your workspace" FontWeight="SemiBold" />
           <StackPanel Spacing="10" IsVisible="{Binding !IsSignedIn}">
             <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -57,7 +80,7 @@
                     IsVisible="{Binding !AskingToSignOut}" />
             <Border Classes="problem" IsVisible="{Binding AskingToSignOut}">
               <StackPanel Spacing="8">
-                <TextBlock TextWrapping="Wrap" Text="Sign the phone out? To sign in again you'll need the PC to show a new code." />
+                <TextBlock TextWrapping="Wrap" Text="{Binding SignOutQuestion}" />
                 <StackPanel Orientation="Horizontal" Spacing="12">
                   <Button Classes="primary" Content="Yes, sign out" Command="{Binding ConfirmSignOutCommand}" />
                   <Button Content="Stay signed in" Command="{Binding StaySignedInCommand}" />
@@ -65,6 +88,15 @@
               </StackPanel>
             </Border>
           </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Classes="card" IsVisible="{Binding IsSignedIn}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Reminders" FontWeight="SemiBold" />
+          <TextBlock Classes="muted small" Text="Appointments, and tasks with a time" />
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:SettingsViewModel.ReminderChoices}" SelectedIndex="{Binding RemindBefore}" />
+          <TextBlock Classes="muted small" Text="Tasks due that day" />
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:SettingsViewModel.MorningChoices}" SelectedIndex="{Binding RemindMorning}" />
         </StackPanel>
       </Border>
       <Border Classes="card">

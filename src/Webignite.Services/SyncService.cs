@@ -85,9 +85,9 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
     public SyncState State => store.GetSetting<SyncState>(StateName) ?? new SyncState();
 
     /// <summary>
-    /// Set on the phone: only these kinds are taken in, and nothing is ever sent. The phone reads the business from
-    /// the server and changes nothing there, so nothing that lives only on the phone can leave it. Null on a PC:
-    /// every kind, both ways.
+    /// Set on the phone: only these kinds are taken in, and nothing is sent but what was changed on it
+    /// (<see cref="PhoneSends"/>, <see cref="SendDocument"/>), so nothing else that lives on it can leave it. Null on a
+    /// PC: every kind, both ways.
     /// </summary>
     public IReadOnlySet<string>? OnlyTakes { get; init; }
 
@@ -171,7 +171,8 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         {
             var me = state.Team is { } team ? (owner ? team.Owner.Id : team.Member.Id) : null;
             Keep(state with { LastSynced = clock.GetUtcNow(), Me = me });
-            return new SyncResult(changed, Unreadable: unreadable) { Kinds = kinds };
+            var (went, trouble) = await SendFromPhoneAsync(key, cancel);
+            return new SyncResult(changed, went, trouble, unreadable) { Kinds = kinds };
         }
 
         // Then out: what changed here since it was last sent.
@@ -267,6 +268,10 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                     return TakeInMyCalendar(record.Id, json);
                 case SyncKinds.MyMailboxes:
                     return TakeInMyMailboxes(record.Id, json);
+                case SyncKinds.PhoneChanges:
+                    return TakeInPhoneChanges(record.Id, json);
+                case SyncKinds.PhoneAnswers:
+                    return TakeInPhoneAnswers(record.Id, json);
                 case SyncKinds.Setting:
                     return TakeInSetting(record.Id, json, fingerprint, owner, sent);
                 case SyncKinds.Document or SyncKinds.Client or SyncKinds.Contact or SyncKinds.Entry or SyncKinds.Bill or SyncKinds.Retainer:
@@ -400,6 +405,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         all.AddRange(OutgoingSettings());
         all.AddRange(OutgoingPerson());
         all.AddRange(OutgoingMyWork());
+        all.AddRange(OutgoingPhoneAnswers()); // after the tasks and calendar they're about
         return [.. all.Where(r => SyncLimits.IdIsFine(r.Id))];
     }
 

@@ -90,7 +90,7 @@ public static class MyCalendarViews
                 var end = last.ToString("d MMMM yyyy", culture);
                 return first.Month == last.Month ? first.Day.ToString(culture) + " to " + end
                     : first.Year == last.Year ? first.ToString("d MMMM", culture) + " to " + end
-                    : first.ToString("d MMMM yyyy", culture) + " to " + end;
+                    : first.ToString("d MMM yyyy", culture) + " to " + last.ToString("d MMM yyyy", culture); // short, to fit a phone
             default:
                 return MyCalendarCopies.DayName(picked, today, culture);
         }

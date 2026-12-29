@@ -6,6 +6,23 @@ namespace Webignite.Mail;
 /// <summary>Turns a raw message into what the reader shows, and gets attachments out of it.</summary>
 public static class MailReader
 {
+    /// <summary>
+    /// How a newsletter says to be taken off its list (its List-Unsubscribe header): a web page, or an address to mail,
+    /// with the subject it wants. Null when it doesn't say.
+    /// </summary>
+    public static Unsubscribing? Unsubscribe(byte[] mime)
+    {
+        var said = Parse(mime).Headers[MimeKit.HeaderId.ListUnsubscribe] ?? "";
+        List<Uri> ways = [.. said.Split(',').Select(w => w.Trim().TrimStart('<').TrimEnd('>').Trim())
+            .Select(w => Uri.TryCreate(w, UriKind.Absolute, out var way) ? way : null).OfType<Uri>()];
+        if (ways.FirstOrDefault(w => w.Scheme is "https" or "http") is { } page)
+            return new Unsubscribing(page, null, null);
+        if (ways.FirstOrDefault(w => w.Scheme == "mailto") is not { } mail || !MimeKit.MailboxAddress.TryParse(Uri.UnescapeDataString(mail.AbsoluteUri["mailto:".Length..].Split('?')[0]), out var to))
+            return null;
+        var subject = mail.Query.TrimStart('?').Split('&').FirstOrDefault(p => p.StartsWith("subject=", StringComparison.OrdinalIgnoreCase));
+        return new Unsubscribing(null, to.Address, subject is null ? null : Uri.UnescapeDataString(subject["subject=".Length..]));
+    }
+
     /// <summary>The message, taken apart. Throws <see cref="MailUnreadableException"/> when it isn't written as mail is.</summary>
     public static MimeMessage Parse(byte[] mime)
     {

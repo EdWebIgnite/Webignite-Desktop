@@ -11,7 +11,8 @@
              x:Class="Webignite.Phone.Views.CalendarView"
              x:DataType="vm:CalendarViewModel">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="problem" Margin="12,10,12,0" IsVisible="{Binding MessageIsProblem}">
+    <!-- Under the list, so nothing moves under the finger when it comes or goes. -->
+    <Border DockPanel.Dock="Bottom" Classes="problem" Margin="12,8,12,12" IsVisible="{Binding MessageIsProblem}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="link" Content="Try again" Command="{Binding RefreshCommand}" Margin="10,0,0,0" />
@@ -50,7 +51,7 @@
         </Border>
         <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
           <ScrollViewer x:Name="Scroller">
-            <StackPanel x:Name="Swipe" Margin="0,0,0,16" Background="Transparent">
+            <StackPanel x:Name="Swipe" Margin="0,0,0,96" Background="Transparent">
               <!-- The month: the weekday names, then the days in whole weeks. -->
               <StackPanel IsVisible="{Binding IsMonth}" Background="{DynamicResource Surface}" Margin="0,0,0,8">
                 <ItemsControl ItemsSource="{Binding WeekdayNames}" Margin="6,8,6,0">
@@ -164,12 +165,17 @@
                   </ItemsControl>
                 </Grid>
               </StackPanel>
-              <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="16,16,16,0"
-                         Text="To add or change something, use Ignis on the PC." />
             </StackPanel>
           </ScrollViewer>
         </RefreshContainer>
       </DockPanel>
+      <Button Classes="primary" Command="{Binding AddCommand}" IsVisible="{Binding CanAdd}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+              Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon" Data="{StaticResource Icon.Plus}" Stroke="{DynamicResource OnPrimary}" />
+          <TextBlock Text="Add" Foreground="{DynamicResource OnPrimary}" VerticalAlignment="Center" FontWeight="SemiBold" />
+        </StackPanel>
+      </Button>
     </Panel>
   </DockPanel>
   <UserControl.Styles>
@@ -184,13 +190,14 @@
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="CornerRadius" Value="22" />
       <Setter Property="Padding" Value="3" />
     </Style>
     <Style Selector="Button.look">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="MinHeight" Value="38" />
+      <Setter Property="CornerRadius" Value="19" />
       <Setter Property="Padding" Value="16,6" />
       <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>

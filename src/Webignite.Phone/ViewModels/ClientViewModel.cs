@@ -6,7 +6,7 @@ namespace Webignite.Phone.ViewModels;
 
 /// <summary>
 /// One client's page, as it came from the PC: who to speak to (call or mail them in one tap), their people, and
-/// their quotes and invoices with what's owed. Nothing here is changed from the phone.
+/// their quotes and invoices with what's owed once the money is unlocked.
 /// </summary>
 public sealed partial class ClientViewModel(PhoneShell shell, string clientId) : PhonePage(shell)
 {
@@ -37,12 +37,29 @@ public sealed partial class ClientViewModel(PhoneShell shell, string clientId) :
 
     public IReadOnlyList<DocumentRow> Documents { get; private set; } = [];
 
-    public bool HasDocuments => Documents.Count > 0;
+    public bool HasDocuments => Documents.Count > 0 && !Shell.MoneyIsLocked;
+
+    /// <summary>They have quotes or invoices, out of sight until the fingerprint: the button that asks for it.</summary>
+    public bool HidesMoney => Documents.Count > 0 && Shell.MoneyIsLocked;
+
+    public bool CanAddTask => Services.CanChange && Services.Sync.State.Me is { } me && Services.Sync.MyWorkOf(me) is not null;
+
+    [RelayCommand]
+    private void AddTask()
+    {
+        if (Client is { } client)
+            Shell.Go(new TaskEditViewModel(Shell, customer: client.Name));
+    }
+
+    [RelayCommand]
+    private Task<bool> ShowMoney() => Shell.UnlockMoneyAsync();
+
+    public override void MoneyChanged() => OnPropertyChanged(string.Empty);
 
     /// <summary>"R 4 500.00 owed, R 1 200.00 of it overdue"; empty when they owe nothing.</summary>
     public string Owed { get; private set; } = "";
 
-    public bool IsOwing => Owed.Length > 0;
+    public bool IsOwing => Owed.Length > 0 && !Shell.MoneyIsLocked;
 
     /// <summary>The last reading; the tests wait for it.</summary>
     internal Task Reading { get; private set; } = Task.CompletedTask;

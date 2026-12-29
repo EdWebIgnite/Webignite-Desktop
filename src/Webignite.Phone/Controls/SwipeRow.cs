@@ -15,12 +15,14 @@ namespace Webignite.Phone.Controls;
 /// <summary>
 /// A mail in the list that can be tapped and swiped: the row itself is its only child and follows the finger sideways,
 /// over a strip that says what letting go will do. Let go past a third of the way and <see cref="SwipedRight"/> or
-/// <see cref="SwipedLeft"/> runs; short of that it springs back. Up and down is left to the list, to scroll; a tap that
-/// doesn't move runs <see cref="TapCommand"/>.
+/// <see cref="SwipedLeft"/> runs once it has slid off; short of that it springs back. The phone buzzes lightly at the
+/// point where letting go will act. Up and down is left to the list, to scroll; a tap that
+/// doesn't move runs <see cref="TapCommand"/>, and holding a finger on it, or a tap on its left edge, <see cref="HoldCommand"/>.
 /// </summary>
 public sealed class SwipeRow : Decorator
 {
     public static readonly StyledProperty<ICommand?> TapCommandProperty = AvaloniaProperty.Register<SwipeRow, ICommand?>(nameof(TapCommand));
+    public static readonly StyledProperty<ICommand?> HoldCommandProperty = AvaloniaProperty.Register<SwipeRow, ICommand?>(nameof(HoldCommand));
     public static readonly StyledProperty<ICommand?> SwipedRightProperty = AvaloniaProperty.Register<SwipeRow, ICommand?>(nameof(SwipedRight));
     public static readonly StyledProperty<ICommand?> SwipedLeftProperty = AvaloniaProperty.Register<SwipeRow, ICommand?>(nameof(SwipedLeft));
     public static readonly StyledProperty<object?> ParameterProperty = AvaloniaProperty.Register<SwipeRow, object?>(nameof(Parameter));
@@ -46,6 +48,11 @@ public sealed class SwipeRow : Decorator
     private Point? pressedAt;
     private bool swiping;
     private double moved;
+    private bool willAct;
+    private bool letGo;
+    // Counts up with each slide, so the frames of one that was cut short do nothing.
+    private int slide;
+    private bool sliding;
     private bool pressed;
 
     static SwipeRow()
@@ -59,12 +66,24 @@ public sealed class SwipeRow : Decorator
         AddHandler(PointerPressedEvent, Pressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerMovedEvent, Moved, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, Released, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(PointerCaptureLostEvent, (_, _) => Reset(), RoutingStrategies.Direct);
-        AddHandler(InputElement.TappedEvent, (_, _) => Run(TapCommand));
+        AddHandler(PointerCaptureLostEvent, (_, _) => { if (!letGo) Reset(); }, RoutingStrategies.Direct);
+        AddHandler(InputElement.TappedEvent, (_, e) => Run(e.GetPosition(this).X < HoldEdge && HoldCommand is not null ? HoldCommand : TapCommand));
+        AddHandler(HoldingEvent, Held);
         ClipToBounds = true;
     }
 
     public ICommand? TapCommand { get => GetValue(TapCommandProperty); set => SetValue(TapCommandProperty, value); }
+    public ICommand? HoldCommand { get => GetValue(HoldCommandProperty); set => SetValue(HoldCommandProperty, value); }
+
+    /// <summary>A tap this close to the left edge counts as holding the row: the circle there picks the mail.</summary>
+    public double HoldEdge { get; set; }
+
+    /// <summary>What a swipe does leaves the row in the list, so it slides back rather than off.</summary>
+    public bool RightStays { get; set; }
+
+    /// <inheritdoc cref="RightStays"/>
+    public bool LeftStays { get; set; }
+
     public ICommand? SwipedRight { get => GetValue(SwipedRightProperty); set => SetValue(SwipedRightProperty, value); }
     public ICommand? SwipedLeft { get => GetValue(SwipedLeftProperty); set => SetValue(SwipedLeftProperty, value); }
     public object? Parameter { get => GetValue(ParameterProperty); set => SetValue(ParameterProperty, value); }
@@ -89,12 +108,40 @@ public sealed class SwipeRow : Decorator
         Reset();
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Reset();
+    }
+
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {
+        // Caught while it was still sliding: on its way off it carries on, on its way back it's put there.
+        if (sliding)
+            return;
         pressedAt = e.GetPosition(this);
         swiping = false;
         moved = 0;
         IsPressed = true;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        // Asked of whatever is right under the pointer, which is the row's own child.
+        if (change.Property == ChildProperty && Child is { } child)
+            SetIsHoldWithMouseEnabled(child, true);
+    }
+
+    private void Held(object? sender, HoldingRoutedEventArgs e)
+    {
+        if (e.HoldingState != HoldingState.Started || swiping || HoldCommand is null)
+            return;
+        // Neither a swipe nor a tap from here on.
+        pressedAt = null;
+        IsPressed = false;
+        Motion.Buzz?.Invoke();
+        Run(HoldCommand);
     }
 
     private void Moved(object? sender, PointerEventArgs e)
@@ -125,7 +172,44 @@ public sealed class SwipeRow : Decorator
             < 0 when SwipedLeft is not null => dx,
             _ => 0,
         });
+        var acts = Math.Abs(moved) >= Bounds.Width * Acts;
+        if (acts != willAct && (willAct = acts))
+            Motion.Buzz?.Invoke();
         e.Handled = true;
+    }
+
+    /// <summary>Slides on from where the finger left it, then does what's next.</summary>
+    private void SlideOn(double to, Action? then)
+    {
+        var from = moved;
+        if (!Motion.On || from == to || TopLevel.GetTopLevel(this) is not { } screen)
+        {
+            Reset();
+            then?.Invoke();
+            return;
+        }
+        sliding = true;
+        var mine = ++slide;
+        TimeSpan? began = null;
+        screen.RequestAnimationFrame(Frame);
+
+        // With each frame the phone draws, so it's as even as the screen is.
+        void Frame(TimeSpan now)
+        {
+            if (mine != slide)
+                return;
+            began ??= now;
+            var done = (now - began.Value) / Motion.Row;
+            if (done < 1)
+            {
+                Slide(from + (to - from) * Motion.Settle.Ease(done));
+                screen.RequestAnimationFrame(Frame);
+                return;
+            }
+            // Acting takes the mail off the list; the row is put back at rest for the next one.
+            Reset();
+            then?.Invoke();
+        }
     }
 
     private void Slide(double to)
@@ -156,21 +240,33 @@ public sealed class SwipeRow : Decorator
         }
         // A swipe, not a tap: the row underneath doesn't see the release.
         e.Handled = true;
+        var parameter = Parameter;
         var command = Math.Abs(moved) >= Bounds.Width * Acts ? moved > 0 ? SwipedRight : SwipedLeft : null;
+        var off = (moved > 0 ? RightStays : LeftStays) ? 0 : moved > 0 ? Bounds.Width : -Bounds.Width;
+        pressedAt = null;
+        swiping = false;
+        letGo = true;
         e.Pointer.Capture(null);
-        Reset();
-        Run(command);
+        letGo = false;
+        if (command is null)
+            SlideOn(0, null);
+        else
+            SlideOn(off, () => Run(command, parameter));
     }
 
-    private void Run(ICommand? command)
+    private void Run(ICommand? command) => Run(command, Parameter);
+
+    private static void Run(ICommand? command, object? parameter)
     {
-        var parameter = Parameter;
         if (command?.CanExecute(parameter) == true)
             command.Execute(parameter);
     }
 
     private void Reset()
     {
+        slide++;
+        sliding = false;
+        willAct = false;
         pressedAt = null;
         swiping = false;
         IsPressed = false;

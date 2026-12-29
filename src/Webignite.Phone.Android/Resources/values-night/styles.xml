@@ -3,7 +3,8 @@
   <!-- Dark mode: the window behind Ignis while it starts is the dark canvas, so it doesn't flash white. -->
   <style name="Ignis.NoActionBar" parent="@style/Theme.AppCompat.DayNight.NoActionBar">
     <item name="android:windowBackground">@color/ignis_canvas</item>
-    <item name="android:statusBarColor">#141518</item>
+    <item name="android:statusBarColor">@color/ignis_canvas</item>
+    <item name="android:windowLightStatusBar">false</item>
   </style>
   <color name="ignis_canvas">#1E1F23</color>
 </resources>

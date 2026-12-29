@@ -116,6 +116,41 @@ public sealed record DocumentEmailValues
     public DateOnly? StatementDate { get; init; }
 }
 
+/// <summary>What a mail about a quote or invoice made in Ignis itself says, on the PC and the phone alike.</summary>
+public static class OwnDocumentEmail
+{
+    /// <param name="payLink">Where it can be paid online, as on its PDF (<see cref="DocumentSheet.PayLink"/>).</param>
+    public static DocumentEmailValues Values(StoredDocument stored, Clients.Client? client, MailBrand brand, string? payLink) => new()
+    {
+        Currency = stored.Document.Currency,
+        Kind = stored.Document.Kind,
+        ContactName = client?.Called ?? stored.Document.Customer.Name,
+        FirstName = string.IsNullOrWhiteSpace(client?.ContactPerson) ? null : client.ContactPerson.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)[0],
+        Number = OwnInvoicing.NumberOf(stored) ?? "",
+        Total = stored.Document.Total ?? 0,
+        AmountDue = stored.Document.Kind == DocumentKind.Invoice ? OwnInvoicing.Due(stored) : null,
+        DueOrExpiryDate = stored.Document.DueOrExpiryDate,
+        Reference = stored.Document.Reference,
+        OnlineLink = payLink,
+        TradingName = string.IsNullOrWhiteSpace(brand.CompanyName) ? "Webignite" : brand.CompanyName.Trim(),
+    };
+
+    /// <summary>
+    /// Who it goes to: the client's people for quotes or invoices (the contact person in To, the rest in Cc), else
+    /// their first email, else the one on the document.
+    /// </summary>
+    public static (string? To, string? Cc) AddressFor(StoredDocument stored, Clients.Client? client, Func<string, Clients.Person?> person)
+    {
+        var (to, cc) = client is null ? (null, []) : Clients.ClientMailTo.Recipients(client, stored.Document.Kind == DocumentKind.Quote ? Clients.MailFor.Quotes : Clients.MailFor.Invoices, person);
+        var address = to?.Email ?? Mail.ClientMail.First(client?.Email) ?? stored.Document.Customer.Email;
+        return (string.IsNullOrWhiteSpace(address) ? null : address.Trim(), to is null || cc.Count == 0 ? null : string.Join(", ", cc.Select(p => p.Email)));
+    }
+
+    /// <summary>Where a quote's Accept this quote button replies: the email in the layout's footer, else the mailbox it goes from.</summary>
+    public static string AcceptTo(MailBrand brand, string mailbox) =>
+        brand.Email is { Length: > 0 } email && email.Contains('@', StringComparison.Ordinal) ? email.Trim() : mailbox;
+}
+
 /// <summary>A filled-in email, and any placeholder that couldn't be filled.</summary>
 public sealed record FilledEmail(string Subject, string Body, IReadOnlyList<string> Unfilled)
 {

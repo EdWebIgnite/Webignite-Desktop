@@ -1,6 +1,5 @@
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
-using Webignite.Core.Writing;
 using Webignite.Data;
 using Webignite.Mail;
 using Webignite.Services;
@@ -131,26 +130,7 @@ public sealed class SignalQueue(AppServices services)
                 Tell(WaitingForSignal.MadeFinal(number, $"\"{wait.To}\" isn't an email address Ignis can send to."), issued.Id);
                 return;
             }
-            // Nobody reads it before it goes, so a line with a placeholder that couldn't be filled is left out.
-            var words = mail.Filled.WithoutUnfilled();
-            // As Mail would have it: the words with the mailbox's signature after them, its picture carried in the mail.
-            var writing = RichText.Starting(words.Body, RichText.Signature(mail.Mailbox.Signature, mail.Mailbox.SignatureImage, mail.Mailbox.SignatureImageType));
-            var ids = new Dictionary<byte[], string>(ReferenceEqualityComparer.Instance);
-            string PictureId(PictureBlock p) => ids.TryGetValue(p.Data, out var id) ? id : ids[p.Data] = $"cid:picture{Guid.NewGuid():N}@webignite";
-            var pictures = writing.Blocks.OfType<PictureBlock>().GroupBy(PictureId).Select(g => g.First()).ToList();
-            var outgoing = new OutgoingMail
-            {
-                AccountId = mail.Mailbox.Id,
-                To = to.People,
-                Cc = Recipients.Parse(wait.Cc).People,
-                Subject = words.Subject,
-                Body = RichText.ToText(writing),
-                Html = RichHtml.Write(writing, PictureId),
-                Images = pictures.Select(p => new InlineImage(PictureId(p)[4..], p.Data, p.ContentType)).ToList(),
-                Attachments = [mail.Pdf],
-                Layout = mail.Layout(),
-            };
-            var message = MailComposer.Build(outgoing, mail.Mailbox);
+            var message = await PhoneXero.BuildAsync(services, mail.Mailbox, to.People, Recipients.Parse(wait.Cc).People, mail.Filled, mail.Pdf, mail.Layout());
             var note = await services.Mail.SendAsync(mail.Mailbox, message);
             if (note is not null)
                 AppLog.Write("Sending a quote or invoice that waited for signal", new InvalidOperationException(note));

@@ -119,6 +119,26 @@ public sealed class PhoneBusinessTests : IAsyncDisposable
         Assert.Equal(Money.Show(2725m) + " owed", karoo.OwedText);
         StartsWith("Updated at ", clients.Subtitle);
 
+        // Locked, the clients are there to call and mail, with no amount anywhere, until the fingerprint.
+        shell.LockNow();
+        Assert.False(shell.IsLocked);
+        Assert.Equal("2 clients", clients.Headline);
+        Assert.All(clients.Clients, c => Assert.Equal("", c.OwedText));
+        clients.OpenCommand.Execute(clients.Clients[1]);
+        var locked = Assert.IsType<ClientViewModel>(shell.Current);
+        await locked.Reading;
+        Assert.True(locked.HasPhone);
+        Assert.True(locked.HidesMoney);
+        Assert.False(locked.HasDocuments);
+        Assert.False(locked.IsOwing);
+        await locked.ShowMoneyCommand.ExecuteAsync(null);
+        Assert.False(locked.HidesMoney);
+        Assert.True(locked.HasDocuments);
+        Assert.True(locked.IsOwing);
+        shell.Back();
+        await clients.Reading;
+        Assert.Equal("2 clients, " + Money.Show(2725m) + " owed by 1", clients.Headline);
+
         clients.Search = "physio";
         Assert.Equal("Fynbos Physio", Assert.Single(clients.Clients).Name);
         clients.Search = "bakery";
