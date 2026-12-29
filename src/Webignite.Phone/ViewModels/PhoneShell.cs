@@ -323,7 +323,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (!MoneyIsLocked)
             return true;
-        if (!await Services.Phone.UnlockAsync())
+        // The phone's own lock was taken off since Ignis locked (Android asks for it first): there is nothing left to
+        // ask for, as on a phone that never had one, and asking would only ever answer no.
+        if (Services.Phone.CanLock && !await Services.Phone.UnlockAsync())
             return false;
         MoneyIsLocked = false;
         var waited = Lock is not null;
@@ -515,6 +517,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (wentAway is { } away && Services.Phone.CanLock && !MoneyIsLocked && PhoneLock.LocksAgain(away, now))
             LockNow();
+        // Locked, and the phone's own lock was taken off meanwhile: open, as it is when Ignis starts on such a phone.
+        else if (MoneyIsLocked && !Services.Phone.CanLock)
+            UnlockMoneyAsync().Forget("Unlocking on a phone with no lock");
         if (wentAway is not null && !IsLocked && Current is { } page)
             page.CameBackAsync().Forget("Bringing the screen up to date");
         wentAway = null;

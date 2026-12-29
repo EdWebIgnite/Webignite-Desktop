@@ -52,6 +52,12 @@ public sealed partial class ComposeViewModel : PhonePage
     /// <summary>A quote or invoice goes now, as it is marked emailed the moment it has.</summary>
     public bool CanSendLater => sent is null;
 
+    /// <summary>
+    /// A quote's or invoice's own mail has its PDF on it and its amount in the words, so it waits for the fingerprint
+    /// like the quote or invoice it came from, and stays out of the recent apps picture.
+    /// </summary>
+    public override bool IsMoney => sent is not null;
+
     /// <summary>A quote or invoice mail goes out in the layout set up on the PC, around the words.</summary>
     public bool HasLayout => start.Layout is not null;
 
