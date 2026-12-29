@@ -31,11 +31,31 @@ internal static class TryOut
             Subject = "Mail number " + n,
             Preview = "Hi, the form on the contact page sends nothing since yesterday. I've tried it on my phone and on the PC.",
         })]);
-        for (var n = 480; n <= 500; n++)
+        // Further down than the check ever leaves the list, as a mail without words opens blank.
+        for (var n = 350; n <= 500; n++)
             store.SaveMailBody(account.Id, "INBOX", (uint)n, Encoding.UTF8.GetBytes(
                 $"From: Sender {n} <sender@example.com>\r\nTo: tryout@webignite.example\r\nSubject: Mail number {n}\r\nMIME-Version: 1.0\r\n" +
                 "Content-Type: text/html; charset=utf-8\r\n\r\n" +
                 $"<html><body><h1>Mail number {n}</h1><p>{string.Concat(Enumerable.Repeat($"Words of mail {n} to scroll through. ", 200))}</p></body></html>\r\n"));
         services.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
+
+    private static ViewModels.PhoneShell? followed;
+
+    /// <summary>Says in Android's log which screen is up, and which mail, as a picture of the screen can't tell the check.</summary>
+    public static void Follow(ViewModels.PhoneShell? shell)
+    {
+        if (shell is null || shell == followed)
+            return;
+        followed = shell;
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(shell.Current))
+                Say(shell);
+        };
+        Say(shell);
+    }
+
+    private static void Say(ViewModels.PhoneShell shell) => global::Android.Util.Log.Info("IgnisTryOut",
+        "Shows " + (shell.Current is ViewModels.ReaderViewModel mail ? mail.Summary.Subject : shell.Current?.GetType().Name));
 }
