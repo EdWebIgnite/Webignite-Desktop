@@ -56,6 +56,17 @@ public sealed partial class LocalStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Changes some of a mailbox's folders as they are stored now: read and written in one go, so what a mail check
+    /// saves about a folder at the same moment isn't put back to what it was.
+    /// </summary>
+    public void ChangeMailFolders(string accountId, Func<IReadOnlyList<MailFolder>, IReadOnlyList<MailFolder>> change) => InOneGo(() =>
+    {
+        foreach (var folder in change(ListMailFolders(accountId)))
+            SaveMailFolder(folder);
+        return 0;
+    });
+
     /// <summary>Forgets folders the server no longer has, with their cached mail.</summary>
     public void KeepOnlyMailFolders(string accountId, IReadOnlyCollection<string> paths)
     {

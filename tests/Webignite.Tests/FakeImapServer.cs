@@ -40,6 +40,23 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
     /// <summary>The server offers IDLE, as most do.</summary>
     public bool Idles { get; init; }
 
+    /// <summary>The server is Google's: it says so (X-GM-EXT-1), as Gmail does.</summary>
+    public bool IsGmail { get; init; }
+
+    /// <summary>What the server says a folder is for, by its path, e.g. "\\All" for Gmail's All Mail.</summary>
+    public Dictionary<string, string> Says { get; } = new(StringComparer.Ordinal);
+
+    // Connections up to this one have gone quiet: they take what is asked and never answer, as one a network forgot.
+    private int quietUpTo;
+    private int connected;
+
+    /// <summary>Every connection open now stops answering, without closing; ones made after this answer as usual.</summary>
+    public void GoQuiet()
+    {
+        lock (gate)
+            quietUpTo = connected;
+    }
+
     /// <summary>What the server says it keeps on a mail, e.g. "\\Seen \\Deleted" for one without categories. Not said when null.</summary>
     public string? Keeps { get; init; }
 
@@ -209,8 +226,11 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         using var stream = client.GetStream();
         using var reader = new StreamReader(stream, Encoding.ASCII);
         using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
-        var capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT" + (Idles ? " IDLE" : "");
+        var capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT" + (Idles ? " IDLE" : "") + (IsGmail ? " X-GM-EXT-1" : "");
         string? selected = null;
+        int number;
+        lock (gate)
+            number = ++connected;
         var said = 0;
         await writer.WriteLineAsync($"* OK [CAPABILITY {capabilities}] Ready");
         try
@@ -220,6 +240,9 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                 var space = line.IndexOf(' ', StringComparison.Ordinal);
                 if (space < 0)
                     continue;
+                lock (gate)
+                    if (number <= quietUpTo)
+                        continue;
                 var tag = line[..space];
                 var command = line[(space + 1)..];
                 var verb = command.Split(' ')[0].ToUpperInvariant();
@@ -263,6 +286,14 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             break;
                         case "LIST" or "LSUB":
                             reply.AddRange(List(verb, command));
+                            break;
+                        case "STATUS":
+                            // STATUS <folder> (MESSAGES UNSEEN): how much mail a folder has, and how much is unread, without opening it.
+                            var asked = Name(Words().Matches(command[7..])[0].Value);
+                            if (folders.TryGetValue(asked, out var counted))
+                                reply.Add($"* STATUS \"{asked}\" (MESSAGES {counted.Count} UNSEEN {counted.Count(m => Unread.Contains(m.Uid))})");
+                            else
+                                reply.Add($"{tag} NO no such folder");
                             break;
                         case "EXAMINE" or "SELECT":
                             selected = Name(command[(verb.Length + 1)..]);
@@ -363,7 +394,7 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         foreach (var name in folders.Keys.Prepend("INBOX").Distinct(StringComparer.Ordinal).Where(n => match.IsMatch(n)))
         {
             var children = folders.Keys.Any(f => f.StartsWith(name + ".", StringComparison.Ordinal)) ? "\\HasChildren" : "\\HasNoChildren";
-            yield return $"* {verb} ({children}) \".\" \"{name}\"";
+            yield return $"* {verb} ({children}{(Says.TryGetValue(name, out var mark) ? " " + mark : "")}) \".\" \"{name}\"";
         }
     }
 

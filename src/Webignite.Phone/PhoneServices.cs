@@ -67,6 +67,18 @@ public sealed class PhoneServices : IAsyncDisposable
         await Mail.RemoveAccountAsync(account);
     });
 
+    /// <summary>
+    /// Moves the unread counts Mailboxes shows by what was just done to a mailbox's mail (<see cref="MailFolders.Recounted"/>),
+    /// so it says the right number without each folder being checked again. Read and written in one go, away from the screen.
+    /// </summary>
+    internal void Recount(string accountId, IEnumerable<(string Path, int Change)> changes)
+    {
+        List<(string, int)> list = [.. changes];
+        if (list.Count == 0)
+            return;
+        Store.ChangeMailFolders(accountId, folders => MailFolders.Recounted(folders, list));
+    }
+
     /// <summary>What was just done to mail that the server hasn't answered to yet.</summary>
     public MailPending Pending { get; } = new();
 
@@ -330,7 +342,15 @@ public sealed class PhoneServices : IAsyncDisposable
                 PhoneBackground.Note("Fetching the folders of " + account.Address, e);
             }
         }
+        if (changes.Remove.Count > 0 || changes.Change.Count > 0 || added.Count > 0)
+            MailboxesTaken?.Invoke();
     }
+
+    /// <summary>
+    /// Told, on a background thread, when what the PC sent took a mailbox off the phone, put one on or changed one: the
+    /// lists on the screen may still show mail of a mailbox that is gone.
+    /// </summary>
+    public Action? MailboxesTaken { get; set; }
 
     /// <summary>Amounts in the currency picked on the PC (Settings, Quotes and invoices), which comes over with the rest.</summary>
     public void UseCurrency() =>

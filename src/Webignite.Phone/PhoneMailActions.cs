@@ -59,12 +59,19 @@ public static class PhoneMailActions
             return await ReplyAsync(services, account, mail, words ?? "", cancel);
         try
         {
-            await services.MailAsync(service => button switch
+            await services.MailAsync(async service =>
             {
-                NoteButton.Archive => service.ArchiveAsync(account, [mail], cancel),
-                NoteButton.Trash => service.DeleteAsync(account, [mail], cancel),
-                NoteButton.Read => (Task)service.MarkAsync(account, [mail], MailMark.Read, true, cancel),
-                _ => Task.CompletedTask,
+                // The unread counts in Mailboxes follow, as they do for what is done in the app.
+                if (button == NoteButton.Read)
+                {
+                    await service.MarkAsync(account, [mail], MailMark.Read, true, cancel);
+                    services.Recount(account.Id, MailFolders.ReadChange([mail], read: true));
+                }
+                else if (button is NoteButton.Archive or NoteButton.Trash)
+                {
+                    var moved = button == NoteButton.Archive ? await service.ArchiveAsync(account, [mail], cancel) : await service.DeleteAsync(account, [mail], cancel);
+                    services.Recount(account.Id, MailFolders.MoveChange([mail], moved));
+                }
             });
             return new NoteOutcome(true);
         }

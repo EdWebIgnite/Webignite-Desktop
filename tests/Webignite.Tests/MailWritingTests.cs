@@ -129,6 +129,48 @@ public sealed class MailWritingTests
         Assert.DoesNotContain("> ", opened.Quote.Text);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_reply_typed_as_plain_words_and_kept_in_Drafts_still_quotes_the_mail_as_it_was_laid_out(bool forward, bool signaturePicture)
+    {
+        // As the phone writes one: plain words above the earlier mail, no editor's HTML.
+        var from = signaturePicture ? Eddie with { SignatureImage = Encoding.ASCII.GetBytes("logo"), SignatureImageType = "image/png" } : Eddie;
+        var start = forward ? MailComposer.Forward(LaidOut(), from) : MailComposer.Reply(LaidOut(), from, Mine, all: false);
+        Assert.Contains("<table", start.Quote!.Html);
+        const string typed = "Thanks, on it.\n\nEddie\nWebignite";
+        var draft = MailComposer.ToBytes(MailComposer.Build(start with { Body = typed }, from, LaidOut()));
+
+        var opened = MailComposer.FromDraft(draft, from, uid: 4);
+        Assert.Equal(typed, opened.Body);
+        Assert.Null(opened.Html);
+        Assert.Equal(forward, opened.Quote!.IsForward);
+        // The earlier mail is still its table with its picture, not its words alone.
+        Assert.Contains("<table", opened.Quote.Html);
+        Assert.Contains("data:image/png;base64,", opened.Quote.Html);
+
+        // And goes that way when the draft is sent.
+        var sent = MailComposer.Build(opened, from, draft);
+        Assert.Contains("<table", sent.HtmlBody);
+        Assert.Equal(signaturePicture ? 2 : 1, sent.BodyParts.OfType<MimePart>().Count(p => p.ContentId is { Length: > 0 } id && sent.HtmlBody!.Contains("cid:" + id, StringComparison.Ordinal)));
+        Assert.StartsWith("Thanks, on it.", sent.TextBody);
+    }
+
+    // A mail laid out as an invoice mail is: a table, with a picture sent inside the mail.
+    private static byte[] LaidOut()
+    {
+        var builder = new BodyBuilder { TextBody = "Invoice INV-0107\n\nTotal R 1 200.00" };
+        var logo = builder.LinkedResources.Add("logo.png", Encoding.ASCII.GetBytes("png"), new ContentType("image", "png"));
+        logo.ContentId = "logo@kendal.co.za";
+        builder.HtmlBody = "<table width=\"600\"><tr><td><img src=\"cid:logo@kendal.co.za\" alt=\"Kendal\"></td><td><b>Invoice INV-0107</b></td></tr><tr><td colspan=\"2\">Total R 1 200.00</td></tr></table>";
+        var message = new MimeMessage { Subject = "Invoice INV-0107", Body = builder.ToMessageBody(), MessageId = "inv@kendal.co.za" };
+        message.From.Add(new MailboxAddress("Kendal Coffee", "accounts@kendal.co.za"));
+        message.To.Add(new MailboxAddress(null, "eddie@webignite.co.za"));
+        message.Date = new DateTimeOffset(2026, 10, 31, 8, 20, 0, TimeSpan.FromHours(2));
+        return MailComposer.ToBytes(message);
+    }
+
     [Fact]
     public void A_draft_written_in_the_editor_comes_back_exactly_with_its_pictures_and_reply_to()
     {
