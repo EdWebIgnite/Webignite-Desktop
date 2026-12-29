@@ -23,13 +23,30 @@ public sealed partial class ComposeViewModel : PhonePage
 
     private readonly Action<IReadOnlyList<MailPerson>>? sent;
 
+    /// <summary>The quote or invoice this mail takes to the client, by id; null for any other mail.</summary>
+    internal string? Document { get; }
+
+    /// <summary>
+    /// A quote's or invoice's mail: it is marked emailed once this has gone. Kept in Drafts meanwhile, the draft says
+    /// which it is for, so it is marked all the same when the mail is opened and sent from there later.
+    /// </summary>
+    internal static ComposeViewModel For(PhoneShell shell, MailAccount account, OutgoingMail start, string documentId, byte[]? source = null,
+        IReadOnlyList<PickedFile>? files = null) =>
+        new(shell, account, start, source, files: files, sent: to => shell.Services.Billing.Emailed(documentId, to), document: documentId);
+
+    /// <summary>A draft opened again: a quote's or invoice's mail that didn't go the first time still marks it emailed.</summary>
+    internal static ComposeViewModel FromDrafts(PhoneShell shell, MailAccount account, OutgoingMail draft, byte[] source) =>
+        shell.Services.Billing.MailedBy(source) is { } documentId ? For(shell, account, draft, documentId, source) : new(shell, account, draft, source: source);
+
     /// <param name="files">Files made on the phone that go with it, such as an invoice's PDF.</param>
     /// <param name="sent">What follows once it has gone, with who it went to.</param>
+    /// <param name="document">The quote or invoice it is for (<see cref="Document"/>).</param>
     public ComposeViewModel(PhoneShell shell, MailAccount account, OutgoingMail start, byte[]? source = null, MailSummary? answering = null,
-        IReadOnlyList<PickedFile>? files = null, Action<IReadOnlyList<MailPerson>>? sent = null)
+        IReadOnlyList<PickedFile>? files = null, Action<IReadOnlyList<MailPerson>>? sent = null, string? document = null)
         : base(shell)
     {
         this.sent = sent;
+        Document = document;
         this.start = start;
         this.source = source;
         this.answering = answering;
@@ -516,6 +533,8 @@ public sealed partial class ComposeViewModel : PhonePage
                 message.Headers.Add(MailComposer.DraftedByHeader, who);
                 message.Headers.Add(MailComposer.EditedHeader, "yes");
             }
+            if (Document is { } about)
+                message.Headers.Add(MailComposer.DocumentHeader, about);
             return message;
         };
     }

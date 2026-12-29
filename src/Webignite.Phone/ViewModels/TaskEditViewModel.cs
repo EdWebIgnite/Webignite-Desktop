@@ -31,6 +31,8 @@ public sealed partial class TaskEditViewModel : PhonePage
 
     public override string Title => line is null ? "New task" : "Change the task";
 
+    public override object? Shows => line?.Id ?? "new";
+
     public override string? Subtitle => customer is null ? null : "For " + customer;
 
     [ObservableProperty]
@@ -69,7 +71,8 @@ public sealed partial class TaskEditViewModel : PhonePage
     {
         "today" => AsPicked(Today),
         "tomorrow" => AsPicked(Today.AddDays(1)),
-        "week" => AsPicked(Dates.WeekStart(Today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek).AddDays(7)),
+        // The coming Monday, as "next week" typed in the name and on the PC, wherever the phone's week starts.
+        "week" => AsPicked(TaskTyping.NextWeekday(Today, DayOfWeek.Monday)),
         _ => null,
     };
 

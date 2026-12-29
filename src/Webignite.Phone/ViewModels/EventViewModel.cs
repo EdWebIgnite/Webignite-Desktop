@@ -14,6 +14,8 @@ public sealed partial class EventViewModel(PhoneShell shell, string entryId) : P
 {
     public MyCalendarEntry? Entry { get; private set; }
 
+    public override object? Shows => entryId;
+
     public override string Title => "Calendar";
 
     public override string? Subtitle => Entry is { } e

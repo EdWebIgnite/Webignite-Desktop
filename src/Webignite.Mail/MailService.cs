@@ -836,6 +836,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             message.Headers.Remove(MailComposer.DraftedByHeader);
             message.Headers.Remove(MailComposer.EditedHeader);
             message.Headers.Remove(MailComposer.QuoteHeader);
+            message.Headers.Remove(MailComposer.DocumentHeader);
             handedOver = true;
             await smtp.SendAsync(message, cancel);
             try

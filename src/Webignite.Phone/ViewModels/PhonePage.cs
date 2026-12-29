@@ -23,6 +23,12 @@ public abstract partial class PhonePage(PhoneShell shell) : ObservableObject
 
     public bool HasMessage => Message.Length > 0;
 
+    /// <summary>
+    /// What the screen is of, when two of the same would be one screen twice (a task, a client, an invoice): a second
+    /// one asked for straight over the first, as by a double tap, isn't opened. Null for a screen that can stack.
+    /// </summary>
+    public virtual object? Shows => null;
+
     /// <summary>The whole screen is quotes, invoices or what's owed: it waits for the fingerprint, face or PIN.</summary>
     public virtual bool IsMoney => false;
 

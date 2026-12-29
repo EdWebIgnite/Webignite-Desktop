@@ -30,6 +30,8 @@ public sealed partial class EntryEditViewModel : PhonePage
 
     public override string Title => entry is null ? "New in your calendar" : "Change the entry";
 
+    public override object? Shows => entry?.Id ?? "new";
+
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial DateTimeOffset? Day { get; set; }
     [ObservableProperty] public partial bool AllDay { get; set; }

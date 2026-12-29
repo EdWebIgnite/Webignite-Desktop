@@ -12,6 +12,8 @@ public sealed partial class ClientViewModel(PhoneShell shell, string clientId) :
 {
     public Client? Client { get; private set; }
 
+    public override object? Shows => clientId;
+
     public override string Title => Client?.Called ?? "Client";
 
     /// <summary>The name quotes and invoices go to, when they're known by a company name.</summary>

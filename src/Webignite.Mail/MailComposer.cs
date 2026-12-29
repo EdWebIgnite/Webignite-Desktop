@@ -23,6 +23,26 @@ public static partial class MailComposer
     public const string EditedHeader = "X-Webignite-Edited";
 
     /// <summary>
+    /// Header on a draft of the mail that takes a quote or invoice to the client, kept from the phone: the document's
+    /// id, so it is marked emailed when the draft is sent later. Taken off when the mail is sent.
+    /// </summary>
+    public const string DocumentHeader = "X-Webignite-Document";
+
+    /// <summary>The quote or invoice a draft is the mail for (its <see cref="DocumentHeader"/>); null for any other. Reads only the headers.</summary>
+    public static string? DocumentOf(byte[] mime)
+    {
+        try
+        {
+            using var stream = new MemoryStream(mime, writable: false);
+            return HeaderList.Load(stream)[DocumentHeader] is { Length: > 0 } id ? id.Trim() : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Claude or ChatGPT, when one of them drafted this mail (its <see cref="DraftedByHeader"/>); null otherwise. Reads
     /// only the headers.
     /// </summary>
