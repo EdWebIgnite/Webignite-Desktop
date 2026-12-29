@@ -150,7 +150,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         var decision = Core.Mail.Triage.Decision;
         return new BriefFacts
         {
-            Today = Today, Tasks = Tasks, Todos = store.ListTasks(), Events = store.ListEvents(Today.AddDays(-7), Today.AddDays(8)), Diaries = Diaries,
+            Today = Today, Tasks = Tasks, Todos = store.ListTasks(), Events = store.ListEvents(Today.AddDays(-7), Today.AddDays(BriefFacts.DaysAhead)), Diaries = Diaries,
             Documents = store.List(), Entries = store.ListEntries(Today.AddDays(-60), Today), Cards = Setting<CardSettings>("cards"),
             Decisions = [.. Inbox().Where(m => MailCategories.Has(m, decision) && !m.Answered)], Alerts = Setting<SweepResult>("sweep").Alerts,
             Companies = Setting<CompanySettings>("companies"),
@@ -165,7 +165,8 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     {
         if (Proposals.Check(proposal) is { } problem)
             throw new ArgumentException(problem);
-        store.SetSetting("assistant-proposals", Proposals.With(List<AssistantProposal>("assistant-proposals"), proposal));
+        // Added to the list as it is now, in one go: the app, or another assistant, may be changing it at the same moment.
+        store.ChangeSetting<List<AssistantProposal>>("assistant-proposals", now => [.. Proposals.With(now ?? [], proposal)]);
         AssistantSignal.Touch(store, "proposals", clock);
         return new Prepared(proposal.Id, proposal.Kind.ToString(), proposal.Title,
             "It waits in Ignis, on Overview under Waiting for you to confirm, for the user to Confirm or Decline. Nothing has happened yet.");

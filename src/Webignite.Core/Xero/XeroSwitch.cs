@@ -70,7 +70,7 @@ public static class XeroSwitch
         var on = DateOnly.FromDateTime((s.Xero.Checked ?? now).LocalDateTime);
         return OwnInvoicing.Settle(issued with
         {
-            Own = issued.Own! with { Payments = [new OwnPayment(on, before, PaidInXero, now)] },
+            Own = issued.Own! with { Payments = [new OwnPayment(on, before, PaidInXero, s.Xero.Checked ?? now)] },
         });
     }
 

@@ -27,7 +27,7 @@ public sealed class MorningSweeper(AppServices services)
     {
         if (IsRunning)
             return;
-        if (MorningSweepSchedule.Due(services.Settings.MorningSweep, services.Settings.MorningLastRun, now, services.Settings.Sweep, services.Settings.Diaries))
+        if (tries.MayRun(now) && MorningSweepSchedule.Due(services.Settings.MorningSweep, services.Settings.MorningLastRun, now, services.Settings.Sweep, services.Settings.Diaries))
         {
             running = RunAsync(now, byHand: false);
             running.Forget("Running the morning sweep");
@@ -45,7 +45,26 @@ public sealed class MorningSweeper(AppServices services)
         return running;
     }
 
+    private readonly RunTries tries = new();
+
+    // One that fails by itself is tried again later: the day isn't marked as done after all.
     private async Task RunAsync(DateTimeOffset now, bool byHand)
+    {
+        var before = services.Settings.MorningLastRun;
+        try
+        {
+            await RunOnceAsync(now, byHand);
+            tries.Worked();
+        }
+        catch
+        {
+            if (!byHand && tries.Failed(now))
+                services.Settings.MorningLastRun = before;
+            throw;
+        }
+    }
+
+    private async Task RunOnceAsync(DateTimeOffset now, bool byHand)
     {
         var settings = services.Settings.MorningSweep;
         var today = DateOnly.FromDateTime(now.LocalDateTime);

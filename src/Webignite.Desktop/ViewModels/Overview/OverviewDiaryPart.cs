@@ -176,7 +176,14 @@ public sealed partial class DiaryEditor : ObservableObject
         Link = editing?.JoinLink ?? "";
         Who = string.Join(", ", editing?.Attendees ?? []);
         Agenda = editing?.Notes ?? "";
+        opened = Typed;
     }
+
+    // As it was opened, to know whether anything was typed.
+    private readonly (DiaryCalendar?, string, DateTime?, string, string, string, string, string, string) opened;
+    private (DiaryCalendar?, string, DateTime?, string, string, string, string, string, string) Typed => (Calendar, Title, Day, Start, Minutes, Where, Link, Who, Agenda);
+
+    internal bool HasTyping => Typed != opened;
 
     public bool IsNew => editing is null;
     public string Heading => IsNew ? "New appointment" : "Change appointment";

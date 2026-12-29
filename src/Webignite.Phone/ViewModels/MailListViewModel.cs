@@ -75,6 +75,13 @@ public sealed partial class MailListViewModel : PhonePage
 
     public override async Task ShownAsync()
     {
+        // Its mailbox was taken off the phone meanwhile, here or on the PC: nothing is left to list, or to write from.
+        var mailboxes = Services.Store.ListMailAccounts();
+        if (mailboxes.All(a => a.Id != Account.Id) || (allInboxes && mailboxes.Count < 2))
+        {
+            Shell.Home();
+            return;
+        }
         if (fetchedOnce)
         {
             await Reload();

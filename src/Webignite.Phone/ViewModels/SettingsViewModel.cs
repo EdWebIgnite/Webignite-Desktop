@@ -134,6 +134,7 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
     internal async Task RemoveAsync(MailAccount account)
     {
         await Services.RemoveMailboxAsync(account);
+        Services.MailboxTakenOff(account.Address);
         Shell.Tell(account.Address + " is off this phone. Its mail stays on the server.");
         if (Services.Store.ListMailAccounts().Count == 0)
         {
@@ -185,6 +186,7 @@ public sealed partial class MailboxSettings : ObservableObject
     {
         var text = Signature.Replace("\r", "", StringComparison.Ordinal).Trim();
         account = settings.Phone.Store.SaveMailAccount(account with { Signature = text.Length > 0 ? text : null });
+        settings.Phone.SignatureWritten(account.Address);
         Signature = text;
         OnPropertyChanged(nameof(SignatureChanged));
         settings.App.Tell("Signature saved for " + account.Address + ".");

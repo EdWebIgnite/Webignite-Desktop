@@ -294,6 +294,7 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             return new { brought_in = 0, summary = DocumentImport.Summary(plan), skipped = plan.Skipped.Take(20), problems = plan.Problems.Take(20), waiting = false };
         var who = source == DocumentSource.ChatGpt ? "ChatGPT" : "Claude";
         store.SetSetting(PendingImport.SettingName, new PendingImport(csv, parsed, who, clock.GetUtcNow()));
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "documents", "", $"Got {Webignite.Core.Wording.Count(plan.Documents.Count, "old quote or invoice", "old quotes and invoices")} ready for you to bring in");
         return new
         {
             would_bring_in = plan.Documents.Count,

@@ -216,10 +216,16 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
         ShowMembers(account);
     }
 
-    private void ShowLastSynced() =>
+    /// <summary>Syncing waits since a backup was restored; said above Sync now.</summary>
+    public bool SyncHeld => IsSignedIn && services.SyncHeld;
+
+    private void ShowLastSynced()
+    {
+        OnPropertyChanged(nameof(SyncHeld));
         LastSyncedText = IsSignedIn && services.Sync.State.LastSynced is { } at
             ? $"Last synced {at.ToLocalTime():g}."
             : "Not synced on this PC yet.";
+    }
 
     [RelayCommand]
     private Task SyncNow() => Busy(async () =>

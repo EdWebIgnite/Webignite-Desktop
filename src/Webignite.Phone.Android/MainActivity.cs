@@ -81,13 +81,29 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnResume();
         Showing = this;
+        HideFromRecents(false);
         PhoneApp.Shell?.CameBack(DateTimeOffset.Now);
     }
 
     protected override void OnPause()
     {
         PhoneApp.Shell?.WentAway(DateTimeOffset.Now);
+        HideFromRecents(true);
         base.OnPause();
+    }
+
+    // On a phone with a lock, the picture of Ignis among the recent apps doesn't show what was open. Android 13 has a
+    // switch for just that; before it, the screen is marked private while Ignis is out of sight, so screenshots of it
+    // open still work.
+    private void HideFromRecents(bool away)
+    {
+        var hide = PhoneApp.Phone?.CanLock == true;
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            SetRecentsScreenshotEnabled(!hide);
+        else if (hide && away)
+            Window?.AddFlags(global::Android.Views.WindowManagerFlags.Secure);
+        else
+            Window?.ClearFlags(global::Android.Views.WindowManagerFlags.Secure);
     }
 
     protected override void OnDestroy()

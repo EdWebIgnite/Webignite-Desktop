@@ -93,6 +93,9 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
         return null;
     }
 
+    /// <summary>How far the server's clock is ahead of this PC's (minus when behind), from its last answer; nought until then.</summary>
+    public TimeSpan ServerAhead { get; private set; }
+
     private Uri Endpoint(string path) => new(new Uri(Settings.ServerAddress.TrimEnd('/') + "/"), path.TrimStart('/'));
 
     private static string DeviceName => Environment.MachineName;
@@ -113,6 +116,8 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             if (signedIn)
                 request.Headers.Authorization = new("Bearer", used);
             using var response = await http.SendAsync(request, cancel);
+            if (response.Headers.Date is { } serverTime)
+                ServerAhead = serverTime - DateTimeOffset.UtcNow;
             // The access token was replaced meanwhile (the kept sign-in was refreshed elsewhere): refresh and try again. More
             // than once, as two clients in one app may take turns; a sign-in that is over stops at the refresh.
             if (signedIn && tries < TriesAtMost && response.StatusCode == System.Net.HttpStatusCode.Unauthorized)

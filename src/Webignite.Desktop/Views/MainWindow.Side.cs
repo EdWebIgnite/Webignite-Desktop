@@ -21,6 +21,18 @@ public partial class MainWindow
             main.Sidebar.Narrow = e.NewSize.Width < NarrowSideMenu;
     }
 
+    // Ctrl+click or a middle click on a page in the side menu: a tab of its own, leaving the pick where it was.
+    private void NavPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(this).Properties;
+        var newTab = point.IsMiddleButtonPressed || point.IsLeftButtonPressed && e.KeyModifiers == Here.MainKey;
+        if (!newTab || DataContext is not MainViewModel main
+            || (e.Source as Avalonia.StyledElement)?.DataContext is not Module module)
+            return;
+        main.OpenInNewTab(module);
+        e.Handled = true;
+    }
+
     // Headings and gaps in the list can't be picked; the way back from Planner's list looks like a heading of its own.
     private void PrepareNavItem(object? sender, ContainerPreparedEventArgs e)
     {

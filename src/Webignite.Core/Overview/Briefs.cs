@@ -13,11 +13,14 @@ namespace Webignite.Core.Overview;
 /// <summary>What the daily summary and the weekly agenda are built from.</summary>
 public sealed record BriefFacts
 {
+    /// <summary>How far ahead the diaries are read: to the end of the week of next Monday's call, whatever today is.</summary>
+    public const int DaysAhead = 14;
+
     public required DateOnly Today { get; init; }
     public IReadOnlyList<ProjectTask> Tasks { get; init; } = [];
     public IReadOnlyList<TaskItem> Todos { get; init; } = [];
 
-    /// <summary>The diaries from a week back to a week ahead.</summary>
+    /// <summary>The diaries from a week back to the end of the week the next call is in.</summary>
     public IReadOnlyList<CalendarEvent> Events { get; init; } = [];
     public DiarySettings Diaries { get; init; } = new();
     public IReadOnlyList<StoredDocument> Documents { get; init; } = [];

@@ -29,10 +29,21 @@ public static class WhatsNew
     public const string Mail = "Mail", Billing = "Quotes and invoices", Clients = "Clients", Planner = "Planner",
         Files = "Files", Settings = "Settings", Assistants = "Claude and ChatGPT", Phone = "the phone app",
         Overview = "Overview", Tools = "PDFs, pictures, Mark-up and recording",
-        Web = "the web tools";
+        Web = "the web tools", Shell = "windows, tabs and the menu";
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-shell-and-phone-fixes",
+        [
+            "Closing Ignis names everything that isn't saved, each time, not only the first.",
+            "A chat message you haven't sent waits for you when the chat or Ignis closes.",
+            "After you restore a backup, syncing waits until you press Sync now, so the mistake you undid doesn't come straight back.",
+            "A page in a window of its own has a Back arrow, and Esc, F5, Ctrl+N, Ctrl+Z and Ctrl+K work there.",
+            "The tabs across the top work with the keyboard and with a screen reader.",
+            "To-dos added, changed or ticked by Claude and ChatGPT show under what they changed.",
+            "On the phone, a mail address in a mail starts a mail in Ignis, and To suggests your clients and Contacts.",
+            "On the phone, a mailbox you take off stays off, and coming back to Ignis looks for new mail.",
+        ], [Shell, Overview, Phone, Assistants]),
         new("2027-01-01-settings-fixes",
         [
             "Settings changed on both PCs come together: each keeps what the other changed, instead of one copy replacing the other.",

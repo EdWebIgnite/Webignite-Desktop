@@ -39,8 +39,8 @@ public interface IPhone
     /// <summary>Something to show a mail's HTML in: Android's built-in viewer on the phone.</summary>
     IMailViewer NewMailViewer();
 
-    /// <summary>Opens a web link in the phone's browser.</summary>
-    void OpenLink(Uri link);
+    /// <summary>Opens a link in the app the phone has for it: the browser, the dialler, maps. False when there's none.</summary>
+    bool OpenLink(Uri link);
 
     /// <summary>Lets the person pick files on the phone to attach; none when they back out.</summary>
     Task<IReadOnlyList<PickedFile>> PickFilesAsync();

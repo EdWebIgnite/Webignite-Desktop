@@ -39,11 +39,11 @@ public partial class MainWindow
         services.Go.MainToFrontAction = () => Front.Bring(this);
         OnShortcut(Webignite.Core.Tools.GlobalShortcut.Snippets, () => ShowSnippetsFromAnywhere(services));
         services.Go.OpenToolAction = kind => ShowTool(kind, services);
-        Closing += (_, _) =>
+        ClosesAlong(() =>
         {
             foreach (var open in toolWindows.Values.ToList())
                 open.Close();
-        };
+        });
     }
 
     /// <summary>Opens a tool, or brings its window forward. Returns the window, for the screenshot tool.</summary>

@@ -50,6 +50,8 @@ public partial class App : Application
                     if (DataPaths.IsDemo())
                         DataPaths.UseDemo(false);
                     Services = new AppServices(OpenData());
+                    if (RestoredAtStart && Services.MaySync)
+                        Services.SyncHeld = true;
                 }
             }
             // Amounts show in the currency picked in Settings, Quotes and invoices.
@@ -70,8 +72,13 @@ public partial class App : Application
             var services = Services;
             if (OperatingSystem.IsMacOS())
                 OpenFromFinder(window, services);
+            // Once: closing that is called off shows the window again, which isn't a start.
+            var started = false;
             window.Opened += (_, _) =>
             {
+                if (started)
+                    return;
+                started = true;
                 // Started from a picture in Explorer: show it. Later starts hand theirs over here.
                 if (StartPicture is { } picture)
                     services.Go.Picture(picture);
@@ -81,6 +88,8 @@ public partial class App : Application
                     window.PlayTour(services, main, Showcase.TourClock.Real, countdown: false);
                     return;
                 }
+                if (services.MaySync && services.SyncHeld)
+                    services.ShowNote?.Invoke("Syncing is waiting", AppServices.SyncHeldText, () => main.GoTo(Page.Settings));
                 SingleCopy.Listen(opening => OpenedAgain(window, services, opening));
             };
             desktop.Exit += (_, _) =>
@@ -211,7 +220,7 @@ public partial class App : Application
         {
             var aside = LockedData.PutAside(DataPaths.Root(), DateTimeOffset.Now,
                 withPasswords: OperatingSystem.IsMacOS() && !LockedSecretStore.OnThisMac().Opens());
-            AppLog.Write($"The data couldn't be unlocked and was put aside in {aside}", e);
+            AppLog.Write($"The data couldn't be opened and was put aside in {aside}", e);
             return LocalStore.OpenDefault();
         }
     }

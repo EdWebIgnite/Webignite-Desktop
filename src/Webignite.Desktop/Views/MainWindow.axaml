@@ -123,7 +123,7 @@
           <c:Spinner Size="12" Foreground="{DynamicResource NavText}" HorizontalAlignment="Center" IsVisible="{Binding Work.IsWorking}"
                      ToolTip.Tip="{Binding Work.Text}" />
         </StackPanel>
-        <ListBox Classes="nav icons" ItemsSource="{Binding Sidebar.IconPages}" SelectedItem="{Binding SelectedIcon}"
+        <ListBox x:Name="NavIcons" Classes="nav icons" ItemsSource="{Binding Sidebar.IconPages}" SelectedItem="{Binding SelectedIcon}"
                  ScrollViewer.VerticalScrollBarVisibility="Hidden">
           <ListBox.DataTemplates>
             <DataTemplate DataType="vm:SidebarBack">
@@ -319,7 +319,7 @@
             </DataTemplate>
             <!-- A section with a sidebar of its own (Planner): the arrow says it opens one -->
             <DataTemplate DataType="vm:SectionLink">
-              <DockPanel Background="Transparent" ToolTip.Tip="Home, My tasks, projects, Calendar, Week and Time">
+              <DockPanel Background="Transparent" ToolTip.Tip="My day, your projects, Calendar and the rest of Planner">
                 <DockPanel.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="Move up" Command="{Binding MoveUpCommand}" />
@@ -424,7 +424,7 @@
             <Button Classes="pageback" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" ToolTip.Tip="Back (Esc)">
               <c:Icon Data="{StaticResource Icon.Back}" Size="15" />
             </Button>
-            <c:AreaBar x:Name="Areas" Tabs="{Binding TopTabs}" VerticalAlignment="Center" />
+            <c:AreaBar x:Name="Areas" Tabs="{Binding TopTabs}" AutomationProperties.Name="Areas" VerticalAlignment="Center" />
           </StackPanel>
           <ContentControl x:Name="MenuBarHost" VerticalAlignment="Center" ClipToBounds="False" />
         </c:SqueezeRow>
@@ -567,7 +567,7 @@
           <!-- Billing is several pages in one: its tabs (Quotes, Invoices, Money, Recurring) sit above whichever is on
                screen, lined up with the page's own left edge, as card tabs (Styles/Tabs.axaml). -->
           <c:TabRow DockPanel.Dock="Top" Classes="tabs-card" Margin="36,16,36,0" IsVisible="{Binding ShowBillingStrip}">
-            <c:AreaBar Tabs="{Binding BillingTabs}" HorizontalAlignment="Left" />
+            <c:AreaBar Tabs="{Binding BillingTabs}" AutomationProperties.Name="Billing" HorizontalAlignment="Left" />
           </c:TabRow>
           <Panel>
             <ScrollViewer IsVisible="{Binding Current.Scrolls}" HorizontalScrollBarVisibility="Auto">
@@ -697,7 +697,8 @@
           <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="18,12" IsVisible="{Binding Search.ShowHint}"
                      Text="Type a name, an invoice number, a subject, a file name, a site, a page or a setting. Enter opens, Esc closes." TextWrapping="Wrap" />
           <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="18,12" IsVisible="{Binding Search.NothingFound}" Text="Nothing found." />
-          <ListBox ItemsSource="{Binding Search.Results}" SelectedItem="{Binding Search.Chosen}" MaxHeight="440"
+          <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="18,12" IsVisible="{Binding Search.StillLooking}" Text="Still looking through mail and files…" />
+          <ListBox x:Name="SearchHits" ItemsSource="{Binding Search.Results}" SelectedItem="{Binding Search.Chosen}" MaxHeight="440"
                    Background="Transparent" Margin="6" DoubleTapped="OpenSearchHit" Tapped="OpenSearchHit">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="search:SearchHit">

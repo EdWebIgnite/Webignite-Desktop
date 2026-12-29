@@ -5,7 +5,7 @@ namespace Webignite.Data;
 /// description, a note, notes on a client or a person) or a client's email or name, the old value is kept here so
 /// Settings, Claude and ChatGPT can put it back. Kept to the last few hundred.
 /// </summary>
-public static class AssistantLog
+public static partial class AssistantLog
 {
     private const string Name = "assistant-log";
     public const int Keep = 300;
@@ -25,10 +25,27 @@ public static class AssistantLog
     public static Entry Add(LocalStore store, DateTimeOffset at, string who, string area, string recordId, string what,
         string? field = null, string? before = null, string? beforeHtml = null)
     {
-        var entry = new Entry(Guid.CreateVersion7().ToString("N"), at, who, area, recordId, what, field, before, beforeHtml);
+        var entry = new Entry(Guid.CreateVersion7().ToString("N"), at, who, area, recordId, Named(store, what), field, before, beforeHtml);
         store.ChangeSetting<List<Entry>>(Name, now => Kept([entry, .. now ?? []], at));
         return entry;
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b[0-9a-f]{32}\b(?:/\d{4}-\d\d-\d\d)?")]
+    private static partial System.Text.RegularExpressions.Regex Id();
+
+    /// <summary>An assistant may point at something by its id; the line says its name instead, for the person to read.</summary>
+    private static string Named(LocalStore store, string what) => Id().Replace(what, m => NameOf(store, m.Value) is { Length: > 0 } name ? name : m.Value);
+
+    private static string? NameOf(LocalStore store, string id) =>
+        store.GetProjectTask(id)?.Title
+        ?? store.ListTasks().FirstOrDefault(t => t.Id == id)?.Title
+        ?? store.ListProjects().FirstOrDefault(p => p.Id == id)?.Name
+        ?? store.GetEvent(id)?.Title
+        ?? (store.ListNotes().FirstOrDefault(n => n.Id == id) is { } note ? Webignite.Core.Notes.NoteRules.Name(note) : null)
+        ?? store.GetClient(id)?.Name
+        ?? store.GetContact(id)?.Name
+        ?? store.ListRenewals().FirstOrDefault(r => r.Id == id)?.Name
+        ?? store.ListHeadings().FirstOrDefault(h => h.Id == id)?.Name;
 
     /// <summary>How long writing that can still be put back is kept, however many changes come after it.</summary>
     public static readonly TimeSpan KeepPutBackFor = TimeSpan.FromDays(90);

@@ -48,13 +48,17 @@ public sealed class MailCheckWorker(Context context, WorkerParameters parameters
     private async Task<IReadOnlyList<ArrivedMail>> LookAsync()
     {
         if (PhoneApp.Shell?.Services is { } open)
-            return await PhoneMailCheck.RunAsync(open);
+            return PhoneMailCheck.ToShow(open, await PhoneMailCheck.RunAsync(open), StillUp());
         var phone = PhoneApp.Phone ?? new AndroidPhone(ApplicationContext!, () => null);
         if (!File.Exists(Path.Combine(phone.DataFolder, "ignis-phone.db")))
             return [];
         await using var services = new PhoneServices(phone);
-        return await PhoneMailCheck.RunAsync(services);
+        return PhoneMailCheck.ToShow(services, await PhoneMailCheck.RunAsync(services), StillUp());
     }
+
+    // Whether the last notification is still there: not tapped and not swiped away.
+    private bool StillUp() => ApplicationContext!.GetSystemService(Context.NotificationService) is NotificationManager manager
+        && manager.GetActiveNotifications()?.Any(n => n.Id == NoteId) == true;
 
     // What tapping it opens travels in the intent; MainActivity reads it back (MainActivity.Opened).
     internal const string AccountExtra = "ignis.account";

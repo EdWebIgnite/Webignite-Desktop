@@ -39,6 +39,13 @@ public static class PhoneNewMail
     }
 
     /// <summary>
+    /// What the notification says while an earlier one is still up: the new mail first, then what that one told about
+    /// that hasn't been read since, so a second one doesn't lose the first.
+    /// </summary>
+    public static IReadOnlyList<ArrivedMail> With(IReadOnlyList<ArrivedMail> found, IEnumerable<ArrivedMail> earlier, Func<ArrivedMail, bool> stillUnread) =>
+        [.. found, .. earlier.Where(e => !found.Any(f => f.AccountId == e.AccountId && f.Folder == e.Folder && f.Uid == e.Uid) && stillUnread(e))];
+
+    /// <summary>
     /// What tapping the notification opens: the mail itself when there's one, the inbox when they all came to one
     /// mailbox, and otherwise the inbox of the mailbox with the newest.
     /// </summary>

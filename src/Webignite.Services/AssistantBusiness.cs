@@ -422,7 +422,10 @@ public sealed class AssistantBusiness
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != notes.Trim())
             KeepOld("calendar", found.Id, $"Replaced the notes on {found.Title}", "event-notes", found.Notes);
         var day = date is { Length: > 0 } ? RequiredDate(date, "date") : found.Date;
-        var (from, until) = Times(start, end, found.Start, found.End);
+        // Moved so late that it runs past midnight at the length it has: kept as the app keeps one over two days.
+        DateTime? past = end is null && found.Start is { } was && found.End is { } ended && ended > was && start is { Length: > 0 }
+            && CalendarEvents.TryParseTime(start, out var late) && day.ToDateTime(late) + (ended - was) is var finish && DateOnly.FromDateTime(finish) > day ? finish : null;
+        var (from, until) = past is not null ? (CalendarEvents.TryParseTime(start!, out var starts) ? starts : (TimeOnly?)null, null) : Times(start, end, found.Start, found.End);
         var changed = found with
         {
             Title = string.IsNullOrWhiteSpace(title) ? found.Title : title.Trim(),
@@ -434,10 +437,12 @@ public sealed class AssistantBusiness
             Customer = client is not { Length: > 0 } ? found.Customer
                 : client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Name,
         };
-        foreach (var part in found.GoogleId is null ? EventDays.Changed(changed) : [changed])
+        var parts = past is { } over ? EventDays.Of(changed with { End = null }, over, d => EventDays.PartId(found.Id, d))
+            : found.GoogleId is null ? EventDays.Changed(changed) : [changed];
+        foreach (var part in parts)
             store.SaveEvent(part);
         Changed("calendar");
-        return Line(changed);
+        return Line(past is null ? changed : parts[0]);
     }
 
     private static (TimeOnly? Start, TimeOnly? End) Times(string? start, string? end, TimeOnly? oldStart, TimeOnly? oldEnd)

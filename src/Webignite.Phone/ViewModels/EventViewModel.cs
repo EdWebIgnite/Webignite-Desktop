@@ -55,7 +55,7 @@ public sealed partial class EventViewModel(PhoneShell shell, string entryId) : P
     private void OpenMap()
     {
         if (HasLocation && Uri.TryCreate("geo:0,0?q=" + Uri.EscapeDataString(Location), UriKind.Absolute, out var map))
-            Services.Phone.OpenLink(map);
+            Shell.OpenLink(map);
     }
 
     /// <summary>Teams, Zoom or Meet, in its own app or the browser.</summary>
@@ -63,6 +63,6 @@ public sealed partial class EventViewModel(PhoneShell shell, string entryId) : P
     private void Join()
     {
         if (Entry?.JoinLink is { } link && Uri.TryCreate(link, UriKind.Absolute, out var join) && join.Scheme is "https" or "http")
-            Services.Phone.OpenLink(join);
+            Shell.OpenLink(join);
     }
 }

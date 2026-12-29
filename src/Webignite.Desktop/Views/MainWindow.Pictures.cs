@@ -13,7 +13,7 @@ public partial class MainWindow
     private void WirePictures(AppServices services)
     {
         services.Go.OpenPictureAction = path => ShowPicture(path, services);
-        Closing += (_, _) => pictureWindow?.Close();
+        ClosesAlong(() => pictureWindow?.Close());
     }
 
     /// <summary>Opens a picture in the viewer. Returns the window, for the screenshot tool.</summary>

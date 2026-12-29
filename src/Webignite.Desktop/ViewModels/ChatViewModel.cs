@@ -20,7 +20,27 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
     public ObservableCollection<ChatBubble> Messages { get; } = [];
     public ObservableCollection<PendingFile> Pending { get; } = [];
 
-    [ObservableProperty] public partial string Draft { get; set; } = "";
+    /// <summary>The files added before the window was last closed, as they were.</summary>
+    public void BringBackFiles()
+    {
+        foreach (var (name, data) in services.ChatDraft.Files.Where(f => Pending.All(p => !ReferenceEquals(p.Data, f.Data))).ToList())
+            Pending.Add(new PendingFile(name, data, this));
+        OnPropertyChanged(nameof(HasPending));
+    }
+
+    /// <summary>What is being written. It is kept while the window is closed (<see cref="ChatDraft"/>).</summary>
+    public string Draft
+    {
+        get => services.ChatDraft.Text;
+        set
+        {
+            if (value == services.ChatDraft.Text)
+                return;
+            services.ChatDraft.Text = value ?? "";
+            OnPropertyChanged();
+        }
+    }
+
     [ObservableProperty] public partial string Note { get; set; } = "";
     [ObservableProperty] public partial bool NoteIsProblem { get; set; }
 
@@ -113,8 +133,16 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
     /// Reads the messages again, keeping the pictures already shown, as WhatsApp lays them out: a chip for each day,
     /// messages from the same person close together grouped, and ticks on mine.
     /// </summary>
-    public void Refresh()
+    /// <param name="holdPlace">Someone is reading further up: the first message shown stays the first, however many came in.</param>
+    public void Refresh(bool holdPlace = false)
     {
+        if (holdPlace && Messages.Count > 0)
+        {
+            var all = services.Chat.Messages(showing + ChatService.Shown);
+            var first = all.TakeWhile(m => m.Id != Messages[0].Id).Count();
+            if (first < all.Count)
+                showing = Math.Max(showing, all.Count - first);
+        }
         var shown = Messages.ToDictionary(m => m.Id);
         // One more than is shown says whether there are earlier ones.
         IReadOnlyList<ChatMessage> messages = services.Chat.Messages(showing + 1);
@@ -158,10 +186,14 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
         services.ChatRead?.Invoke();
     }
 
-    public void AddFiles(IEnumerable<string> paths)
+    private int reading; // files still being read, which Send waits for
+
+    /// <summary>Adds files to the message, read without holding up the screen.</summary>
+    public async Task AddFilesAsync(IReadOnlyList<string> paths)
     {
         foreach (var path in paths)
         {
+            reading++;
             try
             {
                 var info = new FileInfo(path);
@@ -170,11 +202,15 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
                     Say(problem, problem: true);
                     continue;
                 }
-                AddPending(info.Name, File.ReadAllBytes(path));
+                AddPending(info.Name, await File.ReadAllBytesAsync(path));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Say($"Couldn't read {Path.GetFileName(path)}: {e.Message}", problem: true);
+            }
+            finally
+            {
+                reading--;
             }
         }
     }
@@ -184,12 +220,14 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
 
     private void AddPending(string name, byte[] data)
     {
+        services.ChatDraft.Files.Add((name, data));
         Pending.Add(new PendingFile(name, data, this));
         OnPropertyChanged(nameof(HasPending));
     }
 
     internal void Remove(PendingFile file)
     {
+        services.ChatDraft.Files.RemoveAll(f => ReferenceEquals(f.Data, file.Data));
         Pending.Remove(file);
         OnPropertyChanged(nameof(HasPending));
     }
@@ -200,6 +238,11 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
         if (!CanChat)
         {
             Refresh();
+            return;
+        }
+        if (reading > 0)
+        {
+            Say("A file is still being added. Send again in a moment.", problem: false);
             return;
         }
         try
@@ -213,6 +256,8 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
             return;
         }
         Draft = "";
+        services.ChatDraft.Files.Clear();
+        services.ChatDraft.Keep();
         Pending.Clear();
         OnPropertyChanged(nameof(HasPending));
         Say("", problem: false);
@@ -313,6 +358,7 @@ public sealed partial class ChatViewModel(AppServices services) : ViewModelBase,
 
     public void Dispose()
     {
+        services.ChatDraft.Keep();
         foreach (var bubble in Messages)
             bubble.Dispose();
         HideStickers();

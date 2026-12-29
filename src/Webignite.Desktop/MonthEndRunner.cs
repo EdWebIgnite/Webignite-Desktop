@@ -12,7 +12,8 @@ namespace Webignite.Desktop;
 /// The month-end (<see cref="MonthEnd"/>): once a month, on the first working day at 09:00 unless changed, for the month
 /// just ended. It sets the categories a shop's past makes sure and lists the rest and the spends on the wrong company,
 /// then makes each company's pack in its folder (<c>Month-end/2026-11 November</c>): every card spend's receipt, the
-/// month's bills and card statements copied in (originals never moved or deleted, files already there left alone), the
+/// month's bills and card statements copied in (originals never moved or deleted; a copy no longer wanted is taken out,
+/// other files there are left alone), the
 /// spends sheet, the personal spending sheet and a one-page summary PDF (<c>Webignite.Tools</c>, only read when it
 /// runs), with the receipts and bills zipped when they are small enough to attach. What it did is kept (setting
 /// <c>month-end</c>) for My day's card, Overview and the connector. Runs from <see cref="BackgroundJobs"/>' minute;
@@ -34,7 +35,7 @@ public sealed class MonthEndRunner(AppServices services)
         // Each company's pack for its accountant is someone else's admin: one of the personal assistant tools.
         if (IsRunning || !services.Settings.PaTools)
             return;
-        if (MonthEnd.Covering(services.Settings.MonthEnd, services.Settings.MonthEndLast, now) is { } month)
+        if (tries.MayRun(now) && MonthEnd.Covering(services.Settings.MonthEnd, services.Settings.MonthEndLast, now) is { } month)
         {
             running = RunAsync(now, month, byHand: false);
             running.Forget("Running the month-end");
@@ -53,7 +54,26 @@ public sealed class MonthEndRunner(AppServices services)
         return running;
     }
 
+    private readonly RunTries tries = new();
+
+    // One that fails by itself is tried again later: the month isn't marked as done after all.
     private async Task RunAsync(DateTimeOffset now, DateOnly month, bool byHand)
+    {
+        var before = services.Settings.MonthEndLast;
+        try
+        {
+            await RunOnceAsync(now, month, byHand);
+            tries.Worked();
+        }
+        catch
+        {
+            if (!byHand && tries.Failed(now))
+                services.Settings.MonthEndLast = before;
+            throw;
+        }
+    }
+
+    private async Task RunOnceAsync(DateTimeOffset now, DateOnly month, bool byHand)
     {
         var settings = services.Settings.MonthEnd;
         // Marked first, so a run that fails isn't tried again every minute.
@@ -229,13 +249,21 @@ public sealed class MonthEndRunner(AppServices services)
 
         var items = MonthEnd.Unique(wanted);
         Directory.CreateDirectory(folder);
-        var existing = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f));
-        var plan = MonthEnd.PlanCopies(items, existing);
+        // What an earlier run put here for a spend since moved to another company, or taken off, is taken out again: these
+        // are copies, and the receipts themselves stay with their spends.
+        var earlier = services.Settings.MonthEndResult is { } last && last.Month == month
+            ? last.Packs.FirstOrDefault(p => p.CompanyId == id && p.Folder == folder)?.Files ?? [] : [];
+        foreach (var gone in MonthEnd.NoLongerWanted(items, earlier).Select(g => Path.Combine(folder, g)).Where(File.Exists))
+            File.Delete(gone);
+        var existing = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f)).ToList();
+        // One there under the same name but not the same file, such as a receipt that was replaced, is copied again.
+        var replaced = items.Where(i => Replaced(i.Source, Path.Combine(folder, i.Folder, i.Name))).Select(i => i.Relative).ToList();
+        var plan = MonthEnd.PlanCopies(items, existing.Select(e => e.Replace('\\', '/')).Except(replaced, StringComparer.OrdinalIgnoreCase));
         foreach (var item in plan.Copy)
         {
             var target = Path.Combine(folder, item.Folder, item.Name);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(item.Source, target, overwrite: false);
+            File.Copy(item.Source, target, overwrite: true);
         }
 
         var receiptNames = receiptOf.ToDictionary(r => r.EntryId, r => items[r.Index].Name, StringComparer.Ordinal);
@@ -250,22 +278,33 @@ public sealed class MonthEndRunner(AppServices services)
             Receipts = receiptOf.Count, Missing = spends.Count(s => MonthEnd.NeedsReceipt(s) && s.Receipt is null), Bills = billFiles, Statements = statementNames.Count,
             Personal = personal.Count, PersonalTotal = personal.Sum(p => p.Amount), Copied = plan.Copy.Count, Skipped = plan.Skip.Count,
             Summary = MonthEnd.SummaryName(month), Sheet = MonthEnd.SheetName(month), PersonalSheet = MonthEnd.PersonalSheetName(month),
-            SummaryToMake = !makePdf,
+            SummaryToMake = !makePdf, Files = [.. items.Select(i => i.Relative)],
         };
         if (makePdf)
         {
             var (title, subtitle, sections) = MonthEnd.Summary(pack, month, spends, cards, bills, statementNames, DateOnly.FromDateTime(DateTime.Today), shops);
             File.WriteAllBytes(Path.Combine(folder, pack.Summary), SummaryPdf(title, subtitle, sections));
         }
-        return settings.Accountant ? Zip(pack, month) : pack;
+        if (!settings.Accountant)
+            return pack;
+        var others = MonthEnd.NotTheirs(items, existing);
+        if (others.Count > 0)
+            problems.Add($"{name}: {Webignite.Core.Wording.Count(others.Count, "file")} in the pack's folder {(others.Count == 1 ? "isn't" : "aren't")} for this month's spends or bills, so {(others.Count == 1 ? "it isn't" : "they aren't")} in the zip: {string.Join(", ", others.Take(3).Select(Path.GetFileName))}{(others.Count > 3 ? " and more" : "")}.");
+        return Zip(pack, month, items);
     }
 
-    // The receipts and bills in one zip beside them, when they are small enough to attach; made again each run.
-    private static MonthPack Zip(MonthPack pack, DateOnly month)
+    // A copy has its original's time, so an original written later has replaced it. A copy the person changed is newer,
+    // and is left as it is.
+    private static bool Replaced(string original, string copy) =>
+        File.Exists(copy) && File.GetLastWriteTimeUtc(original) - File.GetLastWriteTimeUtc(copy) > TimeSpan.FromSeconds(2)
+            && !File.ReadAllBytes(original).AsSpan().SequenceEqual(File.ReadAllBytes(copy));
+
+    // This month's receipts and bills in one zip beside them, when they are small enough to attach; made again each run.
+    private static MonthPack Zip(MonthPack pack, DateOnly month, IReadOnlyList<PackItem> items)
     {
         var zip = Path.Combine(pack.Folder, MonthEnd.ZipName(month));
-        var files = new[] { MonthEnd.ReceiptsFolder, MonthEnd.BillsFolder }.Select(f => Path.Combine(pack.Folder, f)).Where(Directory.Exists)
-            .SelectMany(f => Directory.EnumerateFiles(f)).Order(StringComparer.Ordinal).ToList();
+        var files = items.Where(i => i.Folder is MonthEnd.ReceiptsFolder or MonthEnd.BillsFolder).Select(i => Path.Combine(pack.Folder, i.Folder, i.Name))
+            .Where(File.Exists).Order(StringComparer.Ordinal).ToList();
         var bytes = files.Sum(f => new FileInfo(f).Length);
         if (File.Exists(zip))
             File.Delete(zip);
@@ -294,7 +333,7 @@ public sealed class MonthEndRunner(AppServices services)
         {
             var made = await Task.Run(() => MakePack(services.Settings.MonthEnd with { Accountant = result.AccountantReady }, result.Month, pack.CompanyId, pack.Name, company,
                 services.Store.ListEntries(result.Month, result.Month.AddMonths(1).AddDays(-1)), services.Store.ListSupplierBills(), makePdf: true, problems));
-            Change(r => r with { Packs = [.. r.Packs.Select(p => p.CompanyId == pack.CompanyId ? made : p)] });
+            Change(r => r with { Packs = [.. r.Packs.Select(p => p.CompanyId == pack.CompanyId ? made : p)], Problems = [.. r.Problems.Union(problems)] });
             return made;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

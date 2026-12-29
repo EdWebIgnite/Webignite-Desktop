@@ -132,14 +132,24 @@ public sealed partial class ComposeViewModel : PhonePage
         var own = accounts.Select(a => a.Address).ToList();
         var now = Services.Now;
         var store = Services.Store;
-        // People written to or heard from in the newest mail on the phone; the phone keeps no Contacts or clients.
-        book = await Task.Run(() => AddressBook.Build([], store.FindMail(accounts.Select(a => a.Id), _ => true, 3000), own, now));
+        // As on the PC: clients and the people in Contacts, when they came over, and whoever is in the newest mail.
+        book = await Task.Run(() => AddressBook.Build(store.ListClients(), store.FindMail(accounts.Select(a => a.Id), _ => true, 3000), own, now, store.ListContacts()));
     }
 
     [RelayCommand]
     private async Task Attach()
     {
-        var picked = await Services.Phone.PickFilesAsync();
+        IReadOnlyList<PickedFile> picked;
+        try
+        {
+            picked = await Services.Phone.PickFilesAsync();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            PhoneBackground.Note("Attaching a file", e);
+            Say("That file couldn't be read, so nothing was attached. If it's in Drive, check the connection and try again.", problem: true);
+            return;
+        }
         foreach (var file in picked)
         {
             if (Files.Sum(f => f.Size) + file.Data.Length > OutgoingRules.MaxAttachmentBytes)
@@ -248,13 +258,16 @@ public sealed partial class ComposeViewModel : PhonePage
     [RelayCommand]
     private async Task KeepDraft()
     {
+        // Back pressed while this goes doesn't keep it a second time.
+        handedOver = true;
         await keeping;
         if (await Busy(async () => DraftUid = await SaveDraft()))
         {
-            handedOver = true;
-            Shell.Back();
+            Shell.Done(this);
             Shell.Tell("Kept in Drafts.");
         }
+        else
+            StillHere();
     }
 
     [RelayCommand]
@@ -267,12 +280,24 @@ public sealed partial class ComposeViewModel : PhonePage
     private async Task ConfirmThrowAway()
     {
         IsAskingToThrowAway = false;
+        // Back pressed while this goes doesn't keep it in Drafts again.
+        handedOver = true;
         await keeping;
         if (DraftUid is { } uid && !await Busy(() => Services.MailAsync(mail => mail.DeleteDraftAsync(From, uid))))
+        {
+            StillHere();
             return;
-        handedOver = true;
-        Shell.Back();
+        }
+        Shell.Done(this);
         Shell.Tell(DraftUid is null ? "Thrown away." : "Draft thrown away.");
+    }
+
+    // It didn't work: the mail is open as it was, and opened again when it was left meanwhile.
+    private void StillHere()
+    {
+        handedOver = false;
+        if (!Shell.Has(this))
+            Shell.Go(this);
     }
 
     /// <summary>

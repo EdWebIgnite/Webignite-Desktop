@@ -121,16 +121,17 @@ public partial class MainWindow
         main.Markup.ShowRecording(session.Path, length, video, session.Recorder.SoundProblem);
     }
 
-    /// <summary>Closing the app while recording: the recording is finished first, so the file isn't left broken.</summary>
-    private async Task FinishRecordingBeforeClose()
+    /// <summary>
+    /// Closing the app while recording: the recording is finished first and shown in Mark-up, which then says it isn't
+    /// saved, so closing asks rather than leaving it in the temporary folder.
+    /// </summary>
+    private async Task FinishRecordingBeforeClose(MainViewModel main)
     {
-        if (!OperatingSystem.IsWindows() || recording is not { } session)
+        if (!OperatingSystem.IsWindows() || recording is null || App.Services is not { } services)
             return;
-        recording = null;
-        session.Bar.Close();
         try
         {
-            await session.Recorder.Stop();
+            await StopRecording(main, services);
         }
         catch (IOException e)
         {

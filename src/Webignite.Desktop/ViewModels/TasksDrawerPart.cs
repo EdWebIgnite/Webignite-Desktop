@@ -85,6 +85,9 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
 
     public bool IsListing => Adding is null && Editing is null;
 
+    /// <summary>A task being added or changed in the drawer has something typed that isn't saved.</summary>
+    public bool HasTyping => Adding is { HasTyping: true, Saved: null } || Editing is { HasTyping: true };
+
     [RelayCommand]
     private void PreviousDay() => Day = Shown.AddDays(-1).ToDateTime(TimeOnly.MinValue);
 
@@ -145,7 +148,13 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
     [RelayCommand]
     internal void Back()
     {
-        if (Adding is not null)
+        // Something half typed isn't thrown away by Esc.
+        if (HasTyping)
+        {
+            Adding?.SaveFirst();
+            Editing?.SaveFirst();
+        }
+        else if (Adding is not null)
             Adding = null;
         else if (Editing is not null)
             Editing = null;
@@ -189,6 +198,24 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
         {
             quiet = false;
         }
+    }
+
+    // The day it was when the list was last filled.
+    private DateOnly filledOn = Today;
+
+    /// <summary>Left open past midnight: Today goes on to the new day, and another day's words follow.</summary>
+    internal void NewDay()
+    {
+        if (Today is var today && today == filledOn)
+            return;
+        var wasToday = Shown == filledOn;
+        filledOn = today;
+        if (wasToday)
+            Day = today.ToDateTime(TimeOnly.MinValue);
+        else
+            Refresh();
+        OnPropertyChanged(nameof(DayTitle));
+        OnPropertyChanged(nameof(IsToday));
     }
 
     internal void Refresh()

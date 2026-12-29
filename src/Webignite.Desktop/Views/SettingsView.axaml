@@ -4,6 +4,7 @@
              xmlns:docs="using:Webignite.Core.Documents"
              xmlns:tools="using:Webignite.Core.Tools"
              xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:app="using:Webignite.Desktop"
              xmlns:vm="using:Webignite.Desktop.ViewModels"
              xmlns:v="using:Webignite.Desktop.Views"
              x:Class="Webignite.Desktop.Views.SettingsView"
@@ -146,6 +147,8 @@
             <TextBlock FontWeight="SemiBold" Text="{Binding RestoreFileName, StringFormat='Restore {0}'}" TextWrapping="Wrap" />
             <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
                        Text="This replaces everything in Ignis with what's in the backup. Your current data is kept aside first, so nothing is lost." />
+            <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding Account.IsSignedIn}"
+                       Text="You're signed in to sync, which still has everything changed since the backup. Syncing waits after the restore until you press Sync now, as it brings those changes back." />
             <StackPanel Orientation="Horizontal" Spacing="12">
               <TextBox Width="240" PasswordChar="•" Text="{Binding RestorePassword}" PlaceholderText="Password of that backup" />
               <Button Classes="primary" Content="Unlock backup" Command="{Binding RestoreCommand}" />
@@ -1301,6 +1304,7 @@
           <TextBlock FontWeight="SemiBold" Text="What's shared" Margin="0,6,0,0" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Quotes, invoices, clients, contacts, the books, the business's settings and the projects ticked Shared, with their tasks, comments and files (up to 25 MB each). What you change goes a few seconds later while you're signed in, and what your partner changed comes in within a minute, or at once with Sync now. When you both change the same thing, each part of it keeps whoever changed it last. Personal projects, mail and how Ignis looks stay on this PC." />
+          <TextBlock TextWrapping="Wrap" Classes="problem" Text="{x:Static app:AppServices.SyncHeldText}" IsVisible="{Binding Account.SyncHeld}" />
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Classes="quiet" Content="Sync now" Command="{Binding Account.SyncNowCommand}" IsEnabled="{Binding !Account.AccountBusy}" />
             <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" Text="{Binding Account.LastSyncedText}" />

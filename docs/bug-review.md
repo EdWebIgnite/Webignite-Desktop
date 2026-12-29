@@ -1383,80 +1383,80 @@ Windows, a Mac or a phone was read, not run.
 
 #### Medium
 
-- **X47. The warning about unsaved work comes only once.** After one "Not closed yet", closing Ignis later that session goes straight through, hours later and with other
+- **X47 (fixed). The warning about unsaved work comes only once.** After one "Not closed yet", closing Ignis later that session goes straight through, hours later and with other
   work open: a PDF, Mark-up, a recording, something typed in Settings (`MainWindow.warned` is never put back).
-- **X48. An open recurring invoice isn't saved when something else needs fixing first.** If a contact or client can't be saved on closing, Ignis stops there and never
+- **X48 (fixed). An open recurring invoice isn't saved when something else needs fixing first.** If a contact or client can't be saved on closing, Ignis stops there and never
   gets to the recurring invoice (`MainViewModel.KeepOpenWork`, `??=`). It isn't mentioned either, so closing again loses it.
-- **X49. A damaged data file shuts Ignis with an error,** with no way to start empty and restore a backup. X1 made that way out for data that can't be unlocked, not for a
+- **X49 (fixed). A damaged data file shuts Ignis with an error,** with no way to start empty and restore a backup. X1 made that way out for data that can't be unlocked, not for a
   file that is broken (`App.OpenData`). Shown for the error.
-- **X50. Switching Xero off can count a payment twice.** If both PCs take over a part-paid invoice before they have synced, what was paid in Xero is recorded on each and
+- **X50 (fixed). Switching Xero off can count a payment twice.** If both PCs take over a part-paid invoice before they have synced, what was paid in Xero is recorded on each and
   both are kept (`XeroSwitch.TakeOver`, `SharedMerge.Own`). Shown: R 600 still owed became R 200.
-- **X51. Restoring a backup doesn't undo a mistake while you are signed in to sync.** The next sync brings the mistake straight back, and deletes again what was deleted
+- **X51 (fixed). Restoring a backup doesn't undo a mistake while you are signed in to sync.** The next sync brings the mistake straight back, and deletes again what was deleted
   since. Nothing in Settings says so. Shown with a client's notes and a deleted client.
-- **X52. The month-end pack can send the accountant receipts that no longer belong.** Run it again and receipts of spends since moved to another company or taken off are
+- **X52 (fixed). The month-end pack can send the accountant receipts that no longer belong.** Run it again and receipts of spends since moved to another company or taken off are
   still in the folder and go in the zip. A replaced receipt with the same name keeps the old copy (`MonthEnd.PlanCopies`, `Zip`). Personal assistant tools only.
-- **X53. The weekly agenda leaves out the end of the week.** Meetings are read up to eight days from today, but the agenda covers seven days from next Monday. Made on a
+- **X53 (fixed). The weekly agenda leaves out the end of the week.** Meetings are read up to eight days from today, but the agenda covers seven days from next Monday. Made on a
   Wednesday, it has nothing after Thursday (`BriefDrafts.Facts`, `AssistantPa.Facts`).
-- **X54. Unsent chat is lost.** Closing the chat window, or switching it off and on, drops what was typed and the files attached, with no question. The same at closing
+- **X54 (fixed). Unsent chat is lost.** Closing the chat window, or switching it off and on, drops what was typed and the files attached, with no question. The same at closing
   Ignis.
-- **X55. A half-typed appointment on Overview is lost** when the page is let go or Ignis closes: only the widgets are counted as work in progress there
+- **X55 (fixed). A half-typed appointment on Overview is lost** when the page is let go or Ignis closes: only the widgets are counted as work in progress there
   (`OverviewViewModel.HoldsWork`).
-- **X56. Boxes don't go red in the Airy style.** A colour that can't be read in Web helpers shows no red edge there. The time box on My pages never does, in either style.
+- **X56 (fixed). Boxes don't go red in the Airy style.** A colour that can't be read in Web helpers shows no red edge there. The time box on My pages never does, in either style.
   Shown.
-- **X57. Phone: a mailbox taken off comes back,** and a signature changed on the phone is overwritten, at the next sync with the PC (`MyMailboxes.Plan`). Shown.
-- **X58. Phone: an open mail may show over the lock screen.** The mail is drawn by Android's own viewer, which sits on top of Ignis's screens, and it isn't taken away
-  when Ignis locks (`ShellView`, `AndroidMailViewer`). Needs a check on a phone.
-- **X59. Phone: two things close the app.** Tapping a phone number, address or mail link when no app can open it, and attaching a file that can't be read, such as one in
+- **X57 (fixed). Phone: a mailbox taken off comes back,** and a signature changed on the phone is overwritten, at the next sync with the PC (`MyMailboxes.Plan`). Shown.
+- **X58 (fixed). Phone: an open mail may show over the lock screen.** The mail is drawn by Android's own viewer, which sits on top of Ignis's screens, and it isn't taken away
+  when Ignis locks (`ShellView`, `AndroidMailViewer`). The mail is taken out of sight with the rest now; still to be looked at on a phone.
+- **X59 (fixed). Phone: two things close the app.** Tapping a phone number, address or mail link when no app can open it, and attaching a file that can't be read, such as one in
   Drive with no signal (`AndroidPhone.OpenLink`, `ComposeViewModel.Attach`). Nothing catches either.
-- **X60. Phone: a slow Archive, Delete, Move or Keep draft closes the wrong screen.** When it finishes it goes one screen back, whatever is open by then, such as another
+- **X60 (fixed). Phone: a slow Archive, Delete, Move or Keep draft closes the wrong screen.** When it finishes it goes one screen back, whatever is open by then, such as another
   mail or one being written (`ReaderViewModel.Move`, `DeleteForGood`, `MarkUnread`).
 
 #### Low
 
-- **X61. Closing that is stopped** has already closed the chat, tool windows, picture viewer and quick note. A picture Ignis was started with opens again. The tasks
+- **X61 (fixed). Closing that is stopped** has already closed the chat, tool windows, picture viewer and quick note. A picture Ignis was started with opens again. The tasks
   drawer, the New task box and the quick note's day aren't asked about.
-- **X62. Closing while recording** finishes the recording into the temporary folder and never offers it.
-- **X63. Page beside another.** Esc, the mouse's back button, Ctrl+N and F5 always act on the main side, also when you are typing in the page beside it. Put back as a
+- **X62 (fixed). Closing while recording** finishes the recording into the temporary folder and never offers it.
+- **X63 (fixed). Page beside another.** Esc, the mouse's back button, Ctrl+N and F5 always act on the main side, also when you are typing in the page beside it. Put back as a
   tab, it can be let go within a minute.
-- **X64. Pages in windows of their own** have no Back arrow, and Esc, Ctrl+N, F5, Ctrl+Z and Ctrl+K do nothing there. They, and a page beside, aren't refreshed when Xero
+- **X64 (fixed). Pages in windows of their own** have no Back arrow, and Esc, Ctrl+N, F5, Ctrl+Z and Ctrl+K do nothing there. They, and a page beside, aren't refreshed when Xero
   or a feature is switched. Reading mail in one still makes Ignis flash and notify, as only the main window counts as in front.
-- **X65. Window place.** Closed maximised on the second screen, it opens on the first. One wider than a smaller screen isn't made to fit.
-- **X66. Starting Ignis while the last one is still closing** waits 20 seconds and then gives up without a word (`SingleCopy.Claim`).
-- **X67. Windows notifications stop** for the rest of the session once Windows Explorer has restarted (`WindowsNotifier.Show`).
-- **X68. Updates.** Once one is ready Ignis stops looking, so a PC left on for days installs an old one and then another. Some errors leave "Checking..." standing.
-- **X69. Side menu.** "Open in new tab (Ctrl+click)": Ctrl+click and middle click do nothing there. Move up or down past an entry you took off the menu seems to do
+- **X65 (fixed). Window place.** Closed maximised on the second screen, it opens on the first. One wider than a smaller screen isn't made to fit.
+- **X66 (fixed). Starting Ignis while the last one is still closing** waits 20 seconds and then gives up without a word (`SingleCopy.Claim`).
+- **X67 (fixed). Windows notifications stop** for the rest of the session once Windows Explorer has restarted (`WindowsNotifier.Show`).
+- **X68 (fixed). Updates.** Once one is ready Ignis stops looking, so a PC left on for days installs an old one and then another. Some errors leave "Checking..." standing.
+- **X69 (fixed). Side menu.** "Open in new tab (Ctrl+click)": Ctrl+click and middle click do nothing there. Move up or down past an entry you took off the menu seems to do
   nothing (shown). The Planner's tip has old names. With the assistant tools switched off, an open Lists page stays.
-- **X70. Search.** "Nothing found." shows while mail and files are still being read. Tab into the results, then Esc, goes back on the page underneath and leaves Search
+- **X70 (fixed). Search.** "Nothing found." shows while mail and files are still being read. Tab into the results, then Esc, goes back on the page underneath and leaves Search
   open.
-- **X71. Put the panes back** does nothing you can see after only dragging widths, until the page is opened again. Dragging one in a narrow window saves the squeezed
+- **X71 (fixed). Put the panes back** does nothing you can see after only dragging widths, until the page is opened again. Dragging one in a narrow window saves the squeezed
   widths of all of them (`PanelGrid.Rebuild`, `ReportWidths`).
-- **X72. Date box.** Type a date and press Esc: it is taken, not dropped. In the small calendar on a task, type a date and then click a day: the typed one is used
+- **X72 (fixed). Date box.** Type a date and press Esc: it is taken, not dropped. In the small calendar on a task, type a date and then click a day: the typed one is used
   (`DateBox.TakeTyped`). Both shown.
-- **X73. The tabs across the top of an area** (and Billing's) can't be reached with the keyboard or read by a screen reader, as they are drawn (`AreaBar`).
-- **X74. Typing on a PDF page in the Airy style** gives a box 38 high with a grey fill, so the words don't sit where they will print. Shown for the box.
-- **X75. Tasks drawer.** A reminder's Open throws away a task half typed in it, and Esc in the New task panel drops the words without asking. Left open overnight, it
+- **X73 (fixed). The tabs across the top of an area** (and Billing's) can't be reached with the keyboard or read by a screen reader, as they are drawn (`AreaBar`).
+- **X74 (fixed). Typing on a PDF page in the Airy style** gives a box 38 high with a grey fill, so the words don't sit where they will print. Shown for the box.
+- **X75 (fixed). Tasks drawer.** A reminder's Open throws away a task half typed in it, and Esc in the New task panel drops the words without asking. Left open overnight, it
   still says Today over yesterday's list. A reminder card stays after its task is done elsewhere.
-- **X76. Overview's Tasks figure** counts everyone's late tasks, but the click opens only yours.
-- **X77. Chat.** A new message scrolls to the end while you are reading older ones. Attaching reads the whole file with the screen frozen. Ticks and Online go by both
+- **X76 (fixed). Overview's Tasks figure** counts everyone's late tasks, but the click opens only yours.
+- **X77 (fixed). Chat.** A new message scrolls to the end while you are reading older ones. Attaching reads the whole file with the screen frozen. Ticks and Online go by both
   PCs' clocks, so one more than 3 minutes out shows wrong.
-- **X78. The sweep tells the same thing again.** Finish one of several late tasks, invoices or receipts and the rest are announced as new (`Sweeps.Check`).
-- **X79. What Claude and ChatGPT changed.** To-dos added, changed or ticked and a prepared import aren't in the list, though the app says everything is. Some lines show
+- **X78 (fixed). The sweep tells the same thing again.** Finish one of several late tasks, invoices or receipts and the rest are announced as new (`Sweeps.Check`).
+- **X79 (fixed). What Claude and ChatGPT changed.** To-dos added, changed or ticked and a prepared import aren't in the list, though the app says everything is. Some lines show
   an id in place of a name, such as "Changed the task 0193...".
-- **X80. Two things from an assistant at the same moment** can lose one of two suggestions, as the whole list is read and written back (`AssistantProposals`,
+- **X80 (fixed). Two things from an assistant at the same moment** can lose one of two suggestions, as the whole list is read and written back (`AssistantProposals`,
   `AssistantPa`). Plausible.
-- **X81. An assistant moving a late appointment past midnight** is told the end comes before the start, instead of the length being kept
+- **X81 (fixed). An assistant moving a late appointment past midnight** is told the end comes before the start, instead of the length being kept
   (`AssistantBusiness.UpdateEvent`).
-- **X82. Receipts.** One mailbox that can't be reached stops the search in all the others (`ReceiptFinding.FetchAsync`). A replaced receipt's old file is deleted before
+- **X82 (fixed). Receipts.** One mailbox that can't be reached stops the search in all the others (`ReceiptFinding.FetchAsync`). A replaced receipt's old file is deleted before
   the new one is written, so a full disk loses both (`ReceiptFiles.Keep`).
-- **X83. Assistant tools.** The Friday reconcile, morning sweep and month-end are marked done before they run, so one that fails isn't tried again until next time.
+- **X83 (fixed). Assistant tools.** The Friday reconcile, morning sweep and month-end are marked done before they run, so one that fails isn't tried again until next time.
   Overdue amounts in different currencies are added together (`FridayLines.MoneyIn`).
-- **X84. Phone: new mail.** If the mail server renumbers a folder, new mail there may never be announced again (`PhoneNewMail.Told`). A second notification replaces the
+- **X84 (fixed). Phone: new mail.** If the mail server renumbers a folder, new mail there may never be announced again (`PhoneNewMail.Told`). A second notification replaces the
   first. Coming back to Ignis doesn't fetch mail.
-- **X85. Phone: writing.** The To box suggests only people from mail on the phone, though Contacts and clients are there too. A mail link in a mail opens another mail
+- **X85 (fixed). Phone: writing.** The To box suggests only people from mail on the phone, though Contacts and clients are there too. A mail link in a mail opens another mail
   app.
-- **X86. Phone: updates.** It looks at the newest 30 releases only, so 30 for the PC in a row would hide the phone's (15 has happened). One it found isn't offered again
+- **X86 (fixed). Phone: updates.** It looks at the newest 30 releases only, so 30 for the PC in a row would hide the phone's (15 has happened). One it found isn't offered again
   for 12 hours after a restart.
-- **X87. Phone: smaller things.** The recent apps picture shows mail while Ignis is locked. Take off a mailbox in Settings and Back still leads to its empty list, with
+- **X87 (fixed). Phone: smaller things.** The recent apps picture shows mail while Ignis is locked. Take off a mailbox in Settings and Back still leads to its empty list, with
   Write from it.
 
 #### Checked and fine

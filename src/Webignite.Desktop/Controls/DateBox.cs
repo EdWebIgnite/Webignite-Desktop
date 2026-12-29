@@ -142,6 +142,7 @@ public sealed class DateBox : Button
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = Build() };
         flyout.Closed += (_, _) =>
         {
+            TakeTyped();
             open = null;
             days = null;
             monthTitle = null;
@@ -174,6 +175,8 @@ public sealed class DateBox : Button
             picked(box.SelectedDate);
             flyout.Hide();
         };
+        // Typed and clicked away: that day. A day clicked is already taken, and Esc puts the box back first.
+        flyout.Closed += (_, _) => box.TakeTyped();
         flyout.ShowAt(anchor);
     }
 
@@ -199,9 +202,13 @@ public sealed class DateBox : Button
             TakeTyped();
             e.Handled = true;
         };
-        typed.LostFocus += (_, _) => TakeTyped();
+        // A pop-up with only the month takes what was typed as it closes, so a day clicked after typing one is the day
+        // meant. One with more under the month needs the day at once, for what is set there.
+        if (Extra is not null)
+            typed.LostFocus += (_, _) => TakeTyped();
         var clear = Small("Clear", () =>
         {
+            typed!.Text = "";
             SelectedDate = null;
             open?.Hide();
         });
@@ -232,6 +239,12 @@ public sealed class DateBox : Button
             all.Children.Add(new ContentControl { Content = extra, DataContext = DataContext });
         }
         all.Children.Add(foot);
+        // Esc closes without the day typed.
+        all.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Escape && typed is not null)
+                typed.Text = SelectedDate is { } kept ? Written(kept) : "";
+        }, RoutingStrategies.Tunnel);
         return all;
     }
 
@@ -274,9 +287,10 @@ public sealed class DateBox : Button
     private void Pick(DateTime day)
     {
         month = day;
-        SelectedDate = day.Date;
+        // The words first: setting the day may close the pop-up, which takes what is typed.
         if (typed is not null)
             typed.Text = Written(day);
+        SelectedDate = day.Date;
         // With more to set under the month (a repeat, a time) the pop-up stays; otherwise picking a day is the whole job.
         if (Extra is null)
             open?.Hide();

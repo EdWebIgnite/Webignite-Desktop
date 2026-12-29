@@ -313,14 +313,30 @@ public sealed partial class LocalStore : IDisposable
                 "Windows can't open the key that unlocks Ignis's data on this PC. That happens after a Windows password was reset, " +
                 "or when the data was copied from another PC. Nothing was changed. Restore your latest backup, which carries the right key.", e);
         }
-        var store = new LocalStore(Path.Combine(root, "webignite.db"), new Vault(key));
+        return OpenChecked(root, key);
+    }
+
+    /// <summary>The store in a data folder, looked at first: a damaged file or a wrong key says so here (<see cref="DataLockedException"/>).</summary>
+    public static LocalStore OpenChecked(string root, byte[] key)
+    {
+        LocalStore? store = null;
         try
         {
+            store = new LocalStore(Path.Combine(root, "webignite.db"), new Vault(key));
             store.Check();
+        }
+        // SQLITE_CORRUPT and SQLITE_NOTADB: the file itself is broken, after a disk fault or a power cut, say.
+        catch (SqliteException e) when (e.SqliteErrorCode is 11 or 26)
+        {
+            store?.Dispose();
+            SqliteConnection.ClearAllPools();
+            throw new DataLockedException(
+                "Ignis's data file on this PC is damaged and can't be read. That can happen when the disk has a fault or the power goes while it is saving. " +
+                "Your latest backup has everything up to when it was made.", e);
         }
         catch (System.Security.Cryptography.CryptographicException e)
         {
-            store.Dispose();
+            store?.Dispose();
             throw new DataLockedException(
                 "Ignis's data on this PC can't be unlocked with the key on this PC. Nothing was changed. " +
                 "Restore your latest backup, which carries the right key.", e);

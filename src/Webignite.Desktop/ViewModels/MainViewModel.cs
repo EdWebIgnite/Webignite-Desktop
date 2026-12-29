@@ -173,6 +173,9 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Set by the main window: whether it's the window in front, so a note isn't shown for mail already on screen.</summary>
     public Func<bool>? WindowIsActive { get; set; }
 
+    /// <summary>The page in a window of its own that is in front; null when none is.</summary>
+    public Func<Page?>? PageInFront { get; set; }
+
     /// <summary>Set by the main window: makes the taskbar button flash when new mail comes in while the app is behind.</summary>
     public Action? FlashTaskbar { get; set; }
 
@@ -257,7 +260,8 @@ public partial class MainViewModel : ViewModelBase
             var found = Webignite.Core.Mail.NewMail.Find(settings.Announced, inboxes);
             services.Settings.MailCheck = settings with { Announced = found.Announced };
             var active = WindowIsActive?.Invoke() == true;
-            if (found.Fresh.Count == 0 || (active && Current.Key == Page.Mail))
+            // Reading mail already, in this window, on either side, or in a window of its own.
+            if (found.Fresh.Count == 0 || (active && (Current.Key == Page.Mail || Beside?.Key == Page.Mail)) || PageInFront?.Invoke() == Page.Mail)
                 return;
             if (!active)
                 FlashTaskbar?.Invoke();
@@ -422,6 +426,7 @@ public partial class MainViewModel : ViewModelBase
             Sidebar.Refresh();
             DrawerPart.Refresh();
             MenuPart.FillDock();
+            LeavePagesOff();
         };
         services.Settings.FeaturesChanged += () =>
         {
@@ -468,6 +473,7 @@ public partial class MainViewModel : ViewModelBase
                 // other PC has gone quiet, without waiting for something new to come.
                 services.PresenceChanged?.Invoke();
                 ReleaseIdle(PageIdle);
+                TasksDrawer?.NewDay();
                 Remind(DateTime.Now);
                 NagBothTicks(DateTimeOffset.Now);
                 // A new version is looked for every hour while Webignite stays open, not only at start.
@@ -868,19 +874,31 @@ public partial class MainViewModel : ViewModelBase
         DrawerPart.Refresh();
         MenuPart.FillDock();
         DockBarPart.FillBar();
+        LeavePagesOff();
+        XeroSwitched();
+    }
+
+    // A page just switched off isn't left open, on screen, in a tab, beside or in a window of its own.
+    private void LeavePagesOff()
+    {
+        if (Beside?.Module.IsOff(services.Settings) == true)
+            CloseBeside();
+        foreach (var window in PoppedOut.Where(h => h.Module.IsOff(services.Settings)).ToList())
+            PoppedOutClosed(window);
         if (Selected.IsOff(services.Settings))
             Selected = this[Page.Overview];
         foreach (var tab in Tabs.Where(t => t.Module.IsOff(services.Settings)).ToList())
             CloseTab(tab);
-        XeroSwitched();
     }
 
     private void XeroSwitched()
     {
         foreach (var host in Open.Where(h => h != Current && !IsElsewhere(h) && h.IsBuilt).ToList())
             host.Release();
-        if (Current.IsBuilt && Current.Page is IRefreshable page and not IHoldsWork { HoldsWork: true })
-            page.Refresh();
+        // What is on screen is read again: the page here, one beside it and the ones in windows of their own.
+        foreach (var host in Open.Append(Current).Distinct().Where(h => h.IsBuilt).ToList())
+            if (host.Page is IRefreshable page and not IHoldsWork { HoldsWork: true })
+                page.Refresh();
     }
 
     /// <summary>Lets go of pages nobody has looked at for a while, unless they hold open work.</summary>
@@ -995,6 +1013,7 @@ public partial class MainViewModel : ViewModelBase
     public partial bool IsSyncing { get; private set; }
 
     public string SyncTip => IsSyncing ? "Syncing…"
+        : services.MaySync && services.SyncHeld ? "Syncing is waiting, as a backup was restored. Start it from Settings, Account and sync."
         : services.MaySync ? $"Sync now: send your changes to {services.Chat.PartnerName} and fetch theirs"
         : "Sync now (sign in under Settings, Account and sync first)";
 
@@ -1010,6 +1029,12 @@ public partial class MainViewModel : ViewModelBase
         if (!services.MaySync)
         {
             services.ShowNote?.Invoke("Not signed in", "Sign in under Settings, Account and sync to share work with your partner.", () => GoTo(Page.Settings));
+            return;
+        }
+        // After a restore this would undo it, so it is started from Settings, where that is said.
+        if (services.SyncHeld)
+        {
+            services.ShowNote?.Invoke("Syncing is waiting", AppServices.SyncHeldText, () => GoTo(Page.Settings));
             return;
         }
         IsSyncing = true;
@@ -1125,39 +1150,52 @@ public partial class MainViewModel : ViewModelBase
             overview.Board?.Keep();
         foreach (var calendar in Built<CalendarViewModel>(Page.Calendar))
             calendar.Keep();
-        string? problem = null;
+        // All of it is looked at and said: stopping at the first would leave the rest unsaved, without a word.
+        List<string> problems = [];
+        void Say(string? problem)
+        {
+            if (problem is not null)
+                problems.Add(problem);
+        }
         foreach (var contacts in Built<ContactsViewModel>(Page.Contacts))
         {
             if (!contacts.Keep())
-                problem ??= $"{contacts.TabTitle} has something to fix before it can be saved.";
+                Say($"{contacts.TabTitle} has something to fix before it can be saved.");
         }
         foreach (var clients in Built<ClientsViewModel>(Page.Clients))
         {
             if (clients.Detail is { } client && !client.Leave())
-                problem ??= $"{client.Title} has something to fix before it can be saved.";
+                Say($"{client.Title} has something to fix before it can be saved.");
         }
         foreach (var recurring in Built<RetainersViewModel>(Page.Retainers, Page.Renewals))
-            problem ??= recurring.Keep();
+            Say(recurring.Keep());
         foreach (var domains in Built<DomainsViewModel>(Page.Domains))
-            problem ??= domains.Unsaved();
+            Say(domains.Unsaved());
         foreach (var renewals in Built<RenewalsViewModel>(Page.Renewals))
-            problem ??= renewals.Unsaved();
+            Say(renewals.Unsaved());
         // These are saved where the person says, so they are asked about, not saved for them.
         foreach (var pdf in Built<PdfViewModel>(Page.Pdf))
             if (pdf.HoldsWork)
-                problem ??= $"{pdf.TabTitle ?? "A PDF"} has changes in PDF tools that aren't saved.";
+                Say($"{pdf.TabTitle ?? "A PDF"} has changes in PDF tools that aren't saved.");
         foreach (var markup in Built<MarkupViewModel>(Page.Markup))
         {
             if (markup.HasUnsavedMarks)
-                problem ??= "The picture in Mark-up has notes or drawings that aren't saved.";
+                Say("The picture in Mark-up has notes or drawings that aren't saved.");
             if (markup.HasUnsavedRecording)
-                problem ??= "The screen recording in Mark-up isn't saved.";
+                Say("The screen recording in Mark-up isn't saved.");
         }
         foreach (var settings in Built<SettingsViewModel>(Page.Settings))
-            problem ??= settings.Unsaved();
+            Say(settings.Unsaved());
         if (services.CopyQueue.IsWorking)
-            problem ??= "Files is still copying or moving files. Closing now stops it part way.";
-        return problem;
+            Say("Files is still copying or moving files. Closing now stops it part way.");
+        if (Built<OverviewViewModel>(Page.Overview).Any(o => o.HasAppointmentTyped))
+            Say("The appointment on Overview isn't saved.");
+        if (TasksDrawer?.HasTyping == true)
+            Say("A task in the tasks drawer isn't saved.");
+        services.ChatDraft.Keep();
+        if (services.ChatDraft.Files.Count > 0)
+            Say(services.ChatDraft.Files.Count == 1 ? "A file added in the chat hasn't been sent." : "Files added in the chat haven't been sent.");
+        return problems.Count == 0 ? null : string.Join(" ", problems);
     }
 
     /// <summary>

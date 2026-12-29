@@ -153,7 +153,11 @@ public sealed class AppServices : IDisposable
     private ChatService? chat;
 
     /// <summary>Chat between the two of you; messages go with the sync.</summary>
-    public ChatService Chat => chat ??= new ChatService(Store) { LastActive = IdleClock.LastActive, AppVersion = AppVersion() };
+    public ChatService Chat => chat ??= new ChatService(Store) { LastActive = IdleClock.LastActive, AppVersion = AppVersion(), ServerAhead = () => account?.ServerAhead ?? TimeSpan.Zero };
+
+    /// <summary>What is being written in the chat, kept while its window is closed.</summary>
+    public ChatDraft ChatDraft => chatDraft ??= new ChatDraft(Store);
+    private ChatDraft? chatDraft;
 
     // "0.2.384" from the version the release was built with; a test build says none.
     private static string? AppVersion() =>
@@ -215,6 +219,22 @@ public sealed class AppServices : IDisposable
     /// <summary>Signed in to a sync server on this PC; looked at without making the account client when there's none set up.</summary>
     public bool MaySync => !IsDemo && (account is not null || Store.GetSetting<AccountSettings>("account") is { ServerAddress.Length: > 0 }) && Account.IsSignedIn;
 
+    /// <summary>
+    /// A backup was restored here while signed in to sync, so syncing waits for the person: the server still has
+    /// everything changed since the backup, and would bring it all straight back. Sync now in Settings lets it go.
+    /// </summary>
+    public bool SyncHeld
+    {
+        get => syncHeld ??= Store.GetSetting<bool?>("sync-held") == true;
+        set => Store.SetSetting("sync-held", syncHeld = value);
+    }
+
+    private bool? syncHeld;
+
+    /// <summary>What the person is told while syncing waits.</summary>
+    public const string SyncHeldText = "A backup was restored, so syncing is waiting. Sync now brings back everything changed since the backup, "
+        + "also what you wanted undone, so copy out what you need first. Signing out instead keeps this PC as the backup has it.";
+
     /// <summary>Set by the main window: tells the pages that are open which parts changed, e.g. projects after a sync.</summary>
     public Action<IReadOnlyList<string>>? AreasChanged { get; set; }
 
@@ -234,6 +254,12 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public async Task<SyncResult> SyncNowAsync(bool byHand = false, bool full = false)
     {
+        if (SyncHeld)
+        {
+            if (!byHand)
+                return new SyncResult(Skipped: true);
+            SyncHeld = false;
+        }
         var result = await SyncOnceAsync(byHand, full);
         // Asked for by hand, on closing or after a change here: a sync already running (the chat's, every few seconds
         // while you're at the PC, which only carries chat) is waited for and this one runs after it, rather than being
@@ -472,7 +498,7 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public async Task SendChatNowAsync()
     {
-        for (var tries = 0; tries < 40 && MaySync; tries++)
+        for (var tries = 0; tries < 40 && MaySync && !SyncHeld; tries++)
         {
             if (!(await SyncNowAsync()).Skipped)
                 return;

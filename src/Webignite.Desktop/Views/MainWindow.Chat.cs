@@ -25,11 +25,11 @@ public partial class MainWindow
         };
         main.UpdateChatUnread();
         main.UpdateChatPresence();
-        Closing += (_, _) =>
+        ClosesAlong(() =>
         {
             chatWindow?.Close();
             chatPopUp?.Close();
-        };
+        });
     }
 
     private ChatPopUp? chatPopUp;
