@@ -24,7 +24,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public PhoneServices Services { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(ShowsMailboxes), nameof(ShowsTabs), nameof(OnMail), nameof(OnOpenMail), nameof(OnMyDay), nameof(OnCalendar), nameof(OnClients), nameof(OnBilling))]
+    [NotifyPropertyChangedFor(nameof(CanGoBack), nameof(ShowsMailboxes), nameof(ShowsTabs), nameof(OnMail), nameof(OnOpenMail), nameof(OnMyDay), nameof(OnCalendar), nameof(OnClients), nameof(OnBilling), nameof(ShowsMoney))]
     public partial PhonePage? Current { get; private set; }
 
     /// <summary>How many screens deep: one more slides in, one fewer slides off.</summary>
@@ -244,7 +244,10 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             return true;
         Update = newer;
         Services.Store.SetSetting(UpdateFoundName, newer);
-        Tell(UpdateText, actionText: "Get it", action: GetUpdate, lasts: TimeSpan.FromSeconds(10));
+        // GitHub answers whenever it does. A note that offers something, such as Undo for what was just deleted, is
+        // never pushed aside for it: Mailboxes offers the newer Ignis all the same.
+        if (Note is not { HasAction: true })
+            Tell(UpdateText, actionText: "Get it", action: GetUpdate, lasts: TimeSpan.FromSeconds(10));
         return true;
     }
 
@@ -258,6 +261,12 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
 
     /// <summary>Quotes, invoices and what's owed are out of sight until the fingerprint, face or PIN.</summary>
     public bool MoneyIsLocked { get; private set; }
+
+    /// <summary>
+    /// Amounts are on the screen now: a money screen, or the clients with what they owe, with the fingerprint given. The
+    /// Android app keeps such a screen out of the picture the recent apps list shows, which anyone holding the phone sees.
+    /// </summary>
+    public bool ShowsMoney => !MoneyIsLocked && Current is { IsMoney: true } or ClientsViewModel or ClientViewModel;
 
     /// <summary>Puts the lock back on the money, whatever screen is showing.</summary>
     public void LockNow()
@@ -289,6 +298,7 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     // The screens left open too: a tab kept as it was mustn't still show an amount.
     private void MoneyChanged()
     {
+        OnPropertyChanged(nameof(ShowsMoney));
         foreach (var page in stack.Concat(tabs.Values).Distinct().ToList())
             page.MoneyChanged();
     }
@@ -552,8 +562,16 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         going = true;
         // Undo comes off the note now, so it isn't offered for a mail already on its way.
         Tell("Sending…");
-        var (sent, said) = await mail.SendNowAsync();
+        var (sent, kept, said) = await mail.SendNowAsync();
         Services.Store.SetSetting(SendingName, "");
+        if (!sent && !kept)
+        {
+            // With no signal it can neither go nor be put in Drafts: it comes back up rather than being lost.
+            Go(mail);
+            mail.CameBack(said);
+            Note = null;
+            return;
+        }
         Tell(said, problem: !sent);
     }
 

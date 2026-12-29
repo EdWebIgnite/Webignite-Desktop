@@ -54,6 +54,12 @@ internal sealed class PhoneXero(AppServices services) : IPhoneXero
                 _ => $"{stored.Document.Customer.Name} doesn't match one contact in Xero. Open it on the PC and choose Create in Xero, to pick who it is.",
             };
         }
+        // Xero out of reach or too slow is tried again after the next sync rather than given up on; one left half done
+        // is looked up there first, never sent a second time.
+        catch (XeroException e) when (e.InnerException is HttpRequestException or TaskCanceledException)
+        {
+            throw new HttpRequestException(e.Message, e);
+        }
         catch (XeroException e)
         {
             AppLog.Write("Putting a quote or invoice from the phone in Xero", e);
@@ -118,11 +124,19 @@ internal sealed class PhoneXero(AppServices services) : IPhoneXero
         {
             // Never sent again on its own, or the client could get it twice.
             AppLog.Write("Emailing a quote or invoice from the phone", e);
+            NotEmailed(documentId, "Its mail may not have gone. Check Sent before emailing it again.");
             return $"Its mail may not have gone: {e.Message} Check Sent before emailing it again.";
+        }
+        // Xero out of reach before the mail was made: tried again after the next sync. Nothing has gone to the client yet,
+        // and telling Xero it was sent has its own catch further up.
+        catch (XeroException e) when (e.InnerException is HttpRequestException or TaskCanceledException)
+        {
+            throw new HttpRequestException(e.Message, e);
         }
         catch (Exception e) when (e is XeroException or MailException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             AppLog.Write("Emailing a quote or invoice from the phone", e);
+            NotEmailed(documentId, e.Message);
             return "Its mail didn't go. " + e.Message;
         }
         catch (TaskCanceledException e)
@@ -158,6 +172,14 @@ internal sealed class PhoneXero(AppServices services) : IPhoneXero
             Layout = layout,
         };
         return await Task.Run(() => MailComposer.Build(outgoing, mailbox));
+    }
+
+    // Said at the PC too: the phone says it as well, but whoever is at the PC may be the one who can put it right.
+    private void NotEmailed(string documentId, string why)
+    {
+        if (services.Documents.Get(documentId) is { } stored)
+            services.Notify($"{OwnInvoicing.NumberOf(stored) ?? "A quote or invoice"} wasn't emailed", "Asked on your phone. " + why + " Click here to open it.",
+                () => services.Go.Document(services.Documents.Get(documentId) ?? stored));
     }
 
     private Client? ClientOf(StoredDocument stored) => services.Clients.Find(stored.Document.Customer.Name);

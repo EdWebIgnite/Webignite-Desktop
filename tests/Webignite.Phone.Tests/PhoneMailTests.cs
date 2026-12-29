@@ -186,15 +186,22 @@ public sealed class PhoneMailTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_send_that_fails_says_why()
+    public async Task With_no_signal_at_all_the_mail_comes_back_up_rather_than_being_lost()
     {
         var list = await Inbox();
         list.WriteCommand.Execute(null);
         var mail = Assert.IsType<ComposeViewModel>(shell.Current);
         mail.To = "lucy@fairfield.example";
+        mail.Body = "See you on Saturday.";
+        // No mail server answers here: nothing to send through, and nowhere to keep a draft.
+
         mail.SendCommand.Execute(null);
-        await Until(() => shell.Note is { IsProblem: true });
-        Assert.Contains("Drafts", shell.Note!.Text, StringComparison.Ordinal);
+        Assert.Same(list, shell.Current);
+        await Until(() => shell.Current == mail && mail.MessageIsProblem);
+
+        Assert.Equal("See you on Saturday.", mail.Body);
+        Assert.Contains("open again", mail.Message, StringComparison.Ordinal);
+        Assert.Null(shell.Note);
     }
 
     [Fact]

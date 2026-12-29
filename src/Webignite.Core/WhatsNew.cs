@@ -33,6 +33,16 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-30-phone-fixes",
+        [
+            "Swiping a mail on the phone works as in Gmail: the list no longer scrolls away under your thumb halfway through, and a quick flick does it without dragging the mail a third of the way.",
+            "Swiping across the calendar on the phone turns the month, week or day every time, also when your thumb drifts up or down.",
+            "An open mail on the phone reads as in Gmail: laid out at the phone's width with writing of a size to read, in the mail's own layout for a phone when it has one, and darkened in the dark look, instead of a desktop page made small.",
+            "The top of an open mail is kept small, so the mail has the screen: the subject, who it's from and when. Tap the sender for their address, everyone it went to and the full date.",
+            "A mail you are writing on the phone is kept in Drafts when you switch to another app, and one that can't be sent or kept for want of signal comes back up as you typed it.",
+            "When your PC couldn't do something you asked on the phone, such as emailing an invoice, the phone goes on saying so until you tap OK, and the PC says it too.",
+            "Quotes, invoices and what's owed stay out of the picture Android shows in its list of recent apps (Android 13 and newer).",
+        ], [Phone, Mail, Billing]),
         new("2026-12-29-second-pass",
         [
             "Click an email address in a mail to write to it here.",

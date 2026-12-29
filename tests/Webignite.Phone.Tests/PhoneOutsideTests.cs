@@ -25,7 +25,7 @@ public sealed class PhoneOutsideTests : IAsyncDisposable
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     }
 
-    public PhoneOutsideTests() => shell = new PhoneShell(new PhoneServices(phone, clock)) { Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel) };
+    public PhoneOutsideTests() => shell = new PhoneShell(new PhoneServices(phone, clock) { FetchReleases = _ => Task.FromResult("[]") }) { Wait = (_, cancel) => Task.Delay(Timeout.Infinite, cancel) };
 
     public async ValueTask DisposeAsync()
     {

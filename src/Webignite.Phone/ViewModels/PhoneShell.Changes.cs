@@ -100,14 +100,21 @@ public sealed partial class PhoneShell
         SayNotDone();
     }
 
-    /// <summary>Says what my PC couldn't do, once.</summary>
+    /// <summary>
+    /// Says what my PC couldn't do, and goes on saying it after each sync until OK is tapped: an invoice that wasn't
+    /// emailed after all must not pass in a note that another note took the place of.
+    /// </summary>
     internal void SayNotDone()
     {
         if (Services.NotDone is not { Count: > 0 } not)
             return;
-        Services.ToldNotDone();
         Tell(not.Count == 1 ? $"Your PC couldn't change \"{not[0].Name}\". {not[0].Problem}"
-            : $"Your PC couldn't do {not.Count} of your changes. The last was \"{not[^1].Name}\": {not[^1].Problem}", problem: true, lasts: TimeSpan.FromSeconds(12));
+            : $"Your PC couldn't do {not.Count} of your changes. The last was \"{not[^1].Name}\": {not[^1].Problem}", problem: true, actionText: "OK", action: () =>
+            {
+                Services.ToldNotDone();
+                Note = null;
+                return Task.CompletedTask;
+            }, lasts: TimeSpan.FromMinutes(10));
     }
 
     /// <summary>Sends everything changed here now, Undo or not; false when some of it couldn't go.</summary>
