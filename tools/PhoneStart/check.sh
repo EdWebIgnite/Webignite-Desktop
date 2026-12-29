@@ -237,8 +237,8 @@ adb shell am start -W -a android.intent.action.SENDTO -d "mailto:thandi%40exampl
 show 8-mail-link 3
 running "A mail link opens a mail"
 
-# The made-up mailbox has no password, so it can neither mark a mail as read nor look for new ones, which Ignis notes, rightly.
-if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -vE "Ignis: (Marking a mail|Bringing new mail for tryout@webignite.example): The password for tryout@"; then
+# The made-up mailbox has no password and no server, which Ignis notes, rightly, whenever it would fetch or mark mail.
+if adb logcat -d | grep -E "Ignis: |UnobservedTask|FATAL EXCEPTION" | grep -vE "Ignis: [^:]+: The password for tryout@"; then
   echo "FAIL Something went wrong along the way (above)"
   exit 1
 fi

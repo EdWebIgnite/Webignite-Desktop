@@ -17,6 +17,24 @@ public sealed class RowsTests
     private static List<Row> List(params int[] ids) => [.. ids.Select(id => new Row(id, "new " + id))];
 
     [Fact]
+    public void More_of_the_same_list_comes_after_it_without_the_list_starting_over()
+    {
+        var rows = Rows();
+        rows.Show(List([.. Enumerable.Range(1, 50)]));
+        var first = rows[0];
+        List<NotifyCollectionChangedEventArgs> changes = [];
+        rows.CollectionChanged += (_, e) => changes.Add(e);
+
+        // As scrolling down brings: 300 more, far over what would otherwise swap the whole list.
+        rows.Show(List([.. Enumerable.Range(1, 350)]));
+
+        Assert.Equal(350, rows.Count);
+        Assert.Same(first, rows[0]);
+        var added = Assert.Single(changes);
+        Assert.Equal((NotifyCollectionChangedAction.Add, 50, 300), (added.Action, added.NewStartingIndex, added.NewItems!.Count));
+    }
+
+    [Fact]
     public void Rows_that_stay_are_kept_and_brought_up_to_date()
     {
         var rows = Rows();

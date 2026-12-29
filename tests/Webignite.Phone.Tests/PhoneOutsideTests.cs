@@ -70,7 +70,7 @@ public sealed class PhoneOutsideTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Each_reminder_is_said_once_and_android_is_asked_to_wake_for_the_next()
+    public async Task Each_reminder_is_said_once_and_android_is_asked_to_wake_for_the_next()
     {
         Fill();
         PhoneReminders.Plan(shell.Services);
@@ -96,6 +96,7 @@ public sealed class PhoneOutsideTests : IAsyncDisposable
         PhoneReminders.Plan(shell.Services);
         Assert.Equal(new TimeSpan(13, 50, 0), phone.Reminds!.Value.TimeOfDay);
         shell.Change(TaskViewModel.Done(shell.Services.MyWork()!.Lines.Single(l => l.Id == "bank"), clock.Now), "Ticked off");
+        await shell.Planning;
         Assert.Null(phone.Reminds);
     }
 
@@ -137,11 +138,13 @@ public sealed class PhoneOutsideTests : IAsyncDisposable
     }
 
     [Fact]
-    public void A_place_a_share_and_a_mail_link_open_the_right_screen()
+    public async Task A_place_a_share_and_a_mail_link_open_the_right_screen()
     {
         Fill();
         shell.Open(PhonePlaces.Task("map"));
-        Assert.Equal("Send the sitemap", Assert.IsType<TaskViewModel>(shell.Current).Name);
+        var task = Assert.IsType<TaskViewModel>(shell.Current);
+        await task.Reading;
+        Assert.Equal("Send the sitemap", task.Name);
         Assert.True(shell.Back());
         Assert.IsType<MyDayViewModel>(shell.Current);
         shell.Open(PhonePlaces.NewEntry);

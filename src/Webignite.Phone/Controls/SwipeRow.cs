@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.Media.Transformation;
 
 namespace Webignite.Phone.Controls;
@@ -122,8 +123,18 @@ public sealed class SwipeRow : Decorator
         pressedAt = e.GetPosition(this);
         swiping = false;
         moved = 0;
-        IsPressed = true;
+        // Darkened once the finger has rested a moment, as Android does it: a scroll starts sooner, and no row flashes for it.
+        var mine = ++press;
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (mine == press && pressedAt is not null && !swiping)
+                IsPressed = true;
+        }, PressAfter);
     }
+
+    private static readonly TimeSpan PressAfter = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan TapShows = TimeSpan.FromMilliseconds(120);
+    private int press;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -232,12 +243,22 @@ public sealed class SwipeRow : Decorator
 
     private void Released(object? sender, PointerReleasedEventArgs e)
     {
-        IsPressed = false;
         if (!swiping)
         {
+            // A tap quicker than the wait still shows where it landed, for a moment.
+            var tapped = pressedAt is not null;
             pressedAt = null;
+            var mine = ++press;
+            IsPressed = tapped;
+            if (tapped)
+                DispatcherTimer.RunOnce(() =>
+                {
+                    if (mine == press)
+                        IsPressed = false;
+                }, TapShows);
             return;
         }
+        IsPressed = false;
         // A swipe, not a tap: the row underneath doesn't see the release.
         e.Handled = true;
         var parameter = Parameter;
@@ -265,6 +286,7 @@ public sealed class SwipeRow : Decorator
     private void Reset()
     {
         slide++;
+        press++;
         sliding = false;
         willAct = false;
         pressedAt = null;

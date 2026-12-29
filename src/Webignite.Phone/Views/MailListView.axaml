@@ -53,12 +53,39 @@
         <Button Classes="chip" Content="Junk" Command="{Binding JunkPickedCommand}" />
       </StackPanel>
     </ScrollViewer>
-    <ScrollViewer DockPanel.Dock="Top" Classes="chips" IsVisible="{Binding !IsPicking}">
+    <!-- The orders, in the same place again once the order chip is tapped. -->
+    <ScrollViewer DockPanel.Dock="Top" Classes="chips">
+      <ScrollViewer.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="IsSorting" />
+          <Binding Path="!IsPicking" />
+        </MultiBinding>
+      </ScrollViewer.IsVisible>
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,12,10">
+        <Button Classes="chip" Classes.on="{Binding SortsNewest}" Content="Newest first" Command="{Binding SortByCommand}" CommandParameter="{x:Static mail:MailOrder.Newest}" />
+        <Button Classes="chip" Classes.on="{Binding SortsOldest}" Content="Oldest first" Command="{Binding SortByCommand}" CommandParameter="{x:Static mail:MailOrder.Oldest}" />
+        <Button Classes="chip" Classes.on="{Binding SortsUnread}" Content="Unread first" Command="{Binding SortByCommand}" CommandParameter="{x:Static mail:MailOrder.UnreadFirst}" />
+        <Button Classes="chip" Classes.on="{Binding SortsSender}" Content="By sender" Command="{Binding SortByCommand}" CommandParameter="{x:Static mail:MailOrder.Sender}" />
+      </StackPanel>
+    </ScrollViewer>
+    <ScrollViewer DockPanel.Dock="Top" Classes="chips">
+      <ScrollViewer.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!IsSorting" />
+          <Binding Path="!IsPicking" />
+        </MultiBinding>
+      </ScrollViewer.IsVisible>
       <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0,12,10">
         <Button Classes="chip" Classes.on="{Binding ShowsAll}" Content="All" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.All}" />
         <Button Classes="chip" Classes.on="{Binding ShowsUnread}" Content="Unread" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.Unread}" />
         <Button Classes="chip" Classes.on="{Binding ShowsFlagged}" Content="Flagged" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.Important}" />
         <Button Classes="chip" Classes.on="{Binding ShowsWithFiles}" Content="With files" Command="{Binding ShowOnlyCommand}" CommandParameter="{x:Static mail:MailFilter.Attachments}" />
+        <Button Classes="chip" Command="{Binding ChooseOrderCommand}" ToolTip.Tip="Change the order">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Classes="icon" Data="{StaticResource Icon.Sort}" Width="14" Height="14" Stretch="Uniform" />
+            <TextBlock Text="{Binding OrderText}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
       </StackPanel>
     </ScrollViewer>
     <!-- Under the list, so the mails don't move under the finger when it comes or goes. -->

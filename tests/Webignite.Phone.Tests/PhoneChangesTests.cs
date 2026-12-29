@@ -172,7 +172,9 @@ public sealed class PhoneChangesTests : IAsyncDisposable
         // The project's task moved to tomorrow with a note, meanwhile renamed on the PC.
         page.OpenCommand.Execute(Row(page, "Send the sitemap"));
         var task = Assert.IsType<TaskViewModel>(shell.Current);
+        await task.Reading;
         task.MoveCommand.Execute("tomorrow");
+        await task.Reading;
         Assert.Equal("Due tomorrow", task.Due);
         task.EditCommand.Execute(null);
         var edit = Assert.IsType<TaskEditViewModel>(shell.Current);
@@ -180,6 +182,7 @@ public sealed class PhoneChangesTests : IAsyncDisposable
         edit.High = true;
         edit.SaveCommand.Execute(null);
         Assert.Same(task, shell.Current);
+        await task.Reading;
         Assert.True(task.IsHigh);
         Assert.True(shell.Back());
         projects.ChangeTask("map", t => t with { Title = "Send Thandi the sitemap" });
@@ -252,6 +255,7 @@ public sealed class PhoneChangesTests : IAsyncDisposable
         // Refused: the phone goes back to what the PC has, and says why once.
         diary.SaysNo = "Only its organiser can move it.";
         shell.Go(new EventViewModel(shell, "dentist"));
+        await ((EventViewModel)shell.Current!).Reading;
         ((EventViewModel)shell.Current!).EditCommand.Execute(null);
         var edit = Assert.IsType<EntryEditViewModel>(shell.Current);
         edit.Start = TimeSpan.FromHours(11);
@@ -266,6 +270,7 @@ public sealed class PhoneChangesTests : IAsyncDisposable
 
         // Deleted, after asking.
         var entry = Assert.IsType<EventViewModel>(shell.Current);
+        await entry.Reading;
         await entry.ShownAsync();
         entry.DeleteCommand.Execute(null);
         Assert.True(entry.AskingToDelete);

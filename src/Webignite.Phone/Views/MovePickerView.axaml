@@ -10,6 +10,11 @@
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
       </Border>
       <ItemsControl ItemsSource="{Binding Folders}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel CacheLength="0.5" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FolderRow">
             <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:MovePickerViewModel)DataContext).PickCommand}"

@@ -32,6 +32,13 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-30-phone-smooth",
+        [
+            "On the phone one screen now takes the place of another cleanly: the old one fades out before the new one shows, as in Android's own apps, and an open mail comes in with it.",
+            "Sort a mail list on the phone: tap the order chip after the filters for newest first, oldest first, unread first or by sender. It's kept for every list.",
+            "The phone answers a tap sooner: opening Mailboxes, a task, a calendar entry, a quote or an invoice, and Reply and Forward, no longer hold the screen up while they read.",
+            "A reminder to chase an overdue invoice shows on the phone's My day and home screen without the amount, as those open without a fingerprint. The amount is on the invoice.",
+        ], [Phone]),
         new("2026-12-29-mail-services",
         [
             "Adding a mailbox now asks which mail you use, and picks it from your address where it can. iCloud, Gmail and Google Workspace, Yahoo, AOL, Fastmail, Zoho, GMX and Mweb get their servers filled in, and where a service wants an app password Ignis says so and links to where you make one.",

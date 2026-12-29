@@ -31,8 +31,8 @@ public sealed class MailBodyHost : ContentControl
         if (Viewers is { } make)
         {
             viewer = make();
-            viewer.View.IsVisible = !PageHost.GetIsMoving(this);
             Content = viewer.View;
+            Follow();
         }
         Show();
     }
@@ -50,8 +50,27 @@ public sealed class MailBodyHost : ContentControl
         base.OnPropertyChanged(change);
         if (change.Property == HtmlProperty || change.Property == PicturesProperty)
             Show();
-        else if (change.Property == PageHost.IsMovingProperty && viewer is not null)
-            viewer.View.IsVisible = !PageHost.GetIsMoving(this);
+        else if (change.Property == PageHost.MoveProperty)
+            Follow();
+    }
+
+    // The viewer is painted over Ignis, not by it, so it does itself what its screen is doing.
+    private void Follow()
+    {
+        if (viewer is null)
+            return;
+        switch (PageHost.GetMove(this))
+        {
+            case { Arriving: true } move:
+                viewer.Arrive(move.X, move.Takes);
+                break;
+            case { } move:
+                viewer.Leave(move.X, move.Takes);
+                break;
+            default:
+                viewer.Rest();
+                break;
+        }
     }
 
     private void Show()
