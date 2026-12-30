@@ -5,7 +5,8 @@ namespace Webignite.Xero.Auth;
 
 /// <summary>
 /// Waits on http://localhost:{port}/callback for Xero or Google to send the sign-in code back, the standard
-/// way for desktop apps (RFC 8252). It listens on this PC only and stops after one answer.
+/// way for desktop apps (RFC 8252). It listens on this PC only and stops after one answer. Microsoft sends its
+/// answer to http://localhost:{port} itself, on any port, so for it the path is empty.
 /// </summary>
 public sealed class LoopbackReceiver : IDisposable
 {
@@ -13,10 +14,10 @@ public sealed class LoopbackReceiver : IDisposable
     private readonly string service;
 
     /// <summary>Listens for the sign-in code from <paramref name="service"/> (Xero, Google), named in what the browser shows.</summary>
-    public LoopbackReceiver(int port, string service = "Xero")
+    public LoopbackReceiver(int port, string service = "Xero", string path = "callback/")
     {
         this.service = service;
-        listener.Prefixes.Add($"http://localhost:{port}/callback/");
+        listener.Prefixes.Add($"http://localhost:{port}/{path}");
         listener.Start();
     }
 
@@ -46,6 +47,21 @@ public sealed class LoopbackReceiver : IDisposable
             }
             await Reply(context, $"Signed in to {service}. You can close this tab and go back to Ignis.");
             return code;
+        }
+    }
+
+    /// <summary>A port on this PC nothing is listening on just now.</summary>
+    public static int FreePort()
+    {
+        var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        try
+        {
+            return ((IPEndPoint)probe.LocalEndpoint).Port;
+        }
+        finally
+        {
+            probe.Stop();
         }
     }
 

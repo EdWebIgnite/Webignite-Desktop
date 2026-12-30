@@ -43,8 +43,12 @@ public sealed class MailMayHaveGoneException(string message, Exception? inner = 
 /// Talks to the mail servers and keeps the copy on this PC up to date. One connection per mailbox,
 /// used one job at a time. Reading works from the copy, so mail opens without internet.
 /// </summary>
-public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsyncDisposable
+public sealed class MailService(LocalStore store, ISecretStore secrets, MailTokens? tokens = null) : IAsyncDisposable
 {
+    // Its own, unless one is shared with it: then whoever shares it puts it away.
+    private readonly MailTokens? ownTokens = tokens is null ? new MailTokens(secrets) : null;
+    private MailTokens Tokens => tokens ?? ownTokens!;
+
     /// <summary>How many of the newest messages a folder fetches the first time. Older ones come with "Load older".</summary>
     public const int FirstSync = 300;
 
@@ -93,9 +97,15 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
 
     private void PasswordRefused(MailAccount account, string password)
     {
+        // A token turned down is not a wrong password: the next try gets a new one (Explain), so nothing waits.
+        if (MailAccounts.UsesToken(account))
+            return;
         var times = refused.TryGetValue(account.Id, out var before) && before.Password == password ? before.Times + 1 : 1;
         refused[account.Id] = (account, password, times, Now() + RefusedSignIn.WaitAfter(times));
     }
+
+    /// <summary>What the mailbox signs in to its servers with: the saved password, or an access token got with it (<see cref="MailTokens"/>).</summary>
+    public Task<string> ForSignInAsync(MailAccount account, string saved, CancellationToken cancel = default) => Tokens.ForSignInAsync(account, saved, cancel);
 
     public async Task RemoveAccountAsync(MailAccount account)
     {
@@ -107,7 +117,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
     }
 
     /// <summary>
-    /// Signs in to both servers with a password before it is saved, and gives the mailbox back as it worked: where the
+    /// Signs in to both servers with a password (or, for a mailbox that uses its service's own sign-in, the access token
+    /// that gave) before it is saved, and gives the mailbox back as it worked: where the
     /// servers were only guessed from the address, or the service takes one of two sign-in names, the others are tried
     /// too (<see cref="MailSetupCheck"/>). <see cref="MailChecked.Problem"/> is null when all is well.
     /// </summary>
@@ -120,14 +131,14 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             {
                 using var imap = MailTls.Checked(new ImapClient { Timeout = timeout });
                 await imap.ConnectAsync(server.Host, server.Port, MailTls.Security(server.Host, server.Port), cancel);
-                await imap.AuthenticateAsync(name, password, cancel);
+                await imap.SignInAsync(account, name, password, cancel);
                 await imap.DisconnectAsync(true, cancel);
             }, cancel),
             (server, name) => TryAsync(async () =>
             {
                 using var smtp = MailTls.Checked(new SmtpClient { Timeout = timeout });
                 await smtp.ConnectAsync(server.Host, server.Port, MailTls.Security(server.Host, server.Port), cancel);
-                await smtp.AuthenticateAsync(name, password, cancel);
+                await smtp.SignInAsync(account, name, password, cancel);
                 await smtp.DisconnectAsync(true, cancel);
             }, cancel));
     }
@@ -879,7 +890,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             var sameName = account.SmtpSignInName == account.SignInName;
             try
             {
-                await smtp.AuthenticateAsync(account.SmtpSignInName, password, cancel);
+                await smtp.SignInAsync(account, account.SmtpSignInName, await Tokens.ForSignInAsync(account, password, cancel), cancel);
             }
             catch (AuthenticationException) when (sameName)
             {
@@ -916,7 +927,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }
         catch (Exception e) when (e is not OperationCanceledException and not MailException)
         {
-            throw Explain(e);
+            throw Explain(e, account);
         }
         return await FileSentAsync(account, message, answering, draftUid, cancel);
     }
@@ -1121,9 +1132,11 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
             var password = secrets.Read(SecretName(account))
                 ?? throw new MailException($"The password for {account.Address} isn't saved yet. Add it under Mail settings.");
             // Signed in as it was before its address, server or password changed: that connection reads the wrong mailbox.
-            if (connection.SignedIn is { } was && (!MailAccounts.SameSignIn(was.Account, account) || was.Password != password))
+            // A token's mailbox is the same one whichever token is saved: a newer one is saved now and then.
+            var signedInWith = MailAccounts.UsesToken(account) ? "" : password;
+            if (connection.SignedIn is { } was && (!MailAccounts.SameSignIn(was.Account, account) || was.Password != signedInWith))
                 connection.Reset();
-            connection.SignedIn = (account, password);
+            connection.SignedIn = (account, signedInWith);
             // Asked once more before a drop has made a new sign-in needed: one still open goes on working.
             if (!connection.Client.IsAuthenticated && WaitsForPassword(account, password) is { } later)
                 throw new MailException(later);
@@ -1138,7 +1151,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
                         await connection.Client.ConnectAsync(account.ImapHost, account.ImapPort, MailTls.Security(account.ImapHost, account.ImapPort), cancel);
                     if (!connection.Client.IsAuthenticated)
                     {
-                        await connection.Client.AuthenticateAsync(account.SignInName, password, cancel);
+                        await connection.Client.SignInAsync(account, account.SignInName, await Tokens.ForSignInAsync(account, password, cancel), cancel);
                         refused.TryRemove(account.Id, out _);
                     }
                     started = true;
@@ -1158,7 +1171,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }
         catch (Exception e) when (e is not OperationCanceledException and not MailException)
         {
-            throw Explain(e);
+            throw Explain(e, account);
         }
         finally
         {
@@ -1166,8 +1179,22 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         }
     }
 
+    // A token turned down is not a wrong password: the next try gets a new one, and failing that the person signs in again.
+    private MailException Explain(Exception e, MailAccount account)
+    {
+        if (e is not AuthenticationException || !MailAccounts.UsesToken(account) || e.Message.Contains(SendingSwitchedOff, StringComparison.Ordinal))
+            return Explain(e);
+        Tokens.Forget(account);
+        return new MailException($"Microsoft's mail server didn't let {account.Address} in. Try again in a moment. If it keeps happening, open Settings, Mail, pick the mailbox and click Sign in with Microsoft.", e);
+    }
+
+    // Microsoft 365's answer when sending from mail programs (SMTP AUTH) is off for the mailbox or the whole organisation.
+    private const string SendingSwitchedOff = "5.7.139";
+
     private static MailException Explain(Exception e) => e switch
     {
+        AuthenticationException when e.Message.Contains(SendingSwitchedOff, StringComparison.Ordinal) => new MailException(
+            "Microsoft 365 has sending from mail programs switched off for this mailbox. Whoever looks after your Microsoft 365 can switch on Authenticated SMTP for it.", e),
         AuthenticationException => new MailException("The mail server didn't accept the password.", e),
         SocketException or IOException when e.Message.Contains("host", StringComparison.OrdinalIgnoreCase)
             => new MailException("Couldn't reach the mail server. Check the internet connection and the server name.", e),
@@ -1187,6 +1214,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets) : IAsync
         foreach (var id in connections.Keys)
             if (connections.TryRemove(id, out var connection))
                 await connection.DisposeWhenFreeAsync();
+        ownTokens?.Dispose();
     }
 
     private sealed class Connection(int answerWithin) : IAsyncDisposable

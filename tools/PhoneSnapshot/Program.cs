@@ -70,6 +70,8 @@ typed.Address = "thandi@icloud.com";
 typed.DisplayName = "Thandi, Karoo Coffee";
 Check("An iCloud address gets Apple's servers and says which password Apple wants", typed is { ImapHost: "imap.mail.me.com", SmtpPort: "587", HasHelp: true, PasswordLabel: "App password" });
 Save("type-mailbox-apple");
+typed.Address = "thandi@outlook.com";
+Check("An Outlook address says to add it on the PC, as Microsoft takes no password", typed.Help == Webignite.Core.Mail.MailProviders.MicrosoftOnPhoneHelp && typed.ImapHost == "outlook.office365.com");
 
 var seeded = Seed();
 shell.ShowFolder(seeded, "INBOX");

@@ -18,14 +18,18 @@ namespace Webignite.Phone;
 public sealed class PhoneServices : IAsyncDisposable
 {
     /// <param name="syncHandler">How the sync server is reached; the tests hand over one that reaches it in memory.</param>
-    public PhoneServices(IPhone phone, TimeProvider? clock = null, HttpMessageHandler? syncHandler = null)
+    /// <param name="microsoftHandler">How Microsoft's sign-in is reached; the tests hand over a made-up one.</param>
+    public PhoneServices(IPhone phone, TimeProvider? clock = null, HttpMessageHandler? syncHandler = null, HttpMessageHandler? microsoftHandler = null)
     {
         Phone = phone;
         Clock = clock ?? TimeProvider.System;
         Directory.CreateDirectory(phone.DataFolder);
         Store = new LocalStore(Path.Combine(phone.DataFolder, "ignis-phone.db"), new Vault(phone.VaultKey()), Clock);
-        Mail = new MailService(Store, phone.Secrets) { CountsUnread = true };
-        reading = new MailService(Store, phone.Secrets);
+        // One for all that signs in to mail: a Microsoft mailbox's token is the one the PC sent, and the phone doesn't
+        // swap it for its own.
+        mailTokens = new MailTokens(phone.Secrets, microsoftHandler) { KeepsNewer = false };
+        Mail = new MailService(Store, phone.Secrets, mailTokens) { CountsUnread = true };
+        reading = new MailService(Store, phone.Secrets, mailTokens);
         Account = new AccountClient(Store, phone.Secrets, syncHandler) { PullAtMost = PhoneBusiness.PullAtMost, PullWait = PhoneBusiness.PullWait };
         Sync = new SyncService(Store, Account, Clock) { OnlyTakes = PhoneBusiness.Takes, PhoneSends = ToSend };
         Queue = new PhoneQueue(Store, Clock);
@@ -39,6 +43,10 @@ public sealed class PhoneServices : IAsyncDisposable
 
     // Opening a mail has its own line to the mail server, so it never waits for a check of the folders to finish.
     private readonly MailService reading;
+    private readonly MailTokens mailTokens;
+
+    /// <summary>A watch on the inboxes, which signs in as the rest of the phone's mail does. Whoever asks for it puts it away.</summary>
+    internal MailWatch NewWatch() => new(Phone.Secrets, mailTokens);
 
     /// <summary>
     /// Mail work, away from the thread that draws the screen: reading what the server says, unlocking and saving it
@@ -405,6 +413,7 @@ public sealed class PhoneServices : IAsyncDisposable
         Account.Dispose();
         await reading.DisposeAsync();
         await Mail.DisposeAsync();
+        mailTokens.Dispose();
         Store.Dispose();
     }
 }

@@ -33,14 +33,14 @@ public static class MailboxTransfer
 
     private sealed record Sealed(
         string DisplayName, string Address, string ImapHost, int ImapPort, string SmtpHost, int SmtpPort,
-        string? UserName, string? Signature, string Password, DateTimeOffset Expires, string? SmtpUserName = null);
+        string? UserName, string? Signature, string Password, DateTimeOffset Expires, string? SmtpUserName = null, string? SignInWith = null);
 
     public static MailboxCode Make(MailAccount account, string password, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(account);
         var expires = now + Lasts;
         var inside = new Sealed(account.DisplayName, account.Address, account.ImapHost, account.ImapPort,
-            account.SmtpHost, account.SmtpPort, account.UserName, account.Signature, password, expires, account.SmtpUserName);
+            account.SmtpHost, account.SmtpPort, account.UserName, account.Signature, password, expires, account.SmtpUserName, account.SignInWith);
         var plain = JsonSerializer.SerializeToUtf8Bytes(inside, Json);
         if (plain.Length > MostBytes)
             plain = JsonSerializer.SerializeToUtf8Bytes(inside with { Signature = null }, Json);
@@ -79,6 +79,7 @@ public static class MailboxTransfer
             SmtpPort = inside.SmtpPort,
             UserName = inside.UserName,
             SmtpUserName = inside.SmtpUserName,
+            SignInWith = inside.SignInWith,
             Signature = inside.Signature,
         };
         return (new MailboxHandover(account, inside.Password), null);

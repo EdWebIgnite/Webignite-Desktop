@@ -364,23 +364,28 @@ public sealed class PhoneSignInFlowTests : IAsyncDisposable
         await SignUp();
         using var slow = new Line(server.Server.CreateHandler());
         using var store = new LocalStore(Path.Combine(folder, "slow.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
-        using var client = new AccountClient(store, new MemorySecretStore(), slow) { Wait = TimeSpan.FromSeconds(1), PullWait = TimeSpan.FromSeconds(60) };
-        Assert.Null(client.UseServer("http://localhost"));
-        Assert.True((await client.SignInAsync("eddie@webignite.co.za", Password, null, Cancel)).Worked);
-
-        // An answer that takes a few seconds: too long for anything but a pull, which may be megabytes on a slow line.
-        async Task<T> Slowly<T>(string path, Func<Task<T>> ask)
+        var secrets = new MemorySecretStore();
+        // Signed in with the usual wait: checking a password is slow on purpose, and on a busy PC takes seconds.
+        using (var signingIn = new AccountClient(store, secrets, server.Server.CreateHandler()))
         {
-            slow.Holds = asked => asked.EndsWith(path, StringComparison.Ordinal);
-            var asking = ask();
-            await Task.Delay(2500, Cancel);
-            slow.Free();
-            return await asking;
+            Assert.Null(signingIn.UseServer("http://localhost"));
+            Assert.True((await signingIn.SignInAsync("eddie@webignite.co.za", Password, null, Cancel)).Worked);
         }
-        var account = await Slowly("/account", () => client.RefreshAccountAsync(Cancel));
-        Assert.True(account.Unreachable);
-        var pull = await Slowly("/sync/pull", () => client.PullAsync(0, null, Cancel));
-        Assert.True(pull.Worked);
+        var wait = TimeSpan.FromSeconds(3);
+        using var client = new AccountClient(store, secrets, slow) { Wait = wait, PullWait = TimeSpan.FromSeconds(60) };
+
+        // An answer that never comes is given up on.
+        slow.Holds = asked => asked.EndsWith("/account", StringComparison.Ordinal);
+        Assert.True((await client.RefreshAccountAsync(Cancel)).Unreachable);
+        slow.Free();
+
+        // A pull may be megabytes on a slow line, so one that takes longer than that still arrives.
+        slow.Holds = asked => asked.EndsWith("/sync/pull", StringComparison.Ordinal);
+        var pulling = client.PullAsync(0, null, Cancel);
+        await Task.Delay(wait + TimeSpan.FromSeconds(1), Cancel);
+        Assert.False(pulling.IsCompleted);
+        slow.Free();
+        Assert.True((await pulling).Worked);
     }
 
     [Fact] // S4

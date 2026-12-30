@@ -238,7 +238,12 @@ public sealed partial class PhoneShell
         if (closing || wentAway is not null)
             return;
         screen = SynchronizationContext.Current;
-        watch ??= new MailWatch(Services.Phone.Secrets) { NewMail = Landed, Missed = Missed };
+        if (watch is null)
+        {
+            watch = Services.NewWatch();
+            watch.NewMail = Landed;
+            watch.Missed = Missed;
+        }
         watch.Keep(Services.Store.ListMailAccounts());
     }
 

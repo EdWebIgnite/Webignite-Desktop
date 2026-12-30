@@ -101,6 +101,64 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     }
 
     public bool IsEditing => editing is not null;
+
+    /// <summary>Whether Microsoft's own sign-in can be offered: Ignis's registration with Microsoft is there. Set in tests and for screenshots.</summary>
+    public bool MicrosoftReady
+    {
+        get;
+        set
+        {
+            field = value;
+            ShowSignIn();
+        }
+    } = MicrosoftMail.Ready;
+
+    /// <summary>The mailbox signs in on Microsoft's page, so there is no password box.</summary>
+    public bool UsesMicrosoft => MicrosoftReady && Picked?.SignIn == MailSignIn.OwnWindow;
+    public bool AsksPassword => !UsesMicrosoft;
+
+    /// <summary>Whether saving opens Microsoft's sign-in: a new mailbox, one that had a password, another address, or none kept.</summary>
+    private bool SignsInOnSave => UsesMicrosoft && (editing is null || editing.SignInWith != MicrosoftMail.Name
+        || !editing.Address.Equals(Address.Trim(), StringComparison.OrdinalIgnoreCase) || !services.Mail.HasPassword(editing));
+
+    public string SaveLabel => SignsInOnSave ? "Sign in with Microsoft" : "Save";
+
+    /// <summary>A mailbox already signed in with Microsoft can be signed in again, say after its password changed.</summary>
+    public bool CanSignInAgain => UsesMicrosoft && !SignsInOnSave;
+
+    /// <summary>Waiting for the person to finish on Microsoft's page.</summary>
+    [ObservableProperty] public partial bool IsSigningIn { get; set; }
+
+    // Ends the wait for Microsoft's page, when the person gives up on it.
+    private Action? stopSigningIn;
+
+    /// <summary>Opens Microsoft's sign-in for an address and waits for the tokens. Stood in for in tests.</summary>
+    internal Func<string, CancellationToken, Task<MicrosoftTokens>> SignInWithMicrosoft { get; set; } =
+        (address, cancel) => new Webignite.Services.MicrosoftMailSignIn(services.WebHttp).SignInAsync(address, AppServices.OpenInBrowser, cancel);
+
+    private void ShowSignIn()
+    {
+        OnPropertyChanged(nameof(UsesMicrosoft));
+        OnPropertyChanged(nameof(AsksPassword));
+        OnPropertyChanged(nameof(SaveLabel));
+        OnPropertyChanged(nameof(CanSignInAgain));
+        OnPropertyChanged(nameof(ProviderHelp));
+        OnPropertyChanged(nameof(HasProviderHelp));
+    }
+
+    [RelayCommand]
+    private void StopSigningIn() => stopSigningIn?.Invoke();
+
+    // The form is put away or shows another mailbox: a sign-in still waited on is dropped without a word.
+    private void LeaveSignIn()
+    {
+        var stop = stopSigningIn;
+        stopSigningIn = null;
+        stop?.Invoke();
+    }
+
+    [RelayCommand]
+    private Task SignInAgain() => SaveAsync(signInAgain: true);
     public string PasswordLabel => MailProviders.PasswordLabel(Picked);
     public string PasswordHint => editing is not null ? "Leave empty to keep the saved password" : MailProviders.PasswordHint(Picked);
     public bool CanCancel => services.Store.ListMailAccounts().Count > 0;
@@ -121,7 +179,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     [ObservableProperty] public partial string ProviderNote { get; set; } = "";
 
     /// <summary>What the service wants in the password box, e.g. an app password, and where to make one.</summary>
-    public string ProviderHelp => MailProviders.HelpFor(Picked, Address);
+    public string ProviderHelp => MailProviders.HelpFor(Picked, Address, MicrosoftReady);
     public bool HasProviderHelp => ProviderHelp.Length > 0;
     public string ProviderLinkText => Picked?.HelpLinkText ?? "";
     public bool HasProviderLink => Picked?.HelpLink is not null;
@@ -150,8 +208,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
 
     partial void OnAddressChanged(string value)
     {
-        OnPropertyChanged(nameof(ProviderHelp));
-        OnPropertyChanged(nameof(HasProviderHelp));
+        ShowSignIn();
         if (editing is not null || !value.Contains('@'))
             return;
         StopLooking();
@@ -166,6 +223,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
 
     partial void OnProviderChanged(MailProviderChoice value)
     {
+        ShowSignIn();
         if (settingProvider || value is null)
             return;
         // Picked by the person: it stays as the address is typed, and its servers go in at once.
@@ -228,6 +286,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
 
     public void StartNew()
     {
+        LeaveSignIn();
         HidePhoneCode();
         StopLooking();
         pickedByHand = false;
@@ -249,6 +308,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
 
     public void Edit(MailAccount account)
     {
+        LeaveSignIn();
         HidePhoneCode();
         StopLooking();
         pickedByHand = false;
@@ -271,7 +331,9 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         SendsInvoices = account.SendsInvoices;
         AssistantsMayRead = account.AssistantsMayRead;
         ShowServers = false;
-        Message = services.Mail.HasPassword(account) ? "" : "The password isn't saved on this PC yet.";
+        Message = services.Mail.HasPassword(account) ? ""
+            : MailAccounts.UsesToken(account) ? "This mailbox isn't signed in on this PC yet. Click Sign in with Microsoft."
+            : "The password isn't saved on this PC yet.";
         MessageIsProblem = Message.Length > 0;
         Refresh();
     }
@@ -290,6 +352,11 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     {
         if (editing is null)
             return;
+        if (MailAccounts.UsesToken(editing))
+        {
+            Say("A mailbox signed in with Microsoft is too much for a code. A phone signed in from this PC (Settings, Account and sync, Put Ignis on a phone) gets it by itself.", false);
+            return;
+        }
         var password = services.Secrets.Read(MailService.SecretName(editing));
         if (string.IsNullOrEmpty(password))
         {
@@ -330,6 +397,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(PasswordHint));
         OnPropertyChanged(nameof(CanCancel));
+        ShowSignIn();
     }
 
     [RelayCommand]
@@ -356,6 +424,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         SmtpPort = int.TryParse(SmtpPort, out var smtp) ? smtp : 0,
         UserName = string.IsNullOrWhiteSpace(UserName) ? null : UserName.Trim(),
         SmtpUserName = string.IsNullOrWhiteSpace(SmtpUserName) ? null : SmtpUserName.Trim(),
+        SignInWith = UsesMicrosoft ? MicrosoftMail.Name : null,
         Signature = string.IsNullOrWhiteSpace(Signature) ? null : Signature.TrimEnd(),
         SignatureImage = SignatureImage,
         SignatureImageType = SignatureImage is null ? null : signatureImageType,
@@ -364,7 +433,9 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     };
 
     [RelayCommand]
-    private async Task Save()
+    private Task Save() => SaveAsync(signInAgain: false);
+
+    private async Task SaveAsync(bool signInAgain)
     {
         var account = Build();
         if (MailAccounts.Check(account, services.Store.ListMailAccounts()).FirstOrDefault() is { } problem)
@@ -372,7 +443,9 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
             Say(problem, true);
             return;
         }
-        var needsPassword = editing is null || !services.Mail.HasPassword(account);
+        var microsoft = MailAccounts.UsesToken(account);
+        var signsIn = microsoft && (signInAgain || SignsInOnSave);
+        var needsPassword = !microsoft && (editing is null || MailAccounts.UsesToken(editing) || !services.Mail.HasPassword(account));
         if (Password.Length == 0 && needsPassword)
         {
             Say(Picked?.SignIn == MailSignIn.AppPassword ? "Type the app password." : "Type the mailbox password.", true);
@@ -382,22 +455,39 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
 
         var serverChanged = editing is null || editing.ImapHost != account.ImapHost || editing.SmtpHost != account.SmtpHost
             || editing.ImapPort != account.ImapPort || editing.SmtpPort != account.SmtpPort || editing.Address != account.Address
-            || editing.UserName != account.UserName || editing.SmtpUserName != account.SmtpUserName;
-        if (Password.Length > 0 || serverChanged)
+            || editing.UserName != account.UserName || editing.SmtpUserName != account.SmtpUserName || editing.SignInWith != account.SignInWith;
+        if (signsIn || (!microsoft && Password.Length > 0) || serverChanged)
         {
             IsChecking = true;
-            Say("Checking with the mail server…", false);
-            var password = Password.Length > 0 ? Password : services.Secrets.Read(MailService.SecretName(editing!)) ?? "";
+            // What is kept for the mailbox (a password, or Microsoft's token to stay signed in) and what its servers are shown now.
+            string kept, shown;
             MailChecked check;
             try
             {
-                check = await Check(account, password);
+                if (signsIn)
+                {
+                    if (await SignInAsync(account.Address) is not { } tokens)
+                        return;
+                    (kept, shown) = (tokens.Refresh!, tokens.Access);
+                }
+                else
+                {
+                    kept = !microsoft && Password.Length > 0 ? Password : services.Secrets.Read(MailService.SecretName(editing!)) ?? "";
+                    shown = await services.Mail.ForSignInAsync(account, kept);
+                }
+                Say("Checking with the mail server…", false);
+                check = await Check(account, shown);
+            }
+            catch (MailException e)
+            {
+                Say(e.Message, true);
+                return;
             }
             finally
             {
                 IsChecking = false; // a surprise error still frees the Save button
             }
-            if (MailSetupCheck.Said(check) is { } error)
+            if ((microsoft ? MicrosoftSaid(check) : MailSetupCheck.Said(check)) is { } error)
             {
                 // A server that couldn't be reached is fixed in the server settings, so they are shown.
                 ShowServers |= !check.Refused;
@@ -408,7 +498,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
             account = check.Account;
             if (editing is not null && editing.Address != account.Address)
                 services.Secrets.Delete(MailService.SecretName(editing));
-            services.Mail.SavePassword(account, password);
+            services.Mail.SavePassword(account, kept);
         }
 
         services.Store.SaveMailAccount(account);
@@ -424,12 +514,55 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         done(true);
     }
 
+    // Opens Microsoft's page and waits, for a few minutes at most; null when the person stopped or Microsoft said no (and that is said).
+    private async Task<MicrosoftTokens?> SignInAsync(string address)
+    {
+        using var waiting = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        stopSigningIn = waiting.Cancel;
+        IsSigningIn = true;
+        Say("Sign in on Microsoft's page, which has opened in your browser. Ignis carries on by itself once you have.", false);
+        try
+        {
+            var tokens = await SignInWithMicrosoft(address, waiting.Token);
+            if (tokens.Problem is null)
+                return tokens;
+            Say(tokens.Problem, true);
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            // Said only when the person stopped it here, not when the form moved on to something else.
+            if (stopSigningIn is not null)
+                Say("Not signed in. Click Sign in with Microsoft to try again.", false);
+            return null;
+        }
+        finally
+        {
+            stopSigningIn = null;
+            IsSigningIn = false;
+        }
+    }
+
+    // Signed in at Microsoft, and then its mail servers said no: that is a switch on Microsoft's side, not a wrong password.
+    private static string? MicrosoftSaid(MailChecked check) => check switch
+    {
+        { Problem: null } => null,
+        { Refused: true } when !check.Problem.Contains("Microsoft 365", StringComparison.Ordinal) =>
+            "Microsoft signed you in, but its mail server didn't let Ignis in. With a work or school mailbox, whoever looks after your Microsoft 365 may have to allow IMAP for it. "
+            + "With Outlook.com, switch IMAP on in Outlook's settings on the web, under Mail, Forwarding and IMAP.",
+        _ => check.Problem,
+    };
+
     // With no mailbox yet there is nothing to go back to (the button is hidden), so Esc leaves the form as it is.
     [RelayCommand]
     private void Cancel()
     {
         if (!CanCancel)
+        {
+            stopSigningIn?.Invoke();
             return;
+        }
+        LeaveSignIn();
         StopLooking();
         Password = "";
         IsOpen = false;

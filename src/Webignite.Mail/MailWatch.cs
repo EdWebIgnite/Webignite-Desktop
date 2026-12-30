@@ -11,8 +11,12 @@ namespace Webignite.Mail;
 /// at the next check. It only listens: when the server says the inbox changed, <see cref="NewMail"/> is told, and the
 /// app runs its usual check. A server without IDLE, or a mailbox without a saved password, isn't watched.
 /// </summary>
-public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
+public sealed class MailWatch(ISecretStore secrets, MailTokens? tokens = null) : IAsyncDisposable
 {
+    // Its own, unless one is shared with it: then whoever shares it puts it away.
+    private readonly MailTokens? ownTokens = tokens is null ? new MailTokens(secrets) : null;
+    private MailTokens Tokens => tokens ?? ownTokens!;
+
     private readonly Dictionary<string, (CancellationTokenSource Stop, Task Running, MailAccount Account, string Password)> watching = [];
     private readonly Lock gate = new();
 
@@ -33,7 +37,9 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
     {
         lock (gate)
         {
-            var wanted = accounts.Select(a => (Account: a, Password: secrets.Read(MailService.SecretName(a)) ?? "")).Where(w => w.Password.Length > 0).ToDictionary(w => w.Account.Id);
+            // A token's mailbox is watched the same whichever token is saved: a newer one is saved now and then.
+            var wanted = accounts.Select(a => (Account: a, Password: secrets.Read(MailService.SecretName(a)) ?? "")).Where(w => w.Password.Length > 0)
+                .Select(w => (w.Account, Password: MailAccounts.UsesToken(w.Account) ? "token" : w.Password)).ToDictionary(w => w.Account.Id);
             foreach (var id in watching.Where(w => !wanted.TryGetValue(w.Key, out var now) || !MailAccounts.SameSignIn(w.Value.Account, now.Account) || w.Value.Password != now.Password)
                 .Select(w => w.Key).ToList())
             {
@@ -62,7 +68,7 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
                     return;
                 using var client = MailTls.Checked(new ImapClient { Timeout = 60_000 });
                 await client.ConnectAsync(account.ImapHost, account.ImapPort, MailTls.Security(account.ImapHost, account.ImapPort), stop);
-                await client.AuthenticateAsync(account.SignInName, password, stop);
+                await client.SignInAsync(account, account.SignInName, await Tokens.ForSignInAsync(account, password, stop), stop);
                 if (!client.Capabilities.HasFlag(ImapCapabilities.Idle))
                 {
                     await client.DisconnectAsync(true, stop);
@@ -102,6 +108,9 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                // A token the server turned down is asked for anew on the next try.
+                if (e is MailKit.Security.AuthenticationException && MailAccounts.UsesToken(account))
+                    Tokens.Forget(account);
                 // A refused password isn't tried over and over: some hosts block the PC for that.
                 refusals = e is MailKit.Security.AuthenticationException ? refusals + 1 : 0;
                 // Logged the first time only: while the internet is down it would fail every few minutes.
@@ -130,5 +139,6 @@ public sealed class MailWatch(ISecretStore secrets) : IAsyncDisposable
             watching.Clear();
         }
         await Task.WhenAny(Task.WhenAll(running), Task.Delay(TimeSpan.FromSeconds(3)));
+        ownTokens?.Dispose();
     }
 }

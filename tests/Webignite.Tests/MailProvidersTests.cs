@@ -142,7 +142,10 @@ public sealed class MailProvidersTests
 
         // Microsoft has no password that works: the note says so rather than leaving the person to try others.
         var outlook = await MailSetupCheck.RunAsync(MailAccounts.Suggest("thandi@hotmail.com", "Thandi"), imap, smtp);
-        Assert.Contains("Microsoft only lets a mail program in through its own sign-in window", MailSetupCheck.Said(outlook), StringComparison.Ordinal);
+        Assert.Contains("Microsoft only lets a mail program in through its own sign-in window", MailSetupCheck.Said(outlook, ownSignIn: false), StringComparison.Ordinal);
+        // With Microsoft's sign-in in Ignis, it says where that is.
+        Assert.EndsWith(MailProviders.MicrosoftTypedPassword, MailSetupCheck.Said(outlook, ownSignIn: true), StringComparison.Ordinal);
+        Assert.Equal(MailSetupCheck.Said(apple, ownSignIn: false), MailSetupCheck.Said(apple, ownSignIn: true));
 
         // A host of one's own has nothing more to say, and the one name is tried once.
         imapTried.Clear();

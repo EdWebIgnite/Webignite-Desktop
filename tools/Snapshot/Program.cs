@@ -1826,9 +1826,18 @@ Check("An iCloud address picks Apple and fills in its servers", vm.Mail.Setup.Pr
 Check("Apple's mailbox asks for an app password and links to where one is made", vm.Mail.Setup.PasswordLabel == "App password"
     && vm.Mail.Setup.ProviderHelp.StartsWith("Apple wants an app-specific password", StringComparison.Ordinal) && vm.Mail.Setup.HasProviderLink);
 Save("mail-setup-apple");
+// Microsoft's mail takes only its own sign-in. Until Ignis is registered with Microsoft the page says it can't be added.
+vm.Mail.Setup.MicrosoftReady = false;
 vm.Mail.Setup.Provider = vm.Mail.Setup.Providers.First(p => p.Provider?.Id == "outlook");
 Check("Microsoft's mail says plainly that it can't be added yet", vm.Mail.Setup.ProviderHelp.Contains("its own sign-in window", StringComparison.Ordinal)
-    && vm.Mail.Setup.ImapHost == "outlook.office365.com");
+    && vm.Mail.Setup.ImapHost == "outlook.office365.com" && vm.Mail.Setup.AsksPassword && vm.Mail.Setup.SaveLabel == "Save");
+// Once it is, there is no password box and the button opens Microsoft's page.
+vm.Mail.Setup.MicrosoftReady = true;
+vm.Mail.Setup.Address = "thandi@outlook.com";
+Check("With Microsoft's sign-in there is no password box, and the button signs in on Microsoft's page", !vm.Mail.Setup.AsksPassword
+    && vm.Mail.Setup.SaveLabel == "Sign in with Microsoft" && vm.Mail.Setup.ProviderHelp.StartsWith("Microsoft takes no password", StringComparison.Ordinal));
+Save("mail-setup-microsoft");
+vm.Mail.Setup.MicrosoftReady = Webignite.Core.Mail.MicrosoftMail.Ready;
 SeedMail();
 // Putting a mailbox on the phone: its QR code and the 8-letter code that unlocks it, which goes nowhere but the screen.
 {

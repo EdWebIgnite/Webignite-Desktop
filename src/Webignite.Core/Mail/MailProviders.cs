@@ -151,6 +151,18 @@ public static class MailProviders
     private const string MicrosoftHelp = "Microsoft only lets a mail program in through its own sign-in window, and Ignis doesn't have that yet. "
         + "Until it does, an Outlook.com, Hotmail, Live or Microsoft 365 mailbox can't be added: a password typed here is turned down.";
 
+    /// <summary>Said where Microsoft's sign-in is offered, in place of a password box.</summary>
+    public const string MicrosoftSignInHelp = "Microsoft takes no password here. Click Sign in with Microsoft and sign in on Microsoft's page in your browser: "
+        + "Ignis never sees the password, and you can take its access away in your Microsoft account at any time.";
+
+    /// <summary>Said when a password was typed for Microsoft's mail all the same, and turned down.</summary>
+    public const string MicrosoftTypedPassword = "Microsoft takes no password typed into a mail program. In Ignis on a PC, pick Outlook.com or Microsoft 365 "
+        + "under Which mail do you use? and click Sign in with Microsoft. A phone signed in from that PC then gets the mailbox by itself.";
+
+    /// <summary>Said on a phone, which gets such a mailbox from the PC.</summary>
+    public const string MicrosoftOnPhoneHelp = "Microsoft takes no password here. Add this mailbox in Ignis on your PC with Sign in with Microsoft: "
+        + "a phone signed in from that PC then gets it by itself.";
+
     private const string ZohoHelp = "Zoho only lets a mail program in once IMAP access is switched on in Zoho Mail's settings. "
         + "With two-step sign-in on, it wants an app-specific password, not your Zoho password.";
 
@@ -199,10 +211,19 @@ public static class MailProviders
         provider?.SignIn == MailSignIn.AppPassword ? "The app password you made for Ignis" : "The mailbox password";
 
     /// <summary>What to know before typing the password, with the extra for an own domain. Empty when there is nothing.</summary>
-    public static string HelpFor(MailProvider? provider, string? address)
+    public static string HelpFor(MailProvider? provider, string? address) => HelpFor(provider, address, MicrosoftMail.Ready);
+
+    /// <summary>The same for a phone, which gets a mailbox that uses its service's own sign-in from the PC.</summary>
+    public static string HelpOnPhone(MailProvider? provider, string? address) =>
+        provider?.SignIn == MailSignIn.OwnWindow && MicrosoftMail.Ready ? MicrosoftOnPhoneHelp : HelpFor(provider, address, ownSignIn: false);
+
+    /// <summary>The same, saying whether the service's own sign-in can be used (<see cref="MicrosoftMail.Ready"/>).</summary>
+    public static string HelpFor(MailProvider? provider, string? address, bool ownSignIn)
     {
         if (provider is null)
             return "";
+        if (provider.SignIn == MailSignIn.OwnWindow && ownSignIn)
+            return MicrosoftSignInHelp;
         var ownDomain = DomainOf(address) is { Length: > 0 } && ForAddress(address) != provider;
         return ownDomain && provider.OwnDomainHelp is { } more ? (provider.Help + " " + more).Trim() : provider.Help;
     }

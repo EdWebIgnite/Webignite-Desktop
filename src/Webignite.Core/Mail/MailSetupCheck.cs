@@ -139,12 +139,21 @@ public static class MailSetupCheck
     /// What to tell the person when the check didn't pass: the problem, and where the sign-in was turned down, what
     /// the mail service wants in the password box (an app password, or a switch in its own settings).
     /// </summary>
-    public static string? Said(MailChecked check)
+    public static string? Said(MailChecked check) => Said(check, MicrosoftMail.Ready);
+
+    /// <summary>The same, saying whether the service's own sign-in can be used (<see cref="MicrosoftMail.Ready"/>).</summary>
+    public static string? Said(MailChecked check, bool ownSignIn)
     {
         ArgumentNullException.ThrowIfNull(check);
         if (check.Problem is null)
             return null;
-        var help = check.Refused ? MailProviders.HelpFor(MailProviders.ForServers(check.Account.ImapHost, check.Account.SmtpHost), check.Account.Address) : "";
+        if (!check.Refused)
+            return check.Problem;
+        var provider = MailProviders.ForServers(check.Account.ImapHost, check.Account.SmtpHost);
+        // A password was typed for a service that takes none: where its own sign-in is, is what helps.
+        var help = provider?.SignIn == MailSignIn.OwnWindow && ownSignIn
+            ? MailProviders.MicrosoftTypedPassword
+            : MailProviders.HelpFor(provider, check.Account.Address, ownSignIn);
         return help.Length > 0 ? check.Problem + " " + help : check.Problem;
     }
 }

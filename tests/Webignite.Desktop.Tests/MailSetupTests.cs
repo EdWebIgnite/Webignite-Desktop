@@ -8,7 +8,10 @@ using Webignite.Xero.Auth;
 
 namespace Webignite.Desktop.Tests;
 
-/// <summary>Adding a mailbox: the mail service picked or worked out from the address, and what is kept once it signed in.</summary>
+/// <summary>
+/// Adding a mailbox: the mail service picked or worked out from the address, and what is kept once it signed in. The
+/// form starts as a copy of Ignis without Microsoft's sign-in would have it; the tests for that sign-in switch it on.
+/// </summary>
 public sealed class MailSetupTests
 {
     // The app with a pretend internet for looking up who takes in a domain's mail: each domain's MX hosts, or offline.
@@ -27,7 +30,7 @@ public sealed class MailSetupTests
             (_, _, _) => Task.FromException<byte[]>(new System.Net.Sockets.SocketException()));
         var services = new AppServices(app.Store) { Secrets = new MemorySecretStore(), TokenStore = new MemoryTokenStore(), Dns = dns };
         // No watch on the inbox: a saved mailbox here has a real service's servers, and nothing in a test signs in to those.
-        var setup = new MailSetupViewModel(services, _ => { }) { LooksUpAfter = TimeSpan.Zero, Watch = _ => { } };
+        var setup = new MailSetupViewModel(services, _ => { }) { LooksUpAfter = TimeSpan.Zero, Watch = _ => { }, MicrosoftReady = false };
         setup.StartNew();
         return (services, setup, asked);
     }
@@ -193,5 +196,118 @@ public sealed class MailSetupTests
         await setup.SaveCommand.ExecuteAsync(null);
         Assert.True(setup.ShowServers);
         Assert.StartsWith("Couldn't reach the mail server.", setup.Message, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task A_Microsoft_mailbox_signs_in_on_Microsofts_page_and_keeps_its_token_in_place_of_a_password() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        var (services, setup, _) = Open(app);
+        setup.Address = "thandi@outlook.com";
+        setup.DisplayName = "Thandi";
+        // Without Ignis's registration with Microsoft the form says it can't be added, and is the usual form.
+        Assert.Equal((false, true, "Save"), (setup.UsesMicrosoft, setup.AsksPassword, setup.SaveLabel));
+        Assert.Contains("can't be added", setup.ProviderHelp, StringComparison.Ordinal);
+
+        setup.MicrosoftReady = true;
+        Assert.Equal((true, false, "Sign in with Microsoft", false), (setup.UsesMicrosoft, setup.AsksPassword, setup.SaveLabel, setup.CanSignInAgain));
+        Assert.Equal(MailProviders.MicrosoftSignInHelp, setup.ProviderHelp);
+
+        // Cancelled on Microsoft's page: said, and nothing is kept.
+        var checkedWith = new List<(MailAccount Account, string Secret)>();
+        setup.Check = (account, secret) =>
+        {
+            checkedWith.Add((account, secret));
+            return Task.FromResult(new MailChecked(account));
+        };
+        setup.SignInWithMicrosoft = (_, _) => Task.FromResult(new MicrosoftTokens { Problem = "Sign-in was cancelled in Microsoft." });
+        await setup.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(("Sign-in was cancelled in Microsoft.", true), (setup.Message, setup.MessageIsProblem));
+        Assert.Empty(checkedWith);
+        Assert.Empty(app.Store.ListMailAccounts());
+
+        // Signed in: the mail servers are checked with the access token, and the token to stay signed in is what is kept.
+        var signIns = new List<string>();
+        var next = 1;
+        setup.SignInWithMicrosoft = (address, _) =>
+        {
+            signIns.Add(address);
+            return Task.FromResult(new MicrosoftTokens { Access = $"access{next}", Refresh = $"refresh{next++}", Lasts = TimeSpan.FromHours(1) });
+        };
+        await setup.SaveCommand.ExecuteAsync(null);
+        var kept = Assert.Single(app.Store.ListMailAccounts());
+        Assert.Equal((MicrosoftMail.Name, "outlook.office365.com", "smtp-mail.outlook.com", 587), (kept.SignInWith, kept.ImapHost, kept.SmtpHost, kept.SmtpPort));
+        Assert.Equal(["thandi@outlook.com"], signIns);
+        Assert.Equal((MicrosoftMail.Name, "access1"), (checkedWith.Single().Account.SignInWith, checkedWith.Single().Secret));
+        Assert.Equal("refresh1", services.Secrets.Read(MailService.SecretName(kept)));
+
+        // Opened again, saving only saves: Microsoft's page isn't opened for a changed name.
+        setup.Edit(kept);
+        Assert.Equal((true, "Save", true, "Outlook.com, Hotmail or Live"), (setup.UsesMicrosoft, setup.SaveLabel, setup.CanSignInAgain, setup.Provider.Label));
+        setup.DisplayName = "Thandi N";
+        await setup.SaveCommand.ExecuteAsync(null);
+        kept = Assert.Single(app.Store.ListMailAccounts());
+        Assert.Equal(("Thandi N", MicrosoftMail.Name), (kept.DisplayName, kept.SignInWith));
+        Assert.Single(signIns);
+        Assert.Single(checkedWith);
+
+        // Sign in with Microsoft again, say after the password changed: the new token takes the old one's place.
+        setup.Edit(kept);
+        await setup.SignInAgainCommand.ExecuteAsync(null);
+        Assert.Equal(2, signIns.Count);
+        Assert.Equal("access2", checkedWith[^1].Secret);
+        Assert.Equal("refresh2", services.Secrets.Read(MailService.SecretName(kept)));
+
+        // It is too much for a QR code, and the form says how it gets to a phone.
+        setup.Edit(kept);
+        setup.ShowPhoneCodeCommand.Execute(null);
+        Assert.False(setup.HasPhoneCode);
+        Assert.Contains("gets it by itself", setup.Message, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task A_Microsoft_sign_in_the_mail_server_turns_down_or_that_is_given_up_keeps_nothing() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        var (services, setup, _) = Open(app);
+        setup.MicrosoftReady = true;
+        setup.Address = "sipho@hotmail.com";
+        setup.DisplayName = "Sipho";
+        setup.SignInWithMicrosoft = (_, _) => Task.FromResult(new MicrosoftTokens { Access = "access1", Refresh = "refresh1" });
+
+        // Signed in at Microsoft, but the mail server says no: that is a switch on Microsoft's side, not a wrong password.
+        setup.Check = (account, _) => Task.FromResult(new MailChecked(account, "The mail server didn't accept the password.", Refused: true));
+        await setup.SaveCommand.ExecuteAsync(null);
+        Assert.StartsWith("Microsoft signed you in, but its mail server didn't let Ignis in.", setup.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("password", setup.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(app.Store.ListMailAccounts());
+        Assert.Null(services.Secrets.Read("Mail/sipho@hotmail.com"));
+
+        // Sending switched off for the mailbox is said as it is.
+        const string off = "Microsoft 365 has sending from mail programs switched off for this mailbox. Whoever looks after your Microsoft 365 can switch on Authenticated SMTP for it.";
+        setup.Check = (account, _) => Task.FromResult(new MailChecked(account, off, Refused: true));
+        await setup.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(off, setup.Message);
+
+        // Waiting on Microsoft's page, and the person stops waiting: the form is free again and says so.
+        setup.SignInWithMicrosoft = async (_, cancel) =>
+        {
+            await Task.Delay(Timeout.Infinite, cancel);
+            return new MicrosoftTokens();
+        };
+        var saving = setup.SaveCommand.ExecuteAsync(null);
+        Assert.True(setup.IsSigningIn);
+        Assert.True(setup.IsChecking);
+        Assert.StartsWith("Sign in on Microsoft's page", setup.Message, StringComparison.Ordinal);
+        setup.StopSigningInCommand.Execute(null);
+        await saving;
+        Assert.Equal((false, false, "Not signed in. Click Sign in with Microsoft to try again."), (setup.IsSigningIn, setup.IsChecking, setup.Message));
+
+        // Starting another mailbox while waiting drops the sign-in without a word on the new form.
+        saving = setup.SaveCommand.ExecuteAsync(null);
+        setup.StartNew();
+        await saving;
+        Assert.Equal(("", false), (setup.Message, setup.IsSigningIn));
+        Assert.Empty(app.Store.ListMailAccounts());
     });
 }

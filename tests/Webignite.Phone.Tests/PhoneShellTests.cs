@@ -372,6 +372,10 @@ public sealed class PhoneShellTests : IAsyncDisposable
         other.Address = "thandi@karoocoffee.co.za";
         Assert.Equal(("mail.karoocoffee.co.za", "993", "smtp.karoocoffee.co.za", "465", "Password", false),
             (other.ImapHost, other.ImapPort, other.SmtpHost, other.SmtpPort, other.PasswordLabel, other.HasHelp));
+
+        // Microsoft's mail takes no password: the phone says to add it on the PC, which sends it on.
+        other.Address = "thandi@outlook.com";
+        Assert.Equal(MailProviders.MicrosoftOnPhoneHelp, other.Help);
     }
 
     [Fact]

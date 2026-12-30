@@ -14,6 +14,9 @@ public sealed record MailboxFromPc
     public int SmtpPort { get; init; } = 465;
     public string? UserName { get; init; }
     public string? SmtpUserName { get; init; }
+
+    /// <summary>As <see cref="MailAccount.SignInWith"/>: the password is then the token of that sign-in.</summary>
+    public string? SignInWith { get; init; }
     public string? Signature { get; init; }
 
     /// <summary>Quotes and invoices go out from this one.</summary>
@@ -62,6 +65,7 @@ public static class MyMailboxes
                 SmtpPort = m.Account.SmtpPort,
                 UserName = m.Account.UserName,
                 SmtpUserName = m.Account.SmtpUserName,
+                SignInWith = m.Account.SignInWith,
                 Signature = m.Account.Signature is { Length: <= LongestSignature } s ? s : null,
                 SendsInvoices = m.Account.SendsInvoices,
                 Password = string.IsNullOrEmpty(m.Password) ? null : m.Password,
@@ -123,6 +127,7 @@ public static class MyMailboxes
                 SmtpPort = mailbox.SmtpPort,
                 UserName = mailbox.UserName,
                 SmtpUserName = mailbox.SmtpUserName,
+                SignInWith = mailbox.SignInWith,
                 Signature = signed.Contains(mailbox.Address) ? account.Signature : mailbox.Signature ?? account.Signature,
                 SendsInvoices = mailbox.SendsInvoices,
             };
@@ -151,6 +156,7 @@ public static class MyMailboxes
             SmtpPort = mailbox.SmtpPort,
             UserName = mailbox.UserName,
             SmtpUserName = mailbox.SmtpUserName,
+            SignInWith = mailbox.SignInWith,
             Signature = mailbox.Signature,
             SendsInvoices = mailbox.SendsInvoices,
             Created = created,

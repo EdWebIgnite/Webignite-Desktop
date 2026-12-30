@@ -15,6 +15,21 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     /// <summary>Whether a sign-in name is let in. Everyone is when null.</summary>
     public Func<string, bool>? LetsIn { get; init; }
 
+    /// <summary>Set for a server that takes a token (XOAUTH2), as Microsoft's does: whether this token is let in.</summary>
+    public Func<string, bool>? TakesToken { get; init; }
+
+    /// <summary>The tokens that came, in order.</summary>
+    public IReadOnlyList<string> Tokens
+    {
+        get
+        {
+            lock (sent)
+                return [.. tokens];
+        }
+    }
+
+    private readonly List<string> tokens = [];
+
     /// <summary>The names that tried to sign in, in order.</summary>
     public IReadOnlyList<string> SignIns
     {
@@ -80,7 +95,18 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
             {
                 case "EHLO":
                     await writer.WriteLineAsync("250-here");
-                    await writer.WriteLineAsync("250 AUTH PLAIN");
+                    await writer.WriteLineAsync(TakesToken is null ? "250 AUTH PLAIN" : "250 AUTH XOAUTH2");
+                    break;
+                case "AUTH" when line.Split(' ') is [_, "XOAUTH2", var bearer]:
+                    // Base64 of "user=" name ^A "auth=Bearer " token ^A ^A.
+                    var parts = Encoding.UTF8.GetString(Convert.FromBase64String(bearer)).Split('\u0001');
+                    var token = parts.ElementAtOrDefault(1)?.Replace("auth=Bearer ", "", StringComparison.Ordinal) ?? "";
+                    lock (sent)
+                    {
+                        signIns.Add(parts[0].Replace("user=", "", StringComparison.Ordinal));
+                        tokens.Add(token);
+                    }
+                    await writer.WriteLineAsync(TakesToken?.Invoke(token) == true ? "235 in" : "535 5.7.3 not let in");
                     break;
                 case "AUTH":
                     // AUTH PLAIN with the name and password in one go, as base64 of "\0name\0password".
