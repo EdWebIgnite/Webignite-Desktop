@@ -57,7 +57,7 @@ public sealed partial class PhoneShell
         List<MailAt> going = [.. mail.Where(m => folders[m.Account.Id] is { } to && to != m.Mail.Folder)];
         if (going.Count == 0)
         {
-            Tell("This mailbox has no junk folder on the phone yet. Open Mailboxes and check for mail, then try again.", problem: true);
+            Tell("This mailbox has no junk folder on the phone yet. Open Mailboxes and pull down to read its folders again, then try again.", problem: true);
             return Task.CompletedTask;
         }
         return MoveMail(going, back ? "Moved to the inbox" : going.Count == 1 ? "Moved to Junk" : going.Count + " moved to Junk",
@@ -238,7 +238,12 @@ public sealed partial class PhoneShell
         if (closing || wentAway is not null)
             return;
         screen = SynchronizationContext.Current;
-        watch ??= new MailWatch(Services.Phone.Secrets) { NewMail = Landed, Missed = Missed };
+        if (watch is null)
+        {
+            watch = Services.NewWatch();
+            watch.NewMail = Landed;
+            watch.Missed = Missed;
+        }
         watch.Keep(Services.Store.ListMailAccounts());
     }
 
@@ -275,6 +280,24 @@ public sealed partial class PhoneShell
         await MailChanged();
         foreach (var list in Lists.ToList())
             await list.Landed(onScreen: list == Current);
+    }
+
+    // Told on a background thread: a mailbox came, went or changed with what the PC sent. The list in sight goes home
+    // when its mailbox is gone, the others drop that mailbox's mail, and the watch follows the mailboxes there are now.
+    private void MailboxesTaken()
+    {
+        void Show()
+        {
+            if (closing)
+                return;
+            foreach (var list in Lists.ToList())
+                (list == Current ? list.ShownAsync() : list.MailChanged()).Forget("Showing the mailboxes as they are now");
+            WatchForMail();
+        }
+        if (screen is { } on)
+            on.Post(_ => Show(), null);
+        else
+            Show();
     }
 
     /// <summary>A notification's button did something to mail while Ignis was open: the lists show it.</summary>

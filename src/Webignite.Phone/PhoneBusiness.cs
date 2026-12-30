@@ -20,6 +20,19 @@ public static class PhoneBusiness
     /// <summary>The kinds taken, as one line; when a newer Ignis takes more, the phone reads the server again from the start.</summary>
     public static string TakesKey => string.Join(',', Takes.Order(StringComparer.Ordinal));
 
+    /// <summary>
+    /// How many records the phone asks the sync server for at a time: a fifth of what a PC takes, so a page is small
+    /// enough to arrive whole on a cell line.
+    /// </summary>
+    public const int PullAtMost = 100;
+
+    /// <summary>
+    /// How long the phone waits for a page. A page can still be megabytes (files others shared are in the same list, and
+    /// are only skipped once they're here), which a slow line needs minutes for; at the PC's half minute the same page
+    /// would be asked for again and again and nothing after it would ever come.
+    /// </summary>
+    public static readonly TimeSpan PullWait = TimeSpan.FromMinutes(3);
+
     /// <summary>How long what came over counts as fresh: opening Clients, Billing, My day or Calendar after that brings the changes first.</summary>
     public static readonly TimeSpan Fresh = TimeSpan.FromMinutes(5);
 

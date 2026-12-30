@@ -23,6 +23,26 @@ public static partial class MailComposer
     public const string EditedHeader = "X-Webignite-Edited";
 
     /// <summary>
+    /// Header on a draft of the mail that takes a quote or invoice to the client, kept from the phone: the document's
+    /// id, so it is marked emailed when the draft is sent later. Taken off when the mail is sent.
+    /// </summary>
+    public const string DocumentHeader = "X-Webignite-Document";
+
+    /// <summary>The quote or invoice a draft is the mail for (its <see cref="DocumentHeader"/>); null for any other. Reads only the headers.</summary>
+    public static string? DocumentOf(byte[] mime)
+    {
+        try
+        {
+            using var stream = new MemoryStream(mime, writable: false);
+            return HeaderList.Load(stream)[DocumentHeader] is { Length: > 0 } id ? id.Trim() : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Claude or ChatGPT, when one of them drafted this mail (its <see cref="DraftedByHeader"/>); null otherwise. Reads
     /// only the headers.
     /// </summary>
@@ -241,7 +261,7 @@ public static partial class MailComposer
     {
         if (draft.HtmlBody is not { } html)
             return (null, []);
-        var (start, end) = Typed(html);
+        var (start, end) = Typed(html, Replies.BodyClass);
         if (start < 0)
             return (null, []);
         var inner = html[start..end];
@@ -264,7 +284,11 @@ public static partial class MailComposer
     /// </summary>
     private static string? QuotedHtml(MimeMessage draft, bool forward)
     {
-        if (draft.HtmlBody is not { } html || Typed(html) is not (>= 0, var end))
+        if (draft.HtmlBody is not { } html)
+            return null;
+        // Written in the editor, or as plain words (on the phone): either way the earlier mail follows the typed part.
+        var end = Typed(html, Replies.BodyClass) is (>= 0, var editor) ? editor : Typed(html, Replies.TypedClass).End;
+        if (end < 0)
             return null;
         const string headerOpen = "<br><div>", close = "</div>";
         var rest = html[(end + close.Length)..].Trim();
@@ -278,9 +302,9 @@ public static partial class MailComposer
     }
 
     // Where the typed part of a draft's HTML starts and ends, or (-1, -1) when the draft wasn't made here.
-    private static (int Start, int End) Typed(string html)
+    private static (int Start, int End) Typed(string html, string marked)
     {
-        var marker = $"<div class=\"{Replies.BodyClass}\">";
+        var marker = $"<div class=\"{marked}\">";
         var start = html.IndexOf(marker, StringComparison.Ordinal);
         if (start < 0)
             return (-1, -1);

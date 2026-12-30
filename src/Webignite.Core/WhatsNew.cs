@@ -33,12 +33,29 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
-        new("2026-12-30-microsoft-mail",
+        new("2026-12-31-microsoft-mail",
         [
             "Outlook.com, Hotmail, Live and Microsoft 365 mailboxes can now be added. Pick it under Which mail do you use?, click Sign in with Microsoft and sign in on Microsoft's page in your browser. Ignis never sees the password.",
             "A phone signed in from your PC gets a Microsoft mailbox by itself, like your others.",
         ],
         []),
+        new("2026-12-31-phone-scrolling",
+        [
+            "The mail list and the calendar on the phone scroll again under a slow finger, and so does an open mail that locks its own page.",
+        ], [Phone, Mail]),
+        new("2026-12-31-phone-bug-run",
+        [
+            "A quote or invoice changed on the phone keeps its quantities and prices to the last decimal, and takes the currency of the company you pick.",
+            "An invoice made final on the PC keeps its lines, whatever was changed on a phone that hadn't heard yet.",
+            "An invoice's mail sent later from Drafts on the phone marks the invoice as emailed, and Email isn't offered twice while it goes.",
+            "A mail that didn't go is said on the phone until you tap OK, not only for a few seconds.",
+            "Sent and Drafts on the phone show who a mail goes to, and opening a conversation reads all of it.",
+            "Pull down on Mailboxes on the phone to read your folders and what is unread again.",
+            "When the sync server signs the phone out, the phone says so and how to sign in again, and your business's details go from it.",
+            "Settings on the phone says when Android keeps Ignis's notifications back, with a button to turn them on.",
+            "The phone's reminders follow each task's own reminder time.",
+            "Archive in a Gmail mailbox puts mail in All Mail, as Gmail does, unless the mailbox already has an Archive folder.",
+        ], [Phone, Mail, Billing, Planner]),
         new("2026-12-30-phone-fixes",
         [
             "Swiping a mail on the phone works as in Gmail: the list no longer scrolls away under your thumb halfway through, and a quick flick does it without dragging the mail a third of the way.",

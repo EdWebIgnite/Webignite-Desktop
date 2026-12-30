@@ -57,7 +57,18 @@ public static class TaskTyping
     }
 
     public static TypedTask Read(string typed, DateOnly today, IReadOnlyList<(string Id, string Name)> people, IReadOnlyList<(string Id, string Name)> projects,
-        IReadOnlyList<(string Id, string Name)>? principals = null, IReadOnlyList<(string Id, string Name)>? companies = null)
+        IReadOnlyList<(string Id, string Name)>? principals = null, IReadOnlyList<(string Id, string Name)>? companies = null) =>
+        Read(typed, today, people, projects, principals, companies, whenOnly: false);
+
+    /// <summary>
+    /// The phone's add box, which knows no projects or people: only the day and the time are read and taken out of the
+    /// words. An @name, a #word and a ! stay where they were typed, and "at 5" is a time only with a colon or am or pm
+    /// ("at 5pm", "at 17:00"), as "Look at 5 options" is not.
+    /// </summary>
+    public static TypedTask ReadWhen(string typed, DateOnly today) => Read(typed, today, [], [], null, null, whenOnly: true);
+
+    private static TypedTask Read(string typed, DateOnly today, IReadOnlyList<(string Id, string Name)> people, IReadOnlyList<(string Id, string Name)> projects,
+        IReadOnlyList<(string Id, string Name)>? principals, IReadOnlyList<(string Id, string Name)>? companies, bool whenOnly)
     {
         principals ??= [];
         companies ??= [];
@@ -75,7 +86,7 @@ public static class TaskTyping
             var lower = word.ToLowerInvariant().TrimEnd(',', '.');
             var next = i + 1 < words.Count ? words[i + 1].ToLowerInvariant().TrimEnd(',', '.') : null;
 
-            if (word.Length > 1 && word[0] == '@')
+            if (!whenOnly && word.Length > 1 && word[0] == '@')
             {
                 var name = word[1..].TrimEnd(',', '.');
                 // The people you work for first ("@Sam": for Sam); then a teammate ("@me": given to you).
@@ -87,7 +98,7 @@ public static class TaskTyping
                     tags.Add(name);
                 continue;
             }
-            if (word.Length > 1 && word[0] == '#')
+            if (!whenOnly && word.Length > 1 && word[0] == '#')
             {
                 var name = word[1..].TrimEnd(',', '.');
                 // A project first; then a company ("#Northfield": for Northfield Homes).
@@ -99,12 +110,12 @@ public static class TaskTyping
                     tags.Add(name);
                 continue;
             }
-            if (lower is "!" or "!!" or "!high" or "!urgent")
+            if (!whenOnly && lower is "!" or "!!" or "!high" or "!urgent")
             {
                 priority = TaskPriority.High;
                 continue;
             }
-            if (lower == "!low")
+            if (!whenOnly && lower == "!low")
             {
                 priority = TaskPriority.Low;
                 continue;
@@ -157,14 +168,14 @@ public static class TaskTyping
                 i += dated.WithYear ? 2 : 1;
                 continue;
             }
-            if (time is null && lower == "at" && next is not null && QuickCapture.Time(next) is { } atTime && LooksLikeTime(next) && !IsAddress(words, i + 1))
+            if (time is null && lower == "at" && next is not null && QuickCapture.Time(next) is { } atTime && LooksLikeTime(next) && !IsAddress(words, i + 1)
+                && (!whenOnly || SaysTime(next)))
             {
                 time = atTime;
                 i++;
                 continue;
             }
-            if (time is null && LooksLikeTime(lower) && (lower.Contains(':') || HourAndMinutes(lower) || lower.EndsWith("am", StringComparison.Ordinal) || lower.EndsWith("pm", StringComparison.Ordinal))
-                && QuickCapture.Time(lower) is { } plainTime)
+            if (time is null && LooksLikeTime(lower) && SaysTime(lower) && QuickCapture.Time(lower) is { } plainTime)
             {
                 time = plainTime;
                 continue;
@@ -310,4 +321,8 @@ public static class TaskTyping
     }
 
     private static bool LooksLikeTime(string word) => word.Length > 0 && char.IsDigit(word[0]);
+
+    // Written as a time, not only a number: "15:00", "14h00", "3pm".
+    private static bool SaysTime(string word) =>
+        word.Contains(':') || HourAndMinutes(word) || word.EndsWith("am", StringComparison.Ordinal) || word.EndsWith("pm", StringComparison.Ordinal);
 }

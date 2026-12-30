@@ -25,6 +25,29 @@ public sealed class SharedMergeTests
     }
 
     [Fact]
+    public void An_invoice_made_final_keeps_its_lines_whatever_a_draft_changed_later_elsewhere()
+    {
+        var final = Doc() with { Status = DocumentStatus.Issued, Own = new OwnIssue { Number = "INV-0042", Issued = T0 } };
+        var stale = Doc() with { Document = Doc().Document with { Reference = "Changed on a phone that hadn't heard" } };
+
+        // The draft's change is the later one: the final copy's words stand, with its number.
+        var merged = SharedMerge.Document(final, stale);
+        Assert.Equal(final.Document.Reference, merged.Document.Reference);
+        Assert.Equal((DocumentStatus.Issued, "INV-0042"), (merged.Status, merged.Own!.Number));
+
+        // Made final after the draft's change, it is the later copy and stands as it is.
+        var after = SharedMerge.Document(stale, final);
+        Assert.Equal(final.Document.Reference, after.Document.Reference);
+        Assert.Equal("INV-0042", after.Own!.Number);
+
+        // Two drafts, or two final copies, go on as before: the later one's words.
+        Assert.Equal("Changed on a phone that hadn't heard", SharedMerge.Document(Doc(), stale).Document.Reference);
+        Assert.True(SharedMerge.MadeFinalOnOneOnly(final, stale));
+        Assert.False(SharedMerge.MadeFinalOnOneOnly(final, final));
+        Assert.False(SharedMerge.MadeFinalOnOneOnly(stale, Doc()));
+    }
+
+    [Fact]
     public void A_newer_copy_of_a_quote_never_undoes_what_happened_on_the_other_pc()
     {
         var older = Doc() with

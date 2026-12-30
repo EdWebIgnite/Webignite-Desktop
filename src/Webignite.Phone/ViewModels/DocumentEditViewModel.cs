@@ -37,6 +37,8 @@ public sealed partial class DocumentEditViewModel : PhonePage
             Lines.Add(new LineEdit(line, Changed));
         if (Lines.Count == 0)
             Lines.Add(new LineEdit(null, Changed));
+        // What it opened with is no change, also when the company it names is no longer set up.
+        company = PickedCompany;
         // Worked out as the PC does, from the days set there, until another is picked.
         Due = (doc.DueOrExpiryDate ?? Build().DueOrExpiryDate) is { } due ? new DateTimeOffset(due.ToDateTime(TimeOnly.MinValue)) : null;
         ready = true;
@@ -63,6 +65,8 @@ public sealed partial class DocumentEditViewModel : PhonePage
     public override string Title => (isNew ? "New " : "Change the ") + (IsQuote ? "quote" : "invoice");
 
     public override bool IsMoney => true;
+
+    public override object? Shows => isNew ? (Kind, start.FromQuote) : start.Id;
 
     [ObservableProperty] public partial string ClientName { get; set; }
 
@@ -134,7 +138,12 @@ public sealed partial class DocumentEditViewModel : PhonePage
     }
 
     [RelayCommand]
-    private void AddLine() => Lines.Add(new LineEdit(null, Changed));
+    private void AddLine()
+    {
+        var line = new LineEdit(null, Changed);
+        line.ShowIn(currency);
+        Lines.Add(line);
+    }
 
     [RelayCommand]
     private void RemoveLine(LineEdit line)
@@ -167,27 +176,42 @@ public sealed partial class DocumentEditViewModel : PhonePage
         Show();
     }
 
+    // The company picked when it opened: only another one picked since changes whose it is.
+    private readonly Company? company;
+
     private Document Build()
     {
         var name = ClientName.Trim();
         var client = name.Length == 0 ? null : ClientDirectory.Find(Services.Store.ListClients(), name);
         var due = Due is { } picked ? DateOnly.FromDateTime(picked.Date) : (DateOnly?)null;
-        return Services.Billing.Complete(start.Document with
+        // One brought in from a spreadsheet is a draft like any other once it's changed here, as on the PC: its totals
+        // are worked out from its lines rather than left empty.
+        var taken = DocumentDefaults.TakenInHand(start.Document);
+        // The company it had goes in as it was, and the one picked beside it, so another company's currency and VAT
+        // take the place of the first one's, as on the PC.
+        var typed = taken with
         {
             Customer = VatRules.Stamp(start.Document.Customer.Named(name, client), client),
-            CompanyId = PickedCompany?.Id ?? start.Document.CompanyId,
             DueOrExpiryDate = due ?? start.Document.DueOrExpiryDate,
             Reference = Reference.Trim().Length > 0 ? Reference.Trim() : null,
             Notes = Notes.Trim().Length > 0 ? Notes.Trim() : null,
             Lines = [.. Lines.Select(l => l.ToLine()).OfType<Line>()],
-            // Worked out again from the lines.
-            Subtotal = null, TaxTotal = null, Total = null,
-        });
+        };
+        // Worked out again from the lines; one whose figures stay as they came (read from an old PDF) keeps them.
+        if (typed.Origin == DocumentOrigin.New)
+            typed = typed with { Subtotal = null, TaxTotal = null, Total = null };
+        return Services.Billing.Complete(typed, PickedCompany == company ? null : PickedCompany);
     }
+
+    // The currency the document is in, which each line's amount shows.
+    private string? currency;
 
     private void Show()
     {
         var doc = Build();
+        currency = doc.Currency;
+        foreach (var line in Lines)
+            line.ShowIn(currency);
         Total = Money.Show(doc.Total ?? 0, doc.Currency);
         var notes = new List<string>();
         if (doc.Discount() is > 0 and var discount)
@@ -245,10 +269,16 @@ public sealed partial class DocumentEditViewModel : PhonePage
     /// <summary>Taken off by something other than Back, such as a widget tapped: what's typed is kept as a draft too.</summary>
     public override void Closed() => GoingAway();
 
+    /// <summary>Back with something typed asks first; Back again on the question is Leave, as the button under it.</summary>
     public override bool TakesBack()
     {
-        if (!changed || AskingToLeave)
+        if (!changed)
             return false;
+        if (AskingToLeave)
+        {
+            Leave();
+            return false;
+        }
         AskingToLeave = true;
         return true;
     }
@@ -260,6 +290,13 @@ public sealed partial class DocumentEditViewModel : PhonePage
     private void LeaveIt()
     {
         AskingToLeave = true;
+        Leave();
+        Shell.Back();
+    }
+
+    // What was typed is let go of, so closing the screen doesn't keep it after all.
+    private void Leave()
+    {
         // Kept meanwhile as the app went out of sight: put back as it was.
         if (kept)
         {
@@ -270,7 +307,6 @@ public sealed partial class DocumentEditViewModel : PhonePage
             Shell.DocumentsChanged();
         }
         changed = false;
-        Shell.Back();
     }
 }
 
@@ -288,12 +324,15 @@ public sealed partial class LineEdit : ObservableObject
     private readonly Line? start;
     private readonly Action? changed;
 
+    // How many and the price as the boxes first showed them: left as they are, the line keeps what it had.
+    private readonly string startQuantity, startPrice;
+
     public LineEdit(Line? line, Action changed)
     {
         start = line;
         Description = line?.Description ?? "";
-        Quantity = line is null ? "1" : Plain(line.Quantity);
-        Price = Plain(line?.UnitPrice);
+        Quantity = startQuantity = line is null ? "1" : Plain(line.Quantity);
+        Price = startPrice = Plain(line?.UnitPrice);
         this.changed = changed;
     }
 
@@ -312,7 +351,18 @@ public sealed partial class LineEdit : ObservableObject
 
     public bool HasItem => Item.Length > 0;
 
-    public string Amount => ToLine() is { IsPriced: true } line ? Money.Show(line.Amount()) : "";
+    public string Amount => ToLine() is { IsPriced: true } line ? Money.Show(line.Amount(), currency) : "";
+
+    private string? currency;
+
+    /// <summary>The currency its amount is shown in: the document's.</summary>
+    internal void ShowIn(string? code)
+    {
+        if (currency == code)
+            return;
+        currency = code;
+        OnPropertyChanged(nameof(Amount));
+    }
 
     partial void OnDescriptionChanged(string value) => changed?.Invoke();
     partial void OnQuantityChanged(string value) => changed?.Invoke();
@@ -321,7 +371,9 @@ public sealed partial class LineEdit : ObservableObject
     /// <summary>The line as typed; null when nothing was.</summary>
     public Line? ToLine()
     {
-        var (quantity, price) = (Calculator.Amount(Quantity), Calculator.Amount(Price));
+        // A box nobody typed in keeps the line's own figure, which may have more decimals than the box shows.
+        var quantity = Quantity == startQuantity ? start?.Quantity : Typed(Quantity);
+        var price = Price == startPrice ? start?.UnitPrice : Typed(Price);
         if (Description.Trim().Length == 0 && price is null && !HasItem)
             return null;
         // No price typed: a line of words, whatever stands under how many.
@@ -332,5 +384,8 @@ public sealed partial class LineEdit : ObservableObject
         return (start ?? new Line { Description = "" }) with { Description = Description.Trim(), Quantity = quantity, UnitPrice = price, SourceLineTotal = null };
     }
 
-    private static string Plain(decimal? value) => value?.ToString("0.##", CultureInfo.InvariantCulture) ?? "";
+    // To four decimals, as the PC's boxes and Xero keep them.
+    private static string Plain(decimal? value) => value is { } number ? Calculator.Plain(number) : "";
+
+    private static decimal? Typed(string text) => Calculator.Amount(text) is { } number ? Math.Round(number, 4, MidpointRounding.AwayFromZero) : null;
 }

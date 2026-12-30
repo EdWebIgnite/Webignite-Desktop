@@ -54,6 +54,12 @@ public interface IPhone
     /// <summary>Has Android wake Ignis at this time to say a reminder (<see cref="PhoneReminders"/>), open or not; null for none. One at a time: the next asked for takes the place of the last.</summary>
     void RemindAt(DateTimeOffset? when);
 
+    /// <summary>Whether Android lets Ignis show notifications. Once turned off, or refused twice when asked, new mail and reminders never show and Android doesn't ask again.</summary>
+    bool CanNotify { get; }
+
+    /// <summary>Opens Android's own page with Ignis's notifications, the one place they can be let through again.</summary>
+    void OpenNotificationSettings();
+
     /// <summary>What the widgets on the home screen show has changed (<see cref="PhoneWidgets"/>): they're drawn again.</summary>
     void DrawWidgets();
 

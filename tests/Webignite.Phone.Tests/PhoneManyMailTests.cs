@@ -209,6 +209,21 @@ public sealed class PhoneManyMailTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_new_order_shows_once_its_picking_is_done_though_the_list_is_read_again_meanwhile()
+    {
+        var list = await Inbox();
+        foreach (var (order, first) in new[] { (MailOrder.Oldest, "Mail 1"), (MailOrder.Newest, "Mail 4"), (MailOrder.Oldest, "Mail 1"), (MailOrder.Newest, "Mail 4") })
+        {
+            var picking = list.SortByCommand.ExecuteAsync(order);
+            // New mail came in at that very moment.
+            var again = list.Reload();
+            await picking;
+            Assert.Equal(first, Subjects(list)[0]);
+            await again;
+        }
+    }
+
+    [Fact]
     public async Task The_filters_narrow_the_list_and_back_shows_it_all_again()
     {
         var list = await Inbox();

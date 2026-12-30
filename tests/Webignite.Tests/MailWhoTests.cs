@@ -50,4 +50,21 @@ public sealed class MailWhoTests
         Assert.False(who.Sent);
         Assert.Equal("Eduard", who.Name);
     }
+
+    [Fact]
+    public void A_list_of_sent_mail_or_drafts_names_who_each_goes_to()
+    {
+        var one = MailWho.Outgoing(Mail(new("Eduard", "eduard@webignite.co.za"), [new("Leon", "leon@trimax.co.za")]));
+        Assert.Equal(("To Leon", "leon@trimax.co.za"), (one.Name, one.Person!.Address));
+
+        // Everyone it goes to counts, To and Cc, each once, the person's other mailboxes too: they were written to.
+        var several = MailWho.Outgoing(Mail(new("Eduard", "eduard@webignite.co.za"),
+            [new("Leon", "leon@trimax.co.za"), new(null, "accounts@webignite.co.za")], [new("Leon again", "LEON@trimax.co.za"), new("Jan", "jan@trimax.co.za")]));
+        Assert.Equal("To Leon and 2 more", several.Name);
+
+        // A draft nobody is on yet says so, rather than "To" and nothing.
+        var nobody = MailWho.Outgoing(Mail(new("Eduard", "eduard@webignite.co.za"), []));
+        Assert.Equal("To nobody yet", nobody.Name);
+        Assert.Null(nobody.Person);
+    }
 }

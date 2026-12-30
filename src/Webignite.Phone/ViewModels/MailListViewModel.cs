@@ -241,8 +241,17 @@ public sealed partial class MailListViewModel : PhonePage
             throw first;
     }
 
-    private MailAccount AccountOf(MailRow row) =>
-        allInboxes ? Services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == row.Summary.AccountId) ?? Account : Account;
+    // The mailbox a row's mail is in. Null once that mailbox is off the phone with its rows still on the list (taken off
+    // on the PC a moment ago): never another mailbox in its place, where the same folder and number are another mail.
+    private MailAccount? AccountOf(MailRow row) =>
+        allInboxes ? Services.Store.ListMailAccounts().FirstOrDefault(a => a.Id == row.Summary.AccountId) : Account;
+
+    // A row of a mailbox that is no longer on the phone was tapped or swiped: said, and the list is put right.
+    private void MailboxGone()
+    {
+        Shell.Tell("That mailbox is no longer on this phone, so nothing was done.", problem: true);
+        ShownAsync().Forget("Taking a mailbox's mail off the list");
+    }
 
     /// <summary>A draft opens to carry on writing it; any other mail opens to read.</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -253,7 +262,11 @@ public sealed partial class MailListViewModel : PhonePage
             Pick(row);
             return;
         }
-        var account = AccountOf(row);
+        if (AccountOf(row) is not { } account)
+        {
+            MailboxGone();
+            return;
+        }
         var drafts = Services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Drafts)?.Path;
         if (row.Summary.Folder != drafts)
         {
@@ -276,7 +289,7 @@ public sealed partial class MailListViewModel : PhonePage
                 // Written on again, it no longer goes by itself at the time it was set for.
                 if (PhoneLater.DontSend(Services, account.Id, row.Summary.Uid))
                     Shell.Tell("It was set to go later. Set the time again when you send it.");
-                Shell.Go(new ComposeViewModel(Shell, account, opened.Mail, source: opened.Source));
+                Shell.Go(ComposeViewModel.FromDrafts(Shell, account, opened.Mail, opened.Source));
             }
         }
         finally
@@ -305,6 +318,11 @@ public sealed partial class MailListViewModel : PhonePage
     private Task Do(SwipeDoes what, MailRow row)
     {
         var mail = AllOf(row);
+        if (mail.Count == 0)
+        {
+            MailboxGone();
+            return Task.CompletedTask;
+        }
         return what switch
         {
             SwipeDoes.Archive => Shell.ArchiveMail(mail),
@@ -315,12 +333,9 @@ public sealed partial class MailListViewModel : PhonePage
         };
     }
 
-    // A conversation's row stands for every mail of it in this folder.
-    private List<MailAt> AllOf(MailRow row)
-    {
-        var account = AccountOf(row);
-        return [.. row.Conversation.Select(m => new MailAt(account, m))];
-    }
+    // A conversation's row stands for every mail of it in this folder; nothing once its mailbox is off the phone.
+    private List<MailAt> AllOf(MailRow row) =>
+        AccountOf(row) is { } account ? [.. row.Conversation.Select(m => new MailAt(account, m))] : [];
 
     /// <summary>Something was done to mail: a mail leaving goes off the list this very moment, and the rest is read again.</summary>
     internal Task MailChanged()
@@ -336,7 +351,7 @@ public sealed partial class MailListViewModel : PhonePage
             {
                 List<MailSummary> all = [.. row.Conversation.Select(Services.Pending.Now).OfType<MailSummary>()];
                 if (!all.SequenceEqual(row.Conversation))
-                    row.Take(new MailRow(now, row.When, row.FolderName, all));
+                    row.Take(new MailRow(now, row.When, row.FolderName, all, row.IsOutgoing));
             }
         }
         SayPicked();
@@ -411,7 +426,11 @@ public sealed partial class MailListViewModel : PhonePage
     private int reading;
 
     /// <summary>Reads the list from the phone again, away from the screen, and brings the rows up to date in place.</summary>
-    internal async Task Reload(int? first = null)
+    internal Task Reload(int? first = null) => newest = ReadAgain(first);
+
+    private Task newest = Task.CompletedTask;
+
+    private async Task ReadAgain(int? first)
     {
         if (IsSearching)
         {
@@ -430,9 +449,14 @@ public sealed partial class MailListViewModel : PhonePage
             var mail = shown.SelectMany(s => Services.Store.ListMailSummaries(s.Account.Id, s.Path, most));
             return RowsOf(shown.Count > 1 ? mail.OrderByDescending(m => m.Date).Take(most) : mail, searchResults: false, order);
         });
-        // A newer reading is on its way, or a search began meanwhile.
         if (mine != reading)
+        {
+            // A newer reading is on its way and shows what is there now: whoever waits for this one waits for that, or
+            // they would go on with the list as it was before.
+            await newest;
             return;
+        }
+        // A search may have begun meanwhile.
         folderRows = rows;
         if (!IsSearching)
             Show(rows);
@@ -445,9 +469,10 @@ public sealed partial class MailListViewModel : PhonePage
         var now = Services.Now;
         var zone = Services.Clock.LocalTimeZone;
         var accounts = Services.Store.ListMailAccounts().ToDictionary(a => a.Id);
-        var folders = searchResults
-            ? Shown.SelectMany(s => Services.Store.ListMailFolders(s.Account.Id)).ToLookup(f => (f.AccountId, f.Path), f => f.Name)
-            : null;
+        var known = Shown.SelectMany(s => Services.Store.ListMailFolders(s.Account.Id)).ToList();
+        var folders = searchResults ? known.ToLookup(f => (f.AccountId, f.Path), f => f.Name) : null;
+        // In Sent and Drafts a row names who the mail goes to: it is from the person themselves on every one.
+        var outgoing = known.Where(f => MailFolders.IsOutgoing(f.Role)).Select(f => (f.AccountId, f.Path)).ToHashSet();
         string? Where(MailSummary m)
         {
             var folder = folders?[(m.AccountId, m.Folder)].FirstOrDefault() ?? (folders is null ? null : m.Folder);
@@ -472,7 +497,8 @@ public sealed partial class MailListViewModel : PhonePage
         var kept = threads.Where(t => t.Messages.Any(m => MailFilters.Keep(m, Filter)));
         // Newest first is how they come; any other order is made here.
         return [.. (order == MailOrder.Newest ? kept : MailOrders.Sort(kept, order, Arrived))
-            .Select(t => new MailRow(t.Latest, PhoneDates.ForList(Arrived(t.Latest), now, zone, CultureInfo.CurrentCulture), Later(t.Latest) ?? Where(t.Latest), t.Messages))];
+            .Select(t => new MailRow(t.Latest, PhoneDates.ForList(Arrived(t.Latest), now, zone, CultureInfo.CurrentCulture), Later(t.Latest) ?? Where(t.Latest), t.Messages,
+                outgoing.Contains((t.Latest.AccountId, t.Latest.Folder))))];
     }
 
     private void Show(IReadOnlyList<MailRow> rows)

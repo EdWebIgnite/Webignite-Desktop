@@ -22,11 +22,17 @@ public static class PhoneMailCheck
             await services.SyncBusinessAsync(cancel);
         var found = new List<ArrivedMail>();
         var quiet = Quiet(services);
-        foreach (var account in services.Store.ListMailAccounts().Where(a => !quiet.Contains(a.Id)))
+        foreach (var account in services.Store.ListMailAccounts())
         {
-            var inbox = InboxOf(services, account);
+            string inbox;
             try
             {
+                // The folder list too, and only the list: a Sent, Trash or Junk folder made since the mailbox was put on
+                // the phone, or one made or removed in another mail program, is known here without anything being asked.
+                await services.Mail.SyncFoldersAsync(account, cancel: cancel);
+                if (quiet.Contains(account.Id))
+                    continue;
+                inbox = InboxOf(services, account);
                 await services.Mail.SyncFolderAsync(account, inbox, cancel: cancel);
             }
             catch (MailException e)

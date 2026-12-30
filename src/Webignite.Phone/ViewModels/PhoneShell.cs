@@ -19,6 +19,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public PhoneShell(PhoneServices services)
     {
         Services = services;
+        services.SignedOutByItself += SignedOutByServer;
+        services.MailboxesCame += MailboxesCame;
+        services.MailboxesTaken = MailboxesTaken;
     }
 
     public PhoneServices Services { get; }
@@ -142,6 +145,101 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(ShowsMailboxes));
     }
 
+    /// <summary>The first bringing over after signing in is under way; Welcome says so.</summary>
+    [ObservableProperty] public partial bool BringingOver { get; private set; }
+
+    /// <summary>Why the first bringing over didn't work, until it does; empty otherwise.</summary>
+    [ObservableProperty] public partial string BringOverProblem { get; private set; } = "";
+
+    /// <summary>
+    /// Brings the PC's mailboxes, clients, quotes and invoices over after signing in. Signed in from the welcome screen,
+    /// the inbox shows once a mailbox is here. When it can't (no signal, a server that doesn't answer) it says so, with
+    /// Try again, rather than leaving "on their way" to be believed.
+    /// </summary>
+    internal async Task BringOverAsync()
+    {
+        if (BringingOver || closing)
+            return;
+        (BringingOver, BringOverProblem) = (true, "");
+        Webignite.Services.SyncResult result;
+        try
+        {
+            result = await Services.SyncBusinessAsync();
+        }
+        finally
+        {
+            BringingOver = false;
+        }
+        // Signed out meanwhile, by the person or the server: that has been said.
+        if (closing || !Services.Account.IsSignedIn)
+            return;
+        if (result.Problem is { } problem)
+        {
+            BringOverProblem = problem;
+            Tell(problem + " Nothing has come over from the PC yet.", problem: true, actionText: "Try again", action: BringOverAsync, lasts: TimeSpan.FromMinutes(1));
+            return;
+        }
+        ShowMailboxesThatCame();
+    }
+
+    // Told on the thread the sync ran on.
+    private void MailboxesCame()
+    {
+        if (screen is { } on)
+            on.Post(_ => ShowMailboxesThatCame(), null);
+        else
+            ShowMailboxesThatCame();
+    }
+
+    // The welcome screen was only there for want of a mailbox: with one here, the inbox takes its place, and new mail is watched for.
+    private void ShowMailboxesThatCame()
+    {
+        if (closing || stack.Count == 0 || Services.Store.ListMailAccounts().Count == 0)
+            return;
+        WatchForMail();
+        if (stack.Count == 1 && Current is WelcomeViewModel)
+            Home();
+    }
+
+    // Told on the thread the sync ran on: the screens are the screen's.
+    private void SignedOutByServer()
+    {
+        if (screen is { } on)
+            on.Post(_ => AfterSignedOut(), null);
+        else
+            AfterSignedOut();
+    }
+
+    private void AfterSignedOut()
+    {
+        // Before the first screen is up there is nothing to put away, and Start says it.
+        if (closing || stack.Count == 0)
+            return;
+        SignInChanged();
+        SaySignedOut();
+    }
+
+    /// <summary>
+    /// The sync server ended the phone's sign-in, which shows only as the tabs going: says so, with how to sign in again,
+    /// each time Ignis is opened until OK is tapped.
+    /// </summary>
+    internal void SaySignedOut()
+    {
+        if (Services.Account.IsSignedIn || Services.SignedOut is not { Told: false } signedOut)
+            return;
+        Tell("This phone was signed out, so clients, billing, your tasks and calendar are off it. Mail carries on as before. "
+            + "To sign in again, open Settings on the PC, then Account and sync, and pick Put Ignis on a phone; then pick Sign in from the PC in Settings here."
+            + (signedOut.KeptUnsent ? " What you changed here that hadn't gone yet is kept, and goes once you've signed in again." : ""),
+            problem: true, actionText: "OK", action: () =>
+            {
+                Services.ToldSignedOut();
+                Note = null;
+                // Mail that didn't go waited its turn behind this.
+                SayNotSent();
+                return Task.CompletedTask;
+            }, lasts: TimeSpan.FromMinutes(10));
+    }
+
     private static bool IsBusiness(PhonePage page) => page is BusinessPage or ClientViewModel or DocumentViewModel or TaskViewModel or EventViewModel or TaskEditViewModel or EntryEditViewModel or DocumentEditViewModel;
 
     /// <summary>
@@ -164,20 +262,26 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     /// <summary>Rings a number with the phone's own dialler, which asks before it calls.</summary>
     public void Call(string? number)
     {
-        var digits = new string((number ?? "").Where(c => char.IsDigit(c) || c == '+').ToArray());
-        if (digits.Length > 0)
+        if (PhoneCalls.Dial(number) is { } digits)
             OpenLink(new Uri("tel:" + digits));
     }
 
-    /// <summary>A new mail to someone, from the first mailbox on the phone; with no mailbox here, the phone's own mail app.</summary>
+    /// <summary>
+    /// A new mail to someone, from the everyday mailbox on the phone; with no mailbox here, the phone's own mail app.
+    /// What's kept as their address may be several ("a@x.co.za; b@x.co.za"): each is someone the mail goes to, and the
+    /// name goes on the address only when there is one, as it says nothing of whose the others are.
+    /// </summary>
     public void WriteTo(string? name, string? address)
     {
         if (string.IsNullOrWhiteSpace(address))
             return;
-        var to = new Webignite.Core.Mail.MailPerson(string.IsNullOrWhiteSpace(name) ? null : name.Trim(), address.Trim());
-        if (Services.Store.ListMailAccounts().FirstOrDefault() is { } account)
-            Go(new ComposeViewModel(this, account, new OutgoingMail { AccountId = account.Id, To = [to] }));
-        else if (Uri.TryCreate("mailto:" + to.Address, UriKind.Absolute, out var link))
+        var called = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        IReadOnlyList<MailPerson> to = Recipients.Parse(address).People is { Count: > 0 } people
+            ? people is [{ Name: null } only] ? [only with { Name = called }] : people
+            : [new MailPerson(called, address.Trim())];
+        if (MailAccounts.ForEveryday(Services.Store.ListMailAccounts()) is { } account)
+            Go(new ComposeViewModel(this, account, new OutgoingMail { AccountId = account.Id, To = to }));
+        else if (Uri.TryCreate("mailto:" + string.Join(",", to.Select(p => p.Address)), UriKind.Absolute, out var link))
             OpenLink(link);
     }
 
@@ -201,6 +305,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         CheckForUpdateAsync().Forget("Looking for a newer Ignis");
         // What was changed just before Ignis was closed may not have gone.
         BackToChanges();
+        // The look in the background may have found the sign-in ended while Ignis was closed.
+        SaySignedOut();
     }
 
     private const string UpdateCheckedName = "phone-update-checked";
@@ -225,10 +331,10 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         var last = Services.Store.GetSetting<DateTimeOffset?>(UpdateCheckedName);
         if (!now && !PhoneUpdates.Due(last, Services.Now))
             return true;
-        string releases;
+        PhoneRelease? found;
         try
         {
-            releases = await Services.FetchReleases(cancel);
+            found = PhoneUpdates.Newest(await Services.FetchReleases(cancel), Services.Phone.Version);
         }
         catch (HttpRequestException)
         {
@@ -239,8 +345,14 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             // Timed out: no signal, try again next time.
             return false;
         }
+        catch (System.Text.Json.JsonException)
+        {
+            // Not GitHub's list at all: a Wi-Fi network's own sign-in page answers in its place. GitHub wasn't reached,
+            // so the look doesn't count and the next one isn't put off.
+            return false;
+        }
         Services.Store.SetSetting(UpdateCheckedName, Services.Now);
-        if (PhoneUpdates.Newest(releases, Services.Phone.Version) is not { } newer)
+        if (found is not { } newer)
             return true;
         Update = newer;
         Services.Store.SetSetting(UpdateFoundName, newer);
@@ -283,7 +395,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (!MoneyIsLocked)
             return true;
-        if (!await Services.Phone.UnlockAsync())
+        // The phone's own lock was taken off since Ignis locked (Android asks for it first): there is nothing left to
+        // ask for, as on a phone that never had one, and asking would only ever answer no.
+        if (Services.Phone.CanLock && !await Services.Phone.UnlockAsync())
             return false;
         MoneyIsLocked = false;
         var waited = Lock is not null;
@@ -362,6 +476,9 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     public void Go(PhonePage page)
     {
         if (closing)
+            return;
+        // A row tapped twice before its screen has come up opens it once: the same thing is never put over itself.
+        if (Current is { Shows: { } there } && Current.GetType() == page.GetType() && there.Equals(page.Shows))
             return;
         stack.Add(page);
         Show(page);
@@ -475,12 +592,17 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     {
         if (wentAway is { } away && Services.Phone.CanLock && !MoneyIsLocked && PhoneLock.LocksAgain(away, now))
             LockNow();
+        // Locked, and the phone's own lock was taken off meanwhile: open, as it is when Ignis starts on such a phone.
+        else if (MoneyIsLocked && !Services.Phone.CanLock)
+            UnlockMoneyAsync().Forget("Unlocking on a phone with no lock");
         if (wentAway is not null && !IsLocked && Current is { } page)
             page.CameBackAsync().Forget("Bringing the screen up to date");
         wentAway = null;
         BackToChanges();
         WatchForMail();
         CatchUpAsync().Forget("Mail set for later");
+        SaySignedOut();
+        SayNotSent();
     }
 
     private CancellationTokenSource? noteTimer;
@@ -503,8 +625,21 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         return note;
     }
 
+    /// <summary>Puts the note away. One about mail that didn't go has been read by then, so it isn't said again.</summary>
     [RelayCommand]
-    private void CloseNote() => Note = null;
+    private void CloseNote()
+    {
+        if (Note is { } note && note == notSentNote)
+            ToldNotSent();
+        Note = null;
+    }
+
+    /// <summary>Takes a note back that turned out wrong, if it is still the one showing.</summary>
+    internal void Unsay(ShellNote note)
+    {
+        if (Note == note)
+            Note = null;
+    }
 
     private async Task HideLater(ShellNote note, TimeSpan after, CancellationToken cancel)
     {
@@ -516,8 +651,11 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         {
             return;
         }
-        if (Note == note)
-            Note = null;
+        if (Note != note)
+            return;
+        Note = null;
+        // A note about mail that didn't go was pushed aside by this one: it is back until it has been read.
+        SayNotSent();
     }
 
     /// <summary>
@@ -525,6 +663,32 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     /// which opens the mail again as it was. A mail that fails to go is kept in Drafts and the note says why.
     /// </summary>
     internal async Task SendAfterUndo(ComposeViewModel mail)
+    {
+        if (mail.Document is not { } about)
+        {
+            await SendAfterUndoAsync(mail);
+            return;
+        }
+        // Its quote or invoice doesn't offer Email again while this one goes.
+        mailsGoing.Add(about);
+        ShowChanges();
+        try
+        {
+            await SendAfterUndoAsync(mail);
+        }
+        finally
+        {
+            mailsGoing.Remove(about);
+            ShowChanges();
+        }
+    }
+
+    private readonly HashSet<string> mailsGoing = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a mail for this quote or invoice is on its way: sent, with Undo still offered or going now.</summary>
+    internal bool IsMailing(string documentId) => mailsGoing.Contains(documentId);
+
+    private async Task SendAfterUndoAsync(ComposeViewModel mail)
     {
         var undone = false;
         var going = false;
@@ -564,6 +728,8 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         Tell("Sending…");
         var (sent, kept, said) = await mail.SendNowAsync();
         Services.Store.SetSetting(SendingName, "");
+        // Its draft is gone from Drafts and it is in Sent, or the other way round: the lists that are open show it.
+        MailChangedElsewhere();
         if (!sent && !kept)
         {
             // With no signal it can neither go nor be put in Drafts: it comes back up rather than being lost.
@@ -572,20 +738,77 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
             Note = null;
             return;
         }
-        Tell(said, problem: !sent);
+        if (sent)
+            Tell(said);
+        else
+            NotSent(Named(mail) + ": " + said);
     }
 
     private const string SendingName = "phone-sending";
 
     private static string Named(ComposeViewModel mail) => string.IsNullOrWhiteSpace(mail.Subject) ? "A mail with no subject" : $"\"{mail.Subject.Trim()}\"";
 
-    /// <summary>Ignis was closed before the last mail had gone: says so, as it may only be in Drafts.</summary>
+    /// <summary>
+    /// Ignis was closed before the last mail had gone: says so, as it may only be in Drafts. And what was said of mail
+    /// that didn't go, and nobody has read yet, is said again.
+    /// </summary>
     private void SayIfUnsent()
     {
-        if (Services.Store.GetSetting<string>(SendingName) is not { Length: > 0 } mail)
+        if (Services.Store.GetSetting<string>(SendingName) is { Length: > 0 } mail)
+        {
+            Services.Store.SetSetting(SendingName, "");
+            NotSent($"{mail} was still going when Ignis closed. If it isn't in Sent, it's in Drafts.", now: true);
+        }
+        else
+            SayNotSent(now: true);
+    }
+
+    private const string NotSentName = "phone-not-sent";
+
+    private ShellNote? notSentNote;
+
+    /// <summary>What is still to be read about mail that didn't go, oldest first.</summary>
+    internal IReadOnlyList<string> NotSentYet => Services.Store.GetSetting<List<string>>(NotSentName) ?? [];
+
+    /// <summary>
+    /// A mail didn't go. That is the one thing a note may not say in passing: the phone may be in a pocket by then, and
+    /// the person would take the mail for sent. So it is kept, and stays on the screen until OK is tapped: it comes
+    /// back after any note that takes its place, when Ignis comes back in sight, and the next time it starts.
+    /// </summary>
+    /// <param name="now">As Ignis starts, when no other note has been up yet.</param>
+    private void NotSent(string said, bool now = false)
+    {
+        Services.Store.SetSetting(NotSentName, NotSentYet.Append(said).TakeLast(MostNotSent).ToList());
+        SayNotSent(now);
+    }
+
+    /// <summary>More than this many unread notes about unsent mail and the oldest go: the newest say most.</summary>
+    private const int MostNotSent = 20;
+
+    internal void SayNotSent(bool now = false)
+    {
+        if (closing || NotSentYet is not { Count: > 0 } not)
             return;
-        Services.Store.SetSetting(SendingName, "");
-        Tell($"{mail} was still going when Ignis closed. If it isn't in Sent, it's in Drafts.", problem: true);
+        // Never in place of a note that offers something, such as Undo: this one comes once that has gone.
+        if (!now && Note is { HasAction: true, Taken: false } showing && showing != notSentNote)
+            return;
+        notSentNote = Tell(not.Count == 1 ? not[0] : $"{not.Count} mails didn't go as they should. The last: {not[^1]}", problem: true, actionText: "OK", action: () =>
+        {
+            ToldNotSent();
+            Note = null;
+            // What the PC couldn't do waited its turn behind this.
+            SayNotDone();
+            return Task.CompletedTask;
+        }, lasts: Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>Whether the note showing is the one about mail that didn't go, which nothing but a tap puts away.</summary>
+    private bool SaysNotSent => Note is { Taken: false } note && note == notSentNote;
+
+    private void ToldNotSent()
+    {
+        Services.Store.SetSetting(NotSentName, new List<string>());
+        notSentNote = null;
     }
 
     /// <summary>Set once the app is closing: no screen is put up after that, a mail that couldn't be kept included.</summary>

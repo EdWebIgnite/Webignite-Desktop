@@ -37,8 +37,31 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
     /// <summary>The numbers of mail not read yet, whatever the folder; marked read, a mail goes from here.</summary>
     public HashSet<uint> Unread { get; } = [];
 
+    // Mail that was moved is as read as it was, under the number it has where it went: that number says nothing about
+    // the mail of another folder, which Unread would.
+    private readonly Dictionary<(string Folder, uint Uid), bool> movedUnread = [];
+
+    private bool IsUnread(string folder, uint uid) => movedUnread.TryGetValue((folder, uid), out var unread) ? unread : Unread.Contains(uid);
+
     /// <summary>The server offers IDLE, as most do.</summary>
     public bool Idles { get; init; }
+
+    /// <summary>The server is Google's: it says so (X-GM-EXT-1), as Gmail does.</summary>
+    public bool IsGmail { get; init; }
+
+    /// <summary>What the server says a folder is for, by its path, e.g. "\\All" for Gmail's All Mail.</summary>
+    public Dictionary<string, string> Says { get; } = new(StringComparer.Ordinal);
+
+    // Connections up to this one have gone quiet: they take what is asked and never answer, as one a network forgot.
+    private int quietUpTo;
+    private int connected;
+
+    /// <summary>Every connection open now stops answering, without closing; ones made after this answer as usual.</summary>
+    public void GoQuiet()
+    {
+        lock (gate)
+            quietUpTo = connected;
+    }
 
     /// <summary>What the server says it keeps on a mail, e.g. "\\Seen \\Deleted" for one without categories. Not said when null.</summary>
     public string? Keeps { get; init; }
@@ -226,8 +249,11 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         using var stream = client.GetStream();
         using var reader = new StreamReader(stream, Encoding.ASCII);
         using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
-        var capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT" + (Idles ? " IDLE" : "") + (TakesToken is null ? "" : " AUTH=XOAUTH2");
+        var capabilities = "IMAP4rev1 NAMESPACE UIDPLUS MOVE UNSELECT" + (Idles ? " IDLE" : "") + (IsGmail ? " X-GM-EXT-1" : "") + (TakesToken is null ? "" : " AUTH=XOAUTH2");
         string? selected = null;
+        int number;
+        lock (gate)
+            number = ++connected;
         var said = 0;
         await writer.WriteLineAsync($"* OK [CAPABILITY {capabilities}] Ready");
         try
@@ -237,6 +263,9 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                 var space = line.IndexOf(' ', StringComparison.Ordinal);
                 if (space < 0)
                     continue;
+                lock (gate)
+                    if (number <= quietUpTo)
+                        continue;
                 var tag = line[..space];
                 var command = line[(space + 1)..];
                 var verb = command.Split(' ')[0].ToUpperInvariant();
@@ -295,6 +324,14 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                         case "LIST" or "LSUB":
                             reply.AddRange(List(verb, command));
                             break;
+                        case "STATUS":
+                            // STATUS <folder> (MESSAGES UNSEEN): how much mail a folder has, and how much is unread, without opening it.
+                            var asked = Name(Words().Matches(command[7..])[0].Value);
+                            if (folders.TryGetValue(asked, out var counted))
+                                reply.Add($"* STATUS \"{asked}\" (MESSAGES {counted.Count} UNSEEN {counted.Count(m => IsUnread(asked, m.Uid))})");
+                            else
+                                reply.Add($"{tag} NO no such folder");
+                            break;
                         case "EXAMINE" or "SELECT":
                             selected = Name(command[(verb.Length + 1)..]);
                             if (!folders.TryGetValue(selected, out var open))
@@ -315,7 +352,7 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                             break;
                         case "UID" when uidVerb == "SEARCH" && selected is not null:
                             searched.Add($"{selected}: {command}");
-                            reply.Add("* SEARCH" + string.Concat(Search(folders[selected], command).Select(u => $" {u}")));
+                            reply.Add("* SEARCH" + string.Concat(Search(selected, folders[selected], command).Select(u => $" {u}")));
                             break;
                         case "UID" when uidVerb == "MOVE" && selected is not null && selected == StuckFolder:
                             reply.Add($"{tag} NO that folder is locked");
@@ -326,7 +363,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                         case "UID" when uidVerb == "STORE" && selected is not null:
                             marked.Add($"{selected} {command["UID STORE ".Length..]}");
                             if (command.Contains("+FLAGS", StringComparison.OrdinalIgnoreCase) && command.Contains("\\Seen", StringComparison.OrdinalIgnoreCase))
-                                Unread.ExceptWith(Uids(command.Split(' ')[2], uint.MaxValue - 1));
+                            {
+                                var read = Uids(command.Split(' ')[2], uint.MaxValue - 1);
+                                foreach (var key in movedUnread.Keys.Where(k => k.Folder == selected && read.Contains(k.Uid)).ToList())
+                                    movedUnread[key] = false;
+                                Unread.ExceptWith(read);
+                            }
                             break;
                         case "UID" when uidVerb == "EXPUNGE" && selected is not null:
                             var off = Uids(command.Split(' ')[2], uint.MaxValue);
@@ -340,8 +382,8 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
                         case "UID" when uidVerb == "FETCH" && selected is not null:
                             reply.AddRange(command.Contains("ENVELOPE", StringComparison.OrdinalIgnoreCase)
                                 ? folders[selected].Select((m, i) => (m, i)).Where(x => Uids(command.Split(' ')[2], uint.MaxValue).Contains(x.m.Uid))
-                                    .Select(x => $"* {x.i + 1} FETCH (UID {x.m.Uid} FLAGS ({(Unread.Contains(x.m.Uid) ? "" : "\\Seen")}){Envelope(x.m.MessageId)})")
-                                : folders[selected].Select((m, i) => $"* {i + 1} FETCH (UID {m.Uid} FLAGS ({(Unread.Contains(m.Uid) ? "" : "\\Seen")}))"));
+                                    .Select(x => $"* {x.i + 1} FETCH (UID {x.m.Uid} FLAGS ({(IsUnread(selected, x.m.Uid) ? "" : "\\Seen")}){Envelope(x.m.MessageId)})")
+                                : folders[selected].Select((m, i) => $"* {i + 1} FETCH (UID {m.Uid} FLAGS ({(IsUnread(selected, m.Uid) ? "" : "\\Seen")}))"));
                             break;
                         case "RENAME":
                             Rename(command);
@@ -394,11 +436,11 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         foreach (var name in folders.Keys.Prepend("INBOX").Distinct(StringComparer.Ordinal).Where(n => match.IsMatch(n)))
         {
             var children = folders.Keys.Any(f => f.StartsWith(name + ".", StringComparison.Ordinal)) ? "\\HasChildren" : "\\HasNoChildren";
-            yield return $"* {verb} ({children}) \".\" \"{name}\"";
+            yield return $"* {verb} ({children}{(Says.TryGetValue(name, out var mark) ? " " + mark : "")}) \".\" \"{name}\"";
         }
     }
 
-    private IEnumerable<uint> Search(List<(uint Uid, string MessageId)> mail, string command)
+    private IEnumerable<uint> Search(string folder, List<(uint Uid, string MessageId)> mail, string command)
     {
         if (HeaderSearch().Match(command) is { Success: true } header)
             return mail.Where(m => m.MessageId == header.Groups[1].Value).Select(m => m.Uid);
@@ -410,7 +452,7 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
             return mail.Where(m => wanted.Contains(m.Uid)).Select(m => m.Uid);
         }
         return command.Contains("UNSEEN", StringComparison.OrdinalIgnoreCase) || command.Contains("NOT SEEN", StringComparison.OrdinalIgnoreCase)
-            ? mail.Select(m => m.Uid).Where(Unread.Contains)
+            ? mail.Select(m => m.Uid).Where(u => IsUnread(folder, u))
             : mail.Select(m => m.Uid);
     }
 
@@ -423,7 +465,12 @@ internal sealed partial class FakeImapServer : IAsyncDisposable
         var source = folders[from];
         var wanted = Uids(set, source.Count == 0 ? 0 : source.Max(m => m.Uid));
         var moving = source.Where(m => wanted.Contains(m.Uid)).ToList();
-        var given = moving.Select(m => Add(to, m.MessageId)).ToList();
+        var given = moving.Select(m =>
+        {
+            var uid = Add(to, m.MessageId);
+            movedUnread[(to, uid)] = IsUnread(from, m.Uid);
+            return uid;
+        }).ToList();
         if (moving.Count > 0)
             yield return $"* OK [COPYUID 1 {string.Join(',', moving.Select(m => m.Uid))} {string.Join(',', given)}] moved";
         if (MoveLeavesMail)

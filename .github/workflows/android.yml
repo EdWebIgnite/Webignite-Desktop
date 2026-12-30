@@ -53,7 +53,10 @@ jobs:
   starts:
     runs-on: ubuntu-latest
     env:
-      IMAGE: system-images;android-34;google_apis;x86_64
+      # Its mail viewer (Android System WebView) is from 2025. The one on Android 14's image, from 2023, stays joined to
+      # Google Play services while a mail is open, and Android then ends Ignis whenever Play services starts itself again,
+      # which it does soon after the emulator is up.
+      IMAGE: system-images;android-36;google_apis;x86_64
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v5
@@ -182,7 +185,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" = "push" ] \
-             && ! git diff --name-only HEAD~1 HEAD | grep -qE '^src/(Webignite\.Phone|Webignite\.Mail/|Webignite\.Data/|Webignite\.Core/Phone/)'; then
+             && ! git diff --name-only HEAD~1 HEAD | grep -vxF 'src/Webignite.Core/WhatsNew.cs' \
+                  | grep -qE '^src/(Webignite\.Phone|Webignite\.Mail/|Webignite\.Data/|Webignite\.Core/|Webignite\.Services/)'; then
             echo "This merge didn't change the phone app: no new release."
             exit 0
           fi

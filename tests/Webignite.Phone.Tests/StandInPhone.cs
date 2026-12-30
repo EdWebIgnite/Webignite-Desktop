@@ -16,6 +16,9 @@ public sealed class StandInPhone : IPhone, IDisposable
     public string DeviceName => "Ignis on a test phone";
     public List<Uri> Links { get; } = [];
     public bool CanLock { get; set; }
+    public bool CanNotify { get; set; } = true;
+    public int NotificationSettingsOpened { get; private set; }
+    public void OpenNotificationSettings() => NotificationSettingsOpened++;
     public bool LetsIn { get; set; } = true;
     public string? NextScan { get; set; }
     public int UnlockAsks { get; private set; }
@@ -67,8 +70,13 @@ public sealed class StandInPhone : IPhone, IDisposable
         return Task.FromResult(true);
     }
 
+    /// <summary>Whether the phone has an app for the files it is given to open; without one Android throws.</summary>
+    public bool OpensFiles { get; set; } = true;
+
     public Task OpenFileAsync(string name, string contentType, byte[] data)
     {
+        if (!OpensFiles)
+            throw new InvalidOperationException("No Activity found to handle Intent { act=android.intent.action.VIEW typ=" + contentType + " }");
         Opened.Add(name);
         return Task.CompletedTask;
     }

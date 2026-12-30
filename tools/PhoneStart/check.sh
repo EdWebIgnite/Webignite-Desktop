@@ -15,28 +15,32 @@ stuck() {
   adb logcat -d -b all | grep -E "ANR in |am_anr|am_crash" | cut -c1-200 | tail -n 10 || true
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
 }
-# Why Ignis ended, as Android keeps it: a crash, a kill by Android and why, or being short of memory. Without this an app
-# that Android ended leaves nothing in its own log to go on.
-ended() {
-  echo "Its process was $first, and is now: ${1:-none}"
-  sleep 3
+# Why Ignis's process went: Android's own reason for it, the crash with where in the code, and what ended it.
+why() {
+  # Android writes a crash down a moment after the process is gone.
+  sleep 5
+  echo "--- Android's reason"
   adb shell dumpsys activity exit-info $app | head -n 40 || true
-  adb logcat -d -b all | grep -E "am_kill|am_proc_died|am_low_memory|Killing |has died|lowmemorykiller|lmkd|Fatal signal|libc *:|WebViewFactory|chromium" \
-    | cut -c1-260 | tail -n 60 || true
+  echo "--- The crash"
+  adb logcat -d -b crash | cut -c1-300 | tail -n 150 || true
+  echo "--- What ended it"
+  adb logcat -d -b all | grep -E "am_proc_died|am_kill|am_crash|lowmemorykiller|lmkd|Zygote *: Process|libc *: Fatal|has died" | cut -c1-300 | tail -n 30 || true
+  echo "--- Ignis's last words"
+  adb logcat -d -b all | grep -E "^[0-9-]+ [0-9:.]+ +($first) |chromium|WebView|AndroidRuntime|DOTNET|mono" | cut -c1-300 | tail -n 120 || true
+  echo "--- Memory"
   adb shell cat /proc/meminfo | head -n 3 || true
 }
 running() {
-  local now
   if adb logcat -d -b all | grep -qE "ANR in $app"; then
     echo "FAIL Ignis stood still so long that Android said so: $1"
     adb logcat -d -b all | grep -A 40 "ANR in $app" | cut -c1-200 | head -n 60
     exit 1
   fi
+  local now
   now=$(adb shell pidof $app | tr -d '\r' || true)
   if [ "$now" != "$first" ]; then
-    echo "FAIL Ignis stopped: $1"
-    ended "$now"
-    adb logcat -d | grep -E "FATAL|AndroidRuntime|DOTNET|mono|F DEBUG|Ignis" | tail -n 80 || true
+    echo "FAIL Ignis stopped $1 (it was process $first, now ${now:-none})"
+    why
     exit 1
   fi
   echo "OK   $1"
@@ -93,6 +97,35 @@ until_shows() {
   done
 }
 
+opened() {
+  local since=$SECONDS
+  until shows | grep -q "Mail number"; do
+    if [ $((SECONDS - since)) -ge "$1" ]; then return 1; fi
+    sleep 0.3
+  done
+}
+
+# Drags a finger slowly up the screen, as a person reading does, and sees that what is under it moves. A quick flick
+# scrolls even when a slow finger can't, so only this tells.
+drags() {
+  adb exec-out screencap > "$RUNNER_TEMP/before.raw"
+  adb shell input swipe $((middle + 40)) $((high * 70 / 100)) $((middle - 20)) $((high * 48 / 100)) 1500
+  sleep 1
+  adb exec-out screencap > "$RUNNER_TEMP/after.raw"
+  python3 - "$1" "$RUNNER_TEMP" <<'PY'
+import struct, sys
+def middle(name):
+    dots = open(f"{sys.argv[2]}/{name}.raw", "rb").read()
+    wide, high = struct.unpack("<II", dots[:8])
+    dots = dots[len(dots) - wide * high * 4:]
+    return [g < 128 for g in dots[wide * (high * 35 // 100) * 4 + 1:wide * (high * 80 // 100) * 4:4]]
+moved = sum(a != b for a, b in zip(middle("before"), middle("after")))
+if moved < 2000:
+    sys.exit(f"FAIL A slow finger doesn't scroll {sys.argv[1]} ({moved} dots changed)")
+print(f"OK   A slow finger scrolls {sys.argv[1]} ({moved} dots changed)")
+PY
+}
+
 # Until the list has stopped moving: a tap on one that still glides stops it, and lands on another mail.
 still() {
   local before="" now
@@ -139,7 +172,9 @@ adb shell dumpsys gfxinfo $app reset > /dev/null
 for _ in 1 2 3 4 5 6; do adb shell input swipe $middle $((high * 3 / 4)) $middle $((high / 4)) 120; done
 show 2-scrolled
 running "The list scrolls"
-for _ in 1 2 3 4 5 6 7; do adb shell input swipe $middle $((high / 3)) $middle $((high * 3 / 4)) 120; done
+still
+drags "the list"
+for _ in 1 2 3 4 5 6 7 8; do adb shell input swipe $middle $((high / 3)) $middle $((high * 3 / 4)) 120; done
 sleep 2
 
 # Four times over the same three mails, as what goes wrong now and then wouldn't show in one. The app says which mail is
@@ -149,6 +184,13 @@ declare -A mails
 for round in 1 2 3 4; do
   for n in 1 2 3; do
     adb shell input tap $middle $((high * (20 + n * 12) / 100))
+    # A tap right after a scroll can be taken as stopping the scroll, which nobody would see on the screen. Then a
+    # person taps again, and so does this, once.
+    if ! opened 5; then
+      echo "The first tap on mail $n opened nothing; tapping again"
+      show "tap-lost-$round-$n" 0
+      adb shell input tap $middle $((high * (20 + n * 12) / 100))
+    fi
     until_shows "Mail number" "The tap on mail $n opened nothing"
     if [ "$round" = 1 ]; then
       show "3-mail-$n" 3
@@ -166,6 +208,8 @@ for round in 1 2 3 4; do
       exit 1
     fi
     echo "OK   It shows its own words"
+    # Two of the three, as every other mail locks its page.
+    if [ "$round" = 1 ] && [ "$n" != 3 ]; then drags "${mails[$n]}"; show "3-mail-$n-dragged" 0; fi
     adb shell input keyevent BACK
     until_shows "MailList" "Back from mail $n did nothing"
     if [ "$round" = 1 ]; then show "4-back-$n"; fi

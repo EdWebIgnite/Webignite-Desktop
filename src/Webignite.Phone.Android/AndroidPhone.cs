@@ -52,6 +52,16 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
         return key;
     }
 
+    public bool CanNotify => (app.GetSystemService(Context.NotificationService) as NotificationManager)?.AreNotificationsEnabled() != false;
+
+    public void OpenNotificationSettings()
+    {
+        var open = new Intent(global::Android.Provider.Settings.ActionAppNotificationSettings);
+        open.PutExtra(global::Android.Provider.Settings.ExtraAppPackage, app.PackageName);
+        open.AddFlags(ActivityFlags.NewTask);
+        app.StartActivity(open);
+    }
+
     public bool CanLock => (app.GetSystemService(Context.KeyguardService) as KeyguardManager)?.IsDeviceSecure == true;
 
     public Task<bool> UnlockAsync()
@@ -125,6 +135,14 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
         var picked = new List<PickedFile>();
         foreach (var file in files)
         {
+            // Its size is asked first: a video of a few hundred MB read into memory only to be refused would end the app,
+            // and the mail being written with it.
+            if ((await file.GetBasicPropertiesAsync()).Size is > Webignite.Core.Mail.OutgoingRules.MaxAttachmentBytes)
+            {
+                PhoneApp.Shell?.Tell($"{file.Name} is too big to email (18 MB at most), so it wasn't attached.", problem: true);
+                file.Dispose();
+                continue;
+            }
             await using var read = await file.OpenReadAsync();
             using var data = new MemoryStream();
             await read.CopyToAsync(data);
@@ -229,7 +247,14 @@ internal sealed class AndroidPhone(Context app, Func<FragmentActivity?> activity
     {
         public void OnSuccess(Java.Lang.Object? result) => answer.TrySetResult((result as Barcode)?.RawValue);
 
-        public void OnFailure(Java.Lang.Exception e) => answer.TrySetResult(null);
+        // Google Play services fetches the scanner the first time it is asked for, and until it has come, or on a phone
+        // without Play services, asking fails. Said, as otherwise the Scan button seems to do nothing.
+        public void OnFailure(Java.Lang.Exception e)
+        {
+            global::Android.Util.Log.Warn("Ignis", "The QR scanner: " + e.Message);
+            PhoneApp.Shell?.Tell("The QR scanner isn't ready yet. Google Play services fetches it the first time, which needs a connection. Try again in a minute.", problem: true);
+            answer.TrySetResult(null);
+        }
 
         public void OnCanceled() => answer.TrySetResult(null);
     }

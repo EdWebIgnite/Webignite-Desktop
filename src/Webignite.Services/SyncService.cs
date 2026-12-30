@@ -181,7 +181,9 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         var changed = 0;
         var kinds = new HashSet<string>(StringComparer.Ordinal);
         var unreadable = 0;
-        for (var page = 0; page < PagesAtMost; page++)
+        // Asked for in smaller pages (the phone), as many records are still read in one go.
+        var pages = account.PullAtMost is > 0 and < SyncLimits.RecordsPerPull ? PagesAtMost * (SyncLimits.RecordsPerPull / account.PullAtMost) : PagesAtMost;
+        for (var page = 0; page < pages; page++)
         {
             var reply = await account.PullAsync(state.Cursor, state.Mark, cancel);
             if (reply.Value is not { } pulled)

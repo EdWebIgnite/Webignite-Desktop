@@ -138,6 +138,8 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnResume()
     {
         base.OnResume();
+        // .NET remembers the time zone for as long as the app lives; after a flight, times would stay in the old one.
+        TimeZoneInfo.ClearCachedData();
         Showing = this;
         HideFromRecents(false);
         // "Remove animations" in the phone's accessibility settings sets this to nought.

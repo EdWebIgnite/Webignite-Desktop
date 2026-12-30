@@ -122,6 +122,9 @@ public sealed partial class SyncService
         if (JsonSerializer.Deserialize<PhoneAnswersCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;
         var all = store.GetSetting<Dictionary<string, PhoneAnswersCopy>>(PhoneAnswersName) ?? new Dictionary<string, PhoneAnswersCopy>(StringComparer.Ordinal);
+        // The answers of my other PC, to its own phones: mine stay (KeepsTheOneItOpens).
+        if (all.TryGetValue(id, out var have) && KeepsTheOneItOpens(key => PhoneChanges.Open(have, key) is not null, key => PhoneChanges.Open(copy, key) is not null))
+            return Taken.Same;
         all[id] = copy;
         store.SetSetting(PhoneAnswersName, all);
         return Taken.Changed;

@@ -57,6 +57,7 @@
         </StackPanel>
       </Border>
       <TextBlock Classes="muted small" Text="{Binding WaitingText}" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding IsWaiting}" />
+      <TextBlock Classes="muted small" Text="Its mail is on its way." TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding IsMailing}" />
       <Border Classes="card" IsVisible="{Binding AskingToIssue}">
         <StackPanel Spacing="12">
           <TextBlock TextWrapping="Wrap" Text="Make it final and email it? It gets its number now and can't be changed after. You see the mail before it goes." />

@@ -16,18 +16,19 @@
         <Button Grid.Column="1" Classes="primary" Content="Save" Command="{Binding SaveCommand}" Padding="28,10" VerticalAlignment="Center" />
       </Grid>
     </Border>
+    <!-- Asked above the lines, not among them, so it is in sight however far down the page was scrolled. -->
+    <Border x:Name="LeaveQuestion" DockPanel.Dock="Top" Classes="card" Margin="16,12,16,0" IsVisible="{Binding AskingToLeave}">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Leave without saving what you typed?" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+          <Button Classes="primary" Content="Save it" Command="{Binding SaveCommand}" />
+          <Button Content="Leave" Command="{Binding LeaveItCommand}" />
+          <Button Content="Carry on" Command="{Binding StayCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
     <ScrollViewer>
       <StackPanel Margin="16,12,16,32" Spacing="16">
-        <Border Classes="card" IsVisible="{Binding AskingToLeave}">
-          <StackPanel Spacing="12">
-            <TextBlock Text="Leave without saving what you typed?" TextWrapping="Wrap" />
-            <WrapPanel ItemSpacing="12" LineSpacing="8">
-              <Button Classes="primary" Content="Save it" Command="{Binding SaveCommand}" />
-              <Button Content="Leave" Command="{Binding LeaveItCommand}" />
-              <Button Content="Carry on" Command="{Binding StayCommand}" />
-            </WrapPanel>
-          </StackPanel>
-        </Border>
         <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
         </Border>

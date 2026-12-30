@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:phone="using:Webignite.Phone"
              x:Class="Webignite.Phone.Views.PickTimeView"
              x:DataType="vm:PickTimeViewModel">
   <ScrollViewer>
@@ -23,7 +24,7 @@
         <StackPanel Spacing="12">
           <TextBlock Text="Another day or time" FontWeight="SemiBold" />
           <DatePicker SelectedDate="{Binding Day}" HorizontalAlignment="Stretch" />
-          <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="24HourClock" MinuteIncrement="5" HorizontalAlignment="Stretch" />
+          <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" />
           <TextBlock Classes="problem" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding MessageIsProblem}" />
           <Button Classes="primary" Content="{Binding Button}" Command="{Binding PickOwnCommand}" />
         </StackPanel>

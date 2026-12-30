@@ -74,4 +74,39 @@ public class MyCalendarCopyTests
         Assert.Equal("3 things in your calendar today.", MyCalendarCopies.TodayLine(entries, Today, new TimeOnly(15, 0), Culture));
         Assert.Null(MyCalendarCopies.TodayLine(entries, Today.AddDays(1), new TimeOnly(9, 0), Culture));
     }
+
+    [Fact] // B6
+    public void A_later_day_of_an_entry_over_several_days_says_it_carries_on_and_older_copies_still_read()
+    {
+        var key = PersonalLock.NewKey();
+        var first = Today.ToDateTime(new TimeOnly(22, 0));
+        var last = Today.AddDays(1).ToDateTime(new TimeOnly(2, 0));
+        CalendarEvent[] events =
+        [
+            Event("Night shift", 0, 22) with { End = new TimeOnly(23, 59), Span = new EventSpan(first, last, AllDay: false, Today, new TimeOnly(22, 0)) },
+            Event("Night shift", 1, 0, 2) with { Id = "later", Span = new EventSpan(first, last, AllDay: false, Today.AddDays(1), TimeOnly.MinValue) },
+            Event("Dentist", 1, 9, 10),
+        ];
+        var copy = MyCalendarCopies.Make("me", events, Today, key);
+        var entries = MyCalendarCopies.Open(copy, key)!;
+        Assert.Equal([false, true, false], entries.Select(e => e.Continues));
+
+        // Left out where it isn't so, so a calendar with no such entry makes the record it always made.
+        var plain = System.Text.Json.JsonSerializer.Serialize(entries[2]);
+        Assert.DoesNotContain("Continues", plain, StringComparison.Ordinal);
+        // One from a PC before this has no word of it.
+        var old = new MyCalendarCopy("me", PersonalLock.Seal("""[{"Id":"a","Title":"From before","Date":"2026-12-12","Start":"00:00:00","End":"02:00:00","Notes":"","Attendees":[]}]""", key));
+        Assert.False(Assert.Single(MyCalendarCopies.Open(old, key)!).Continues);
+    }
+
+    [Fact] // B5
+    public void A_day_the_phone_doesnt_hold_says_which_days_it_does()
+    {
+        var culture = CultureInfo.InvariantCulture;
+        Assert.Null(MyCalendarViews.Outside(Today, Today, culture));
+        Assert.Null(MyCalendarViews.Outside(Today.AddDays(MyCalendarCopies.DaysAhead), Today, culture));
+        Assert.Null(MyCalendarViews.Outside(Today.AddDays(-MyCalendarCopies.DaysBack), Today, culture));
+        Assert.Equal("Only 10 November to 9 February comes over to the phone.", MyCalendarViews.Outside(Today.AddDays(MyCalendarCopies.DaysAhead + 1), Today, culture));
+        Assert.NotNull(MyCalendarViews.Outside(Today.AddDays(-MyCalendarCopies.DaysBack - 1), Today, culture));
+    }
 }
