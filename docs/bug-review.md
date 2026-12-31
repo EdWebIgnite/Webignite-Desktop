@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business, Mail, Planner and Computer.
+and after that a third, which so far covers Business, Mail, Planner, Computer and Tools.
 
 ## Business
 
@@ -1722,3 +1722,43 @@ snippets, compare and duplicate files tools, with what each asks of Windows or a
 The copy queue's order, Pause and tidying up, undo of moves and renames, tags that follow, folders that are slow to read, the details of a JPEG, form filling, Mark-up's saved and
 unsaved, trimming a recording and one that ends by itself, one frozen screen at a time, shortcuts given back when Ignis closes, AltGr letters, pasting a snippet where the cursor
 was, the calculator, passwords and how they leave the clipboard, and duplicates always keeping one copy.
+
+### Tools, third pass
+
+Read: Site check with its lookups and speed test, the site watch, the site crawler, DNS records, Is a domain free, the Browser and Page to PDF or picture with their Windows and Mac
+sides, Domains and hosting, Colours, logos, favicons and the brand sheet, Social images, Smaller pictures, QR codes and Web helpers. Nothing here has changed since the second pass. The
+invoice designer was read with Business. The browser itself only runs on Windows or a Mac, so its part was read, not run.
+
+#### Medium
+
+- **T42. The speed test hardly says what would help any more.** Google moved most of its advice (big pictures, what holds the page up, caching) to a new shape, and only the old one
+  is read (`SpeedReport.Parse` takes "opportunity" alone). In Google's present version only unused or untidied CSS and JavaScript, a slow server and redirects still come through, so a
+  slow site with huge pictures can show no advice at all. Checked against that version's code, and shown with an answer of that shape.
+- **T43. Changing a domain can undo its renewal.** Open one in Domains and hosting, have it marked renewed on the other PC, then save a note: the old date goes back with it, so it is due again
+  and can be invoiced again (`DomainsViewModel.SaveForm` writes every box, changed or not). Shown.
+- **T44. The crawler reports a picture without alt text on every page that has a Facebook pixel.** The pixel sits in a part only browsers without JavaScript see (`<noscript>`), and that is
+  read as if it were on the page. The other way round, a picture that loads late (a blank stand-in, the real one in `data-src`) is skipped, so its missing alt text isn't
+  reported (`HtmlFacts.Read`). Shown.
+
+#### Low
+
+- **T45. Is a domain free checks another name than the one typed.** Letters with accents are dropped: "Môreson Bakkery" checks mresonbakkery, "Café Karoo" checks cafkaroo. A subdomain is
+  run together: shop.karoocoffee.co.za checks shopkaroocoffee.co.za (`DomainAvailability.Label`). Shown.
+- **T46. Domains and hosting boxes.** One that renews every 3 or 5 years, as Claude and ChatGPT can add, turns into every year when anything on it is changed. With the date emptied
+  it is saved as renewing today (`DomainsViewModel.Edit`, `SaveForm`). Shown.
+- **T47. Pages kept out of Google aren't always seen.** The crawler knows "noindex" on the page, not "none", which means the same (shown), nor the same request sent by the server beside
+  the page (`X-Robots-Tag`).
+- **T48. The Browser.** With 12 tabs open, Open in new tab on a bookmark opens it over the page you are on. Words to search for, typed before a new tab's browser is up, are dropped and
+  the line below says to type an address (`BrowserToolViewModel.Open`, `PageCaptureToolViewModel.Browse`). Shown.
+- **T49. DNS records.** Pick another kind, or type another domain or selector, while an answer is on its way, and the answer is shown as being about the new one: "exists, but has no MX
+  record" when A was asked (`DnsToolViewModel.ShowDnsAnswer`, `AskMail`).
+- **T50. Contrast can say "4.5 to 1" and still fail "needs 4.5 to 1".** Grey #777777 on white is 4.48, which is rounded up for show (`ColourPalettes.Ratio`). Shown.
+- **T51. Smaller JavaScript can change what code does.** Two spaces inside a pattern that follows a bracket, as in `if (x) /a  b/.test(y)`, become one (`Minify.Js`). Shown.
+- **T52. Small ones.** "1 pages read". A certificate that ran out earlier today reads "0 days left". SPF that ends in "?all" or in nothing, which stops nobody, gets no remark. A page
+  without a title takes the name of a drawing on it as its title (shown). A domain with a port (karoo.co.za:8080) is refused in DNS records.
+
+#### Checked and fine
+
+Which DNS service is asked when one fails, IPv6 and www-only sites, a PC that is offline, crawls stopped half way, links that go to apps, robots.txt behind a redirect, the crawler's
+spreadsheet, tabs closing and opening again, sign-in windows, downloads, passwords and clearing them, pictures of long pages, favicons and the logo pack, colours read from SVGs, brand sheets
+that fail leaving the old one alone, social crops, smaller CSS, the JSON tidier, campaign links and Wi-Fi codes.
