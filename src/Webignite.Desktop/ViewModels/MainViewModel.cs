@@ -839,7 +839,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>
     /// Closes an extra copy of a page and frees it. The module's own copy is never closed (only let go when
-    /// idle), and a copy with open work stays until that work is saved or put away. Returns true when it closed.
+    /// idle), and a copy with work that would be lost (<see cref="PageHost.ReadyToClose"/>) stays. Returns true when it closed.
     /// </summary>
     public bool Close(PageHost host, bool quietly = false)
     {

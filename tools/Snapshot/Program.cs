@@ -1238,10 +1238,9 @@ vm.Clients.Detail!.BackCommand.Execute(null);
     Open(Page.Overview);
     Open(Page.Clients);
     Check("The menu goes back to the copy used last", vm.Current == second && vm.Clients == copy);
-    Check("A copy with a client open isn't closed", !vm.Close(second));
-    copy.Detail!.BackCommand.Execute(null);
+    Check("Going to another page leaves a copy with a client open as it was", copy.Detail is not null);
     // That a closed copy is freed is checked by tools/Measure, which runs in Release where that can be seen.
-    Check("Closing the extra copy goes back to the first", vm.Close(second) && vm.Current == vm[Page.Clients].Main && !vm.Open.Contains(second));
+    Check("Closing the extra copy, a client open or not, goes back to the first", vm.Close(second) && vm.Current == vm[Page.Clients].Main && !vm.Open.Contains(second));
     Check("The menu's own copy is never closed", !vm.Close(vm[Page.Clients].Main));
     first.Detail!.BackCommand.Execute(null);
 }
@@ -1276,15 +1275,12 @@ vm.Clients.Detail!.BackCommand.Execute(null);
     vm.OpenInNewTab(vm[Page.Clients]);
     services.Go.ClientInNewTab(bramley);
     var open = vm.Tabs.Last(t => t.Key == Page.Clients);
-    Check("A tab with a client open isn't closed until it's put away", !vm.CloseTab(open));
-    vm.CloseOtherTabsCommand.Execute(vm.Tabs[0]);
-    Check("Closing the other tabs keeps the one with work open", vm.Tabs.Count == 2 && vm.Tabs.Contains(open));
-    ((ClientsViewModel)open.Page).Detail!.BackCommand.Execute(null);
+    Check("A tab with a client only open to look at closes", vm.CloseTab(open) && !vm.Tabs.Contains(open));
     vm.CloseOtherTabsCommand.Execute(vm.Tabs[0]);
     // A client copy put out of the tabs by the restore above still has Bramley open: put it away too.
     foreach (var host in vm.Open.Where(h => h.IsBuilt && h.Page is ClientsViewModel { Detail: not null }).ToList())
         ((ClientsViewModel)host.Page).Detail!.BackCommand.Execute(null);
-    Check("After putting the client away, one tab is left and the strip goes", vm.Tabs.Count == 1 && !vm.ShowTabs && vm.Current.Key == Page.Overview);
+    Check("Closing the other tabs leaves one, and the strip goes", vm.Tabs.Count == 1 && !vm.ShowTabs && vm.Current.Key == Page.Overview);
 }
 // Pop-out windows: a tab taken into a window of its own, put back, and closed with work open.
 {
@@ -1412,16 +1408,17 @@ vm.Clients.Detail!.BackCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
     window.PopOutWindows.Single().Close();
     Dispatcher.UIThread.RunJobs();
-    Check("Closing a popped-out window with a client open puts it back instead", vm.Tabs.Contains(clientTab) && !vm.PoppedOut.Contains(clientTab));
+    Check("Closing a popped-out window with a client open closes it", !vm.Tabs.Contains(clientTab) && !vm.PoppedOut.Contains(clientTab));
     var state = vm.TabState(h => new Webignite.Core.Layout.PopOutPlacement(h.Key.ToString(), 1, 2, 3, 4));
-    ((ClientsViewModel)clientTab.Page).Detail!.BackCommand.Execute(null);
+    vm.OpenInNewTab(vm[Page.Clients]);
+    clientTab = vm.Current;
+    ((ClientsViewModel)clientTab.Page).Detail?.BackCommand.Execute(null);
     vm.PopOut(clientTab);
     Dispatcher.UIThread.RunJobs();
     var saved = vm.TabState(h => new Webignite.Core.Layout.PopOutPlacement(h.Key.ToString(), 100, 80, 900, 700));
     Check("A popped-out window is saved with where it is", saved.PoppedOut.SingleOrDefault() is { Page: "Clients", X: 100, Width: 900 } && state.PoppedOut.Count == 0);
     window.PopOutWindows.Single().Close();
     Dispatcher.UIThread.RunJobs();
-    // This was Clients' own copy, which stays to be let go when idle; an extra copy would be closed outright.
     Check("Closing a popped-out window with nothing open closes it", !vm.PoppedOut.Contains(clientTab) && !vm.Tabs.Contains(clientTab) && window.PopOutWindows.Count == 0);
     vm.CloseOtherTabsCommand.Execute(vm.Tabs[0]);
 }
@@ -1463,8 +1460,7 @@ vm.Clients.Detail!.BackCommand.Execute(null);
     var saved = vm.TabState();
     Check("Swapped to the left and saved that way", vm.BesideOnLeft && saved.Beside == "Clients" && saved.BesideOnLeft);
     vm.CloseBesideCommand.Execute(null);
-    Check("Closing the side with a client open puts it back as a tab", !vm.IsSplit && vm.Tabs.Contains(clientTab));
-    ((ClientsViewModel)clientTab.Page).Detail!.BackCommand.Execute(null);
+    Check("Closing the side with a client open closes it", !vm.IsSplit && !vm.Tabs.Contains(clientTab));
     vm.RestoreTabs(saved);
     Dispatcher.UIThread.RunJobs();
     Check("The split comes back as it was", vm.IsSplit && vm.Beside?.Key == Page.Clients && vm.BesideOnLeft);

@@ -150,6 +150,71 @@ public sealed class PhoneChangesTests : IAsyncDisposable
 
     private static MyWorkRow Row(MyDayViewModel page, string title) => page.Groups.SelectMany(g => g.Rows).Single(r => r.Title == title);
 
+    [Fact] // X104
+    public async Task With_two_pcs_a_phone_keeps_its_own_pcs_tasks_calendar_and_answers()
+    {
+        pcStore.SaveTask(new TaskItem { Id = "bank", Title = "Phone the bank", Due = Today });
+        await SignIn();
+        var me = pcStore.GetSetting<TeamSettings>("team")!.Me!.Id;
+
+        // My second PC, with a key of its own, sends its tasks for its own phone under the same person.
+        using var store = new LocalStore(Path.Combine(folder, "pc2.db"), new Vault(RandomNumberGenerator.GetBytes(32)));
+        store.SetSetting("team", ProjectRules.Ensure(new TeamSettings(), "Eddie"));
+        using var second = new AccountClient(store, new MemorySecretStore(), server.Server.CreateHandler());
+        Assert.Null(second.UseServer("http://localhost"));
+        Assert.True((await second.SignInAsync("eddie@webignite.co.za", "karoo rooibos sunrise", null, Cancel)).Worked);
+        using var secondSync = new SyncService(store, second);
+        Assert.True((await secondSync.SyncAsync(Cancel)).Worked);
+        Assert.Equal(me, store.GetSetting<TeamSettings>("team")!.Me!.Id);
+        store.SaveTask(new TaskItem { Id = "other", Title = "Only on the second PC", Due = Today });
+        var code = (await second.PairPhoneAsync(Cancel)).Value!;
+        secondSync.SendMyWorkToPhone();
+        Assert.True((await secondSync.SyncAsync(Cancel)).Worked);
+
+        // The first hears of it and sends its own apart. The second sends last, and the first's phone still sees its own.
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+        pcStore.SaveTask(new TaskItem { Id = "mail", Title = "Mail the printer", Due = Today });
+        Assert.True((await pcSync.SyncAsync(Cancel)).Worked);
+        store.SaveTask(new TaskItem { Id = "last", Title = "Sent last", Due = Today });
+        Assert.True((await secondSync.SyncAsync(Cancel)).Worked);
+        Assert.True((await shell.Services.SyncBusinessAsync(Cancel)).Worked);
+        Assert.Equal(["Mail the printer", "Phone the bank"], shell.Services.MyWork()!.Lines.Select(l => l.Title).Order());
+        Assert.NotNull(shell.Services.MyCalendar());
+
+        // What is done on it is answered to it, whoever sent last.
+        var page = await MyDay();
+        page.TickCommand.Execute(Row(page, "Phone the bank"));
+        await ThereAndBack();
+        Assert.Empty(shell.Services.Queue.Waiting());
+
+        // A phone signed in from the second PC, just after the first sent, opens the second's.
+        using var phone2 = new StandInPhone();
+        await using var services = new PhoneServices(phone2, syncHandler: server.Server.CreateHandler());
+        var (handover, _) = PhoneSignIn.Open(code.Payload, code.Code, DateTimeOffset.UtcNow);
+        Assert.True((await services.Account.SignInFromPcAsync(handover! with { ServerAddress = "http://localhost" }, phone2.DeviceName, Cancel)).Worked);
+        Assert.True((await services.SyncBusinessAsync(Cancel)).Worked);
+        Assert.False(services.WorkLocked || services.CalendarLocked);
+        Assert.Contains("Sent last", services.MyWork()!.Lines.Select(l => l.Title));
+    }
+
+    [Fact] // X108
+    public async Task While_google_cant_be_reached_ticked_tasks_still_go_through()
+    {
+        pcStore.SaveTask(new TaskItem { Id = "bank", Title = "Phone the bank", Due = Today });
+        diary.NoSignal = true;
+        PhoneChange Asked(PhoneChangeKind kind, string target) => new() { Id = PhoneChange.NewId(), At = DateTimeOffset.UtcNow, Kind = kind, Target = target, Name = target, Title = target, Day = Today };
+        var inbox = new PhoneInbox(pcStore);
+        inbox.Add([Asked(PhoneChangeKind.EntryAdd, "lunch"), Asked(PhoneChangeKind.TaskDone, "bank"), Asked(PhoneChangeKind.EntryAdd, "supper")]);
+        var done = await new PhoneChangesTaker(pcStore, projects, diary, xero).ApplyAsync();
+        Assert.Equal((true, true, false), (done.Tasks, done.Waiting, done.Calendar));
+        Assert.True(pcStore.ListTasks().Single().Done);
+        Assert.Equal(["lunch", "supper"], inbox.ToDo().Select(c => c.Target));
+
+        diary.NoSignal = false;
+        Assert.False((await new PhoneChangesTaker(pcStore, projects, diary, xero).ApplyAsync()).Waiting);
+        Assert.Empty(inbox.ToDo());
+    }
+
     [Fact]
     public async Task Ticking_off_adding_and_moving_tasks_on_the_phone_happens_on_the_pc()
     {

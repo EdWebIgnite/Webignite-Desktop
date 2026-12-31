@@ -6,7 +6,7 @@ using Webignite.Core.Phone;
 namespace Webignite.Phone.ViewModels;
 
 /// <summary>A new calendar entry, or one changed: what, which day, from when to when or all day, where, and words to add to its notes. My PC then does it, in Google too when it's kept there.</summary>
-public sealed partial class EntryEditViewModel : PhonePage
+public sealed partial class EntryEditViewModel : TypedPage
 {
     private readonly MyCalendarEntry? entry;
 
@@ -24,7 +24,12 @@ public sealed partial class EntryEditViewModel : PhonePage
         End = (entry?.End ?? CalendarEvents.EndOf(start)).ToTimeSpan();
         Place = entry?.Location ?? "";
         ready = true;
+        Opened();
     }
+
+    protected override object Typed => (Name.Trim(), Day, AllDay, AllDay ? null : Start, AllDay ? null : End, Place.Trim(), Note.Trim());
+
+    protected override string Called => entry is null ? "Your new calendar entry" : "Your change to the entry";
 
     private readonly bool ready;
 
@@ -87,7 +92,7 @@ public sealed partial class EntryEditViewModel : PhonePage
         var sets = entry is null ? PhoneFields.None
             : (title != entry.Title ? PhoneFields.Title : 0) | (day != entry.Date || start != entry.Start || end != entry.End ? PhoneFields.When : 0)
                 | (place != (entry.Location ?? "") ? PhoneFields.Place : 0) | (note is not null ? PhoneFields.Note : 0);
-        Shell.Back();
+        Finish();
         if (entry is not null && sets == PhoneFields.None)
             return;
         Shell.Change(new PhoneChange

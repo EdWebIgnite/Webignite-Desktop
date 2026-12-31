@@ -1,5 +1,6 @@
 using Android.App;
 using Android.Content;
+using Avalonia.Threading;
 using Webignite.Core.Phone;
 
 namespace Webignite.Phone.Android;
@@ -136,6 +137,9 @@ public sealed class ReminderDone : BroadcastReceiver
                 PhoneReminders.Plan(services);
                 return Task.FromResult(true);
             }, false);
+            // My day, or the task itself, may be on the screen under the reminder.
+            if (PhoneApp.Shell is { } shell)
+                Dispatcher.UIThread.Post(shell.ChangedOutside);
             // Once its Undo in the app has passed, with a connection.
             MailCheckWorker.ScheduleAt(context, DateTimeOffset.Now + PhoneChanges.UndoFor + TimeSpan.FromSeconds(1));
             await HomeWidgets.DrawAsync(context);

@@ -55,7 +55,8 @@ public static class WhatsNew
             "Connecting Xero has Stop waiting, for when you closed the browser.",
             "Ctrl+K finds projects and the tasks in them.",
             "A tab or window with only a client, project, invoice or Settings open closes when you close it, and what you typed is saved.",
-        ], [Billing, Clients, Assistants, Mail, Planner, Files, Tools, Web, Settings, Overview, Shell]),
+            "On the phone, going back from a half-typed task or calendar entry asks first.",
+        ], [Billing, Clients, Assistants, Mail, Planner, Files, Tools, Web, Settings, Overview, Shell, Phone]),
         new("2026-12-31-undo-everywhere",
         [
             "The phone app has a new, brighter look, and it's yours to change: pick a style (Bright, Classic or Airy) and one of seven colours in its Settings.",

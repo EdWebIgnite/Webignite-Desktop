@@ -34,7 +34,7 @@ public partial class MainViewModel
             Tabs[slot] = showing;
             // An extra copy no tab shows any more is closed, unless it holds work: then it waits, and the sidebar
             // goes back to it.
-            if (!old.IsMain)
+            if (!old.IsMain && !old.HoldsWork)
                 Close(old, quietly: true);
         }
         OnPropertyChanged(nameof(ShowTabs));

@@ -92,8 +92,13 @@ public sealed partial class PhoneShell
         try
         {
             var notes = await Task.Run(() => PhoneLater.RunDueAsync(Services));
-            foreach (var note in notes)
-                Tell(note.Title + ". " + note.Text, problem: !note.Title.StartsWith("Sent", StringComparison.Ordinal) && note.Opens is null);
+            // One note for the lot, as each takes the last one's place. What didn't go is kept until it is read.
+            if (notes.Where(n => !n.IsProblem).ToList() is { Count: > 0 } passing)
+                Tell(passing.Count == 1 ? passing[0].Title + ". " + passing[0].Text
+                    : string.Join(" ", passing.GroupBy(n => n.Title).Select(g => g.Count() == 1 ? g.Key + "." : $"{g.Key} ({g.Count()}).")),
+                    problem: passing.Any(n => n.GoesLater));
+            foreach (var note in notes.Where(n => n.IsProblem))
+                NotSent(note.Title + ". " + note.Text);
             if (notes.Count > 0)
                 await MailChanged();
         }

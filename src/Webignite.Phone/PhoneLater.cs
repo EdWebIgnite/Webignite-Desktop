@@ -6,7 +6,14 @@ using Webignite.Phone.ViewModels;
 namespace Webignite.Phone;
 
 /// <summary>Something to say about mail set for later: that it went, or why it didn't.</summary>
-public sealed record LaterNote(string Title, string Text, MailTarget? Opens = null);
+public sealed record LaterNote(string Title, string Text, MailTarget? Opens = null)
+{
+    /// <summary>A mail that didn't go, or may not have: with Ignis open, it stays on the screen until it is read.</summary>
+    public bool IsProblem { get; init; }
+
+    /// <summary>One that didn't go yet and is tried again by itself: said in passing, as it would be wrong once it has gone.</summary>
+    public bool GoesLater { get; init; }
+}
 
 /// <summary>
 /// Mail put away until later and mail set to go later, by the PC's rules (<see cref="Snooze"/>, <see cref="SendLater"/>)
@@ -112,7 +119,7 @@ public static class PhoneLater
         if (services.Store.GetSetting<ScheduledSend>(GoingName) is not { Id.Length: > 0 } send)
             return;
         services.Store.SetSetting<ScheduledSend?>(GoingName, null);
-        notes.Add(new("A mail set for later may not have gone", $"\"{send.Subject}\" to {send.To}: Ignis was stopped while it was going. If it isn't in Sent, it's still in Drafts."));
+        notes.Add(new("A mail set for later may not have gone", $"\"{send.Subject}\" to {send.To}: Ignis was stopped while it was going. If it isn't in Sent, it's still in Drafts.") { IsProblem = true });
     }
 
     private static async Task SendOneAsync(PhoneServices services, ScheduledSend send, List<LaterNote> notes, CancellationToken cancel)
@@ -123,7 +130,7 @@ public static class PhoneLater
         void Gone()
         {
             Off();
-            notes.Add(new("A mail set for later wasn't sent", account is null ? $"\"{send.Subject}\" to {send.To}: its mailbox isn't on this phone any more." : $"\"{send.Subject}\" was no longer in Drafts."));
+            notes.Add(new("A mail set for later wasn't sent", account is null ? $"\"{send.Subject}\" to {send.To}: its mailbox isn't on this phone any more." : $"\"{send.Subject}\" was no longer in Drafts.") { IsProblem = true });
         }
         if (account is null || drafts is null)
         {
@@ -157,7 +164,7 @@ public static class PhoneLater
         catch (MailMayHaveGoneException e)
         {
             services.Store.SetSetting<ScheduledSend?>(GoingName, null);
-            notes.Add(new("A mail set for later may not have gone", $"\"{send.Subject}\" to {send.To}: {e.Message} It is still in Drafts."));
+            notes.Add(new("A mail set for later may not have gone", $"\"{send.Subject}\" to {send.To}: {e.Message} It is still in Drafts.") { IsProblem = true });
         }
         catch (MailException e)
         {
@@ -166,7 +173,7 @@ public static class PhoneLater
             var first = Sends(services).All(s => s.Id != send.Id) || !Told.Contains(send.Id);
             ChangeSends(services, now => now.Any(s => s.Id == send.Id) ? now : [.. now, send]);
             if (first && Told.Add(send.Id))
-                notes.Add(new("A mail set for later hasn't gone yet", $"\"{send.Subject}\" to {send.To}: {e.Message} It will be tried again."));
+                notes.Add(new("A mail set for later hasn't gone yet", $"\"{send.Subject}\" to {send.To}: {e.Message} It will be tried again.") { GoesLater = true });
         }
     }
 

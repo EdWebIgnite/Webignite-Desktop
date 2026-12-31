@@ -62,6 +62,9 @@ public sealed partial class PageHost(Module module, Func<ViewModelBase> build) :
     /// <summary>When the page was last on screen, for letting go of pages nobody is looking at.</summary>
     public DateTimeOffset LastSeen { get; internal set; } = DateTimeOffset.Now;
 
+    /// <summary>Whether something is open or typed here, so it isn't let go just because another page came on screen.</summary>
+    public bool HoldsWork => page is IHoldsWork { HoldsWork: true };
+
     /// <summary>Whether this copy may be closed: what can be saved is saved first (<see cref="IHoldsWork.ReadyToClose"/>).</summary>
     public bool ReadyToClose() => page is not IHoldsWork work || work.ReadyToClose();
 
@@ -71,7 +74,7 @@ public sealed partial class PageHost(Module module, Func<ViewModelBase> build) :
     /// </summary>
     public bool Release(bool closing = false)
     {
-        if (page is null || !closing && page is IHoldsWork { HoldsWork: true })
+        if (page is null || !closing && HoldsWork)
             return false;
         var old = page;
         old.PropertyChanged -= PageChanged;

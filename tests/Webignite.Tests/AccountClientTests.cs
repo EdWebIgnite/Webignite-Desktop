@@ -46,24 +46,37 @@ public sealed class AccountClientTests : IDisposable
         return client;
     }
 
-    // A line that is slow: an answer comes in small pieces, and what is sent takes a while to go up.
-    private sealed class SlowLine(HttpMessageHandler server, TimeSpan each) : DelegatingHandler(server)
+    // A line that is slow: an answer comes in small pieces, and what is sent takes a while to go up. The server's answers
+    // are kept while it isn't slow and given again once it is, so only the line is timed and not a busy computer's server.
+    private sealed class SlowLine(HttpMessageHandler server) : DelegatingHandler(server)
     {
+        private readonly Dictionary<string, (System.Net.HttpStatusCode Status, byte[] Body)> kept = [];
+
+        public bool IsSlow { get; set; }
         public TimeSpan Up { get; set; }
+        public TimeSpan EachPieceOfAPull { get; init; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
+            var path = request.RequestUri!.AbsolutePath;
+            if (!IsSlow)
+            {
+                var answer = await base.SendAsync(request, cancel);
+                kept[path] = (answer.StatusCode, await answer.Content.ReadAsByteArrayAsync(cancel));
+                return answer;
+            }
             await Task.Delay(Up, cancel);
-            var answer = await base.SendAsync(request, cancel);
-            var body = await answer.Content.ReadAsByteArrayAsync(cancel);
-            answer.Content = new StreamContent(new Dribble(body, each));
-            return answer;
+            var (status, body) = kept[path];
+            return new HttpResponseMessage(status)
+            {
+                Content = path.EndsWith("/pull", StringComparison.Ordinal) ? new StreamContent(new Dribble(body, EachPieceOfAPull)) : new ByteArrayContent(body),
+            };
         }
     }
 
     private sealed class Dribble(byte[] body, TimeSpan each) : MemoryStream(body)
     {
-        private readonly int piece = Math.Max(1, body.Length / 6);
+        private readonly int piece = Math.Max(1, body.Length / 10);
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
         {
@@ -78,8 +91,14 @@ public sealed class AccountClientTests : IDisposable
         var cancel = TestContext.Current.CancellationToken;
         using (var first = Client())
             Assert.True((await first.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, cancel)).Worked);
-        var wait = TimeSpan.FromSeconds(2);
-        using var line = new SlowLine(server.Server.CreateHandler(), TimeSpan.FromSeconds(0.5));
+        var wait = TimeSpan.FromSeconds(2.5);
+        using var line = new SlowLine(server.Server.CreateHandler()) { EachPieceOfAPull = TimeSpan.FromSeconds(0.4) };
+        using (var before = new AccountClient(store, secrets, line))
+        {
+            Assert.True((await before.PullAsync(0, null, cancel)).Worked);
+            Assert.True((await before.PushAsync([new Webignite.Core.Sync.SyncRecord("client", "a", "AAAA")], cancel)).Worked);
+        }
+        line.IsSlow = true;
         using var client = new AccountClient(store, secrets, line) { Wait = wait };
 
         // In: each piece comes within the wait, all of it takes longer.
@@ -88,7 +107,7 @@ public sealed class AccountClientTests : IDisposable
         Assert.True(clock.Elapsed > wait);
 
         // Up: 80 000 characters get five seconds on top of the wait; a small one doesn't.
-        line.Up = TimeSpan.FromSeconds(3);
+        line.Up = TimeSpan.FromSeconds(4);
         Assert.True((await client.PushAsync([new Webignite.Core.Sync.SyncRecord("client", "a", new string('A', 80_000))], cancel)).Worked);
         Assert.True((await client.PushAsync([new Webignite.Core.Sync.SyncRecord("client", "b", "AAAA")], cancel)).Unreachable);
     }

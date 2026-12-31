@@ -47,7 +47,7 @@ public static class PhoneWidgets
         foreach (var account in services.Store.ListMailAccounts())
         {
             var inbox = services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Path ?? "INBOX";
-            unread.AddRange(services.Store.ListMailSummaries(account.Id, inbox, 200).Where(m => !m.Seen));
+            unread.AddRange(services.Store.ListUnreadMail(account.Id, inbox));
         }
         var lines = unread.OrderByDescending(m => m.Date)
             .Select(m => new WidgetLine(m.From?.Display ?? "", m.Subject.Trim().Length > 0 ? m.Subject.Trim() : "(no subject)", PhonePlaces.Inbox, new MailTarget(m.AccountId, m.Folder, m.Uid))).ToList();

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Webignite.Core.Calendar;
 using Webignite.Core.Mail;
+using Webignite.Core.Phone;
 using Webignite.Core.Projects;
 using Webignite.Core.Sync;
 
@@ -37,15 +38,40 @@ public sealed partial class SyncService
 
     /// <summary>This person's tasks as their PC last sent them, still locked when it locks them, on the phone; null before any came.</summary>
     public MyWorkCopy? MyWorkOf(string personId) =>
-        store.GetSetting<Dictionary<string, MyWorkCopy>>(MyWorkName)?.GetValueOrDefault(personId);
+        Mine(store.GetSetting<Dictionary<string, MyWorkCopy>>(MyWorkName), personId);
 
     /// <summary>This person's calendar as their PC last sent it, still locked, on the phone; null before any came.</summary>
     public MyCalendarCopy? MyCalendarOf(string personId) =>
-        store.GetSetting<Dictionary<string, MyCalendarCopy>>(MyCalendarName)?.GetValueOrDefault(personId);
+        Mine(store.GetSetting<Dictionary<string, MyCalendarCopy>>(MyCalendarName), personId);
 
     /// <summary>This person's mailboxes as their PC last sent them, still locked, on the phone; null before any came.</summary>
     public MyMailboxesCopy? MyMailboxesOf(string personId) =>
-        store.GetSetting<Dictionary<string, MyMailboxesCopy>>(MyMailboxesName)?.GetValueOrDefault(personId);
+        Mine(store.GetSetting<Dictionary<string, MyMailboxesCopy>>(MyMailboxesName), personId);
+
+    // The one my own PC keeps apart from my other PC's, once there is one.
+    private T? Mine<T>(Dictionary<string, T>? all, string personId) where T : class =>
+        account.PersonalKey is { } key && all?.GetValueOrDefault(PersonalLock.ApartId(personId, key)) is { } apart ? apart : all?.GetValueOrDefault(personId);
+
+    /// <summary>On a PC: set once my other PC was seen to send copies for a phone too, so this one's go under an id of their own.</summary>
+    private const string TwoPcsName = "my-work-two-pcs";
+
+    // The ids this PC's copies go under: mine, which a phone from before two PCs were told apart reads, and with two PCs
+    // one of this PC's own as well.
+    private IEnumerable<string> CopyIds(string me)
+    {
+        yield return me;
+        if (account.PersonalKey is { } key && store.GetSetting<bool>(TwoPcsName))
+            yield return PersonalLock.ApartId(me, key);
+    }
+
+    // On a PC. A copy of my own tasks that this PC's key doesn't open is from my other PC.
+    private void NoteOtherPc(string id, string json)
+    {
+        if (store.GetSetting<bool>(TwoPcsName) || store.GetSetting<TeamSettings>(TeamName)?.Me?.Id != id
+            || JsonSerializer.Deserialize<MyWorkCopy>(json, RecordLock.Json) is not { Locked: { } locked } || PersonalLock.Open(locked, account.PersonalKey) is not null)
+            return;
+        store.SetSetting(TwoPcsName, true);
+    }
 
     private IEnumerable<Out> OutgoingMyWork()
     {
@@ -55,14 +81,19 @@ public sealed partial class SyncService
         // them under the workspace key alone. The calendar goes only with the personal key, made when the phone's
         // code was shown.
         var work = MyWorkCopies.Make(me.Id, store.ListProjectTasks(), store.ListProjects(), store.ListTasks(), team.NameOf);
-        yield return Make(SyncKinds.MyWork, me.Id, account.PersonalKey is { } lockKey ? MyWorkCopies.Lock(work, lockKey) : work);
+        foreach (var id in CopyIds(me.Id))
+            yield return Make(SyncKinds.MyWork, id, account.PersonalKey is { } lockKey ? MyWorkCopies.Lock(work with { Of = id }, lockKey) : work);
         if (account.PersonalKey is not { } personal)
             yield break;
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
         var events = store.ListEvents(today.AddDays(-MyCalendarCopies.DaysBack), today.AddDays(MyCalendarCopies.DaysAhead));
-        yield return Make(SyncKinds.MyCalendar, me.Id, MyCalendarCopies.Make(me.Id, events, today, personal));
-        if (MailPassword is { } password)
-            yield return Make(SyncKinds.MyMailboxes, me.Id, MyMailboxes.Make(me.Id, store.ListMailAccounts().Select(a => (a, password(a))), personal));
+        foreach (var id in CopyIds(me.Id))
+            yield return Make(SyncKinds.MyCalendar, id, MyCalendarCopies.Make(id, events, today, personal));
+        if (MailPassword is not { } password)
+            yield break;
+        var mailboxes = store.ListMailAccounts().Select(a => (a, password(a))).ToList();
+        foreach (var id in CopyIds(me.Id))
+            yield return Make(SyncKinds.MyMailboxes, id, MyMailboxes.Make(id, mailboxes, personal));
     }
 
     /// <summary>
@@ -78,6 +109,11 @@ public sealed partial class SyncService
     {
         // A PC doesn't show anyone's copy: your own tasks are on it already, and your partner's are theirs.
         if (OnlyTakes is null)
+        {
+            NoteOtherPc(id, json);
+            return Taken.Same;
+        }
+        if (PersonalLock.IsForAnother(id, account.PersonalKey))
             return Taken.Same;
         if (JsonSerializer.Deserialize<MyWorkCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;
@@ -91,7 +127,7 @@ public sealed partial class SyncService
 
     private Taken TakeInMyCalendar(string id, string json)
     {
-        if (OnlyTakes is null)
+        if (OnlyTakes is null || PersonalLock.IsForAnother(id, account.PersonalKey))
             return Taken.Same;
         if (JsonSerializer.Deserialize<MyCalendarCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;
@@ -105,7 +141,7 @@ public sealed partial class SyncService
 
     private Taken TakeInMyMailboxes(string id, string json)
     {
-        if (OnlyTakes is null)
+        if (OnlyTakes is null || PersonalLock.IsForAnother(id, account.PersonalKey))
             return Taken.Same;
         if (JsonSerializer.Deserialize<MyMailboxesCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;

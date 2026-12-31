@@ -53,6 +53,9 @@ public sealed partial class PhoneShell
         SendSoon();
     }
 
+    /// <summary>Something was changed outside the screens, such as Done tapped on a reminder: what is showing shows it.</summary>
+    public void ChangedOutside() => ShowChanges();
+
     private void ShowChanges()
     {
         if (Current is BusinessPage page)

@@ -11,7 +11,7 @@ namespace Webignite.Phone.ViewModels;
 /// A new to-do, or one of my tasks changed: its name, when it's due, whether it's high, and words to add to its notes.
 /// A new one can say when in its name ("Phone the bank Friday 10:00"), as on the PC. My PC then does it.
 /// </summary>
-public sealed partial class TaskEditViewModel : PhonePage
+public sealed partial class TaskEditViewModel : TypedPage
 {
     private readonly MyWorkLine? line;
     private readonly string? customer;
@@ -33,7 +33,12 @@ public sealed partial class TaskEditViewModel : PhonePage
         HasTime = line?.DueTime is not null;
         Time = line?.DueTime?.ToTimeSpan() ?? TimeSpan.FromHours(9);
         High = line?.Priority == TaskPriority.High;
+        Opened();
     }
+
+    protected override object Typed => (Name.Trim(), Day, HasDay && HasTime ? Time : null, High, Note.Trim());
+
+    protected override string Called => line is null ? "Your new task" : "Your change to the task";
 
     public override string Title => line is null ? "New task" : "Change the task";
 
@@ -111,7 +116,7 @@ public sealed partial class TaskEditViewModel : PhonePage
                 | (CanBeHigh && High != (line.Priority == TaskPriority.High) ? PhoneFields.High : 0) | (note is not null ? PhoneFields.Note : 0);
             if (sets == PhoneFields.None)
             {
-                Shell.Back();
+                Finish();
                 return;
             }
             change = new PhoneChange
@@ -120,7 +125,7 @@ public sealed partial class TaskEditViewModel : PhonePage
                 Sets = sets, Title = title, Day = day, Time = time, High = High, Note = note,
             };
         }
-        Shell.Back();
+        Finish();
         Shell.Change(change, line is null ? day is { } due ? $"Added, due {Lower(ProjectRules.DueLabel(due, Today))}." : "Added." : "Changed.");
     }
 

@@ -17,6 +17,23 @@ public static class PersonalLock
 
     public static byte[] NewKey() => RandomNumberGenerator.GetBytes(KeyBytes);
 
+    private const string ApartMark = "_for_";
+
+    /// <summary>
+    /// The id a person's copy goes under when they use two PCs: each PC then has one of its own on the server for the
+    /// phones signed in from it, rather than the last to send taking the other's place. Made from the key, which it
+    /// doesn't give away.
+    /// </summary>
+    public static string ApartId(string personId, byte[] key) =>
+        personId + ApartMark + Convert.ToHexStringLower(HMACSHA256.HashData(key, "ignis which pc"u8))[..12];
+
+    /// <summary>Whether this is such an id, and not one made with this key.</summary>
+    public static bool IsForAnother(string id, byte[]? key)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        return id.IndexOf(ApartMark, StringComparison.Ordinal) is > 0 and var at && (key is null || ApartId(id[..at], key) != id);
+    }
+
     public static string Seal(string text, byte[] key)
     {
         ArgumentNullException.ThrowIfNull(key);

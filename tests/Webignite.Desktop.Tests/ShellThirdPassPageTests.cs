@@ -54,6 +54,22 @@ public sealed class ShellThirdPassPageTests
         Dispatcher.UIThread.RunJobs();
     });
 
+    [Fact] // X88: only a person closing it closes it
+    public Task Another_page_coming_on_screen_leaves_a_second_copy_with_a_client_open_alone() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        app.Store.SaveClient(new Client { Id = "c1", Name = "Karoo Coffee" });
+        var main = Open(app);
+        var second = main.OpenAnother(Page.Clients);
+        ((ClientsViewModel)second.Page).OpenClient(app.Store.GetClient("c1")!);
+        main.GoTo(Page.Overview);
+        main.GoTo(Page.Clients);
+        Assert.Same(second, main.Current);
+        Assert.NotNull(((ClientsViewModel)second.Page).Detail);
+        Assert.True(main.Close(second));
+        Dispatcher.UIThread.RunJobs();
+    });
+
     [Fact] // X91
     public Task An_appointment_half_typed_on_overview_stays_when_another_is_clicked() => Ui.Run(() =>
     {

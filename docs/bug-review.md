@@ -1848,24 +1848,24 @@ signing in, notifications, reminders, widgets, sharing to Ignis, and the parts o
 
 #### Medium
 
-- **X102. A half-typed task or appointment is lost.** Press Back, or tap a mail notification or a widget, and it is gone with no question. A quote asks first and a mail goes to Drafts
+- **X102 (fixed). A half-typed task or appointment is lost.** Press Back, or tap a mail notification or a widget, and it is gone with no question. A quote asks first and a mail goes to Drafts
   (`TaskEditViewModel`, `EntryEditViewModel`: no `TakesBack` or `Closed`). Shown.
-- **X103. Send later, then Back while it is still saving.** The mail ends up in Drafts twice, one of them set to go, and when it is done it closes the screen you are on by then, whatever
+- **X103 (fixed). Send later, then Back while it is still saving.** The mail ends up in Drafts twice, one of them set to go, and when it is done it closes the screen you are on by then, whatever
   that is. X60 fixed this for the other buttons (`ComposeViewModel.SendAt`). Shown.
-- **X104. Someone who works on two PCs, both used once to put Ignis on a phone.** The server keeps one copy of your tasks, calendar and mailboxes, and each PC locks it with its own key,
+- **X104 (fixed). Someone who works on two PCs, both used once to put Ignis on a phone.** The server keeps one copy of your tasks, calendar and mailboxes, and each PC locks it with its own key,
   so the last one to send wins. The phone misses changes from its own PC, and one that signs in just then says it can't open your tasks, though signing in again won't help
   (`SyncService.OutgoingMyWork`, and the PC's answers to the phone too).
 
 #### Low
 
-- **X105. Write in All inboxes sends from the first mailbox,** even when that is the one for invoices. The widget, a shared item and the PC pick the everyday one
+- **X105 (fixed). Write in All inboxes sends from the first mailbox,** even when that is the one for invoices. The widget, a shared item and the PC pick the everyday one
   (`MailListViewModel.Write`). Shown.
-- **X106. Two mails set for later that come due with Ignis open:** only the last note is seen, for a few seconds. One that wasn't sent can go unnoticed, as it isn't kept to say again
+- **X106 (fixed). Two mails set for later that come due with Ignis open:** only the last note is seen, for a few seconds. One that wasn't sent can go unnoticed, as it isn't kept to say again
   like other mail that didn't go (`PhoneShell.CatchUpAsync`). Shown.
-- **X107. Changing an appointment on the phone sends all of it to Google,** where the PC sends only what changed. A title or notes changed in Google since the PC last looked are put back
+- **X107 (fixed). Changing an appointment on the phone sends all of it to Google,** where the PC sends only what changed. A title or notes changed in Google since the PC last looked are put back
   (`GoogleDiaries.Phone.cs` `ChangeAsync`).
-- **X108. While Xero can't be reached, everything asked on the phone after it waits too,** ticked tasks and appointments included (`PhoneChangesTaker.ApplyAsync`).
-- **X109. Small ones.** Done on a reminder while Ignis is open leaves the task on My day until the list is read again (`ReminderDone`). The unread widget counts only the newest 200 mails
+- **X108 (fixed). While Xero can't be reached, everything asked on the phone after it waits too,** ticked tasks and appointments included (`PhoneChangesTaker.ApplyAsync`).
+- **X109 (fixed). Small ones.** Done on a reminder while Ignis is open leaves the task on My day until the list is read again (`ReminderDone`). The unread widget counts only the newest 200 mails
   of each inbox (`PhoneWidgets.Mail`).
 
 #### Checked and fine
