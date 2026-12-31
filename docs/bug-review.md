@@ -1602,7 +1602,8 @@ bar keeping what was typed; copying out of a mail; and paste, undo and spelling 
 ### Planner, third pass (started)
 
 Read so far, only the parts that changed most since the last read: repeating invites and entries over several days (`InviteRepeats`, `EventDays`), dragging and deleting in the
-Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too. Still to read:
+Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too, and what the last fixes changed in projects: templates with
+their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Still to read, whole:
 projects and their pages, My tasks, notes, reminders, the Calendar and Diary pages, the Planner's own pages, and what Claude and ChatGPT may do there.
 
 #### Low
