@@ -1608,8 +1608,16 @@ their subtasks, Undo on a task, files taken off a task, the boxes that keep half
 may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
 both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. The rules behind the Projects page were read as well (the list and its
 groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Of the Projects page's own code, My tasks' to-dos, both-tick, Plan my day,
-files, the timeline and calendar tabs, custom fields and messages were read. Still to read: the main part of that page (the list, the board and the open task), the
+files, the timeline and calendar tabs, custom fields, messages and most of the open task's panel were read. Still to read: the main part of that page (the list
+and the board), the
 feed, the matrix, My day at a glance, templates and the gallery, people on projects, the personal assistant cards, and the diaries' settings.
+
+#### Medium
+
+- **P79. Typing a time on an open task goes wrong after the first digit.** The box saves at every key. Type "1" on the way to 14:30 and the task is due at 01:00, the box is
+  rewritten to "01:00" under the cursor, and the next digit lands in the middle ("041:00"), which is then refused. Only a whole hour typed as one digit, or a pasted time,
+  goes in cleanly, and a reminder could fire for the half-typed time. The boxes beside it are saved when they are left (`TaskDetail.OnDueTimeTextChanged`, `Reload`; the
+  time box in `ProjectsView.axaml`). Shown in the page's code, not on screen.
 
 #### Low
 
