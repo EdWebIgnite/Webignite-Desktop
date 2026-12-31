@@ -132,6 +132,9 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     // Ends the wait for Microsoft's page, when the person gives up on it.
     private Action? stopSigningIn;
 
+    // Counts the times the form was put away or showed another mailbox, so a check still running for the one before is dropped.
+    private int left;
+
     /// <summary>Opens Microsoft's sign-in for an address and waits for the tokens. Stood in for in tests.</summary>
     internal Func<string, CancellationToken, Task<MicrosoftTokens>> SignInWithMicrosoft { get; set; } =
         (address, cancel) => new Webignite.Services.MicrosoftMailSignIn(services.WebHttp).SignInAsync(address, AppServices.OpenInBrowser, cancel);
@@ -152,6 +155,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     // The form is put away or shows another mailbox: a sign-in still waited on is dropped without a word.
     private void LeaveSignIn()
     {
+        left++;
         var stop = stopSigningIn;
         stopSigningIn = null;
         stop?.Invoke();
@@ -453,6 +457,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         }
         StopLooking();
 
+        var at = left;
         var serverChanged = editing is null || editing.ImapHost != account.ImapHost || editing.SmtpHost != account.SmtpHost
             || editing.ImapPort != account.ImapPort || editing.SmtpPort != account.SmtpPort || editing.Address != account.Address
             || editing.UserName != account.UserName || editing.SmtpUserName != account.SmtpUserName || editing.SignInWith != account.SignInWith;
@@ -480,13 +485,17 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
             }
             catch (MailException e)
             {
-                Say(e.Message, true);
+                if (at == left)
+                    Say(e.Message, true);
                 return;
             }
             finally
             {
                 IsChecking = false; // a surprise error still frees the Save button
             }
+            // Cancelled, or another mailbox picked, while the server was busy: this one isn't saved, and the one showing now is left alone.
+            if (at != left)
+                return;
             if ((microsoft ? MicrosoftSaid(check) : MailSetupCheck.Said(check)) is { } error)
             {
                 // A server that couldn't be reached is fixed in the server settings, so they are shown.
@@ -578,6 +587,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     {
         if (editing is null)
             return;
+        LeaveSignIn();
         var gone = editing.Id;
         await services.Mail.RemoveAccountAsync(editing);
         // Its watch stops now, and what was set up for it goes too: its rules, mail set for later and snoozes.
