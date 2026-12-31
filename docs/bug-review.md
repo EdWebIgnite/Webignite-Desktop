@@ -1608,9 +1608,8 @@ their subtasks, Undo on a task, files taken off a task, the boxes that keep half
 may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
 both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. The rules behind the Projects page were read as well (the list and its
 groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Of the Projects page's own code, My tasks' to-dos, both-tick, Plan my day,
-files, the timeline and calendar tabs, custom fields, messages and most of the open task's panel were read. Still to read: the main part of that page (the list
-and the board), the
-feed, the matrix, My day at a glance, templates and the gallery, people on projects, the personal assistant cards, and the diaries' settings.
+files, the timeline and calendar tabs, custom fields, messages, most of the open task's panel and the first third of the page itself (My tasks, templates, the project's header, filters) were read. Still to read:
+the rest of that page (the list and the board), the feed, the matrix, My day at a glance, templates and the gallery, people on projects, the personal assistant cards, and the diaries' settings.
 
 #### Medium
 
@@ -1646,3 +1645,6 @@ feed, the matrix, My day at a glance, templates and the gallery, people on proje
   from them (`Fortnight.Build` can't tell a block from a meeting).
 - **P78. Removing a notebook takes the notes in its Deleted for good, without a word and without Undo.** Deleted notes are kept 30 days, and Empty Deleted and Delete for good
   both offer Undo, but an "empty" notebook that still has notes in Deleted loses them the moment it is removed (`NoteService.RemoveNotebook`, `NotesViewModel.RemovePlace`).
+- **P80. The add box on My day says nothing when it can't add.** Type only "tomorrow at 3pm" and press Enter: nothing is added, the words stay in the box and no reason
+  shows. The reason ("Say what the task is, as well as when.") is set and then wiped by the list being drawn again, and the same goes for any other reason the add box gives
+  (`ProjectMyTodosPart.AddTodo`, `ProjectsViewModel.ShowMyTasks`). Shown.
