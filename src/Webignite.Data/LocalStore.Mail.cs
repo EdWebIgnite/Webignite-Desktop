@@ -129,6 +129,30 @@ public sealed partial class LocalStore
         return ReadSummaries(command, accountId, folder);
     }
 
+    /// <summary>The unread mails of a folder, newest first, however far back they are.</summary>
+    public IReadOnlyList<MailSummary> ListUnreadMail(string accountId, string folder)
+    {
+        const int AtOnce = 500;
+        // Whether one is read is inside its sealed part, so the folder is gone through a piece at a time.
+        var unread = new List<MailSummary>();
+        for (var skip = 0; ; skip += AtOnce)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT uid, payload FROM mail_messages WHERE account_id = $account AND folder = $folder
+                ORDER BY date DESC, uid DESC LIMIT $limit OFFSET $skip
+                """;
+            command.Parameters.AddWithValue("$account", accountId);
+            command.Parameters.AddWithValue("$folder", folder);
+            command.Parameters.AddWithValue("$limit", AtOnce);
+            command.Parameters.AddWithValue("$skip", skip);
+            var some = ReadSummaries(command, accountId, folder);
+            unread.AddRange(some.Where(m => !m.Seen));
+            if (some.Count < AtOnce)
+                return unread;
+        }
+    }
+
     /// <summary>How many mails of a folder are kept on this PC, and the date of the oldest.</summary>
     public (int Kept, DateTimeOffset? Oldest) MailKept(string accountId, string folder)
     {

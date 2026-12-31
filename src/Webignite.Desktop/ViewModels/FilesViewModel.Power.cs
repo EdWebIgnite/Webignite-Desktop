@@ -155,13 +155,13 @@ public sealed partial class FilesViewModel
     private static long FolderBytes(string folder, CancellationToken stop)
     {
         long total = 0;
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
-        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", options))
+        foreach (var item in FolderWalk.Below(folder))
         {
             stop.ThrowIfCancellationRequested();
             try
             {
-                total += file.Length;
+                if (item is FileInfo file && !FolderWalk.IsLink(file))
+                    total += file.Length;
             }
             catch (IOException)
             {
@@ -214,7 +214,16 @@ public sealed partial class FilesViewModel
             Say("Pick files from one folder to rename them together.", problem: false);
             return;
         }
-        var others = FileOps.List(folder).Select(e => e.Name).ToList();
+        IReadOnlyList<string> others;
+        try
+        {
+            others = FileOps.AllNames(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Say($"Couldn't read {folder}: {e.Message}", problem: true);
+            return;
+        }
         BulkRename = new BulkRenameViewModel([.. picked.Select(r => r.Entry.Path)], [.. picked.Where(r => r.Entry.IsFolder).Select(r => r.Name)], others, ApplyBulkRename, () => BulkRename = null);
     }
 

@@ -348,13 +348,13 @@ public sealed class NoteTests : IDisposable
     {
         var notes = new NoteService(store, clock);
         var first = notes.Notebooks()[0];
-        Assert.False(notes.RemoveNotebook(first.Id));
+        Assert.Null(notes.RemoveNotebook(first.Id));
         clock.Now = Now.AddSeconds(1);
         var second = notes.AddNotebook();
         var note = notes.New(second.Id);
-        Assert.False(notes.RemoveNotebook(second.Id));
+        Assert.Null(notes.RemoveNotebook(second.Id));
         notes.Delete(note.Id);
-        Assert.True(notes.RemoveNotebook(second.Id));
+        Assert.NotNull(notes.RemoveNotebook(second.Id));
         Assert.Null(notes.Get(note.Id));
         Assert.Equal(first.Id, Assert.Single(notes.Notebooks()).Id);
     }

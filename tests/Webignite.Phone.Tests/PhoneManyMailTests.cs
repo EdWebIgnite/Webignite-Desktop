@@ -608,6 +608,20 @@ public sealed class PhoneManyMailTests : IAsyncDisposable
         Assert.Empty(PhoneLater.Sends(shell.Services));
     }
 
+    [Fact] // X106
+    public async Task Mails_set_for_later_that_didnt_go_are_said_until_they_are_read()
+    {
+        await Inbox();
+        foreach (var to in new[] { "Leah", "Piet" })
+            PhoneLater.SendAt(shell.Services, new ScheduledSend { Id = to, AccountId = "gone", DraftUid = to == "Leah" ? 1u : 2u, SendAt = Now, To = to, Subject = "Quote for " + to });
+        await shell.CatchUpAsync();
+        Assert.StartsWith("2 mails didn't go as they should.", shell.Note!.Text, StringComparison.Ordinal);
+        Assert.Contains("isn't on this phone any more", shell.Note.Text, StringComparison.Ordinal);
+        Assert.Equal(2, shell.NotSentYet.Count);
+        await shell.Note.Act();
+        Assert.Empty(shell.NotSentYet);
+    }
+
     [Fact]
     public async Task A_send_android_stopped_halfway_is_said_and_never_sent_again()
     {

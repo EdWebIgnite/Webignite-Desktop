@@ -85,9 +85,18 @@ public sealed partial class OverviewDiaryPart(AppServices services, Action chang
 
     /// <summary>A new appointment, in the first diary, today at the start of the working day.</summary>
     [RelayCommand]
-    private void Add() => Editor = new DiaryEditor(services, null, Saved, Closed);
+    private void Add() => Open(null);
 
-    private void Edit(CalendarEvent e) => Editor = new DiaryEditor(services, e, Saved, Closed);
+    private void Edit(CalendarEvent e) => Open(e);
+
+    // One half typed stays, and says why the other doesn't open.
+    private void Open(CalendarEvent? e)
+    {
+        if (Editor is { HasTyping: true } typing)
+            typing.SayOpen();
+        else
+            Editor = new DiaryEditor(services, e, Saved, Closed);
+    }
 
     private void Saved()
     {
@@ -184,6 +193,8 @@ public sealed partial class DiaryEditor : ObservableObject
     private (DiaryCalendar?, string, DateTime?, string, string, string, string, string, string) Typed => (Calendar, Title, Day, Start, Minutes, Where, Link, Who, Agenda);
 
     internal bool HasTyping => Typed != opened;
+
+    internal void SayOpen() => Message = "Save or cancel this one first.";
 
     public bool IsNew => editing is null;
     public string Heading => IsNew ? "New appointment" : "Change appointment";

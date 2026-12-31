@@ -14,6 +14,9 @@ public partial class MailViewModel
     /// <summary>Asks where to save a file (the app's own Save box) and returns the path, or null.</summary>
     public Func<string, Task<string?>>? AskSavePath { get; set; }
 
+    /// <summary>Asks where to save an attachment, given its name. Null when it was cancelled.</summary>
+    public Func<string, Task<string?>>? AskSaveFile { get; set; }
+
     /// <summary>Selects every row in the list; the view hands this in.</summary>
     public Action? SelectAll { get; set; }
 

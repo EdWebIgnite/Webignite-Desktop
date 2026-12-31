@@ -22,6 +22,12 @@ public sealed record SheetRow(string Description, string? Quantity, string? Pric
         var words = hasItem && WithoutItem is not null ? WithoutItem : Description[..^less.Length];
         return hasDiscount ? words : words + less;
     }
+
+    /// <summary>
+    /// The words for the item column when there is no description column: the item's name, or the whole description for
+    /// a line without one. What was taken off goes with it unless it has a column, so the figures still add up.
+    /// </summary>
+    public string ItemOnly(bool hasDiscount) => Item is null ? Words(false, hasDiscount) : hasDiscount || Discount is null ? Item : Item + "\nLess " + Discount;
 }
 
 /// <summary>A figure under the lines: "Subtotal", "Total".</summary>

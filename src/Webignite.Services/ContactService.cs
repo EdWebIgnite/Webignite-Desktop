@@ -28,6 +28,13 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
     /// <summary>A client's people, A to Z.</summary>
     public IReadOnlyList<Person> ForClient(string clientId) => [.. List().Where(c => c.ClientId == clientId)];
 
+    /// <summary>People with no client, or whose client was deleted, to put with another one. A to Z.</summary>
+    public IReadOnlyList<Person> WithNoClient()
+    {
+        var clients = store.ListClients().Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        return [.. List().Where(p => p.ClientId is null || !clients.Contains(p.ClientId))];
+    }
+
     /// <summary>
     /// Saves a person as typed, new or changed, and puts their name, number and address on their client where
     /// they're its contact person or get its invoices. Returns the problems instead, changing nothing.

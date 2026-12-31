@@ -35,9 +35,59 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
             Note = running.Note;
         Period = PeriodChoices[0];
         Refresh();
+        ShowRunning();
     }
 
-    private void TimerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => OnPropertyChanged(e.PropertyName);
+    // The boxes being filled by the page itself, which isn't the person picking who the timer is for.
+    private bool filling;
+
+    /// <summary>The boxes as the running timer has them, so what they show is what is kept at Stop.</summary>
+    private void ShowRunning()
+    {
+        if (services.Timer.Running is not { } running)
+            return;
+        filling = true;
+        try
+        {
+            if (ClientChoices.FirstOrDefault(c => c.Value?.Id == running.ClientId) is { } client)
+                ClientChoice = client;
+            PickProject(running.ProjectId);
+        }
+        finally
+        {
+            filling = false;
+        }
+    }
+
+    // A client or project picked while the timer runs is who it is for. Not while time is typed in by hand, as the same
+    // boxes then say who that is for. The boxes hold nothing for a moment as their lists are built again: that isn't a pick.
+    private void TimerIsFor()
+    {
+        if (!filling && !AddingByHand && Running is not null && ClientChoice is { } client && ProjectChoice is { } project)
+            services.Timer.ChangeWho(client.Value?.Id, project.Project?.Id);
+    }
+
+    partial void OnProjectChoiceChanged(ProjectChoice? value) => TimerIsFor();
+
+    partial void OnAddingByHandChanged(bool value)
+    {
+        if (!value)
+            ShowRunning();
+    }
+
+    private DateTimeOffset? shownTimer;
+
+    private void TimerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // One started elsewhere, as on My Pages: the boxes say who that one is for, not who was picked here before.
+        if (Running?.Started != shownTimer)
+        {
+            shownTimer = Running?.Started;
+            if (!AddingByHand)
+                ShowRunning();
+        }
+        OnPropertyChanged(e.PropertyName);
+    }
 
     /// <summary>Let go when the page is: the app's timer outlives it.</summary>
     public void Dispose()
@@ -137,13 +187,17 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
     partial void OnClientChoiceChanged(Choice<Client?>? value)
     {
         var picked = ProjectChoice?.Project?.Id;
+        var were = filling;
+        filling = true;
         ProjectChoices.Clear();
         ProjectChoices.Add(new ProjectChoice("No project", null));
         foreach (var project in value?.Value?.Projects.Where(p => !p.Finished) ?? [])
             ProjectChoices.Add(new ProjectChoice(project.Name, project));
         // The same client again, as when the page refreshes: the project picked stays.
         PickProject(picked);
+        filling = were;
         OnPropertyChanged(nameof(HasProjects));
+        TimerIsFor();
     }
 
     private void PickProject(string? id) => ProjectChoice = ProjectChoices.FirstOrDefault(p => p.Project is not null && p.Project.Id == id) ?? ProjectChoices[0];
@@ -207,6 +261,12 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
         Note = "";
         Say($"Added {TimeRules.Format(entry.Minutes)} for {Describe(entry.ClientId, entry.ProjectId)}.");
         Refresh();
+        if (Running is { } running)
+        {
+            // The timer goes on: its own note and client are in the boxes again.
+            Note = running.Note;
+            AddingByHand = false;
+        }
     }
 
     /// <summary>How much the app moves, for the fade on a removed row.</summary>
@@ -243,15 +303,21 @@ public partial class TimeViewModel : ViewModelBase, IRefreshable, IDisposable
         clients = services.Clients.ForTime();
         // The boxes let go of what was picked as their lists are built again, so both are put back from here.
         var (client, project) = (ClientChoice, ProjectChoice?.Project?.Id);
+        filling = true;
         ClientChoices = ClientPicker.Choices(TimeRules.NoClient, clients);
         OnPropertyChanged(nameof(ClientChoices));
         ClientChoice = ClientPicker.Keep(ClientChoices, client);
         PickProject(project);
+        filling = false;
         // The list puts its own pick right a moment after it is given new choices, which would let the project go.
         Dispatcher.UIThread.Post(() =>
         {
             if (ProjectChoice?.Project is null && project is not null && ClientChoice?.Value?.Id == client?.Value?.Id)
+            {
+                filling = true;
                 PickProject(project);
+                filling = false;
+            }
         });
         LoadInvoiceChoices(clients);
 

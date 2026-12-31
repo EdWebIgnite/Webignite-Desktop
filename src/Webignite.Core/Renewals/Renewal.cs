@@ -72,7 +72,7 @@ public sealed record Renewal
 
     /// <summary>
     /// How many days before to be reminded, each a reminder of its own (30 and 7 unless changed; a passport six
-    /// months). Null for the usual ones for its kind (<see cref="RenewalRules.ReminderDays"/>).
+    /// months). Null for the usual ones for its kind (<see cref="RenewalRules.ReminderDays"/>), empty for no reminder.
     /// </summary>
     public IReadOnlyList<int>? RemindDays { get; init; }
 
@@ -144,7 +144,7 @@ public static class RenewalRules
     /// days for the household's kinds; the website kinds keep their one <see cref="Renewal.RemindDaysBefore"/>.
     /// </summary>
     public static IReadOnlyList<int> ReminderDays(Renewal renewal) =>
-        [.. (renewal.RemindDays is { Count: > 0 } chosen ? chosen
+        [.. (renewal.RemindDays is { } chosen ? chosen
             : renewal.Kind == RenewalKind.Passport ? [PassportDays, 30]
             : IsWebsite(renewal.Kind) ? [renewal.RemindDaysBefore]
             : [30, 7]).Where(d => d >= 0).Distinct().OrderDescending()];
@@ -244,6 +244,22 @@ public static class RenewalRules
     }
 
     /// <summary>
+    /// What was changed in a form, on the renewal as it is stored <paramref name="now"/>: each thing the person left as
+    /// it was when the form opened (<paramref name="opened"/>) stays as stored, so a renewal marked meanwhile isn't undone.
+    /// </summary>
+    public static Renewal ChangeOnto(Renewal now, Renewal opened, Renewal form)
+    {
+        T Of<T>(Func<Renewal, T> of) => EqualityComparer<T>.Default.Equals(of(form), of(opened)) ? of(now) : of(form);
+        return now with
+        {
+            Kind = Of(r => r.Kind), Name = Of(r => r.Name), ClientName = Of(r => r.ClientName), For = Of(r => r.For), CompanyId = Of(r => r.CompanyId),
+            RenewsOn = Of(r => r.RenewsOn), PeriodMonths = Of(r => r.PeriodMonths), Cost = Of(r => r.Cost), Price = Of(r => r.Price),
+            Provider = Of(r => r.Provider), Notes = Of(r => r.Notes), RemindDaysBefore = Of(r => r.RemindDaysBefore),
+            RemindDays = (form.RemindDays ?? []).SequenceEqual(opened.RemindDays ?? []) ? now.RemindDays : form.RemindDays,
+        };
+    }
+
+    /// <summary>
     /// Renewed: on to the next date, a period on from the date it was due (not from today, so a late renewal keeps its
     /// day). One that happens once stays where it is.
     /// </summary>
@@ -332,7 +348,7 @@ public static class RenewalRules
 
     public static RenewalState State(Renewal renewal, DateOnly today) =>
         renewal.RenewsOn < today ? RenewalState.Overdue
-        : renewal.RenewsOn <= today.AddDays(renewal.RemindDaysBefore) ? RenewalState.DueSoon
+        : renewal.RenewsOn <= today.AddDays(ReminderDays(renewal).FirstOrDefault()) ? RenewalState.DueSoon
         : RenewalState.Fine;
 
     /// <summary>
@@ -371,10 +387,13 @@ public static class RenewalRules
             && Math.Abs(on.DayNumber - renewal.RenewsOn.DayNumber) * 2 < Math.Max(1, renewal.PeriodMonths) * 28);
     }
 
-    /// <summary>A reminder to renew, due on the renewal date, once it is within the reminder window.</summary>
+    /// <summary>
+    /// A reminder to renew, due on the renewal date, once the first of its reminders is reached; none for one whose
+    /// reminders were cleared.
+    /// </summary>
     public static IReadOnlyList<TaskItem> Reminders(IEnumerable<Renewal> renewals, IReadOnlySet<string> knownKeys, DateOnly today, DateTimeOffset now) =>
         renewals
-            .Where(r => State(r, today) != RenewalState.Fine && !knownKeys.Contains(TaskKey(r)))
+            .Where(r => ReminderDays(r).Count > 0 && State(r, today) != RenewalState.Fine && !knownKeys.Contains(TaskKey(r)))
             .Select(r => new TaskItem
             {
                 Id = TaskItem.NewId(),

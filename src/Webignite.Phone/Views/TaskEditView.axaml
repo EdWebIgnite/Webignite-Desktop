@@ -5,49 +5,61 @@
              xmlns:phone="using:Webignite.Phone"
              x:Class="Webignite.Phone.Views.TaskEditView"
              x:DataType="vm:TaskEditViewModel">
-  <ScrollViewer>
-    <StackPanel Margin="16,12,16,32" Spacing="16">
-      <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
-        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="label" Text="What needs doing" />
-          <TextBox x:Name="NameBox" Text="{Binding Name}" TextWrapping="Wrap" PlaceholderText="Phone the bank Friday 10:00" />
-          <TextBlock Classes="muted small" Text="{Binding Understood}" IsVisible="{Binding HasUnderstood}" />
-        </StackPanel>
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="label" Text="Due" />
-          <WrapPanel ItemSpacing="8" LineSpacing="8">
-            <Button Classes="chip" Content="Today" Command="{Binding PickDayCommand}" CommandParameter="today" />
-            <Button Classes="chip" Content="Tomorrow" Command="{Binding PickDayCommand}" CommandParameter="tomorrow" />
-            <Button Classes="chip" Content="Next week" Command="{Binding PickDayCommand}" CommandParameter="week" />
-            <Button Classes="chip" Content="No date" Command="{Binding PickDayCommand}" CommandParameter="none" IsVisible="{Binding HasDay}" />
-          </WrapPanel>
-          <DatePicker SelectedDate="{Binding Day}" HorizontalAlignment="Stretch" />
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDay}">
-            <TextBlock Text="At a time" VerticalAlignment="Center" />
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding HasTime}" OnContent="" OffContent="" />
-          </Grid>
-          <Panel IsVisible="{Binding HasDay}">
-            <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" IsVisible="{Binding HasTime}" />
-          </Panel>
-          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CanBeHigh}">
-            <TextBlock Text="High priority" VerticalAlignment="Center" />
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding High}" OnContent="" OffContent="" />
-          </Grid>
-        </StackPanel>
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="label" Text="Add a note" />
-          <TextBox Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" VerticalContentAlignment="Top"
-                   PlaceholderText="Goes under the notes it has" />
-        </StackPanel>
-      </Border>
-      <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save" Command="{Binding SaveCommand}" />
-    </StackPanel>
-  </ScrollViewer>
+  <DockPanel>
+    <Border x:Name="LeaveQuestion" DockPanel.Dock="Top" Classes="card" Margin="16,12,16,0" IsVisible="{Binding AskingToLeave}">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Leave without saving what you typed?" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+          <Button Classes="primary" Content="Save it" Command="{Binding SaveCommand}" />
+          <Button Content="Leave" Command="{Binding LeaveItCommand}" />
+          <Button Content="Carry on" Command="{Binding StayCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <ScrollViewer>
+      <StackPanel Margin="16,12,16,32" Spacing="16">
+        <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="What needs doing" />
+            <TextBox x:Name="NameBox" Text="{Binding Name}" TextWrapping="Wrap" PlaceholderText="Phone the bank Friday 10:00" />
+            <TextBlock Classes="muted small" Text="{Binding Understood}" IsVisible="{Binding HasUnderstood}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="label" Text="Due" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Classes="chip" Content="Today" Command="{Binding PickDayCommand}" CommandParameter="today" />
+              <Button Classes="chip" Content="Tomorrow" Command="{Binding PickDayCommand}" CommandParameter="tomorrow" />
+              <Button Classes="chip" Content="Next week" Command="{Binding PickDayCommand}" CommandParameter="week" />
+              <Button Classes="chip" Content="No date" Command="{Binding PickDayCommand}" CommandParameter="none" IsVisible="{Binding HasDay}" />
+            </WrapPanel>
+            <DatePicker SelectedDate="{Binding Day}" HorizontalAlignment="Stretch" />
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDay}">
+              <TextBlock Text="At a time" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding HasTime}" OnContent="" OffContent="" />
+            </Grid>
+            <Panel IsVisible="{Binding HasDay}">
+              <TimePicker SelectedTime="{Binding Time}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" IsVisible="{Binding HasTime}" />
+            </Panel>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding CanBeHigh}">
+              <TextBlock Text="High priority" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding High}" OnContent="" OffContent="" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="Add a note" />
+            <TextBox Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" VerticalContentAlignment="Top"
+                     PlaceholderText="Goes under the notes it has" />
+          </StackPanel>
+        </Border>
+        <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save" Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

@@ -674,6 +674,15 @@ public partial class ProjectsView : FullBleedView
         e.Handled = true;
     }
 
+    // A task's time is saved when its box is left, or with Enter, never at each key.
+    private void DueTimeLeft(object? sender, RoutedEventArgs e) => ((sender as Control)?.DataContext as TaskDetail)?.SaveDueTime();
+
+    private void DueTimeKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+            DueTimeLeft(sender, e);
+    }
+
     // Ctrl+Enter posts the comment, as in Asana; Enter alone is a new line.
     private void CommentKey(object? sender, KeyEventArgs e)
     {

@@ -14,7 +14,8 @@ public sealed class TestApp : IDisposable
 
     /// <param name="xero">Stands in for Xero's web address: the app is then signed in to it as the organisation "t1".</param>
     /// <param name="browser">Stands in for the browser the web tools draw pages with; without it there is none.</param>
-    public TestApp(HttpMessageHandler? xero = null, Func<Webignite.Desktop.Web.IWebEngine?>? browser = null)
+    /// <param name="dns">Stands in for the name servers the DNS tools ask.</param>
+    public TestApp(HttpMessageHandler? xero = null, Func<Webignite.Desktop.Web.IWebEngine?>? browser = null, Webignite.Services.DnsClient? dns = null)
     {
         // Files the app writes for itself (a PDF waiting to be mailed) go to the throwaway folder too.
         Environment.SetEnvironmentVariable(DataPaths.EnvironmentVariable, folder);
@@ -22,7 +23,7 @@ public sealed class TestApp : IDisposable
         Store = new LocalStore(Path.Combine(folder, "test.db"), new Vault(key));
         var tokens = new MemoryTokenStore();
         Services = xero is null
-            ? new AppServices(Store) { TokenStore = tokens, VaultKeySource = () => key, NewBrowser = browser ?? (() => null) }
+            ? new AppServices(Store) { TokenStore = tokens, VaultKeySource = () => key, NewBrowser = browser ?? (() => null), Dns = dns ?? Webignite.Services.DnsClient.Default }
             : new AppServices(Store) { TokenStore = tokens, VaultKeySource = () => key, NewBrowser = browser ?? (() => null), XeroHttp = new HttpClient(xero) };
         if (xero is not null)
         {

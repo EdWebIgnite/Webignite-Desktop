@@ -75,9 +75,25 @@ public sealed partial class SettingsColoursViewModel : ObservableObject
         }
     }
 
+    // Everything the rows are made of, to see whether any of it changed.
+    private string Read() => System.Text.Json.JsonSerializer.Serialize(new object[]
+    {
+        services.Settings.ColourLibrary, services.Settings.ColourCoding, services.Team(), services.Settings.Companies, services.Settings.Diaries.Calendars, AllLabels(),
+    });
+
+    private string read = "";
+
+    /// <summary>Read again when something here was changed elsewhere, such as on the other PC; otherwise the rows stay as they are.</summary>
+    public void Refresh()
+    {
+        if (Read() != read)
+            Load();
+    }
+
     public void Load()
     {
         loading = true;
+        read = Read();
         // The top bar follows at once, here as in the window, which also listens.
         AreaColours.Apply(services.Settings.ColourCoding);
         Mine.Clear();

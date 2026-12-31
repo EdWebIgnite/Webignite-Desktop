@@ -203,6 +203,8 @@ public sealed class DesignCanvas : Control
         var (page, at) = OnPage(e.GetPosition(this));
         if (EdgeAt(page, at) is { } edge)
         {
+            // A step of its own, so Esc puts back this drag and nothing before it.
+            model.EndStep();
             sizing = Sides(edge, page);
             return;
         }
@@ -267,7 +269,7 @@ public sealed class DesignCanvas : Control
         var (page, at) = OnPage(pointer);
         var kind = adding ?? model.Design.Block(moving)?.Kind;
         // Well off the paper is a change of mind: letting go there does nothing.
-        spot = kind is { } dragged && at.X > -20 && at.X < DocumentPages.Width + 20 ? model.Places.SpotAt(model.Design, dragged, page, at.X, at.Y) : null;
+        spot = kind is { } dragged && at.X > -20 && at.X < DocumentPages.Width + 20 ? model.Places.SpotAt(model.Design, dragged, page, at.X, at.Y, adding is null ? moving : null) : null;
         spotPage = page;
         ScrollAlong(e);
         InvalidateVisual();
@@ -333,6 +335,8 @@ public sealed class DesignCanvas : Control
         {
             // Esc puts back what is being dragged, then lets go of what is picked, and only then closes the window.
             case Key.Escape when dragging || sizing is not null:
+                if (sizing is not null)
+                    model.TakeStepBack();
                 Stop();
                 break;
             case Key.Escape when model.SelectedRow is not null:

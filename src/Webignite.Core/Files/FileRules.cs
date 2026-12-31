@@ -134,7 +134,7 @@ public static class FileLists
         return place < 0 ? int.MaxValue - 1 : place;
     }
 
-    private static readonly string[] DateGroups = ["Today", "Yesterday", "Earlier this week", "Earlier this month", "Earlier this year", "Older"];
+    private static readonly string[] DateGroups = ["Today", "Yesterday", "Earlier this week", "Earlier this month", "Last month", "Earlier this year", "Older"];
 
     private static string DateGroup(DateOnly day, DateOnly today)
     {
@@ -146,6 +146,8 @@ public static class FileLists
             return "Earlier this week";
         if (day.Year == today.Year && day.Month == today.Month)
             return "Earlier this month";
+        if (Dates.MonthStart(day) == Dates.MonthStart(today).AddMonths(-1))
+            return "Last month";
         return day.Year == today.Year ? "Earlier this year" : "Older";
     }
 }
@@ -302,6 +304,10 @@ public static class FilePaths
             return to;
         return here[moved.Length] is '\\' or '/' ? to.TrimEnd('\\', '/') + here[moved.Length..] : path;
     }
+
+    /// <summary>Where a path is once all these were renamed or moved together.</summary>
+    public static string Follow(string path, IReadOnlyList<(string From, string To)> moves) =>
+        moves.Select(m => Follow(path, m.From, m.To)).FirstOrDefault(p => p != path) ?? path;
 
     /// <summary>The folder a path is in, or null at the top of a drive.</summary>
     public static string? Parent(string path)

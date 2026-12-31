@@ -140,7 +140,19 @@ still() {
 
 # Android's own programs can stand still on a slow emulator just after it starts, and the note about that would lie over
 # Ignis. The notes are left out; whether Ignis ever stood still is read from Android's log (running).
-adb root > /dev/null && adb wait-for-device
+# The link to a phone that has only just started can drop for a moment, and asking for root starts it afresh as well, so
+# it is asked again until the phone answers as root.
+for _ in $(seq 40); do
+  if [ "$(timeout 20 adb shell id -u 2> /dev/null | tr -d '\r' || true)" = 0 ]; then break; fi
+  timeout 20 adb root > /dev/null 2>&1 || true
+  timeout 20 adb wait-for-device || true
+  sleep 1
+done
+if [ "$(timeout 20 adb shell id -u | tr -d '\r' || true)" != 0 ]; then
+  echo "FAIL The emulator never let this in as root"
+  adb devices
+  exit 1
+fi
 adb shell settings put global hide_error_dialogs 1
 sleep 10
 for _ in $(seq 10); do

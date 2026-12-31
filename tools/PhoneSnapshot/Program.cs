@@ -661,6 +661,10 @@ Check("A new task reads its day and time from what's typed", ((TaskEditViewModel
 Save("task-new");
 shell.Back();
 Settle();
+Check("Back from a half-typed task asks first", shell.Current is TaskEditViewModel { AskingToLeave: true });
+Save("task-new-leave");
+shell.Back();
+Settle();
 var ticked = myDayPage.Groups[0].Rows[0].Title;
 myDayPage.TickCommand.Execute(myDayPage.Groups[0].Rows[0]);
 Settle();

@@ -67,8 +67,16 @@ public sealed partial class LocalStore
     private CompanySettings Companies() => GetSetting<CompanySettings>("companies") ?? new CompanySettings();
 
     /// <summary>The company a client's quote, invoice or money belongs to when nobody picked one (<see cref="CompanyBilling.For"/>).</summary>
-    public Company? CompanyFor(string? client, string? known = null) =>
-        Companies() is { Companies.Count: > 0 } companies ? CompanyBilling.For(companies, List(), ClientNames.All(ListClients(), client ?? ""), known) : null;
+    public Company? CompanyFor(string? client, string? known = null) => CompanyLookup()(client, known);
+
+    /// <summary>The same for many clients: what it goes by is read once.</summary>
+    public Func<string?, string?, Company?> CompanyLookup()
+    {
+        if (Companies() is not { Companies.Count: > 0 } companies)
+            return (_, _) => null;
+        var (documents, clients) = (List(), ListClients());
+        return (client, known) => CompanyBilling.For(companies, documents, ClientNames.All(clients, client ?? ""), known);
+    }
 
     /// <summary>
     /// Drafts the invoices retainers call for up to today. They are drafts on this PC only;

@@ -92,6 +92,6 @@ public partial class ComposeViewModel
                 To = Recipients.Short(mail.To.Concat(mail.Cc).Concat(mail.Bcc).ToList()), Subject = mail.Subject, Nudge = NudgeMe,
             }],
         };
-        owner.Sent(this, $"Set to send to {Recipients.Short(mail.To)} {SendLater.When(when, DateTimeOffset.Now)}. It waits in Drafts until then; Ignis needs to be open, or it goes when Ignis next starts.");
+        owner.Sent(this, $"Set to send to {Recipients.Short([.. mail.To, .. mail.Cc, .. mail.Bcc])} {SendLater.When(when, DateTimeOffset.Now)}. It waits in Drafts until then; Ignis needs to be open, or it goes when Ignis next starts.");
     }
 }

@@ -686,8 +686,11 @@ public partial class FilesView : FullBleedView
         if (Files is not { } files || files.Selected.Count == 0 || TopLevel.GetTopLevel(this) is not { Clipboard: { } clipboard } top)
             return;
         var items = await StorageItems(top.StorageProvider, files.SelectedPaths);
-        if (items.Count > 0)
-            await clipboard.SetDataAsync(FileCut.Put(items, files.IsCutNow));
+        if (items.Count == 0)
+            return;
+        var paths = files.SelectedPaths;
+        await clipboard.SetDataAsync(FileCut.Put(items, files.IsCutNow));
+        App.Services?.FileClipboard.Shared(paths);
     }
 
     private async Task PasteAsync()
@@ -702,10 +705,6 @@ public partial class FilesView : FullBleedView
             fromWindows = [.. items.Select(i => i.TryGetLocalPath()).OfType<string>()];
             cut = await FileCut.WasCut(clipboard);
         }
-        // Files copied in another program since: those win over what was copied here.
-        var app = App.Services?.FileClipboard;
-        if (app is not null && fromWindows.Count > 0 && !fromWindows.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(app.Paths))
-            app.Clear();
         files.Paste(fromWindows, cut);
         // What was cut has moved, so it can't be pasted a second time.
         if (cut && clipboard is not null)

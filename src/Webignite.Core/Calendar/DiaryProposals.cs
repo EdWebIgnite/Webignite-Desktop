@@ -36,7 +36,7 @@ public static class DiaryProposals
             var moving = second.Start >= first.Start ? second : first;
             var staying = ReferenceEquals(moving, second) ? first : second;
             var length = Length(moving);
-            var others = events.Where(e => e.Id != moving.Id && e.Date == moving.Date && e.Calendar == moving.Calendar && e.Start is not null).ToList();
+            var others = events.Where(e => e.Id != moving.Id && e.Date == moving.Date && (e.Calendar == moving.Calendar || e.Calendar is null || moving.Calendar is null) && e.Start is not null).ToList();
             TimeOnly? start = flag.Kind switch
             {
                 DiaryFlagKind.Clash => FirstFree(End(staying), length, others),

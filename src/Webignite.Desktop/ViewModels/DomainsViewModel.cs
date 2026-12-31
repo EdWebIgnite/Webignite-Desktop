@@ -30,7 +30,6 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     {
         this.services = services;
         Kinds = Enum.GetValues<RenewalKind>().Where(RenewalRules.IsWebsite).Select(k => new DomainKindChoice(RenewalRules.KindLabel(k), k)).ToList();
-        Periods = [new("Every month", 1), new("Every year", 12), new("Every 2 years", 24)];
         ClearForm();
         Refresh();
     }
@@ -38,7 +37,10 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     public IReadOnlyList<DomainKindChoice> Kinds { get; }
-    public IReadOnlyList<DomainPeriodChoice> Periods { get; }
+    private static readonly IReadOnlyList<DomainPeriodChoice> UsualPeriods = [new("Every month", 1), new("Every year", 12), new("Every 2 years", 24)];
+
+    /// <summary>How often it renews: the usual ones, and the one being changed's own when it isn't among them.</summary>
+    [ObservableProperty] public partial IReadOnlyList<DomainPeriodChoice> Periods { get; private set; } = UsualPeriods;
     public IReadOnlyList<string> ClientNames { get; private set; } = [];
     public ObservableCollection<DomainRowViewModel> Soon { get; } = [];
     public ObservableCollection<DomainRowViewModel> Later { get; } = [];
@@ -85,7 +87,9 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         FormClient = renewal.ClientName ?? "";
         FormProvider = renewal.Provider ?? "";
         FormDate = renewal.RenewsOn.ToDateTime(TimeOnly.MinValue);
-        FormPeriod = Periods.FirstOrDefault(p => p.Months == renewal.PeriodMonths) ?? Periods[1];
+        Periods = UsualPeriods.Any(p => p.Months == renewal.PeriodMonths) ? UsualPeriods
+            : [.. UsualPeriods, new DomainPeriodChoice(RenewalRules.Repeats(renewal.PeriodMonths), renewal.PeriodMonths)];
+        FormPeriod = Periods.First(p => p.Months == renewal.PeriodMonths);
         FormCost = renewal.Cost?.ToString("0.00", CultureInfo.InvariantCulture) ?? "";
         FormPrice = renewal.Price?.ToString("0.00", CultureInfo.InvariantCulture) ?? "";
         FormRemind = renewal.RemindDaysBefore.ToString();
@@ -110,7 +114,8 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         editing = null;
         FormName = FormClient = FormProvider = FormCost = FormPrice = FormNotes = FormMessage = "";
         FormKind = Kinds[0];
-        FormPeriod = Periods[1];
+        Periods = UsualPeriods;
+        FormPeriod = UsualPeriods[1];
         FormRemind = "30";
         FormDate = Today.AddYears(1).ToDateTime(TimeOnly.MinValue);
     }
@@ -125,15 +130,18 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             FormMessage = "Type amounts as numbers, like 99 or 250,00, or leave them empty.";
             return;
         }
-        // Onto the renewal as it is stored now: it may have been renewed since this opened.
-        var stored = editing is { } was ? Stored(was) ?? was : null;
-        var renewal = (stored ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = Today, Created = DateTimeOffset.UtcNow }) with
+        if (FormDate is not { } date)
+        {
+            FormMessage = "Pick the date it renews on.";
+            return;
+        }
+        var renewal = (editing ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = Today, Created = DateTimeOffset.UtcNow }) with
         {
             Name = FormName.Trim(),
             Kind = FormKind.Kind,
             ClientName = Blank(FormClient),
             Provider = Blank(FormProvider),
-            RenewsOn = FormDate is { } d ? DateOnly.FromDateTime(d) : Today,
+            RenewsOn = DateOnly.FromDateTime(date),
             PeriodMonths = FormPeriod.Months,
             Cost = cost,
             Price = price,
@@ -145,7 +153,8 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             FormMessage = problem;
             return;
         }
-        services.Store.SaveRenewal(renewal);
+        // Onto the renewal as it is stored now: it may have been renewed since this opened.
+        services.Store.SaveRenewal(editing is { } opened && Stored(opened) is { } now ? RenewalRules.ChangeOnto(now, opened, renewal) : renewal);
         services.CatchUpNow();
         ClearForm();
         ShowForm = false;

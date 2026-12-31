@@ -48,7 +48,10 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
 
     // The form: a new one, or the one being changed.
     public static IReadOnlyList<Choice<RenewalKind>> Kinds { get; } = [.. RenewalRules.PlannerKinds.Select(k => new Choice<RenewalKind>(RenewalRules.KindLabel(k), k))];
-    public static IReadOnlyList<Choice<int>> Repeats { get; } = [.. RenewalRules.RepeatChoices.Select(m => new Choice<int>(RenewalRules.Repeats(m), m))];
+    private static readonly IReadOnlyList<Choice<int>> UsualRepeats = [.. RenewalRules.RepeatChoices.Select(m => new Choice<int>(RenewalRules.Repeats(m), m))];
+
+    /// <summary>How often it repeats: the usual ones, and the one being changed's own when it isn't among them.</summary>
+    [ObservableProperty] public partial IReadOnlyList<Choice<int>> Repeats { get; private set; } = UsualRepeats;
 
     /// <summary>Who it can be for: nobody in particular, each person worked for (the family among them), each company.</summary>
     public IReadOnlyList<Choice<string?>> ForChoices =>
@@ -70,7 +73,7 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial Choice<string?>? For { get; set; }
     [ObservableProperty] public partial DateTime? Date { get; set; }
-    [ObservableProperty] public partial Choice<int> Repeat { get; set; } = Repeats[0];
+    [ObservableProperty] public partial Choice<int> Repeat { get; set; } = UsualRepeats[0];
     [ObservableProperty] public partial string Cost { get; set; } = "";
     [ObservableProperty] public partial string Provider { get; set; } = "";
     [ObservableProperty] public partial string RemindDays { get; set; } = "30, 7";
@@ -142,7 +145,7 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
         }
         var before = EditingId is { } id ? services.Store.ListRenewals().FirstOrDefault(r => r.Id == id) : null;
         var who = For?.Value;
-        var renewal = (before ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = DateOnly.FromDateTime(date), Created = DateTimeOffset.UtcNow }) with
+        var form = (opened ?? before ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = DateOnly.FromDateTime(date), Created = DateTimeOffset.UtcNow }) with
         {
             Kind = Kind.Value,
             Name = Name.Trim(),
@@ -152,9 +155,11 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
             PeriodMonths = Repeat.Value,
             Cost = cost,
             Provider = Blank(Provider),
-            RemindDays = days.Count == 0 ? null : days,
+            RemindDays = days,
             Notes = Blank(Notes),
         };
+        // Onto the renewal as it is stored now: it may have been renewed since this opened.
+        var renewal = before is not null && opened is not null ? RenewalRules.ChangeOnto(before, opened, form) : form;
         var problems = RenewalRules.CheckPlanner(renewal);
         if (problems.Count > 0)
         {
@@ -178,6 +183,8 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
     private void Clear()
     {
         EditingId = null;
+        opened = null;
+        Repeats = UsualRepeats;
         Name = Cost = Provider = Notes = Message = "";
         Date = null;
         Kind = Kinds[1];
@@ -187,15 +194,21 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
 
     private static string? Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    // The renewal as it was when it was put in the form.
+    private Renewal? opened;
+
     /// <summary>Puts a renewal in the form to change it.</summary>
     public void Edit(Renewal renewal)
     {
         EditingId = renewal.Id;
+        opened = renewal;
         Kind = Kinds.FirstOrDefault(k => k.Value == renewal.Kind) ?? Kinds[^1];
         Name = renewal.Name;
         For = ForChoices.FirstOrDefault(f => f.Value == (renewal.For is { } p ? "p:" + p : renewal.CompanyId is { } c ? "c:" + c : null)) ?? ForChoices[0];
         Date = renewal.RenewsOn.ToDateTime(TimeOnly.MinValue);
-        Repeat = Repeats.FirstOrDefault(r => r.Value == renewal.PeriodMonths) ?? Repeats[0];
+        Repeats = UsualRepeats.Any(r => r.Value == renewal.PeriodMonths) ? UsualRepeats
+            : [.. UsualRepeats, new Choice<int>(RenewalRules.Repeats(renewal.PeriodMonths), renewal.PeriodMonths)];
+        Repeat = Repeats.First(r => r.Value == renewal.PeriodMonths);
         Cost = renewal.Cost is { } cost ? cost.ToString("0.##", CultureInfo.CurrentCulture) : "";
         Provider = renewal.Provider ?? "";
         RemindDays = RenewalRules.ShowDays(RenewalRules.ReminderDays(renewal));

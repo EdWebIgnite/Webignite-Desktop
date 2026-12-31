@@ -104,6 +104,42 @@ public static class XeroDocuments
         System.Text.Json.JsonSerializer.Serialize(a with { Updated = b.Updated, Xero = a.Xero with { Checked = b.Xero.Checked } }, DocumentJson.Options)
         == System.Text.Json.JsonSerializer.Serialize(b, DocumentJson.Options);
 
+    /// <summary>
+    /// The document to draw a PDF from, saying what Xero has: its lines, dates and amounts as they are there now, with
+    /// the client, company and design it has here. Only for drawing: what is kept here stays as it is.
+    /// </summary>
+    public static StoredDocument AsInXero(StoredDocument stored, XeroSalesDocument row) => stored with
+    {
+        Document = stored.Document with
+        {
+            Customer = string.IsNullOrWhiteSpace(row.ContactName) ? stored.Document.Customer : stored.Document.Customer with { Name = row.ContactName },
+            Date = row.Date ?? stored.Document.Date,
+            DueOrExpiryDate = row.DueOrExpiry ?? stored.Document.DueOrExpiryDate,
+            Reference = row.Reference,
+            Currency = row.Currency ?? stored.Document.Currency,
+            Lines = row.Lines,
+            // Xero has a discount on the whole document, an invoice's notes and its terms as lines, and the printed
+            // fields behind the reference, so none of them is said twice.
+            DocumentDiscountAmount = null,
+            DocumentDiscountPercent = null,
+            Fields = [],
+            Notes = row.Kind == DocumentKind.Quote ? row.Summary : null,
+            Terms = row.Kind == DocumentKind.Quote ? row.Terms : null,
+            Subtotal = row.Subtotal,
+            TaxTotal = row.Tax,
+            Total = row.Total,
+            AmountPaid = row.AmountPaid,
+            BalanceDue = row.AmountDue,
+        },
+        Xero = WithAmounts(stored.Xero, row),
+    };
+
+    /// <summary>The same document, with only what is paid and owed as Xero has it now.</summary>
+    public static StoredDocument WithAmounts(StoredDocument stored, XeroSalesDocument row) => stored with { Xero = WithAmounts(stored.Xero, row) };
+
+    private static XeroLink WithAmounts(XeroLink link, XeroSalesDocument row) =>
+        link with { Number = row.Number ?? link.Number, AmountDue = row.AmountDue ?? link.AmountDue, AmountPaid = row.AmountPaid ?? link.AmountPaid };
+
     /// <summary>The document as kept here, from Xero's copy; one brought in before keeps its id, company, chasing and when it was added.</summary>
     public static StoredDocument ToStored(XeroSalesDocument row, DateTimeOffset now, StoredDocument? before, string? companyId = null)
     {

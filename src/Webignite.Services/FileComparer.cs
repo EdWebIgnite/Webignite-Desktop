@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Webignite.Core;
 using Webignite.Core.Files;
 
 namespace Webignite.Services;
@@ -27,10 +28,8 @@ public static class FileComparer
     /// <summary>The most files looked at in a folder, so a whole disk picked by mistake doesn't run for an hour.</summary>
     public const int MostFiles = 200_000;
 
-    private static readonly EnumerationOptions Inside = new()
-    {
-        RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
-    };
+    private static IEnumerable<FileInfo> Inside(string folder) =>
+        FolderWalk.Below(folder, FileAttributes.Hidden | FileAttributes.System).OfType<FileInfo>().Where(f => !FolderWalk.IsLink(f));
 
     /// <summary>Two files: line by line when both are text of a sensible size, otherwise byte for byte.</summary>
     public static FileComparison Files(string left, string right, bool ignoreSpaces)
@@ -41,12 +40,14 @@ public static class FileComparer
             var (leftBytes, rightBytes) = (File.ReadAllBytes(left), File.ReadAllBytes(right));
             if (TextCompare.LooksLikeText(leftBytes.AsSpan(0, Math.Min(leftBytes.Length, 8192))) && TextCompare.LooksLikeText(rightBytes.AsSpan(0, Math.Min(rightBytes.Length, 8192))))
             {
-                var leftLines = TextCompare.Lines(Text(leftBytes));
-                var rightLines = TextCompare.Lines(Text(rightBytes));
+                var leftLines = TextCompare.Lines(TextFiles.Decode(leftBytes));
+                var rightLines = TextCompare.Lines(TextFiles.Decode(rightBytes));
                 if (leftLines.Length <= TextCompare.MostLines && rightLines.Length <= TextCompare.MostLines)
                 {
                     var rows = TextCompare.Rows(leftLines, rightLines, ignoreSpaces);
-                    return new FileComparison(rows, rows.All(r => r.Kind == DiffKind.Same), TextCompare.Summary(rows));
+                    var alike = leftBytes.AsSpan().SequenceEqual(rightBytes);
+                    var sameLines = rows.All(r => r.Kind == DiffKind.Same);
+                    return new FileComparison(rows, alike, sameLines && !alike ? TextCompare.SameLines(leftLines, rightLines) : TextCompare.Summary(rows));
                 }
             }
             var match = leftBytes.AsSpan().SequenceEqual(rightBytes);
@@ -61,13 +62,6 @@ public static class FileComparer
         ? "The two files are exactly the same."
         : "The two files are different" + (leftSize == rightSize ? ", though the same size." : $": {FileSizes.Format(leftSize)} on the left, {FileSizes.Format(rightSize)} on the right.")
             + " They aren't text (or are too long), so there are no lines to show.";
-
-    // Text as it is nearly always saved: UTF-8, or with a mark at the start that says otherwise.
-    private static string Text(byte[] bytes)
-    {
-        using var reader = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
-    }
 
     /// <summary>Two folders, file by file. Null with why when a folder holds too many files.</summary>
     public static (IReadOnlyList<FolderRow>? Rows, string Summary) Folders(string left, string right, CancellationToken cancel = default)
@@ -88,7 +82,7 @@ public static class FileComparer
     private static List<FolderItem>? Listing(string folder, CancellationToken cancel)
     {
         var items = new List<FolderItem>();
-        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", Inside))
+        foreach (var file in Inside(folder))
         {
             cancel.ThrowIfCancellationRequested();
             if (items.Count >= MostFiles)
@@ -156,7 +150,7 @@ public static class FileComparer
     {
         var (cutShort, onlineOnly) = (false, 0);
         var files = new List<(string Path, long Size)>();
-        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", Inside))
+        foreach (var file in Inside(folder))
         {
             cancel.ThrowIfCancellationRequested();
             if (files.Count >= MostFiles)

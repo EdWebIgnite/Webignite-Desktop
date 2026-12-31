@@ -108,6 +108,12 @@ public sealed partial class FilesViewModel
         {
             return;
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A USB stick taken out, or the folder deleted meanwhile. What was found before that stays.
+            if (searching == stop)
+                Say($"Couldn't search {root}: {e.Message}", problem: true);
+        }
         // The last batch is posted to the screen's thread; finish after it.
         Dispatcher.UIThread.Post(() =>
         {

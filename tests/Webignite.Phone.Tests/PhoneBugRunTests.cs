@@ -73,6 +73,70 @@ public sealed class PhoneBugRunTests : IAsyncDisposable
         Assert.Equal(("Thandi Mokoena", "thandi@karoo.example"), (to.Name, to.Address));
     }
 
+    [Fact] // X102
+    public void A_half_typed_task_or_entry_asks_before_it_goes()
+    {
+        var depth = shell.Depth;
+        foreach (var page in new TypedPage[] { new TaskEditViewModel(shell), new EntryEditViewModel(shell, DateOnly.FromDateTime(shell.Services.Now.DateTime)) })
+        {
+            // Nothing typed: Back goes at once.
+            shell.Go(page);
+            Assert.True(shell.Back());
+            Assert.Equal(depth, shell.Depth);
+        }
+
+        var task = new TaskEditViewModel(shell) { Name = "Phone the bank" };
+        shell.Go(task);
+        Assert.True(shell.Back());
+        Assert.True(task.AskingToLeave);
+        Assert.Same(task, shell.Current);
+        task.StayCommand.Execute(null);
+        Assert.False(task.AskingToLeave);
+
+        // A widget tapped: it goes, and the note opens it again as it was.
+        shell.Home();
+        Assert.NotSame(task, shell.Current);
+        Assert.Equal(("Your new task isn't saved yet.", "Open it"), (shell.Note!.Text, shell.Note.ActionText));
+        shell.Note.Act();
+        Assert.Same(task, shell.Current);
+        Assert.Equal("Phone the bank", task.Name);
+
+        // Back twice leaves it, and nothing is said.
+        shell.Back();
+        shell.Back();
+        Assert.Equal(depth, shell.Depth);
+
+        // Saved: no question.
+        var entry = new EntryEditViewModel(shell, DateOnly.FromDateTime(shell.Services.Now.DateTime)) { Name = "Coffee with Pieter" };
+        shell.Go(entry);
+        entry.SaveCommand.Execute(null);
+        Assert.Equal(depth, shell.Depth);
+        Assert.Single(shell.Services.Queue.Waiting());
+    }
+
+    [Fact] // X105
+    public void Write_from_all_inboxes_is_from_the_everyday_mailbox()
+    {
+        Mailbox("accounts@webignite.example", invoices: true);
+        var everyday = Mailbox("eddie@webignite.example");
+        shell.ShowAllInboxes();
+        var list = Assert.IsType<MailListViewModel>(shell.Current);
+        Assert.True(list.IsAllInboxes);
+        list.WriteCommand.Execute(null);
+        Assert.Equal(everyday.Address, Assert.IsType<ComposeViewModel>(shell.Current).From.Address);
+    }
+
+    [Fact] // X109
+    public void The_unread_widget_counts_mail_further_back_than_the_newest_200()
+    {
+        var box = Mailbox("eddie@webignite.example");
+        shell.Services.Store.SaveMailSummaries(Enumerable.Range(1, 1200).Select(n => new MailSummary
+        {
+            AccountId = box.Id, Folder = "INBOX", Uid = (uint)n, Subject = "Mail " + n, Date = DateTimeOffset.UtcNow.AddMinutes(-n), Seen = n > 3 && n != 1100,
+        }));
+        Assert.Equal("4 unread", PhoneWidgets.Mail(shell.Services).Heading);
+    }
+
     [Fact] // B9
     public void The_next_week_chip_is_the_coming_monday_wherever_the_week_starts()
     {

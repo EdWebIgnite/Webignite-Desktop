@@ -145,7 +145,9 @@ public static class BulkRename
         return [.. names.Select((name, i) =>
         {
             var to = planned[i];
-            var problem = FileNames.Problem(to)
+            var extension = folders?.Contains(name) == true ? "" : Path.GetExtension(name);
+            var problem = (to == extension && name != extension ? "Nothing would be left of this name." : null)
+                ?? FileNames.Problem(to)
                 ?? (counts[to] > 1 ? "Two would get this name." : null)
                 ?? (taken.Contains(to) ? "Something else here already has this name." : null);
             return new Change(name, to, problem);
@@ -190,7 +192,8 @@ public static class CopyProgress
             < 10 => "A few seconds left",
             < 60 => "Less than a minute left",
             < 90 => "About a minute left",
-            < 3600 => $"About {Math.Round(seconds / 60)} minutes left",
+            < 59.5 * 60 => $"About {Math.Round(seconds / 60)} minutes left",
+            < 63 * 60 => "About an hour left",
             _ => $"About {Math.Round(seconds / 3600, 1).ToString(CultureInfo.CurrentCulture)} hours left",
         };
     }

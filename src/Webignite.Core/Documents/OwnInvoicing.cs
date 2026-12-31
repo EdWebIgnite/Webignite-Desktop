@@ -219,9 +219,13 @@ public static partial class OwnInvoicing
 
     // Void and credit notes
 
-    /// <summary>An invoice made here with nothing paid or credited yet can be voided: it stops being owed.</summary>
+    /// <summary>
+    /// An invoice made here with nothing paid or credited yet can be voided: it stops being owed. One its deposits cover
+    /// in full counts as paid from the start, yet nothing was paid on it, so it can be voided too, which frees them.
+    /// </summary>
     public static bool CanVoid(StoredDocument s) =>
-        s.Status == DocumentStatus.Issued && s.Document.Kind == DocumentKind.Invoice && s.Settled is null && Paid(s) == 0 && Credited(s) == 0;
+        s.Status == DocumentStatus.Issued && s.Document.Kind == DocumentKind.Invoice && Paid(s) == 0 && Credited(s) == 0
+        && (s.Settled is null || s.Settled.As == Settlement.Paid && Deposits.Taken(s) > 0);
 
     /// <summary>The button in the question that voids it: nothing is voided without this yes.</summary>
     public const string VoidYes = "Yes, void it";

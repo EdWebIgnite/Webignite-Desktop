@@ -240,7 +240,7 @@ public sealed partial class TasksDrawerPart : ViewModelBase, IDisposable
     internal void Tick(DayTask task)
     {
         if (task.Task is { } projectTask)
-            Quietly(() => services.Projects.ChangeTask(projectTask.Id, t => t with { Done = true }));
+            Quietly(() => TaskTicks.Tick(services, projectTask.Id, true, Refresh));
         else if (task.Todo is { } todo)
         {
             services.Store.ChangeTask(todo.Id, t => t with { Done = true, DoneAt = DateTimeOffset.UtcNow });

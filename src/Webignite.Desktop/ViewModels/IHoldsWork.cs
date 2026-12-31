@@ -14,4 +14,10 @@ public interface IHoldsWork
     /// without asking: results that take long to find again.
     /// </summary>
     bool WorthKeeping => HoldsWork;
+
+    /// <summary>
+    /// Asked when a person closes this tab, window or side: saves what saves itself, as closing the app does. True when
+    /// nothing is left that would be lost, so something only open to look at never keeps a tab from closing.
+    /// </summary>
+    bool ReadyToClose() => !HoldsWork;
 }

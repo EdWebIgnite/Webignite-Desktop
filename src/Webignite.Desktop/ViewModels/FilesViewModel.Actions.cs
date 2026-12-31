@@ -45,7 +45,7 @@ public sealed partial class FilesViewModel
         var now = new Dictionary<string, FileHit>(StringComparer.OrdinalIgnoreCase);
         foreach (var hit in hits.Values)
         {
-            var path = moves.Select(m => FilePaths.Follow(hit.Entry.Path, m.From, m.To)).FirstOrDefault(p => p != hit.Entry.Path) ?? hit.Entry.Path;
+            var path = FilePaths.Follow(hit.Entry.Path, moves);
             now[path] = path == hit.Entry.Path ? hit : hit with { Entry = hit.Entry with { Path = path, Name = Path.GetFileName(path) } };
         }
         searchHits = now;
@@ -183,6 +183,11 @@ public sealed partial class FilesViewModel
         if (NotInTagView())
             return;
         var clipboard = services.FileClipboard;
+        if (fromWindows is not null)
+        {
+            clipboard.Check(fromWindows);
+            MarkCut();
+        }
         var paths = clipboard.Paths.Count > 0 ? clipboard.Paths : fromWindows ?? [];
         paths = [.. paths.Where(p => File.Exists(p) || Directory.Exists(p))];
         if (paths.Count == 0)
@@ -334,8 +339,22 @@ public sealed partial class FilesViewModel
                 pick(first);
         }
         else
-            foreach (var row in Selected.Where(r => !r.IsFolder))
+            OpenEach([.. Selected]);
+    }
+
+    // Several at once: folders in tabs of their own, pictures together in the viewer, the rest in their own programs.
+    private void OpenEach(IReadOnlyList<FileRowViewModel> rows)
+    {
+        var pictures = rows.Where(r => !r.IsFolder && FileKinds.IsPicture(r.Name)).Select(r => r.Entry.Path).ToList();
+        foreach (var row in rows.Where(r => !r.IsFolder).Reverse())
+            Remember(row.Entry.Path);
+        foreach (var row in rows)
+            if (row.IsFolder)
+                OpenInNewTab(row);
+            else if (!FileKinds.IsPicture(row.Name))
                 Try(() => FileOps.Open(row.Entry.Path), "Couldn't open it");
+        if (pictures.Count > 0)
+            services.Go.Picture(pictures[0], pictures.Count > 1 ? pictures : null);
     }
 
     /// <summary>Ctrl+click or a middle click on a folder: it opens in a Files tab of its own.</summary>

@@ -324,6 +324,7 @@ public sealed class MailSetupTests
         setup.Check = (account, _) => Task.FromResult(new MailChecked(account, "The mail server didn't accept the password.", Refused: true));
         await setup.SaveCommand.ExecuteAsync(null);
         Assert.StartsWith("Microsoft signed you in, but its mail server didn't let Ignis in.", setup.Message, StringComparison.Ordinal);
+        Assert.Contains("another account than sipho@hotmail.com", setup.Message, StringComparison.Ordinal); // M85
         Assert.DoesNotContain("password", setup.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(app.Store.ListMailAccounts());
         Assert.Null(services.Secrets.Read("Mail/sipho@hotmail.com"));

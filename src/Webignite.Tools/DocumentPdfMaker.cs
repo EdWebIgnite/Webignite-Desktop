@@ -427,6 +427,7 @@ public static class DocumentPdfMaker
             var hasDiscount = columns.Any(c => c.Column.Kind == DesignColumnKind.Discount);
             var text = (float)(block.Size ?? size);
             var step = text * 13 / 9.5f;
+            var face = block.Bold ? bold : plain;
             var ink = block.Colour is { } own ? Colour(own) : inks.Ink;
             var headInk = table.HeadInk is { } picked ? Colour(picked) : table.HeadFill is { } behind && ColourInk.IsLight(behind) ? SKColors.White : inks.Muted;
             var top = y;
@@ -471,7 +472,7 @@ public static class DocumentPdfMaker
                 {
                     // Words only: they run across from where the words start.
                     var from = columns.First(c => DesignEditing.IsWords(c.Column.Kind)).X;
-                    cells.Add((Broken(line.Description, text, margin + width - from), from, margin + width - from, DesignAlign.Left));
+                    cells.Add((Broken(line.Description, face, text, margin + width - from), from, margin + width - from, DesignAlign.Left));
                 }
                 else
                 {
@@ -480,14 +481,14 @@ public static class DocumentPdfMaker
                         var words = column.Kind switch
                         {
                             DesignColumnKind.Index => number.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                            DesignColumnKind.Item => hasWords ? line.Item : line.Item ?? line.Description,
+                            DesignColumnKind.Item => hasWords ? line.Item : line.ItemOnly(hasDiscount),
                             DesignColumnKind.Description => line.Words(hasItem, hasDiscount),
                             DesignColumnKind.Quantity => line.Quantity,
                             DesignColumnKind.Price => line.Price,
                             DesignColumnKind.Discount => line.Discount,
                             _ => line.Amount,
                         } ?? "";
-                        cells.Add((DesignEditing.IsWords(column.Kind) ? Broken(words, text, wide) : [words], left, wide, IsLeft(column.Kind) ? DesignAlign.Left : DesignAlign.Right));
+                        cells.Add((DesignEditing.IsWords(column.Kind) ? Broken(words, face, text, wide) : [words], left, wide, IsLeft(column.Kind) ? DesignAlign.Left : DesignAlign.Right));
                     }
                 }
                 var tall = Math.Max(1, cells.Max(c => c.Lines.Count));
@@ -510,7 +511,7 @@ public static class DocumentPdfMaker
                     }
                     foreach (var (lines, left, wide, align) in cells)
                         for (var i = 0; i < now && done + i < lines.Count; i++)
-                            PutWhole(lines[done + i], block.Bold ? bold : plain, text, ink, left, wide, y + 16 * text / 9.5f + i * step, align);
+                            PutWhole(lines[done + i], face, text, ink, left, wide, y + 16 * text / 9.5f + i * step, align);
                     y += height;
                     done += now;
                     if (table.Rules)
@@ -532,7 +533,7 @@ public static class DocumentPdfMaker
 
         private static float HeadSize(DesignColumnKind kind) => IsLeft(kind) ? 7.5f : 8;
 
-        private List<string> Broken(string words, float text, float wide) => [.. words.Split('\n').SelectMany(l => Wrap(l, plain, text, wide))];
+        private static List<string> Broken(string words, SKTypeface face, float text, float wide) => [.. words.Split('\n').SelectMany(l => Wrap(l, face, text, wide))];
 
         // A block's place on a page grows as its strips are drawn.
         private void Placed(string id, float x, float top, float w, float height)

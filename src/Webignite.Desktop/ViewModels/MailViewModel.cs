@@ -410,12 +410,15 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     }
 
     /// <summary>Re-reads mailboxes, folders and categories from this PC, keeping the open folder if it still exists.</summary>
-    public void Reload()
+    public void Reload() => Reload(null);
+
+    /// <param name="openKey">The folder to have open afterwards, when the one that is open goes by another name now.</param>
+    internal void Reload(string? openKey)
     {
         Composer?.LookForNewerVersion();
         accounts = services.Store.ListMailAccounts();
         var before = CurrentCategory;
-        var currentKey = before?.Key ?? CurrentFolder?.Key;
+        var currentKey = before?.Key ?? openKey ?? CurrentFolder?.Key;
         Mailboxes.Clear();
         Mailboxes.Add(MailboxNodeViewModel.Smart(this, accounts.Count > 1
             ? accounts.Sum(a => services.Store.ListMailFolders(a.Id).FirstOrDefault(f => f.Role == FolderRole.Inbox)?.Unread ?? 0)

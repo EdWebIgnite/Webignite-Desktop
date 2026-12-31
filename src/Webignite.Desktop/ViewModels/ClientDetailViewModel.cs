@@ -268,7 +268,7 @@ public partial class ClientDetailViewModel : ViewModelBase
         // Deleted elsewhere while only being looked at: saving would bring the client back, here and on the other PC.
         if (!isNew && services.Clients.Get(client.Id) is null && !DetailsTyped())
             return true;
-        return (isNew && string.IsNullOrWhiteSpace(Name)) || TrySave();
+        return (isNew && string.IsNullOrWhiteSpace(Name)) || TrySave() && KeepLogin();
     }
 
     /// <summary>The client this page is for, so the list can mark it as the open one.</summary>
@@ -279,7 +279,8 @@ public partial class ClientDetailViewModel : ViewModelBase
     {
         // Only the client page goes. Quotes, invoices and to-dos stay as they are. It asked first, in a flyout on the button,
         // and Undo still brings it back.
-        var gone = client;
+        // As it is stored now, which may hold more than this page has read since it opened.
+        var gone = services.Clients.Get(client.Id) ?? client;
         var logins = services.Clients.Delete(gone.Id);
         close();
         services.OfferUndo($"Deleted {gone.Name}", () =>
@@ -372,8 +373,10 @@ public partial class ClientDetailViewModel : ViewModelBase
     /// <summary>A task in one of their projects ticked off, with Undo.</summary>
     public void Finish(ProjectTask task)
     {
-        services.Projects.ChangeTask(task.Id, t => t with { Done = true });
+        var (saved, _) = TaskTicks.Tick(services, task.Id, true, TasksChanged);
         TasksChanged();
+        if (saved?.BackOn is not null)
+            return;
         services.OfferUndo($"Ticked off {task.Title}", () =>
         {
             services.Projects.ChangeTask(task.Id, t => t with { Done = false });

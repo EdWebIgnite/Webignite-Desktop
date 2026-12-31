@@ -52,6 +52,9 @@ public static class HtmlFacts
         StringBuilder? titleWords = null, headingWords = null, linkWords = null;
         (string Href, bool NoFollow) link = ("", false);
 
+        // Inside a drawing, a <title> is the drawing's own.
+        var drawings = 0;
+
         var at = 0;
         while (at < text.Length)
         {
@@ -94,6 +97,9 @@ public static class HtmlFacts
             {
                 switch (name)
                 {
+                    case "svg":
+                        drawings = Math.Max(0, drawings - 1);
+                        break;
                     case "title" when titleWords is not null:
                         if (title.Length == 0)
                             title = Tidy(titleWords);
@@ -115,7 +121,10 @@ public static class HtmlFacts
             string Get(string key) => attributes.GetValueOrDefault(key, "").Trim();
             switch (name)
             {
-                case "title":
+                case "svg" when !tag.EndsWith("/"):
+                    drawings++;
+                    break;
+                case "title" when drawings == 0:
                     titleWords = new StringBuilder();
                     break;
                 case "h1":
@@ -134,7 +143,7 @@ public static class HtmlFacts
                     var metaName = Get("name").ToLowerInvariant();
                     if (metaName == "description" && description.Length == 0)
                         description = Tidy(Get("content"));
-                    else if (metaName is "robots" or "googlebot" && Has(Get("content").Replace(',', ' '), "noindex"))
+                    else if (metaName is "robots" or "googlebot" && KeepsOut(Get("content")))
                         noIndex = true;
                     break;
                 case "link":
@@ -149,8 +158,9 @@ public static class HtmlFacts
                     break;
                 case "img":
                     var source = Get("src");
-                    if (source.Length == 0)
-                        source = Get("data-src");
+                    // One that loads late: the real one waits beside a blank stand-in.
+                    if (source.Length == 0 || source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                        source = LateSources.Select(Get).FirstOrDefault(s => s.Length > 0) ?? "";
                     if (source.Length == 0 || source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
                         break;
                     images.Add(source);
@@ -158,6 +168,11 @@ public static class HtmlFacts
                     if (!attributes.ContainsKey("alt") && !Has(Get("role"), "presentation") && Get("aria-hidden") != "true")
                         noAlt.Add(source);
                     linkWords?.Append(' ').Append(Get("alt")).Append(' ');
+                    break;
+                case "noscript":
+                    // Only for a browser without JavaScript: nobody else sees it, a Facebook pixel for one.
+                    if (text.IndexOf("</noscript", at, StringComparison.OrdinalIgnoreCase) is >= 0 and var over)
+                        at = over;
                     break;
                 case "script" or "style":
                     if (name == "script" && Get("src").Length > 0)
@@ -186,6 +201,28 @@ public static class HtmlFacts
             headingWords?.Append(words);
             linkWords?.Append(words);
         }
+    }
+
+    // Where the usual ways of loading a picture late keep its address.
+    private static readonly string[] LateSources = ["data-src", "data-lazy-src", "data-original"];
+
+    /// <summary>
+    /// Whether what a page or its server says to search engines keeps it out of Google: "noindex", or "none", which is
+    /// the same with its links left alone. Said to one engine by name ("otherbot: noindex"), only Google's counts.
+    /// </summary>
+    public static bool KeepsOut(string? robots)
+    {
+        var to = "";
+        foreach (var part in (robots ?? "").Split(','))
+        {
+            var words = part.Trim();
+            var colon = words.IndexOf(':');
+            if (colon > 0 && !words.StartsWith("max-", StringComparison.OrdinalIgnoreCase) && !words.StartsWith("unavailable_after", StringComparison.OrdinalIgnoreCase))
+                (to, words) = (words[..colon].Trim(), words[(colon + 1)..]);
+            if ((to.Length == 0 || to.Equals("googlebot", StringComparison.OrdinalIgnoreCase)) && (Has(words, "noindex") || Has(words, "none")))
+                return true;
+        }
+        return false;
     }
 
     // Where a tag ends: the first > that isn't inside a quoted value.

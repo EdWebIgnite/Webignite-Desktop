@@ -33,6 +33,9 @@ public sealed record AgendaItem(DateOnly Date, AgendaKind Kind, string Title, Ti
     /// <summary>For an entry: it takes none of the day's time (<see cref="CalendarEvent.Free"/>), so it isn't counted as a meeting.</summary>
     public bool Free { get; init; }
 
+    /// <summary>For an entry: time set aside for a task by Plan my day (<see cref="DayPlan.IsBlock"/>), not a meeting.</summary>
+    public bool ForTask { get; init; }
+
     /// <summary>Timed items first in time order, then all-day items.</summary>
     public (int, TimeOnly, AgendaKind) SortKey => (Time is null ? 1 : 0, Time ?? TimeOnly.MinValue, Kind);
 }
@@ -48,7 +51,7 @@ public static class Agenda
         bool InRange(DateOnly date) => date >= from && date <= to;
 
         foreach (var e in events.Where(e => InRange(e.Date)))
-            items.Add(new AgendaItem(e.Date, AgendaKind.Event, e.Title, e.Start, e.Id) { End = e.End, Calendar = e.Calendar, Free = e.Free, EventKind = Layout.EventKinds.Guess(e) });
+            items.Add(new AgendaItem(e.Date, AgendaKind.Event, e.Title, e.Start, e.Id) { End = e.End, Calendar = e.Calendar, Free = e.Free, ForTask = DayPlan.IsBlock(e), EventKind = Layout.EventKinds.Guess(e) });
 
         foreach (var t in tasks.Where(t => t.Due is { } due && InRange(due)))
             items.Add(new AgendaItem(t.Due!.Value, AgendaKind.Task, t.Title, t.DueTime, t.Id, t.Done));

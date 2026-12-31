@@ -96,7 +96,7 @@ public static class Deposits
     /// <summary>Why a deposit invoice can't be voided or credited, or null when nothing stops it.</summary>
     public static string? Locked(StoredDocument deposit, IEnumerable<StoredDocument> all) =>
         TakenBy(deposit, all) is { } final
-            ? $"{OwnInvoicing.NumberOf(final) ?? "The final invoice"} already takes this deposit off. Void or credit that invoice first, or nobody is billed for it."
+            ? $"{OwnInvoicing.NumberOf(final) ?? "The final invoice"} already takes this deposit off. Void that invoice first, or nobody is billed for it."
             : null;
 
     /// <summary>

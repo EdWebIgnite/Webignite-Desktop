@@ -41,7 +41,9 @@ public sealed class FileComparerTests : IDisposable
     {
         var plain = Write("plain.txt", "Café\n");
         var marked = WriteBytes("marked.txt", [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("Café\n")]);
-        Assert.True(FileComparer.Files(plain, marked, ignoreSpaces: false).Same);
+        var result = FileComparer.Files(plain, marked, ignoreSpaces: false);
+        Assert.All(result.Rows!, r => Assert.Equal(DiffKind.Same, r.Kind));
+        Assert.StartsWith("The words are the same. The files differ only in how they were saved", result.Summary, StringComparison.Ordinal);
     }
 
     [Fact]

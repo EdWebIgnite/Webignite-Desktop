@@ -119,7 +119,6 @@ public static class PictureTools
     // Saved in the file's own format, through a temporary file so a failed save never leaves half a picture.
     private static void SaveInPlace(SKBitmap bitmap, string path)
     {
-        using var image = SKImage.FromBitmap(bitmap);
         var format = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".jpg" or ".jpeg" => SKEncodedImageFormat.Jpeg,
@@ -127,13 +126,46 @@ public static class PictureTools
             ".bmp" => SKEncodedImageFormat.Bmp,
             _ => SKEncodedImageFormat.Png,
         };
+        // PNG and WebP: marked with the colours the file was saved in, which goes in the new one.
+        SKColorSpace? colours = null;
+        if (format is SKEncodedImageFormat.Png or SKEncodedImageFormat.Webp)
+            using (var codec = SKCodec.Create(path))
+                colours = codec?.Info.ColorSpace;
+        using var pixels = bitmap.PeekPixels();
+        using var image = colours is { IsSrgb: false } ? SKImage.FromPixels(pixels.WithColorSpace(colours)) : SKImage.FromBitmap(bitmap);
+        colours?.Dispose();
         using var data = image.Encode(format, 95) ?? throw new IOException($"Couldn't save {Path.GetFileName(path)} in its format.");
         var bytes = data.ToArray();
         if (format == SKEncodedImageFormat.Jpeg)
             bytes = JpegDetails.Carry(File.ReadAllBytes(path), bytes);
         var temporary = path + ".saving";
-        File.WriteAllBytes(temporary, bytes);
-        File.Move(temporary, path, overwrite: true);
+        try
+        {
+            File.WriteAllBytes(temporary, bytes);
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Locked, or marked read-only: nothing is left beside it.
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception left) when (left is IOException or UnauthorizedAccessException)
+            {
+            }
+            throw;
+        }
+    }
+
+    /// <summary>The picture with its see-through parts white, for a format that has none, where they would turn black.</summary>
+    internal static SKBitmap OnWhite(SKBitmap picture)
+    {
+        var solid = new SKBitmap(picture.Width, picture.Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        using var canvas = new SKCanvas(solid);
+        canvas.Clear(SKColors.White);
+        canvas.DrawBitmap(picture, 0, 0);
+        return solid;
     }
 
     /// <summary>
@@ -155,7 +187,7 @@ public static class PictureTools
 
     /// <summary>
     /// A picture made fit for Claude or ChatGPT to look at: turned the right way, at most <paramref name="longest"/>
-    /// pixels on its longer side, as a JPEG (a PNG when it has see-through parts). One already small enough in a format
+    /// pixels on its longer side, as a JPEG (a PNG when it has see-through parts and isn't too big as one). One already small enough in a format
     /// they read comes back as it is. Null when it isn't a picture Skia can read.
     /// </summary>
     public static (byte[] Data, string ContentType)? FitForReading(byte[] data, int longest = 1568, long mostBytes = 3_500_000)
@@ -182,10 +214,17 @@ public static class PictureTools
         using var sized = scale < 1
             ? Sized(upright, new SKImageInfo(Math.Max(1, (int)(upright.Width * scale)), Math.Max(1, (int)(upright.Height * scale)), upright.ColorType, upright.AlphaType)) ?? throw new IOException("Couldn't make the picture smaller.")
             : upright.Copy();
-        using var image = SKImage.FromBitmap(sized);
-        var clear = codec.Info.AlphaType != SKAlphaType.Opaque && codec.EncodedFormat == SKEncodedImageFormat.Png;
-        using var encoded = image.Encode(clear ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 85);
-        return encoded is null ? null : (encoded.ToArray(), clear ? "image/png" : "image/jpeg");
+        if (codec.Info.AlphaType != SKAlphaType.Opaque)
+        {
+            using var clear = SKImage.FromBitmap(sized);
+            using var png = clear.Encode(SKEncodedImageFormat.Png, 100);
+            if (png is not null && png.Size <= mostBytes)
+                return (png.ToArray(), "image/png");
+        }
+        using var solid = OnWhite(sized);
+        using var image = SKImage.FromBitmap(solid);
+        using var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, 85);
+        return jpeg is null ? null : (jpeg.ToArray(), "image/jpeg");
     }
 
     /// <summary>

@@ -64,12 +64,28 @@ public sealed partial class SettingsDiariesViewModel : ObservableObject
             var team = services.Team();
             services.Settings.Team = team with { Me = team.Me! with { Name = name! } };
         }
+        var before = services.Settings.Diaries;
         services.Settings.Diaries = diaries!;
         services.GoogleDiaries.ForgetUnlinked();
         services.TodayChanged();
         nameRead = MyName.Trim();
         Boxes.Kept();
-        Message = "Saved.";
+        var changes = BusinessDiaries.Changes(before, diaries!);
+        Message = changes.Length > 0 ? "Saved. " + changes : "Saved.";
+        changed();
+        if (changes.Length > 0)
+            services.OfferUndo(changes.TrimEnd('.'), () => PutBack(before));
+    }
+
+    // The diaries as they were, with their colours and Google calendars; the hours saved with them stay.
+    private void PutBack(DiarySettings before)
+    {
+        services.Settings.Diaries = services.Settings.Diaries with { Calendars = before.Calendars };
+        if (services.Google is { HasSavedSignIn: true })
+            services.GoogleDiaries.ReadAsync(CancellationToken.None).Forget("Reading the diaries from Google");
+        services.TodayChanged();
+        Message = "";
+        Refresh();
         changed();
     }
 }

@@ -123,19 +123,22 @@ public partial class MainWindow
 
     /// <summary>
     /// Closing the app while recording: the recording is finished first and shown in Mark-up, which then says it isn't
-    /// saved, so closing asks rather than leaving it in the temporary folder.
+    /// saved, so closing asks rather than leaving it in the temporary folder. Returns what went wrong, for that note.
     /// </summary>
-    private async Task FinishRecordingBeforeClose(MainViewModel main)
+    private async Task<string?> FinishRecordingBeforeClose(MainViewModel main)
     {
-        if (!OperatingSystem.IsWindows() || recording is null || App.Services is not { } services)
-            return;
+        if (!OperatingSystem.IsWindows() || recording is not { } session || App.Services is not { } services)
+            return null;
         try
         {
             await StopRecording(main, services);
+            return null;
         }
-        catch (IOException e)
+        catch (Exception e)
         {
+            // Whatever went wrong with the sound or the picture, the app can still be closed.
             Webignite.Data.AppLog.Write("Finishing a recording before closing", e);
+            return "The screen recording couldn't be finished." + (File.Exists(session.Path) ? $" What there is of it is in {session.Path}." : "");
         }
     }
 }

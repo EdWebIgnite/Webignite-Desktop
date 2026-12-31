@@ -29,7 +29,7 @@ public sealed partial class ProjectsViewModel
     /// <summary>Why nothing can be dragged into order on the tab showing; empty when it can.</summary>
     public string OrderNote => IsBoard
         ? CanReorderBoard ? "" : "Sorted: drag to reorder is off until Sort is None."
-        : CanReorder ? "" : "Sorted or grouped: drag to reorder is off until Sort is None and Group is Headings.";
+        : CanReorder ? "" : "Sorted or grouped: drag to reorder is off until Sort is None and Group is Sections.";
 
     public static IReadOnlyList<TaskSort> SortChoices { get; } = Enum.GetValues<TaskSort>();
     public static IReadOnlyList<TaskGroup> GroupChoices { get; } = Enum.GetValues<TaskGroup>();

@@ -496,7 +496,7 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
             // Cancelled, or another mailbox picked, while the server was busy: this one isn't saved, and the one showing now is left alone.
             if (at != left)
                 return;
-            if ((microsoft ? MicrosoftSaid(check) : MailSetupCheck.Said(check)) is { } error)
+            if ((microsoft ? MicrosoftSaid(check, account.Address) : MailSetupCheck.Said(check)) is { } error)
             {
                 // A server that couldn't be reached is fixed in the server settings, so they are shown.
                 ShowServers |= !check.Refused;
@@ -552,12 +552,13 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         }
     }
 
-    // Signed in at Microsoft, and then its mail servers said no: that is a switch on Microsoft's side, not a wrong password.
-    private static string? MicrosoftSaid(MailChecked check) => check switch
+    // Signed in at Microsoft, and then its mail servers said no: that is another account than the address typed, or a switch on Microsoft's side, not a wrong password.
+    private static string? MicrosoftSaid(MailChecked check, string address) => check switch
     {
         { Problem: null } => null,
         { Refused: true } when !check.Problem.Contains("Microsoft 365", StringComparison.Ordinal) =>
-            "Microsoft signed you in, but its mail server didn't let Ignis in. With a work or school mailbox, whoever looks after your Microsoft 365 may have to allow IMAP for it. "
+            $"Microsoft signed you in, but its mail server didn't let Ignis in. If you picked another account than {address} on Microsoft's page, sign in again and pick that one. "
+            + "Otherwise, with a work or school mailbox, whoever looks after your Microsoft 365 may have to allow IMAP for it. "
             + "With Outlook.com, switch IMAP on in Outlook's settings on the web, under Mail, Forwarding and IMAP.",
         _ => check.Problem,
     };

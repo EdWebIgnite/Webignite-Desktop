@@ -49,14 +49,14 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         OverviewPart = new(services, this);
         PeoplePart = new(services, this);
         GlancePart = new(services, this);
-        TimelinePart = new(services, this);
+        TimelinePart = new(this);
         FieldsPart = new(services, this);
         MessagesPart = new(services, this);
         FilesPart = new(services, this);
         GalleryPart = new(services, this);
         MyTodosPart = new(services, this);
         Panels = new PanelsViewModel(services.Settings, myDay ? "my-day" : "projects", [("list", "Projects"), ("project", "Open project"), ("task", "Open task")], main: "project");
-        typing.Tick += (_, _) => SaveTyped();
+        typing.Tick += (_, _) => SavePending();
         services.Projects.Changed += ElsewhereChanged;
         Tab = services.Settings.ProjectView.Board ? ProjectTab.Board : ProjectTab.List;
         // The task pane shows when a task is opened.
@@ -146,6 +146,13 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     public string? Showing => IsMyTasks ? ShowingMine : IsTemplates ? ShowingTemplates : open?.Id ?? (GlancePart.IsOn ? ShowingAll : null);
 
     public bool HoldsWork => open is not null || Detail is not null || typed.Count > 0;
+
+    // What was typed is saved, and words half typed in its boxes are kept with the project.
+    public bool ReadyToClose()
+    {
+        Keep();
+        return true;
+    }
 
     // The list on the left
 
@@ -463,6 +470,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         ListWaiting();
         if (MyDayAsMatrix)
             FillMatrix(mine, names);
+        MatrixLeavesOut = MyDayAsMatrix ? MyWork.NotInMatrix(openTodos) : "";
         MyTodosPart.MyMessage = "";
         OnPropertyChanged(nameof(MyTasksEmpty));
     }
@@ -725,7 +733,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     private static ProjectTab TabOf(ProjectLayout layout) =>
         layout.Overview ? ProjectTab.Overview : layout.Messages ? ProjectTab.Messages : layout.Timeline ? ProjectTab.Timeline : layout.Calendar ? ProjectTab.Calendar
-        : layout.Files ? ProjectTab.Files : layout.Board ? ProjectTab.Board : ProjectTab.List;
+        : layout.Files ? ProjectTab.Files : layout.Matrix ? ProjectTab.Matrix : layout.Board ? ProjectTab.Board : ProjectTab.List;
 
     // A view that lists things of its own reads them as it is shown. Which view it is stays with the open project
     // only: another project opens the way it was left, a new one as a list.
@@ -749,6 +757,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         {
             Board = value == ProjectTab.Board, Files = value == ProjectTab.Files, Overview = value == ProjectTab.Overview,
             Timeline = value == ProjectTab.Timeline, Calendar = value == ProjectTab.Calendar, Messages = value == ProjectTab.Messages,
+            Matrix = value == ProjectTab.Matrix,
         };
         if (layout != Layout)
             SaveLayout(layout);
@@ -1112,27 +1121,34 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     internal void AddTask(SectionRow section, string title, bool first = false, bool keepTyping = false)
     {
-        if (open is null || title.Trim().Length == 0)
-            return;
-        // The same reading as My day's box: "Ring the venue Friday @Sam !" is due Friday, for Sam, high priority.
-        // It stays in this project, so a #word is a tag here.
-        var team = services.Team();
-        var typed = TaskTyping.Read(title, DateOnly.FromDateTime(DateTime.Today),
-            [.. new[] { team.Me, team.Partner }.OfType<Teammate>().Select(p => (p.Id, p.Name))], [],
-            [.. team.People.Select(p => (p.Id, p.Name))], [.. services.Settings.Companies.Companies.Select(c => (c.Id, c.Name))]);
-        var (saved, problems) = Ours(() => services.Projects.AddTask(ProjectRules.Filtered(new ProjectTask
-        {
-            Id = ProjectRules.NewId(), ProjectId = open.Id, HeadingId = section.Heading?.Id, Title = typed.Title.Length > 0 ? typed.Title : title,
-            Due = typed.Due, DueTime = typed.DueTime, AssignedTo = typed.AssignedTo, For = typed.For, CompanyId = typed.CompanyId,
-            Priority = typed.Priority, Tags = typed.Tags,
-        }, FilterPriority?.Value, FilterTag?.Value, FilterFor?.Value, FilterCompany?.Value), first));
-        Message = saved is null ? string.Join(" ", problems) : "";
-        if (saved is null)
+        if (AddTyped(title, section.Heading?.Id, null, first) is null)
             return;
         // On the board the box stays open for the next card, as Asana's does.
         typingCard = keepTyping ? (section.Group.Key, first) : null;
         ShowTasks();
         typingCard = null;
+    }
+
+    /// <summary>Adds a task as typed to the open project, on this day when the line names none. Null when it couldn't, with the reason shown.</summary>
+    internal ProjectTask? AddTyped(string title, string? headingId, DateOnly? day, bool first)
+    {
+        if (open is null || title.Trim().Length == 0)
+            return null;
+        // The same reading as My day's box: "Ring the venue Friday @Sam !" is due Friday, for Sam, high priority.
+        // It stays in this project, so a #word is a tag here.
+        var team = services.Team();
+        var now = DateTime.Now;
+        var typed = TaskTyping.Read(title, DateOnly.FromDateTime(now),
+            [.. new[] { team.Me, team.Partner }.OfType<Teammate>().Select(p => (p.Id, p.Name))], [],
+            [.. team.People.Select(p => (p.Id, p.Name))], [.. services.Settings.Companies.Companies.Select(c => (c.Id, c.Name))], TimeOnly.FromDateTime(now), day);
+        var (saved, problems) = Ours(() => services.Projects.AddTask(ProjectRules.Filtered(new ProjectTask
+        {
+            Id = ProjectRules.NewId(), ProjectId = open.Id, HeadingId = headingId, Title = typed.Title.Length > 0 ? typed.Title : title,
+            Due = typed.Due, DueTime = typed.DueTime, AssignedTo = typed.AssignedTo, For = typed.For, CompanyId = typed.CompanyId,
+            Priority = typed.Priority, Tags = typed.Tags,
+        }, FilterPriority?.Value, FilterTag?.Value, FilterFor?.Value, FilterCompany?.Value), first));
+        Message = saved is null ? string.Join(" ", problems) : "";
+        return saved;
     }
 
     /// <summary>The board column whose add box stays open after a card is added, and whether at its top.</summary>
@@ -1179,33 +1195,19 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     }
 
     /// <summary>A repeating task and its subtasks as they stand before a tick, to put back if the tick is undone; empty for any other task.</summary>
-    internal IReadOnlyList<ProjectTask> BeforeTick(ProjectTask task) =>
-        task.Repeat == TaskRepeat.None || task.Done || task.ParentId is not null
-            ? []
-            : [task, .. services.Projects.AllTasks(task.ProjectId).Where(t => t.ParentId == task.Id)];
+    internal IReadOnlyList<ProjectTask> BeforeTick(ProjectTask task) => TaskTicks.Before(services, task);
 
-    /// <summary>
-    /// Says what ticking a repeating task did: it is done for this time and comes back onto the lists on a day
-    /// shortly before it is next due, with a way back. Undo puts the task and its subtasks back as they were; the
-    /// line in its history stays.
-    /// </summary>
-    internal void SayDoneForNow(IReadOnlyList<ProjectTask> before, ProjectTask saved)
+    /// <summary>Says a repeating task is done for now, with Undo (<see cref="TaskTicks.Say"/>).</summary>
+    internal void SayDoneForNow(IReadOnlyList<ProjectTask> before, ProjectTask saved) => TaskTicks.Say(services, before, saved, back =>
     {
-        var culture = System.Globalization.CultureInfo.CurrentCulture;
-        var doneFor = before[0].Due is { } was ? $" for {was.ToString("d MMMM", culture)}" : "";
-        var back = saved.BackOn is { } on ? $" Back on {on.ToString("d MMMM", culture)}." : "";
-        services.OfferUndo($"Done{doneFor}.{back}", () =>
+        Ours(() =>
         {
-            Ours(() =>
-            {
-                foreach (var old in before)
-                    services.Projects.ChangeTask(old.Id, t => t with { Done = old.Done, Due = old.Due, Start = old.Start, RepeatFrom = old.RepeatFrom, BackOn = old.BackOn });
-                return true;
-            });
-            ShowTasks();
-            Detail?.Reload();
+            back();
+            return true;
         });
-    }
+        ShowTasks();
+        Detail?.Reload();
+    });
 
     private static string SummaryOf(IReadOnlyList<ProjectTask> tasks)
     {
@@ -1451,6 +1453,13 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     }
 
     internal void SaveTyped()
+    {
+        SavePending();
+        Detail?.SaveDueTime();
+    }
+
+    // What the pause after typing saves: a time half typed waits until its box is left.
+    private void SavePending()
     {
         typing.Stop();
         var pending = typed.ToList();

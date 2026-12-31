@@ -144,7 +144,7 @@ public static class PdfEdit
         for (var i = 0; i < sizes.Count; i++)
         {
             var (width, height) = sizes[i];
-            using var page = Render(pdf, i, (int)(width / 72 * dotsPerInch));
+            using var page = Render(pdf, i, PdfPlan.DrawnWidth(width, height, dotsPerInch, 3500));
             using var image = SKImage.FromBitmap(page);
             using var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, quality);
             pictures.Add((jpeg.ToArray(), page.Width, page.Height, width, height));
@@ -159,7 +159,7 @@ public static class PdfEdit
         var pictures = new List<byte[]>();
         for (var i = 0; i < sizes.Count; i++)
         {
-            using var page = Render(pdf, i, (int)(sizes[i].Width / 72 * dotsPerInch));
+            using var page = Render(pdf, i, PdfPlan.DrawnWidth(sizes[i].Width, sizes[i].Height, dotsPerInch, 5000));
             using var image = SKImage.FromBitmap(page);
             using var png = image.Encode(SKEncodedImageFormat.Png, 100);
             pictures.Add(png.ToArray());

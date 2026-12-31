@@ -29,6 +29,9 @@ public sealed record ProjectLayout
     /// <summary>The Messages tab: conversations about the whole project.</summary>
     public bool Messages { get; init; }
 
+    /// <summary>The Matrix tab: four boxes by urgent and important.</summary>
+    public bool Matrix { get; init; }
+
     public TaskSort Sort { get; init; }
     public TaskGroup Group { get; init; }
 

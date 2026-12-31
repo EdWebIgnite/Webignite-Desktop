@@ -21,9 +21,28 @@ public static class Currencies
         new("USD", "US dollars ($)", "$", false),
     ];
 
-    /// <summary>The currency with this code, or Rand for one the app doesn't know.</summary>
+    /// <summary>
+    /// The currency with this code, Rand when there is none. One that isn't in the list, as on an invoice brought in from
+    /// Xero, is written with its code (AUD 1 200.00), never as if it were Rand.
+    /// </summary>
     public static CurrencyInfo Of(string? code) =>
-        All.FirstOrDefault(c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase)) ?? All[0];
+        Known(code) ?? (IsCode(code) ? new CurrencyInfo(code!.ToUpperInvariant(), code.ToUpperInvariant(), code.ToUpperInvariant(), true) : All[0]);
+
+    /// <summary>The currency with this code when it is one of <see cref="All"/>, else null.</summary>
+    public static CurrencyInfo? Known(string? code) => All.FirstOrDefault(c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsCode(string? code) => code is { Length: 3 } && code.All(char.IsAsciiLetter);
+
+    /// <summary>The code for a currency as people write it: "USD", "$", "Rand", "US dollars"; null when it can't be told.</summary>
+    public static string? Read(string? text) => text?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => null,
+        "r" or "rand" or "rands" or "south african rand" => "ZAR",
+        "£" or "pound" or "pounds" or "pound sterling" or "british pound" or "pounds sterling" => "GBP",
+        "€" or "euro" or "euros" => "EUR",
+        "$" or "us$" or "dollar" or "dollars" or "us dollar" or "us dollars" or "united states dollar" => "USD",
+        var word => IsCode(word) ? word.ToUpperInvariant() : null,
+    };
 
     public static string Format(decimal value, string? code)
     {

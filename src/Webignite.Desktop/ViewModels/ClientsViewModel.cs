@@ -8,11 +8,20 @@ using Webignite.Core.Layout;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The Clients module: a searchable list, and one client's page when one is open.</summary>
-public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IGoesBack
+public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IGoesBack, IDisposable
 {
     public string? TabTitle => Detail?.Title;
 
     public bool HoldsWork => Detail is not null;
+
+    // Saved as when another client is opened; one with something to fix stays.
+    public bool ReadyToClose() => Detail?.Leave() != false;
+
+    public void Dispose()
+    {
+        Detail?.Left();
+        GC.SuppressFinalize(this);
+    }
 
     private readonly AppServices services;
     private List<ClientRow> all = [];
@@ -206,7 +215,8 @@ public sealed partial class ClientRow(ClientSummary summary) : ViewModelBase
 
     /// <summary>Some of what this client owes is past its due date: the row gets the bold edge.</summary>
     public bool HasOverdue => Summary.Documents.Any(d => Receivables.IsOverdue(d, DateOnly.FromDateTime(DateTime.Today)));
-    public string? OverdueTip => HasOverdue ? Money.Show(Receivables.Overdue(Summary.Documents, DateOnly.FromDateTime(DateTime.Today))) + " of it is overdue" : null;
+    public string? OverdueTip => HasOverdue
+        ? Money.ShowSum(Summary.Documents.Where(d => Receivables.IsOverdue(d, DateOnly.FromDateTime(DateTime.Today))), Receivables.Outstanding) + " of it is overdue" : null;
     public string Work
     {
         get

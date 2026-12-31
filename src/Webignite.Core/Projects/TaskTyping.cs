@@ -56,19 +56,22 @@ public static class TaskTyping
             kept.RemoveAt(kept.Count - 1);
     }
 
+    /// <param name="now">The time now, so a time typed without a day that has passed is tomorrow's.</param>
+    /// <param name="day">The day of the box it is typed in, for a line that names none.</param>
     public static TypedTask Read(string typed, DateOnly today, IReadOnlyList<(string Id, string Name)> people, IReadOnlyList<(string Id, string Name)> projects,
-        IReadOnlyList<(string Id, string Name)>? principals = null, IReadOnlyList<(string Id, string Name)>? companies = null) =>
-        Read(typed, today, people, projects, principals, companies, whenOnly: false);
+        IReadOnlyList<(string Id, string Name)>? principals = null, IReadOnlyList<(string Id, string Name)>? companies = null,
+        TimeOnly? now = null, DateOnly? day = null) =>
+        Read(typed, today, people, projects, principals, companies, now, day, whenOnly: false);
 
     /// <summary>
     /// The phone's add box, which knows no projects or people: only the day and the time are read and taken out of the
     /// words. An @name, a #word and a ! stay where they were typed, and "at 5" is a time only with a colon or am or pm
     /// ("at 5pm", "at 17:00"), as "Look at 5 options" is not.
     /// </summary>
-    public static TypedTask ReadWhen(string typed, DateOnly today) => Read(typed, today, [], [], null, null, whenOnly: true);
+    public static TypedTask ReadWhen(string typed, DateOnly today, TimeOnly? now = null) => Read(typed, today, [], [], null, null, now, null, whenOnly: true);
 
     private static TypedTask Read(string typed, DateOnly today, IReadOnlyList<(string Id, string Name)> people, IReadOnlyList<(string Id, string Name)> projects,
-        IReadOnlyList<(string Id, string Name)>? principals, IReadOnlyList<(string Id, string Name)>? companies, bool whenOnly)
+        IReadOnlyList<(string Id, string Name)>? principals, IReadOnlyList<(string Id, string Name)>? companies, TimeOnly? now, DateOnly? day, bool whenOnly)
     {
         principals ??= [];
         companies ??= [];
@@ -195,9 +198,9 @@ public static class TaskTyping
             due = phrase.Due;
             title = Tasks.DueFromText.Without(title, phrase);
         }
-        // A time with no day is today's.
-        if (time is not null && due is null)
-            due = today;
+        // A line that names no day goes on the day of the box it was typed in. In any other, a time is today's, or
+        // tomorrow's when it has been.
+        due ??= day ?? (time is null ? null : now is { } clock && time <= clock ? today.AddDays(1) : today);
         return new TypedTask
         {
             Title = title,

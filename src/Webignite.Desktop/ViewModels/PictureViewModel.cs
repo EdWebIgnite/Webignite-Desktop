@@ -44,13 +44,13 @@ public sealed partial class PictureViewModel(AppServices services, Action close)
     /// <summary>Set by the window: puts the picture on the clipboard.</summary>
     public Func<Bitmap, Task>? CopyPicture { get; set; }
 
-    /// <summary>Shows a picture, with the others in its folder ready for the arrow keys.</summary>
-    public void Show(string path)
+    /// <summary>Shows a picture, with <paramref name="among"/>, or else the others in its folder, ready for the arrow keys.</summary>
+    public void Show(string path, IReadOnlyList<string>? among = null)
     {
         var folder = System.IO.Path.GetDirectoryName(path);
-        pictures = folder is not null && Directory.Exists(folder)
+        pictures = among ?? (folder is not null && Directory.Exists(folder)
             ? PictureViewing.Pictures(Directory.EnumerateFiles(folder))
-            : [path];
+            : [path]);
         if (!pictures.Contains(path, StringComparer.OrdinalIgnoreCase))
             pictures = [path, .. pictures];
         OnPropertyChanged(nameof(HasMore));

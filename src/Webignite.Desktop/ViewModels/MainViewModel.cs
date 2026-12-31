@@ -471,7 +471,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 // The chat's status goes by the clock as well as by what arrives: online turns to last seen once the
                 // other PC has gone quiet, without waiting for something new to come.
-                services.PresenceChanged?.Invoke();
+                services.TellPresence();
                 ReleaseIdle(PageIdle);
                 TasksDrawer?.NewDay();
                 Remind(DateTime.Now);
@@ -839,14 +839,14 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>
     /// Closes an extra copy of a page and frees it. The module's own copy is never closed (only let go when
-    /// idle), and a copy with open work stays until that work is saved or put away. Returns true when it closed.
+    /// idle), and a copy with work that would be lost (<see cref="PageHost.ReadyToClose"/>) stays. Returns true when it closed.
     /// </summary>
     public bool Close(PageHost host, bool quietly = false)
     {
-        if (host.IsMain || !Open.Contains(host) || (host.IsBuilt && host.Page is IHoldsWork { HoldsWork: true }))
+        if (host.IsMain || !Open.Contains(host) || !host.ReadyToClose())
             return false;
         var showing = Current == host;
-        host.Release();
+        host.Release(closing: true);
         Open.Remove(host);
         if (Tabs.Contains(host) && !showing)
             Tabs.Remove(host);
@@ -936,6 +936,12 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case Webignite.Core.Search.HitKind.Todo:
                 services.Go.MyTasks();
+                break;
+            case Webignite.Core.Search.HitKind.Project:
+                services.Go.Project(hit.Project!.Id);
+                break;
+            case Webignite.Core.Search.HitKind.ProjectTask:
+                services.Go.ProjectTask(hit.ProjectTask!.Id);
                 break;
             case Webignite.Core.Search.HitKind.Person:
                 services.Go.Person(hit.Person!.Id);

@@ -337,17 +337,34 @@ public sealed partial class TaskDetail : ObservableObject
     {
         if (loading)
             return;
-        var time = ProjectRules.DueTimeTyped(value, System.Globalization.CultureInfo.CurrentCulture, out var ok);
+        // Saved when the box is left: "1" may be on its way to 14:30.
+        dueTimeTyped = true;
+        DueTimeProblem = "";
+    }
+
+    private bool dueTimeTyped;
+
+    /// <summary>Saves the time typed, when its box is left, Enter is pressed or the task closes.</summary>
+    public void SaveDueTime()
+    {
+        if (!dueTimeTyped)
+            return;
+        var time = ProjectRules.DueTimeTyped(DueTimeText, System.Globalization.CultureInfo.CurrentCulture, out var ok);
         if (!ok)
         {
-            // Left as typed: half a time ("14:") is on its way to being one.
             DueTimeProblem = "A time like 14:00.";
             return;
         }
+        dueTimeTyped = false;
         DueTimeProblem = "";
         Change(t => t with { DueTime = time });
+        DueTimeText = Shown(Task.DueTime);
+        dueTimeTyped = false;
         ShowRepeat();
     }
+
+    private static string Shown(TimeOnly? time) => time?.ToString("t", System.Globalization.CultureInfo.CurrentCulture) ?? "";
+
     [ObservableProperty] public partial string TagsText { get; set; } = "";
 
     public IReadOnlyList<Choice<TaskPriority>> Priorities => ProjectsViewModel.Priorities;
@@ -405,8 +422,11 @@ public sealed partial class TaskDetail : ObservableObject
         Repeat = ProjectsViewModel.Repeats.First(r => r.Value == Task.Repeat);
         RepeatEvery = ProjectRules.Every(Task.RepeatEvery);
         RepeatByWeekday = Task.RepeatOn is not null;
-        DueTimeText = Task.DueTime is { } time ? time.ToString("t", System.Globalization.CultureInfo.CurrentCulture) : "";
-        DueTimeProblem = "";
+        if (!dueTimeTyped)
+        {
+            DueTimeText = Shown(Task.DueTime);
+            DueTimeProblem = "";
+        }
         Remind = RemindChoice.For(RemindChoices, Task.RemindBefore);
         OnPropertyChanged(nameof(HasDueTime));
         if (!tagsTyped)

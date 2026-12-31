@@ -159,6 +159,14 @@ public static class Reminders
         return [.. found.OrderBy(r => r.From).ThenBy(r => r.Title, StringComparer.Ordinal)];
     }
 
+    /// <summary>Whether a task or to-do still has the time a reminder on screen was for: open, and not moved to another.</summary>
+    public static bool StillFor(Reminder reminder, bool done, DateOnly? due, TimeOnly? time) =>
+        !done && due is { } day && time is { } at && day.ToDateTime(at) == reminder.At;
+
+    /// <summary>The same for a meeting, its time read by this PC's clock (<see cref="InPcTime"/>).</summary>
+    public static bool StillFor(Reminder reminder, CalendarEvent? happening) =>
+        happening is { Start: { } start } && happening.Date.ToDateTime(start) == reminder.At;
+
     /// <summary>
     /// Events as this PC's clock reads them: diaries are kept in their own zone (<see cref="DiarySettings.TheirZone"/>),
     /// reminders run on the PC's, so one at 10:00 UK is said at 12:00 on a PC in South Africa. Unchanged when the

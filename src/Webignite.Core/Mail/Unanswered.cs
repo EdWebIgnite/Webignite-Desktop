@@ -148,9 +148,7 @@ public static class Unanswered
     /// <summary>A short, polite chase, as a reply in the same conversation. Text to people is written the invariant way.</summary>
     public static (string Subject, string Body) Chase(UnansweredMail mail, string myName)
     {
-        var first = mail.Mail.To.FirstOrDefault() is { } person
-            ? (person.Name?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "there")
-            : "there";
+        var first = SavedReplies.FirstName(mail.Mail.To.FirstOrDefault(), null) is { Length: > 0 } name ? name : "there";
         var subject = MailThreads.IsReply(mail.Mail.Subject) ? mail.Mail.Subject : "Re: " + mail.Mail.Subject;
         var when = mail.Mail.Date.ToString("dddd d MMMM", CultureInfo.InvariantCulture);
         return (subject, $"Hi {first},\n\nJust following up on my mail of {when}. Could you let me know when you have a moment?\n\nThank you,\n{myName}");

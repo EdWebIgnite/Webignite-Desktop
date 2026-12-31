@@ -26,7 +26,7 @@ public static class SetupGuide
     private static readonly IReadOnlyList<SetupStep> WithXero =
     [
         new("join", "Join the workspace",
-            "Type the invite code you were sent, your email and a password of your own, then click Create the account. Your password never leaves this PC. Keep the recovery key it shows you somewhere safe: it's the only way back in if you forget the password.",
+            "Fill in the boxes below. With an invite, type the code you were sent, your email and a password of your own. Your password never leaves this PC. Keep the recovery key a new account shows you somewhere safe: it's the only way back in if you forget the password.",
             "Settings", "account", SetupCheck.SignedIn,
             "You're in. Quotes, invoices, clients, projects and the business's settings come over from the sync server."),
         new("xero", "Connect Xero",

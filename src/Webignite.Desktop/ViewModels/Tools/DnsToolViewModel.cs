@@ -72,29 +72,40 @@ public sealed partial class DnsToolViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(DnsIdle))]
     private Task LookUpDns() => AskDns(ClearRows, async name =>
     {
-        var answer = await services.Dns.LookupAsync(name, DnsTypeChoice);
-        ShowDnsAnswer(name, answer);
+        var type = DnsTypeChoice;
+        var answer = await services.Dns.LookupAsync(name, type);
+        ShowDnsAnswer(name, answer, type);
+        if (Moved(name, type) && !DnsProblem && HasDnsRows)
+            DnsNote = $"These are the {type} records of {name}.";
     });
 
     [RelayCommand(CanExecute = nameof(DnsIdle))]
     private Task CheckSpread() => AskDns(ClearSpread, async name =>
     {
-        var result = await services.Dns.SpreadAsync(name, DnsTypeChoice);
+        var type = DnsTypeChoice;
+        var result = await services.Dns.SpreadAsync(name, type);
         ShowSpread(result.Sightings, result.TtlSeconds);
+        if (Moved(name, type))
+            DnsNote = $"This is about the {type} record of {name}.";
     });
 
+    // The name or the kind was changed while the answer was on its way.
+    private bool Moved(string name, DnsType type) => DnsTypeChoice != type || DnsMessage.NameFor(DnsName, type) != name;
+
     /// <summary>Shows a lookup's records, or says why there are none.</summary>
-    public void ShowDnsAnswer(string name, DnsAnswer answer)
+    /// <param name="asked">The kind that was asked for; the one picked now when not given.</param>
+    public void ShowDnsAnswer(string name, DnsAnswer answer, DnsType? asked = null)
     {
+        var type = asked ?? DnsTypeChoice;
         DnsRows.Clear();
         // An alias's own record comes first, then what it leads to.
-        foreach (var record in answer.Records.OrderBy(r => r.Type == DnsTypeChoice ? 1 : 0).ThenBy(r => r.Value, StringComparer.OrdinalIgnoreCase))
+        foreach (var record in answer.Records.OrderBy(r => r.Type == type ? 1 : 0).ThenBy(r => r.Value, StringComparer.OrdinalIgnoreCase))
             DnsRows.Add(new DnsRow(record.Type.ToString(), record.Value, "kept " + DnsMessage.Lifetime(record.Ttl)));
         OnPropertyChanged(nameof(HasDnsRows));
         DnsProblem = answer.NoSuchName || answer.Refused;
         DnsNote = answer.NoSuchName ? $"{name} doesn't exist. Check the spelling, or it may not be set up yet."
             : answer.Refused ? "The resolver wouldn't answer for that name."
-            : DnsRows.Count == 0 ? $"{name} exists, but has no {DnsTypeChoice} record."
+            : DnsRows.Count == 0 ? $"{name} exists, but has no {type} record."
             : "";
     }
 
@@ -246,7 +257,10 @@ public sealed partial class DnsToolViewModel : ViewModelBase
     private Task ReadMailRecords() => AskMail(async domain =>
     {
         ShowMailNow([]);
-        ShowMailNow(await services.Dns.MailRecordsAsync(domain));
+        var found = await services.Dns.MailRecordsAsync(domain);
+        // Another domain typed meanwhile: these aren't its records.
+        if (Domains.Of(MailDomain) == domain)
+            ShowMailNow(found);
     });
 
     [RelayCommand(CanExecute = nameof(DnsIdle))]
@@ -258,7 +272,10 @@ public sealed partial class DnsToolViewModel : ViewModelBase
             return;
         }
         DkimVerdict = "";
-        var answer = await services.Dns.LookupAsync($"{DkimHost}.{domain}", DnsType.TXT);
+        var host = DkimHost;
+        var answer = await services.Dns.LookupAsync($"{host}.{domain}", DnsType.TXT);
+        if (Domains.Of(MailDomain) != domain || DkimHost != host)
+            return;
         DkimVerdict = answer.Refused ? Webignite.Services.DnsClient.CouldntRead : MailRecords.DkimVerdict(answer.Values(DnsType.TXT));
     });
 

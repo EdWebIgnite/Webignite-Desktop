@@ -46,6 +46,10 @@ public sealed class PhoneChangesTaker(LocalStore store, ProjectService projects,
     public async Task<PhoneChangesDone> ApplyAsync()
     {
         bool tasks = false, calendar = false, documents = false;
+        // While Xero or Google can't be reached, what is for it waits, in its order, and so does anything about the same
+        // thing. The rest goes on: a ticked task has nothing to do with either.
+        bool xeroAway = false, googleAway = false;
+        var waiting = new HashSet<string>(StringComparer.Ordinal);
         foreach (var asked in inbox.ToDo())
         {
             // Something the phone added may have got another id here since (an entry Google keeps).
@@ -55,6 +59,11 @@ public sealed class PhoneChangesTaker(LocalStore store, ProjectService projects,
             string? problem;
             var isDocument = change.Kind is PhoneChangeKind.ToXero or PhoneChangeKind.EmailFromXero;
             var isEntry = change.Kind is PhoneChangeKind.EntryAdd or PhoneChangeKind.EntryEdit or PhoneChangeKind.EntryDelete;
+            if (isDocument && xeroAway || isEntry && googleAway || waiting.Contains(change.Target))
+            {
+                waiting.Add(change.Target);
+                continue;
+            }
             try
             {
                 if (change.Kind == PhoneChangeKind.EntryAdd)
@@ -71,9 +80,11 @@ public sealed class PhoneChangesTaker(LocalStore store, ProjectService projects,
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
             {
-                // Google or Xero can't be reached, or didn't answer in time: this one and those after it wait, as they may
-                // be about the same thing.
-                return new PhoneChangesDone(tasks, calendar, documents, Waiting: true);
+                // Google or Xero can't be reached, or didn't answer in time: tried again later.
+                xeroAway |= isDocument;
+                googleAway |= isEntry;
+                waiting.Add(change.Target);
+                continue;
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -88,7 +99,7 @@ public sealed class PhoneChangesTaker(LocalStore store, ProjectService projects,
             // Even refused, it may be further along than it was: in Xero, or approved.
             documents |= isDocument;
         }
-        return new PhoneChangesDone(tasks, calendar, documents, Waiting: false);
+        return new PhoneChangesDone(tasks, calendar, documents, Waiting: waiting.Count > 0);
     }
 
     private string? ChangeTask(PhoneChange change)

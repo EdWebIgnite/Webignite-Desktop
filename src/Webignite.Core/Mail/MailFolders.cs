@@ -135,7 +135,8 @@ public static class FolderNames
             return "Inbox is taken. Pick another name.";
         if (renaming is not null && trimmed == renaming)
             return null;
-        if (siblings.Any(s => s.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
+        // Its own name in other capitals is the folder itself, not one it would clash with.
+        if (siblings.Any(s => s != renaming && s.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
             return "There is already a folder with that name here.";
         return null;
     }

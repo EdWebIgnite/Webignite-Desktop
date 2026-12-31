@@ -133,18 +133,29 @@ public sealed class NoteService(LocalStore store, TimeProvider? clock = null)
         return saved;
     }
 
-    /// <summary>Removes an empty notebook; what is in its Deleted goes too. False when it still has notes.</summary>
-    public bool RemoveNotebook(string id)
+    /// <summary>
+    /// Removes an empty notebook; what is in its Deleted goes too. Returns the notebook and those notes, for an Undo
+    /// (<see cref="PutBack(Notebook, IReadOnlyList{ValueTuple{Note, string}})"/>), or null when it still has notes.
+    /// </summary>
+    public (Notebook Notebook, IReadOnlyList<(Note Note, string Html)> Gone)? RemoveNotebook(string id)
     {
         var notebooks = store.ListNotebooks();
         var notes = store.ListNotes();
         if (notebooks.FirstOrDefault(n => n.Id == id) is not { } notebook || !NoteRules.CanRemove(notebook, notes, notebooks.Count))
-            return false;
-        foreach (var gone in notes.Where(n => n.NotebookId == id))
-            store.DeleteNote(gone.Id);
+            return null;
+        var gone = notes.Where(n => n.NotebookId == id).Select(n => (n, store.NoteBody(n.Id))).ToList();
+        foreach (var (note, _) in gone)
+            store.DeleteNote(note.Id);
         store.DeleteNotebook(id);
         Changed?.Invoke(null);
-        return true;
+        return (notebook, gone);
+    }
+
+    /// <summary>Undo for <see cref="RemoveNotebook"/>: the notebook again, with what was in its Deleted.</summary>
+    public void PutBack(Notebook notebook, IReadOnlyList<(Note Note, string Html)> gone)
+    {
+        store.SaveNotebook(notebook);
+        PutBack(gone);
     }
 
     /// <summary>A folder in a notebook. Null when the name is empty or taken.</summary>

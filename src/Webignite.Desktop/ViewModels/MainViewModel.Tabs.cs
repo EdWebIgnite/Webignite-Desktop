@@ -34,7 +34,7 @@ public partial class MainViewModel
             Tabs[slot] = showing;
             // An extra copy no tab shows any more is closed, unless it holds work: then it waits, and the sidebar
             // goes back to it.
-            if (!old.IsMain)
+            if (!old.IsMain && !old.HoldsWork)
                 Close(old, quietly: true);
         }
         OnPropertyChanged(nameof(ShowTabs));
@@ -76,7 +76,7 @@ public partial class MainViewModel
         var at = Tabs.IndexOf(tab);
         if (at < 0 || Tabs.Count == 1)
             return false;
-        if (!tab.IsMain && tab.IsBuilt && tab.Page is IHoldsWork { HoldsWork: true })
+        if (!tab.IsMain && !tab.ReadyToClose())
         {
             services.ShowNote?.Invoke("This tab has work open", $"Save or close what's open in {tab.Title} first.", () => Current = tab);
             return false;

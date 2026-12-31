@@ -16,6 +16,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
         this.services = services;
         ServerBox = new("the sync server's address", () => SyncServer);
         TeamBoxes = new("your name and your partner's", () => string.Join('\n', MyName, PartnerName, PartnerEmail));
+        services.PresenceChanged += ShowPresence;
     }
 
     internal TypedBoxes ServerBox { get; }
@@ -24,6 +25,7 @@ public sealed partial class SettingsAccountViewModel : ViewModelBase, IDisposabl
     /// <summary>Settings was let go: the picture drawn here is freed.</summary>
     public void Dispose()
     {
+        services.PresenceChanged -= ShowPresence;
         var qr = TwoFactorQr;
         TwoFactorQr = null;
         qr?.Dispose();

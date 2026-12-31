@@ -184,6 +184,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <Button Classes="link" Content="{Binding MatchLabel}" Command="{Binding MatchOtherCommand}" HorizontalAlignment="Left" />
+              <Button Classes="link" Content="{Binding UseSharedLabel}" Command="{Binding UseSharedCommand}" HorizontalAlignment="Left" IsVisible="{Binding HasOwnDesign}" />
             </StackPanel>
             <StackPanel Spacing="2">
               <TextBlock Classes="label" Text="Colours" />

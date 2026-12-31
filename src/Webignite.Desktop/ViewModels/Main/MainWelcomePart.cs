@@ -151,7 +151,7 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
     {
         if (e.PropertyName is nameof(SettingsViewModel.UsesXero))
             StepsAgain();
-        if (e.PropertyName is nameof(SettingsAccountViewModel.IsSignedIn) or nameof(SettingsViewModel.IsConnected) or nameof(SettingsChatGptViewModel.ChatGptConnected))
+        if (e.PropertyName is nameof(SettingsAccountViewModel.IsSignedIn) or nameof(SettingsViewModel.IsConnected) or nameof(SettingsChatGptViewModel.ChatGptConnected) or nameof(SettingsChatGptViewModel.ChatGptStatus))
             GuideStatusChanged();
     }
 
@@ -165,7 +165,8 @@ public sealed partial class MainWelcomePart(AppServices services, MainViewModel 
     {
         SetupCheck.SignedIn => services.Account.IsSignedIn,
         SetupCheck.XeroConnected => services.Settings.Xero.TenantId is not null && services.Xero?.HasSavedSignIn == true,
-        SetupCheck.ChatGptConnected => services.Settings.ChatGptTunnel.On,
+        // Switched on is not yet working: the tunnel may have stopped, or never reached OpenAI.
+        SetupCheck.ChatGptConnected => services.Settings.ChatGptTunnel.On && services.ChatGpt.HasReached,
         _ => true,
     };
 }

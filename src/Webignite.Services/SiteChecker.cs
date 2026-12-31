@@ -50,6 +50,7 @@ public sealed class SiteChecker(HttpClient http, Func<string, CancellationToken,
         {
             Domain = domain,
             Today = DateOnly.FromDateTime(DateTime.Today),
+            Now = DateTimeOffset.Now,
             Addresses = where.Result.Own ?? [],
             WwwAddresses = where.Result.Www,
             Failed = failed,

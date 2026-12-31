@@ -97,9 +97,8 @@ internal sealed class PhoneXero(AppServices services) : IPhoneXero
             var quote = stored.Document.Kind == DocumentKind.Quote;
             var expiryDays = services.Settings.Documents.QuoteExpiryDays;
             // A quote is marked sent as its mail goes, so the PDF in it says QUOTE.
-            var xeros = quote ? await sending.QuoteSentPdfAsync(stored, expiryDays) : ready.Pdf;
-            // Read again: marking it sent can move how long it's valid.
-            var pdf = await services.PdfForXero(services.Documents.Get(documentId) ?? stored, xeros, ready.Values.OnlineLink);
+            var (inXero, xeros) = quote ? await sending.QuoteSentPdfAsync(stored, expiryDays) : new XeroSending.SentQuote(ready.InXero, ready.Pdf);
+            var pdf = await services.PdfForXero(inXero, xeros, ready.Values.OnlineLink);
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(stored.Document.Kind), ready.Values);
             var brand = services.Settings.BrandFor(companyId);
             var values = ready.Values with { DueOrExpiryDate = services.Documents.Get(documentId)?.Document.DueOrExpiryDate ?? ready.Values.DueOrExpiryDate };

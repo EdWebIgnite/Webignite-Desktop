@@ -78,14 +78,21 @@ public static class Diaries
         IReadOnlyDictionary<string, string>? zones = null)
     {
         var flags = new List<DiaryFlag>();
-        var inRange = events.Where(e => !e.Free && e.Date >= from && e.Date <= to).ToList();
-        foreach (var day in inRange.Where(IsTimed).GroupBy(e => (e.Date, e.Calendar)))
+        // Two entries in nobody's diary come up with each diary, and are said once.
+        var said = new HashSet<(DiaryFlagKind, string, string)>();
+        void Flag(DiaryFlag flag)
         {
-            var sorted = day.OrderBy(e => e.Start).ToList();
+            if (said.Add((flag.Kind, flag.Events[0].Id, flag.Events[1].Id)))
+                flags.Add(flag);
+        }
+        var inRange = events.Where(e => !e.Free && e.Date >= from && e.Date <= to).ToList();
+        // An entry in nobody's diary takes everyone's time, as in Find a time, so it is checked with each diary's own.
+        foreach (var (date, sorted) in inRange.Where(IsTimed).GroupBy(e => e.Date).SelectMany(day => OnePersons(day).Select(own => (day.Key, own))))
+        {
             for (var i = 0; i < sorted.Count; i++)
             {
                 for (var j = i + 1; j < sorted.Count && sorted[j].Start < EndOf(sorted[i]); j++)
-                    flags.Add(new DiaryFlag(DiaryFlagKind.Clash, day.Key.Date, $"{sorted[i].Title} and {sorted[j].Title} overlap", [sorted[i], sorted[j]]));
+                    Flag(new DiaryFlag(DiaryFlagKind.Clash, date, $"{sorted[i].Title} and {sorted[j].Title} overlap", [sorted[i], sorted[j]]));
             }
             var inPerson = sorted.Where(IsInPerson).ToList();
             for (var i = 0; i + 1 < inPerson.Count; i++)
@@ -95,7 +102,7 @@ public static class Diaries
                     continue;
                 var gap = (int)(b.Start!.Value - EndOf(a)).TotalMinutes;
                 if (gap < settings.TravelMinutes)
-                    flags.Add(new DiaryFlag(DiaryFlagKind.NoTravelTime, day.Key.Date,
+                    Flag(new DiaryFlag(DiaryFlagKind.NoTravelTime, date,
                         gap == 0 ? $"No time to get from {a.Location} to {b.Location}" : $"Only {gap} minutes to get from {a.Location} to {b.Location}", [a, b]));
             }
         }
@@ -111,6 +118,14 @@ public static class Diaries
                 flags.Add(new DiaryFlag(DiaryFlagKind.OutsideTheirHours, e.Date, TimeZones.OutsideText(e, them), [e]));
         }
         return [.. flags.OrderBy(f => f.Date).ThenBy(f => f.Events[0].Start).ThenBy(f => f.Kind)];
+    }
+
+    // A day's entries for each diary in it, in order, with those in nobody's in every one.
+    private static IEnumerable<List<CalendarEvent>> OnePersons(IEnumerable<CalendarEvent> day)
+    {
+        var all = day.OrderBy(e => e.Start).ToList();
+        var diaries = all.Select(e => e.Calendar).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        return diaries.Count == 0 ? [all] : diaries.Select(d => all.Where(e => e.Calendar is null || e.Calendar == d).ToList());
     }
 
     /// <summary>

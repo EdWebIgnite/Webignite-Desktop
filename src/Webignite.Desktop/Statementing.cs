@@ -31,6 +31,9 @@ public static class Statementing
         // connected. Both go on one statement.
         var own = Statements.OwnLines(names, documents, companyId);
         var sending = services.XeroSendingFor(companyId);
+        var left = sending is null ? Statements.OwedInXero(names, documents, companyId) : null;
+        if (left is not null && own.Count == 0)
+            return ($"{customer} owes {left}, and Xero isn't connected. Connect it in Settings, then make the statement.", true);
         if (sending is null && own.Count == 0)
             return ($"{customer} owes nothing on invoices made here, so there's no statement to send.", false);
         try
@@ -79,7 +82,7 @@ public static class Statementing
                 Cc = cc,
                 NoAddress = $"No email address is saved for {ready.ContactName}. Type it in To.",
                 Unfilled = filled.Unfilled,
-                Note = services.Drafts.WithMailboxNote(companyId, null),
+                Note = services.Drafts.WithMailboxNote(companyId, left is null ? null : $"Not on this statement: {left}, as Xero isn't connected."),
                 AfterSent = _ =>
                 {
                     services.Settings.StatementsSent = Statements.MarkSent(services.Settings.StatementsSent, customer, DateOnly.FromDateTime(DateTime.Today), companyId);

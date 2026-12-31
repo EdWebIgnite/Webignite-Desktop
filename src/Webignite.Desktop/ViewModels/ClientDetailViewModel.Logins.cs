@@ -65,6 +65,9 @@ public partial class ClientDetailViewModel
     {
         if (isNew && !TrySave())
             return;
+        // Another login still being typed is saved first; one with something to fix stays there, saying what.
+        if (!KeepLogin())
+            return;
         editingLogin = login;
         LoginFormTitle = login is null ? "New login" : "Change " + login.Site;
         LoginSite = login?.Site ?? "";
@@ -77,6 +80,31 @@ public partial class ClientDetailViewModel
         OnPropertyChanged(nameof(HasLoginProblems));
         LoginsMessage = "";
         EditingLogin = true;
+        loginAsOpened = LoginAsTyped;
+    }
+
+    private (string, string, string, string, string) LoginAsTyped => (LoginSite, LoginAddress, LoginUser, LoginPassword, LoginNotes);
+
+    // The form as it opened, so one with nothing typed in it is just closed.
+    private (string, string, string, string, string) loginAsOpened;
+
+    /// <summary>
+    /// Saves a login still being typed, as the rest of the page is on leaving it. False when it has something to fix; the
+    /// problem is showing.
+    /// </summary>
+    private bool KeepLogin()
+    {
+        if (!EditingLogin)
+            return true;
+        if (LoginAsTyped == loginAsOpened || services.Clients.Get(client.Id) is null)
+        {
+            CancelLogin();
+            return true;
+        }
+        SaveLogin();
+        if (EditingLogin && !Sections.IsOpen("logins"))
+            Sections.Toggle("logins");
+        return !EditingLogin;
     }
 
     // A new login starts at their website's admin, which is the usual one, and can be changed.

@@ -64,12 +64,13 @@ public static class PdfPlan
 
     /// <summary>
     /// Page numbers as people write them, "1-3, 5, 8-", into pages from 0, in the order written. Null with why
-    /// when it can't be read or runs past the end.
+    /// when it can't be read or runs past the end. "5-3" is pages 5, 4 and 3, and the longer dashes other programs put
+    /// in are read as well.
     /// </summary>
     public static (IReadOnlyList<int>? Pages, string? Problem) Range(string? text, int count)
     {
         var pages = new List<int>();
-        foreach (var part in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var part in (text ?? "").Replace('\u2013', '-').Replace('\u2014', '-').Replace('\u2212', '-').Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var ends = part.Split('-', StringSplitOptions.TrimEntries);
             if (ends.Length > 2 || !int.TryParse(ends[0].Length == 0 ? "1" : ends[0], NumberStyles.None, CultureInfo.InvariantCulture, out var first))
@@ -77,10 +78,11 @@ public static class PdfPlan
             var last = first;
             if (ends.Length == 2 && !int.TryParse(ends[1].Length == 0 ? count.ToString(CultureInfo.InvariantCulture) : ends[1], NumberStyles.None, CultureInfo.InvariantCulture, out last))
                 return (null, $"\"{part}\" isn't a page or a range like 2-5.");
-            if (first < 1 || last < first || last > count)
+            if (first < 1 || last < 1 || first > count || last > count)
                 return (null, count == 1 ? "There's only 1 page." : $"Pick pages from 1 to {count}.");
-            for (var p = first; p <= last; p++)
+            for (var p = first; p != last; p += Math.Sign(last - first))
                 pages.Add(p - 1);
+            pages.Add(last - 1);
         }
         return pages.Count == 0 ? (null, "Type the pages, e.g. 1-3, 5.") : (pages, null);
     }
@@ -101,6 +103,22 @@ public static class PdfPlan
             3 => ((1 - shownY) * storedWidth, (1 - shownX) * storedHeight),
             _ => (shownX * storedWidth, (1 - shownY) * storedHeight),
         };
+
+    /// <summary>
+    /// The page for a picture, in points: its shape, as big as it shows on a screen, and no bigger than an A4 page upright
+    /// or on its side.
+    /// </summary>
+    public static (double Width, double Height) PageFor(int pixelsWide, int pixelsHigh)
+    {
+        const double shorter = 210 / 25.4 * 72, longer = 297 / 25.4 * 72, screen = 72 / 96.0;
+        var (mostWide, mostHigh) = pixelsWide > pixelsHigh ? (longer, shorter) : (shorter, longer);
+        var scale = Math.Min(screen, Math.Min(mostWide / pixelsWide, mostHigh / pixelsHigh));
+        return (pixelsWide * scale, pixelsHigh * scale);
+    }
+
+    /// <summary>How many pixels wide to draw a page at so many to the inch, with its longer side at most <paramref name="most"/>, as some pages are metres long.</summary>
+    public static int DrawnWidth(double width, double height, int dotsPerInch, int most) =>
+        Math.Max(1, (int)(width * Math.Min(dotsPerInch / 72.0, most / Math.Max(width, height))));
 
     /// <summary>Whether these are all <paramref name="count"/> pages of one file, in the order it has them (turned or not).</summary>
     public static bool IsWhole(IReadOnlyList<PdfPage> pages, int count) =>

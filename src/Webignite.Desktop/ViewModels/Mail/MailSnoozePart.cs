@@ -67,6 +67,7 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
         var skipped = mail.Count - withId.Count;
         var snoozed = new List<SnoozedMail>();
         var moved = new List<MailSummary>();
+        var whereTo = new List<MailMoved>();
         string? partly = null;
         foreach (var (account, all) in page.ByMailbox(withId))
         {
@@ -81,11 +82,12 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
                         : await services.Mail.CreateFolderAsync(account, null, Snooze.FolderName));
                 try
                 {
-                    await page.MoveMailAsync(account, list, folder.Path);
+                    whereTo.AddRange(await page.MoveMailAsync(account, list, folder.Path));
                 }
                 catch (MailPartlyMovedException e)
                 {
                     (list, partly) = ([.. e.Gone], e.Message);
+                    whereTo.AddRange(e.Moved);
                 }
             }, quiet: true);
             if (!ok)
@@ -101,6 +103,14 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
         {
             var settings = services.Settings.Snooze;
             services.Settings.Snooze = settings with { Snoozed = Snooze.With(settings.Snoozed, snoozed) };
+            // Taken back, the mail goes where it was, or keeps the time it had.
+            var before = settings.Snoozed.Where(s => snoozed.Any(n => n.AccountId == s.AccountId && n.MessageId == s.MessageId)).ToList();
+            services.OfferUndo($"Snoozed {MailViewModel.Count(snoozed.Count)}", () =>
+            {
+                var now = services.Settings.Snooze;
+                services.Settings.Snooze = now with { Snoozed = [.. now.Snoozed.Where(s => !snoozed.Contains(s)), .. before] };
+                page.PutBack(whereTo).Forget("Bringing snoozed mail back", tell: true);
+            });
             page.RemovedAndReload(moved);
             page.SetStatus($"Snoozed {MailViewModel.Count(snoozed.Count)} {Snooze.Until(until, DateTimeOffset.Now)}. Ignis on this PC brings {(snoozed.Count == 1 ? "it" : "them")} back."
                 + (partly is null ? "" : " " + partly) + (skipped > 0 ? $" {MailViewModel.Count(skipped)} couldn't be snoozed, as the mail server gave no ID to find it again by." : ""), partly is not null);

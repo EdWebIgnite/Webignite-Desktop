@@ -236,6 +236,9 @@ public static class Minify
         // How many { are open inside each ${ } of the back-tick strings we are inside.
         var templates = new Stack<int>();
         var depth = 0;
+        // For each ( still open, whether it holds the condition of an if, while, for or with: after such a one a / starts a pattern.
+        var brackets = new Stack<bool>();
+        var condition = false;
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
@@ -280,7 +283,7 @@ public static class Minify
                 i = Template(text, i + 1, result.Append('`'), templates, ref depth);
                 continue;
             }
-            if (c == '/' && StartsPattern(result))
+            if (c == '/' && StartsPattern(result, condition))
             {
                 i = Pattern(text, i, result);
                 continue;
@@ -298,6 +301,10 @@ public static class Minify
                 }
                 depth = Math.Max(0, depth - 1);
             }
+            else if (c == '(')
+                brackets.Push(LastWord(result) is "if" or "while" or "for" or "with");
+            else if (c == ')')
+                condition = brackets.TryPop(out var was) && was;
             result.Append(c);
         }
         return result.ToString().Trim();
@@ -358,7 +365,7 @@ public static class Minify
     }
 
     // A / starts a pattern (a regular expression) where a value is expected, and is a divide after one.
-    private static bool StartsPattern(StringBuilder result)
+    private static bool StartsPattern(StringBuilder result, bool afterCondition)
     {
         var end = result.Length;
         while (end > 0 && result[end - 1] is ' ' or '\n')
@@ -368,12 +375,21 @@ public static class Minify
         var last = result[end - 1];
         if ("(,=:[!&|?{};+-*%<>~^".Contains(last))
             return true;
-        if (!char.IsLetter(last))
-            return false;
+        if (last == ')')
+            return afterCondition;
+        return LastWord(result) is "return" or "typeof" or "case" or "in" or "of" or "delete" or "void" or "throw" or "new" or "else" or "do";
+    }
+
+    // The word that ends what is written so far, or "" when something else does. A property (a.if) isn't a word of the language.
+    private static string LastWord(StringBuilder result)
+    {
+        var end = result.Length;
+        while (end > 0 && result[end - 1] is ' ' or '\n')
+            end--;
         var start = end;
         while (start > 0 && (char.IsLetterOrDigit(result[start - 1]) || result[start - 1] is '_' or '$'))
             start--;
-        return result.ToString(start, end - start) is "return" or "typeof" or "case" or "in" or "of" or "delete" or "void" or "throw" or "new" or "else" or "do";
+        return start > 0 && result[start - 1] == '.' ? "" : result.ToString(start, end - start);
     }
 
     private static int Pattern(string text, int start, StringBuilder result)

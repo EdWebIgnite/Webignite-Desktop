@@ -56,14 +56,20 @@ public static class BusinessDiaries
         var names = answers.Diaries.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var calendars = new List<DiaryCalendar>();
+        var renamed = Renamed(current, names);
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var kept in names.Select(n => Same(current, n)).OfType<DiaryCalendar>())
+        foreach (var kept in names.Select(n => Same(current, n)).OfType<DiaryCalendar>().Concat(renamed.Values))
             keys.Add(kept.Key);
         foreach (var typed in names)
         {
             if (Same(current, typed) is { } kept)
             {
                 calendars.Add(kept);
+                continue;
+            }
+            if (renamed.TryGetValue(typed, out var was))
+            {
+                calendars.Add(was with { Name = typed });
                 continue;
             }
             var first = KeyOf(typed.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0]);
@@ -73,6 +79,40 @@ public static class BusinessDiaries
             calendars.Add(new DiaryCalendar(key, typed, Colours[calendars.Count % Colours.Length]));
         }
         return (name, current with { Calendars = calendars, WorkStart = start, WorkEnd = end, TheirZone = answers.Zone, MyZone = answers.Zone }, null);
+    }
+
+    // The new names that are another name for a diary there was: one in the same place in a list as long as before, or one
+    // that starts with the same name ("Thandi" and "Thandi M"). It keeps its key, colour, Google calendar and entries.
+    private static Dictionary<string, DiaryCalendar> Renamed(DiarySettings current, List<string> names)
+    {
+        var gone = current.Calendars.Where(c => !names.Contains(c.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+        var renamed = new Dictionary<string, DiaryCalendar>(StringComparer.Ordinal);
+        foreach (var (name, at) in names.Select((n, i) => (n, i)).Where(n => Same(current, n.n) is null))
+        {
+            var was = gone.FirstOrDefault(c => First(c.Name).Equals(First(name), StringComparison.OrdinalIgnoreCase))
+                ?? (names.Count == current.Calendars.Count && gone.Contains(current.Calendars[at]) ? current.Calendars[at] : null);
+            if (was is null)
+                continue;
+            gone.Remove(was);
+            renamed[name] = was;
+        }
+        return renamed;
+    }
+
+    private static string First(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+
+    /// <summary>What saving did to the diaries that were there, in words: one that goes by another name, one taken out. Empty when nothing.</summary>
+    public static string Changes(DiarySettings before, DiarySettings after)
+    {
+        var words = new List<string>();
+        foreach (var was in before.Calendars)
+        {
+            if (after.Calendars.FirstOrDefault(c => c.Key == was.Key) is not { } now)
+                words.Add($"The diary {was.Name} was taken out.");
+            else if (!now.Name.Equals(was.Name, StringComparison.OrdinalIgnoreCase))
+                words.Add($"The diary {was.Name} is called {now.Name} now.");
+        }
+        return string.Join(" ", words);
     }
 
     private static DiaryCalendar? Same(DiarySettings current, string name) =>

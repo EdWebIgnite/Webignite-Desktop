@@ -9,7 +9,7 @@ namespace Webignite.Desktop.ViewModels;
 // The Timeline and Calendar tabs, as Asana's. Timeline: each dated task is a bar from its start to its due date,
 // under its heading; drag a bar to move it, its ends to stretch it, and tasks with no date from the Unscheduled list
 // onto a day. Calendar: a month of weeks with each task on its due date; drag one to another day.
-public sealed partial class ProjectTimelinePart(AppServices services, ProjectsViewModel page) : ViewModelBase
+public sealed partial class ProjectTimelinePart(ProjectsViewModel page) : ViewModelBase
 {
     /// <summary>How wide a day is on the timeline, in pixels; the view snaps drags to it.</summary>
     public const double DayWidth = 36;
@@ -136,13 +136,27 @@ public sealed partial class ProjectTimelinePart(AppServices services, ProjectsVi
         page.ShowTasks();
     }
 
+    private (string? Project, DateOnly Month) calendarOf;
+
     internal void LoadCalendar(IReadOnlyList<ProjectTask> tasks, Func<ProjectTask, TaskRow> row)
     {
-        CalendarCells.Clear();
         if (!page.IsCalendar)
+        {
+            CalendarCells.Clear();
             return;
+        }
         var today = DateOnly.FromDateTime(DateTime.Today);
-        foreach (var cell in ProjectCalendar.Month(CalendarMonth.Year, CalendarMonth.Month, tasks, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek))
+        var cells = ProjectCalendar.Month(CalendarMonth.Year, CalendarMonth.Month, tasks, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
+        // The same month of the same project again, after a tick or a sync: a task being typed on a day isn't lost.
+        if (calendarOf == (page.open?.Id, CalendarMonth) && CalendarCells.Count == cells.Count)
+        {
+            foreach (var (shown, cell) in CalendarCells.Zip(cells))
+                shown.Show([.. cell.Tasks.Select(row)], cell.Day == today);
+            return;
+        }
+        calendarOf = (page.open?.Id, CalendarMonth);
+        CalendarCells.Clear();
+        foreach (var cell in cells)
             CalendarCells.Add(new CalendarCellRow(cell, [.. cell.Tasks.Select(row)], cell.Day == today, page));
     }
 
@@ -158,14 +172,7 @@ public sealed partial class ProjectTimelinePart(AppServices services, ProjectsVi
     /// <summary>A task typed on a day of the calendar: under no heading, due that day.</summary>
     internal void AddOnDay(DateOnly day, string title)
     {
-        if (page.open is null || title.Trim().Length == 0)
-            return;
-        var (saved, problems) = page.Ours(() => services.Projects.AddTask(ProjectRules.Filtered(new ProjectTask
-        {
-            Id = ProjectRules.NewId(), ProjectId = page.open.Id, Title = title, Due = day,
-        }, page.FilterPriority?.Value, page.FilterTag?.Value, page.FilterFor?.Value, page.FilterCompany?.Value)));
-        page.Message = saved is null ? string.Join(" ", problems) : "";
-        if (saved is not null)
+        if (page.AddTyped(title, null, day, first: false) is not null)
             page.ShowTasks();
     }
 }
@@ -213,11 +220,20 @@ public sealed partial class CalendarCellRow(CalendarCell cell, IReadOnlyList<Tas
 
     public DateOnly Day => cell.Day;
     public bool InMonth => cell.InMonth;
-    public bool IsToday { get; } = isToday;
+    public bool IsToday { get; private set; } = isToday;
     public string Number => cell.Day.Day == 1 ? cell.Day.ToString("d MMM", CultureInfo.CurrentCulture) : cell.Day.Day.ToString(CultureInfo.CurrentCulture);
-    public IReadOnlyList<TaskRow> Tasks { get; } = [.. tasks.Take(Shown)];
-    public string More => tasks.Count > Shown ? $"{tasks.Count - Shown} more" : "";
-    public bool HasMore => tasks.Count > Shown;
+    public IReadOnlyList<TaskRow> Tasks { get; private set; } = [.. tasks.Take(Shown)];
+    public string More => more > 0 ? $"{more} more" : "";
+    public bool HasMore => more > 0;
+    private int more = tasks.Count - Shown;
+
+    /// <summary>The day's tasks as they are now; its add box stays as it is, with what is typed in it.</summary>
+    internal void Show(IReadOnlyList<TaskRow> now, bool today)
+    {
+        (Tasks, more, IsToday) = ([.. now.Take(Shown)], now.Count - Shown, today);
+        foreach (var name in new[] { nameof(Tasks), nameof(More), nameof(HasMore), nameof(IsToday) })
+            OnPropertyChanged(name);
+    }
 
     [ObservableProperty] public partial string NewTitle { get; set; } = "";
 

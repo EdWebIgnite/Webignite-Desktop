@@ -203,6 +203,11 @@ public static class TextCompare
     }
 
     /// <summary>"The two files are the same." or "7 lines differ: 3 changed, 2 only on the left, 2 only on the right."</summary>
+    /// <summary>What to say when every line matches but the two files aren't the same to the last byte.</summary>
+    public static string SameLines(IReadOnlyList<string> left, IReadOnlyList<string> right) => left.SequenceEqual(right, StringComparer.Ordinal)
+        ? "The words are the same. The files differ only in how they were saved: how lines end, blank lines at the end, or the kind of text file."
+        : "The words are the same but for spaces at the ends of lines.";
+
     public static string Summary(IReadOnlyList<DiffRow> rows)
     {
         var changed = rows.Count(r => r.Kind == DiffKind.Changed);

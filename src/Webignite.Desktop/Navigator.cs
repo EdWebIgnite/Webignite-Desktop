@@ -79,7 +79,7 @@ public sealed class Navigator
     internal Action? QuickNoteAction { get; set; }
     internal Action<ViewModels.ToolKind>? OpenToolAction { get; set; }
     internal Action<Action<string>?>? PickColourAction { get; set; }
-    internal Action<string>? OpenPictureAction { get; set; }
+    internal Action<string, IReadOnlyList<string>?>? OpenPictureAction { get; set; }
     internal Func<decimal, string, string?>? AddToInvoiceAction { get; set; }
 
     /// <summary>Shows a page.</summary>
@@ -187,8 +187,8 @@ public sealed class Navigator
     /// </summary>
     public void MeasureScreen(Action<string>? measured = null, bool stepAside = true) => MeasureScreenAction?.Invoke(measured, stepAside);
 
-    /// <summary>Shows a picture in Webignite's own viewer, with the others in its folder a key away.</summary>
-    public void Picture(string path) => OpenPictureAction?.Invoke(path);
+    /// <summary>Shows a picture in Webignite's own viewer, with <paramref name="among"/>, or else the others in its folder, a key away.</summary>
+    public void Picture(string path, IReadOnlyList<string>? among = null) => OpenPictureAction?.Invoke(path, among);
 
     /// <summary>Starts recording part of the screen, or stops the recording under way and opens it in Mark-up.</summary>
     public void Record(bool hideApp = true) => RecordAction?.Invoke(hideApp);

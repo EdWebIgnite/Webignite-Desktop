@@ -233,6 +233,18 @@ public static partial class MoneyMail
         return settings with { Lessons = lessons.Count > LessonsKept ? lessons[^LessonsKept..] : lessons };
     }
 
+    /// <summary>
+    /// What a move taught is taken back with the move (Undo): its lessons go, and those they took the place of come
+    /// back. What was learned since stays.
+    /// </summary>
+    public static MoneySortSettings Unlearn(MoneySortSettings now, MoneySortSettings before, MoneySortSettings after)
+    {
+        var taught = after.Lessons.Except(before.Lessons).ToHashSet();
+        var kept = now.Lessons.Where(l => !taught.Contains(l)).ToList();
+        var back = before.Lessons.Except(after.Lessons).Where(l => taught.Any(t => t.Sender == l.Sender && t.Shape == l.Shape && now.Lessons.Contains(t)));
+        return now with { Lessons = [.. kept, .. back] };
+    }
+
     /// <summary>Takes a lesson away, so mail like it is sorted by its words again.</summary>
     public static MoneySortSettings Forget(MoneySortSettings settings, MoneyLesson lesson) =>
         settings with { Lessons = settings.Lessons.Where(l => l != lesson).ToList() };

@@ -13,8 +13,23 @@ namespace Webignite.Xero;
 /// </summary>
 public sealed class XeroSending(XeroApi api, Func<StoredDocument, Func<StoredDocument, StoredDocument>, StoredDocument> update)
 {
-    /// <summary>Everything the email needs, read from Xero so it matches the PDF.</summary>
-    public sealed record Ready(StoredDocument Stored, byte[] Pdf, string PdfName, DocumentEmailValues Values, string? ContactEmail);
+    /// <summary>
+    /// Everything the email needs, read from Xero so it matches the PDF. <paramref name="InXero"/> is the document as
+    /// Xero has it now, for a PDF drawn here instead of Xero's: never what is kept.
+    /// </summary>
+    public sealed record Ready(StoredDocument Stored, StoredDocument InXero, byte[] Pdf, string PdfName, DocumentEmailValues Values, string? ContactEmail);
+
+    /// <summary>A quote marked sent: Xero's PDF, and the quote as Xero has it, for a PDF drawn here instead.</summary>
+    public sealed record SentQuote(StoredDocument InXero, byte[] Pdf);
+
+    // Changed in Xero since it was made here, it is drawn from Xero's copy, so the PDF says what the mail and the online
+    // invoice say; otherwise from the one here, which knows more (items by name, the discount).
+    private static StoredDocument InXero(StoredDocument stored, JsonObject record)
+    {
+        var row = IsQuote(stored) ? XeroDocumentReader.ToQuote(record) : XeroDocumentReader.ToInvoice(record);
+        return stored.Document.Origin == DocumentOrigin.Xero || XeroPayload.Differs(stored.Document, record)
+            ? XeroDocuments.AsInXero(stored, row) : XeroDocuments.WithAmounts(stored, row);
+    }
 
     private static bool IsQuote(StoredDocument s) => s.Document.Kind == DocumentKind.Quote;
     private static string Resource(StoredDocument s) => IsQuote(s) ? "Quotes" : "Invoices";
@@ -160,7 +175,7 @@ public sealed class XeroSending(XeroApi api, Func<StoredDocument, Func<StoredDoc
             TradingName = tradingName,
         };
         var email = contact is null ? null : XeroApi.Str(contact["EmailAddress"]);
-        return new Ready(stored, pdf, (IsQuote(stored) ? "Quote " : "Invoice ") + number + ".pdf", values,
+        return new Ready(stored, InXero(stored, record), pdf, (IsQuote(stored) ? "Quote " : "Invoice ") + number + ".pdf", values,
             string.IsNullOrWhiteSpace(email) ? stored.Document.Customer.Email : email);
     }
 
@@ -169,7 +184,7 @@ public sealed class XeroSending(XeroApi api, Func<StoredDocument, Func<StoredDoc
     /// it so, and gives Xero's PDF as it is now, which says QUOTE rather than DRAFT QUOTE. Xero can't put a sent quote
     /// back to draft, so this runs only at that moment. Throws when Xero couldn't be told; then nothing is sent.
     /// </summary>
-    public async Task<byte[]> QuoteSentPdfAsync(StoredDocument stored, int expiryDays = 30, CancellationToken cancel = default)
+    public async Task<SentQuote> QuoteSentPdfAsync(StoredDocument stored, int expiryDays = 30, CancellationToken cancel = default)
     {
         if (!IsQuote(stored) || stored.Xero.Id is null)
             throw new InvalidOperationException("Only a quote in Xero is marked sent this way.");
@@ -181,27 +196,29 @@ public sealed class XeroSending(XeroApi api, Func<StoredDocument, Func<StoredDoc
         {
             try
             {
-                await PostQuoteSentAsync(stored, record, expiryDays, cancel);
+                stored = await PostQuoteSentAsync(stored, record, expiryDays, cancel);
             }
             catch (XeroUncertainException)
             {
                 // Fall through: reading it back says whether Xero got it.
             }
-            if (XeroApi.Str((await ReadAsync(stored, cancel))["Status"]) == XeroStatuses.Draft)
+            record = await ReadAsync(stored, cancel);
+            if (XeroApi.Str(record["Status"]) == XeroStatuses.Draft)
                 throw new XeroException("Xero didn't mark the quote as sent, so the mail wasn't sent. Try again in a moment.");
         }
-        return await api.PdfAsync($"Quotes/{stored.Xero.Id}", cancel);
+        return new SentQuote(InXero(stored, record), await api.PdfAsync($"Quotes/{stored.Xero.Id}", cancel));
     }
 
     // Marks the quote SENT, with its number and the rest kept, and valid for expiryDays from today unless a date was
     // picked by hand. The new expiry is kept here too.
-    private async Task PostQuoteSentAsync(StoredDocument stored, JsonObject record, int expiryDays, CancellationToken cancel)
+    private async Task<StoredDocument> PostQuoteSentAsync(StoredDocument stored, JsonObject record, int expiryDays, CancellationToken cancel)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var expiry = DocumentDefaults.QuoteExpiryOnSending(stored.Document.DueOrExpiryDate, stored.Document.Date, today, expiryDays);
-        update(stored, s => s with { Document = s.Document with { DueOrExpiryDate = expiry } });
+        stored = update(stored, s => s with { Document = s.Document with { DueOrExpiryDate = expiry } });
         record["QuoteID"] ??= stored.Xero.Id;
         await api.PostAsync($"Quotes/{stored.Xero.Id}", XeroPayload.QuoteStatus(record, XeroStatuses.Sent, expiry), stored.Id + "-sent", cancel);
+        return stored;
     }
 
     /// <summary>

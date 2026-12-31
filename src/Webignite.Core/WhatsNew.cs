@@ -33,6 +33,30 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-31-business-third-pass",
+        [
+            "The PDF drawn for an invoice or quote in Xero says what Xero has now, also when it was changed there.",
+            "A client or project picked while the timer runs is who the time is kept for.",
+            "Quotes and invoices brought in from a spreadsheet keep their own currency, and credit notes and bills in it are left out and listed.",
+            "Bank statements saved from Excel with semicolons or tabs can be read.",
+            "A company with its own quote or invoice design can go back to the shared one.",
+            "A login half typed on a client's page is kept when you go somewhere else, and so is what was typed about the client when you add someone.",
+            "A cleared checklist on a client's page can be put back with Undo.",
+            "A final invoice that its deposits paid in full can be voided, so it can be made again.",
+            "Snoozing a mail can be undone.",
+            "A repeating task says when it is back, with Undo, wherever you tick it off.",
+            "A repeating meeting that began long ago is added to your calendar from today on, and a single one added from a mail can be undone.",
+            "Removing a notebook can be undone, with the notes that were in its Deleted.",
+            "A photo put in a PDF is at most an A4 page, and a see-through logo in one is on white.",
+            "Claude and ChatGPT can read the dates in an Excel file.",
+            "Several pictures picked in Files open together, with the arrow keys going through just those.",
+            "The speed test says what would help again, such as smaller pictures, now that Google gives its advice another way.",
+            "A diary you rename in Settings keeps its colour and Google calendar, and one you take out can be put back with Undo.",
+            "Connecting Xero has Stop waiting, for when you closed the browser.",
+            "Ctrl+K finds projects and the tasks in them.",
+            "A tab or window with only a client, project, invoice or Settings open closes when you close it, and what you typed is saved.",
+            "On the phone, going back from a half-typed task or calendar entry asks first.",
+        ], [Billing, Clients, Assistants, Mail, Planner, Files, Tools, Web, Settings, Overview, Shell, Phone]),
         new("2026-12-31-undo-everywhere",
         [
             "The phone app has a new, brighter look, and it's yours to change: pick a style (Bright, Classic or Airy) and one of seven colours in its Settings.",

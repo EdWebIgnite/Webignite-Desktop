@@ -39,7 +39,7 @@ public sealed class FileRuleTests
         var today = new DateOnly(2026, 11, 4); // a Wednesday
         IReadOnlyList<FileEntry> entries = [File("a", daysAgo: 0), File("b", daysAgo: 1), File("c", daysAgo: 20), File("d", daysAgo: 400)];
         var byDate = FileLists.Group(entries, FileGrouping.Date, today);
-        Assert.Equal(["Today", "Yesterday", "Earlier this year", "Older"], byDate.Select(g => g.Heading));
+        Assert.Equal(["Today", "Yesterday", "Last month", "Older"], byDate.Select(g => g.Heading));
         var byKind = FileLists.Group([Folder("x"), File("a.pdf"), File("b.png")], FileGrouping.Kind, today);
         Assert.Equal(["Folders", "PDF", "Picture"], byKind.Select(g => g.Heading));
     }

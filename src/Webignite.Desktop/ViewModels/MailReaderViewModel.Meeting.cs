@@ -59,12 +59,15 @@ public partial class MailReaderViewModel
     private IReadOnlyList<DateOnly> MeetingDays => meeting is { Repeats: { } rule, Date: { } first }
         ? InviteRepeats.Days(rule, first, meeting.LeftOut, DateOnly.FromDateTime(DateTime.Today)) ?? [] : [];
 
+    // Those it is added on: one that began long ago comes in from today on, not with every date it has had.
+    private IReadOnlyList<DateOnly> DaysToAdd => MeetingDays.Where(d => d >= DateOnly.FromDateTime(DateTime.Today)).ToList() is { Count: > 0 } ahead ? ahead : MeetingDays;
+
     // Google works out the dates of any rule, also one not understood here.
     private bool GoogleKnowsDates => meeting?.Repeats is not null && MeetingDays.Count < 2 && services.GoogleDiaries.IsOn && MeetingDiary?.GoogleId is { Length: > 0 };
 
-    public bool MeetingRepeats => MeetingCanBeAdded && (MeetingDays.Count > 1 || GoogleKnowsDates);
+    public bool MeetingRepeats => MeetingCanBeAdded && (DaysToAdd.Count > 1 || GoogleKnowsDates);
     public string MeetingRepeatsText => GoogleKnowsDates ? "Every date, as Google Calendar works them out"
-        : $"All {MeetingDays.Count} dates, up to {InviteRepeats.Ahead(meeting?.Repeats ?? "")} months ahead";
+        : $"All {DaysToAdd.Count} dates, up to {InviteRepeats.Ahead(meeting?.Repeats ?? "")} months ahead";
 
     /// <summary>Add every date of a repeating invite, not only the first.</summary>
     [ObservableProperty] public partial bool MeetingEveryDate { get; set; } = true;
@@ -269,7 +272,7 @@ public partial class MailReaderViewModel
             Attendees = meeting.Organiser is { } organiser ? [organiser.Display] : [],
             Customer = ClientMail.For(services.Clients.List(), Summary.From?.Address)?.Name,
         };
-        var others = EveryDate(first) ? MeetingDays.Where(d => d != first.Date) : [];
+        var others = EveryDate(first) ? DaysToAdd.Where(d => d != first.Date) : [];
         return [.. OnItsDays(first, meeting), .. others.SelectMany(d => OnItsDays(first with { Id = CalendarEvent.NewId(), Date = d }, meeting))];
     }
 

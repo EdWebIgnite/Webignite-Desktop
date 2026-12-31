@@ -72,5 +72,5 @@ public sealed record DocumentRow(StoredDocument Stored, DateOnly Today)
     public bool CanChase => !IsQuote && (InXero || IsOwnIssued) && IsOverdue;
 
     /// <summary>An invoice with money still owed that a payment can be recorded against (only from Record payment).</summary>
-    public bool CanRecordPayment => !IsQuote && (InvoicePayments.CanRecord(Stored) || OwnInvoicing.CanRecord(Stored));
+    public bool CanRecordPayment => !IsQuote && (UsesXero && InvoicePayments.CanRecord(Stored) || OwnInvoicing.CanRecord(Stored));
 }

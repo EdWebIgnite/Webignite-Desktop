@@ -5,44 +5,56 @@
              xmlns:phone="using:Webignite.Phone"
              x:Class="Webignite.Phone.Views.EntryEditView"
              x:DataType="vm:EntryEditViewModel">
-  <ScrollViewer>
-    <StackPanel Margin="16,12,16,32" Spacing="16">
-      <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
-        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="label" Text="What" />
-          <TextBox x:Name="NameBox" Text="{Binding Name}" TextWrapping="Wrap" PlaceholderText="Coffee with Pieter" />
-          <TextBlock Classes="label" Text="Where, or a link to join" Margin="0,8,0,0" />
-          <TextBox Text="{Binding Place}" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="label" Text="When" />
-          <DatePicker SelectedDate="{Binding Day}" HorizontalAlignment="Stretch" />
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="All day" VerticalAlignment="Center" />
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AllDay}" OnContent="" OffContent="" />
-          </Grid>
-          <StackPanel Spacing="8" IsVisible="{Binding !AllDay}">
-            <TextBlock Classes="muted small" Text="From" />
-            <TimePicker SelectedTime="{Binding Start}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" />
-            <TextBlock Classes="muted small" Text="To" />
-            <TimePicker SelectedTime="{Binding End}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" />
+  <DockPanel>
+    <Border x:Name="LeaveQuestion" DockPanel.Dock="Top" Classes="card" Margin="16,12,16,0" IsVisible="{Binding AskingToLeave}">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Leave without saving what you typed?" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+          <Button Classes="primary" Content="Save it" Command="{Binding SaveCommand}" />
+          <Button Content="Leave" Command="{Binding LeaveItCommand}" />
+          <Button Content="Carry on" Command="{Binding StayCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <ScrollViewer>
+      <StackPanel Margin="16,12,16,32" Spacing="16">
+        <Border Classes="problem" IsVisible="{Binding MessageIsProblem}">
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="What" />
+            <TextBox x:Name="NameBox" Text="{Binding Name}" TextWrapping="Wrap" PlaceholderText="Coffee with Pieter" />
+            <TextBlock Classes="label" Text="Where, or a link to join" Margin="0,8,0,0" />
+            <TextBox Text="{Binding Place}" TextWrapping="Wrap" />
           </StackPanel>
-        </StackPanel>
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="label" Text="Add a note" />
-          <TextBox Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" VerticalContentAlignment="Top" />
-        </StackPanel>
-      </Border>
-      <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding HasGuests}"
-                 Text="If it's in Google Calendar, everyone on it is told about the change." />
-      <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save" Command="{Binding SaveCommand}" />
-    </StackPanel>
-  </ScrollViewer>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="label" Text="When" />
+            <DatePicker SelectedDate="{Binding Day}" HorizontalAlignment="Stretch" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="All day" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding AllDay}" OnContent="" OffContent="" />
+            </Grid>
+            <StackPanel Spacing="8" IsVisible="{Binding !AllDay}">
+              <TextBlock Classes="muted small" Text="From" />
+              <TimePicker SelectedTime="{Binding Start}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" />
+              <TextBlock Classes="muted small" Text="To" />
+              <TimePicker SelectedTime="{Binding End}" ClockIdentifier="{x:Static phone:PhoneClock.Identifier}" MinuteIncrement="5" HorizontalAlignment="Stretch" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="Add a note" />
+            <TextBox Text="{Binding Note}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" VerticalContentAlignment="Top" />
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding HasGuests}"
+                   Text="If it's in Google Calendar, everyone on it is told about the change." />
+        <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save" Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

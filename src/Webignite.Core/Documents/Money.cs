@@ -42,6 +42,13 @@ public static class Money
         return sums.Count == 0 ? Show(0) : string.Join(" + ", sums.Select(s => Show(s.Amount, s.Code)));
     }
 
+    /// <summary>The same without cents, for where there is little room: "R 6 825 + $200".</summary>
+    public static string ShowWholeSum(IEnumerable<(decimal Amount, string? Currency)> amounts)
+    {
+        var sums = amounts.GroupBy(a => CurrencyOf(a.Currency)).Select(g => (Math.Round(g.Sum(a => a.Amount), 0, MidpointRounding.AwayFromZero), (string?)g.Key));
+        return string.Join(" + ", ShowSum(sums).Split(" + ").Select(s => s.LastIndexOf('.') is >= 0 and var cents ? s[..cents] : s));
+    }
+
     /// <summary>The same for quotes and invoices: what <paramref name="amount"/> gives for each, in its own currency.</summary>
     public static string ShowSum(IEnumerable<StoredDocument> documents, Func<StoredDocument, decimal> amount) =>
         ShowSum(documents.Select(d => (amount(d), d.Document.Currency)));

@@ -74,9 +74,15 @@ public sealed partial class GoogleDiaries
                 note = (e is GoogleCalendarException ? e.Message : "Google couldn't be reached.") + " The meeting is in the calendar on this PC only.";
             }
         }
-        IReadOnlyList<CalendarEvent> made = [.. entries.Select(services.Store.SaveEvent)];
-        if (made.Count > 1)
-            services.OfferUndo($"Added {first.Title} on {made.Count} dates", () => Forgotten(made, undone).Forget("Taking a meeting out again", tell: true));
+        else if (IsCutOff(diary))
+            note = "Google isn't connected. The meeting is in the calendar on this PC only.";
+        // One that has been going for years comes in from today on; Google was given its first date to count from.
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        bool ToCome(CalendarEvent e) => (e.Span is { } span ? DateOnly.FromDateTime(span.To) : e.Date) >= today;
+        var those = everyDate && invite.Repeats is not null && entries.Any(ToCome) ? entries.Where(ToCome) : entries;
+        IReadOnlyList<CalendarEvent> made = [.. those.Select(services.Store.SaveEvent)];
+        var dates = made.Where(e => e.Span is not { Continues: true }).Select(e => e.Date).Distinct().Count();
+        services.OfferUndo(dates > 1 ? $"Added {first.Title} on {dates} dates" : $"Added {first.Title} to the calendar", () => Forgotten(made, undone).Forget("Taking a meeting out again", tell: true));
         Told();
         return (made, note);
     }
@@ -213,10 +219,11 @@ public sealed partial class GoogleDiaries
     {
         var zone = Zone(services.Settings.Diaries.TheirZone);
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var (from, to) = (today.AddDays(-DaysBack), (first.Date > today ? first.Date : today).AddMonths(InviteRepeats.MonthsAhead));
+        var (from, starts) = (today.AddDays(-DaysBack), first.Date > today ? first.Date : today);
         var kept = new List<CalendarEvent>();
         foreach (var one in await MeetingsAsync(google, calendar, meetings, oneDate, zone))
         {
+            var to = starts.AddMonths(one["recurrence"] is JsonArray rules ? InviteRepeats.Ahead(rules) : InviteRepeats.MonthsAhead);
             IReadOnlyList<JsonObject> dates = one["recurrence"] is JsonArray
                 ? await google.DatesAsync(calendar, (string)one["id"]!, new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue)), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue)), CancellationToken.None) : [one];
             foreach (var entry in dates.SelectMany(d => GoogleEvents.ReadDays(d, diary.Key, calendar, zone, DateOnly.MinValue, DateOnly.MaxValue)))

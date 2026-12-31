@@ -68,7 +68,7 @@ public partial class MainViewModel
     {
         if (!PoppedOut.Contains(host))
             return;
-        if (host.IsBuilt && host.Page is IHoldsWork { HoldsWork: true })
+        if (!host.ReadyToClose())
         {
             DockBack(host);
             return;

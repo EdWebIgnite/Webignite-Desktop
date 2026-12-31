@@ -49,7 +49,7 @@ public sealed partial class SyncService
 
     /// <summary>The PC's answers to this person's phones as last sent, still locked; null before any came.</summary>
     public PhoneAnswersCopy? PhoneAnswersOf(string personId) =>
-        store.GetSetting<Dictionary<string, PhoneAnswersCopy>>(PhoneAnswersName)?.GetValueOrDefault(personId);
+        Mine(store.GetSetting<Dictionary<string, PhoneAnswersCopy>>(PhoneAnswersName), personId);
 
     /// <summary>
     /// Sends the quotes and invoices changed here, and what's waiting for the PC when that changed since it last went or
@@ -112,12 +112,13 @@ public sealed partial class SyncService
         if (account.PersonalKey is not { } personal || store.GetSetting<TeamSettings>(TeamName)?.Me is not { } me)
             yield break;
         if (new PhoneInbox(store).Answers() is { Count: > 0 } answers)
-            yield return Make(SyncKinds.PhoneAnswers, me.Id, PhoneChanges.Lock(me.Id, answers, personal));
+            foreach (var id in CopyIds(me.Id))
+                yield return Make(SyncKinds.PhoneAnswers, id, PhoneChanges.Lock(id, answers, personal));
     }
 
     private Taken TakeInPhoneAnswers(string id, string json)
     {
-        if (OnlyTakes is null)
+        if (OnlyTakes is null || PersonalLock.IsForAnother(id, account.PersonalKey))
             return Taken.Same;
         if (JsonSerializer.Deserialize<PhoneAnswersCopy>(json, RecordLock.Json) is not { } copy || copy.Of != id)
             return Taken.Unreadable;

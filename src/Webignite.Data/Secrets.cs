@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Text;
 
 namespace Webignite.Data;
 
@@ -34,7 +33,14 @@ public sealed class WindowsSecretStore : ISecretStore
 
     private static string Target(string name) => "Webignite Desktop/" + name;
 
-    public string? Read(string name)
+    public string? Read(string name) => SecretParts.Read(name, ReadEntry);
+
+    // A long sign-in token doesn't fit in one entry, so it goes over several.
+    public void Write(string name, string secret) => SecretParts.Write(name, secret, ReadEntry, WriteEntry, DeleteEntry);
+
+    public void Delete(string name) => SecretParts.Delete(name, ReadEntry, DeleteEntry);
+
+    private static byte[]? ReadEntry(string name)
     {
         if (!CredRead(Target(name), CredTypeGeneric, 0, out var pointer))
         {
@@ -46,7 +52,7 @@ public sealed class WindowsSecretStore : ISecretStore
             var credential = Marshal.PtrToStructure<Credential>(pointer);
             var bytes = new byte[credential.CredentialBlobSize];
             Marshal.Copy(credential.CredentialBlob, bytes, 0, bytes.Length);
-            return Encoding.UTF8.GetString(bytes);
+            return bytes;
         }
         finally
         {
@@ -54,9 +60,8 @@ public sealed class WindowsSecretStore : ISecretStore
         }
     }
 
-    public void Write(string name, string secret)
+    private static void WriteEntry(string name, byte[] bytes)
     {
-        var bytes = Encoding.UTF8.GetBytes(secret);
         var blob = Marshal.AllocHGlobal(bytes.Length);
         try
         {
@@ -79,7 +84,7 @@ public sealed class WindowsSecretStore : ISecretStore
         }
     }
 
-    public void Delete(string name)
+    private static void DeleteEntry(string name)
     {
         if (!CredDelete(Target(name), CredTypeGeneric, 0) && Marshal.GetLastPInvokeError() is var error and not ErrorNotFound)
             throw new Win32Exception(error);

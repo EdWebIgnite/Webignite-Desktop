@@ -110,17 +110,17 @@ public static class MenuFigures
         var figures = new Dictionary<string, MenuFigure>();
         var owed = Receivables.Owed(documents);
         if (owed > 0)
-            figures["Invoices"] = new MenuFigure(Whole(owed) + " owed", documents.Any(d => Receivables.IsOverdue(d, today)));
+            figures["Invoices"] = new MenuFigure(Money.ShowWholeSum(documents.Select(d => (Receivables.Outstanding(d), d.Document.Currency))) + " owed", documents.Any(d => Receivables.IsOverdue(d, today)));
         var out_ = Receivables.QuotesOut(documents, today);
         if (out_ > 0)
-            figures["Quotes"] = new MenuFigure(Whole(out_) + " out");
+            figures["Quotes"] = new MenuFigure(Money.ShowWholeSum(documents.Where(d => Receivables.IsOpenQuote(d, today)).Select(d => (d.Document.Total ?? 0, d.Document.Currency))) + " out");
         var waiting = Approvals.Waiting(documents).Count;
         if (waiting > 0)
             figures["Overview"] = new MenuFigure(string.Create(CultureInfo.InvariantCulture, $"{waiting} waiting"));
         if (facts.UnreadMail > 0)
             figures["Mail"] = new MenuFigure(string.Create(CultureInfo.InvariantCulture, $"{facts.UnreadMail} unread"));
         if (facts.ReceivedThisMonth > 0)
-            figures["Money"] = new MenuFigure(Whole(facts.ReceivedThisMonth, facts.Currency) + " in");
+            figures["Money"] = new MenuFigure(Money.ShowWholeSum([(facts.ReceivedThisMonth, facts.Currency)]) + " in");
         if (Renewing(facts.Renewals, today) is { } renewing)
             figures["Renewals"] = renewing;
         if (GoingOut(facts.Retainers, facts.Drafted, today) is { } goingOut)

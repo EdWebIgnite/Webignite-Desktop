@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MailKit;
 using MailKit.Security;
 using Webignite.Core.Mail;
@@ -15,10 +16,13 @@ public sealed class MailTokens(ISecretStore secrets, HttpMessageHandler? handler
 {
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly string clientId = clientId ?? MicrosoftMail.ClientId;
-    private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly Dictionary<string, (string Access, DateTimeOffset Until, string From)> known = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, DateTimeOffset> kept = new(StringComparer.OrdinalIgnoreCase);
-    private HttpClient? http;
+
+    // One question to Microsoft at a time for a mailbox; the others don't wait for its answer.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> gates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (string Access, DateTimeOffset Until, string From)> known = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> kept = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Lazy<HttpClient> http = new(() =>
+        handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) });
 
     /// <summary>
     /// Whether a newer refresh token is saved over the one there is. Off on a phone, which keeps the one its PC sends:
@@ -31,6 +35,7 @@ public sealed class MailTokens(ISecretStore secrets, HttpMessageHandler? handler
     {
         if (!MailAccounts.UsesToken(account))
             return saved;
+        var gate = gates.GetOrAdd(account.Address, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancel);
         try
         {
@@ -58,28 +63,16 @@ public sealed class MailTokens(ISecretStore secrets, HttpMessageHandler? handler
     }
 
     /// <summary>Forgets a mailbox's access token, after its server turned it down: the next sign-in gets a new one.</summary>
-    public void Forget(MailAccount account)
-    {
-        gate.Wait();
-        try
-        {
-            known.Remove(account.Address);
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
+    public void Forget(MailAccount account) => known.TryRemove(account.Address, out _);
 
     private async Task<MicrosoftTokens> AskAsync(MailAccount account, string refreshToken, CancellationToken cancel)
     {
         if (clientId.Length == 0)
             throw new MailException("This copy of Ignis can't sign in to Microsoft's mail yet.");
-        http ??= handler is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
         try
         {
             using var content = new FormUrlEncodedContent(MicrosoftMail.ForRefresh(clientId, refreshToken));
-            using var response = await http.PostAsync(MicrosoftMail.TokenAddress, content, cancel);
+            using var response = await http.Value.PostAsync(MicrosoftMail.TokenAddress, content, cancel);
             return MicrosoftMail.Read(await response.Content.ReadAsStringAsync(cancel));
         }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !cancel.IsCancellationRequested))
@@ -94,8 +87,10 @@ public sealed class MailTokens(ISecretStore secrets, HttpMessageHandler? handler
 
     public void Dispose()
     {
-        http?.Dispose();
-        gate.Dispose();
+        if (http.IsValueCreated)
+            http.Value.Dispose();
+        foreach (var gate in gates.Values)
+            gate.Dispose();
     }
 }
 

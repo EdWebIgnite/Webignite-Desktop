@@ -32,7 +32,7 @@ public static class Fortnight
         {
             var date = today.AddDays(d);
             var onDay = byDay[date].ToList();
-            var meetings = onDay.Where(i => i.Kind == AgendaKind.Event && !i.Free && i.Time is not null).ToList();
+            var meetings = onDay.Where(i => i.Kind == AgendaKind.Event && !i.Free && !i.ForTask && i.Time is not null).ToList();
             var hours = meetings.Sum(m => (DayHours.EndOf(m.Time!.Value, m.End) - m.Time.Value).TotalHours);
             var tasks = onDay.Count(i => i.Kind is AgendaKind.Task or AgendaKind.ProjectTask && !i.Done);
             var clashes = new List<string>();

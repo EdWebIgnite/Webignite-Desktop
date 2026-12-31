@@ -27,6 +27,17 @@ public sealed partial class FilesViewModel
         ListTabs();
     }
 
+    // A folder renamed or moved here, in another tab or in the other pane: tabs in it, or below it, go along.
+    private void TabsFollow(IReadOnlyList<(string From, string To)> moves)
+    {
+        foreach (var tab in folderTabs.All)
+            tab.Follow(moves);
+        if (!string.Equals(folderTabs.Shown.Location, Location, StringComparison.Ordinal))
+            Show(folderTabs.Shown.Location);
+        else
+            ListTabs();
+    }
+
     /// <summary>What a tab is called: the folder's name, the tag's, or Recent files.</summary>
     private string TitleOf(string location)
     {

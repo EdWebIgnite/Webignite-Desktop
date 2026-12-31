@@ -13,6 +13,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     /// <summary>Settings stays once opened: it is small and may hold something half typed.</summary>
     public bool HoldsWork => true;
 
+    // Only what was typed and not saved, or a sign-in being waited for, keeps it open.
+    public bool ReadyToClose() => Unsaved() is null && !IsConnecting;
+
     private readonly AppServices services;
 
     // Each part of Settings that stands on its own has its own view model; the page binds to them by name.
@@ -73,7 +76,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     private void Forward(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(SettingsAccountViewModel.IsSignedIn) or nameof(SettingsChatGptViewModel.ChatGptConnected))
+        if (e.PropertyName is nameof(SettingsAccountViewModel.IsSignedIn) or nameof(SettingsChatGptViewModel.ChatGptConnected) or nameof(SettingsChatGptViewModel.ChatGptStatus))
             OnPropertyChanged(e.PropertyName);
         if (e.PropertyName is nameof(SettingsAccountViewModel.IsWorkspaceOwner) or nameof(SettingsAccountViewModel.IsSignedIn))
             OnPropertyChanged(nameof(ShowServerSpace));
@@ -327,7 +330,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             var documents = services.Settings.Documents;
             InvoiceDueDays = documents.InvoiceDueDays.ToString();
             QuoteExpiryDays = documents.QuoteExpiryDays.ToString();
-            CurrencyChoice = Currencies.Of(documents.Currency);
+            CurrencyChoice = Currencies.Known(documents.Currency) ?? Currencies.Of(null);
         });
         LoadFields();
         vatBoxes.Read(LoadVat);
@@ -341,6 +344,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         moneySort?.Refresh();
         diarySetup?.Refresh();
         FileTags.Refresh();
+        ShownColours?.Refresh();
     }
 
     // Boxes with a Save button of their own: what is typed there and not saved stays (TypedBoxes).
@@ -804,9 +808,15 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         IsConnecting = true;
         XeroStatus = "Finish signing in to Xero in your browser. This page updates by itself.";
         using var signIn = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var stopped = false;
+        stopConnecting = () =>
+        {
+            stopped = true;
+            signIn.Cancel();
+        };
         try
         {
-            var tenants = await services.Xero!.SignInAsync(AppServices.OpenInBrowser, signIn.Token);
+            var tenants = await (SignInToXero?.Invoke(signIn.Token) ?? services.Xero!.SignInAsync(AppServices.OpenInBrowser, signIn.Token));
             if (tenants.Count == 0)
             {
                 XeroStatus = "Signed in, but no Xero organisation was shared. Connect again and tick your organisation.";
@@ -815,21 +825,37 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             // Connecting again keeps the organisation in use, while it is still shared; otherwise the first one.
             var tenant = tenants.FirstOrDefault(t => t.TenantId == services.Settings.Xero.TenantId) ?? tenants[0];
             services.Settings.Xero = services.Settings.Xero.ConnectedTo(tenant.TenantId, tenant.TenantName);
+            IsConnecting = false;
             UpdateXeroStatus();
         }
         catch (OperationCanceledException)
         {
-            XeroStatus = "Sign-in took too long. Try again.";
+            XeroStatus = stopped ? "Stopped. Connect again when you're ready." : "Sign-in took too long. Try again.";
         }
-        catch (Exception error) when (error is XeroSignInException or HttpRequestException or System.Net.HttpListenerException)
+        catch (System.Net.HttpListenerException)
+        {
+            // Another Settings page, or another copy of Ignis, waits on the address Xero answers to.
+            XeroStatus = "Another sign-in to Xero is still waiting. Finish it in the browser, or stop it where it was started, then try again.";
+        }
+        catch (Exception error) when (error is XeroSignInException or HttpRequestException)
         {
             XeroStatus = error.Message;
         }
         finally
         {
+            stopConnecting = null;
             IsConnecting = false;
         }
     }
+
+    private Action? stopConnecting;
+
+    /// <summary>A test's own sign-in: the real one waits on one address of the PC, which only one program can have at a time.</summary>
+    internal Func<CancellationToken, Task<IReadOnlyList<XeroTenant>>>? SignInToXero { get; set; }
+
+    /// <summary>The browser was closed, or another day will do: the button is back at once.</summary>
+    [RelayCommand]
+    private void StopConnecting() => stopConnecting?.Invoke();
 
     // Which Xero account sales go to
 
@@ -947,6 +973,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     {
         var xero = services.Settings.Xero;
         IsConnected = xero.TenantId is not null && services.Xero?.HasSavedSignIn == true;
+        // While the sign-in is waited for, that is what it says, whatever comes in from the other PC.
+        if (IsConnecting)
+            return;
         XeroStatus = IsConnected
             ? $"Connected to {xero.TenantName}. Ignis can create drafts only. Approving, sending and payments stay in your hands."
             : "Not connected.";

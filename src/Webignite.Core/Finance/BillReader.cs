@@ -25,7 +25,8 @@ public static partial class BillReader
     {
         var lines = text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         var supplier = Supplier(text, lines, knownSuppliers);
-        var number = NumberPattern().Match(text) is { Success: true } n ? n.Groups["n"].Value.Trim() : null;
+        var number = NumberPattern().Match(text) is { Success: true } n ? n.Groups["n"].Value.Trim()
+            : BareNumberPattern().Match(text) is { Success: true } bare ? bare.Groups["n"].Value.Trim() : null;
         var date = DateAfter(lines, DateLabel()) ?? lines.Select(FirstDate).FirstOrDefault(d => d is not null);
         var due = DateAfter(lines, DueLabel());
         var total = Total(lines);
@@ -79,23 +80,32 @@ public static partial class BillReader
         if (NumericDate().Match(line) is { Success: true } num
             && DateOnly.TryParseExact(num.Value.Replace('.', '/').Replace('-', '/'), ["d/M/yyyy", "dd/MM/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var b))
             return b;
-        if (WordDate().Match(line) is { Success: true } word)
+        foreach (Match word in WordDate().Matches(line))
         {
-            var month = Array.FindIndex(CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedMonthNames,
-                m => m.Length > 0 && word.Groups["m"].Value.StartsWith(m, StringComparison.OrdinalIgnoreCase)) + 1;
-            if (month > 0 && int.TryParse(word.Groups["d"].Value, CultureInfo.InvariantCulture, out var day)
+            if (Month(word.Groups["m"].Value) is > 0 and var month && int.TryParse(word.Groups["d"].Value, CultureInfo.InvariantCulture, out var day)
                 && int.TryParse(word.Groups["y"].Value, CultureInfo.InvariantCulture, out var year)
-                && day <= DateTime.DaysInMonth(year, month))
+                && year is >= 1900 and <= 2199 && day >= 1 && day <= DateTime.DaysInMonth(year, month))
                 return new DateOnly(year, month, day);
         }
         return null;
+    }
+
+    // Only a month written as months are, "Mar" or "March": "5 Marlboro 2063" is a street and a postcode.
+    private static int Month(string word)
+    {
+        var names = CultureInfo.InvariantCulture.DateTimeFormat;
+        for (var month = 1; month <= 12; month++)
+            if (word.Equals(names.GetAbbreviatedMonthName(month), StringComparison.OrdinalIgnoreCase) || word.Equals(names.GetMonthName(month), StringComparison.OrdinalIgnoreCase)
+                || month == 9 && word.Equals("Sept", StringComparison.OrdinalIgnoreCase))
+                return month;
+        return 0;
     }
 
     private static decimal? Total(List<string> lines)
     {
         // The amount to pay: on the last line saying so, else the biggest amount on the page.
         foreach (var line in Enumerable.Reverse(lines))
-            if (TotalLabel().IsMatch(line) && Amounts(line).LastOrDefault() is > 0 and var labelled)
+            if (TotalLabel().IsMatch(line) && !NotTheTotal().IsMatch(line) && Amounts(line).LastOrDefault() is > 0 and var labelled)
                 return labelled;
         return lines.SelectMany(Amounts).DefaultIfEmpty().Max() is > 0 and var biggest ? biggest : null;
     }
@@ -113,6 +123,14 @@ public static partial class BillReader
 
     [GeneratedRegex(@"(?:invoice|inv|bill|document)\s*(?:(?:number|num|no)(?![A-Z])\.?|#)\s*[:\-]?\s*(?<n>(?=[A-Z0-9\-/]*\d)[A-Z0-9][A-Z0-9\-/]{1,24})", RegexOptions.IgnoreCase)]
     private static partial Regex NumberPattern();
+
+    // "Tax Invoice: 1123", with no "number" in it: never a date or an amount after the word.
+    [GeneratedRegex(@"\binvoice\s*:\s*(?!\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}\b|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+\d{4}\b|\d+[.,]\d{2}\b)(?<n>(?=[A-Z0-9\-/]*\d)[A-Z0-9][A-Z0-9\-/]{1,24})", RegexOptions.IgnoreCase)]
+    private static partial Regex BareNumberPattern();
+
+    // "Total VAT included 150.00" and "Sub total 1 000.00" say total but aren't what is to be paid.
+    [GeneratedRegex(@"\btotal\s+(?:vat|tax)\b|\bsub[\s\-]*total\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NotTheTotal();
 
     [GeneratedRegex(@"^(?:tax\s+)?invoice\b|^statement\b|^page\b|^bill\s+to\b|^vat\b|^\d", RegexOptions.IgnoreCase)]
     private static partial Regex NotAName();

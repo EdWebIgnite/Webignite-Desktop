@@ -73,7 +73,7 @@ public sealed partial class ColoursToolViewModel : ViewModelBase, IDisposable
     }
 
     private static string Ratio(string text, double ratio) =>
-        string.Create(CultureInfo.InvariantCulture, $"{text} text on it: {ratio:0.0} to 1, {Colours.Readability(ratio).ToLowerInvariant()}");
+        $"{text} text on it: {ColourPalettes.Ratio(ratio)}, {Colours.Readability(ratio).ToLowerInvariant()}";
 
     partial void OnColourInputChanged(string value)
     {

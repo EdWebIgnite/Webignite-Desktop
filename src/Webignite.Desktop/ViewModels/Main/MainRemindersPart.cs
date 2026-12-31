@@ -33,7 +33,10 @@ public partial class MainViewModel
         foreach (var card in ReminderCards)
             card.Tell(now);
         if (!settings.On)
+        {
+            ReminderCards.Clear();
             return [];
+        }
         var mark = services.Store.ChangeMark();
         if (mark != comingMark || now - comingReadAt >= ReadEvery || now < comingReadAt)
         {
@@ -44,10 +47,8 @@ public partial class MainViewModel
             var events = Reminders.InPcTime(services.Store.ListEvents(today.AddDays(-1), today.AddDays(1)), services.Settings.Diaries.TheirZone, TimeZones.Pc);
             coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me, [.. new[] { services.Team().Me?.Id, services.Team().Partner?.Id }.OfType<string>()]), names, events,
                 now, settings.MinutesBefore, LookAhead + ReadEvery, services.Store.ListTasks(), settings.Snoozed);
-            // Done or gone since, on its page or by the other PC: its card goes too.
-            var todos = services.Store.ListTasks();
-            foreach (var card in ReminderCards.Where(c => c.Reminder.Kind == ReminderKind.Task && services.Projects.GetTask(c.Reminder.TargetId) is not { Done: false }
-                || c.Reminder.Kind == ReminderKind.ToDo && !todos.Any(t => t.Id == c.Reminder.TargetId && !t.Done)).ToList())
+            // Done, deleted, or moved to another time since, on its page or by the other PC: its card goes too.
+            foreach (var card in ReminderCards.Where(c => !StillStands(c.Reminder)).ToList())
                 PutAway(card);
             comingReadAt = now;
             comingMark = mark;
@@ -72,6 +73,20 @@ public partial class MainViewModel
         return due;
     }
 
+    private bool StillStands(Reminder reminder)
+    {
+        switch (reminder.Kind)
+        {
+            case ReminderKind.Task:
+                return services.Projects.GetTask(reminder.TargetId) is { } task && Reminders.StillFor(reminder, task.Done, task.Due, task.DueTime);
+            case ReminderKind.ToDo:
+                return services.Store.ListTasks().FirstOrDefault(t => t.Id == reminder.TargetId) is { } todo && Reminders.StillFor(reminder, todo.Done, todo.Due, todo.DueTime);
+            default:
+                return services.Store.GetEvent(reminder.TargetId) is { } happening
+                    && Reminders.StillFor(reminder, Reminders.InPcTime([happening], services.Settings.Diaries.TheirZone, TimeZones.Pc).First());
+        }
+    }
+
     internal void PutAway(ReminderCard card) => ReminderCards.Remove(card);
 
     // Ticks off the task or to-do from its reminder, with Undo.
@@ -83,7 +98,7 @@ public partial class MainViewModel
         {
             if (services.Projects.GetTask(reminder.TargetId) is not { Done: false } before)
                 return;
-            services.Projects.ChangeTask(before.Id, t => t with { Done = true }); // which offers its own Undo
+            TaskTicks.Tick(services, before.Id, true); // which offers its own Undo
         }
         else if (reminder.Kind == ReminderKind.ToDo)
         {

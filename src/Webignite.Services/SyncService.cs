@@ -40,6 +40,9 @@ public sealed record SyncResult(int Changed = 0, int Sent = 0, string? Problem =
     /// <summary>The kinds of record that came in changed, so only the pages that show them read again.</summary>
     public IReadOnlyCollection<string> Kinds { get; init; } = [];
 
+    /// <summary>How many of <see cref="Sent"/> are nothing a partner gets to see: a chat status, and what goes to the person's own phone.</summary>
+    public int SentQuietly { get; init; }
+
     /// <summary>What to tell the person after they asked to sync now.</summary>
     public string Summary()
     {
@@ -47,14 +50,15 @@ public sealed record SyncResult(int Changed = 0, int Sent = 0, string? Problem =
             return Problem;
         if (Skipped)
             return "A sync is already running.";
+        var sent = Math.Max(0, Sent - SentQuietly);
         var parts = new List<string>
         {
-            (Changed, Sent) switch
+            (Changed, sent) switch
             {
                 (0, 0) => "Synced. Nothing new either way.",
                 (_, 0) => $"Synced. {Things(Changed)} came in from your partner.",
-                (0, _) => $"Synced. {Things(Sent)} went to your partner.",
-                _ => $"Synced. {Things(Changed)} came in and {Things(Sent).ToLowerInvariant()} went out.",
+                (0, _) => $"Synced. {Things(sent)} went to your partner.",
+                _ => $"Synced. {Things(Changed)} came in and {Things(sent).ToLowerInvariant()} went out.",
             },
         };
         if (WaitingForOwner)
@@ -244,6 +248,7 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
         due = [.. due.OrderBy(Weight)];
         string? noRoom = null;
         var count = 0;
+        var quietly = 0;
         foreach (var batch in Batches(due))
         {
             var locked = batch.Select(r => new SyncRecord(r.Kind, r.Id, RecordLock.Seal(r.Kind, r.Id, r.Json, key))).ToList();
@@ -255,11 +260,12 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
                 continue;
             }
             if (!reply.Worked)
-                return new SyncResult(changed, count, reply.Problem, unreadable, TooBig: tooBig) { Kinds = kinds };
+                return new SyncResult(changed, count, reply.Problem, unreadable, TooBig: tooBig) { Kinds = kinds, SentQuietly = quietly };
             store.MarkSent(batch.Select(r => (r.Kind, r.Id, takenBack.Contains(r) ? TakenBackMark + r.Fingerprint : r.Fingerprint)));
             foreach (var r in batch.Where(r => IsShared(r.Kind) || r.Kind == SyncKinds.Setting))
                 store.KeepAgreed(r.Kind, r.Id, r.Json);
             count += batch.Count;
+            quietly += batch.Count(r => IsQuiet(r.Kind));
             if (teamSent is not null && batch.Any(r => r.Kind == SyncKinds.Team))
             {
                 state = state with { Team = teamSent };
@@ -267,10 +273,13 @@ public sealed partial class SyncService(LocalStore store, AccountClient account,
             }
         }
         if (noRoom is not null)
-            return new SyncResult(changed, count, noRoom, unreadable, TooBig: tooBig) { Kinds = kinds };
+            return new SyncResult(changed, count, noRoom, unreadable, TooBig: tooBig) { Kinds = kinds, SentQuietly = quietly };
         Keep(state with { LastSynced = clock.GetUtcNow() });
-        return new SyncResult(changed, count, Unreadable: unreadable, TooBig: tooBig) { Kinds = kinds };
+        return new SyncResult(changed, count, Unreadable: unreadable, TooBig: tooBig) { Kinds = kinds, SentQuietly = quietly };
     }
+
+    private static bool IsQuiet(string kind) =>
+        kind is SyncKinds.Presence or SyncKinds.MyWork or SyncKinds.MyCalendar or SyncKinds.MyMailboxes or SyncKinds.PhoneChanges or SyncKinds.PhoneAnswers;
 
     private const int NoRoom = 507;
     private const int Large = 1;

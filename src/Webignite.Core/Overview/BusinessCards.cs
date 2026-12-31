@@ -107,7 +107,7 @@ public static class BusinessCards
 
     /// <summary>The heading of a quote or invoice in the lists: its number and who it is for.</summary>
     public static string DocumentTitle(StoredDocument d) =>
-        (d.Document.Number is { Length: > 0 } number ? number + ", " : "") + d.Document.Customer.Name;
+        (OwnInvoicing.NumberOf(d) is { Length: > 0 } number ? number + ", " : "") + d.Document.Customer.Name;
 
     /// <summary>
     /// A client's quotes and invoices that want something, in this order: invoices past their date (the latest

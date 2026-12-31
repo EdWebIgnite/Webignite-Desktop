@@ -303,7 +303,12 @@ public sealed partial class MailListViewModel : PhonePage
     private bool openingDraft;
 
     [RelayCommand]
-    private void Write() => Shell.Go(new ComposeViewModel(Shell, Account, new OutgoingMail { AccountId = Account.Id }));
+    private void Write()
+    {
+        // From All inboxes, the everyday mailbox, not the one kept for invoices that happens to be first.
+        var from = IsAllInboxes ? MailAccounts.ForEveryday(Services.Store.ListMailAccounts()) ?? Account : Account;
+        Shell.Go(new ComposeViewModel(Shell, from, new OutgoingMail { AccountId = from.Id }));
+    }
 
     /// <summary>What a swipe each way does, picked in Settings.</summary>
     public SwipeDoes SwipeRightDoes => PhoneSwipes.Right(Services);

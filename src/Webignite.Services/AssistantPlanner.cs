@@ -113,7 +113,7 @@ public sealed class AssistantPlanner
             [.. found.CustomFields.Select(f => new FieldLine(f.Id, f.Name, CustomFields.Label(f.Kind), [.. f.Options.Select(o => o.Name)]))],
             [.. found.Links.Select(l => new LinkLine(l.Title, l.Url))],
             found.Updates.FirstOrDefault() is { } update
-                ? new UpdateLine(ProjectLooks.Label(update.Health), update.Text, Team().NameOf(update.By), update.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
+                ? new UpdateLine(ProjectLooks.Label(update.Health), update.Text, Team().NameOf(update.By), clock.When(update.At))
                 : null,
             [.. tasks.Where(t => t.ParentId is null).Select(t => Line(t, found, tasks))])
         {
@@ -153,7 +153,7 @@ public sealed class AssistantPlanner
             found.Notes,
             [.. tasks.Where(t => t.ParentId == found.Id).Select(t => Line(t, owner, tasks))],
             [.. TaskDependencies.Blocking(found, tasks).Select(t => t.Title)],
-            [.. projects.Comments(found.Id).Select(c => new CommentLine(Team().NameOf(c.Created.By), c.Created.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), c.Text))],
+            [.. projects.Comments(found.Id).Select(c => new CommentLine(Team().NameOf(c.Created.By), clock.When(c.Created.At), c.Text))],
             [.. found.Attachments.Select(a => a.FileName)]);
     }
 
@@ -218,8 +218,6 @@ public sealed class AssistantPlanner
         var (dueGiven, dueDate, dueProblem) = AssistantLookup.Date(due, "due");
         if (dueProblem.Length > 0)
             throw new ArgumentException(dueProblem);
-        if (description is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
-            KeepOld(found.Id, $"Replaced the description of {found.Name}", "project-description", found.Notes, found.NotesHtml);
         string? clientId = found.ClientId;
         if (client is { Length: > 0 })
             clientId = client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Id;
@@ -241,7 +239,11 @@ public sealed class AssistantPlanner
             Notes = description is null ? p.Notes : description.Trim(),
             NotesHtml = description is null ? p.NotesHtml : "",
         });
-        return saved is null ? throw new ArgumentException(string.Join(" ", problems)) : GetProject(saved.Id);
+        if (saved is null)
+            throw new ArgumentException(string.Join(" ", problems));
+        if (description is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
+            KeepOld(found.Id, $"Replaced the description of {found.Name}", "project-description", found.Notes, found.NotesHtml);
+        return GetProject(saved.Id);
     }
 
     public ProjectDetail PostStatus(string project, string health, string text)
@@ -376,15 +378,17 @@ public sealed class AssistantPlanner
         var after = moving ? found with { ProjectId = projectId, HeadingId = null, ParentId = null } : found;
         if (ProjectRules.Check(Change(after), after.ParentId is { } parent ? projects.GetTask(parent) : null) is { Count: > 0 } wrong)
             throw new ArgumentException(string.Join(" ", wrong));
-        if (notes is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
-            KeepOld(found.Id, $"Replaced the description of {found.Title}", "task-notes", found.Notes, found.NotesHtml);
         if (moving)
         {
             var (moved, moveProblems) = projects.MoveTask(found.Id, target!.Id);
             found = moved ?? throw new ArgumentException(string.Join(" ", moveProblems));
         }
         var (saved, problems) = projects.ChangeTask(found.Id, Change);
-        return saved is null ? throw new ArgumentException(string.Join(" ", problems)) : GetTask(saved.Id);
+        if (saved is null)
+            throw new ArgumentException(string.Join(" ", problems));
+        if (notes is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
+            KeepOld(found.Id, $"Replaced the description of {found.Title}", "task-notes", found.Notes, found.NotesHtml);
+        return GetTask(saved.Id);
     }
 
     /// <summary>A comment on a task, stamped as from the assistant so Eddie can tell who wrote it.</summary>

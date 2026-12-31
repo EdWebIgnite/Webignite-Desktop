@@ -97,6 +97,9 @@ public sealed record CategoryFix
 /// <summary>A budget for the month after this week: spent against what may be.</summary>
 public sealed record BudgetLine(string? CardId, string Category, string Title, decimal Spent, decimal Monthly)
 {
+    /// <summary>The currency it is in (<see cref="BudgetState.Currency"/>).</summary>
+    public string? Currency { get; init; }
+
     public bool Over => Spent > Monthly;
 
     /// <summary>Within 10% of the limit (90% spent or more) but not over.</summary>
@@ -224,8 +227,8 @@ public static class FridayReconcile
     }
 
     /// <summary>The budgets for the month of the run, the ones over or near first.</summary>
-    public static IReadOnlyList<BudgetLine> Budgets(CardSettings cards, IEnumerable<MoneyEntry> entries, DateOnly day) =>
-        [.. Cards.Budgets(cards, entries, day).Select(b => new BudgetLine(b.Budget.CardId, b.Budget.Category, b.Title, b.Spent, b.Budget.Monthly))
+    public static IReadOnlyList<BudgetLine> Budgets(CardSettings cards, IEnumerable<MoneyEntry> entries, DateOnly day, People.CompanySettings companies) =>
+        [.. Cards.Budgets(cards, entries, day, companies).Select(b => new BudgetLine(b.Budget.CardId, b.Budget.Category, b.Title, b.Spent, b.Budget.Monthly) { Currency = b.Currency })
             .OrderByDescending(b => b.Over).ThenByDescending(b => b.Near).ThenByDescending(b => b.Monthly <= 0 ? 1 : b.Spent / b.Monthly)];
 
     /// <summary>The spends still without a receipt, one group per card holder (by address, else name), the most first.</summary>
@@ -257,7 +260,7 @@ public static class FridayReconcile
         var missing = result.Spends.Count(s => s.Missing);
         lines.Add(missing == 0 ? "Every receipt is in" : $"{Wording.Count(missing, "receipt")} still to get in");
         foreach (var budget in result.Budgets.Where(b => b.Flagged))
-            lines.Add($"{(budget.Over ? "Over budget" : "Close to budget")}: {budget.Title}, {Money.Show(budget.Spent)} of {Money.Show(budget.Monthly)}");
+            lines.Add($"{(budget.Over ? "Over budget" : "Close to budget")}: {budget.Title}, {Money.Show(budget.Spent, budget.Currency)} of {Money.Show(budget.Monthly, budget.Currency)}");
         return lines;
     }
 

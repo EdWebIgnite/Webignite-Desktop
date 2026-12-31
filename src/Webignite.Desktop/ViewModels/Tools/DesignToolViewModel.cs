@@ -159,10 +159,24 @@ public sealed partial class DesignToolViewModel : ViewModelBase, IDisposable
             page.Dispose();
     }
 
+    // While everything is read again, a slider's limits change before its value does: it corrects the old value and
+    // writes that back, which isn't something the person asked for.
+    private bool showing;
+
     // Everything shown reads the design, so after a change all of it is read again.
     private void ShowAll()
     {
-        OnPropertyChanged(string.Empty);
+        showing = true;
+        try
+        {
+            OnPropertyChanged(string.Empty);
+            // Once more with the limits right, as a slider may have held on to its corrected value.
+            OnPropertyChanged(nameof(BlockHeight));
+        }
+        finally
+        {
+            showing = false;
+        }
         foreach (var colour in PageColours.Concat(TableColours).Append(RowColour).Append(BlockColour))
             colour.Show();
         foreach (var column in columns)
@@ -191,12 +205,24 @@ public sealed partial class DesignToolViewModel : ViewModelBase, IDisposable
         Become(DesignEditing.Tidy(next, Kind));
     }
 
+    /// <summary>Puts back what is being dragged, as it was before the drag began (Esc).</summary>
+    public void TakeStepBack()
+    {
+        if (lastChange is null || undo.Count == 0)
+            return;
+        var before = undo[^1];
+        undo.RemoveAt(undo.Count - 1);
+        lastChange = null;
+        Become(before);
+    }
+
     private void Become(DocumentDesign design)
     {
         Design = design;
-        HasChanges = true;
+        // Undone all the way back to what was saved: nothing is left to save.
+        HasChanges = !ReferenceEquals(design, saved);
         Say("");
-        KeepDraft(design);
+        KeepDraft(HasChanges ? design : null);
         if (design.Block(SelectedId) is null)
             SelectedId = null;
         if (SelectedRow is null)
@@ -439,7 +465,7 @@ public sealed partial class DesignToolViewModel : ViewModelBase, IDisposable
         get => Selected?.Height ?? (Selected?.Kind == DesignBlockKind.Logo ? 56 : 12);
         set
         {
-            if (HasHeight && Math.Abs(value - BlockHeight) > 0.4)
+            if (!showing && HasHeight && Math.Abs(value - BlockHeight) > 0.4)
                 ChangeBlock("height", b => b with { Height = Math.Round(value) });
         }
     }
@@ -474,7 +500,7 @@ public sealed partial class DesignToolViewModel : ViewModelBase, IDisposable
         get => SelectedRow?.Gap ?? 0;
         set
         {
-            if (SelectedRow is not null && Math.Abs(value - RowGap) > 0.4)
+            if (!showing && SelectedRow is not null && Math.Abs(value - RowGap) > 0.4)
                 ChangeRow("gap", r => r with { Gap = Math.Round(value) });
         }
     }
@@ -572,7 +598,7 @@ public sealed partial class DesignToolViewModel : ViewModelBase, IDisposable
         get => Design.Margin;
         set
         {
-            if (Math.Abs(value - Margin) > 0.4)
+            if (!showing && Math.Abs(value - Margin) > 0.4)
                 Change("margin", d => d with { Margin = Math.Round(value) });
         }
     }
@@ -624,6 +650,7 @@ public sealed partial class DesignToolViewModel : ViewModelBase, IDisposable
         KeepDraft(null);
         saved = Design;
         HasChanges = false;
+        OnPropertyChanged(nameof(HasOwnDesign));
         Say($"Saved at {DateTime.Now:HH:mm}. {(IsQuote ? "Quotes" : "Invoices")} look like this from now on, on both PCs.");
     }
 
@@ -634,8 +661,30 @@ public sealed partial class DesignToolViewModel : ViewModelBase, IDisposable
         Pick(null);
         Change(null, _ => saved);
         KeepDraft(null);
+        saved = Design;
         HasChanges = false;
         Say("Back to how it was saved.");
+    }
+
+    /// <summary>Whether the company picked has a design of its own, which it can let go of.</summary>
+    public bool HasOwnDesign => Company.Value is { } id && services.Settings.DocumentDesigns.HasOwn(Kind, id);
+    public string UseSharedLabel => IsQuote ? "Use the shared design for quotes" : "Use the shared design for invoices";
+
+    /// <summary>Lets go of the company's own design, so it uses the shared one again. Undo brings its own back, to save.</summary>
+    [RelayCommand]
+    private void UseShared()
+    {
+        if (Company.Value is not { } id || !HasOwnDesign)
+            return;
+        Pick(null);
+        services.Settings.DocumentDesigns = services.Settings.DocumentDesigns.Without(Kind, id);
+        var shared = services.Settings.DocumentDesigns.For(Kind, id);
+        Change(null, _ => shared);
+        KeepDraft(null);
+        saved = Design;
+        HasChanges = false;
+        OnPropertyChanged(nameof(HasOwnDesign));
+        Say($"{Company.Label} uses the shared design again. Undo brings its own back, to save.");
     }
 
     /// <summary>Opens the sample as a real PDF, as a client would get it.</summary>

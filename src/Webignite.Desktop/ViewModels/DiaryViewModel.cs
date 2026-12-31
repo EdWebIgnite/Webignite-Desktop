@@ -229,7 +229,7 @@ public partial class DiaryPageViewModel : ViewModelBase
         }
         else if (entry.Item.Kind == AgendaKind.ProjectTask)
         {
-            var (saved, problems) = services.Projects.ChangeTask(entry.Item.SourceId, t => t with { Done = done });
+            var (saved, problems) = TaskTicks.Tick(services, entry.Item.SourceId, done, diary.Refresh);
             if (saved is null)
             {
                 diary.Refresh();

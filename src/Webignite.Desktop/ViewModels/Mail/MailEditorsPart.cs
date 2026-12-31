@@ -145,9 +145,12 @@ public sealed partial class MailEditorsPart(AppServices services, MailViewModel 
                 if (!await page.Run(() => services.Mail.RenameFolderAsync(account, folder.Path, editor.Name), quiet: true, onError: e => editor.Problem = e))
                     return;
                 // Rules moving mail into it follow it, as does snoozed mail that goes back to it, and the money folders.
-                Webignite.Mail.FolderFollowers.Follow(services.Store, account.Id, folder.Path, FolderNames.Renamed(folder.Path, editor.Name, folder.Folder.Separator), folder.Folder.Separator);
+                var renamed = FolderNames.Renamed(folder.Path, editor.Name, folder.Folder.Separator);
+                Webignite.Mail.FolderFollowers.Follow(services.Store, account.Id, folder.Path, renamed, folder.Folder.Separator);
                 FolderEditor = null;
-                page.Reload();
+                // The folder that is open stays open under its new name, also when it is one inside the folder renamed.
+                page.Reload(page.CurrentFolder is { Kind: FolderKind.Folder } open && open.Mailbox.Id == account.Id && FolderNames.IsAtOrInside(open.Path, folder.Path, folder.Folder.Separator)
+                    ? account.Id + "|" + renamed + open.Path[folder.Path.Length..] : null);
                 page.SetStatus($"Renamed {folder.Name} to {editor.Name.Trim()}.", false);
                 break;
             }

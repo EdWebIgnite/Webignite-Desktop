@@ -60,10 +60,20 @@ public sealed class XeroApi(XeroSession session, HttpClient http, string tenantI
                     continue;
                 }
                 await Check(response, cancel);
-                return await Json(response, cancel);
+                try
+                {
+                    return await Json(response, cancel);
+                }
+                catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException or HttpRequestException)
+                {
+                    throw new XeroException(NotXero, e);
+                }
             }
         }
     }
+
+    /// <summary>Said when what answered isn't Xero, such as the sign-in page of a hotel's or a coffee shop's Wi-Fi.</summary>
+    internal const string NotXero = "Couldn't reach Xero: what answered isn't Xero, as when Wi-Fi wants you to sign in first. Check the internet connection and try again.";
 
     /// <summary>Creates records. One attempt only.</summary>
     public Task<JsonObject> PutAsync(string path, JsonObject body, string idempotencyKey, CancellationToken cancel = default) =>

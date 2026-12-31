@@ -153,7 +153,7 @@ public sealed class InvoiceEmailTests
         Assert.EndsWith("DRAFT", Encoding.ASCII.GetString(ready.Pdf), StringComparison.Ordinal); // shown while writing
         Assert.Empty(xero.Posts); // opening the mail changes nothing in Xero
 
-        var pdf = await sending.QuoteSentPdfAsync(ready.Stored, cancel: cancel);
+        var (_, pdf) = await sending.QuoteSentPdfAsync(ready.Stored, cancel: cancel);
         Assert.EndsWith("SENT", Encoding.ASCII.GetString(pdf), StringComparison.Ordinal);
         var marked = Assert.Single(xero.Posts).Body;
         Assert.Equal("SENT", marked["Status"]!.GetValue<string>());
@@ -166,6 +166,23 @@ public sealed class InvoiceEmailTests
         await sending.MarkSentAsync(ready.Stored, cancel: cancel);
         await sending.QuoteSentPdfAsync(ready.Stored, cancel: cancel);
         Assert.Single(xero.Posts);
+    }
+
+    [Fact] // B87
+    public async Task What_the_mail_draws_itself_says_what_Xero_has_now()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var stored = Stored(DocumentKind.Invoice);
+        // The invoice there is for R450 and this one for R900, so somebody changed it in Xero.
+        stored = stored with { Document = Samples.Completed(Samples.NewInvoice(Samples.Priced("Hosting", 1, 900m))) };
+        var ready = await Make(new FakeXero(), []).PrepareAsync(stored, "Webignite", cancel: cancel);
+        Assert.Equal((450m, 450m, new DateOnly(2026, 11, 7)), (ready.InXero.Document.Total, ready.InXero.Xero.AmountDue, ready.InXero.Document.DueOrExpiryDate));
+        Assert.Equal(900m, ready.Stored.Document.Total); // what is kept here stays
+
+        var quote = Stored(DocumentKind.Quote);
+        var sent = await Make(new FakeXero(), []).QuoteSentPdfAsync(quote, cancel: cancel);
+        Assert.Equal(450m, sent.InXero.Document.Total);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today).AddDays(30), sent.InXero.Document.DueOrExpiryDate);
     }
 
     [Fact]

@@ -11,6 +11,19 @@ public sealed class FolderTab(string location)
     public Stack<string> Back { get; } = new();
     public Stack<string> Forward { get; } = new();
 
+    /// <summary>Folders were renamed or moved: this place and those on Back and Forward are where they are now.</summary>
+    public void Follow(IReadOnlyList<(string From, string To)> moves)
+    {
+        Location = FilePaths.Follow(Location, moves);
+        foreach (var pile in new[] { Back, Forward })
+        {
+            var places = pile.Reverse().Select(p => FilePaths.Follow(p, moves)).ToList();
+            pile.Clear();
+            foreach (var place in places)
+                pile.Push(place);
+        }
+    }
+
     /// <summary>A copy for Duplicate: the same place and the same Back and Forward, as Explorer's does.</summary>
     public FolderTab Copy()
     {

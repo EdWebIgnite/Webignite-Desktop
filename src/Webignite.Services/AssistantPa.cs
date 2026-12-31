@@ -127,7 +127,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         {
             Group = g.Name,
             Mail = inbox.Where(m => (Core.Mail.Triage.Current(m, groups) ?? Core.Mail.Triage.Suggest(m, learned, [], groups)) == g.Keyword).Take(each)
-                .Select(m => new { Account = m.AccountId, m.Folder, m.Uid, From = m.From?.Name ?? m.From?.Address, m.Subject, Date = m.Date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), Sorted = Core.Mail.Triage.Current(m, groups) is not null }),
+                .Select(m => new { Account = m.AccountId, m.Folder, m.Uid, From = m.From?.Name ?? m.From?.Address, m.Subject, Date = clock.When(m.Date), Sorted = Core.Mail.Triage.Current(m, groups) is not null }),
         })];
     }
 
@@ -136,11 +136,12 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     {
         var cards = Setting<CardSettings>("cards");
         var entries = store.ListEntries(Today.AddDays(-60), Today);
+        var companies = Setting<CompanySettings>("companies");
         return new
         {
-            Receipts = Cards.ReceiptsDue(cards, entries, Now).Take(30).Select(r => new { r.Entry.Id, Date = D(r.Entry.Date), r.Entry.Party, r.Entry.AsOnStatement, Amount = Money.Show(r.Entry.Amount), Card = r.Card?.Name, Clock = Cards.Clock(r) }),
-            WrongCompany = Cards.WrongCompanies(entries.Where(e => e.Date > Today.AddDays(-31)), entries, Setting<CompanySettings>("companies"), Setting<ShopSettings>(Shops.SettingName)).Select(w => new { w.Entry.Id, w.Entry.Party, w.Entry.AsOnStatement, Amount = Money.Show(w.Entry.Amount), w.Why }),
-            Budgets = Cards.Budgets(cards, entries, Today).Select(b => new { b.Title, Spent = Money.Show(b.Spent), Monthly = Money.Show(b.Budget.Monthly), b.Over }),
+            Receipts = Cards.ReceiptsDue(cards, entries, Now).Take(30).Select(r => new { r.Entry.Id, Date = D(r.Entry.Date), r.Entry.Party, r.Entry.AsOnStatement, Amount = Money.Show(r.Entry.Amount, MoneyCurrency.Of(r.Entry, companies)), Card = r.Card?.Name, Clock = Cards.Clock(r) }),
+            WrongCompany = Cards.WrongCompanies(entries.Where(e => e.Date > Today.AddDays(-31)), entries, companies, Setting<ShopSettings>(Shops.SettingName)).Select(w => new { w.Entry.Id, w.Entry.Party, w.Entry.AsOnStatement, Amount = Money.Show(w.Entry.Amount, MoneyCurrency.Of(w.Entry, companies)), w.Why }),
+            Budgets = Cards.Budgets(cards, entries, Today, companies).Select(b => new { b.Title, Spent = Money.Show(b.Spent, b.Currency), Monthly = Money.Show(b.Budget.Monthly, b.Currency), b.Over }),
         };
     }
 
@@ -188,7 +189,8 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         TimeOnly? Time(string? text, string what) => string.IsNullOrWhiteSpace(text) ? null
             : TimeOnly.TryParseExact(text.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : throw new ArgumentException($"Give the {what} as HH:mm.");
         var from = Time(start, "start")!.Value;
-        var to = Time(end, "end") ?? (found.End is { } e && found.Start is { } s ? from.Add(e - s) : CalendarEvents.EndOf(from));
+        // One that would run past midnight stops at the last minute, as an entry is on one day.
+        var to = Time(end, "end") ?? (found.End is { } e && found.Start is { } s ? DayHours.EndAfter(from, (int)(e - s).TotalMinutes) : DayHours.EndOf(from, null));
         return Keep(New(ProposalKind.MoveMeeting, $"Move {found.Title} to {day.ToString("ddd d MMM", CultureInfo.InvariantCulture)} at {T(from)}", why)
             with { EventId = found.Id, NewDate = day, NewStart = from, NewEnd = to });
     }
@@ -240,7 +242,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         };
         var lines = new[] { MorningLines.Sorting(result), MorningLines.Quiet(result), MorningLines.Diary(result), MorningLines.Receipts(result) }.OfType<string>().ToList();
         static object Receipt(ReceiptFound r) => new { Spend = r.Party, Amount = r.Amount, Date = D(r.EntryDate), r.FileName, r.From, r.Why };
-        return new Morning(D(result.Day), result.At.ToString("HH:mm", CultureInfo.InvariantCulture), lines,
+        return new Morning(D(result.Day), clock.TimeOf(result.At), lines,
             [.. result.Quiet.Select(q => new { q.To, Address = q.ToAddress, q.Subject, Sent = D(DateOnly.FromDateTime(q.Sent.LocalDateTime)), q.Days, q.Nudged })],
             [.. result.Diary.Select(d => new { Kind = d.Kind.ToString(), Date = D(d.Date), d.Text, Meetings = d.EventIds })],
             result.KeptUndone ? [] : [.. result.Kept.Select(Receipt)], [.. result.ToCheck.Select(Receipt)], result.Problems);
@@ -265,7 +267,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         string? Card(string? id) => Cards.Of(cards, id)?.Name;
         static object Receipt(ReceiptFound r) => new { Spend = r.Party, r.Amount, Date = D(r.EntryDate), r.FileName, r.From, r.Why };
         static object Category(CategoryFix c) => new { Spend = c.Party, c.Amount, Date = D(c.Date), c.Before, Suggested = c.Category, c.Why };
-        return new Friday(D(result.Day), result.At.ToString("HH:mm", CultureInfo.InvariantCulture), D(result.From), FridayLines.All(result, cards),
+        return new Friday(D(result.Day), clock.TimeOf(result.At), D(result.From), FridayLines.All(result, cards),
             [.. result.Spends.Where(s => s.Missing).Select(s => new { Spend = s.Party, s.Amount, Date = D(s.Date), Card = Card(s.CardId), Company = CompanyName(s.CompanyId) })],
             result.KeptUndone ? [] : [.. result.Kept.Select(Receipt)], [.. result.ToCheck.Select(Receipt)],
             [.. FridayLines.OtherCompany(result).Select(f => new { Spend = f.Party, f.Amount, Date = D(f.Date), Now = CompanyName(f.From), ShouldBe = f.ShouldBeName, f.Why })],
@@ -293,7 +295,7 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
         var companies = Setting<Webignite.Core.People.CompanySettings>("companies");
         string? Card(string? id) => Cards.Of(cards, id)?.Name;
         static object Category(CategoryFix c) => new { Spend = c.Party, c.Amount, Date = D(c.Date), c.Before, Suggested = c.Category, c.Why };
-        return new MonthEndRead(Webignite.Core.Alerts.MonthEnd.ShowLast(result.Month), result.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+        return new MonthEndRead(Webignite.Core.Alerts.MonthEnd.ShowLast(result.Month), clock.When(result.At),
             MonthEndLines.All(result, cards, companies),
             [.. result.Packs.Select(p => new
             {
@@ -309,5 +311,5 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
 
     /// <summary>What still waits for the person, so the same thing isn't prepared twice.</summary>
     public IReadOnlyList<object> StillWaiting() =>
-        [.. List<AssistantProposal>("assistant-proposals").Select(p => new { p.Id, Kind = p.Kind.ToString(), p.Title, p.From, Created = p.Created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) })];
+        [.. List<AssistantProposal>("assistant-proposals").Select(p => new { p.Id, Kind = p.Kind.ToString(), p.Title, p.From, Created = clock.When(p.Created) })];
 }

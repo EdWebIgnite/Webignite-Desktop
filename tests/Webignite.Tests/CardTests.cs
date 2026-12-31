@@ -46,7 +46,7 @@ public sealed class CardTests
     public void Budgets_add_up_this_month_by_card_and_category_over_ones_first()
     {
         var states = Cards.Budgets(Settings, [Spend("a", 180m, "LNER", "Travel", Studio), Spend("b", 50m, "Uber", "Travel", Studio),
-            Spend("c", 300m, "Screwfix", "Equipment", Homes), Spend("d", 150m, "Apple", "Equipment", Studio), Spend("e", 90m, "LNER", "Travel", Studio, daysAgo: 40)], Today);
+            Spend("c", 300m, "Screwfix", "Equipment", Homes), Spend("d", 150m, "Apple", "Equipment", Studio), Spend("e", 90m, "LNER", "Travel", Studio, daysAgo: 40)], Today, new());
 
         Assert.Equal("Capital on Tap, Travel", states[0].Title);
         Assert.True(states[0].Over);
@@ -72,7 +72,7 @@ public sealed class CardTests
     public void A_chase_asks_the_card_holder_for_the_receipt()
     {
         var due = Cards.ReceiptsDue(Settings, [Spend("a", 42.80m, "LNER", "Travel", Studio)], DateTimeOffset.Now)[0];
-        var (subject, body) = Cards.Chase(due, "Eddie");
+        var (subject, body) = Cards.Chase(due, "Eddie", new());
         Assert.StartsWith("Receipt for LNER", subject, StringComparison.Ordinal);
         Assert.StartsWith("Hi Sam,", body, StringComparison.Ordinal);
         Assert.Contains("on the Capital on Tap", body, StringComparison.Ordinal);

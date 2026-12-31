@@ -13,7 +13,9 @@ public static partial class MailReader
     public static Unsubscribing? Unsubscribe(byte[] mime)
     {
         var said = Parse(mime).Headers[MimeKit.HeaderId.ListUnsubscribe] ?? "";
-        List<Uri> ways = [.. said.Split(',').Select(w => w.Trim().TrimStart('<').TrimEnd('>').Trim())
+        // Each way sits in pointed brackets, and a link can have a comma of its own; some write them without the brackets.
+        var written = InBrackets().Matches(said).Select(m => string.Concat(m.Groups[1].Value.Where(c => !char.IsWhiteSpace(c)))).ToList();
+        List<Uri> ways = [.. (written.Count > 0 ? written : said.Split(',').Select(w => w.Trim()))
             .Select(w => Uri.TryCreate(w, UriKind.Absolute, out var way) ? way : null).OfType<Uri>()];
         if (ways.FirstOrDefault(w => w.Scheme is "https" or "http") is { } page)
             return new Unsubscribing(page, null, null);
@@ -22,6 +24,9 @@ public static partial class MailReader
         var subject = mail.Query.TrimStart('?').Split('&').FirstOrDefault(p => p.StartsWith("subject=", StringComparison.OrdinalIgnoreCase));
         return new Unsubscribing(null, to.Address, subject is null ? null : Uri.UnescapeDataString(subject["subject=".Length..]));
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("<([^<>]+)>")]
+    private static partial System.Text.RegularExpressions.Regex InBrackets();
 
     /// <summary>The message, taken apart. Throws <see cref="MailUnreadableException"/> when it isn't written as mail is.</summary>
     public static MimeMessage Parse(byte[] mime)
@@ -72,6 +77,8 @@ public static partial class MailReader
         };
     }
 
+    private const int MostCalendar = 512 * 1024;
+
     /// <summary>
     /// The calendar invite in a message, as text. Outlook and Teams send it as another form of the body
     /// (text/calendar); others attach an .ics file. Null when there is none, or it is too big to be an invite.
@@ -84,12 +91,13 @@ public static partial class MailReader
                 || (part.FileName ?? "").EndsWith(".ics", StringComparison.OrdinalIgnoreCase);
             if (!isCalendar || part.Content is null)
                 continue;
-            if (part is TextPart text)
-                return text.Text;
+            // Held back by its size as sent, before it is unpacked; packed for the post, it is at most three times as big.
+            if (part.Content.Stream is { CanSeek: true, Length: > MostCalendar * 3 })
+                continue;
             using var bytes = new MemoryStream();
             part.Content.DecodeTo(bytes);
-            if (bytes.Length <= 512 * 1024)
-                return System.Text.Encoding.UTF8.GetString(bytes.ToArray());
+            if (bytes.Length <= MostCalendar)
+                return part is TextPart text ? text.Text : System.Text.Encoding.UTF8.GetString(bytes.ToArray());
         }
         return null;
     }

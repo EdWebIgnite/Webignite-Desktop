@@ -6,7 +6,8 @@ Each finding was found by reading the code and was not reproduced in the running
 "Plausible" means the code allows it but one link in the chain was not traced.
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
-at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section now done.
+at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
+and after that a third, which so far covers Business, Mail, Planner, Computer, Tools, Settings, the shell and the phone app, so all of it.
 
 ## Business
 
@@ -1467,3 +1468,408 @@ copying text, dragging to reorder, tables, widgets, the database and its locks, 
 is sent or deleted), tools of a switched-off feature refusing, chat files and stickers, numbers from the sync server, clearing old files, website watching, the Xero
 watches, the phone's QR codes, passwords and locks, signing a phone in and out, sending with Undo, swipes in the mail list and the calendar, and the phone's business
 pages.
+
+## Third pass
+
+All the sections once more, after the second list was fixed: first the code that changed since that read, then each section again. Numbers carry on.
+"Shown" means a small test showed it happening; the rest were found by reading. Nothing here is fixed yet unless it says so.
+
+### Business, third pass
+
+Read: the invoice designer and "Use my design for Xero too" (new since the last read), the changes to Recurring, and the rest of Business again: quotes and invoices, clients,
+contacts, time, renewals, Money and its imports, the books, reports, Studio's rules, the Xero code and what Claude and ChatGPT may do there. Screen layouts were read only
+where a find pointed to one.
+
+#### Medium
+
+- **B86 (fixed). Clicking the logo in the designer shrinks it.** In all five designs, for quotes and invoices, picking the logo sets it to 16 points high: the slider's limits change
+  before its value does, so it corrects the old value and writes that onto the block just picked (`DesignToolViewModel.HeightLeast`, `HeightMost`, `BlockHeight`). Going from a
+  tall logo to a Space makes the space 120. Shown.
+- **B87 (fixed). "Use my design for Xero too" can mail a PDF that differs from Xero.** The PDF is drawn from Ignis's own copy. An invoice made here and then changed in Xero is never
+  refreshed here (`XeroDocuments.Plan`), and one that differs may still be mailed (`XeroSending.CannotSend`), so the PDF can show other lines and amounts than the mail's words
+  and the online invoice (`AppServices.PdfForXero`).
+- **B88 (fixed). A final invoice fully covered by deposits can't be put right.** It counts as paid at once, so it can't be voided or credited, while the deposit says to void or credit
+  that invoice first (`OwnInvoicing.CanVoid`, `CanCredit`, `Deposits.Locked`). Deleting is all that is left. Shown.
+- **B89 (fixed). A spreadsheet's credit notes and bills come in as invoices.** A Type that isn't known, such as Xero's "Sales credit note", falls back to the Invoice number heading, so a
+  credit note counts as money owed (`DocumentImport.Plan`, `KindOf`). Shown.
+- **B90 (fixed). A spreadsheet's Currency column is ignored.** A US dollar invoice comes in as the same number of Rand (`DocumentImport.Headings`). Shown.
+- **B91 (fixed). The client or project picked while the timer runs isn't kept.** Start the timer, pick the client, press Stop: the hour is kept for no client, so it is never billed. Only
+  the note is passed on, though the code says all three are (`TimeViewModel.Stop`, `TimerClock.StopAndKeep`). Shown.
+- **B92 (fixed). Adding a person to a client throws away half-typed details.** With the client's form open, adding someone from Contacts, or taking someone off, puts the stored
+  details back over what was typed. Other buttons on that card save first (`ClientDetailViewModel.LinkPerson`, `Unlink`). Shown for adding.
+- **B93 (fixed). A login being typed is lost** when you go back, open another client or press Change on another login: nothing asks and nothing is kept
+  (`ClientDetailViewModel.Leave`, `StartLogin`). Shown for leaving.
+- **B94 (fixed). Claude or ChatGPT can change a client's phone number without asking.** On the client it waits as a suggestion, but changed on the contact person it goes straight onto the
+  client (`AssistantBusiness.UpdateContact`, `ContactRules.Mirror`). That is the number the person is told to phone before trusting a new email address.
+
+#### Low
+
+- **B95 (fixed). A bank or card CSV with semicolons can't be read**, though Excel saves them so on a South African PC. It says there are no Date and Amount columns
+  (`BankStatements.ReadCsv`). Cells in quotes that run over several lines aren't read either. Shown for semicolons.
+- **B96 (fixed). The bill reader.** "5 Marlboro 2063" in an address is read as 5 March 2063, and "00 Mayfair 2092" stops it with an error (`BillReader.FirstDate`, `WordDate`). "Total VAT
+  included 150.00" under the total is taken as the total. "Tax Invoice: 1123" isn't seen as the number. Shown.
+- **B97 (fixed). A passport or contract gets a to-do 30 days ahead** whatever reminder days were picked: with 7 days set, the to-do is there at 25. The rule for website renewals runs
+  over all of them (`LocalStore.RaiseRenewals`, `RenewalRules.Reminders`). Shown.
+- **B98 (fixed). Changing a domain that renews every 3, 6 or 36 months makes it every year** when it is saved, as the list only has monthly, yearly and two years (`DomainsViewModel.Edit`).
+  Such periods come from Claude or ChatGPT. The Planner's Renewals does the same for periods not in its list. Shown for domains.
+- **B99 (fixed). Expected income for one company leaves out its retainers and renewals**, "as they belong to no company", but since B45 their company is known
+  (`MoneyViewModel.UpdateIncome`).
+- **B100 (fixed). A currency Ignis doesn't know is shown as Rand.** An invoice from Xero in Australian dollars reads "R 1 200.00", and a sum can read "R 5 000.00 + R 200.00"
+  (`Currencies.Of`). Shown for the amount.
+- **B101 (fixed). Amounts in the wrong currency.** The clients list's overdue tip adds different currencies together (`ClientRow.OverdueTip`), "Xero says only R ... is still owed" uses the
+  app's currency (`XeroCorrections.RecordPaymentAsync`), and Cards shows everything in the app's currency though the card's company may use another (`CardsViewModel`).
+- **B102 (fixed). "Make it like my invoice" leaves "TAX INVOICE" on the quote** when the title's words were typed (`DesignEditing.TurnedInto`). Shown.
+- **B103 (fixed). In a row of four columns, a block alone in its column can't be moved to another place in that row** (`DesignEditing.Move`). Shown.
+- **B104 (fixed). "Less 10%" on a line shows nowhere** when the Description and Discount columns are both off, so the row doesn't add up (`DocumentPdfMaker.Lines`). Shown.
+- **B105 (fixed). Bold lines on the PDF** are wrapped by the width of the plain letters, so long ones come out smaller than the rest (`DocumentPdfMaker.Lines`).
+- **B106 (fixed). Undoing and Esc in the designer.** Undo everything and it still says there are changes and keeps the draft (`DesignToolViewModel.Become`, shown). Esc while dragging a
+  column's edge doesn't put the width back (`DesignCanvas.OnKeyDown`).
+- **B107 (fixed). A company with its own design can't go back to the shared one** (`DocumentDesigns`).
+- **B108 (fixed). The Time page and the invoice made from it can differ by a cent or two**: three entries of 10 minutes at R 650 show R 324.99 and bill R 325.00 (`TimeRules.Worth`,
+  `TimeInvoice.Draft`). Shown.
+- **B109 (fixed). People stay tied to a deleted client.** They still carry it, so they aren't offered to another client (`ClientService.Delete`). Shown.
+- **B110 (fixed). Clearing the new client checklist, or removing an item, has no Undo**, unlike notes, files and logins (`ClientDetailViewModel.ClearOnboarding`). Undoing the delete of a
+  client brings back the copy shown when the page opened, not what was stored (`ClientDetailViewModel.Delete`).
+- **B111 (fixed). A reply from "Xero" that isn't Xero's**, such as a hotel Wi-Fi sign-in page, comes up as an unexpected error instead of "couldn't reach Xero", for everything that only
+  reads (`XeroApi.GetAsync`, `XeroSession.ExchangeAsync`).
+- **B112 (fixed). With Xero switched off, "Record a payment" is still on the right-click menu** of an open invoice from Xero, and only opens it (`DocumentRow.CanRecordPayment`).
+- **B113 (fixed). Reminder days can't be cleared on a Planner renewal**: an empty box brings the usual days back (`RenewalsViewModel.Save`).
+- **B114 (fixed). Wording.** Approving, and Settings, still say "with Xero's PDF attached" when your own design is used. "Corporation tax owed" in the books is British; here it is income tax
+  (`Accounts`).
+
+#### Checked and fine
+
+Moving and sending a recurring invoice early, its diary and its undo; deposits deleted and put back; bank matching and its undo; the catch-up steps each on their own; mail that waits
+for signal; statements per company; payments, credit notes and voids checked against the invoice as stored now; the editor's guard when an invoice went to Xero or was made final
+elsewhere; numbers from the sync server; every step of writing to Xero (saved first, sent once, read back and compared); taking over open invoices when Xero is switched off; quotes and
+invoices deleted here staying gone; Xero's repeating invoices as retainers; the books balancing; who gets which mail; and Studio.
+
+### Mail, third pass
+
+Read: Microsoft's sign-in for Outlook and Microsoft 365 mailboxes (new since the last read) and how its token is kept, and the rest of Mail again: checking and watching for mail,
+sending, drafts, send later, snooze, rules, sorting into groups and money folders, conversations and their summaries, the reader with its meeting bar and attachments, the folder
+list, writing a mail and the editor, how a mail is laid out for the viewer, mail asked of the servers for clients and contacts, and everything Claude and ChatGPT may do with mail.
+The code behind the Mail screens and the writing window was read too.
+
+#### Medium
+
+- **M73 (fixed). Cancel doesn't stop a mailbox that is being checked, and can cost another mailbox its password.** Click Save on a mailbox, then Cancel while it says "Checking with the mail
+  server…" (or while Microsoft's window is open): the mailbox is saved all the same once the server answers. Open another mailbox's settings in that time and its password is
+  deleted, and the folders kept for the one being saved are emptied, as the save goes by whichever mailbox the form holds when the answer comes (`MailSetupViewModel.SaveAsync`,
+  the field `editing`). Shown.
+- **M74 (fixed). "Couldn't check" stays on the page after mail was checked again and all was fine.** A check that failed puts a red line above the list. The next good check only clears a
+  line that isn't a problem, so the red one stays until something else is said there, and it reads as if mail still isn't coming in (`MailViewModel.UpToDate`, `SyncAll`).
+
+- **M89 (fixed). "Save as…" on an attachment names the file wrong.** It uses the box made for saving a whole mail, titled "Save the mail", which adds .eml to any other name: invoice.pdf
+  is saved as invoice.pdf.eml, and then opens as a broken mail instead of the PDF. Save to Downloads is fine (`MailView.OnDataContextChanged`, `AskSavePath`,
+  `FilePicking.SaveName`). Found by reading.
+
+#### Low
+
+- **M75 (fixed). A mail sent later isn't treated like one sent now.** The people it went to aren't remembered for suggestions, and the mail it answers isn't marked answered, so it can
+  still show as waiting for your reply (`MailCheck.SendScheduled`).
+- **M76 (fixed). "Set to send to nobody"** is what it says when only Cc or Bcc is filled in. Send now names everyone; Send later goes by To alone (`ComposeViewModel.Later`).
+- **M77 (fixed). Swapping an attachment for another file with the same name isn't seen as a change**, so closing the mail drops the new one without asking (`ComposeViewModel.State` goes by
+  the names).
+- **M78 (fixed). A folder can't be renamed in its capitals only**: "clients" to "Clients" says there is a folder with that name already, which is the folder itself. The same for Claude and
+  ChatGPT (`FolderNames.Check`).
+- **M79 (fixed). Renaming the folder that is open throws the page to All inboxes**, as the list is read again by the old name (`MailEditorsPart.SaveFolder`, `Reload`).
+- **M80 (fixed). A rule for "Mail from the domain" takes a whole address and then never fires.** "info@fnb.co.za" is accepted and shown as "Mail from info@fnb.co.za", but only what comes
+  after the @ of a sender is compared with it (`MailRules.Check`, `Matches`).
+- **M81 (fixed). The Rules page offers the folders as they were when it was first opened.** A folder made since isn't in the list, and one renamed or removed still is, until another
+  mailbox is picked and picked back (`MailRulesViewModel.Load`: the same choice set again changes nothing).
+- **M82 (fixed). A follow-up to someone written "Mokoena, Thandi" starts "Hi Mokoena,,"** (`Unanswered.Chase` takes the first word as it stands; saved replies trim it).
+- **M83 (fixed). An unsubscribe link with a comma in it is cut at the comma** (`MailReader.Unsubscribe` splits the header at every comma, also inside the pointed brackets).
+- **M84 (fixed). Undo after moving mail into or out of a money folder puts the mail back but keeps what was learned from the move**, so the next mail like it is sorted by a lesson you
+  took back (`MailViewModel.Actions`, `LearnMoney`, `PutBack`).
+- **M85 (fixed). Signing in on Microsoft's page with another account than the address typed** ends in "IMAP is switched off" advice, not that it was the wrong account (`MicrosoftSaid`).
+- **M86 (fixed). A Microsoft sign-in too long for Windows to keep isn't caught.** Credential Manager takes 2 560 bytes for one entry and the token is written as it comes
+  (`WindowsSecretStore.Write`); most are shorter, but a longer one would end the save with an error nobody explains. Not tried: it needs Windows.
+- **M87 (fixed). Forgetting one mailbox's sign-in waits for whatever another mailbox is asking Microsoft**, on the thread that asked, for up to half a minute (`MailTokens.Forget` and the one
+  gate all mailboxes share).
+- **M88 (fixed). Small ones.** An Archive or To Delete folder that Claude or ChatGPT made on the way to moving mail isn't in the list of what they changed (`AssistantTools.TargetAsync`).
+  A meeting invite's calendar part is read whatever its size (`MailReader.Calendar`). One note says "Manage mailboxes" where the others say the mailbox's settings in Mail. A
+  folder of your own at the top whose name starts with "Inbox" is drawn a step too far left (`FolderNodeViewModel.Depth`). Marks for the rules are written back whole after
+  waiting on the server (`RunRulesOnArrival`).
+
+#### Settled
+
+Snooze now offers Undo, like Archive and Move. To bring a snoozed mail back early later on, move it out of Snoozed.
+
+#### Checked and fine
+
+Send is off while a draft is saving; a table grows by a row or column in step; folders inside folders on servers that use a slash; assistants never reaching Trash, Junk, Ignis's
+own folder, a link out of an allowed folder, a draft invoice or a program; a second assistant draft of one mail replacing the first but never one you edited or have open; moves
+by assistants checked on the server and written down with Put back; lessons for money mail and groups kept per kind of mail; conversations joined by their headers; the meeting
+bar keeping what was typed; copying out of a mail; and paste, undo and spelling in the editor.
+
+### Planner, third pass
+
+Read: Google's diaries and meetings from invites kept there, repeating invites and entries over several days, Find a time, reminders, the Calendar with its week, two weeks and
+diary, notes, meeting briefs, Plan my day, the add boxes, My day and My tasks, both-tick to-dos, the tasks drawer, the whole Projects page with its tabs and panels, templates, people
+on projects, All projects, the service behind it all, and what Claude and ChatGPT may do there. Screen layouts were read only where a find pointed to one; the diaries' settings
+come with Settings.
+
+#### Medium
+
+- **P79 (fixed). Typing a time on an open task goes wrong after the first digit.** The box saves at every key. Type "1" on the way to 14:30 and the task is due at 01:00, the box is
+  rewritten to "01:00" under the cursor, and the next digit lands in the middle ("041:00"), which is then refused. Only a whole hour typed as one digit, or a pasted time,
+  goes in cleanly, and a reminder could fire for the half-typed time. The boxes beside it are saved when they are left (`TaskDetail.OnDueTimeTextChanged`, `Reload`; the
+  time box in `ProjectsView.axaml`). Shown in the page's code, not on screen.
+
+- **P81 (fixed). Ticking a repeating task outside its project gives no word and no Undo.** In the tasks drawer it is simply gone: nothing says it was done for this week, when it comes back,
+  or how to take it back, where any other task says "Ticked off" with Undo. The diary and the reminder card tick it the same way (`TasksDrawerPart.Tick`, `DiaryPageViewModel.Tick`,
+  `MainViewModel.TickOff`; `ProjectService.TickedOffForNow` leaves the telling to the page). Shown for the drawer.
+- **P82 (fixed). The Matrix tab of a project jumps back to the list by itself**, each time anything changes elsewhere: a sync, Claude or ChatGPT, an Undo, or a task made to wait on another.
+  Which tab was open is kept without the matrix in it, so a project left on its board also opens as a list after a look at the matrix (`ProjectLayout`, `TabOf`). Shown.
+
+#### Low
+
+- **P69 (fixed). Adding a repeating invite that began long ago puts every past date in the calendar too.** A weekly meeting running since 2024, sent on again today, comes in with well
+  over a hundred entries behind today, and the bar counts them in "All N dates, up to 6 months ahead". Changing its dates later already leaves the past alone
+  (`InviteRepeats.Days` starts at the first date; `MailReaderViewModel.MeetingTyped` takes them all, `ChangeDates` only from today).
+- **P70 (fixed). A time typed with no day is put today even when it has passed.** "Call Thandi at 9am" typed at three in the afternoon is due today at 09:00, so it is late the moment
+  it is added and its reminder never comes (`TaskTyping.Read`).
+- **P71 (fixed). A meeting booked while Google is signed out never reaches Google.** Book this in Find a time keeps it on this PC and says no invitation went out "as this diary
+  isn't in Google Calendar", which isn't the reason. Once Google is signed in again it still isn't sent, so it stays out of the diary everyone else sees
+  (`GoogleDiaries.AddAsync` only writes while signed in; `FindTimeViewModel`).
+- **P72 (fixed). Add to calendar from a mail has no Undo for a single meeting kept on this PC.** A repeating one has it, and so has one put in Google (`GoogleDiaries.PutInviteAsync`
+  offers it only for more than one date).
+- **P73 (fixed). Small ones.** Undo of entries just added stops at the first one Google no longer has, and leaves the rest in (`RemoveAsync`). A meeting whose own name has "Move " in it
+  reads "Moved Moved house" in the Undo line (`MakeAsync` changes every "Move "). A yearly meeting in Google is kept here six months ahead, not the two years a yearly one
+  on this PC gets (`KeepAsync`).
+- **P74 (fixed). Claude and ChatGPT can't add a to-do with the same words as an open one**, also when it is for another client or another day: "Send the invoice" for a second client
+  comes back as already on the list, and nothing is added or changed (`AssistantTasks.Add` goes by the title alone).
+- **P75 (fixed). Small ones.** A reminder's card for a meeting that was deleted since stays until it is put away; one for a task that was ticked or deleted goes by itself
+  (`MainViewModel.Remind`). "Replaced the description" is written in the list of what Claude and ChatGPT changed before the change is made, so it is there also when the change
+  was turned down (`AssistantPlanner.UpdateProject`, `UpdateTask`).
+- **P76 (fixed). Two meetings at one time are only called a clash when both are in the same diary.** One typed on the Calendar page is in nobody's diary, so it never clashes with a
+  meeting read from Google in the diary checks, though Find a time counts it as taking everyone's time and the week draws the two side by side (`Diaries.Check` groups by
+  day and diary).
+- **P77 (fixed). Time set aside by Plan my day is counted as a meeting** in the two weeks ahead: "3 meetings, 2.5 h" with two of them your own task blocks, and a day can read Busy
+  from them (`Fortnight.Build` can't tell a block from a meeting).
+- **P78 (fixed). Removing a notebook takes the notes in its Deleted for good, without a word and without Undo.** Deleted notes are kept 30 days, and Empty Deleted and Delete for good
+  both offer Undo, but an "empty" notebook that still has notes in Deleted loses them the moment it is removed (`NoteService.RemoveNotebook`, `NotesViewModel.RemovePlace`).
+- **P80 (fixed). The add box on My day says nothing when it can't add.** Type only "tomorrow at 3pm" and press Enter: nothing is added, the words stay in the box and no reason
+  shows. The reason ("Say what the task is, as well as when.") is set and then wiped by the list being drawn again, and the same goes for any other reason the add box gives
+  (`ProjectMyTodosPart.AddTodo`, `ProjectsViewModel.ShowMyTasks`). Shown.
+- **P83 (fixed). A task half typed on a day of a project's Calendar tab is lost** when the tasks are listed again, by a tick or a sync. The other add boxes keep theirs. It also takes words as they
+  are: "Call Sam at 3pm" gets no time there, as it does in every other add box (`CalendarCellRow`, `ProjectTimelinePart.AddOnDay`). Shown.
+- **P84 (fixed). Editing a comment throws away the one being written.** Click Edit on an earlier comment with an answer half typed and the box is filled with the old comment; Cancel then empties it
+  (`TaskDetail.EditComment`). Shown.
+- **P85 (fixed). Adding someone who is already on a project makes a second contact.** Their name isn't offered, as they are on it, so typing it counts as someone new: Contacts gets another
+  person of that name, and the project has both (`ProjectPeoplePart.IsNewContact`). Shown.
+- **P86 (fixed). My day's Matrix leaves out your own to-dos** without saying so; only tasks in projects are in the boxes, while the list beside it has both (`ProjectsViewModel.ShowMyTasks`). Shown.
+- **P87 (fixed). Small ones.** A template's preview shows no tasks that are under no heading, and shows tasks twice when two headings share a name (`ProjectGalleryPart.Preview`). The note on a
+  sorted list says "until Group is Headings", while the menu calls it Sections (`OrderNote`). "Copied" for a sender's address shows in red when a problem was showing before it
+  (`MailView.CopySenderAddress`).
+
+#### Checked and fine
+
+Repeating dates and coming back, headings and tasks dragged into order, what waits on what, templates with their subtasks and dates, moving tasks between projects and to My tasks with
+Undo, giving a to-do to your partner, both-tick from both sides, comments, likes and the Inbox, the timeline, custom fields in either number style, sort and group, files on tasks,
+reminders with snooze, half-typed words kept for each project, briefs, time zones on meetings, and the morning and Friday cards.
+
+### Computer, third pass
+
+Read: Files with its tabs, two panes, search, tags, power tools, copy queue and undo, the Open and Save box, reading files as text, the PDF page and filling in, the picture viewer
+and its edits, Mark-up, screenshots, recording, the ruler, the colour picker, text from the screen, quick notes, the shortcuts from any program, and the calculator, passwords,
+snippets, compare and duplicate files tools, with what each asks of Windows or a Mac.
+
+#### Medium
+
+- **C64 (fixed). A see-through picture put in a PDF comes out black.** A logo saved as a PNG with no background becomes a black block, as the picture is turned into a JPEG with nothing
+  behind it (`PdfMaker.PictureAsPdf`). Making pictures smaller for the web fills white first; this doesn't. The same happens to a big see-through WebP that Claude or ChatGPT
+  looks at (`PictureTools.FitForReading`). Shown for both.
+- **C65 (fixed). A photo made into a PDF is a page 1.4 metres wide, and Make smaller hardly helps.** The page is one point for every pixel, so a 4032 by 3024 photo is 142 cm by 107 cm on
+  paper. Next to A4 pages in one PDF it is enormous, and Make smaller at 110 dots an inch would draw it bigger than it was: a PDF of 2.6 MB came out at 2.1 MB, or "already about
+  as small as it gets" (`PdfMaker.PictureAsPdf`, `PdfEdit.Smaller`). Pages as pictures makes one of 8400 by 6300. Shown.
+- **C66 (fixed). Renaming or moving a folder breaks the other tabs that are in it.** A second tab (or the other pane) open in that folder, or in one below it, keeps the old address:
+  "Couldn't read…" and an empty list, and Back leads to more of the same. Tags, Favourites and clients' folders do follow (`FilesViewModel.Followed`). Recent files forgets a
+  file that was renamed, too. Shown for the tab.
+- **C67 (fixed). Links to folders are followed as if they were folders of their own.** Some programs and most website projects keep links (junctions) inside a folder. Space used counts
+  what they point to again, search finds the same file again and again, and a link that leads back up goes round until the path is too long: a folder with one file of 1 KB
+  read as 81 KB with 81 finds, and copying it failed. Duplicate files and Compare already skip links (`FilesViewModel.FolderBytes`, `FileSearcher.Run`, `CopyJob`). Shown.
+- **C68 (fixed). Compare says "The two files are the same" when they aren't.** Two files that differ in their line endings or in blank lines at the end read as the same, right after
+  comparing their folders called them different. Worse, two CSVs in the Windows code page that differ only in an accented letter (René and Renè) are also "the same", as both
+  letters are read as unknown (`FileComparer.Files`, `Text`; `TextCompare.Lines`). Files elsewhere in the app are already read in that code page since C49.
+- **C69 (fixed). Dates in an Excel file reach Claude and ChatGPT as numbers.** 31 December 2026 is read out as 46387, so asking for "what's due this month" from a spreadsheet can't be
+  answered, or is answered wrongly (`SheetText.Value` leaves out how the cell is shown).
+- **C70 (fixed). Mail it in Files loses the files when another mail is being written.** It goes to Mail and shows the mail already open, without the files and without a word. Mark-up and
+  recordings say "Another mail is being written" (`FilesViewModel.MailPicked`).
+
+#### Low
+
+- **C71 (fixed). Search in a folder that has gone says "Searching…" for ever** (a USB stick taken out, a folder deleted elsewhere): only a stopped search is caught
+  (`FilesViewModel.RunSearch`). Shown.
+- **C72 (fixed). Open with several picked** does nothing for folders, opens pictures in another program where one alone opens in Ignis, and adds nothing to Recent files
+  (`FilesViewModel.OpenPicked`).
+- **C73 (fixed). Screenshots and pictures from an iPhone or a Mac turn dull after a turn, flip, crop or resize**, when they are PNG or WebP: the note in the file that says which colours
+  they were saved in is dropped. JPEGs keep it (`PictureTools.SaveInPlace`). Shown.
+- **C74 (fixed). Ctrl+V in Files still pastes files copied in Ignis earlier**, after something else was copied since, such as a line of text. If they were cut, they move. Only files copied
+  in another program replace them (`FilesView.PasteAsync`).
+- **C75 (fixed). The Save box puts the file in the folder on screen, not the one picked.** Click a folder once, press Save, and the file lands beside the folder. In search results and
+  Recent files the picked folder is used. An address typed as the name (C:\Quotes\plan.pdf) becomes one long name, "C Quotes plan.pdf" (`FilePickerViewModel.SaveFolder`,
+  `FilePicking.SaveName`). The name was shown.
+- **C76 (fixed). Rename several.** Taking all of a name out leaves a file called ".jpg" without a warning. A hidden file with the new name isn't seen until Rename fails. With the folder
+  gone meanwhile, Rename does nothing (`BulkRename.Plan`, `FilesViewModel.StartBulkRename`).
+- **C77 (fixed). Small ones.** A long copy says "About 1 hours left", and "About 60 minutes left" just before (shown). Pages typed as 1–3 with a long dash are refused, and 5-3 answers
+  "Pick pages from 1 to 9" (shown). In January, files from last month group under "Older". A picture that can't be saved because it is locked or read-only leaves a second file
+  ending in ".saving" beside it (`PictureTools.SaveInPlace`).
+
+#### Checked and fine
+
+The copy queue's order, Pause and tidying up, undo of moves and renames, tags that follow, folders that are slow to read, the details of a JPEG, form filling, Mark-up's saved and
+unsaved, trimming a recording and one that ends by itself, one frozen screen at a time, shortcuts given back when Ignis closes, AltGr letters, pasting a snippet where the cursor
+was, the calculator, passwords and how they leave the clipboard, and duplicates always keeping one copy.
+
+### Tools, third pass
+
+Read: Site check with its lookups and speed test, the site watch, the site crawler, DNS records, Is a domain free, the Browser and Page to PDF or picture with their Windows and Mac
+sides, Domains and hosting, Colours, logos, favicons and the brand sheet, Social images, Smaller pictures, QR codes and Web helpers. Nothing here has changed since the second pass. The
+invoice designer was read with Business. The browser itself only runs on Windows or a Mac, so its part was read, not run.
+
+#### Medium
+
+- **T42 (fixed). The speed test hardly says what would help any more.** Google moved most of its advice (big pictures, what holds the page up, caching) to a new shape, and only the old one
+  is read (`SpeedReport.Parse` takes "opportunity" alone). In Google's present version only unused or untidied CSS and JavaScript, a slow server and redirects still come through, so a
+  slow site with huge pictures can show no advice at all. Checked against that version's code, and shown with an answer of that shape.
+- **T43 (fixed). Changing a domain can undo its renewal.** Open one in Domains and hosting, have it marked renewed on the other PC, then save a note: the old date goes back with it, so it is due again
+  and can be invoiced again (`DomainsViewModel.SaveForm` writes every box, changed or not). Shown.
+- **T44 (fixed). The crawler reports a picture without alt text on every page that has a Facebook pixel.** The pixel sits in a part only browsers without JavaScript see (`<noscript>`), and that is
+  read as if it were on the page. The other way round, a picture that loads late (a blank stand-in, the real one in `data-src`) is skipped, so its missing alt text isn't
+  reported (`HtmlFacts.Read`). Shown.
+
+#### Low
+
+- **T45 (fixed). Is a domain free checks another name than the one typed.** Letters with accents are dropped: "Môreson Bakkery" checks mresonbakkery, "Café Karoo" checks cafkaroo. A subdomain is
+  run together: shop.karoocoffee.co.za checks shopkaroocoffee.co.za (`DomainAvailability.Label`). Shown.
+- **T46 (fixed). Domains and hosting boxes.** One that renews every 3 or 5 years, as Claude and ChatGPT can add, turns into every year when anything on it is changed. With the date emptied
+  it is saved as renewing today (`DomainsViewModel.Edit`, `SaveForm`). Shown.
+- **T47 (fixed). Pages kept out of Google aren't always seen.** The crawler knows "noindex" on the page, not "none", which means the same (shown), nor the same request sent by the server beside
+  the page (`X-Robots-Tag`).
+- **T48 (fixed). The Browser.** With 12 tabs open, Open in new tab on a bookmark opens it over the page you are on. Words to search for, typed before a new tab's browser is up, are dropped and
+  the line below says to type an address (`BrowserToolViewModel.Open`, `PageCaptureToolViewModel.Browse`). Shown.
+- **T49 (fixed). DNS records.** Pick another kind, or type another domain or selector, while an answer is on its way, and the answer is shown as being about the new one: "exists, but has no MX
+  record" when A was asked (`DnsToolViewModel.ShowDnsAnswer`, `AskMail`).
+- **T50 (fixed). Contrast can say "4.5 to 1" and still fail "needs 4.5 to 1".** Grey #777777 on white is 4.48, which is rounded up for show (`ColourPalettes.Ratio`). Shown.
+- **T51 (fixed). Smaller JavaScript can change what code does.** Two spaces inside a pattern that follows a bracket, as in `if (x) /a  b/.test(y)`, become one (`Minify.Js`). Shown.
+- **T52 (fixed). Small ones.** "1 pages read". A certificate that ran out earlier today reads "0 days left". SPF that ends in "?all" or in nothing, which stops nobody, gets no remark. A page
+  without a title takes the name of a drawing on it as its title (shown). A domain with a port (karoo.co.za:8080) is refused in DNS records.
+
+#### Checked and fine
+
+Which DNS service is asked when one fails, IPv6 and www-only sites, a PC that is offline, crawls stopped half way, links that go to apps, robots.txt behind a redirect, the crawler's
+spreadsheet, tabs closing and opening again, sign-in windows, downloads, passwords and clearing them, pictures of long pages, favicons and the logo pack, colours read from SVGs, brand sheets
+that fail leaving the old one alone, social crops, smaller CSS, the JSON tidier, campaign links and Wi-Fi codes.
+
+### Settings, third pass
+
+Read: every part of the Settings page, account, two-factor and recovery, backups and restoring, sharing settings between the two PCs, sync itself, the space on the server, licences, the
+setup guide, connecting Claude and ChatGPT, spelling, shortcuts, and all of the sync server's own code. Apart from sync's records, nothing here has changed since the second pass.
+
+#### Medium
+
+- **S49 (fixed). Renaming a diary throws its set-up away.** The diaries are one box of names, and a changed name counts as a new diary: "Thandi" to "Thandi M" loses its colour, its Google
+  calendar and its Family mark. Often it gets another key too, so its entries belong to a diary that no longer exists, and family entries then count as work ones, in the summaries
+  as well. Taking a name out does the same, with no question and no Undo (`BusinessDiaries.Read`, `SettingsDiariesViewModel.Save`). Shown.
+- **S50 (fixed). On a slow line a PC may never finish syncing.** Each request gets 30 seconds, but one can carry about 5 MB up or 8 MB down, which needs a line of about 1.5 Mbit/s up. Slower
+  than that it stops, says the server can't be reached, and the same lot goes again for ever. The phone was given smaller pages and three minutes; the PC wasn't
+  (`AccountClient.Wait`, `PullWait`, `SyncService.Batches`). Mostly files on tasks and in chat, and a new PC's first sync.
+
+#### Low
+
+- **S51 (fixed). An unlocked backup can't be called off.** After Unlock backup only Restart and restore is left, no Cancel. Opened again later, Settings doesn't say one is waiting, and the next
+  ordinary start puts the old data back. The work done meanwhile is kept, but only in the "before-restore" folder. Picking another file and then Cancel leaves the first one waiting
+  too (`SettingsViewModel.Restore`, `CancelRestore`; `Backups.HasPending` is never asked).
+- **S52 (fixed). Connecting Xero can't be stopped.** Close the browser instead of signing in and Connect Xero stays grey for five minutes; Google has Stop waiting. A setting that arrives from the
+  other PC meanwhile also changes "Finish signing in" to "Not connected" (`SettingsViewModel.LoadShared`, `UpdateXeroStatus`).
+- **S53 (fixed). The setup guide.** Its first step says to type the invite code, also for someone who chose to sign in or make a new account. The ChatGPT step says the tunnel is running as soon
+  as Connect was clicked, even when it failed (`SetupGuide`, `MainWelcomePart.IsDone`).
+- **S54 (fixed). Small ones.** Colours on screen aren't read again when the other PC changes them. The dots beside the people in the workspace stay as they were when the page opened. "One change
+  went to your partner" also counts your status and what goes to your own phone. A Xero sign-in that has lapsed only goes to the log when a company's organisations are read
+  (`CompanyBillingEdit.ReadOrganisations`).
+
+#### Checked and fine
+
+Signing in, wrong tries and their lock, recovery key and codes, sign-ins renewed by two parts of the app at once, a lost answer from the server, invites, taking someone out, numbers from the
+server, a full server, a server put back from its backup, settings changed on both PCs, what a backup holds and which are kept, a restore cut off part way, clearing old files, the
+tunnel's download and its check, a company's Billing open while settings change, typed boxes kept, VAT, the price list and own fields.
+
+### The shell, third pass
+
+Read: the window, tabs, pages beside each other and in windows of their own, the menus, looks and colours, Overview, search, chat, reminders and notes, tasks on the calendar, updates,
+closing, the screen tools, picking and copying text, the formatted text box, the database and its upgrades, background jobs, the Friday, morning and month-end runs, and everything
+Claude and ChatGPT can do, the connector included. Controls not changed since the second pass, and the demo data, weren't read again.
+
+#### Medium
+
+- **X88 (fixed). Some tabs and windows can't be closed.** Settings always says it holds work, so a second Settings tab answers "This tab has work open" for good, its own window comes back as a
+  tab when you close it, and Settings beside another page can't be closed. Clients and Projects do the same as soon as one is open, even if you only looked at it: close a client's
+  own window and it jumps back into the main one (`SettingsViewModel.HoldsWork`, `ClientsViewModel`, `ProjectsViewModel`; the editors of quotes, invoices and recurring ones look the
+  same). Shown.
+- **X89 (fixed). Undo of a deleted quote, invoice, client or contact keeps syncing for ever.** The mark that it was deleted isn't taken away when it is put back, so every sync sends either the
+  record or its deletion, in turn. A PC or phone that signs in at the wrong moment doesn't get it, and the other PC can lose it until the next sync
+  (`LocalStore.Save`, `SaveClient`, `SaveContact`; bills, recurring invoices and money do it right). Shown.
+- **X90 (fixed). Claude and ChatGPT can lose a line's discount.** Discount and item code are kept only for a line that stays in the same place, so taking out or adding a line above it drops
+  them without a word, and the total goes up (`AssistantDocuments.KeepExtras`). The tool tells them it is kept. Shown.
+- **X91 (fixed). Overview: click another appointment, or Add, while one is half typed** and what was typed is gone, with no question (`OverviewDiaryPart.Edit`, `Add`). Shown.
+- **X92 (fixed). Search doesn't find projects or their tasks,** only your own to-dos (`QuickSearchViewModel.Show`). Shown.
+
+#### Low
+
+- **X93 (fixed). Claude and ChatGPT get some times two hours early:** when a note was changed, comments, status updates and what waits to be confirmed are given in UTC
+  (`AssistantBusiness`, `AssistantPlanner`, `AssistantPa`). Mail times in triage are in the sender's time zone. The note is shown, the rest read.
+- **X94 (fixed). "1 quote or invoice is waiting for your approval", once dismissed, stays away for over a year** whatever comes in later (with two waiting it does show), as the line isn't about a particular one. The same goes for
+  "more clients are due a statement" (`MorningSummary.IsDismissed`). Shown for approvals.
+- **X95 (fixed). The figures on the menu add dollars to rand:** R 1 000 and $500 owed reads "R 1 500 owed", and only dollars reads "R 500 owed" (`MenuFigures.For`). Shown.
+- **X96 (fixed). Overview's lists leave out the number of an invoice in Xero** and give only the client's name (`BusinessCards.DocumentTitle`). Shown.
+- **X97 (fixed). Colours by kind guess wrong.** "Staff training", "Trainee interview" and "Constraints review" count as Travel, "Butterfly garden quote" too, and "Long term plan" as School
+  (`EventKinds.Guess`). Shown.
+- **X98 (fixed). A statement leaves out what is owed in Xero when Xero is signed out,** without saying so, if the client also owes on invoices made in Ignis (`Statementing.DraftAsync`).
+- **X99 (fixed). A reminder for a meeting stays on screen** after the meeting is moved or taken out, and all reminder cards stay when reminders are switched off (`MainRemindersPart.Remind`).
+- **X100 (fixed). Search can jump to another mail.** Of two mails with the same subject, the one you picked changes to the first when more results come in (`QuickSearchViewModel.Refresh`).
+- **X101 (fixed). Small ones.** Closing while a recording fails with anything but a file error stops the close, with no clear message (`FinishRecordingBeforeClose`). An assistant that proposes to
+  move a late meeting past midnight, without giving an end, is told the end is before the start (`AssistantPa.ProposeMove`; X81 fixed the other way in). An assistant searching mail by
+  client doesn't know the client's trading name (`AssistantTools.SearchAsync`). The scheduled mail of a mailbox you took off is said to be "no longer in Drafts" (`MailCheck.SendScheduled`).
+
+#### Checked and fine
+
+Tabs coming back after a restart, dragging the split, the order of the side menu, shortcuts, one copy of Ignis at a time, start-up and crashes, a damaged data file, upgrades of the database,
+backups, updates, looks, palettes and movement, picking and copying text, the formatted text box with its undo, paste and spelling, dates, dragging rows, pane and column widths, chat and
+stickers, mail kept until it is sent, copied passwords cleared, the timer, invites put in Google and taken out again, attachments and folders assistants may reach, mail rules and folders
+made by assistants and putting those back.
+
+### The phone app, third pass
+
+Read: every screen's logic, the mail list, swiping, reading, writing and sending later, snoozing, tasks and the calendar with their changes to the PC, quotes and invoices, the lock,
+signing in, notifications, reminders, widgets, sharing to Ignis, and the parts only Android has. Screen layouts were read only where a find pointed to one. The other bug run (pull request
+532) had already been over most of it. Nothing was tried on a real phone.
+
+#### Medium
+
+- **X102 (fixed). A half-typed task or appointment is lost.** Press Back, or tap a mail notification or a widget, and it is gone with no question. A quote asks first and a mail goes to Drafts
+  (`TaskEditViewModel`, `EntryEditViewModel`: no `TakesBack` or `Closed`). Shown.
+- **X103 (fixed). Send later, then Back while it is still saving.** The mail ends up in Drafts twice, one of them set to go, and when it is done it closes the screen you are on by then, whatever
+  that is. X60 fixed this for the other buttons (`ComposeViewModel.SendAt`). Shown.
+- **X104 (fixed). Someone who works on two PCs, both used once to put Ignis on a phone.** The server keeps one copy of your tasks, calendar and mailboxes, and each PC locks it with its own key,
+  so the last one to send wins. The phone misses changes from its own PC, and one that signs in just then says it can't open your tasks, though signing in again won't help
+  (`SyncService.OutgoingMyWork`, and the PC's answers to the phone too).
+
+#### Low
+
+- **X105 (fixed). Write in All inboxes sends from the first mailbox,** even when that is the one for invoices. The widget, a shared item and the PC pick the everyday one
+  (`MailListViewModel.Write`). Shown.
+- **X106 (fixed). Two mails set for later that come due with Ignis open:** only the last note is seen, for a few seconds. One that wasn't sent can go unnoticed, as it isn't kept to say again
+  like other mail that didn't go (`PhoneShell.CatchUpAsync`). Shown.
+- **X107 (fixed). Changing an appointment on the phone sends all of it to Google,** where the PC sends only what changed. A title or notes changed in Google since the PC last looked are put back
+  (`GoogleDiaries.Phone.cs` `ChangeAsync`).
+- **X108 (fixed). While Xero can't be reached, everything asked on the phone after it waits too,** ticked tasks and appointments included (`PhoneChangesTaker.ApplyAsync`).
+- **X109 (fixed). Small ones.** Done on a reminder while Ignis is open leaves the task on My day until the list is read again (`ReminderDone`). The unread widget counts only the newest 200 mails
+  of each inbox (`PhoneWidgets.Mail`).
+
+#### Checked and fine
+
+Opening from a notification, a widget or another app, Back and the tabs, archiving, moving and undoing several mails at once, picking, filters, sorting and search, conversations, mails that
+don't go and drafts kept while Ignis is out of sight, snoozing, the lock and the recent apps picture, numbers and PDFs of invoices, invoices through Xero, signing out with work not sent yet,
+mailboxes coming from the PC, reminders after a restart or in another time zone, updates, swiping against scrolling, and moving between screens.

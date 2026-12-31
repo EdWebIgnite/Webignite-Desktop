@@ -49,6 +49,7 @@ public static class DocumentImport
         ["owing"] = ["amountdue", "invoiceamountdue", "balance", "balancedue", "openbalance", "outstanding"],
         ["paidon"] = ["paiddate", "datepaid", "paymentdate", "fullypaidondate", "paidon"],
         ["status"] = ["status", "state"],
+        ["currency"] = ["currency", "currencycode"],
     };
 
     private static readonly string[] DateFormats =
@@ -87,7 +88,13 @@ public static class DocumentImport
                 problems.Add($"Row {r + 1} has no number, so it was left out.");
                 continue;
             }
-            var rowKind = KindOf(Cell(cells, columns, "kind")) ?? headingKind ?? KindFromNumber(number);
+            // A credit note or a bill isn't money owed to the business, so it never comes in as an invoice.
+            if (Cell(cells, columns, "kind") is var type && IsSomethingElse(type))
+            {
+                problems.Add($"Row {r + 1} ({number}) is a {type.ToLowerInvariant()}, not a quote or an invoice, so it was left out.");
+                continue;
+            }
+            var rowKind = KindOf(type) ?? headingKind ?? KindFromNumber(number);
             if (rowKind is not { } k)
             {
                 problems.Add($"Row {r + 1} ({number}) doesn't say whether it's a quote or an invoice, so it was left out.");
@@ -142,6 +149,13 @@ public static class DocumentImport
         var date = Date(Get("date"));
         if (Get("date").Length > 0 && date is null)
             return (null, $"{number} has a date that couldn't be read ({Get("date")}). Use a date like 2026-11-18 or 18/11/2026.");
+
+        if (Get("currency") is { Length: > 0 } money)
+        {
+            if (Currencies.Read(money) is not { } code)
+                return (null, $"{number} has a currency that couldn't be read ({money}). Use a code like ZAR or USD.");
+            currency = code;
+        }
 
         var lines = new List<Line>();
         foreach (var (_, cells) in rows)
@@ -275,9 +289,15 @@ public static class DocumentImport
     private static DocumentKind? KindOf(string text) => text.Trim().ToLowerInvariant() switch
     {
         "quote" or "quotes" or "estimate" or "estimates" or "quotation" => DocumentKind.Quote,
-        "invoice" or "invoices" or "tax invoice" or "sales invoice" => DocumentKind.Invoice,
+        "invoice" or "invoices" or "tax invoice" or "sales invoice" or "accrec" => DocumentKind.Invoice,
         _ => null,
     };
+
+    // What accounting programs also list beside invoices: "Sales credit note", "Bill", "ACCPAY", "Payment".
+    private static bool IsSomethingElse(string type) =>
+        type.ToLowerInvariant().Split([' ', '-', '_', '/'], StringSplitOptions.RemoveEmptyEntries)
+            .Any(w => w is "credit" or "credits" or "bill" or "bills" or "accpay" or "accreccredit" or "accpaycredit" or "creditnote" or "creditmemo"
+                or "purchase" or "purchases" or "supplier" or "payment" or "payments" or "refund" or "refunds" or "expense" or "expenses" or "receipt" or "receipts");
 
     // QU-1024 and EST-1 read as quotes, INV-0112 as an invoice; anything else has to say.
     private static DocumentKind? KindFromNumber(string number)

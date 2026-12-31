@@ -109,6 +109,16 @@ public static class DesignEditing
     {
         if (design.Block(id) is not { } block || StaysPut(design, id, spot))
             return design;
+        // A column with only this in it moves along its own row as it is, so a full row has room for it too.
+        if (spot.NewCell && spot.Row >= 0 && spot.Row < design.Rows.Count && design.Rows[spot.Row] is var full && full.Cells.Count >= MostColumns
+            && full.Cells.ToList().FindIndex(c => c.Blocks.Count == 1 && c.Blocks[0].Id == id) is >= 0 and var from)
+        {
+            var cells = full.Cells.ToList();
+            var to = Math.Clamp(spot.Cell, 0, cells.Count);
+            cells.Insert(to, cells[from]);
+            cells.RemoveAt(to <= from ? from + 1 : from);
+            return ChangeRow(design, full.Id, r => r with { Cells = cells });
+        }
         // The copy goes in first, under another id, so the spot still means what it did when it was picked.
         const string Moving = "moving";
         var put = Put(design, block with { Id = Moving }, spot);
@@ -272,6 +282,10 @@ public static class DesignEditing
     /// </summary>
     public static DocumentDesign TurnedInto(DocumentDesign design, DocumentKind kind)
     {
+        // A title typed for the other kind ("TAX INVOICE") would name this one wrong, so it says the usual word again.
+        string[] others = kind == DocumentKind.Quote ? ["invoice"] : ["quot", "estimate", "proposal"];
+        foreach (var title in design.Blocks.Where(b => b.Kind == DesignBlockKind.Title && b.Text is { } text && others.Any(o => text.Contains(o, StringComparison.OrdinalIgnoreCase))).ToList())
+            design = Change(design, title.Id, b => b with { Text = null });
         if (kind == DocumentKind.Quote)
         {
             foreach (var block in design.Blocks.Where(b => b.Kind is DesignBlockKind.PayButton or DesignBlockKind.Bank).ToList())

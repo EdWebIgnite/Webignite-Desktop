@@ -72,8 +72,8 @@ public static class FolderOffers
     }
 
     /// <summary>
-    /// After files or folders were renamed or moved in the app: tags, clients' folders and linked files, project folders and
-    /// Favourites all point at where they are now.
+    /// After files or folders were renamed or moved in the app: tags, clients' folders and linked files, project folders,
+    /// Favourites, Recent files and every Files tab all point at where they are now.
     /// </summary>
     public static void Moved(AppServices services, IReadOnlyList<(string From, string To)> moves)
     {
@@ -100,6 +100,11 @@ public static class FolderOffers
             if (moves.Count > 1)
                 clients = services.Clients.List();
         }
+        var recents = services.Settings.FileRecents;
+        var now = recents.Select(p => FilePaths.Follow(p, moves)).ToList();
+        if (!now.SequenceEqual(recents))
+            services.Settings.FileRecents = now;
+        services.TellFilesMoved(moves);
     }
 
     private static string? Move(AppServices services, string from, string to)
@@ -108,7 +113,7 @@ public static class FolderOffers
         {
             if (Directory.Exists(to))
                 return $"There is a folder called {Path.GetFileName(to)} there already.";
-            Directory.Move(from, to);
+            FileOps.MoveFolder(from, to);
             Moved(services, [(from, to)]);
             return null;
         }

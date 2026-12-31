@@ -88,6 +88,10 @@ public sealed class AssistantMailTests : IDisposable
         store.SaveClient(new Webignite.Core.Clients.Client { Id = "c", Name = "Fynbos Physio", Website = "fynbosphysio.co.za" });
         var result = await tools.SearchAsync(null, null, null, false, 20, client: "fynbos", cancel: TestContext.Current.CancellationToken);
         Assert.Equal(["Booking page"], result.Mail.Select(m => m.Subject));
+        // X101: by the name they trade under as well.
+        store.SaveClient(new Webignite.Core.Clients.Client { Id = "c", Name = "Amahle Dlamini", Company = "Fynbos Physio", Website = "fynbosphysio.co.za" });
+        result = await tools.SearchAsync(null, null, null, false, 20, client: "fynbos", cancel: TestContext.Current.CancellationToken);
+        Assert.Equal(["Booking page"], result.Mail.Select(m => m.Subject));
         var none = await tools.SearchAsync(null, null, null, false, 20, client: "Nobody", cancel: TestContext.Current.CancellationToken);
         Assert.Empty(none.Mail);
         Assert.Contains("No client called", none.Note);

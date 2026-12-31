@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Webignite.Core.People;
 using Webignite.Desktop.Controls;
 using Webignite.Desktop.ViewModels;
 using Webignite.Desktop.Views;
@@ -116,6 +117,71 @@ public sealed class DesignToolTests
         var invoice = app.Add(DocumentKind.Invoice, "Karoo Coffee Roasters", "Website hosting", 450m);
         Assert.Equal("#AA5500", app.Services.SheetOf(invoice).Design!.Accent);
         Assert.NotEqual("#AA5500", app.Services.SheetOf(app.Add(DocumentKind.Quote, "Karoo Coffee Roasters", "Website", 450m)).Design!.Accent);
+    });
+
+    [Fact] // B86
+    public Task Undoing_back_to_the_saved_design_leaves_nothing_to_save() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var (window, tool, _) = Open(app);
+        Assert.False(tool.HasChanges);
+        foreach (var block in tool.Design.Blocks.Select(b => b.Id).ToList())
+        {
+            tool.Pick(block);
+            Settle();
+        }
+        Assert.False(tool.HasChanges); // picking a block changes nothing, whatever its sliders allow
+        Assert.False(tool.UndoCommand.CanExecute(null));
+
+        tool.PageColours[0].PickCommand.Execute("#AA5500");
+        Assert.True(tool.HasChanges);
+        tool.UndoCommand.Execute(null);
+        Assert.False(tool.HasChanges);
+        Assert.Empty(app.Services.Settings.DesignDrafts);
+        window.Close();
+    });
+
+    [Fact] // B106
+    public Task Esc_puts_back_the_edge_being_dragged() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var (window, tool, page) = Open(app);
+        tool.Pick("from");
+        Settle();
+        var before = tool.Design.Rows[1].Cells[0].Share;
+        var row = tool.Places.Rows.First(r => r.Row == 1);
+        var (from, to) = (tool.Places.Blocks.First(b => b.Id == "from").Box, tool.Places.Blocks.First(b => b.Id == "to").Box);
+        var perPoint = (page.MiddleOf("to")!.Value.X - page.MiddleOf("from")!.Value.X) / (to.X + to.Width / 2 - from.X - from.Width / 2);
+        var edge = On(window, page, "from", dx: (DesignPlaces.Middle(row, 0) - from.X - from.Width / 2) * perPoint);
+        window.MouseMove(edge);
+        window.MouseDown(edge, MouseButton.Left);
+        window.MouseMove(edge - new Point(60, 0), RawInputModifiers.LeftMouseButton);
+        Assert.True(tool.Design.Rows[1].Cells[0].Share < before - 20);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.MouseUp(edge - new Point(60, 0), MouseButton.Left);
+        Settle();
+        Assert.Equal(before, tool.Design.Rows[1].Cells[0].Share);
+        Assert.False(tool.HasChanges);
+        window.Close();
+    });
+
+    [Fact] // B107
+    public Task A_company_lets_go_of_its_own_design() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        app.Services.Settings.Companies = new CompanySettings { Companies = [new Company("za", "Karoo Studio", "blue"), new Company("us", "Karoo Inc", "green")] };
+        using var tool = new DesignToolViewModel(app.Services);
+        tool.Company = tool.Companies.First(c => c.Value == "za");
+        Assert.False(tool.HasOwnDesign);
+        tool.PageColours[0].PickCommand.Execute("#AA5500");
+        tool.SaveCommand.Execute(null);
+        Assert.True(tool.HasOwnDesign);
+        tool.UseSharedCommand.Execute(null);
+        Assert.False(tool.HasOwnDesign || tool.HasChanges);
+        Assert.NotEqual("#AA5500", app.Services.Settings.DocumentDesigns.For(DocumentKind.Invoice, "za").Accent);
+        tool.UndoCommand.Execute(null);
+        Assert.Equal("#AA5500", tool.Design.Accent);
+        Assert.True(tool.HasChanges);
     });
 
     [Fact]

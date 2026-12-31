@@ -199,7 +199,11 @@ public sealed class AssistantBusiness
     // Contacts
 
     public sealed record PersonLine(string Id, string Name, string? Company, string? Role, IReadOnlyList<string> Emails, IReadOnlyList<string> Phones,
-        string? Client, IReadOnlyList<string> Groups, string? Notes);
+        string? Client, IReadOnlyList<string> Groups, string? Notes)
+    {
+        /// <summary>What was asked for but waits on the client's page for the person to accept; null when nothing does.</summary>
+        public string? Waiting { get; init; }
+    }
 
     public IReadOnlyList<PersonLine> ListContacts(string? search = null, string? client = null, int limit = 100)
     {
@@ -259,6 +263,11 @@ public sealed class AssistantBusiness
         var clientId = found.ClientId;
         if (client is { Length: > 0 })
             clientId = client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Id;
+        // The contact person's number is the client's, and the one to phone before trusting a new email address, so there
+        // it waits as a suggestion like any other change to the client.
+        var number = phone?.Trim() is { Length: > 0 } given ? given : null;
+        var asks = number is not null && clientId is not null && clientId == found.ClientId && clients.Get(clientId) is { } at
+            && at.MainContactId == found.Id && number != at.Phone?.Trim() ? at : null;
         var (saved, problems) = contacts.Save(found with
         {
             Name = string.IsNullOrWhiteSpace(name) ? found.Name : name.Trim(),
@@ -266,18 +275,24 @@ public sealed class AssistantBusiness
             Role = role is null ? found.Role : Blank(role),
             Notes = notes is null ? found.Notes : Blank(notes),
             Emails = email is { Length: > 0 } ? Main(found.Emails, email, "Work") : found.Emails,
-            Phones = phone is { Length: > 0 } ? Main(found.Phones, phone, "Mobile") : found.Phones,
+            Phones = number is not null && asks is null ? Main(found.Phones, number, "Mobile") : found.Phones,
             ClientId = clientId,
             Groups = groups ?? found.Groups,
         });
         if (saved is null)
             throw new ArgumentException(string.Join(" ", problems));
+        if (asks is not null)
+            Suggest(asks, Suggestion(false, null, null, null, number, null, null, null, null));
         if (notes is not null && !string.IsNullOrWhiteSpace(found.Notes) && found.Notes != saved.Notes)
             KeepOld("contacts", saved.Id, $"Replaced the notes on {saved.Name}", "contact-notes", found.Notes);
         Changed("contacts");
         if (saved.ClientId is not null || found.ClientId is not null)
             Changed("clients");
-        return Line(saved);
+        return Line(saved) with
+        {
+            Waiting = asks is null ? null
+                : $"{saved.Name} is the contact person for {asks.Name}, so the new number {number} waits on that client's page until the user accepts it. Their number is unchanged.",
+        };
     }
 
     private static IReadOnlyList<ContactWay> Main(IReadOnlyList<ContactWay> ways, string value, string label)
@@ -665,7 +680,7 @@ public sealed class AssistantBusiness
     {
         var book = notes.Notebooks().FirstOrDefault(b => b.Id == n.NotebookId)?.Name ?? "";
         return new NoteLine(n.Id, NoteRules.Name(n), book, n.Folder, n.ClientId is { } id ? clients.Get(id)?.Name : null, n.Pinned,
-            n.Changed.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), n.Text.Length > 160 ? n.Text[..160] + "…" : n.Text);
+            clock.When(n.Changed), n.Text.Length > 160 ? n.Text[..160] + "…" : n.Text);
     }
 
     private static EventLine Line(CalendarEvent e) => new(e.Id, e.Title, AssistantLookup.Day(e.Date)!, Clock(e.Start), Clock(e.End), e.Location, e.Customer, e.Notes);
