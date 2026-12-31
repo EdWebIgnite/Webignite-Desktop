@@ -20,22 +20,24 @@ public static partial class TimeRules
 
     /// <summary>
     /// What the entries come to at their rates, and the minutes with no rate to price them. Value is null when
-    /// none of the time has a rate.
+    /// none of the time has a rate. Worked out per project, as the invoice made from it is (<see cref="TimeInvoice"/>),
+    /// so the two come to the same cent.
     /// </summary>
     public static (decimal? Value, int Unpriced) Worth(IEnumerable<TimeEntry> entries, IReadOnlyList<Client> clients)
     {
         decimal total = 0;
         var priced = false;
         var unpriced = 0;
-        foreach (var entry in entries)
+        foreach (var project in entries.GroupBy(e => (e.ClientId, e.ProjectId)))
         {
-            if (Rate(entry, clients) is { } rate)
+            var minutes = project.Sum(e => e.Minutes);
+            if (Rate(project.First(), clients) is { } rate)
             {
-                total += Value(entry.Minutes, rate);
+                total += Value(minutes, rate);
                 priced = true;
             }
             else
-                unpriced += entry.Minutes;
+                unpriced += minutes;
         }
         return (priced ? total : null, unpriced);
     }

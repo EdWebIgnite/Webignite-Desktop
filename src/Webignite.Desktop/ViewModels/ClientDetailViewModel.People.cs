@@ -35,7 +35,7 @@ public partial class ClientDetailViewModel
         if (people.Count > 0)
             foreach (var kind in ClientMailTo.Kinds)
                 MailKinds.Add(new MailKindRow(kind, client, people, this));
-        foreach (var person in services.Contacts.List().Where(p => p.ClientId is null))
+        foreach (var person in services.Contacts.WithNoClient())
             Unlinked.Add(person);
         OnPropertyChanged(nameof(HasPeople));
         OnPropertyChanged(nameof(NoPeople));
@@ -106,10 +106,16 @@ public partial class ClientDetailViewModel
         LoadPeople();
     }
 
+    // The client as stored now. With the form open, what is typed in it is saved onto that, never written over by it.
     private void Reload()
     {
         if (services.Clients.Get(client.Id) is { } fresh)
-            ShowDetails(fresh);
+        {
+            if (!EditingDetails)
+                ShowDetails(fresh);
+            else if (!TrySave())
+                return;
+        }
         LoadPeople();
     }
 }

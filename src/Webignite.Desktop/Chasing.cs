@@ -27,7 +27,7 @@ public static class Chasing
             if (ready is null)
                 return ($"Xero says {stored.Xero.Number ?? "it"} is {(settled is { } how ? Settlements.Word(how) : "settled")}, so there's nothing to chase.", false);
 
-            var pdf = await services.Drafts.AttachAsync(ready.PdfName, await services.PdfForXero(ready.Stored, ready.Pdf, ready.Values.OnlineLink));
+            var pdf = await services.Drafts.AttachAsync(ready.PdfName, await services.PdfForXero(ready.InXero, ready.Pdf, ready.Values.OnlineLink));
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.ChaserFor(stored.Document.Kind), ready.Values);
             var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, stored.Document.Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Statements);
             var opened = services.Drafts.Open(new MailDraft(mailbox, to ?? ready.ContactEmail, filled.Subject, filled.Body)

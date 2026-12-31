@@ -72,7 +72,7 @@ public sealed record Renewal
 
     /// <summary>
     /// How many days before to be reminded, each a reminder of its own (30 and 7 unless changed; a passport six
-    /// months). Null for the usual ones for its kind (<see cref="RenewalRules.ReminderDays"/>).
+    /// months). Null for the usual ones for its kind (<see cref="RenewalRules.ReminderDays"/>), empty for no reminder.
     /// </summary>
     public IReadOnlyList<int>? RemindDays { get; init; }
 
@@ -144,7 +144,7 @@ public static class RenewalRules
     /// days for the household's kinds; the website kinds keep their one <see cref="Renewal.RemindDaysBefore"/>.
     /// </summary>
     public static IReadOnlyList<int> ReminderDays(Renewal renewal) =>
-        [.. (renewal.RemindDays is { Count: > 0 } chosen ? chosen
+        [.. (renewal.RemindDays is { } chosen ? chosen
             : renewal.Kind == RenewalKind.Passport ? [PassportDays, 30]
             : IsWebsite(renewal.Kind) ? [renewal.RemindDaysBefore]
             : [30, 7]).Where(d => d >= 0).Distinct().OrderDescending()];
@@ -332,7 +332,7 @@ public static class RenewalRules
 
     public static RenewalState State(Renewal renewal, DateOnly today) =>
         renewal.RenewsOn < today ? RenewalState.Overdue
-        : renewal.RenewsOn <= today.AddDays(renewal.RemindDaysBefore) ? RenewalState.DueSoon
+        : renewal.RenewsOn <= today.AddDays(ReminderDays(renewal).FirstOrDefault()) ? RenewalState.DueSoon
         : RenewalState.Fine;
 
     /// <summary>
@@ -371,10 +371,13 @@ public static class RenewalRules
             && Math.Abs(on.DayNumber - renewal.RenewsOn.DayNumber) * 2 < Math.Max(1, renewal.PeriodMonths) * 28);
     }
 
-    /// <summary>A reminder to renew, due on the renewal date, once it is within the reminder window.</summary>
+    /// <summary>
+    /// A reminder to renew, due on the renewal date, once the first of its reminders is reached; none for one whose
+    /// reminders were cleared.
+    /// </summary>
     public static IReadOnlyList<TaskItem> Reminders(IEnumerable<Renewal> renewals, IReadOnlySet<string> knownKeys, DateOnly today, DateTimeOffset now) =>
         renewals
-            .Where(r => State(r, today) != RenewalState.Fine && !knownKeys.Contains(TaskKey(r)))
+            .Where(r => ReminderDays(r).Count > 0 && State(r, today) != RenewalState.Fine && !knownKeys.Contains(TaskKey(r)))
             .Select(r => new TaskItem
             {
                 Id = TaskItem.NewId(),

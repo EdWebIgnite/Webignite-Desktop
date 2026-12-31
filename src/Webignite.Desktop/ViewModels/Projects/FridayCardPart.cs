@@ -250,7 +250,7 @@ public sealed partial class FridayChaseRow(ReceiptChaseGroup group, FridayCardPa
 public sealed partial class FridayBudgetRow(BudgetLine budget, FridayCardPart card)
 {
     public string Title => budget.Title;
-    public string About => $"{Money.Show(budget.Spent)} of {Money.Show(budget.Monthly)} this month" + (budget.Over ? ", over" : budget.Near ? ", within 10% of the limit" : "");
+    public string About => $"{Money.Show(budget.Spent, budget.Currency)} of {Money.Show(budget.Monthly, budget.Currency)} this month" + (budget.Over ? ", over" : budget.Near ? ", within 10% of the limit" : "");
     public bool Problem => budget.Flagged;
     public bool Fine => !budget.Flagged;
 

@@ -327,7 +327,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             var documents = services.Settings.Documents;
             InvoiceDueDays = documents.InvoiceDueDays.ToString();
             QuoteExpiryDays = documents.QuoteExpiryDays.ToString();
-            CurrencyChoice = Currencies.Of(documents.Currency);
+            CurrencyChoice = Currencies.Known(documents.Currency) ?? Currencies.Of(null);
         });
         LoadFields();
         vatBoxes.Read(LoadVat);

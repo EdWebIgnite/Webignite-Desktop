@@ -49,7 +49,17 @@ public partial class ClientDetailViewModel
 
     internal void Tick(string name, bool done) => SaveOnboarding(c => Onboarding.Tick(c, name, done, Today));
 
-    internal void RemoveOnboardingItem(string name) => SaveOnboarding(c => Onboarding.Remove(c, name));
+    internal void RemoveOnboardingItem(string name) => TakeOffOnboarding($"Took {name} off the checklist", c => Onboarding.Remove(c, name));
+
+    // The checklist as it was goes back with Undo, unless something else was done to it since.
+    private void TakeOffOnboarding(string what, Func<Client, Client> change)
+    {
+        var before = services.Clients.Get(client.Id) ?? client;
+        SaveOnboarding(change);
+        var after = client;
+        services.OfferUndo(what, () => SaveOnboarding(c => c.Onboarding.SequenceEqual(after.Onboarding)
+            ? c with { Onboarding = before.Onboarding, OnboardingStarted = before.OnboardingStarted } : c));
+    }
 
     private bool CanAddOnboardingItem() => !string.IsNullOrWhiteSpace(NewOnboardingItem);
 
@@ -61,7 +71,7 @@ public partial class ClientDetailViewModel
     }
 
     [RelayCommand]
-    private void ClearOnboarding() => SaveOnboarding(c => c with { Onboarding = [], OnboardingStarted = null });
+    private void ClearOnboarding() => TakeOffOnboarding("Cleared the checklist", c => c with { Onboarding = [], OnboardingStarted = null });
 
     /// <summary>Opens a mail to the client listing what's still needed. Nothing is sent until Send is clicked.</summary>
     [RelayCommand]

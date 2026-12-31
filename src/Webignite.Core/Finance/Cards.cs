@@ -29,6 +29,9 @@ public sealed record CardSettings
 /// <summary>A budget this month: spent against what may be, and whether it is over or close.</summary>
 public sealed record BudgetState(Budget Budget, string Title, decimal Spent)
 {
+    /// <summary>The currency it is in: that of the card's company, or for all cards the one the companies share, else the app's.</summary>
+    public string? Currency { get; init; }
+
     public decimal Left => Budget.Monthly - Spent;
     public bool Over => Spent > Budget.Monthly;
 
@@ -64,15 +67,18 @@ public static class Cards
     /// <summary>A spend brought in from a card's statement: the card's company comes with it.</summary>
     public static MoneyEntry OnCard(MoneyEntry entry, Card card) => entry with { CardId = card.Id, CompanyId = card.CompanyId ?? entry.CompanyId };
 
-    /// <summary>Each budget this month, the ones over first, then the close ones.</summary>
-    public static IReadOnlyList<BudgetState> Budgets(CardSettings settings, IEnumerable<MoneyEntry> entries, DateOnly month)
+    /// <summary>Each budget this month, the ones over first, then the close ones. Only spends in a budget's own currency count against it.</summary>
+    public static IReadOnlyList<BudgetState> Budgets(CardSettings settings, IEnumerable<MoneyEntry> entries, DateOnly month, People.CompanySettings companies)
     {
         var list = entries as IReadOnlyCollection<MoneyEntry> ?? [.. entries];
-        return [.. settings.Budgets.Select(b => new BudgetState(b,
-                (Of(settings, b.CardId)?.Name is { } card ? card + ", " : "") + b.Category,
-                Spends(b, list, month).Sum(e => e.Amount)))
+        return [.. settings.Budgets.Select(b => (Budget: b, Currency: CurrencyOf(b, settings, companies))).Select(b => new BudgetState(b.Budget,
+                (Of(settings, b.Budget.CardId)?.Name is { } card ? card + ", " : "") + b.Budget.Category,
+                Spends(b.Budget, MoneyCurrency.In(list, companies, b.Currency), month).Sum(e => e.Amount)) { Currency = b.Currency })
             .OrderByDescending(s => s.Over).ThenByDescending(s => s.Close).ThenBy(s => s.Title, StringComparer.CurrentCulture)];
     }
+
+    private static string CurrencyOf(Budget budget, CardSettings settings, People.CompanySettings companies) =>
+        Of(settings, budget.CardId) is { } card ? MoneyCurrency.OfCompany(companies, card.CompanyId) : MoneyCurrency.Page(companies, null);
 
     /// <summary>The spends that count against a budget in a month: on its card (any, for all cards) and in its category, newest first.</summary>
     public static IReadOnlyList<MoneyEntry> Spends(Budget budget, IEnumerable<MoneyEntry> entries, DateOnly month)
@@ -99,11 +105,11 @@ public static class Cards
     };
 
     /// <summary>A short mail to the card holder for the receipt. Text to people uses the invariant culture.</summary>
-    public static (string Subject, string Body) Chase(ReceiptDue due, string myName)
+    public static (string Subject, string Body) Chase(ReceiptDue due, string myName, People.CompanySettings companies)
     {
         var spend = due.Entry;
         var first = due.Card?.Holder?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "there";
-        var what = $"{Money.Show(spend.Amount)} at {spend.Party ?? "a shop"} on {spend.Date.ToString("d MMMM", CultureInfo.InvariantCulture)}";
+        var what = $"{Money.Show(spend.Amount, MoneyCurrency.Of(spend, companies))} at {spend.Party ?? "a shop"} on {spend.Date.ToString("d MMMM", CultureInfo.InvariantCulture)}";
         return ($"Receipt for {spend.Party ?? "a card spend"}, {spend.Date.ToString("d MMM", CultureInfo.InvariantCulture)}",
             $"Hi {first},\n\nCould you send me the receipt for {what}{(due.Card is { } card ? " on the " + card.Name : "")}? A photo is fine.\n\nThank you,\n{myName}");
     }
@@ -113,16 +119,16 @@ public static class Cards
     /// <see cref="Chase"/> asks for one. A single spend reads as <see cref="Chase"/> does. The card is named once when
     /// all the spends are on one card, else beside each. Text to people uses the invariant culture.
     /// </summary>
-    public static (string Subject, string Body) ChaseAll(IReadOnlyList<(MoneyEntry Spend, Card? Card)> spends, string? holder, string myName)
+    public static (string Subject, string Body) ChaseAll(IReadOnlyList<(MoneyEntry Spend, Card? Card)> spends, string? holder, string myName, People.CompanySettings companies)
     {
         if (spends.Count == 1)
-            return Chase(new ReceiptDue(spends[0].Spend, spends[0].Card, TimeSpan.Zero), myName);
+            return Chase(new ReceiptDue(spends[0].Spend, spends[0].Card, TimeSpan.Zero), myName, companies);
         var first = holder?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "there";
         var cards = spends.Select(s => s.Card?.Name).Distinct().ToList();
         var oneCard = cards.Count == 1 ? cards[0] : null;
         var text = new StringBuilder().Append(CultureInfo.InvariantCulture, $"Hi {first},\n\nCould you send me the receipts for these {spends.Count} card spends{(oneCard is null ? "" : " on the " + oneCard)}? A photo of each is fine.\n\n");
         foreach (var (spend, card) in spends.OrderBy(s => s.Spend.Date).ThenBy(s => s.Spend.Party, StringComparer.Ordinal))
-            text.Append(CultureInfo.InvariantCulture, $"- {spend.Party ?? "A shop"}, {spend.Date.ToString("d MMMM", CultureInfo.InvariantCulture)}, {Money.Show(spend.Amount)}{(oneCard is null && card is not null ? " (" + card.Name + ")" : "")}\n");
+            text.Append(CultureInfo.InvariantCulture, $"- {spend.Party ?? "A shop"}, {spend.Date.ToString("d MMMM", CultureInfo.InvariantCulture)}, {Money.Show(spend.Amount, MoneyCurrency.Of(spend, companies))}{(oneCard is null && card is not null ? " (" + card.Name + ")" : "")}\n");
         text.Append(CultureInfo.InvariantCulture, $"\nThank you,\n{myName}");
         return ($"Receipts for {spends.Count} card spends", text.ToString());
     }

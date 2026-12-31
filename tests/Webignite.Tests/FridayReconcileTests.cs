@@ -177,7 +177,7 @@ public sealed class FridayReconcileTests
             Spend("t", 24, "LNER", "Travel", 120m), Spend("o", 27, "Viking", "Office", 92.40m, "c2", "homes"),
             Spend("e", 20, "Jewson", "Equipment", 300m, "c2", "homes"), Spend("old", 1, "Viking", "Office", 50m, "c2", "homes") with { Date = new(2026, 10, 30) },
         };
-        var budgets = FridayReconcile.Budgets(TwoCards, entries, Friday);
+        var budgets = FridayReconcile.Budgets(TwoCards, entries, Friday, new());
         Assert.Equal(["Studio card, Travel", "Homes card, Office", "Homes card, Equipment"], budgets.Select(b => b.Title));
         Assert.True(budgets[0].Over);
         Assert.True(budgets[1].Near);
@@ -206,14 +206,14 @@ public sealed class FridayReconcileTests
         Assert.Equal("3 receipts still missing: Sam 2, Alex 1", FridayLines.Chase(result, TwoCards));
 
         var sam = groups[0];
-        var (subject, body) = Cards.ChaseAll([.. sam.Spends.Select(s => (new MoneyEntry { Id = s.EntryId, Kind = EntryKind.Expense, Date = s.Date, Amount = s.Amount, Party = s.Party }, Cards.Of(TwoCards, s.CardId)))], sam.Holder, "Jo");
+        var (subject, body) = Cards.ChaseAll([.. sam.Spends.Select(s => (new MoneyEntry { Id = s.EntryId, Kind = EntryKind.Expense, Date = s.Date, Amount = s.Amount, Party = s.Party }, Cards.Of(TwoCards, s.CardId)))], sam.Holder, "Jo", new());
         Assert.Equal("Receipts for 2 card spends", subject);
         Assert.StartsWith("Hi Sam,\n\nCould you send me the receipts for these 2 card spends on the Studio card?", body, StringComparison.Ordinal);
         Assert.Contains("- Trainline, 24 November, R\u00a064.20\n- LNER, 26 November, R\u00a042.80\n", body, StringComparison.Ordinal);
         Assert.EndsWith("Thank you,\nJo", body, StringComparison.Ordinal);
 
         // One spend reads as the single chase does.
-        var one = Cards.ChaseAll([(Spend("c", 27, "Viking", "Office", 92.40m, "c2"), Cards.Of(TwoCards, "c2"))], "Alex Mercer", "Jo");
+        var one = Cards.ChaseAll([(Spend("c", 27, "Viking", "Office", 92.40m, "c2"), Cards.Of(TwoCards, "c2"))], "Alex Mercer", "Jo", new());
         Assert.Equal("Receipt for Viking, 27 Nov", one.Subject);
     }
 

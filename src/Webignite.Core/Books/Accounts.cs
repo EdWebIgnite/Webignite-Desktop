@@ -33,7 +33,7 @@ public static class ChartOfAccounts
         new("2000", "Money owed to suppliers (creditors)", AccountType.Liability, AccountRole.Creditors),
         new("2100", "Credit card", AccountType.Liability),
         new("2200", "Director's loan account", AccountType.Liability, AccountRole.DirectorsLoan),
-        new("2300", "Corporation tax owed", AccountType.Liability),
+        new("2300", "Income tax owed", AccountType.Liability),
         new("2350", "VAT charged, owed to SARS", AccountType.Liability, AccountRole.Vat),
         new("2400", "Deposits received from clients", AccountType.Liability, AccountRole.DepositsReceived),
         new("2450", "Credit held for clients", AccountType.Liability, AccountRole.ClientCredit),

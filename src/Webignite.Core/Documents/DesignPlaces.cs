@@ -58,7 +58,8 @@ public sealed record DesignPlaces(IReadOnlyList<BlockPlace> Blocks, IReadOnlyLis
     /// Where a block let go here would land: near a row's top or bottom, or between rows, a row of its own; near the side
     /// of a column, a column of its own; otherwise in the column, above or below what is nearest.
     /// </summary>
-    public DesignSpot SpotAt(DocumentDesign design, DesignBlockKind dragged, int page, double x, double y)
+    /// <param name="moving">The block being moved, when it is one already on the page.</param>
+    public DesignSpot SpotAt(DocumentDesign design, DesignBlockKind dragged, int page, double x, double y, string? moving = null)
     {
         var rows = Rows.Where(r => r.Page == page).OrderBy(r => r.Row).ToList();
         if (rows.Count == 0)
@@ -79,7 +80,8 @@ public sealed record DesignPlaces(IReadOnlyList<BlockPlace> Blocks, IReadOnlyLis
             cell++;
         var (left, width) = row.Cells[cell];
         var side = Math.Min(16, width / 5);
-        if (row.Cells.Count < DesignEditing.MostColumns)
+        // A full row still has room for a column of its own that only moves along.
+        if (row.Cells.Count < DesignEditing.MostColumns || moving is not null && design.Rows[row.Row].Cells.Any(c => c.Blocks.Count == 1 && c.Blocks[0].Id == moving))
         {
             if (x < left + side)
                 return DesignSpot.OwnColumn(row.Row, cell);

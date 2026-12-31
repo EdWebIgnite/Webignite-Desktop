@@ -206,7 +206,8 @@ public sealed partial class ClientRow(ClientSummary summary) : ViewModelBase
 
     /// <summary>Some of what this client owes is past its due date: the row gets the bold edge.</summary>
     public bool HasOverdue => Summary.Documents.Any(d => Receivables.IsOverdue(d, DateOnly.FromDateTime(DateTime.Today)));
-    public string? OverdueTip => HasOverdue ? Money.Show(Receivables.Overdue(Summary.Documents, DateOnly.FromDateTime(DateTime.Today))) + " of it is overdue" : null;
+    public string? OverdueTip => HasOverdue
+        ? Money.ShowSum(Summary.Documents.Where(d => Receivables.IsOverdue(d, DateOnly.FromDateTime(DateTime.Today))), Receivables.Outstanding) + " of it is overdue" : null;
     public string Work
     {
         get

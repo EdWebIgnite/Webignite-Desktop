@@ -72,7 +72,7 @@
           <TextBox Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Name}" PlaceholderText="What, e.g. Office insurance" />
           <ComboBox Grid.Column="6" ItemsSource="{Binding ForChoices}" SelectedItem="{Binding For}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" ToolTip.Tip="Who or which company it is for" />
           <c:DateBox Grid.Row="2" SelectedDate="{Binding Date}" PlaceholderText="Renews or expires on" HorizontalAlignment="Stretch" />
-          <ComboBox Grid.Row="2" Grid.Column="2" ItemsSource="{x:Static vm:RenewalsViewModel.Repeats}" SelectedItem="{Binding Repeat}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+          <ComboBox Grid.Row="2" Grid.Column="2" ItemsSource="{Binding Repeats}" SelectedItem="{Binding Repeat}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
           <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding Cost}" PlaceholderText="Cost, e.g. 420" />
           <TextBox Grid.Row="2" Grid.Column="6" Text="{Binding Provider}" PlaceholderText="With, e.g. the insurer" />
           <DockPanel Grid.Row="4">

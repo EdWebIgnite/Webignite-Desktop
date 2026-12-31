@@ -41,6 +41,14 @@ public sealed partial class TimerClock : ObservableObject
         Running = timer;
     }
 
+    /// <summary>Who the running timer is for, picked or changed while it runs. It is kept at once, so it counts wherever Stop is clicked.</summary>
+    public void ChangeWho(string? clientId, string? projectId)
+    {
+        if (Running is not { } running || running.ClientId == clientId && running.ProjectId == projectId)
+            return;
+        Start(running with { ClientId = clientId, ProjectId = clientId is null ? null : projectId });
+    }
+
     public void Stop()
     {
         services.Store.SetRunningTimer(null);

@@ -24,8 +24,8 @@ public class MoneyTests
         Assert.Equal("-R\u00a050.00", Money.Show(-50m));
 
     [Fact]
-    public void A_currency_the_app_doesnt_know_shows_as_rand() =>
-        Assert.Equal("R\u00a05.00", Currencies.Format(5m, "XYZ"));
+    public void A_currency_the_app_doesnt_know_shows_with_its_code() =>
+        Assert.Equal(("AUD\u00a01\u00a0200.00", "R\u00a05.00"), (Currencies.Format(1200m, "aud"), Currencies.Format(5m, "")));
 
     [Theory]
     [InlineData("R1 250", "1250")]

@@ -73,7 +73,7 @@ public partial class SettingsViewModel
 
     /// <summary>What the email wording card says it is for.</summary>
     public string EmailsIntro => UsesXero
-        ? "Paste your Xero email templates here (in Xero: Settings, Email settings, Templates). They're sent from the mailbox ticked for invoices, with Xero's PDF attached."
+        ? "Paste your Xero email templates here (in Xero: Settings, Email settings, Templates). They're sent from the mailbox ticked for invoices, with the PDF attached."
         : "The wording of the mails that go with quotes, invoices, reminders and statements. They're sent from the mailbox ticked for invoices, with the PDF attached.";
 
     public string StandardWordingLabel => UsesXero ? "Use Xero's standard wording" : "Use the standard wording";

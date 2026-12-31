@@ -107,12 +107,15 @@ public partial class MoneyViewModel
         if (rows || incomeData is null)
         {
             var first = Projection.FirstMonth(Today);
-            // Retainers and renewals belong to no company, so they count only while every company shows.
-            var every = Companies.Passes(null);
             var currency = PageCurrency;
+            // Retainers and renewals count for the company that will bill them, in its currency.
+            var billedBy = services.Store.CompanyLookup();
+            bool Counts(Webignite.Core.People.Company? company) =>
+                Companies.Passes(company?.Id) && MoneyCurrency.OfCompany(services.Settings.Companies, company?.Id) == currency;
             incomeData = (MoneyCurrency.In(services.Documents.List(DocumentKind.Invoice).Where(d => Companies.Passes(d.Document.CompanyId)), currency),
                 MoneyCurrency.In(services.Store.ListEntries(first, first.AddMonths(Projection.MonthCount).AddDays(-1)).Where(e => Companies.Passes(e.CompanyId)), services.Settings.Companies, currency),
-                every ? services.Store.ListRetainers() : [], every ? services.Store.ListRenewals() : [], services.Store.DraftsMade().Keys.ToHashSet());
+                [.. services.Store.ListRetainers().Where(r => Counts(billedBy(r.ClientName, null)))],
+                [.. services.Store.ListRenewals().Where(r => Counts(billedBy(r.ClientName, r.CompanyId)))], services.Store.DraftsMade().Keys.ToHashSet());
         }
         var (documents, entries, retainers, renewals, drafted) = incomeData.Value;
 

@@ -136,11 +136,12 @@ public sealed class AssistantPa(LocalStore store, TimeProvider? clock = null)
     {
         var cards = Setting<CardSettings>("cards");
         var entries = store.ListEntries(Today.AddDays(-60), Today);
+        var companies = Setting<CompanySettings>("companies");
         return new
         {
-            Receipts = Cards.ReceiptsDue(cards, entries, Now).Take(30).Select(r => new { r.Entry.Id, Date = D(r.Entry.Date), r.Entry.Party, r.Entry.AsOnStatement, Amount = Money.Show(r.Entry.Amount), Card = r.Card?.Name, Clock = Cards.Clock(r) }),
-            WrongCompany = Cards.WrongCompanies(entries.Where(e => e.Date > Today.AddDays(-31)), entries, Setting<CompanySettings>("companies"), Setting<ShopSettings>(Shops.SettingName)).Select(w => new { w.Entry.Id, w.Entry.Party, w.Entry.AsOnStatement, Amount = Money.Show(w.Entry.Amount), w.Why }),
-            Budgets = Cards.Budgets(cards, entries, Today).Select(b => new { b.Title, Spent = Money.Show(b.Spent), Monthly = Money.Show(b.Budget.Monthly), b.Over }),
+            Receipts = Cards.ReceiptsDue(cards, entries, Now).Take(30).Select(r => new { r.Entry.Id, Date = D(r.Entry.Date), r.Entry.Party, r.Entry.AsOnStatement, Amount = Money.Show(r.Entry.Amount, MoneyCurrency.Of(r.Entry, companies)), Card = r.Card?.Name, Clock = Cards.Clock(r) }),
+            WrongCompany = Cards.WrongCompanies(entries.Where(e => e.Date > Today.AddDays(-31)), entries, companies, Setting<ShopSettings>(Shops.SettingName)).Select(w => new { w.Entry.Id, w.Entry.Party, w.Entry.AsOnStatement, Amount = Money.Show(w.Entry.Amount, MoneyCurrency.Of(w.Entry, companies)), w.Why }),
+            Budgets = Cards.Budgets(cards, entries, Today, companies).Select(b => new { b.Title, Spent = Money.Show(b.Spent, b.Currency), Monthly = Money.Show(b.Budget.Monthly, b.Currency), b.Over }),
         };
     }
 

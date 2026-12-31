@@ -1482,59 +1482,59 @@ where a find pointed to one.
 
 #### Medium
 
-- **B86. Clicking the logo in the designer shrinks it.** In all five designs, for quotes and invoices, picking the logo sets it to 16 points high: the slider's limits change
+- **B86 (fixed). Clicking the logo in the designer shrinks it.** In all five designs, for quotes and invoices, picking the logo sets it to 16 points high: the slider's limits change
   before its value does, so it corrects the old value and writes that onto the block just picked (`DesignToolViewModel.HeightLeast`, `HeightMost`, `BlockHeight`). Going from a
   tall logo to a Space makes the space 120. Shown.
-- **B87. "Use my design for Xero too" can mail a PDF that differs from Xero.** The PDF is drawn from Ignis's own copy. An invoice made here and then changed in Xero is never
+- **B87 (fixed). "Use my design for Xero too" can mail a PDF that differs from Xero.** The PDF is drawn from Ignis's own copy. An invoice made here and then changed in Xero is never
   refreshed here (`XeroDocuments.Plan`), and one that differs may still be mailed (`XeroSending.CannotSend`), so the PDF can show other lines and amounts than the mail's words
   and the online invoice (`AppServices.PdfForXero`).
-- **B88. A final invoice fully covered by deposits can't be put right.** It counts as paid at once, so it can't be voided or credited, while the deposit says to void or credit
+- **B88 (fixed). A final invoice fully covered by deposits can't be put right.** It counts as paid at once, so it can't be voided or credited, while the deposit says to void or credit
   that invoice first (`OwnInvoicing.CanVoid`, `CanCredit`, `Deposits.Locked`). Deleting is all that is left. Shown.
-- **B89. A spreadsheet's credit notes and bills come in as invoices.** A Type that isn't known, such as Xero's "Sales credit note", falls back to the Invoice number heading, so a
+- **B89 (fixed). A spreadsheet's credit notes and bills come in as invoices.** A Type that isn't known, such as Xero's "Sales credit note", falls back to the Invoice number heading, so a
   credit note counts as money owed (`DocumentImport.Plan`, `KindOf`). Shown.
-- **B90. A spreadsheet's Currency column is ignored.** A US dollar invoice comes in as the same number of Rand (`DocumentImport.Headings`). Shown.
-- **B91. The client or project picked while the timer runs isn't kept.** Start the timer, pick the client, press Stop: the hour is kept for no client, so it is never billed. Only
+- **B90 (fixed). A spreadsheet's Currency column is ignored.** A US dollar invoice comes in as the same number of Rand (`DocumentImport.Headings`). Shown.
+- **B91 (fixed). The client or project picked while the timer runs isn't kept.** Start the timer, pick the client, press Stop: the hour is kept for no client, so it is never billed. Only
   the note is passed on, though the code says all three are (`TimeViewModel.Stop`, `TimerClock.StopAndKeep`). Shown.
-- **B92. Adding a person to a client throws away half-typed details.** With the client's form open, adding someone from Contacts, or taking someone off, puts the stored
+- **B92 (fixed). Adding a person to a client throws away half-typed details.** With the client's form open, adding someone from Contacts, or taking someone off, puts the stored
   details back over what was typed. Other buttons on that card save first (`ClientDetailViewModel.LinkPerson`, `Unlink`). Shown for adding.
-- **B93. A login being typed is lost** when you go back, open another client or press Change on another login: nothing asks and nothing is kept
+- **B93 (fixed). A login being typed is lost** when you go back, open another client or press Change on another login: nothing asks and nothing is kept
   (`ClientDetailViewModel.Leave`, `StartLogin`). Shown for leaving.
-- **B94. Claude or ChatGPT can change a client's phone number without asking.** On the client it waits as a suggestion, but changed on the contact person it goes straight onto the
+- **B94 (fixed). Claude or ChatGPT can change a client's phone number without asking.** On the client it waits as a suggestion, but changed on the contact person it goes straight onto the
   client (`AssistantBusiness.UpdateContact`, `ContactRules.Mirror`). That is the number the person is told to phone before trusting a new email address.
 
 #### Low
 
-- **B95. A bank or card CSV with semicolons can't be read**, though Excel saves them so on a South African PC. It says there are no Date and Amount columns
+- **B95 (fixed). A bank or card CSV with semicolons can't be read**, though Excel saves them so on a South African PC. It says there are no Date and Amount columns
   (`BankStatements.ReadCsv`). Cells in quotes that run over several lines aren't read either. Shown for semicolons.
-- **B96. The bill reader.** "5 Marlboro 2063" in an address is read as 5 March 2063, and "00 Mayfair 2092" stops it with an error (`BillReader.FirstDate`, `WordDate`). "Total VAT
+- **B96 (fixed). The bill reader.** "5 Marlboro 2063" in an address is read as 5 March 2063, and "00 Mayfair 2092" stops it with an error (`BillReader.FirstDate`, `WordDate`). "Total VAT
   included 150.00" under the total is taken as the total. "Tax Invoice: 1123" isn't seen as the number. Shown.
-- **B97. A passport or contract gets a to-do 30 days ahead** whatever reminder days were picked: with 7 days set, the to-do is there at 25. The rule for website renewals runs
+- **B97 (fixed). A passport or contract gets a to-do 30 days ahead** whatever reminder days were picked: with 7 days set, the to-do is there at 25. The rule for website renewals runs
   over all of them (`LocalStore.RaiseRenewals`, `RenewalRules.Reminders`). Shown.
-- **B98. Changing a domain that renews every 3, 6 or 36 months makes it every year** when it is saved, as the list only has monthly, yearly and two years (`DomainsViewModel.Edit`).
+- **B98 (fixed). Changing a domain that renews every 3, 6 or 36 months makes it every year** when it is saved, as the list only has monthly, yearly and two years (`DomainsViewModel.Edit`).
   Such periods come from Claude or ChatGPT. The Planner's Renewals does the same for periods not in its list. Shown for domains.
-- **B99. Expected income for one company leaves out its retainers and renewals**, "as they belong to no company", but since B45 their company is known
+- **B99 (fixed). Expected income for one company leaves out its retainers and renewals**, "as they belong to no company", but since B45 their company is known
   (`MoneyViewModel.UpdateIncome`).
-- **B100. A currency Ignis doesn't know is shown as Rand.** An invoice from Xero in Australian dollars reads "R 1 200.00", and a sum can read "R 5 000.00 + R 200.00"
+- **B100 (fixed). A currency Ignis doesn't know is shown as Rand.** An invoice from Xero in Australian dollars reads "R 1 200.00", and a sum can read "R 5 000.00 + R 200.00"
   (`Currencies.Of`). Shown for the amount.
-- **B101. Amounts in the wrong currency.** The clients list's overdue tip adds different currencies together (`ClientRow.OverdueTip`), "Xero says only R ... is still owed" uses the
+- **B101 (fixed). Amounts in the wrong currency.** The clients list's overdue tip adds different currencies together (`ClientRow.OverdueTip`), "Xero says only R ... is still owed" uses the
   app's currency (`XeroCorrections.RecordPaymentAsync`), and Cards shows everything in the app's currency though the card's company may use another (`CardsViewModel`).
-- **B102. "Make it like my invoice" leaves "TAX INVOICE" on the quote** when the title's words were typed (`DesignEditing.TurnedInto`). Shown.
-- **B103. In a row of four columns, a block alone in its column can't be moved to another place in that row** (`DesignEditing.Move`). Shown.
-- **B104. "Less 10%" on a line shows nowhere** when the Description and Discount columns are both off, so the row doesn't add up (`DocumentPdfMaker.Lines`). Shown.
-- **B105. Bold lines on the PDF** are wrapped by the width of the plain letters, so long ones come out smaller than the rest (`DocumentPdfMaker.Lines`).
-- **B106. Undoing and Esc in the designer.** Undo everything and it still says there are changes and keeps the draft (`DesignToolViewModel.Become`, shown). Esc while dragging a
+- **B102 (fixed). "Make it like my invoice" leaves "TAX INVOICE" on the quote** when the title's words were typed (`DesignEditing.TurnedInto`). Shown.
+- **B103 (fixed). In a row of four columns, a block alone in its column can't be moved to another place in that row** (`DesignEditing.Move`). Shown.
+- **B104 (fixed). "Less 10%" on a line shows nowhere** when the Description and Discount columns are both off, so the row doesn't add up (`DocumentPdfMaker.Lines`). Shown.
+- **B105 (fixed). Bold lines on the PDF** are wrapped by the width of the plain letters, so long ones come out smaller than the rest (`DocumentPdfMaker.Lines`).
+- **B106 (fixed). Undoing and Esc in the designer.** Undo everything and it still says there are changes and keeps the draft (`DesignToolViewModel.Become`, shown). Esc while dragging a
   column's edge doesn't put the width back (`DesignCanvas.OnKeyDown`).
-- **B107. A company with its own design can't go back to the shared one** (`DocumentDesigns`).
-- **B108. The Time page and the invoice made from it can differ by a cent or two**: three entries of 10 minutes at R 650 show R 324.99 and bill R 325.00 (`TimeRules.Worth`,
+- **B107 (fixed). A company with its own design can't go back to the shared one** (`DocumentDesigns`).
+- **B108 (fixed). The Time page and the invoice made from it can differ by a cent or two**: three entries of 10 minutes at R 650 show R 324.99 and bill R 325.00 (`TimeRules.Worth`,
   `TimeInvoice.Draft`). Shown.
-- **B109. People stay tied to a deleted client.** They still carry it, so they aren't offered to another client (`ClientService.Delete`). Shown.
-- **B110. Clearing the new client checklist, or removing an item, has no Undo**, unlike notes, files and logins (`ClientDetailViewModel.ClearOnboarding`). Undoing the delete of a
+- **B109 (fixed). People stay tied to a deleted client.** They still carry it, so they aren't offered to another client (`ClientService.Delete`). Shown.
+- **B110 (fixed). Clearing the new client checklist, or removing an item, has no Undo**, unlike notes, files and logins (`ClientDetailViewModel.ClearOnboarding`). Undoing the delete of a
   client brings back the copy shown when the page opened, not what was stored (`ClientDetailViewModel.Delete`).
-- **B111. A reply from "Xero" that isn't Xero's**, such as a hotel Wi-Fi sign-in page, comes up as an unexpected error instead of "couldn't reach Xero", for everything that only
+- **B111 (fixed). A reply from "Xero" that isn't Xero's**, such as a hotel Wi-Fi sign-in page, comes up as an unexpected error instead of "couldn't reach Xero", for everything that only
   reads (`XeroApi.GetAsync`, `XeroSession.ExchangeAsync`).
-- **B112. With Xero switched off, "Record a payment" is still on the right-click menu** of an open invoice from Xero, and only opens it (`DocumentRow.CanRecordPayment`).
-- **B113. Reminder days can't be cleared on a Planner renewal**: an empty box brings the usual days back (`RenewalsViewModel.Save`).
-- **B114. Wording.** Approving, and Settings, still say "with Xero's PDF attached" when your own design is used. "Corporation tax owed" in the books is British; here it is income tax
+- **B112 (fixed). With Xero switched off, "Record a payment" is still on the right-click menu** of an open invoice from Xero, and only opens it (`DocumentRow.CanRecordPayment`).
+- **B113 (fixed). Reminder days can't be cleared on a Planner renewal**: an empty box brings the usual days back (`RenewalsViewModel.Save`).
+- **B114 (fixed). Wording.** Approving, and Settings, still say "with Xero's PDF attached" when your own design is used. "Corporation tax owed" in the books is British; here it is income tax
   (`Accounts`).
 
 #### Checked and fine

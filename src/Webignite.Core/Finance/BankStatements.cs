@@ -65,8 +65,17 @@ public static partial class BankStatements
 
     public static BankStatement ReadCsv(string text)
     {
-        var rows = text.Replace("\r", "").Split('\n').Select(Cells).ToList();
-        var headAt = rows.FindIndex(r => r.Any(c => Name(c) == "date") && r.Any(c => Name(c) is "amount" or "debit" or "credit"));
+        // Commas, or semicolons as Excel saves it on a PC set to South Africa, or tabs: whichever finds the heading row.
+        var written = Rows(text);
+        List<List<string>> rows = [];
+        var headAt = -1;
+        foreach (var separator in ",;\t")
+        {
+            rows = [.. written.Select(line => Cells(line, separator))];
+            headAt = rows.FindIndex(r => r.Any(c => Name(c) == "date") && r.Any(c => Name(c) is "amount" or "debit" or "credit"));
+            if (headAt >= 0)
+                break;
+        }
         if (headAt < 0)
             return new BankStatement([], "This doesn't look like a bank statement: no Date and Amount columns.");
         var head = rows[headAt].Select(Name).ToList();
@@ -181,8 +190,48 @@ public static partial class BankStatements
 
     private static string? Cell(List<string> row, int at) => at >= 0 && at < row.Count && row[at].Trim().Length > 0 ? row[at].Trim() : null;
 
-    // A CSV row's cells, with quoted cells holding commas.
-    private static List<string> Cells(string line)
+    // The file's rows: a line each, or more where a cell in quotes runs over several. A quote that isn't closed within a few
+    // lines is only a quote, so it can't swallow the rows after it.
+    private static List<string> Rows(string text)
+    {
+        const int most = 10;
+        var lines = text.Replace("\r", "").Split('\n');
+        var rows = new List<string>(lines.Length);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var row = lines[i];
+            if (OpenCell(row))
+            {
+                for (var (more, long_) = (i + 1, row); more < lines.Length && more <= i + most; more++)
+                {
+                    long_ += " " + lines[more];
+                    if (OpenCell(long_))
+                        continue;
+                    (row, i) = (long_, more);
+                    break;
+                }
+            }
+            rows.Add(row);
+        }
+        return rows;
+    }
+
+    // Whether the line ends inside a cell that began with a quote.
+    private static bool OpenCell(string line)
+    {
+        var open = false;
+        var starts = true;
+        foreach (var ch in line)
+        {
+            if (ch == '"' && (open || starts))
+                open = !open;
+            starts = !open && (ch is ',' or ';' or '\t' || starts && ch == ' ' || ch == '"');
+        }
+        return open;
+    }
+
+    // A CSV row's cells, with quoted cells holding the separator. A quote inside other words (a 42" TV) is only a quote.
+    private static List<string> Cells(string line, char separator)
     {
         var cells = new List<string>();
         var cell = new StringBuilder();
@@ -190,7 +239,7 @@ public static partial class BankStatements
         for (var i = 0; i < line.Length; i++)
         {
             var ch = line[i];
-            if (ch == '"')
+            if (ch == '"' && (quoted || string.IsNullOrWhiteSpace(cell.ToString())))
             {
                 if (quoted && i + 1 < line.Length && line[i + 1] == '"')
                 {
@@ -200,7 +249,7 @@ public static partial class BankStatements
                 else
                     quoted = !quoted;
             }
-            else if (ch == ',' && !quoted)
+            else if (ch == separator && !quoted)
             {
                 cells.Add(cell.ToString());
                 cell.Clear();

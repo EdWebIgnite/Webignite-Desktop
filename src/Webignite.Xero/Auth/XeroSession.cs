@@ -82,9 +82,10 @@ public sealed class XeroSession(XeroOptions options, HttpClient http, ITokenStor
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, options.ConnectionsEndpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await AccessTokenAsync(cancel));
-        using var response = await http.SendAsync(request, cancel);
-        response.EnsureSuccessStatusCode();
-        var connections = await response.Content.ReadFromJsonAsync<List<Connection>>(cancel) ?? [];
+        using var response = await Reach(() => http.SendAsync(request, cancel), cancel);
+        if (!response.IsSuccessStatusCode)
+            throw new XeroSignInException($"Xero wouldn't say which organisations there are ({(int)response.StatusCode}). Try again.");
+        var connections = await Read<List<Connection>>(response, cancel) ?? [];
         return connections
             .Where(c => c.TenantType == "ORGANISATION")
             .Select(c => new XeroTenant(c.TenantId, c.TenantName ?? "", c.TenantType))
@@ -99,7 +100,7 @@ public sealed class XeroSession(XeroOptions options, HttpClient http, ITokenStor
 
     private async Task ExchangeAsync(Dictionary<string, string> form, CancellationToken cancel)
     {
-        using var response = await http.PostAsync(options.TokenEndpoint, new FormUrlEncodedContent(form), cancel);
+        using var response = await Reach(() => http.PostAsync(options.TokenEndpoint, new FormUrlEncodedContent(form), cancel), cancel);
         if (!response.IsSuccessStatusCode)
         {
             if (form["grant_type"] == "refresh_token" && (int)response.StatusCode is 400 or 401)
@@ -112,10 +113,37 @@ public sealed class XeroSession(XeroOptions options, HttpClient http, ITokenStor
         }
         // Xero has issued a new refresh token and the old one no longer works, so the reply is read and saved
         // even if the person cancels now. Dropping it here would lose the sign-in.
-        var token = await response.Content.ReadFromJsonAsync<TokenResponse>(CancellationToken.None)
-                    ?? throw new XeroSignInException("Xero sent an empty sign-in reply.");
+        var token = await Read<TokenResponse>(response, CancellationToken.None);
+        if (token is not { AccessToken.Length: > 0, RefreshToken.Length: > 0 })
+            throw new XeroSignInException("Xero sent an empty sign-in reply.");
         store.WriteRefreshToken(token.RefreshToken);
         tokens = new TokenSet(token.AccessToken, token.RefreshToken, clock.GetUtcNow().AddSeconds(token.ExpiresIn));
+    }
+
+    // No connection is said as such, never as an error nobody expected. The sign-in itself is kept for the next try.
+    private static async Task<HttpResponseMessage> Reach(Func<Task<HttpResponseMessage>> ask, CancellationToken cancel)
+    {
+        try
+        {
+            return await ask();
+        }
+        catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !cancel.IsCancellationRequested)
+        {
+            throw new XeroSignInException("Couldn't reach Xero. Check the internet connection and try again.");
+        }
+    }
+
+    // A page that isn't Xero's, as a hotel's Wi-Fi sends until someone signs in to it, isn't a reply.
+    private static async Task<T?> Read<T>(HttpResponseMessage response, CancellationToken cancel)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(cancel);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or IOException or HttpRequestException)
+        {
+            throw new XeroSignInException(XeroApi.NotXero);
+        }
     }
 
     private sealed record TokenResponse(

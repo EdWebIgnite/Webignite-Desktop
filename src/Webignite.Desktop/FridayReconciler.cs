@@ -259,7 +259,7 @@ public sealed class FridayReconciler(AppServices services)
         return result with
         {
             Spends = spends,
-            Budgets = result.BudgetsChecked ? FridayReconcile.Budgets(services.Settings.Cards, month, result.Day) : [],
+            Budgets = result.BudgetsChecked ? FridayReconcile.Budgets(services.Settings.Cards, month, result.Day, services.Settings.Companies) : [],
         };
     }
 
@@ -383,7 +383,7 @@ public sealed class FridayReconciler(AppServices services)
         var cards = services.Settings.Cards;
         var spends = group.Spends.Select(s => (new MoneyEntry { Id = s.EntryId, Kind = EntryKind.Expense, Date = s.Date, Amount = s.Amount, Party = s.Party, CardId = s.CardId },
             Cards.Of(cards, s.CardId))).ToList();
-        var (subject, body) = Cards.ChaseAll(spends, group.Holder, services.Me().Name);
+        var (subject, body) = Cards.ChaseAll(spends, group.Holder, services.Me().Name, services.Settings.Companies);
         var opened = services.Drafts.Open(new MailDraft(mailbox, group.Email, subject, body)
         {
             NoAddress = "Type the card holder's address in To, or add it to the card on the Cards tab.",

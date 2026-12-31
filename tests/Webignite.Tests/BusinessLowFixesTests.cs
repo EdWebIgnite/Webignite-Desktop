@@ -75,7 +75,7 @@ public sealed class BusinessLowFixesTests : IDisposable
         Assert.All(made, e => Assert.Equal((EntryKind.Expense, "c", "co"), (e.Kind, e.CardId, e.CompanyId)));
         Assert.Equal(("Takealot", "Equipment"), (made[1].Party, made[1].Category));
         var settings = new CardSettings { Cards = [card], Budgets = [new Budget("c", "Equipment", 500m)] };
-        Assert.Equal(180m, Cards.Budgets(settings, made, Today).Single().Spent);
+        Assert.Equal(180m, Cards.Budgets(settings, made, Today, new()).Single().Spent);
         Assert.Equal("Takealot", Cards.ReceiptsDue(settings, made, Now).Single().Entry.Party);
         Assert.Equal(1, made.Count(Receipts.IsMissing));
 

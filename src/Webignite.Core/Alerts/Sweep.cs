@@ -181,9 +181,9 @@ public static class Sweeps
             alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"waiting:{waiting.Id}:{Waiting.DaysWaiting(waiting, today) / Waiting.NudgeAfterDays}"), AlertKind.Waiting,
                 $"Chase {waiting.WaitingFor}", Waiting.Line(waiting, today) + ": " + waiting.Title, false));
 
-        foreach (var over in Cards.Budgets(facts.Cards, facts.Entries, today).Where(b => b.Over))
+        foreach (var over in Cards.Budgets(facts.Cards, facts.Entries, today, facts.Companies).Where(b => b.Over))
             alerts.Add(new(string.Create(CultureInfo.InvariantCulture, $"budget:{over.Budget.CardId}:{over.Budget.Category}:{today:yyyy-MM}"), AlertKind.Budget, "Over budget: " + over.Title,
-                $"{Money.Show(over.Spent)} spent of {Money.Show(over.Budget.Monthly)} this month.", false));
+                $"{Money.Show(over.Spent, over.Currency)} spent of {Money.Show(over.Budget.Monthly, over.Currency)} this month.", false));
 
         var wrong = Cards.WrongCompanies(facts.Entries.Where(e => e.Date > today.AddDays(-31)), facts.Entries, facts.Companies, facts.Shops);
         if (wrong.Count > 0)

@@ -177,6 +177,25 @@ public static class XeroPayload
         return noTax && lines.OfType<JsonObject>().All(l => Str(l["TaxType"]) is "" or "NONE" && (Dec(l["TaxAmount"]) ?? 0m) == 0m);
     }
 
+    /// <summary>
+    /// Whether Xero has other lines, amounts, dates or words now than this document has here, as when it was changed in
+    /// Xero after it was made. The account, tax type, theme and status don't show on a quote or invoice, so they don't count.
+    /// </summary>
+    public static bool Differs(Document doc, JsonObject received)
+    {
+        if (doc.Date is null)
+            return true;
+        var sent = Build(doc, Str(received["Contact"]?["ContactID"]), "", "");
+        foreach (var key in new[] { "Status", "Type" })
+            sent.Remove(key);
+        foreach (var line in sent["LineItems"]!.AsArray().OfType<JsonObject>())
+        {
+            line.Remove("AccountCode");
+            line.Remove("TaxType");
+        }
+        return Verify(doc, sent, received).Count > 0;
+    }
+
     /// <summary>Compares what Xero saved with what was sent. An empty list means they match.</summary>
     public static IReadOnlyList<string> Verify(Document doc, JsonObject sent, JsonObject received)
     {

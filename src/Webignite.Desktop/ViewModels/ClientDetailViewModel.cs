@@ -265,7 +265,7 @@ public partial class ClientDetailViewModel : ViewModelBase
     internal bool Leave()
     {
         Editor?.Keep();
-        return (isNew && string.IsNullOrWhiteSpace(Name)) || TrySave();
+        return (isNew && string.IsNullOrWhiteSpace(Name)) || TrySave() && KeepLogin();
     }
 
     /// <summary>The client this page is for, so the list can mark it as the open one.</summary>
@@ -276,7 +276,8 @@ public partial class ClientDetailViewModel : ViewModelBase
     {
         // Only the client page goes. Quotes, invoices and to-dos stay as they are. It asked first, in a flyout on the button,
         // and Undo still brings it back.
-        var gone = client;
+        // As it is stored now, which may hold more than this page has read since it opened.
+        var gone = services.Clients.Get(client.Id) ?? client;
         var logins = services.Clients.Delete(gone.Id);
         close();
         services.OfferUndo($"Deleted {gone.Name}", () =>

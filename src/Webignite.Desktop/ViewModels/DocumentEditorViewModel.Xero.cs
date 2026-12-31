@@ -318,7 +318,7 @@ public partial class DocumentEditorViewModel
     }
 }
 
-/// <summary>Emailing the document from Webignite's own invoice mailbox, with {(services.Settings.DocumentDesigns.InsteadOfXero ? "the PDF" : "Xero's PDF")} attached.</summary>
+/// <summary>Emailing the document from Webignite's own invoice mailbox, with its PDF attached: Xero's, or the design made here.</summary>
 public partial class DocumentEditorViewModel
 {
     [ObservableProperty]
@@ -338,7 +338,7 @@ public partial class DocumentEditorViewModel
     public bool HasEmailedText => EmailedText.Length > 0;
 
     public string ApproveQuestion =>
-        $"This approves {stored?.Xero.Number ?? "the invoice"} in Xero, so it counts as owed, then opens the email from your invoice mailbox with Xero's PDF attached. Nothing is sent until you press Send.";
+        $"This approves {stored?.Xero.Number ?? "the invoice"} in Xero, so it counts as owed, then opens the email from your invoice mailbox with {(services.Settings.DocumentDesigns.InsteadOfXero ? "the" : "Xero's")} PDF attached. Nothing is sent until you press Send.";
 
     /// <summary>
     /// When Claude or ChatGPT changed this client's email or name and Eddie hasn't said it's right yet, what to say
@@ -400,7 +400,7 @@ public partial class DocumentEditorViewModel
         {
             var ready = await sending.PrepareAsync(stored, services.SenderName(CompanyIdNow), brandingThemeId: services.Settings.Xero.BrandingThemeId);
             stored = ready.Stored;
-            var pdf = await services.Drafts.AttachAsync(ready.PdfName, await services.PdfForXero(ready.Stored, ready.Pdf, ready.Values.OnlineLink));
+            var pdf = await services.Drafts.AttachAsync(ready.PdfName, await services.PdfForXero(ready.InXero, ready.Pdf, ready.Values.OnlineLink));
             var filled = DocumentEmail.Fill(services.Settings.EmailTemplates.For(Kind), ready.Values);
             var stamped = stored;
             var (to, cc) = services.Contacts.SendTo(stored.Document.Customer.Name, Kind == DocumentKind.Quote ? MailFor.Quotes : MailFor.Invoices);
@@ -446,9 +446,8 @@ public partial class DocumentEditorViewModel
     private static async Task<Webignite.Core.Mail.OutgoingMail> SendingQuote(AppServices services, XeroSending sending, StoredDocument quote, Webignite.Core.Mail.OutgoingAttachment draftPdf, Webignite.Core.Mail.OutgoingMail mail,
         int expiryDays)
     {
-        var xeros = await sending.QuoteSentPdfAsync(quote, expiryDays);
-        // Read again: marking it sent can move how long it's valid.
-        var pdf = await services.PdfForXero(services.Documents.Get(quote.Id) ?? quote, xeros, null);
+        var (inXero, xeros) = await sending.QuoteSentPdfAsync(quote, expiryDays);
+        var pdf = await services.PdfForXero(inXero, xeros, null);
         if (draftPdf.FilePath is not { } path || !mail.Attachments.Any(a => a.FilePath == path))
             return mail;
         await File.WriteAllBytesAsync(path, pdf);

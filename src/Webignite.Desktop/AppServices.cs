@@ -1006,13 +1006,14 @@ public sealed class AppServices : IDisposable
 
     /// <summary>
     /// The PDF to mail for a quote or invoice in Xero: Xero's own, or Ignis's while Settings, Quotes and invoices says
-    /// to use the design made here.
+    /// to use the design made here. <paramref name="inXero"/> is the document as Xero has it now
+    /// (<see cref="Webignite.Xero.XeroSending.Ready.InXero"/>), so the PDF never says something else than Xero does.
     /// </summary>
-    public Task<byte[]> PdfForXero(StoredDocument stored, byte[] xeros, string? onlineLink)
+    public Task<byte[]> PdfForXero(StoredDocument inXero, byte[] xeros, string? onlineLink)
     {
         if (!Settings.DocumentDesigns.InsteadOfXero)
             return Task.FromResult(xeros);
-        var sheet = SheetOf(stored, onlineLink);
+        var sheet = SheetOf(inXero, onlineLink);
         return Task.Run(() => Webignite.Tools.DocumentPdfMaker.Make(sheet));
     }
 

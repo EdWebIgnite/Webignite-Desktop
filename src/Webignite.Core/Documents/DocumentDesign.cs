@@ -201,4 +201,8 @@ public sealed record DocumentDesigns
 
     public DocumentDesigns With(DocumentKind kind, string? companyId, DocumentDesign design) =>
         this with { Saved = new Dictionary<string, DocumentDesign>(Saved, StringComparer.Ordinal) { [Key(kind, companyId)] = design } };
+
+    /// <summary>Without the company's own design, so it uses the shared one again.</summary>
+    public DocumentDesigns Without(DocumentKind kind, string companyId) =>
+        this with { Saved = Saved.Where(p => p.Key != Key(kind, companyId)).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal) };
 }

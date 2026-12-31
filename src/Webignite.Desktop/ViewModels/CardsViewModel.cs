@@ -66,8 +66,8 @@ public sealed partial class CardsViewModel : ObservableObject
         foreach (var card in settings.Cards)
             Cards.Add(new CardRow(card, services.Settings.Companies, this));
         Budgets.Clear();
-        foreach (var budget in Webignite.Core.Finance.Cards.Budgets(settings, month, today))
-            Budgets.Add(new BudgetRow(budget, this, month, ShopList));
+        foreach (var budget in Webignite.Core.Finance.Cards.Budgets(settings, month, today, services.Settings.Companies))
+            Budgets.Add(new BudgetRow(budget, this, MoneyCurrency.In(month, services.Settings.Companies, budget.Currency ?? Money.Currency), ShopList));
         var due = Webignite.Core.Finance.Cards.ReceiptsDue(settings, month, DateTimeOffset.Now);
         Receipts.Clear();
         foreach (var d in due.Take(Shown))
@@ -167,7 +167,7 @@ public sealed partial class CardsViewModel : ObservableObject
             Message = MailDrafts.NoMailbox;
             return;
         }
-        var (subject, body) = Webignite.Core.Finance.Cards.Chase(due, services.Me().Name);
+        var (subject, body) = Webignite.Core.Finance.Cards.Chase(due, services.Me().Name, services.Settings.Companies);
         var opened = services.Drafts.Open(new MailDraft(mailbox, due.Card?.HolderEmail, subject, body)
         {
             NoAddress = "Type the card holder's address in To, or add it to the card on the Cards tab.",
@@ -183,6 +183,9 @@ public sealed partial class CardsViewModel : ObservableObject
 
     /// <summary>"Pret A Manger" for a spend at a named shop, else the bank's text.</summary>
     internal string ShopName(string? party) => party is null ? "A spend" : Shops.Show(party, ShopList);
+
+    /// <summary>What a spend came to, in its company's currency.</summary>
+    internal string AmountOf(MoneyEntry entry) => Money.Show(entry.Amount, MoneyCurrency.Of(entry, services.Settings.Companies));
 
     /// <summary>The bank's own text (kept at import when a rule renamed the spend) when the shop's name is shown instead, else null.</summary>
     internal string? Raw(MoneyEntry entry) => Shops.Raw(entry, ShopList);
@@ -290,7 +293,7 @@ public sealed partial class BudgetRow(BudgetState state, CardsViewModel owner, I
         {
             var spends = Webignite.Core.Finance.Cards.Spends(state.Budget, entries, DateOnly.FromDateTime(DateTime.Today));
             Spends = spends.Count == 0 ? ["Nothing spent on it this month."]
-                : [.. spends.Take(SpendsShown).Select(e => $"{e.Date:d MMM}  {Shops.Both(e, shops) ?? "A spend"}, {Money.Show(e.Amount)}"),
+                : [.. spends.Take(SpendsShown).Select(e => $"{e.Date:d MMM}  {Shops.Both(e, shops) ?? "A spend"}, {owner.AmountOf(e)}"),
                     .. spends.Count > SpendsShown ? new[] { $"And {spends.Count - SpendsShown} more under Month." } : []];
         }
         OnPropertyChanged(nameof(SpendsTip));
@@ -298,8 +301,10 @@ public sealed partial class BudgetRow(BudgetState state, CardsViewModel owner, I
     public double Share => state.Share;
     public bool Over => state.Over;
     public string Spent => state.Over
-        ? $"{Money.Show(state.Spent)} of {Money.Show(state.Budget.Monthly)}, {Money.Show(-state.Left)} over"
-        : $"{Money.Show(state.Spent)} of {Money.Show(state.Budget.Monthly)}, {Money.Show(state.Left)} left";
+        ? $"{Shown(state.Spent)} of {Shown(state.Budget.Monthly)}, {Shown(-state.Left)} over"
+        : $"{Shown(state.Spent)} of {Shown(state.Budget.Monthly)}, {Shown(state.Left)} left";
+
+    private string Shown(decimal amount) => Money.Show(amount, state.Currency);
 
     [RelayCommand]
     private void Remove() => owner.RemoveBudget(state);
@@ -317,7 +322,7 @@ public sealed partial class CardRow(Card card, Webignite.Core.People.CompanySett
 
 public sealed partial class ReceiptRow(ReceiptDue due, CardsViewModel owner)
 {
-    public string What => $"{owner.ShopName(due.Entry.Party)}, {Money.Show(due.Entry.Amount)}";
+    public string What => $"{owner.ShopName(due.Entry.Party)}, {owner.AmountOf(due.Entry)}";
     public string Detail => string.Join(" · ", new[] { owner.Raw(due.Entry), due.Card?.Name, due.Entry.Date.ToString("d MMM") }.OfType<string>());
     public string Clock => Webignite.Core.Finance.Cards.Clock(due);
     public bool Late => due.Late;
@@ -331,7 +336,7 @@ public sealed partial class ReceiptRow(ReceiptDue due, CardsViewModel owner)
 
 public sealed partial class WrongCompanyRow(WrongCompany wrong, CardsViewModel owner)
 {
-    public string What => $"{owner.ShopName(wrong.Entry.Party)}, {Money.Show(wrong.Entry.Amount)} on {wrong.Entry.Date:d MMM}";
+    public string What => $"{owner.ShopName(wrong.Entry.Party)}, {owner.AmountOf(wrong.Entry)} on {wrong.Entry.Date:d MMM}";
     public string Why => owner.Raw(wrong.Entry) is { } raw ? raw + " · " + wrong.Why : wrong.Why;
 
     [RelayCommand]
