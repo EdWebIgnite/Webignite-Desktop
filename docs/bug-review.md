@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business.
+and after that a third, which so far covers Business and Mail.
 
 ## Business
 
@@ -1543,3 +1543,58 @@ Moving and sending a recurring invoice early, its diary and its undo; deposits d
 for signal; statements per company; payments, credit notes and voids checked against the invoice as stored now; the editor's guard when an invoice went to Xero or was made final
 elsewhere; numbers from the sync server; every step of writing to Xero (saved first, sent once, read back and compared); taking over open invoices when Xero is switched off; quotes and
 invoices deleted here staying gone; Xero's repeating invoices as retainers; the books balancing; who gets which mail; and Studio.
+
+### Mail, third pass
+
+Read: Microsoft's sign-in for Outlook and Microsoft 365 mailboxes (new since the last read) and how its token is kept, and the rest of Mail again: checking and watching for mail,
+sending, drafts, send later, snooze, rules, sorting into groups and money folders, conversations and their summaries, the reader with its meeting bar and attachments, the folder
+list, writing a mail and the editor, how a mail is laid out for the viewer, mail asked of the servers for clients and contacts, and everything Claude and ChatGPT may do with mail.
+Not read this time: the code behind the Mail screens themselves (the list, the writing window and its drag and drop), which was read line by line in the second pass.
+
+#### Medium
+
+- **M73. Cancel doesn't stop a mailbox that is being checked, and can cost another mailbox its password.** Click Save on a mailbox, then Cancel while it says "Checking with the mail
+  server…" (or while Microsoft's window is open): the mailbox is saved all the same once the server answers. Open another mailbox's settings in that time and its password is
+  deleted, and the folders kept for the one being saved are emptied, as the save goes by whichever mailbox the form holds when the answer comes (`MailSetupViewModel.SaveAsync`,
+  the field `editing`). Shown.
+- **M74. "Couldn't check" stays on the page after mail was checked again and all was fine.** A check that failed puts a red line above the list. The next good check only clears a
+  line that isn't a problem, so the red one stays until something else is said there, and it reads as if mail still isn't coming in (`MailViewModel.UpToDate`, `SyncAll`).
+
+#### Low
+
+- **M75. A mail sent later isn't treated like one sent now.** The people it went to aren't remembered for suggestions, and the mail it answers isn't marked answered, so it can
+  still show as waiting for your reply (`MailCheck.SendScheduled`).
+- **M76. "Set to send to nobody"** is what it says when only Cc or Bcc is filled in. Send now names everyone; Send later goes by To alone (`ComposeViewModel.Later`).
+- **M77. Swapping an attachment for another file with the same name isn't seen as a change**, so closing the mail drops the new one without asking (`ComposeViewModel.State` goes by
+  the names).
+- **M78. A folder can't be renamed in its capitals only**: "clients" to "Clients" says there is a folder with that name already, which is the folder itself. The same for Claude and
+  ChatGPT (`FolderNames.Check`).
+- **M79. Renaming the folder that is open throws the page to All inboxes**, as the list is read again by the old name (`MailEditorsPart.SaveFolder`, `Reload`).
+- **M80. A rule for "Mail from the domain" takes a whole address and then never fires.** "info@fnb.co.za" is accepted and shown as "Mail from info@fnb.co.za", but only what comes
+  after the @ of a sender is compared with it (`MailRules.Check`, `Matches`).
+- **M81. The Rules page offers the folders as they were when it was first opened.** A folder made since isn't in the list, and one renamed or removed still is, until another
+  mailbox is picked and picked back (`MailRulesViewModel.Load`: the same choice set again changes nothing).
+- **M82. A follow-up to someone written "Mokoena, Thandi" starts "Hi Mokoena,,"** (`Unanswered.Chase` takes the first word as it stands; saved replies trim it).
+- **M83. An unsubscribe link with a comma in it is cut at the comma** (`MailReader.Unsubscribe` splits the header at every comma, also inside the pointed brackets).
+- **M84. Undo after moving mail into or out of a money folder puts the mail back but keeps what was learned from the move**, so the next mail like it is sorted by a lesson you
+  took back (`MailViewModel.Actions`, `LearnMoney`, `PutBack`).
+- **M85. Signing in on Microsoft's page with another account than the address typed** ends in "IMAP is switched off" advice, not that it was the wrong account (`MicrosoftSaid`).
+- **M86. A Microsoft sign-in too long for Windows to keep isn't caught.** Credential Manager takes 2 560 bytes for one entry and the token is written as it comes
+  (`WindowsSecretStore.Write`); most are shorter, but a longer one would end the save with an error nobody explains. Not tried: it needs Windows.
+- **M87. Forgetting one mailbox's sign-in waits for whatever another mailbox is asking Microsoft**, on the thread that asked, for up to half a minute (`MailTokens.Forget` and the one
+  gate all mailboxes share).
+- **M88. Small ones.** An Archive or To Delete folder that Claude or ChatGPT made on the way to moving mail isn't in the list of what they changed (`AssistantTools.TargetAsync`).
+  A meeting invite's calendar part is read whatever its size (`MailReader.Calendar`). One note says "Manage mailboxes" where the others say the mailbox's settings in Mail. A
+  folder of your own at the top whose name starts with "Inbox" is drawn a step too far left (`FolderNodeViewModel.Depth`). Marks for the rules are written back whole after
+  waiting on the server (`RunRulesOnArrival`).
+
+#### Still to settle
+
+Whether Snooze should offer Undo like Archive and Move do (nothing in `MailSnoozePart` offers one), and how a snoozed mail is brought back early.
+
+#### Checked and fine
+
+Send is off while a draft is saving; a table grows by a row or column in step; folders inside folders on servers that use a slash; assistants never reaching Trash, Junk, Ignis's
+own folder, a link out of an allowed folder, a draft invoice or a program; a second assistant draft of one mail replacing the first but never one you edited or have open; moves
+by assistants checked on the server and written down with Put back; lessons for money mail and groups kept per kind of mail; conversations joined by their headers; the meeting
+bar keeping what was typed; copying out of a mail; and paste, undo and spelling in the editor.
