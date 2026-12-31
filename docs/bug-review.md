@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business, Mail, Planner, Computer, Tools, Settings and the shell.
+and after that a third, which so far covers Business, Mail, Planner, Computer, Tools, Settings, the shell and the phone app, so all of it.
 
 ## Business
 
@@ -1839,3 +1839,37 @@ Tabs coming back after a restart, dragging the split, the order of the side menu
 backups, updates, looks, palettes and movement, picking and copying text, the formatted text box with its undo, paste and spelling, dates, dragging rows, pane and column widths, chat and
 stickers, mail kept until it is sent, copied passwords cleared, the timer, invites put in Google and taken out again, attachments and folders assistants may reach, mail rules and folders
 made by assistants and putting those back.
+
+### The phone app, third pass
+
+Read: every screen's logic, the mail list, swiping, reading, writing and sending later, snoozing, tasks and the calendar with their changes to the PC, quotes and invoices, the lock,
+signing in, notifications, reminders, widgets, sharing to Ignis, and the parts only Android has. Screen layouts were read only where a find pointed to one. The other bug run (pull request
+532) had already been over most of it. Nothing was tried on a real phone.
+
+#### Medium
+
+- **X102. A half-typed task or appointment is lost.** Press Back, or tap a mail notification or a widget, and it is gone with no question. A quote asks first and a mail goes to Drafts
+  (`TaskEditViewModel`, `EntryEditViewModel`: no `TakesBack` or `Closed`). Shown.
+- **X103. Send later, then Back while it is still saving.** The mail ends up in Drafts twice, one of them set to go, and when it is done it closes the screen you are on by then, whatever
+  that is. X60 fixed this for the other buttons (`ComposeViewModel.SendAt`). Shown.
+- **X104. Someone who works on two PCs, both used once to put Ignis on a phone.** The server keeps one copy of your tasks, calendar and mailboxes, and each PC locks it with its own key,
+  so the last one to send wins. The phone misses changes from its own PC, and one that signs in just then says it can't open your tasks, though signing in again won't help
+  (`SyncService.OutgoingMyWork`, and the PC's answers to the phone too).
+
+#### Low
+
+- **X105. Write in All inboxes sends from the first mailbox,** even when that is the one for invoices. The widget, a shared item and the PC pick the everyday one
+  (`MailListViewModel.Write`). Shown.
+- **X106. Two mails set for later that come due with Ignis open:** only the last note is seen, for a few seconds. One that wasn't sent can go unnoticed, as it isn't kept to say again
+  like other mail that didn't go (`PhoneShell.CatchUpAsync`). Shown.
+- **X107. Changing an appointment on the phone sends all of it to Google,** where the PC sends only what changed. A title or notes changed in Google since the PC last looked are put back
+  (`GoogleDiaries.Phone.cs` `ChangeAsync`).
+- **X108. While Xero can't be reached, everything asked on the phone after it waits too,** ticked tasks and appointments included (`PhoneChangesTaker.ApplyAsync`).
+- **X109. Small ones.** Done on a reminder while Ignis is open leaves the task on My day until the list is read again (`ReminderDone`). The unread widget counts only the newest 200 mails
+  of each inbox (`PhoneWidgets.Mail`).
+
+#### Checked and fine
+
+Opening from a notification, a widget or another app, Back and the tabs, archiving, moving and undoing several mails at once, picking, filters, sorting and search, conversations, mails that
+don't go and drafts kept while Ignis is out of sight, snoozing, the lock and the recent apps picture, numbers and PDFs of invoices, invoices through Xero, signing out with work not sent yet,
+mailboxes coming from the PC, reminders after a restart or in another time zone, updates, swiping against scrolling, and moving between screens.
