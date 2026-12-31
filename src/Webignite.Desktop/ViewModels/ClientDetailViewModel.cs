@@ -373,8 +373,10 @@ public partial class ClientDetailViewModel : ViewModelBase
     /// <summary>A task in one of their projects ticked off, with Undo.</summary>
     public void Finish(ProjectTask task)
     {
-        services.Projects.ChangeTask(task.Id, t => t with { Done = true });
+        var (saved, _) = TaskTicks.Tick(services, task.Id, true, TasksChanged);
         TasksChanged();
+        if (saved?.BackOn is not null)
+            return;
         services.OfferUndo($"Ticked off {task.Title}", () =>
         {
             services.Projects.ChangeTask(task.Id, t => t with { Done = false });

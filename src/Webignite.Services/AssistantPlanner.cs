@@ -218,8 +218,6 @@ public sealed class AssistantPlanner
         var (dueGiven, dueDate, dueProblem) = AssistantLookup.Date(due, "due");
         if (dueProblem.Length > 0)
             throw new ArgumentException(dueProblem);
-        if (description is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
-            KeepOld(found.Id, $"Replaced the description of {found.Name}", "project-description", found.Notes, found.NotesHtml);
         string? clientId = found.ClientId;
         if (client is { Length: > 0 })
             clientId = client.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : FindClient(client).Id;
@@ -241,7 +239,11 @@ public sealed class AssistantPlanner
             Notes = description is null ? p.Notes : description.Trim(),
             NotesHtml = description is null ? p.NotesHtml : "",
         });
-        return saved is null ? throw new ArgumentException(string.Join(" ", problems)) : GetProject(saved.Id);
+        if (saved is null)
+            throw new ArgumentException(string.Join(" ", problems));
+        if (description is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
+            KeepOld(found.Id, $"Replaced the description of {found.Name}", "project-description", found.Notes, found.NotesHtml);
+        return GetProject(saved.Id);
     }
 
     public ProjectDetail PostStatus(string project, string health, string text)
@@ -376,15 +378,17 @@ public sealed class AssistantPlanner
         var after = moving ? found with { ProjectId = projectId, HeadingId = null, ParentId = null } : found;
         if (ProjectRules.Check(Change(after), after.ParentId is { } parent ? projects.GetTask(parent) : null) is { Count: > 0 } wrong)
             throw new ArgumentException(string.Join(" ", wrong));
-        if (notes is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
-            KeepOld(found.Id, $"Replaced the description of {found.Title}", "task-notes", found.Notes, found.NotesHtml);
         if (moving)
         {
             var (moved, moveProblems) = projects.MoveTask(found.Id, target!.Id);
             found = moved ?? throw new ArgumentException(string.Join(" ", moveProblems));
         }
         var (saved, problems) = projects.ChangeTask(found.Id, Change);
-        return saved is null ? throw new ArgumentException(string.Join(" ", problems)) : GetTask(saved.Id);
+        if (saved is null)
+            throw new ArgumentException(string.Join(" ", problems));
+        if (notes is not null && (found.Notes.Length > 0 || found.NotesHtml.Length > 0))
+            KeepOld(found.Id, $"Replaced the description of {found.Title}", "task-notes", found.Notes, found.NotesHtml);
+        return GetTask(saved.Id);
     }
 
     /// <summary>A comment on a task, stamped as from the assistant so Eddie can tell who wrote it.</summary>

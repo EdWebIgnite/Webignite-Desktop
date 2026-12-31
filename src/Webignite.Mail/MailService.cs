@@ -880,7 +880,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
         CancellationToken cancel = default)
     {
         var password = secrets.Read(SecretName(account))
-            ?? throw new MailException($"The password for {account.Address} isn't saved yet. Add it under Manage mailboxes.");
+            ?? throw new MailException($"The password for {account.Address} isn't saved yet. Type it in the mailbox's settings in Mail.");
         var handedOver = false;
         try
         {
@@ -1102,7 +1102,7 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
         };
     }
 
-    internal static IReadOnlyList<MailPerson> People(InternetAddressList? list) =>
+    public static IReadOnlyList<MailPerson> People(InternetAddressList? list) =>
         list?.Mailboxes.Select(m => new MailPerson(string.IsNullOrWhiteSpace(m.Name) ? null : m.Name, m.Address)).ToList() ?? [];
 
     private static string? Separator(IMailFolder folder) => folder.DirectorySeparator == '\0' ? null : folder.DirectorySeparator.ToString();

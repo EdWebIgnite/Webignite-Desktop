@@ -47,6 +47,14 @@ public static class MyWork
         var all => $"{Count(all, "task")} to do, soonest first.",
     };
 
+    /// <summary>The line over My day's matrix when to-dos of my own are left out of it: with no priority they fit in no box.</summary>
+    public static string NotInMatrix(int todos) => todos switch
+    {
+        0 => "",
+        1 => "1 of your own to-dos isn't in the boxes, as to-dos have no priority. It is under List.",
+        _ => $"{todos} of your own to-dos aren't in the boxes, as to-dos have no priority. They are under List.",
+    };
+
     private static string Count(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
 
     /// <summary>

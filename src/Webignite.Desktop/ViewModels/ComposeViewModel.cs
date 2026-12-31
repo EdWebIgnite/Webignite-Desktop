@@ -264,7 +264,7 @@ public partial class ComposeViewModel : ViewModelBase
     public bool HasChanges => State() != savedState;
 
     private string State() => string.Join('\u0001', From.Id, Recipients.Key(To), Recipients.Key(Cc), Recipients.Key(Bcc), Recipients.Key(ReplyTo), Subject, RichHtml.Write(Document, PictureId),
-        string.Join('|', Attachments.Select(a => a.Name)));
+        string.Join('|', Attachments.Select(a => $"{a.Name}/{a.Attachment.Size}/{a.Attachment.FilePath}")));
 
     // The same picture keeps the same id through undo and copies, which share its bytes.
     private static readonly ConditionalWeakTable<byte[], string> PictureIds = new();

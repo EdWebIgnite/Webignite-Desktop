@@ -110,8 +110,9 @@ public sealed partial class ProjectGalleryPart(AppServices services, ProjectsVie
         Previewing = card;
         PreviewName = page.NewProjectName.Trim().Length > 0 ? page.NewProjectName.Trim() : card.Name;
         PreviewStart = DateTime.Today;
-        PreviewHeadings = [.. card.Template.Headings.Select(h => new GalleryHeading(h,
-            [.. card.Template.Tasks.Where(t => t.Heading == h).Select(t => t.Subtasks.Count > 0 ? $"{t.Title} ({t.Subtasks.Count} subtasks)" : t.Title)]))];
+        var under = card.Template.Tasks.ToLookup(t => ProjectRules.HeadingAt(card.Template, t) ?? -1, t => t.Subtasks.Count > 0 ? $"{t.Title} ({t.Subtasks.Count} subtasks)" : t.Title);
+        PreviewHeadings = [.. under[-1].Any() ? new[] { new GalleryHeading("No heading", [.. under[-1]]) } : [],
+            .. card.Template.Headings.Select((h, at) => new GalleryHeading(h, [.. under[at]]))];
         OnPropertyChanged(nameof(PreviewHeadings));
     }
 

@@ -43,7 +43,11 @@ public static class WhatsNew
             "A login half typed on a client's page is kept when you go somewhere else, and so is what was typed about the client when you add someone.",
             "A cleared checklist on a client's page can be put back with Undo.",
             "A final invoice that its deposits paid in full can be voided, so it can be made again.",
-        ], [Billing, Clients, Assistants]),
+            "Snoozing a mail can be undone.",
+            "A repeating task says when it is back, with Undo, wherever you tick it off.",
+            "A repeating meeting that began long ago is added to your calendar from today on, and a single one added from a mail can be undone.",
+            "Removing a notebook can be undone, with the notes that were in its Deleted.",
+        ], [Billing, Clients, Assistants, Mail, Planner]),
         new("2026-12-31-undo-everywhere",
         [
             "The phone app has a new, brighter look, and it's yours to change: pick a style (Bright, Classic or Airy) and one of seven colours in its Settings.",

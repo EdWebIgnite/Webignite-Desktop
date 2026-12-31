@@ -95,6 +95,19 @@ public static class MailRules
     }
 
     /// <summary>
+    /// How far the rules have looked in each mailbox, as kept after a check: each mark the check moved on, and as they are
+    /// now where they changed meanwhile (a mailbox removed, or given another address).
+    /// </summary>
+    public static IReadOnlyDictionary<string, T> MarksNow<T>(IReadOnlyDictionary<string, T> now, IReadOnlyDictionary<string, T> before, IReadOnlyDictionary<string, T> after)
+    {
+        var marks = now.ToDictionary();
+        foreach (var (mailbox, mark) in after)
+            if (EqualityComparer<T>.Default.Equals(now.GetValueOrDefault(mailbox), before.GetValueOrDefault(mailbox)) && now.ContainsKey(mailbox) == before.ContainsKey(mailbox))
+                marks[mailbox] = mark;
+        return marks;
+    }
+
+    /// <summary>
     /// The rules once a folder is renamed: those moving mail into it, or into a folder inside it, follow it to the new
     /// path, so they don't go on moving mail into a folder that is no longer there.
     /// </summary>
@@ -128,6 +141,8 @@ public static class MailRules
         return rule.Match switch
         {
             RuleMatch.Sender => HasAddress(from, text),
+            // A whole address typed where the domain goes is that person's mail, as the rule's own words say.
+            RuleMatch.Domain when text.IndexOf('@', StringComparison.Ordinal) > 0 => HasAddress(from, text),
             RuleMatch.Domain => DomainOf(from) is { Length: > 0 } domain
                 && (domain.Equals(text.TrimStart('@'), StringComparison.OrdinalIgnoreCase)
                     || domain.EndsWith("." + text.TrimStart('@'), StringComparison.OrdinalIgnoreCase)),

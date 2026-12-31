@@ -210,7 +210,7 @@ public partial class FolderNodeViewModel : ViewModelBase
         Path = folder.Path;
         Name = folder.Name;
         Role = folder.Role;
-        Depth = Role == FolderRole.Other ? Math.Max(0, FolderNames.Levels(folder.Path, folder.Separator).Length - 1 - (folder.Path.StartsWith("INBOX", StringComparison.OrdinalIgnoreCase) ? 1 : 0)) : 0;
+        Depth = Role == FolderRole.Other ? Math.Max(0, FolderNames.Levels(folder.Path, folder.Separator).Length - 1 - (FolderNames.IsAtOrInside(folder.Path.ToUpperInvariant(), "INBOX", folder.Separator) ? 1 : 0)) : 0;
         Unread = folder.Unread;
     }
 

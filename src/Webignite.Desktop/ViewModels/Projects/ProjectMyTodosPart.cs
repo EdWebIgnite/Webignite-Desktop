@@ -27,10 +27,13 @@ public sealed partial class ProjectMyTodosPart(AppServices services, ProjectsVie
     private void AddTodo()
     {
         var (added, problem) = TypedTasks.Add(services, NewTodo, null, page.ShowMyTasks);
-        MyMessage = problem ?? "";
         if (added)
+        {
             NewTodo = "";
-        page.ShowMyTasks();
+            page.ShowMyTasks();
+        }
+        // After the list, which clears it.
+        MyMessage = problem ?? "";
     }
 
     internal IReadOnlyList<TaskItem> MyTodos()

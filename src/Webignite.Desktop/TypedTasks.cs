@@ -13,16 +13,15 @@ public static class TypedTasks
 {
     public static (bool Added, string? Problem) Add(AppServices services, string line, DateOnly? day, Action? undone = null)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var now = DateTime.Now;
+        var today = DateOnly.FromDateTime(now);
         var team = services.Team();
         var people = new[] { team.Me, team.Partner }.OfType<Teammate>().Select(p => (p.Id, p.Name)).ToList();
         var projects = Webignite.Core.Projects.Everyday.Hidden(services.Projects.Projects()).Select(p => (p.Id, p.Name)).ToList();
         var typed = TaskTyping.Read(line, today, people, projects,
-            [.. team.People.Select(p => (p.Id, p.Name))], [.. services.Settings.Companies.Companies.Select(c => (c.Id, c.Name))]);
+            [.. team.People.Select(p => (p.Id, p.Name))], [.. services.Settings.Companies.Companies.Select(c => (c.Id, c.Name))], TimeOnly.FromDateTime(now), day);
         if (typed.Title.Length == 0)
             return (false, line.Trim().Length == 0 ? null : "Say what the task is, as well as when.");
-        if (typed.Due is null && day is not null)
-            typed = typed with { Due = day };
         if (typed.ProjectId is { } projectId)
         {
             var (saved, problems) = services.Projects.AddTask(new ProjectTask

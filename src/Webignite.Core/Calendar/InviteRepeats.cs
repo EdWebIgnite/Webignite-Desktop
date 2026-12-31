@@ -21,6 +21,10 @@ public static class InviteRepeats
     /// <summary>How many months ahead this rule's days are added.</summary>
     public static int Ahead(string rule) => Parts(rule).GetValueOrDefault("FREQ") == "YEARLY" ? MonthsAheadYearly : MonthsAhead;
 
+    /// <summary>The same for a meeting's rules as Google gives them ("RRULE:FREQ=YEARLY", with its left out dates beside it).</summary>
+    public static int Ahead(System.Text.Json.Nodes.JsonArray rules) =>
+        rules.Select(r => (string?)r).FirstOrDefault(r => r?.StartsWith("RRULE:", StringComparison.OrdinalIgnoreCase) == true) is { } rule ? Ahead(rule[6..]) : MonthsAhead;
+
     /// <summary>The days from the first on, as far ahead of it or of today, whichever is later, as such a rule is added. Null when the rule isn't understood.</summary>
     public static IReadOnlyList<DateOnly>? Days(string rule, DateOnly first, IReadOnlyCollection<DateOnly> leftOut, DateOnly today)
     {

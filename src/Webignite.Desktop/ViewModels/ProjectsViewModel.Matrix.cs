@@ -23,6 +23,10 @@ public partial class ProjectsViewModel
 
     public bool MyDayAsList => !MyDayAsMatrix;
 
+    /// <summary>What My day's boxes leave out: my own to-dos, which have no priority. Empty when there are none.</summary>
+    [ObservableProperty]
+    public partial string MatrixLeavesOut { get; private set; } = "";
+
     partial void OnMyDayAsMatrixChanged(bool value) => ShowMyTasks();
 
     [RelayCommand]

@@ -91,6 +91,7 @@ public sealed class MailCheck(AppServices services)
             var drafts = account is null ? null : services.Store.ListMailFolders(account.Id).FirstOrDefault(f => f.Role == FolderRole.Drafts);
             var sent = false;
             string? mayHaveGone = null;
+            IReadOnlyList<MailPerson> wentTo = [];
             // Drafts is read at every check, so a draft missing from it was sent or deleted elsewhere.
             var gone = account is null || drafts is null || !services.Store.KnownMailUids(account.Id, drafts.Path).Contains(item.DraftUid);
             if (!gone)
@@ -107,6 +108,7 @@ public sealed class MailCheck(AppServices services)
                         message.Date = DateTimeOffset.Now;
                         await services.Mail.SendAsync(account!, message, null, item.DraftUid);
                         sent = true;
+                        wentTo = [.. MailService.People(message.To), .. MailService.People(message.Cc), .. MailService.People(message.Bcc)];
                         if (item.Nudge && message.MessageId is { Length: > 0 } id)
                             services.Settings.Waiting = Unanswered.Nudge(services.Settings.Waiting, id, Unanswered.DefaultDays, DateTimeOffset.Now);
                     }
@@ -133,6 +135,9 @@ public sealed class MailCheck(AppServices services)
                 Scheduled = services.Settings.SendLater.Scheduled.Where(s => s.Id != item.Id).ToList(),
             };
             toldNotSent.Remove(item.Id);
+            // Suggested for the next mail, as whoever a mail sent at once goes to is.
+            if (wentTo.Count > 0)
+                services.RememberMailed(wentTo);
             if (mayHaveGone is not null)
                 services.ShowNote?.Invoke("A mail set for later may not have gone", $"\"{item.Subject}\" to {item.To}: {mayHaveGone} It is still in Drafts.", null);
             else
@@ -252,7 +257,8 @@ public sealed class MailCheck(AppServices services)
         }
         services.Settings.ChangeMailRules(now => now with
         {
-            RanUpTo = marks, LookedAt = lookedAt, RanOn = MailRules.NotRunOn([.. looked.Values.SelectMany(m => m)], now.RanOn).RanOn,
+            // Only what this check moved on: a mailbox removed or added while the server was busy keeps what it has now.
+            RanUpTo = MailRules.MarksNow(now.RanUpTo, settings.RanUpTo, marks), LookedAt = MailRules.MarksNow(now.LookedAt, settings.LookedAt, lookedAt), RanOn = MailRules.NotRunOn([.. looked.Values.SelectMany(m => m)], now.RanOn).RanOn,
         });
     }
 

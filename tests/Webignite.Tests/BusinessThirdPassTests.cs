@@ -103,7 +103,7 @@ public sealed class BusinessThirdPassTests : IDisposable
     [Fact] // B94
     public void An_assistant_only_suggests_a_new_number_for_a_clients_contact_person()
     {
-        var store = Store();
+        using var store = Store();
         var business = new AssistantBusiness(store) { Who = "ChatGPT" };
         var clients = new ClientService(store);
         business.AddClient("Karoo Coffee");
@@ -241,7 +241,7 @@ public sealed class BusinessThirdPassTests : IDisposable
     [Fact] // B109
     public void People_of_a_deleted_client_can_go_to_another_one()
     {
-        var store = Store();
+        using var store = Store();
         var (clients, contacts) = (new ClientService(store), new ContactService(store));
         var client = clients.Add("Karoo Coffee");
         var kept = clients.Add("Fynbos Physio");

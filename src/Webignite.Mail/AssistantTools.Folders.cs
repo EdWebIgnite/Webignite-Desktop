@@ -144,7 +144,7 @@ public sealed partial class AssistantTools
         if (found.Select(f => f.Account.Id).Distinct(StringComparer.Ordinal).Count() > 1)
             throw new AssistantException("Those are in more than one mailbox. Mail can't move between mailboxes: move each mailbox's mail on its own.");
         var account = found[0].Account;
-        var target = await TargetAsync(account, folder, cancel);
+        var target = await TargetAsync(account, folder, who, cancel);
         var mailToMove = found.Select(f => f.Summary).Where(m => m.Folder != target.Path).ToList();
         var alreadyThere = found.Count - mailToMove.Count;
         IReadOnlyList<MailMoved> moved = [];
@@ -196,17 +196,25 @@ public sealed partial class AssistantTools
         }
     }
 
-    private async Task<MailFolder> TargetAsync(MailAccount account, string folder, CancellationToken cancel)
+    private async Task<MailFolder> TargetAsync(MailAccount account, string folder, string who, CancellationToken cancel)
     {
         if (string.IsNullOrWhiteSpace(folder))
             throw new AssistantException($"Say which folder to move the mail to: a name or path from list_mailboxes, or Inbox, Archive or {AssistantMailMoves.ToDelete}.");
         var folders = store.ListMailFolders(account.Id);
         if (folder.Trim().Equals("archive", StringComparison.OrdinalIgnoreCase) && FolderNames.Archive(folders) is null && !Matches(folders, folder).Any())
-            return await mail.CreateFolderAsync(account, null, "Archive", cancel);
+            return await MadeAsync(account, "Archive", who, cancel);
         if (folder.Trim().Equals(AssistantMailMoves.ToDelete, StringComparison.OrdinalIgnoreCase) && !Matches(folders, folder).Any())
-            return await mail.CreateFolderAsync(account, null, AssistantMailMoves.ToDelete, cancel);
+            return await MadeAsync(account, AssistantMailMoves.ToDelete, who, cancel);
         var target = OneFolder(account, folder);
         return AssistantMailMoves.CheckTarget(target) is { } problem ? throw new AssistantException(problem) : target;
+    }
+
+    // A folder made on the way to moving mail is written down like one asked for.
+    private async Task<MailFolder> MadeAsync(MailAccount account, string name, string who, CancellationToken cancel)
+    {
+        var made = await mail.CreateFolderAsync(account, null, name, cancel);
+        AssistantLog.Add(store, clock.GetUtcNow(), who, "mail", account.Id, $"Made the mail folder {made.Name} in {account.Address}");
+        return made;
     }
 
     private MailFolder OneFolder(MailAccount account, string folder)

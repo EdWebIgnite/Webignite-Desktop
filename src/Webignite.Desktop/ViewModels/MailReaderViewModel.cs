@@ -394,7 +394,7 @@ public partial class AttachmentViewModel(MailAttachment attachment, MailReaderVi
     [RelayCommand]
     private async Task SaveAs()
     {
-        if (reader.Owner.AskSavePath is not { } ask || await ask(Name) is not { } path)
+        if (reader.Owner.AskSaveFile is not { } ask || await ask(Name) is not { } path)
             return;
         try
         {

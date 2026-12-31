@@ -947,6 +947,8 @@
             </StackPanel>
           </c:TabRow>
           <!-- The priority matrix: four boxes by urgent and important. Drag a card to another box to change its priority (ProjectsView.axaml.cs). -->
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding MatrixLeavesOut}" TextWrapping="Wrap" Margin="0,0,0,10"
+                     IsVisible="{Binding MatrixLeavesOut, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <ItemsControl ItemsSource="{Binding MatrixBoxes}" IsVisible="{Binding MyDayAsMatrix}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
@@ -2241,7 +2243,7 @@
                   <StackPanel Spacing="10">
                     <Grid ColumnDefinitions="70,*">
                       <TextBlock Classes="field" Text="Time" VerticalAlignment="Center" />
-                      <TextBox Grid.Column="1" Text="{Binding DueTimeText}" PlaceholderText="Any time, or e.g. 14:00" IsEnabled="{Binding HasDue}" />
+                      <TextBox Grid.Column="1" Text="{Binding DueTimeText}" PlaceholderText="Any time, or e.g. 14:00" IsEnabled="{Binding HasDue}" LostFocus="DueTimeLeft" KeyDown="DueTimeKey" />
                     </Grid>
                     <TextBlock Classes="label problem" Text="{Binding DueTimeProblem}" IsVisible="{Binding DueTimeProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Grid ColumnDefinitions="70,*" IsVisible="{Binding HasDueTime}">

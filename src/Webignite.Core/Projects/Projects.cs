@@ -1086,6 +1086,14 @@ public static class ProjectRules
     }
 
     /// <summary>
+    /// Which of the template's headings a task goes under, counted from 0; null for none. By place when the template
+    /// has it; templates kept before that find their heading by name.
+    /// </summary>
+    public static int? HeadingAt(ProjectTemplate template, TemplateTask task) =>
+        task.HeadingIndex is { } at && at >= 0 && at < template.Headings.Count ? at
+        : template.Headings.ToList().IndexOf(task.Heading ?? "") is var named and >= 0 ? named : null;
+
+    /// <summary>
     /// A new project from a template, starting on a day: its headings, tasks and subtasks, all new, waiting on each
     /// other as in the template.
     /// </summary>
@@ -1110,10 +1118,7 @@ public static class ProjectRules
             People = ProjectPeople.Slots(template.Roles),
         };
         var headings = template.Headings.Select((h, i) => new Heading { Id = NewId(), ProjectId = project.Id, Name = h, Order = i + 1 }).ToList();
-        // By place when the template has it; templates kept before that find their heading by name.
-        string? HeadingOf(TemplateTask t) => t.HeadingIndex is { } at && at >= 0 && at < headings.Count
-            ? headings[at].Id
-            : headings.FirstOrDefault(h => h.Name == t.Heading)?.Id;
+        string? HeadingOf(TemplateTask t) => HeadingAt(template, t) is { } at ? headings[at].Id : null;
         // Each task followed by its subtasks, the order the template counts them in for what waits on what.
         var tasks = new List<ProjectTask>();
         var made = new List<int>();

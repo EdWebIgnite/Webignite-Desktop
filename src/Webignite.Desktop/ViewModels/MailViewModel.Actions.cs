@@ -227,10 +227,10 @@ public partial class MailViewModel
         FollowMoved(stays);
         var kept = stays.Select(m => Key(m.Was)).ToHashSet();
         RemovedAndReload([.. gone.Where(m => !kept.Contains(Key(m)))]);
-        LearnMoney(folder.Mailbox, gone, folder.Name);
+        var unlearn = LearnMoney(folder.Mailbox, gone, folder.Name);
         var stayed = all.Count(m => m.AccountId != folder.Mailbox.Id);
         Said(MailMoves.Said("Moved", gone.Count, folder.Name), moved,
-            stayed > 0 ? $" {Count(stayed)} from another mailbox stayed where it was." : "", problem);
+            stayed > 0 ? $" {Count(stayed)} from another mailbox stayed where it was." : "", problem, unlearn);
     }
 
     // A list of mail from any folder: Important, a category or project, or what a search found.
@@ -251,27 +251,34 @@ public partial class MailViewModel
     }
 
     // Mail dragged out of a money folder teaches Ignis to leave that sender alone; into one, to sort them there.
-    private void LearnMoney(MailAccount account, IReadOnlyList<MailSummary> moved, string toName)
+    // Gives what takes the lesson back, for Undo; null when nothing was learned.
+    private Action? LearnMoney(MailAccount account, IReadOnlyList<MailSummary> moved, string toName)
     {
         var folders = services.Store.ListMailFolders(account.Id);
         var settings = services.Settings.MoneySort;
         var learned = settings;
         foreach (var mail in moved)
             learned = MoneyMail.Learn(learned, mail, folders.FirstOrDefault(f => f.Path == mail.Folder)?.Name ?? "", toName) ?? learned;
-        if (learned != settings)
-            services.Settings.MoneySort = learned;
+        if (learned == settings)
+            return null;
+        services.Settings.MoneySort = learned;
+        return () => services.Settings.MoneySort = MoneyMail.Unlearn(services.Settings.MoneySort, settings, learned);
     }
 
     // Says what was done, with Undo (from the note or Ctrl+Z) when the server said where the mail went.
-    private void Said(string done, IReadOnlyList<MailMoved> moved, string more = "", string? problem = null)
+    private void Said(string done, IReadOnlyList<MailMoved> moved, string more = "", string? problem = null, Action? alsoUndo = null)
     {
         SetStatus(problem ?? done + "." + more, problem is not null);
         if (moved.Count > 0)
-            services.OfferUndo(done, () => PutBack(moved).Forget("Putting mail back", tell: true));
+            services.OfferUndo(done, () =>
+            {
+                alsoUndo?.Invoke();
+                PutBack(moved).Forget("Putting mail back", tell: true);
+            });
     }
 
     // Undo: the mail goes back to the folders it came from, which are then read again so it shows there.
-    private async Task PutBack(IReadOnlyList<MailMoved> moved)
+    internal async Task PutBack(IReadOnlyList<MailMoved> moved)
     {
         var mailboxes = services.Store.ListMailAccounts();
         foreach (var (accountId, folder, mail) in MailMoves.PutBack(moved))

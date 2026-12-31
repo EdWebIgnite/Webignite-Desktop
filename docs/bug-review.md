@@ -1553,48 +1553,48 @@ The code behind the Mail screens and the writing window was read too.
 
 #### Medium
 
-- **M73. Cancel doesn't stop a mailbox that is being checked, and can cost another mailbox its password.** Click Save on a mailbox, then Cancel while it says "Checking with the mail
+- **M73 (fixed). Cancel doesn't stop a mailbox that is being checked, and can cost another mailbox its password.** Click Save on a mailbox, then Cancel while it says "Checking with the mail
   server…" (or while Microsoft's window is open): the mailbox is saved all the same once the server answers. Open another mailbox's settings in that time and its password is
   deleted, and the folders kept for the one being saved are emptied, as the save goes by whichever mailbox the form holds when the answer comes (`MailSetupViewModel.SaveAsync`,
   the field `editing`). Shown.
-- **M74. "Couldn't check" stays on the page after mail was checked again and all was fine.** A check that failed puts a red line above the list. The next good check only clears a
+- **M74 (fixed). "Couldn't check" stays on the page after mail was checked again and all was fine.** A check that failed puts a red line above the list. The next good check only clears a
   line that isn't a problem, so the red one stays until something else is said there, and it reads as if mail still isn't coming in (`MailViewModel.UpToDate`, `SyncAll`).
 
-- **M89. "Save as…" on an attachment names the file wrong.** It uses the box made for saving a whole mail, titled "Save the mail", which adds .eml to any other name: invoice.pdf
+- **M89 (fixed). "Save as…" on an attachment names the file wrong.** It uses the box made for saving a whole mail, titled "Save the mail", which adds .eml to any other name: invoice.pdf
   is saved as invoice.pdf.eml, and then opens as a broken mail instead of the PDF. Save to Downloads is fine (`MailView.OnDataContextChanged`, `AskSavePath`,
   `FilePicking.SaveName`). Found by reading.
 
 #### Low
 
-- **M75. A mail sent later isn't treated like one sent now.** The people it went to aren't remembered for suggestions, and the mail it answers isn't marked answered, so it can
+- **M75 (fixed). A mail sent later isn't treated like one sent now.** The people it went to aren't remembered for suggestions, and the mail it answers isn't marked answered, so it can
   still show as waiting for your reply (`MailCheck.SendScheduled`).
-- **M76. "Set to send to nobody"** is what it says when only Cc or Bcc is filled in. Send now names everyone; Send later goes by To alone (`ComposeViewModel.Later`).
-- **M77. Swapping an attachment for another file with the same name isn't seen as a change**, so closing the mail drops the new one without asking (`ComposeViewModel.State` goes by
+- **M76 (fixed). "Set to send to nobody"** is what it says when only Cc or Bcc is filled in. Send now names everyone; Send later goes by To alone (`ComposeViewModel.Later`).
+- **M77 (fixed). Swapping an attachment for another file with the same name isn't seen as a change**, so closing the mail drops the new one without asking (`ComposeViewModel.State` goes by
   the names).
-- **M78. A folder can't be renamed in its capitals only**: "clients" to "Clients" says there is a folder with that name already, which is the folder itself. The same for Claude and
+- **M78 (fixed). A folder can't be renamed in its capitals only**: "clients" to "Clients" says there is a folder with that name already, which is the folder itself. The same for Claude and
   ChatGPT (`FolderNames.Check`).
-- **M79. Renaming the folder that is open throws the page to All inboxes**, as the list is read again by the old name (`MailEditorsPart.SaveFolder`, `Reload`).
-- **M80. A rule for "Mail from the domain" takes a whole address and then never fires.** "info@fnb.co.za" is accepted and shown as "Mail from info@fnb.co.za", but only what comes
+- **M79 (fixed). Renaming the folder that is open throws the page to All inboxes**, as the list is read again by the old name (`MailEditorsPart.SaveFolder`, `Reload`).
+- **M80 (fixed). A rule for "Mail from the domain" takes a whole address and then never fires.** "info@fnb.co.za" is accepted and shown as "Mail from info@fnb.co.za", but only what comes
   after the @ of a sender is compared with it (`MailRules.Check`, `Matches`).
-- **M81. The Rules page offers the folders as they were when it was first opened.** A folder made since isn't in the list, and one renamed or removed still is, until another
+- **M81 (fixed). The Rules page offers the folders as they were when it was first opened.** A folder made since isn't in the list, and one renamed or removed still is, until another
   mailbox is picked and picked back (`MailRulesViewModel.Load`: the same choice set again changes nothing).
-- **M82. A follow-up to someone written "Mokoena, Thandi" starts "Hi Mokoena,,"** (`Unanswered.Chase` takes the first word as it stands; saved replies trim it).
-- **M83. An unsubscribe link with a comma in it is cut at the comma** (`MailReader.Unsubscribe` splits the header at every comma, also inside the pointed brackets).
-- **M84. Undo after moving mail into or out of a money folder puts the mail back but keeps what was learned from the move**, so the next mail like it is sorted by a lesson you
+- **M82 (fixed). A follow-up to someone written "Mokoena, Thandi" starts "Hi Mokoena,,"** (`Unanswered.Chase` takes the first word as it stands; saved replies trim it).
+- **M83 (fixed). An unsubscribe link with a comma in it is cut at the comma** (`MailReader.Unsubscribe` splits the header at every comma, also inside the pointed brackets).
+- **M84 (fixed). Undo after moving mail into or out of a money folder puts the mail back but keeps what was learned from the move**, so the next mail like it is sorted by a lesson you
   took back (`MailViewModel.Actions`, `LearnMoney`, `PutBack`).
-- **M85. Signing in on Microsoft's page with another account than the address typed** ends in "IMAP is switched off" advice, not that it was the wrong account (`MicrosoftSaid`).
-- **M86. A Microsoft sign-in too long for Windows to keep isn't caught.** Credential Manager takes 2 560 bytes for one entry and the token is written as it comes
+- **M85 (fixed). Signing in on Microsoft's page with another account than the address typed** ends in "IMAP is switched off" advice, not that it was the wrong account (`MicrosoftSaid`).
+- **M86 (fixed). A Microsoft sign-in too long for Windows to keep isn't caught.** Credential Manager takes 2 560 bytes for one entry and the token is written as it comes
   (`WindowsSecretStore.Write`); most are shorter, but a longer one would end the save with an error nobody explains. Not tried: it needs Windows.
-- **M87. Forgetting one mailbox's sign-in waits for whatever another mailbox is asking Microsoft**, on the thread that asked, for up to half a minute (`MailTokens.Forget` and the one
+- **M87 (fixed). Forgetting one mailbox's sign-in waits for whatever another mailbox is asking Microsoft**, on the thread that asked, for up to half a minute (`MailTokens.Forget` and the one
   gate all mailboxes share).
-- **M88. Small ones.** An Archive or To Delete folder that Claude or ChatGPT made on the way to moving mail isn't in the list of what they changed (`AssistantTools.TargetAsync`).
+- **M88 (fixed). Small ones.** An Archive or To Delete folder that Claude or ChatGPT made on the way to moving mail isn't in the list of what they changed (`AssistantTools.TargetAsync`).
   A meeting invite's calendar part is read whatever its size (`MailReader.Calendar`). One note says "Manage mailboxes" where the others say the mailbox's settings in Mail. A
   folder of your own at the top whose name starts with "Inbox" is drawn a step too far left (`FolderNodeViewModel.Depth`). Marks for the rules are written back whole after
   waiting on the server (`RunRulesOnArrival`).
 
-#### Still to settle
+#### Settled
 
-Whether Snooze should offer Undo like Archive and Move do (nothing in `MailSnoozePart` offers one), and how a snoozed mail is brought back early.
+Snooze now offers Undo, like Archive and Move. To bring a snoozed mail back early later on, move it out of Snoozed.
 
 #### Checked and fine
 
@@ -1612,55 +1612,55 @@ come with Settings.
 
 #### Medium
 
-- **P79. Typing a time on an open task goes wrong after the first digit.** The box saves at every key. Type "1" on the way to 14:30 and the task is due at 01:00, the box is
+- **P79 (fixed). Typing a time on an open task goes wrong after the first digit.** The box saves at every key. Type "1" on the way to 14:30 and the task is due at 01:00, the box is
   rewritten to "01:00" under the cursor, and the next digit lands in the middle ("041:00"), which is then refused. Only a whole hour typed as one digit, or a pasted time,
   goes in cleanly, and a reminder could fire for the half-typed time. The boxes beside it are saved when they are left (`TaskDetail.OnDueTimeTextChanged`, `Reload`; the
   time box in `ProjectsView.axaml`). Shown in the page's code, not on screen.
 
-- **P81. Ticking a repeating task outside its project gives no word and no Undo.** In the tasks drawer it is simply gone: nothing says it was done for this week, when it comes back,
+- **P81 (fixed). Ticking a repeating task outside its project gives no word and no Undo.** In the tasks drawer it is simply gone: nothing says it was done for this week, when it comes back,
   or how to take it back, where any other task says "Ticked off" with Undo. The diary and the reminder card tick it the same way (`TasksDrawerPart.Tick`, `DiaryPageViewModel.Tick`,
   `MainViewModel.TickOff`; `ProjectService.TickedOffForNow` leaves the telling to the page). Shown for the drawer.
-- **P82. The Matrix tab of a project jumps back to the list by itself**, each time anything changes elsewhere: a sync, Claude or ChatGPT, an Undo, or a task made to wait on another.
+- **P82 (fixed). The Matrix tab of a project jumps back to the list by itself**, each time anything changes elsewhere: a sync, Claude or ChatGPT, an Undo, or a task made to wait on another.
   Which tab was open is kept without the matrix in it, so a project left on its board also opens as a list after a look at the matrix (`ProjectLayout`, `TabOf`). Shown.
 
 #### Low
 
-- **P69. Adding a repeating invite that began long ago puts every past date in the calendar too.** A weekly meeting running since 2024, sent on again today, comes in with well
+- **P69 (fixed). Adding a repeating invite that began long ago puts every past date in the calendar too.** A weekly meeting running since 2024, sent on again today, comes in with well
   over a hundred entries behind today, and the bar counts them in "All N dates, up to 6 months ahead". Changing its dates later already leaves the past alone
   (`InviteRepeats.Days` starts at the first date; `MailReaderViewModel.MeetingTyped` takes them all, `ChangeDates` only from today).
-- **P70. A time typed with no day is put today even when it has passed.** "Call Thandi at 9am" typed at three in the afternoon is due today at 09:00, so it is late the moment
+- **P70 (fixed). A time typed with no day is put today even when it has passed.** "Call Thandi at 9am" typed at three in the afternoon is due today at 09:00, so it is late the moment
   it is added and its reminder never comes (`TaskTyping.Read`).
-- **P71. A meeting booked while Google is signed out never reaches Google.** Book this in Find a time keeps it on this PC and says no invitation went out "as this diary
+- **P71 (fixed). A meeting booked while Google is signed out never reaches Google.** Book this in Find a time keeps it on this PC and says no invitation went out "as this diary
   isn't in Google Calendar", which isn't the reason. Once Google is signed in again it still isn't sent, so it stays out of the diary everyone else sees
   (`GoogleDiaries.AddAsync` only writes while signed in; `FindTimeViewModel`).
-- **P72. Add to calendar from a mail has no Undo for a single meeting kept on this PC.** A repeating one has it, and so has one put in Google (`GoogleDiaries.PutInviteAsync`
+- **P72 (fixed). Add to calendar from a mail has no Undo for a single meeting kept on this PC.** A repeating one has it, and so has one put in Google (`GoogleDiaries.PutInviteAsync`
   offers it only for more than one date).
-- **P73. Small ones.** Undo of entries just added stops at the first one Google no longer has, and leaves the rest in (`RemoveAsync`). A meeting whose own name has "Move " in it
+- **P73 (fixed). Small ones.** Undo of entries just added stops at the first one Google no longer has, and leaves the rest in (`RemoveAsync`). A meeting whose own name has "Move " in it
   reads "Moved Moved house" in the Undo line (`MakeAsync` changes every "Move "). A yearly meeting in Google is kept here six months ahead, not the two years a yearly one
   on this PC gets (`KeepAsync`).
-- **P74. Claude and ChatGPT can't add a to-do with the same words as an open one**, also when it is for another client or another day: "Send the invoice" for a second client
+- **P74 (fixed). Claude and ChatGPT can't add a to-do with the same words as an open one**, also when it is for another client or another day: "Send the invoice" for a second client
   comes back as already on the list, and nothing is added or changed (`AssistantTasks.Add` goes by the title alone).
-- **P75. Small ones.** A reminder's card for a meeting that was deleted since stays until it is put away; one for a task that was ticked or deleted goes by itself
+- **P75 (fixed). Small ones.** A reminder's card for a meeting that was deleted since stays until it is put away; one for a task that was ticked or deleted goes by itself
   (`MainViewModel.Remind`). "Replaced the description" is written in the list of what Claude and ChatGPT changed before the change is made, so it is there also when the change
   was turned down (`AssistantPlanner.UpdateProject`, `UpdateTask`).
-- **P76. Two meetings at one time are only called a clash when both are in the same diary.** One typed on the Calendar page is in nobody's diary, so it never clashes with a
+- **P76 (fixed). Two meetings at one time are only called a clash when both are in the same diary.** One typed on the Calendar page is in nobody's diary, so it never clashes with a
   meeting read from Google in the diary checks, though Find a time counts it as taking everyone's time and the week draws the two side by side (`Diaries.Check` groups by
   day and diary).
-- **P77. Time set aside by Plan my day is counted as a meeting** in the two weeks ahead: "3 meetings, 2.5 h" with two of them your own task blocks, and a day can read Busy
+- **P77 (fixed). Time set aside by Plan my day is counted as a meeting** in the two weeks ahead: "3 meetings, 2.5 h" with two of them your own task blocks, and a day can read Busy
   from them (`Fortnight.Build` can't tell a block from a meeting).
-- **P78. Removing a notebook takes the notes in its Deleted for good, without a word and without Undo.** Deleted notes are kept 30 days, and Empty Deleted and Delete for good
+- **P78 (fixed). Removing a notebook takes the notes in its Deleted for good, without a word and without Undo.** Deleted notes are kept 30 days, and Empty Deleted and Delete for good
   both offer Undo, but an "empty" notebook that still has notes in Deleted loses them the moment it is removed (`NoteService.RemoveNotebook`, `NotesViewModel.RemovePlace`).
-- **P80. The add box on My day says nothing when it can't add.** Type only "tomorrow at 3pm" and press Enter: nothing is added, the words stay in the box and no reason
+- **P80 (fixed). The add box on My day says nothing when it can't add.** Type only "tomorrow at 3pm" and press Enter: nothing is added, the words stay in the box and no reason
   shows. The reason ("Say what the task is, as well as when.") is set and then wiped by the list being drawn again, and the same goes for any other reason the add box gives
   (`ProjectMyTodosPart.AddTodo`, `ProjectsViewModel.ShowMyTasks`). Shown.
-- **P83. A task half typed on a day of a project's Calendar tab is lost** when the tasks are listed again, by a tick or a sync. The other add boxes keep theirs. It also takes words as they
+- **P83 (fixed). A task half typed on a day of a project's Calendar tab is lost** when the tasks are listed again, by a tick or a sync. The other add boxes keep theirs. It also takes words as they
   are: "Call Sam at 3pm" gets no time there, as it does in every other add box (`CalendarCellRow`, `ProjectTimelinePart.AddOnDay`). Shown.
-- **P84. Editing a comment throws away the one being written.** Click Edit on an earlier comment with an answer half typed and the box is filled with the old comment; Cancel then empties it
+- **P84 (fixed). Editing a comment throws away the one being written.** Click Edit on an earlier comment with an answer half typed and the box is filled with the old comment; Cancel then empties it
   (`TaskDetail.EditComment`). Shown.
-- **P85. Adding someone who is already on a project makes a second contact.** Their name isn't offered, as they are on it, so typing it counts as someone new: Contacts gets another
+- **P85 (fixed). Adding someone who is already on a project makes a second contact.** Their name isn't offered, as they are on it, so typing it counts as someone new: Contacts gets another
   person of that name, and the project has both (`ProjectPeoplePart.IsNewContact`). Shown.
-- **P86. My day's Matrix leaves out your own to-dos** without saying so; only tasks in projects are in the boxes, while the list beside it has both (`ProjectsViewModel.ShowMyTasks`). Shown.
-- **P87. Small ones.** A template's preview shows no tasks that are under no heading, and shows tasks twice when two headings share a name (`ProjectGalleryPart.Preview`). The note on a
+- **P86 (fixed). My day's Matrix leaves out your own to-dos** without saying so; only tasks in projects are in the boxes, while the list beside it has both (`ProjectsViewModel.ShowMyTasks`). Shown.
+- **P87 (fixed). Small ones.** A template's preview shows no tasks that are under no heading, and shows tasks twice when two headings share a name (`ProjectGalleryPart.Preview`). The note on a
   sorted list says "until Group is Headings", while the menu calls it Sections (`OrderNote`). "Copied" for a sender's address shows in red when a problem was showing before it
   (`MailView.CopySenderAddress`).
 

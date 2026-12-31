@@ -39,6 +39,9 @@ public sealed partial class GoogleDiaries(AppServices services)
     /// <summary>Whether any diary is read from Google and the sign-in is there.</summary>
     public bool IsOn => !services.IsDemo && services.Google is { HasSavedSignIn: true } && services.Settings.Diaries.Calendars.Any(c => c.GoogleId is { Length: > 0 });
 
+    // A diary kept in Google while Google isn't connected on this PC: what is added there would never reach it.
+    private bool IsCutOff(DiaryCalendar? diary) => !services.IsDemo && diary?.GoogleId is { Length: > 0 } && services.Google is not { HasSavedSignIn: true };
+
     /// <summary>The minute's look: reads every 15 minutes, one read at a time.</summary>
     public void Tick(DateTimeOffset now)
     {
@@ -138,7 +141,7 @@ public sealed partial class GoogleDiaries(AppServices services)
         if (await WriteAsync(proposal.After) is { } problem)
             return problem;
         var told = DiaryProposals.GuestsTold(proposal.Before) is null ? "" : ". Its guests were told; Undo tells them again";
-        services.OfferUndo(proposal.Text.Replace("Move ", "Moved ", StringComparison.Ordinal) + told, () =>
+        services.OfferUndo((proposal.Text.StartsWith("Move ", StringComparison.Ordinal) ? "Moved " + proposal.Text[5..] : proposal.Text) + told, () =>
             WriteAsync(proposal.Before).Forget("Putting the meeting back", tell: true));
         return null;
     }
@@ -156,7 +159,13 @@ public sealed partial class GoogleDiaries(AppServices services)
         foreach (var entry in entries)
         {
             var saved = entry;
-            if (IsOn && settings.Calendars.FirstOrDefault(c => c.Key == entry.Calendar)?.GoogleId is { Length: > 0 } calendar && services.Google is { } google)
+            var diary = settings.Calendars.FirstOrDefault(c => c.Key == entry.Calendar);
+            if (IsCutOff(diary))
+            {
+                problem = $"{diary!.Name} is kept in Google Calendar, and Google isn't connected on this PC, so it wasn't added. Connect Google in Settings, Diaries and hours, then try again.";
+                break;
+            }
+            if (IsOn && diary?.GoogleId is { Length: > 0 } calendar && services.Google is { } google)
             {
                 try
                 {
@@ -183,18 +192,32 @@ public sealed partial class GoogleDiaries(AppServices services)
         return (made, problem);
     }
 
-    /// <summary>Takes entries just added out again (the Undo of <see cref="AddAsync"/>): from Google too for those put there.</summary>
+    /// <summary>
+    /// Takes entries just added out again (the Undo of <see cref="AddAsync"/>): from Google too for those put there. One
+    /// that Google won't take out stays here as well; the rest still go, and then that is said.
+    /// </summary>
     public async Task RemoveAsync(IReadOnlyList<CalendarEvent> entries, Action? undone = null)
     {
+        Exception? stopped = null;
         foreach (var entry in entries)
         {
-            if (entry.GoogleId is { } googleId && entry.GoogleCalendarId is { } calendar && services.Google is { HasSavedSignIn: true } google)
-                await google.DeleteEventAsync(calendar, googleId, CancellationToken.None);
-            services.Store.DeleteEvent(entry.Id);
+            try
+            {
+                if (entry.GoogleId is { } googleId && entry.GoogleCalendarId is { } calendar && services.Google is { HasSavedSignIn: true } google)
+                    await google.DeleteEventAsync(calendar, googleId, CancellationToken.None);
+                services.Store.DeleteEvent(entry.Id);
+            }
+            catch (Exception e) when (IsGoogles(e))
+            {
+                stopped = e;
+            }
         }
-        undone?.Invoke();
+        if (stopped is null)
+            undone?.Invoke();
         Changed?.Invoke();
         services.AreasChanged?.Invoke(["calendar"]);
+        if (stopped is not null)
+            throw stopped;
     }
 
     private async Task<string?> WriteAsync(CalendarEvent changed)

@@ -356,7 +356,7 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
         }
         else if (place.Kind == NotePlace.Notebook)
         {
-            if (!services.Notes.RemoveNotebook(place.NotebookId!))
+            if (services.Notes.RemoveNotebook(place.NotebookId!) is not { } removed)
             {
                 Message = notebooks.Count == 1 ? "This is the only notebook, so it stays." : "Move or delete its notes first, then remove the notebook.";
                 return;
@@ -364,6 +364,12 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
             Place = null;
             Reload();
             PickPlace(Places.First(p => p.Kind == NotePlace.Notebook));
+            var lost = removed.Gone.Count == 0 ? "" : $", with {Webignite.Core.Wording.Count(removed.Gone.Count, "note", "notes")} in Deleted";
+            services.OfferUndo($"Removed the notebook {removed.Notebook.Name}{lost}", () =>
+            {
+                services.Notes.PutBack(removed.Notebook, removed.Gone);
+                Reload();
+            });
         }
     }
 

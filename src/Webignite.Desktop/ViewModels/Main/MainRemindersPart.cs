@@ -44,9 +44,10 @@ public partial class MainViewModel
             var events = Reminders.InPcTime(services.Store.ListEvents(today.AddDays(-1), today.AddDays(1)), services.Settings.Diaries.TheirZone, TimeZones.Pc);
             coming = Reminders.Upcoming(Reminders.ForMe(services.Projects.Mine(me), me, [.. new[] { services.Team().Me?.Id, services.Team().Partner?.Id }.OfType<string>()]), names, events,
                 now, settings.MinutesBefore, LookAhead + ReadEvery, services.Store.ListTasks(), settings.Snoozed);
-            // Done or gone since, on its page or by the other PC: its card goes too.
+            // Done, deleted or gone since, on its page or by the other PC: its card goes too.
             var todos = services.Store.ListTasks();
             foreach (var card in ReminderCards.Where(c => c.Reminder.Kind == ReminderKind.Task && services.Projects.GetTask(c.Reminder.TargetId) is not { Done: false }
+                || c.Reminder.Kind == ReminderKind.Event && services.Store.GetEvent(c.Reminder.TargetId) is null
                 || c.Reminder.Kind == ReminderKind.ToDo && !todos.Any(t => t.Id == c.Reminder.TargetId && !t.Done)).ToList())
                 PutAway(card);
             comingReadAt = now;
@@ -83,7 +84,7 @@ public partial class MainViewModel
         {
             if (services.Projects.GetTask(reminder.TargetId) is not { Done: false } before)
                 return;
-            services.Projects.ChangeTask(before.Id, t => t with { Done = true }); // which offers its own Undo
+            TaskTicks.Tick(services, before.Id, true); // which offers its own Undo
         }
         else if (reminder.Kind == ReminderKind.ToDo)
         {

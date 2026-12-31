@@ -34,7 +34,7 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
     [ObservableProperty] public partial string NewEmail { get; set; } = "";
 
     /// <summary>A name typed that isn't in Contacts: the form asks for their address and Add makes them a contact.</summary>
-    public bool IsNewContact => NewPerson.Trim().Length > 0 && !byChoice.ContainsKey(NewPerson.Trim());
+    public bool IsNewContact => NewPerson.Trim().Length > 0 && !byChoice.ContainsKey(NewPerson.Trim()) && !already.Contains(NewPerson.Trim());
 
     public string AddText => IsNewContact ? "Add to Contacts and the project" : "Add";
     [ObservableProperty] public partial string NewRole { get; set; } = "";
@@ -50,6 +50,9 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
     public ObservableCollection<string> RoleChoices { get; } = [];
 
     private Dictionary<string, string> byChoice = new(StringComparer.OrdinalIgnoreCase);
+
+    // Names of those on the project now, who aren't offered.
+    private HashSet<string> already = new(StringComparer.OrdinalIgnoreCase);
 
     internal void Load()
     {
@@ -90,6 +93,7 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
         // A name shown twice gets its address, so the two can be told apart.
         var twice = ordered.GroupBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         byChoice = new(StringComparer.OrdinalIgnoreCase);
+        already = new(contacts.Where(c => on.Contains(c.Id)).Select(c => c.Name.Trim()), StringComparer.OrdinalIgnoreCase);
         PersonChoices.Clear();
         foreach (var c in ordered)
         {
@@ -142,6 +146,11 @@ public sealed partial class ProjectPeoplePart(AppServices services, ProjectsView
         }
         if (!byChoice.TryGetValue(name, out var contactId))
         {
+            if (already.Contains(name))
+            {
+                page.Message = $"{name} is already on this project. For someone else of that name, add them in Contacts first, then pick them here.";
+                return;
+            }
             // Someone new: made a contact under the project's client, then added.
             var email = NewEmail.Trim();
             var (made, problems) = services.Contacts.Save(new Person

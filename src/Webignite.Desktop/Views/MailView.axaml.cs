@@ -69,6 +69,8 @@ public partial class MailView : FullBleedView
                 await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
         };
         mail.AskSavePath = name => Webignite.Desktop.Files.Picker.Save(this, "Save the mail", name, ["*.eml"], "Mail");
+        // An attachment keeps its own kind, whatever it is.
+        mail.AskSaveFile = name => Webignite.Desktop.Files.Picker.Save(this, "Save the attachment", name);
         mail.SelectAll = () => MessageList.SelectAll();
     }
 
@@ -96,7 +98,7 @@ public partial class MailView : FullBleedView
             return;
         if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
             Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, address).Forget("Copying the address");
-        mail.Status = $"Copied {address}.";
+        mail.SetStatus($"Copied {address}.", false);
     }
 
     private void MessageMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)

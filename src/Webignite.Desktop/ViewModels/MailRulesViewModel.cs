@@ -56,9 +56,11 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
 
     partial void OnMatchChanged(Choice<RuleMatch> value) => OnPropertyChanged(nameof(Placeholder));
 
-    partial void OnMailboxChanged(Choice<string?>? value)
+    partial void OnMailboxChanged(Choice<string?>? value) => ShowFolders();
+
+    private void ShowFolders()
     {
-        FolderChoices = [new("Leave it where it is", null), .. FoldersOf(value?.Value)];
+        FolderChoices = [new("Leave it where it is", null), .. FoldersOf(Mailbox?.Value)];
         Folder = FolderChoices[0];
         OnPropertyChanged(nameof(FolderChoices));
         OnPropertyChanged(nameof(CanMove));
@@ -80,6 +82,7 @@ public partial class MailRulesViewModel(MailViewModel owner) : ViewModelBase
         OnPropertyChanged(nameof(MailboxChoices));
         OnPropertyChanged(nameof(CategoryChoices));
         Mailbox = MailboxChoices.Count == 2 ? MailboxChoices[1] : MailboxChoices[0];
+        ShowFolders(); // the same mailbox as last time is no change to it, but its folders may have changed
         Category = CategoryChoices[0];
         Message = "";
         ShowRules();

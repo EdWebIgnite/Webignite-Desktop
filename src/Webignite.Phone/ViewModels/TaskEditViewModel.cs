@@ -70,7 +70,7 @@ public sealed partial class TaskEditViewModel : PhonePage
     private DateOnly Today => DateOnly.FromDateTime(Services.Now.DateTime);
 
     // Only the day and the time: the phone knows no projects or people, so an @name or a #word stays in the name.
-    private TypedTask Read() => TaskTyping.ReadWhen(Name, Today);
+    private TypedTask Read() => TaskTyping.ReadWhen(Name, Today, TimeOnly.FromDateTime(Services.Now.DateTime));
 
     private static DateTimeOffset? AsPicked(DateOnly? day) => day is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue)) : null;
 

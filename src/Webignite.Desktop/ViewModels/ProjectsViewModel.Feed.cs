@@ -152,24 +152,32 @@ public sealed partial class TaskDetail
             return;
         }
         Problem = "";
-        NewComment = "";
-        EditingCommentId = null;
+        BackToNewComment();
         page.CommentsChanged();
         LoadFeed();
     }
 
     internal void EditComment(FeedRow row)
     {
+        // The one being written waits, and is back in the box after Save or Cancel.
+        if (EditingCommentId is null)
+            services.SetHalfTyped(WaitingComment, NewComment);
         EditingCommentId = row.Line.CommentId;
         NewComment = row.Line.Text;
     }
 
-    [RelayCommand]
-    private void CancelEdit()
+    private string WaitingComment => "comment-waiting:" + Task.Id;
+
+    // The box for a new comment again, with what was being written before an earlier one was changed.
+    private void BackToNewComment()
     {
+        NewComment = EditingCommentId is null ? "" : services.HalfTyped(WaitingComment);
+        services.SetHalfTyped(WaitingComment, "");
         EditingCommentId = null;
-        NewComment = "";
     }
+
+    [RelayCommand]
+    private void CancelEdit() => BackToNewComment();
 
     internal void DeleteComment(FeedRow row)
     {

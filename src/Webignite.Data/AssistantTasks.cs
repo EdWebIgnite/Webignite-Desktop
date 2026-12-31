@@ -38,8 +38,8 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
     }
 
     /// <summary>
-    /// Adds a to-do. When an open one with the same title already exists, that one is returned instead, so a
-    /// repeated call doesn't fill the list with copies.
+    /// Adds a to-do. When an open one with the same title already exists, for the same client and day as far as they
+    /// were given, that one is returned instead, so a repeated call doesn't fill the list with copies.
     /// </summary>
     public Added Add(string title, TaskSource source, string? due = null, string? customer = null, string? notes = null, string? dueTime = null)
     {
@@ -64,13 +64,16 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
         if (time is not null && dueDate is null)
             throw new ArgumentException("A time needs a due date too: give due as well.");
 
-        var existing = store.ListTasks().FirstOrDefault(t => !t.Done && string.Equals(t.Title.Trim(), title, StringComparison.OrdinalIgnoreCase));
+        var client = string.IsNullOrWhiteSpace(customer) ? null
+            : Webignite.Core.Clients.ClientDirectory.Find(store.ListClients(), customer);
+        var name = client?.Name ?? (string.IsNullOrWhiteSpace(customer) ? null : customer.Trim());
+        var existing = store.ListTasks().FirstOrDefault(t => !t.Done && string.Equals(t.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)
+            && (name is null || string.Equals(t.Customer?.Trim(), name, StringComparison.OrdinalIgnoreCase))
+            && (dueDate is null || t.Due == dueDate) && (time is null || t.DueTime == time));
         if (existing is not null)
             return new Added(existing.Id, existing.Title, existing.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), existing.Customer,
                 true, "That to-do is already on the user's list, so it wasn't added again.");
 
-        var client = string.IsNullOrWhiteSpace(customer) ? null
-            : Webignite.Core.Clients.ClientDirectory.Find(store.ListClients(), customer);
         var task = Saved(new TaskItem
         {
             Id = TaskItem.NewId(),
@@ -78,7 +81,7 @@ public sealed class AssistantTasks(LocalStore store, TimeProvider? clock = null)
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             Due = dueDate,
             DueTime = time,
-            Customer = client?.Name ?? (string.IsNullOrWhiteSpace(customer) ? null : customer.Trim()),
+            Customer = name,
             Source = source,
             Created = clock.GetUtcNow(),
         });
