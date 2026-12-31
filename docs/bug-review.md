@@ -1605,7 +1605,8 @@ Read so far, only the parts that changed most since the last read: repeating inv
 Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too, and what the last fixes changed in projects: templates with
 their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Read whole since: reminders and their cards, notes and notebooks
 (the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
-may do with projects, tasks and to-dos. Still to read, whole: projects and their pages, My tasks, the Notes page, meeting briefs, Plan my day, and the diaries' settings.
+may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. Still to read, whole: projects and their pages, My tasks, the Notes page,
+meeting briefs, time zones, and the diaries' settings.
 
 #### Low
 
@@ -1626,3 +1627,8 @@ may do with projects, tasks and to-dos. Still to read, whole: projects and their
 - **P75. Small ones.** A reminder's card for a meeting that was deleted since stays until it is put away; one for a task that was ticked or deleted goes by itself
   (`MainViewModel.Remind`). "Replaced the description" is written in the list of what Claude and ChatGPT changed before the change is made, so it is there also when the change
   was turned down (`AssistantPlanner.UpdateProject`, `UpdateTask`).
+- **P76. Two meetings at one time are only called a clash when both are in the same diary.** One typed on the Calendar page is in nobody's diary, so it never clashes with a
+  meeting read from Google in the diary checks, though Find a time counts it as taking everyone's time and the week draws the two side by side (`Diaries.Check` groups by
+  day and diary).
+- **P77. Time set aside by Plan my day is counted as a meeting** in the two weeks ahead: "3 meetings, 2.5 h" with two of them your own task blocks, and a day can read Busy
+  from them (`Fortnight.Build` can't tell a block from a meeting).
