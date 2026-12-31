@@ -83,7 +83,7 @@
         <Button Classes="chip" Command="{Binding ChooseOrderCommand}" ToolTip.Tip="Change the order">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Path Classes="icon" Data="{StaticResource Icon.Sort}" Width="14" Height="14" Stretch="Uniform" />
-            <TextBlock Text="{Binding OrderText}" VerticalAlignment="Center" />
+            <TextBlock Classes="small" Text="{Binding OrderText}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </StackPanel>

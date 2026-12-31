@@ -606,6 +606,18 @@ shell.Home();
 Settle();
 Check("Signed in, Mail, My day, Calendar, Clients and Billing show along the bottom", shell.ShowsTabs && shell.OnMail);
 Save("inbox-signed-in");
+// The inbox in each colour set, light and dark.
+foreach (var look in (PhoneLook[])[PhoneLook.Light, PhoneLook.Dark])
+{
+    PhoneLooks.Apply(look);
+    foreach (var colours in Enum.GetValues<PhoneColours>())
+    {
+        PhoneLooks.Apply(colours);
+        Save($"colours-{colours}-{look}".ToLowerInvariant());
+    }
+}
+PhoneLooks.Apply(shell.Services);
+Settle();
 shell.ShowClientsCommand.Execute(null);
 Settle();
 var clientsPage = (ClientsViewModel)shell.Current!;
