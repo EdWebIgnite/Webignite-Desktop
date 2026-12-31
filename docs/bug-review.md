@@ -1606,8 +1606,9 @@ Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new t
 their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Read whole since: reminders and their cards, notes and notebooks
 (the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
 may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
-both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. Still to read: the Projects page
-itself with its tabs (list, board, timeline, files, messages, people, fields), templates, the Inbox, and the diaries' settings.
+both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. The rules behind the Projects page were read as well (the list and its
+groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Still to read: the Projects page's own code
+with its tabs and panels, templates and the gallery, people on projects, and the diaries' settings.
 
 #### Low
 
