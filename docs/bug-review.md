@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business, Mail, Planner, Computer, Tools and Settings.
+and after that a third, which so far covers Business, Mail, Planner, Computer, Tools, Settings and the shell.
 
 ## Business
 
@@ -1795,3 +1795,47 @@ setup guide, connecting Claude and ChatGPT, spelling, shortcuts, and all of the 
 Signing in, wrong tries and their lock, recovery key and codes, sign-ins renewed by two parts of the app at once, a lost answer from the server, invites, taking someone out, numbers from the
 server, a full server, a server put back from its backup, settings changed on both PCs, what a backup holds and which are kept, a restore cut off part way, clearing old files, the
 tunnel's download and its check, a company's Billing open while settings change, typed boxes kept, VAT, the price list and own fields.
+
+### The shell, third pass
+
+Read: the window, tabs, pages beside each other and in windows of their own, the menus, looks and colours, Overview, search, chat, reminders and notes, tasks on the calendar, updates,
+closing, the screen tools, picking and copying text, the formatted text box, the database and its upgrades, background jobs, the Friday, morning and month-end runs, and everything
+Claude and ChatGPT can do, the connector included. Controls not changed since the second pass, and the demo data, weren't read again.
+
+#### Medium
+
+- **X88. Some tabs and windows can't be closed.** Settings always says it holds work, so a second Settings tab answers "This tab has work open" for good, its own window comes back as a
+  tab when you close it, and Settings beside another page can't be closed. Clients and Projects do the same as soon as one is open, even if you only looked at it: close a client's
+  own window and it jumps back into the main one (`SettingsViewModel.HoldsWork`, `ClientsViewModel`, `ProjectsViewModel`; the editors of quotes, invoices and recurring ones look the
+  same). Shown.
+- **X89. Undo of a deleted quote, invoice, client or contact keeps syncing for ever.** The mark that it was deleted isn't taken away when it is put back, so every sync sends either the
+  record or its deletion, in turn. A PC or phone that signs in at the wrong moment doesn't get it, and the other PC can lose it until the next sync
+  (`LocalStore.Save`, `SaveClient`, `SaveContact`; bills, recurring invoices and money do it right). Shown.
+- **X90. Claude and ChatGPT can lose a line's discount.** Discount and item code are kept only for a line that stays in the same place, so taking out or adding a line above it drops
+  them without a word, and the total goes up (`AssistantDocuments.KeepExtras`). The tool tells them it is kept. Shown.
+- **X91. Overview: click another appointment, or Add, while one is half typed** and what was typed is gone, with no question (`OverviewDiaryPart.Edit`, `Add`). Shown.
+- **X92. Search doesn't find projects or their tasks,** only your own to-dos (`QuickSearchViewModel.Show`). Shown.
+
+#### Low
+
+- **X93. Claude and ChatGPT get some times two hours early:** when a note was changed, comments, status updates and what waits to be confirmed are given in UTC
+  (`AssistantBusiness`, `AssistantPlanner`, `AssistantPa`). Mail times in triage are in the sender's time zone. The note is shown, the rest read.
+- **X94. "1 quote or invoice is waiting for your approval", once dismissed, stays away for over a year** whatever comes in later (with two waiting it does show), as the line isn't about a particular one. The same goes for
+  "more clients are due a statement" (`MorningSummary.IsDismissed`). Shown for approvals.
+- **X95. The figures on the menu add dollars to rand:** R 1 000 and $500 owed reads "R 1 500 owed", and only dollars reads "R 500 owed" (`MenuFigures.For`). Shown.
+- **X96. Overview's lists leave out the number of an invoice in Xero** and give only the client's name (`BusinessCards.DocumentTitle`). Shown.
+- **X97. Colours by kind guess wrong.** "Staff training", "Trainee interview" and "Constraints review" count as Travel, "Butterfly garden quote" too, and "Long term plan" as School
+  (`EventKinds.Guess`). Shown.
+- **X98. A statement leaves out what is owed in Xero when Xero is signed out,** without saying so, if the client also owes on invoices made in Ignis (`Statementing.DraftAsync`).
+- **X99. A reminder for a meeting stays on screen** after the meeting is moved or taken out, and all reminder cards stay when reminders are switched off (`MainRemindersPart.Remind`).
+- **X100. Search can jump to another mail.** Of two mails with the same subject, the one you picked changes to the first when more results come in (`QuickSearchViewModel.Refresh`).
+- **X101. Small ones.** Closing while a recording fails with anything but a file error stops the close, with no clear message (`FinishRecordingBeforeClose`). An assistant that proposes to
+  move a late meeting past midnight, without giving an end, is told the end is before the start (`AssistantPa.ProposeMove`; X81 fixed the other way in). An assistant searching mail by
+  client doesn't know the client's trading name (`AssistantTools.SearchAsync`). The scheduled mail of a mailbox you took off is said to be "no longer in Drafts" (`MailCheck.SendScheduled`).
+
+#### Checked and fine
+
+Tabs coming back after a restart, dragging the split, the order of the side menu, shortcuts, one copy of Ignis at a time, start-up and crashes, a damaged data file, upgrades of the database,
+backups, updates, looks, palettes and movement, picking and copying text, the formatted text box with its undo, paste and spelling, dates, dragging rows, pane and column widths, chat and
+stickers, mail kept until it is sent, copied passwords cleared, the timer, invites put in Google and taken out again, attachments and folders assistants may reach, mail rules and folders
+made by assistants and putting those back.
