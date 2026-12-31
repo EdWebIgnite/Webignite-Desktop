@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business, Mail, Planner, Computer and Tools.
+and after that a third, which so far covers Business, Mail, Planner, Computer, Tools and Settings.
 
 ## Business
 
@@ -1762,3 +1762,36 @@ invoice designer was read with Business. The browser itself only runs on Windows
 Which DNS service is asked when one fails, IPv6 and www-only sites, a PC that is offline, crawls stopped half way, links that go to apps, robots.txt behind a redirect, the crawler's
 spreadsheet, tabs closing and opening again, sign-in windows, downloads, passwords and clearing them, pictures of long pages, favicons and the logo pack, colours read from SVGs, brand sheets
 that fail leaving the old one alone, social crops, smaller CSS, the JSON tidier, campaign links and Wi-Fi codes.
+
+### Settings, third pass
+
+Read: every part of the Settings page, account, two-factor and recovery, backups and restoring, sharing settings between the two PCs, sync itself, the space on the server, licences, the
+setup guide, connecting Claude and ChatGPT, spelling, shortcuts, and all of the sync server's own code. Apart from sync's records, nothing here has changed since the second pass.
+
+#### Medium
+
+- **S49. Renaming a diary throws its set-up away.** The diaries are one box of names, and a changed name counts as a new diary: "Thandi" to "Thandi M" loses its colour, its Google
+  calendar and its Family mark. Often it gets another key too, so its entries belong to a diary that no longer exists, and family entries then count as work ones, in the summaries
+  as well. Taking a name out does the same, with no question and no Undo (`BusinessDiaries.Read`, `SettingsDiariesViewModel.Save`). Shown.
+- **S50. On a slow line a PC may never finish syncing.** Each request gets 30 seconds, but one can carry about 5 MB up or 8 MB down, which needs a line of about 1.5 Mbit/s up. Slower
+  than that it stops, says the server can't be reached, and the same lot goes again for ever. The phone was given smaller pages and three minutes; the PC wasn't
+  (`AccountClient.Wait`, `PullWait`, `SyncService.Batches`). Mostly files on tasks and in chat, and a new PC's first sync.
+
+#### Low
+
+- **S51. An unlocked backup can't be called off.** After Unlock backup only Restart and restore is left, no Cancel. Opened again later, Settings doesn't say one is waiting, and the next
+  ordinary start puts the old data back. The work done meanwhile is kept, but only in the "before-restore" folder. Picking another file and then Cancel leaves the first one waiting
+  too (`SettingsViewModel.Restore`, `CancelRestore`; `Backups.HasPending` is never asked).
+- **S52. Connecting Xero can't be stopped.** Close the browser instead of signing in and Connect Xero stays grey for five minutes; Google has Stop waiting. A setting that arrives from the
+  other PC meanwhile also changes "Finish signing in" to "Not connected" (`SettingsViewModel.LoadShared`, `UpdateXeroStatus`).
+- **S53. The setup guide.** Its first step says to type the invite code, also for someone who chose to sign in or make a new account. The ChatGPT step says the tunnel is running as soon
+  as Connect was clicked, even when it failed (`SetupGuide`, `MainWelcomePart.IsDone`).
+- **S54. Small ones.** Colours on screen aren't read again when the other PC changes them. The dots beside the people in the workspace stay as they were when the page opened. "One change
+  went to your partner" also counts your status and what goes to your own phone. A Xero sign-in that has lapsed only goes to the log when a company's organisations are read
+  (`CompanyBillingEdit.ReadOrganisations`).
+
+#### Checked and fine
+
+Signing in, wrong tries and their lock, recovery key and codes, sign-ins renewed by two parts of the app at once, a lost answer from the server, invites, taking someone out, numbers from the
+server, a full server, a server put back from its backup, settings changed on both PCs, what a backup holds and which are kept, a restore cut off part way, clearing old files, the
+tunnel's download and its check, a company's Billing open while settings change, typed boxes kept, VAT, the price list and own fields.
