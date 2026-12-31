@@ -8,7 +8,11 @@ public partial class ShellView : UserControl
 {
     private TopLevel? top;
 
-    public ShellView() => InitializeComponent();
+    public ShellView()
+    {
+        InitializeComponent();
+        PhoneLooks.Follow(this);
+    }
 
     /// <summary>Android's back button and back gesture step back through the screens; at the first one the phone closes the app.</summary>
     protected override void OnLoaded(RoutedEventArgs e)

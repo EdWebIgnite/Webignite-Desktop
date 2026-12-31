@@ -169,4 +169,19 @@
   <Style Selector="Button.bar Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource BarText}" />
   </Style>
+  <!-- The header: Back or Mailboxes, and the screen's title. -->
+  <Style Selector="Border.topbar">
+    <Setter Property="Background" Value="{DynamicResource Bar}" />
+    <Setter Property="Padding" Value="4,6" />
+    <Setter Property="MinHeight" Value="56" />
+  </Style>
+  <Style Selector="TextBlock.bartitle">
+    <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+  </Style>
+  <Style Selector="TextBlock.barsub">
+    <Setter Property="Foreground" Value="{DynamicResource BarMuted}" />
+  </Style>
+  <Style Selector="ProgressBar.barbusy">
+    <Setter Property="Foreground" Value="{DynamicResource BarText}" />
+  </Style>
 </Styles>

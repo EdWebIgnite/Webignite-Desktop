@@ -19,6 +19,7 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
     {
         Mailboxes = [.. Services.Store.ListMailAccounts().Select(a => new MailboxSettings(this, a))];
         OnPropertyChanged(nameof(Mailboxes));
+        ShowColours();
         OnPropertyChanged(nameof(IsSignedIn));
         OnPropertyChanged(nameof(SignedInAs));
         OnPropertyChanged(nameof(NotificationsOff));
@@ -132,7 +133,49 @@ public sealed partial class SettingsViewModel(PhoneShell shell) : PhonePage(shel
             OnPropertyChanged(nameof(LooksAsThePhone));
             OnPropertyChanged(nameof(LooksLight));
             OnPropertyChanged(nameof(LooksDark));
+            ShowColours();
         }
+    }
+
+    /// <summary>The colours to pick from, each with its own circle; the picked one is marked.</summary>
+    public IReadOnlyList<ColourChoice> Colours { get; private set; } = [];
+
+    private void ShowColours()
+    {
+        var picked = PhoneLooks.Colours(Services);
+        Colours = [.. Enum.GetValues<PhoneColours>().Select(c => new ColourChoice(c, ColourName(c), PhoneLooks.Sample(c), c == picked))];
+        OnPropertyChanged(nameof(Colours));
+    }
+
+    private static string ColourName(PhoneColours colours) => colours == PhoneColours.BlackAndWhite ? "Black and white" : colours.ToString();
+
+    [RelayCommand]
+    private void PickColours(ColourChoice choice)
+    {
+        PhoneLooks.Set(Services, choice.Colours);
+        ShowColours();
+    }
+
+    public bool IsBright => PhoneLooks.Style(Services) == PhoneStyle.Bright;
+    public bool IsAiry => PhoneLooks.Style(Services) == PhoneStyle.Airy;
+    public bool IsClassic => PhoneLooks.Style(Services) == PhoneStyle.Classic;
+
+    /// <summary>What the picked style looks like, under the three.</summary>
+    public string StyleNote => PhoneLooks.Style(Services) switch
+    {
+        PhoneStyle.Airy => "More room and larger text.",
+        PhoneStyle.Classic => "Plain and flat, as Ignis has always been on the phone.",
+        _ => "A coloured header, a colour for each tab, and raised cards.",
+    };
+
+    [RelayCommand]
+    private void PickStyle(PhoneStyle style)
+    {
+        PhoneLooks.Set(Services, style);
+        OnPropertyChanged(nameof(IsBright));
+        OnPropertyChanged(nameof(IsAiry));
+        OnPropertyChanged(nameof(IsClassic));
+        OnPropertyChanged(nameof(StyleNote));
     }
 
     public bool LooksAsThePhone
@@ -345,3 +388,6 @@ public sealed partial class MailboxSettings : ObservableObject
     [RelayCommand]
     private Task ConfirmRemove() => settings.RemoveAsync(account);
 }
+
+/// <summary>One of the colour sets in Settings.</summary>
+public sealed record ColourChoice(PhoneColours Colours, string Name, Avalonia.Media.IBrush? Sample, bool IsPicked);

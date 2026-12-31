@@ -216,6 +216,26 @@ public sealed class PhoneShellTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Colours_and_style_start_blue_and_bright_and_a_pick_is_kept()
+    {
+        shell.Start();
+        var settings = new SettingsViewModel(shell);
+        settings.ShownAsync();
+        Assert.Equal(PhoneColours.Blue, settings.Colours.Single(c => c.IsPicked).Colours);
+        Assert.True(settings.IsBright);
+        Assert.Equal(Enum.GetValues<PhoneColours>(), settings.Colours.Select(c => c.Colours));
+
+        settings.PickColoursCommand.Execute(settings.Colours.Single(c => c.Name == "Black and white"));
+        settings.PickStyleCommand.Execute(PhoneStyle.Airy);
+
+        Assert.Equal(PhoneColours.BlackAndWhite, PhoneLooks.Colours(shell.Services));
+        var again = new SettingsViewModel(shell);
+        again.ShownAsync();
+        Assert.Equal(PhoneColours.BlackAndWhite, again.Colours.Single(c => c.IsPicked).Colours);
+        Assert.True(again.IsAiry && !again.IsBright && !again.IsClassic);
+    }
+
+    [Fact]
     public void With_no_mailbox_it_opens_on_the_welcome_screen_unlocked_on_a_phone_with_no_lock()
     {
         shell.Start();

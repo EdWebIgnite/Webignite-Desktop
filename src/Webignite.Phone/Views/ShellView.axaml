@@ -7,7 +7,7 @@
              x:Class="Webignite.Phone.Views.ShellView"
              x:DataType="vm:PhoneShell"
              Background="{DynamicResource Canvas}"
-             TopLevel.SystemBarColor="{DynamicResource Bar}">
+             TopLevel.SystemBarColor="{DynamicResource Canvas}">
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:WelcomeViewModel"><v:WelcomeView /></DataTemplate>
     <DataTemplate DataType="vm:ScanMailboxViewModel"><v:ScanMailboxView /></DataTemplate>
@@ -37,7 +37,7 @@
   </UserControl.DataTemplates>
   <Panel>
     <DockPanel>
-      <Border DockPanel.Dock="Top" Background="{DynamicResource Bar}" Padding="4,6" MinHeight="56">
+      <Border DockPanel.Dock="Top" Classes="topbar">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <Panel x:Name="Corner" Grid.Column="0" VerticalAlignment="Center">
             <Button Classes="bar" Command="{Binding GoBackCommand}" IsVisible="{Binding CanGoBack}" ToolTip.Tip="Back">
@@ -48,44 +48,44 @@
             </Button>
           </Panel>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-            <TextBlock Text="{Binding Current.Title}" Foreground="{DynamicResource BarText}" FontSize="{DynamicResource Text20}"
+            <TextBlock Classes="bartitle" Text="{Binding Current.Title}" FontSize="{DynamicResource Text20}"
                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-            <TextBlock Text="{Binding Current.Subtitle}" Foreground="{DynamicResource BarMuted}" FontSize="{DynamicResource Text12}"
+            <TextBlock Classes="barsub" Text="{Binding Current.Subtitle}" FontSize="{DynamicResource Text12}"
                        TextTrimming="CharacterEllipsis" IsVisible="{Binding Current.Subtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
-          <ProgressBar Grid.Column="2" IsIndeterminate="{Binding Current.IsBusy, FallbackValue=False}" Width="28" Height="4" Margin="0,0,12,0" VerticalAlignment="Center"
-                       Foreground="{DynamicResource BarText}" Background="Transparent" IsVisible="{Binding Current.IsBusy, FallbackValue=False}" />
+          <ProgressBar Grid.Column="2" Classes="barbusy" IsIndeterminate="{Binding Current.IsBusy, FallbackValue=False}" Width="28" Height="4" Margin="0,0,12,0" VerticalAlignment="Center"
+                       Background="Transparent" IsVisible="{Binding Current.IsBusy, FallbackValue=False}" />
         </Grid>
       </Border>
       <!-- Mail, My day, Calendar, Clients and Billing, once the phone is signed in to the workspace. -->
       <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0"
               IsVisible="{Binding ShowsTabs}">
         <UniformGrid Columns="5">
-          <Button Classes="tab" Classes.on="{Binding OnMail}" Command="{Binding ShowMailCommand}">
+          <Button Classes="tab mail" Classes.on="{Binding OnMail}" Command="{Binding ShowMailCommand}">
             <StackPanel Spacing="2">
               <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Mail}" /></Border>
               <TextBlock Text="Mail" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="tab" Classes.on="{Binding OnMyDay}" Command="{Binding ShowMyDayCommand}">
+          <Button Classes="tab day" Classes.on="{Binding OnMyDay}" Command="{Binding ShowMyDayCommand}">
             <StackPanel Spacing="2">
               <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Todo}" /></Border>
               <TextBlock Text="My day" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="tab" Classes.on="{Binding OnCalendar}" Command="{Binding ShowCalendarCommand}">
+          <Button Classes="tab calendar" Classes.on="{Binding OnCalendar}" Command="{Binding ShowCalendarCommand}">
             <StackPanel Spacing="2">
               <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Calendar}" /></Border>
               <TextBlock Text="Calendar" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="tab" Classes.on="{Binding OnClients}" Command="{Binding ShowClientsCommand}">
+          <Button Classes="tab clients" Classes.on="{Binding OnClients}" Command="{Binding ShowClientsCommand}">
             <StackPanel Spacing="2">
               <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Clients}" /></Border>
               <TextBlock Text="Clients" HorizontalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="tab" Classes.on="{Binding OnBilling}" Command="{Binding ShowBillingCommand}">
+          <Button Classes="tab billing" Classes.on="{Binding OnBilling}" Command="{Binding ShowBillingCommand}">
             <StackPanel Spacing="2">
               <Border Classes="pill"><Path Classes="icon" Data="{StaticResource Icon.Invoices}" /></Border>
               <TextBlock Text="Billing" HorizontalAlignment="Center" />
@@ -179,6 +179,40 @@
     </Style>
     <Style Selector="Border.note.bad Button">
       <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <!-- Bright: each tab has a colour of its own (Styles/Looks/Bright.axaml has the rest). -->
+    <Style Selector=".look-bright Button.tab.mail Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource TabMail}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.mail.on Border.pill">
+      <Setter Property="Background" Value="{DynamicResource TabMail}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.day Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource TabDay}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.day.on Border.pill">
+      <Setter Property="Background" Value="{DynamicResource TabDay}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.calendar Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource TabCalendar}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.calendar.on Border.pill">
+      <Setter Property="Background" Value="{DynamicResource TabCalendar}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.clients Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource TabClients}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.clients.on Border.pill">
+      <Setter Property="Background" Value="{DynamicResource TabClients}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.billing Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource TabBilling}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.billing.on Border.pill">
+      <Setter Property="Background" Value="{DynamicResource TabBilling}" />
+    </Style>
+    <Style Selector=".look-bright Button.tab.on Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource Surface}" />
     </Style>
   </UserControl.Styles>
 </UserControl>

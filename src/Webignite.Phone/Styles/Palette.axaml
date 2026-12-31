@@ -1,6 +1,7 @@
 <!--
   The phone's colour tokens: light from the PC's light palette (Webignite.Desktop/Styles/Palette.axaml), dark from the
-  PC's Webignite dark palette, the few the phone needs. Every phone screen reads its colours from these names only, so
+  PC's Webignite dark palette, the few the phone needs. This is Black and white; the other colour sets are laid over it
+  from Palette.Colours.axaml. Every phone screen reads its colours from these names only, so
   it follows light or dark (PhoneLooks). Red means a problem, green means done, nothing else.
 -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
@@ -39,7 +40,7 @@
       <SolidColorBrush x:Key="Primary" Color="#1C1D21" />
       <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
       <!-- The dot beside unread mail and its count: blue, as the PC marks where something lands. -->
-      <SolidColorBrush x:Key="Unread" Color="#2E7CF6" />
+      <SolidColorBrush x:Key="Unread" Color="#1F66D6" />
       <!-- The calendar: days with something on, today, and the entries in a day's hours. -->
       <SolidColorBrush x:Key="Mark" Color="#1F66D6" />
       <SolidColorBrush x:Key="MarkSoft" Color="#E6EFFE" />
@@ -51,6 +52,17 @@
       <SolidColorBrush x:Key="AttentionSoft" Color="#FBEFEC" />
       <!-- Done: a paid invoice, an accepted quote. -->
       <SolidColorBrush x:Key="Ok" Color="#1E7A4C" />
+      <!-- The Bright style: the header's fill (OnPrimary is written on it), each tab's own colour, and a card's shadow. -->
+      <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#1C1D21" />
+        <GradientStop Offset="1" Color="#3A3D44" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="TabMail" Color="#2563C9" />
+      <SolidColorBrush x:Key="TabDay" Color="#B8742C" />
+      <SolidColorBrush x:Key="TabCalendar" Color="#8B62C4" />
+      <SolidColorBrush x:Key="TabClients" Color="#2B8699" />
+      <SolidColorBrush x:Key="TabBilling" Color="#B95A84" />
+      <BoxShadows x:Key="CardShadow">0 1 3 0 #141C1D21, 0 6 18 0 #1A1C1D21</BoxShadows>
       <Color x:Key="SystemAccentColor">#1C1D21</Color>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
@@ -87,6 +99,17 @@
       <SolidColorBrush x:Key="Attention" Color="#F76C5E" />
       <SolidColorBrush x:Key="AttentionSoft" Color="#1FF76C5E" />
       <SolidColorBrush x:Key="Ok" Color="#6FBF8E" />
+      <!-- The Bright style: the header's fill (OnPrimary is written on it), each tab's own colour, and a card's shadow. -->
+      <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0" Color="#E8E9EC" />
+        <GradientStop Offset="1" Color="#CDD0D8" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="TabMail" Color="#86ADF2" />
+      <SolidColorBrush x:Key="TabDay" Color="#E0A35E" />
+      <SolidColorBrush x:Key="TabCalendar" Color="#BBA0E8" />
+      <SolidColorBrush x:Key="TabClients" Color="#6CC0D0" />
+      <SolidColorBrush x:Key="TabBilling" Color="#E59ABC" />
+      <BoxShadows x:Key="CardShadow">0 1 3 0 #40000000, 0 6 16 0 #33000000</BoxShadows>
       <Color x:Key="SystemAccentColor">#E8E9EC</Color>
       <!-- Fluent puts a white knob and dot on the accent; on this light accent they need the dark ink to show. -->
       <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#1C1D21" />

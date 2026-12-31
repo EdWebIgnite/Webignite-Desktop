@@ -6,6 +6,7 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://Webignite.Phone/Styles/Palette.axaml" />
+        <ResourceInclude Source="avares://Webignite.Phone/Styles/Palette.Colours.axaml" />
         <ResourceInclude Source="avares://Webignite.Phone/Styles/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
@@ -18,5 +19,7 @@
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://Webignite.Phone/Styles/Phone.axaml" />
+    <StyleInclude Source="avares://Webignite.Phone/Styles/Looks/Bright.axaml" />
+    <StyleInclude Source="avares://Webignite.Phone/Styles/Looks/Airy.axaml" />
   </Application.Styles>
 </Application>

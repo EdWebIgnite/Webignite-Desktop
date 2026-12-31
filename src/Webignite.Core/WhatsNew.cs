@@ -35,6 +35,7 @@ public static class WhatsNew
     [
         new("2026-12-31-undo-everywhere",
         [
+            "The phone app has a new, brighter look, and it's yours to change: pick a style (Bright, Classic or Airy) and one of seven colours in its Settings.",
             "A person, client, quote or invoice you delete and put back with Undo is put back on your other PC too.",
             "Scrolling down the mail list on the phone shows all the mail already on it, with or without a connection.",
             "A backup you unlocked to restore can be taken back: Don't restore in Settings leaves your data as it is.",
