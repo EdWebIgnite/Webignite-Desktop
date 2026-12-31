@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business, Mail and Planner.
+and after that a third, which so far covers Business, Mail, Planner and Computer.
 
 ## Business
 
@@ -1669,3 +1669,56 @@ come with Settings.
 Repeating dates and coming back, headings and tasks dragged into order, what waits on what, templates with their subtasks and dates, moving tasks between projects and to My tasks with
 Undo, giving a to-do to your partner, both-tick from both sides, comments, likes and the Inbox, the timeline, custom fields in either number style, sort and group, files on tasks,
 reminders with snooze, half-typed words kept for each project, briefs, time zones on meetings, and the morning and Friday cards.
+
+### Computer, third pass
+
+Read: Files with its tabs, two panes, search, tags, power tools, copy queue and undo, the Open and Save box, reading files as text, the PDF page and filling in, the picture viewer
+and its edits, Mark-up, screenshots, recording, the ruler, the colour picker, text from the screen, quick notes, the shortcuts from any program, and the calculator, passwords,
+snippets, compare and duplicate files tools, with what each asks of Windows or a Mac.
+
+#### Medium
+
+- **C64. A see-through picture put in a PDF comes out black.** A logo saved as a PNG with no background becomes a black block, as the picture is turned into a JPEG with nothing
+  behind it (`PdfMaker.PictureAsPdf`). Making pictures smaller for the web fills white first; this doesn't. The same happens to a big see-through WebP that Claude or ChatGPT
+  looks at (`PictureTools.FitForReading`). Shown for both.
+- **C65. A photo made into a PDF is a page 1.4 metres wide, and Make smaller hardly helps.** The page is one point for every pixel, so a 4032 by 3024 photo is 142 cm by 107 cm on
+  paper. Next to A4 pages in one PDF it is enormous, and Make smaller at 110 dots an inch would draw it bigger than it was: a PDF of 2.6 MB came out at 2.1 MB, or "already about
+  as small as it gets" (`PdfMaker.PictureAsPdf`, `PdfEdit.Smaller`). Pages as pictures makes one of 8400 by 6300. Shown.
+- **C66. Renaming or moving a folder breaks the other tabs that are in it.** A second tab (or the other pane) open in that folder, or in one below it, keeps the old address:
+  "Couldn't read…" and an empty list, and Back leads to more of the same. Tags, Favourites and clients' folders do follow (`FilesViewModel.Followed`). Recent files forgets a
+  file that was renamed, too. Shown for the tab.
+- **C67. Links to folders are followed as if they were folders of their own.** Some programs and most website projects keep links (junctions) inside a folder. Space used counts
+  what they point to again, search finds the same file again and again, and a link that leads back up goes round until the path is too long: a folder with one file of 1 KB
+  read as 81 KB with 81 finds, and copying it failed. Duplicate files and Compare already skip links (`FilesViewModel.FolderBytes`, `FileSearcher.Run`, `CopyJob`). Shown.
+- **C68. Compare says "The two files are the same" when they aren't.** Two files that differ in their line endings or in blank lines at the end read as the same, right after
+  comparing their folders called them different. Worse, two CSVs in the Windows code page that differ only in an accented letter (René and Renè) are also "the same", as both
+  letters are read as unknown (`FileComparer.Files`, `Text`; `TextCompare.Lines`). Files elsewhere in the app are already read in that code page since C49.
+- **C69. Dates in an Excel file reach Claude and ChatGPT as numbers.** 31 December 2026 is read out as 46387, so asking for "what's due this month" from a spreadsheet can't be
+  answered, or is answered wrongly (`SheetText.Value` leaves out how the cell is shown).
+- **C70. Mail it in Files loses the files when another mail is being written.** It goes to Mail and shows the mail already open, without the files and without a word. Mark-up and
+  recordings say "Another mail is being written" (`FilesViewModel.MailPicked`).
+
+#### Low
+
+- **C71. Search in a folder that has gone says "Searching…" for ever** (a USB stick taken out, a folder deleted elsewhere): only a stopped search is caught
+  (`FilesViewModel.RunSearch`). Shown.
+- **C72. Open with several picked** does nothing for folders, opens pictures in another program where one alone opens in Ignis, and adds nothing to Recent files
+  (`FilesViewModel.OpenPicked`).
+- **C73. Screenshots and pictures from an iPhone or a Mac turn dull after a turn, flip, crop or resize**, when they are PNG or WebP: the note in the file that says which colours
+  they were saved in is dropped. JPEGs keep it (`PictureTools.SaveInPlace`). Shown.
+- **C74. Ctrl+V in Files still pastes files copied in Ignis earlier**, after something else was copied since, such as a line of text. If they were cut, they move. Only files copied
+  in another program replace them (`FilesView.PasteAsync`).
+- **C75. The Save box puts the file in the folder on screen, not the one picked.** Click a folder once, press Save, and the file lands beside the folder. In search results and
+  Recent files the picked folder is used. An address typed as the name (C:\Quotes\plan.pdf) becomes one long name, "C Quotes plan.pdf" (`FilePickerViewModel.SaveFolder`,
+  `FilePicking.SaveName`). The name was shown.
+- **C76. Rename several.** Taking all of a name out leaves a file called ".jpg" without a warning. A hidden file with the new name isn't seen until Rename fails. With the folder
+  gone meanwhile, Rename does nothing (`BulkRename.Plan`, `FilesViewModel.StartBulkRename`).
+- **C77. Small ones.** A long copy says "About 1 hours left", and "About 60 minutes left" just before (shown). Pages typed as 1–3 with a long dash are refused, and 5-3 answers
+  "Pick pages from 1 to 9" (shown). In January, files from last month group under "Older". A picture that can't be saved because it is locked or read-only leaves a second file
+  ending in ".saving" beside it (`PictureTools.SaveInPlace`).
+
+#### Checked and fine
+
+The copy queue's order, Pause and tidying up, undo of moves and renames, tags that follow, folders that are slow to read, the details of a JPEG, form filling, Mark-up's saved and
+unsaved, trimming a recording and one that ends by itself, one frozen screen at a time, shortcuts given back when Ignis closes, AltGr letters, pasting a snippet where the cursor
+was, the calculator, passwords and how they leave the clipboard, and duplicates always keeping one copy.
