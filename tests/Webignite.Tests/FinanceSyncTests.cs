@@ -442,6 +442,41 @@ public sealed class FinanceSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Money_bills_and_recurring_invoices_put_back_with_undo_stay_on_both_pcs()
+    {
+        var (owner, member) = await TwoPcs();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var entry = owner.Store.SaveEntry(new Webignite.Core.Finance.MoneyEntry { Id = "e1", Kind = Webignite.Core.Finance.EntryKind.Expense, Date = today, Amount = 450 });
+        var bill = owner.Store.SaveSupplierBill(new Webignite.Core.Finance.SupplierBill { Id = "b1", Supplier = "Karoo Print", Date = today, Total = 450, Category = "Other", Description = "Cards" });
+        var retainer = owner.Store.SaveRetainer(new Webignite.Core.Retainers.Retainer { Id = "r1", ClientName = "Bosveld Builders", Title = "Hosting", Lines = [Samples.Priced("Hosting", 1, 450m)], Starts = today });
+        await Sync(owner);
+        await Sync(member);
+        owner.Store.DeleteEntry(entry.Id);
+        owner.Store.DeleteSupplierBill(bill.Id);
+        owner.Store.DeleteRetainer(retainer.Id);
+        await Sync(owner);
+        await Sync(member);
+        Assert.Null(member.Store.GetEntry(entry.Id));
+        await Task.Delay(20, Cancel);
+        owner.Store.SaveEntry(entry);
+        owner.Store.SaveSupplierBill(bill);
+        owner.Store.SaveRetainer(retainer);
+        for (var round = 0; round < 3; round++)
+        {
+            await Sync(owner);
+            await Sync(member);
+        }
+        foreach (var pc in new[] { owner, member })
+        {
+            Assert.NotNull(pc.Store.GetEntry(entry.Id));
+            Assert.NotNull(pc.Store.GetSupplierBill(bill.Id));
+            Assert.NotNull(pc.Store.GetRetainer(retainer.Id));
+        }
+        Assert.Equal(0, (await owner.Sync.SyncAsync(Cancel)).Sent);
+        Assert.Equal(0, (await member.Sync.SyncAsync(Cancel)).Sent);
+    }
+
+    [Fact]
     public async Task A_quote_put_back_by_an_older_ignis_stops_going_back_and_forth()
     {
         var (owner, member) = await TwoPcs();

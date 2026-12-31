@@ -261,6 +261,14 @@ public static class Backups
     public static bool HasPending(string dataRoot) =>
         File.Exists(Path.Combine(dataRoot, PendingFolder, DatabaseEntry));
 
+    /// <summary>Lets go of a restored backup that was waiting for the next start: the data stays as it is.</summary>
+    public static void DropPending(string dataRoot)
+    {
+        var pending = Path.Combine(dataRoot, PendingFolder);
+        if (Directory.Exists(pending))
+            Directory.Delete(pending, recursive: true);
+    }
+
     /// <summary>
     /// Runs before the database is opened. Moves the current database aside into a "before-restore" folder,
     /// puts the restored one in its place and saves its key. Returns false when nothing was waiting.

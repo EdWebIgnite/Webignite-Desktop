@@ -156,7 +156,10 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <Button Classes="primary" Content="Restart and restore" Command="{Binding RestartToRestoreCommand}" IsVisible="{Binding RestoreReady}" />
+        <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding RestoreReady}">
+          <Button Classes="primary" Content="Restart and restore" Command="{Binding RestartToRestoreCommand}" />
+          <Button Classes="link" Content="Don't restore" Command="{Binding DontRestoreCommand}" />
+        </StackPanel>
 
         <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Classes="muted" Classes.problem="{Binding BackupMessageIsProblem}"
                    Text="{Binding BackupMessage}" IsVisible="{Binding BackupMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

@@ -585,11 +585,12 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
     [RelayCommand]
     private async Task Remove()
     {
-        if (editing is null)
+        if (editing is not { } removing)
             return;
         LeaveSignIn();
-        var gone = editing.Id;
-        await services.Mail.RemoveAccountAsync(editing);
+        var at = left;
+        var gone = removing.Id;
+        await services.Mail.RemoveAccountAsync(removing);
         // Its watch stops now, and what was set up for it goes too: its rules, mail set for later and snoozes.
         services.MailWatch.Keep(services.Store.ListMailAccounts());
         services.Settings.ChangeMailRules(rules => rules with
@@ -604,7 +605,13 @@ public partial class MailSetupViewModel(AppServices services, Action<bool> done)
         services.Settings.SendLater = later with { Scheduled = [.. later.Scheduled.Where(s => s.AccountId != gone)] };
         if (unsent > 0)
             services.ShowNote?.Invoke("Mail set for later won't go",
-                $"{Webignite.Core.Wording.Count(unsent, "mail")} set to go later from {editing.Address} {(unsent == 1 ? "is" : "are")} still in Drafts on its mail server.", null);
+                $"{Webignite.Core.Wording.Count(unsent, "mail")} set to go later from {removing.Address} {(unsent == 1 ? "is" : "are")} still in Drafts on its mail server.", null);
+        // Another mailbox clicked meanwhile stays open; the list no longer has this one.
+        if (at != left)
+        {
+            Refresh();
+            return;
+        }
         IsOpen = false;
         done(true);
     }
