@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business and Mail.
+and after that a third, which so far covers Business and Mail, and the start of Planner.
 
 ## Business
 
@@ -1598,3 +1598,17 @@ Send is off while a draft is saving; a table grows by a row or column in step; f
 own folder, a link out of an allowed folder, a draft invoice or a program; a second assistant draft of one mail replacing the first but never one you edited or have open; moves
 by assistants checked on the server and written down with Put back; lessons for money mail and groups kept per kind of mail; conversations joined by their headers; the meeting
 bar keeping what was typed; copying out of a mail; and paste, undo and spelling in the editor.
+
+### Planner, third pass (started)
+
+Read so far, only the parts that changed most since the last read: repeating invites and entries over several days (`InviteRepeats`, `EventDays`), dragging and deleting in the
+Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Still to read: Google's diaries,
+projects and their pages, My tasks, notes, reminders, the Calendar and Diary pages, the Planner's own pages, and what Claude and ChatGPT may do there.
+
+#### Low
+
+- **P69. Adding a repeating invite that began long ago puts every past date in the calendar too.** A weekly meeting running since 2024, sent on again today, comes in with well
+  over a hundred entries behind today, and the bar counts them in "All N dates, up to 6 months ahead". Changing its dates later already leaves the past alone
+  (`InviteRepeats.Days` starts at the first date; `MailReaderViewModel.MeetingTyped` takes them all, `ChangeDates` only from today).
+- **P70. A time typed with no day is put today even when it has passed.** "Call Thandi at 9am" typed at three in the afternoon is due today at 09:00, so it is late the moment
+  it is added and its reminder never comes (`TaskTyping.Read`).
