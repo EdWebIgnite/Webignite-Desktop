@@ -1625,5 +1625,4 @@ may do with projects, tasks and to-dos. Still to read, whole: projects and their
   comes back as already on the list, and nothing is added or changed (`AssistantTasks.Add` goes by the title alone).
 - **P75. Small ones.** A reminder's card for a meeting that was deleted since stays until it is put away; one for a task that was ticked or deleted goes by itself
   (`MainViewModel.Remind`). "Replaced the description" is written in the list of what Claude and ChatGPT changed before the change is made, so it is there also when the change
-  was turned down (`AssistantPlanner.UpdateProject`, `UpdateTask`). A meeting dragged to the last quarter of the day gets an end before its start, which the hours then draw as
-  half an hour (`DayHours.Moved`).
+  was turned down (`AssistantPlanner.UpdateProject`, `UpdateTask`).
