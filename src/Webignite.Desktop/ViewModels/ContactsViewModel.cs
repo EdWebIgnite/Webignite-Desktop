@@ -17,6 +17,15 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
     private readonly AppServices services;
     private List<ContactRow> all = [];
     private Person? open;
+    private bool wasSaved; // the person open was in Contacts when last shown or saved, so not a new one being typed in
+
+    private bool IsGone => IsOpen && wasSaved && !IsSaved && !HasEdits();
+
+    private void CloseGone()
+    {
+        open = null;
+        IsOpen = false;
+    }
 
     public ContactsViewModel(AppServices services)
     {
@@ -79,6 +88,8 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
         // The person open, changed elsewhere (by Claude or ChatGPT, or a client page) while only being looked at, shows the change.
         if (IsOpen && IsSaved && !HasEdits() && open is not null && services.Contacts.Get(open.Id) is { } fresh && fresh.Changed != open.Changed)
             Show(fresh);
+        else if (IsGone)
+            CloseGone();
         Filter();
         SuggestFromMail();
     }
@@ -177,6 +188,7 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
         ShowNotes(person);
         // Someone new gets an empty email and number to type into; someone saved without one just gets the link to add it.
         var isNew = services.Contacts.Get(person.Id) is null;
+        wasSaved = !isNew;
         Emails.Clear();
         foreach (var email in person.Emails)
             Emails.Add(new WayRow(email.Label, email.Value, this, isEmail: true));
@@ -277,6 +289,12 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
         // A new person with nothing typed is simply dropped.
         if (!IsSaved && string.IsNullOrWhiteSpace(EditName) && Emails.All(e => e.Value.Trim().Length == 0) && Phones.All(p => p.Value.Trim().Length == 0))
             return true;
+        // Deleted elsewhere while only being looked at: saving would bring them back, here and on the other PC.
+        if (IsGone)
+        {
+            CloseGone();
+            return true;
+        }
         // Someone only looked at isn't saved again, so nothing stored meanwhile is touched.
         if (IsSaved && !HasEdits())
             return true;
@@ -302,6 +320,7 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
         if (saved is null)
             return false;
         open = saved;
+        wasSaved = true;
         if (!quietly)
         {
             Message = "Saved.";

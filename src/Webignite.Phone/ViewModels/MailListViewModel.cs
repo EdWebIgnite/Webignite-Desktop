@@ -186,15 +186,17 @@ public sealed partial class MailListViewModel : PhonePage
         // asked for with the button under the list, not by scrolling.
         if (IsBusy || IsSearching || noOlder || Order != MailOrder.Newest)
             return;
-        if (folderRows.Count >= showing)
+        // By the mails read, not the rows: a conversation is one row for several mails, and a filter leaves most out.
+        if (mailsRead >= mostRead)
         {
-            showing += Page;
+            showing = mostRead + Page;
             await Busy(() => Reload());
             return;
         }
-        var before = folderRows.Count;
+
+        var before = mailsRead;
         // No signal: the button under the list tries again, rather than every scroll.
-        noOlder = !await Busy(OlderAsync) || folderRows.Count == before;
+        noOlder = !await Busy(OlderAsync) || mailsRead == before;
     }
 
     [RelayCommand]
@@ -430,6 +432,9 @@ public sealed partial class MailListViewModel : PhonePage
 
     private Task newest = Task.CompletedTask;
 
+    // How many mails the list was last read from, and the most that were asked for: as many means the phone has more.
+    private int mailsRead, mostRead;
+
     private async Task ReadAgain(int? first)
     {
         if (IsSearching)
@@ -443,11 +448,13 @@ public sealed partial class MailListViewModel : PhonePage
         // Unread or flagged mail may be far down, and so is the oldest, so with a filter on or in another order the whole
         // folder is looked through.
         var most = Filter == MailFilter.All && order == MailOrder.Newest ? first ?? showing : Math.Max(showing, 5000);
-        var rows = await Task.Run(() =>
+        var (rows, read) = await Task.Run(() =>
         {
             var shown = Shown;
-            var mail = shown.SelectMany(s => Services.Store.ListMailSummaries(s.Account.Id, s.Path, most));
-            return RowsOf(shown.Count > 1 ? mail.OrderByDescending(m => m.Date).Take(most) : mail, searchResults: false, order);
+            List<MailSummary> mail = [.. shown.SelectMany(s => Services.Store.ListMailSummaries(s.Account.Id, s.Path, most))];
+            if (shown.Count > 1)
+                mail = [.. mail.OrderByDescending(m => m.Date).Take(most)];
+            return (RowsOf(mail, searchResults: false, order), mail.Count);
         });
         if (mine != reading)
         {
@@ -457,7 +464,7 @@ public sealed partial class MailListViewModel : PhonePage
             return;
         }
         // A search may have begun meanwhile.
-        folderRows = rows;
+        (folderRows, mailsRead, mostRead) = (rows, read, most);
         if (!IsSearching)
             Show(rows);
     }

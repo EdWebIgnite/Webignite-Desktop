@@ -1,0 +1,386 @@
+<!--
+  The colour sets that can be picked in the phone's Settings, laid over Palette.axaml (PhoneLooks). Each has a light
+  and a dark side, so light or dark stays a choice of its own, and each names the same colours. What a set leaves
+  out (red for a problem, green for done, the circles with initials, the tabs' colours) is Palette.axaml's in all.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- A clear blue; dark is close to the PC's blue dark set. -->
+  <ResourceDictionary x:Key="ColoursBlue">
+    <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="Canvas" Color="#F1F5FC" />
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Surface2" Color="#F4F7FD" />
+        <SolidColorBrush x:Key="Line" Color="#DCE5F3" />
+        <SolidColorBrush x:Key="Pressed" Color="#E6EEFA" />
+        <SolidColorBrush x:Key="Soft" Color="#DFE9FA" />
+        <SolidColorBrush x:Key="Text" Color="#1B2536" />
+        <SolidColorBrush x:Key="Muted" Color="#586479" />
+        <SolidColorBrush x:Key="Bar" Color="#F1F5FC" />
+        <SolidColorBrush x:Key="BarText" Color="#1B2536" />
+        <SolidColorBrush x:Key="BarMuted" Color="#586479" />
+        <SolidColorBrush x:Key="Primary" Color="#2563C9" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#2563C9" />
+        <SolidColorBrush x:Key="Mark" Color="#2563C9" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#DEE9FB" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#2563C9" />
+          <GradientStop Offset="1" Color="#5B4FD0" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#2563C9</Color>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="Canvas" Color="#17191E" />
+        <SolidColorBrush x:Key="Surface" Color="#22252C" />
+        <SolidColorBrush x:Key="Surface2" Color="#2A2E37" />
+        <SolidColorBrush x:Key="Line" Color="#363B46" />
+        <SolidColorBrush x:Key="Pressed" Color="#2F3440" />
+        <SolidColorBrush x:Key="Soft" Color="#343B49" />
+        <SolidColorBrush x:Key="Text" Color="#EAEDF3" />
+        <SolidColorBrush x:Key="Muted" Color="#A3AAB8" />
+        <SolidColorBrush x:Key="Bar" Color="#17191E" />
+        <SolidColorBrush x:Key="BarText" Color="#EAEDF3" />
+        <SolidColorBrush x:Key="BarMuted" Color="#A3AAB8" />
+        <SolidColorBrush x:Key="Primary" Color="#3B70CA" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#86ADF2" />
+        <SolidColorBrush x:Key="Mark" Color="#86ADF2" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#243554" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#3B70CA" />
+          <GradientStop Offset="1" Color="#6A5BD0" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#3B70CA</Color>
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+  </ResourceDictionary>
+  <!-- The PC's Webignite light and dark. -->
+  <ResourceDictionary x:Key="ColoursWebignite">
+    <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="Canvas" Color="#F3F4F7" />
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Surface2" Color="#EDF0F7" />
+        <SolidColorBrush x:Key="Line" Color="#DDE1EA" />
+        <SolidColorBrush x:Key="Pressed" Color="#E8EBF3" />
+        <SolidColorBrush x:Key="Soft" Color="#E1E6F2" />
+        <SolidColorBrush x:Key="Text" Color="#23283A" />
+        <SolidColorBrush x:Key="Muted" Color="#5D6478" />
+        <SolidColorBrush x:Key="Bar" Color="#F3F4F7" />
+        <SolidColorBrush x:Key="BarText" Color="#23283A" />
+        <SolidColorBrush x:Key="BarMuted" Color="#5D6478" />
+        <SolidColorBrush x:Key="Primary" Color="#586BA4" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#4F62A0" />
+        <SolidColorBrush x:Key="Mark" Color="#4F62A0" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#E3E8F5" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#586BA4" />
+          <GradientStop Offset="1" Color="#7A5BA6" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#586BA4</Color>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="Canvas" Color="#1E1F23" />
+        <SolidColorBrush x:Key="Surface" Color="#2A2C31" />
+        <SolidColorBrush x:Key="Surface2" Color="#31343A" />
+        <SolidColorBrush x:Key="Line" Color="#3A3D44" />
+        <SolidColorBrush x:Key="Pressed" Color="#363941" />
+        <SolidColorBrush x:Key="Soft" Color="#3F434B" />
+        <SolidColorBrush x:Key="Text" Color="#E8E9EC" />
+        <SolidColorBrush x:Key="Muted" Color="#A3A7B0" />
+        <SolidColorBrush x:Key="Bar" Color="#1E1F23" />
+        <SolidColorBrush x:Key="BarText" Color="#E8E9EC" />
+        <SolidColorBrush x:Key="BarMuted" Color="#A3A7B0" />
+        <SolidColorBrush x:Key="Primary" Color="#586BA4" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#9AA8D8" />
+        <SolidColorBrush x:Key="Mark" Color="#9AA8D8" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#343C58" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#586BA4" />
+          <GradientStop Offset="1" Color="#7A5BA6" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#586BA4</Color>
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+  </ResourceDictionary>
+  <!-- Sea blue, for the phone. -->
+  <ResourceDictionary x:Key="ColoursOcean">
+    <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="Canvas" Color="#EFF7FA" />
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Surface2" Color="#F2F9FB" />
+        <SolidColorBrush x:Key="Line" Color="#D6E6EC" />
+        <SolidColorBrush x:Key="Pressed" Color="#E2F0F5" />
+        <SolidColorBrush x:Key="Soft" Color="#D8EBF1" />
+        <SolidColorBrush x:Key="Text" Color="#16282F" />
+        <SolidColorBrush x:Key="Muted" Color="#50646D" />
+        <SolidColorBrush x:Key="Bar" Color="#EFF7FA" />
+        <SolidColorBrush x:Key="BarText" Color="#16282F" />
+        <SolidColorBrush x:Key="BarMuted" Color="#50646D" />
+        <SolidColorBrush x:Key="Primary" Color="#0E7490" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#0E7490" />
+        <SolidColorBrush x:Key="Mark" Color="#0E7490" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#DEF1F6" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#0E7490" />
+          <GradientStop Offset="1" Color="#2563C9" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#0E7490</Color>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="Canvas" Color="#101D23" />
+        <SolidColorBrush x:Key="Surface" Color="#18282F" />
+        <SolidColorBrush x:Key="Surface2" Color="#1E313A" />
+        <SolidColorBrush x:Key="Line" Color="#2A414B" />
+        <SolidColorBrush x:Key="Pressed" Color="#243840" />
+        <SolidColorBrush x:Key="Soft" Color="#28404A" />
+        <SolidColorBrush x:Key="Text" Color="#E1EDF1" />
+        <SolidColorBrush x:Key="Muted" Color="#93A8B1" />
+        <SolidColorBrush x:Key="Bar" Color="#101D23" />
+        <SolidColorBrush x:Key="BarText" Color="#E1EDF1" />
+        <SolidColorBrush x:Key="BarMuted" Color="#93A8B1" />
+        <SolidColorBrush x:Key="Primary" Color="#67BFD6" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#0F1D23" />
+        <SolidColorBrush x:Key="Unread" Color="#67BFD6" />
+        <SolidColorBrush x:Key="Mark" Color="#67BFD6" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#1C404C" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#67BFD6" />
+          <GradientStop Offset="1" Color="#8AAEF5" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#0F1D23" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#0F1D23" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#0F1D23" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#0F1D23" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#0F1D23" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#0F1D23" />
+        <Color x:Key="SystemAccentColor">#67BFD6</Color>
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+  </ResourceDictionary>
+  <!-- Navy; dark is the PC's Midnight. -->
+  <ResourceDictionary x:Key="ColoursMidnight">
+    <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="Canvas" Color="#EFF3FA" />
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Surface2" Color="#F3F6FB" />
+        <SolidColorBrush x:Key="Line" Color="#DAE2EF" />
+        <SolidColorBrush x:Key="Pressed" Color="#E5ECF7" />
+        <SolidColorBrush x:Key="Soft" Color="#DCE5F4" />
+        <SolidColorBrush x:Key="Text" Color="#16213A" />
+        <SolidColorBrush x:Key="Muted" Color="#56627A" />
+        <SolidColorBrush x:Key="Bar" Color="#EFF3FA" />
+        <SolidColorBrush x:Key="BarText" Color="#16213A" />
+        <SolidColorBrush x:Key="BarMuted" Color="#56627A" />
+        <SolidColorBrush x:Key="Primary" Color="#1E3A6E" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#2A549C" />
+        <SolidColorBrush x:Key="Mark" Color="#2A549C" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#DEE7F7" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#1E3A6E" />
+          <GradientStop Offset="1" Color="#2F6FA8" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#1E3A6E</Color>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="Canvas" Color="#0F1520" />
+        <SolidColorBrush x:Key="Surface" Color="#172030" />
+        <SolidColorBrush x:Key="Surface2" Color="#1C2738" />
+        <SolidColorBrush x:Key="Line" Color="#26344A" />
+        <SolidColorBrush x:Key="Pressed" Color="#223049" />
+        <SolidColorBrush x:Key="Soft" Color="#26344A" />
+        <SolidColorBrush x:Key="Text" Color="#DCE4F0" />
+        <SolidColorBrush x:Key="Muted" Color="#8E9BB0" />
+        <SolidColorBrush x:Key="Bar" Color="#0F1520" />
+        <SolidColorBrush x:Key="BarText" Color="#DCE4F0" />
+        <SolidColorBrush x:Key="BarMuted" Color="#8E9BB0" />
+        <SolidColorBrush x:Key="Primary" Color="#8AAEF5" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#0F1520" />
+        <SolidColorBrush x:Key="Unread" Color="#8AAEF5" />
+        <SolidColorBrush x:Key="Mark" Color="#8AAEF5" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#22375C" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#8AAEF5" />
+          <GradientStop Offset="1" Color="#B0B6FA" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#0F1520" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#0F1520" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#0F1520" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#0F1520" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#0F1520" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#0F1520" />
+        <Color x:Key="SystemAccentColor">#8AAEF5</Color>
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+  </ResourceDictionary>
+  <!-- Violet; dark is the PC's Dusk. -->
+  <ResourceDictionary x:Key="ColoursDusk">
+    <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="Canvas" Color="#F6F3FC" />
+        <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Surface2" Color="#F8F5FD" />
+        <SolidColorBrush x:Key="Line" Color="#E5DEF3" />
+        <SolidColorBrush x:Key="Pressed" Color="#EEE8F9" />
+        <SolidColorBrush x:Key="Soft" Color="#E9E1F8" />
+        <SolidColorBrush x:Key="Text" Color="#2A2440" />
+        <SolidColorBrush x:Key="Muted" Color="#655E7C" />
+        <SolidColorBrush x:Key="Bar" Color="#F6F3FC" />
+        <SolidColorBrush x:Key="BarText" Color="#2A2440" />
+        <SolidColorBrush x:Key="BarMuted" Color="#655E7C" />
+        <SolidColorBrush x:Key="Primary" Color="#6D4FC2" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#6D4FC2" />
+        <SolidColorBrush x:Key="Mark" Color="#6D4FC2" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#EAE2FA" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#6D4FC2" />
+          <GradientStop Offset="1" Color="#A0479B" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#6D4FC2</Color>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="Canvas" Color="#24253A" />
+        <SolidColorBrush x:Key="Surface" Color="#2C2E45" />
+        <SolidColorBrush x:Key="Surface2" Color="#33354E" />
+        <SolidColorBrush x:Key="Line" Color="#3F425E" />
+        <SolidColorBrush x:Key="Pressed" Color="#3A3C58" />
+        <SolidColorBrush x:Key="Soft" Color="#404362" />
+        <SolidColorBrush x:Key="Text" Color="#E6E2F0" />
+        <SolidColorBrush x:Key="Muted" Color="#A6A1BC" />
+        <SolidColorBrush x:Key="Bar" Color="#24253A" />
+        <SolidColorBrush x:Key="BarText" Color="#E6E2F0" />
+        <SolidColorBrush x:Key="BarMuted" Color="#A6A1BC" />
+        <SolidColorBrush x:Key="Primary" Color="#BBAEEA" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#24253A" />
+        <SolidColorBrush x:Key="Unread" Color="#BBAEEA" />
+        <SolidColorBrush x:Key="Mark" Color="#BBAEEA" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#433F66" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#BBAEEA" />
+          <GradientStop Offset="1" Color="#E3AEDC" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#24253A" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#24253A" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#24253A" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#24253A" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#24253A" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#24253A" />
+        <Color x:Key="SystemAccentColor">#BBAEEA</Color>
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+  </ResourceDictionary>
+  <!-- Honey and cream; dark is the PC's Warm. -->
+  <ResourceDictionary x:Key="ColoursWarm">
+    <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="Canvas" Color="#FAF6F0" />
+        <SolidColorBrush x:Key="Surface" Color="#FFFDFA" />
+        <SolidColorBrush x:Key="Surface2" Color="#F8F3EB" />
+        <SolidColorBrush x:Key="Line" Color="#EADFD0" />
+        <SolidColorBrush x:Key="Pressed" Color="#F3EADD" />
+        <SolidColorBrush x:Key="Soft" Color="#F0E4D2" />
+        <SolidColorBrush x:Key="Text" Color="#2E251A" />
+        <SolidColorBrush x:Key="Muted" Color="#6E604E" />
+        <SolidColorBrush x:Key="Bar" Color="#FAF6F0" />
+        <SolidColorBrush x:Key="BarText" Color="#2E251A" />
+        <SolidColorBrush x:Key="BarMuted" Color="#6E604E" />
+        <SolidColorBrush x:Key="Primary" Color="#8A5A1C" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="Unread" Color="#8A5A1C" />
+        <SolidColorBrush x:Key="Mark" Color="#8A5A1C" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#F6E8D2" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#8A5A1C" />
+          <GradientStop Offset="1" Color="#8F6A10" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFF" />
+        <Color x:Key="SystemAccentColor">#8A5A1C</Color>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="Canvas" Color="#1A1714" />
+        <SolidColorBrush x:Key="Surface" Color="#231F1B" />
+        <SolidColorBrush x:Key="Surface2" Color="#2A2520" />
+        <SolidColorBrush x:Key="Line" Color="#3A332C" />
+        <SolidColorBrush x:Key="Pressed" Color="#332C26" />
+        <SolidColorBrush x:Key="Soft" Color="#3D352D" />
+        <SolidColorBrush x:Key="Text" Color="#EDE6DD" />
+        <SolidColorBrush x:Key="Muted" Color="#A89D90" />
+        <SolidColorBrush x:Key="Bar" Color="#1A1714" />
+        <SolidColorBrush x:Key="BarText" Color="#EDE6DD" />
+        <SolidColorBrush x:Key="BarMuted" Color="#A89D90" />
+        <SolidColorBrush x:Key="Primary" Color="#E2C59D" />
+        <SolidColorBrush x:Key="OnPrimary" Color="#1A1714" />
+        <SolidColorBrush x:Key="Unread" Color="#E2C59D" />
+        <SolidColorBrush x:Key="Mark" Color="#E2C59D" />
+        <SolidColorBrush x:Key="MarkSoft" Color="#43372A" />
+        <LinearGradientBrush x:Key="BarFill" StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#E2C59D" />
+          <GradientStop Offset="1" Color="#EBD28A" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#1A1714" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#1A1714" />
+        <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#1A1714" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#1A1714" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#1A1714" />
+        <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#1A1714" />
+        <Color x:Key="SystemAccentColor">#E2C59D</Color>
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+  </ResourceDictionary>
+</ResourceDictionary>

@@ -185,6 +185,51 @@ public sealed class MailSetupTests
     });
 
     [Fact]
+    public Task Another_mailbox_picked_while_the_server_is_checked_keeps_its_password_and_cancel_saves_nothing() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        var (services, setup, _) = Open(app);
+        setup.Check = (account, _) => Task.FromResult(new MailChecked(account));
+        string[] both = ["thandi@karoocoffee.co.za", "pieter@karoocoffee.co.za"];
+        foreach (var address in both)
+        {
+            setup.StartNew();
+            (setup.Address, setup.DisplayName, setup.Password) = (address, "Karoo Coffee", "word-" + address);
+            await setup.SaveCommand.ExecuteAsync(null);
+        }
+        var (thandi, pieter) = (app.Store.ListMailAccounts().Single(a => a.Address.StartsWith("thandi", StringComparison.Ordinal)), app.Store.ListMailAccounts().Single(a => a.Address.StartsWith("pieter", StringComparison.Ordinal)));
+
+        // Hers is being checked when his is clicked: his password stays, and hers isn't changed.
+        var answer = new TaskCompletionSource<MailChecked>();
+        MailAccount? asked = null;
+        setup.Check = (account, _) =>
+        {
+            asked = account;
+            return answer.Task;
+        };
+        setup.Edit(thandi);
+        setup.UserName = "thandi.n";
+        var saving = setup.SaveCommand.ExecuteAsync(null);
+        setup.Edit(pieter);
+        answer.SetResult(new MailChecked(asked!));
+        await saving;
+        Assert.Equal("word-" + pieter.Address, services.Secrets.Read(MailService.SecretName(pieter)));
+        Assert.Equal("word-" + thandi.Address, services.Secrets.Read(MailService.SecretName(thandi)));
+        Assert.Equal((true, pieter.Address), (setup.IsOpen, setup.Address));
+        Assert.Null(app.Store.ListMailAccounts().Single(a => a.Id == thandi.Id).UserName);
+
+        // A new one cancelled while it is checked isn't added.
+        answer = new();
+        setup.StartNew();
+        (setup.Address, setup.DisplayName, setup.Password) = ("sipho@karoocoffee.co.za", "Karoo Coffee", "word");
+        saving = setup.SaveCommand.ExecuteAsync(null);
+        setup.CancelCommand.Execute(null);
+        answer.SetResult(new MailChecked(asked!));
+        await saving;
+        Assert.Equal(2, app.Store.ListMailAccounts().Count);
+    });
+
+    [Fact]
     public Task A_server_that_cant_be_reached_opens_the_server_settings() => Ui.Run(async () =>
     {
         using var app = new TestApp();

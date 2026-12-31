@@ -33,6 +33,13 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-31-undo-everywhere",
+        [
+            "The phone app has a new, brighter look, and it's yours to change: pick a style (Bright, Classic or Airy) and one of seven colours in its Settings.",
+            "A person, client, quote or invoice you delete and put back with Undo is put back on your other PC too.",
+            "Scrolling down the mail list on the phone shows all the mail already on it, with or without a connection.",
+            "A backup you unlocked to restore can be taken back: Don't restore in Settings leaves your data as it is.",
+        ], [Phone, Mail, Billing, Clients, Settings]),
         new("2026-12-31-microsoft-mail",
         [
             "Outlook.com, Hotmail, Live and Microsoft 365 mailboxes can now be added. Pick it under Which mail do you use?, click Sign in with Microsoft and sign in on Microsoft's page in your browser. Ignis never sees the password.",

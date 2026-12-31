@@ -34,7 +34,10 @@ public sealed partial class SyncService
         all.AddRange(store.ListAllEntries().Select(e => MakeShared(SyncKinds.Entry, e.Id, new Shared<MoneyEntry>(e, Stamp(e.Changed, e.Created)))));
         all.AddRange(store.ListSupplierBills().Select(b => MakeShared(SyncKinds.Bill, b.Id, new Shared<SupplierBill>(b, Stamp(b.Changed, b.Created)))));
         all.AddRange(store.ListRetainers().Select(r => MakeShared(SyncKinds.Retainer, r.Id, new Shared<Retainer>(r, Stamp(r.Changed, r.Created)))));
-        foreach (var (kind, id, at) in store.ListGone())
+        // What is here again since (put back with Undo by an Ignis that kept the note of its deletion) isn't gone. Sent
+        // both ways, the record and its deletion would take each other's place on the server at every sync.
+        var here = all.Select(r => (r.Kind, r.Id)).ToHashSet();
+        foreach (var (kind, id, at) in store.ListGone().Where(g => !here.Contains((g.Kind, g.Id))))
         {
             all.Add(kind switch
             {

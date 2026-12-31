@@ -1,0 +1,56 @@
+<!--
+  The Bright style, laid over Phone.axaml when it is picked (PhoneLooks): a coloured header, a colour for each tab,
+  pill buttons and cards that lift off the page. Only shape and which palette colour goes where: no colour of its own.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The header is a coloured block on the page, so the clock and battery above it stay on the page's own colour. -->
+  <Style Selector=".look-bright Border.topbar">
+    <Setter Property="Background" Value="{DynamicResource BarFill}" />
+    <Setter Property="CornerRadius" Value="20" />
+    <Setter Property="Margin" Value="10,4,10,8" />
+    <Setter Property="Padding" Value="8,6" />
+  </Style>
+  <Style Selector=".look-bright TextBlock.bartitle, .look-bright TextBlock.barsub">
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+  </Style>
+  <Style Selector=".look-bright ProgressBar.barbusy">
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+  </Style>
+  <Style Selector=".look-bright Button.bar">
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+  </Style>
+  <Style Selector=".look-bright Button.bar Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource OnPrimary}" />
+  </Style>
+
+  <Style Selector=".look-bright Button">
+    <Setter Property="CornerRadius" Value="22" />
+    <Setter Property="Background" Value="{DynamicResource MarkSoft}" />
+  </Style>
+  <Style Selector=".look-bright Button.primary">
+    <Setter Property="Background" Value="{DynamicResource BarFill}" />
+  </Style>
+  <Style Selector=".look-bright Button.plain">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector=".look-bright Button.bar, .look-bright Button.tool, .look-bright Button.link">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector=".look-bright Button.chip">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="CornerRadius" Value="17" />
+  </Style>
+  <Style Selector=".look-bright Button.chip.on">
+    <Setter Property="Background" Value="{DynamicResource Primary}" />
+  </Style>
+  <Style Selector=".look-bright Border.card">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="20" />
+    <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
+  </Style>
+  <Style Selector=".look-bright TextBox:not(.bare), .look-bright ComboBox, .look-bright DatePicker, .look-bright TimePicker">
+    <Setter Property="CornerRadius" Value="14" />
+  </Style>
+</Styles>

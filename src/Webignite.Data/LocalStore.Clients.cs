@@ -7,7 +7,11 @@ public sealed partial class LocalStore
 {
     private const string ClientContext = "client:";
 
-    public Client SaveClient(Client client) => Told(Put("clients", ClientContext, client.Id, client with { Updated = clock.GetUtcNow() }));
+    public Client SaveClient(Client client)
+    {
+        MarkStillHere("client", client.Id);
+        return Told(Put("clients", ClientContext, client.Id, client with { Updated = clock.GetUtcNow() }));
+    }
 
     /// <summary>A client as it came from the other PC, kept with its own time.</summary>
     public Client PutClientAsSynced(Client client) => Put("clients", ClientContext, client.Id, client);

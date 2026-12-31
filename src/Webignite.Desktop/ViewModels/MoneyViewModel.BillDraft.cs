@@ -34,12 +34,17 @@ public partial class MoneyViewModel
     [RelayCommand]
     private void StartBillByHand()
     {
+        billRun++;
+        BillBusy = false;
         billPdf = null;
         billPdfName = null;
         OnPropertyChanged(nameof(BillFileName));
         EmptyBill();
         DraftingBill = true;
     }
+
+    // Counts the bills started and put away, so what is still being read or sent for one before doesn't touch the boxes now.
+    private int billRun;
 
     // Nothing of the bill before stays in the boxes, or it could go out with this one.
     private void EmptyBill()
@@ -64,6 +69,7 @@ public partial class MoneyViewModel
     /// <summary>Reads the supplier's PDF into the boxes. Called by the page once a PDF was picked.</summary>
     public async Task StartBillAsync(string path)
     {
+        var run = ++billRun;
         EmptyBill();
         billPdf = null;
         billPdfName = Path.GetFileName(path);
@@ -72,11 +78,13 @@ public partial class MoneyViewModel
         BillBusy = true;
         try
         {
-            billPdf = await File.ReadAllBytesAsync(path);
+            var bytes = await File.ReadAllBytesAsync(path);
+            if (run != billRun)
+                return;
+            billPdf = bytes;
             var text = "";
             try
             {
-                var bytes = billPdf;
                 text = await Task.Run(() => Webignite.Tools.PdfText.Read(bytes, maxPages: 3));
             }
             catch (InvalidDataException)
@@ -92,12 +100,19 @@ public partial class MoneyViewModel
                 {
                     // Emptied first, so the other company's aren't offered when Xero can't be reached.
                     ExpenseAccounts.Clear();
-                    foreach (var account in await api.ExpenseAccountsAsync())
+                    var accounts = await api.ExpenseAccountsAsync();
+                    if (run != billRun)
+                        return;
+                    foreach (var account in accounts)
                         ExpenseAccounts.Add(account);
                     accountsFor = company;
                 }
+                if (run != billRun)
+                    return;
                 BillAccount = ExpenseAccounts.FirstOrDefault(a => a.Code == services.Settings.Xero.BillAccountCode);
             }
+            if (run != billRun)
+                return;
             var read = BillReader.Read(text, suppliers);
             BillSupplier = read.Supplier;
             BillNumber = read.Number ?? "";
@@ -112,17 +127,21 @@ public partial class MoneyViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or XeroException or HttpRequestException or TaskCanceledException)
         {
-            SayBill("Couldn't get it ready: " + e.Message, problem: true);
+            if (run == billRun)
+                SayBill("Couldn't get it ready: " + e.Message, problem: true);
         }
         finally
         {
-            BillBusy = false;
+            if (run == billRun)
+                BillBusy = false;
         }
     }
 
     [RelayCommand]
     private void CancelBill()
     {
+        billRun++;
+        BillBusy = false;
         DraftingBill = false;
         billPdf = null;
         billPdfName = null;
@@ -166,6 +185,7 @@ public partial class MoneyViewModel
             return;
         }
         services.Settings.Xero = services.Settings.Xero with { BillAccountCode = account.Code };
+        var run = billRun;
         BillBusy = true;
         AskAddSupplier = false;
         SayBill("Talking to Xero…", problem: false);
@@ -174,13 +194,18 @@ public partial class MoneyViewModel
             var result = await services.Work.Run("Drafting a bill in Xero", () => new XeroBillDrafts(api).DraftAsync(bill, account.Code, billPdf, billPdfName, addSupplier));
             switch (result)
             {
+                case XeroBillDrafts.Result.NeedsSupplier when run != billRun:
+                    break; // cancelled meanwhile
                 case XeroBillDrafts.Result.NeedsSupplier needs:
                     AskAddSupplier = needs.Question.Contains("Add them", StringComparison.Ordinal);
                     SayBill(needs.Question, problem: true);
                     break;
                 case XeroBillDrafts.Result.Done done:
-                    DraftingBill = false;
-                    billPdf = null;
+                    if (run == billRun)
+                    {
+                        DraftingBill = false;
+                        billPdf = null;
+                    }
                     await services.XeroBills.RunAsync();
                     RefreshBills();
                     BillsRead = done.Problem ?? $"Bill from {bill.Supplier} for {Money.Show(bill.Total!.Value)} is a draft in Xero. Approve it there.";
@@ -189,11 +214,13 @@ public partial class MoneyViewModel
         }
         catch (Exception e) when (e is XeroException or HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
-            SayBill("Couldn't draft it in Xero: " + e.Message, problem: true);
+            if (run == billRun)
+                SayBill("Couldn't draft it in Xero: " + e.Message, problem: true);
         }
         finally
         {
-            BillBusy = false;
+            if (run == billRun)
+                BillBusy = false;
         }
     }
 

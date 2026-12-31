@@ -7,9 +7,17 @@ public static class MailLink
     public static OutgoingMail? Start(Uri link, string accountId)
     {
         ArgumentNullException.ThrowIfNull(link);
-        if (!link.IsAbsoluteUri || !link.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase))
+        return link.IsAbsoluteUri ? Start(link.OriginalString, accountId) : null;
+    }
+
+    /// <summary>The same from the link as text: .NET's own Uri turns away links that Android and web pages use all the time.</summary>
+    public static OutgoingMail? Start(string link, string accountId)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        const string scheme = "mailto:";
+        if (!link.TrimStart().StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
             return null;
-        var text = link.OriginalString[(link.OriginalString.IndexOf(':', StringComparison.Ordinal) + 1)..];
+        var text = link.TrimStart()[scheme.Length..];
         var question = text.IndexOf('?', StringComparison.Ordinal);
         var to = Read(question < 0 ? text : text[..question]);
         List<MailPerson> cc = [], bcc = [];

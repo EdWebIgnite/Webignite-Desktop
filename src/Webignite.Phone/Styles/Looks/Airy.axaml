@@ -1,0 +1,18 @@
+<!--
+  The Airy style, laid over Phone.axaml when it is picked (PhoneLooks): more room, flat cards and softly filled boxes,
+  as on the PC; its larger text is set by name in PhoneLooks. No colour of its own.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector=".look-airy Border.topbar">
+    <Setter Property="Padding" Value="8,12" />
+  </Style>
+  <Style Selector=".look-airy Border.card">
+    <Setter Property="Padding" Value="22" />
+    <Setter Property="CornerRadius" Value="14" />
+  </Style>
+  <Style Selector=".look-airy TextBox:not(.bare), .look-airy ComboBox, .look-airy DatePicker, .look-airy TimePicker">
+    <Setter Property="MinHeight" Value="50" />
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+  </Style>
+</Styles>

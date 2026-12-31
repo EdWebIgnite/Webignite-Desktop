@@ -263,8 +263,9 @@ public sealed class PhoneServices : IAsyncDisposable
     /// </summary>
     public void SignedInTo(string workspaceId)
     {
+        // Only what was kept goes: the personal key is this sign-in's own, given a moment ago with the PC's code.
         if (SignedOut is { KeptUnsent: true } before && before.WorkspaceId != workspaceId)
-            Forget(null);
+            ForgetWhatCameOver(null);
         Store.SetSetting<PhoneSignedOut?>(SignedOutName, null);
     }
 
@@ -388,8 +389,13 @@ public sealed class PhoneServices : IAsyncDisposable
 
     private void Forget(IReadOnlyCollection<string>? unsent)
     {
-        Store.ForgetBusiness(unsent);
+        ForgetWhatCameOver(unsent);
         Account.ForgetPersonalKey();
+    }
+
+    private void ForgetWhatCameOver(IReadOnlyCollection<string>? unsent)
+    {
+        Store.ForgetBusiness(unsent);
         // The currency came with the business's settings, which went too.
         UseCurrency();
     }

@@ -83,7 +83,7 @@
         <Button Classes="chip" Command="{Binding ChooseOrderCommand}" ToolTip.Tip="Change the order">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Path Classes="icon" Data="{StaticResource Icon.Sort}" Width="14" Height="14" Stretch="Uniform" />
-            <TextBlock Text="{Binding OrderText}" VerticalAlignment="Center" />
+            <TextBlock Classes="small" Text="{Binding OrderText}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </StackPanel>
@@ -96,10 +96,6 @@
       </Grid>
     </Border>
     <Panel>
-      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
-        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
-        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" IsVisible="{Binding !IsSearching}" />
-      </StackPanel>
       <!-- Pull the list down to check for mail. -->
       <RefreshContainer x:Name="Pull" PullDirection="TopToBottom">
       <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
@@ -124,6 +120,11 @@
         </StackPanel>
       </ScrollViewer>
       </RefreshContainer>
+      <!-- Over the list, not under it, so Check again takes the tap; the words let a pull through. -->
+      <StackPanel VerticalAlignment="Center" Margin="32" Spacing="8" IsVisible="{Binding IsEmpty}">
+        <TextBlock IsHitTestVisible="False" Classes="muted" HorizontalAlignment="Center" Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="link" HorizontalAlignment="Center" Content="Check again" Command="{Binding RefreshCommand}" IsVisible="{Binding !IsSearching}" />
+      </StackPanel>
       <Button Classes="primary write" Command="{Binding WriteCommand}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
               Margin="0,0,16,20" Padding="20,14" CornerRadius="16">
         <StackPanel Orientation="Horizontal" Spacing="8">

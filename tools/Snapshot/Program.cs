@@ -648,6 +648,10 @@ var settingsPage = (SettingsViewModel)vm.Current.Page;
 settingsPage.Refresh();
 settingsPage.Open("backups");
 Save("settings-backups");
+// A backup unlocked, waiting for the restart, with the way out.
+settingsPage.RestoreReady = true;
+Save("settings-backups-restore");
+settingsPage.RestoreReady = false;
 settingsPage.Open("shortcuts");
 Dispatcher.UIThread.RunJobs();
 Check("Settings has the shortcuts in a section of their own", settingsPage.ShowShortcuts && settingsPage.Shortcuts.Groups.Count > 5);

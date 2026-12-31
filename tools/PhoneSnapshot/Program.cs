@@ -3,6 +3,7 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -31,6 +32,7 @@ var services = new PhoneServices(phone)
     // The update check finds a newer Ignis on "GitHub", so Mailboxes shows its offer; nothing goes out to the internet.
     FetchReleases = _ => Task.FromResult("""[{"tag_name":"phone-43","name":"Ignis 0.1.43","assets":[{"name":"ignis.apk","browser_download_url":"https://github.com/EdWebIgnite/Webignite-Desktop/releases/download/phone-43/ignis.apk"}]}]"""),
 };
+PhoneLooks.Apply(services);
 var shell = new PhoneShell(services);
 var window = new Window { Width = 412, Height = 860, Content = new ShellView { DataContext = shell } };
 window.Show();
@@ -407,12 +409,44 @@ Check("Always dark is picked and kept", PhoneLooks.Get(shell.Services) == PhoneL
 Save("settings-dark");
 settings.LooksLight = true;
 Settle();
+
+// The looks: each colour set and each style, picked in Settings, put on the screen at once and kept.
+foreach (var choice in settings.Colours)
+{
+    settings.PickColoursCommand.Execute(choice);
+    Settle();
+    Check($"{choice.Name}: picked, marked and kept", PhoneLooks.Colours(shell.Services) == choice.Colours && settings.Colours.Single(c => c.IsPicked).Colours == choice.Colours);
+}
+foreach (var style in Enum.GetValues<PhoneStyle>())
+{
+    settings.PickStyleCommand.Execute(style);
+    Settle();
+    Check($"{style}: picked and kept", PhoneLooks.Style(shell.Services) == style);
+    if (window.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(v => v.IsEffectivelyVisible && v.Extent.Height > v.Viewport.Height) is { } page)
+        page.ScrollToEnd();
+    Settle();
+    Save("settings-looks-" + style.ToString().ToLowerInvariant());
+}
+settings.PickStyleCommand.Execute(PhoneStyle.Bright);
+settings.PickColoursCommand.Execute(settings.Colours[0]);
+Settle();
 shell.Back();
 
 var mailboxesPage = (MailboxesViewModel)shell.Current!;
 Check("With two mailboxes, Mailboxes starts with All inboxes", mailboxesPage.HasAllInboxes);
 mailboxesPage.OpenAllInboxesCommand.Execute(null);
 var all = (MailListViewModel)shell.Current!;
+Settle();
+// An empty list offers Check again, which the list lies over: a tap has to reach it.
+all.ShowOnlyCommand.Execute(MailFilter.Important);
+Settle();
+// A tap goes by what was last drawn.
+window.CaptureRenderedFrame()?.Dispose();
+var again = window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible && b.Content as string == "Check again");
+Check("An empty list's Check again takes a tap", again?.TranslatePoint(new Point(again.Bounds.Width / 2, again.Bounds.Height / 2), window) is { } spot
+    && window.InputHitTest(spot) is Visual hit && (hit == again || hit.GetVisualAncestors().Contains(again)));
+all.ShowOnlyCommand.Execute(MailFilter.All);
+Settle();
 while (all.IsBusy)
     Settle();
 all.Message = "";
@@ -572,6 +606,18 @@ shell.Home();
 Settle();
 Check("Signed in, Mail, My day, Calendar, Clients and Billing show along the bottom", shell.ShowsTabs && shell.OnMail);
 Save("inbox-signed-in");
+// The inbox in each colour set, light and dark.
+foreach (var look in (PhoneLook[])[PhoneLook.Light, PhoneLook.Dark])
+{
+    PhoneLooks.Apply(look);
+    foreach (var colours in Enum.GetValues<PhoneColours>())
+    {
+        PhoneLooks.Apply(colours);
+        Save($"colours-{colours}-{look}".ToLowerInvariant());
+    }
+}
+PhoneLooks.Apply(shell.Services);
+Settle();
 shell.ShowClientsCommand.Execute(null);
 Settle();
 var clientsPage = (ClientsViewModel)shell.Current!;
@@ -846,6 +892,24 @@ void Save(string name)
     using var file = File.Create(Path.Combine(output, "phone-" + name + ".png"));
     frame?.Save(file, new PngBitmapEncoderOptions());
     Console.WriteLine("Saved phone-" + name);
+    Narrow(name);
+}
+
+// The same screen on a narrow phone, 360 wide: no button may be cut off by the side of the screen or its card.
+void Narrow(string name)
+{
+    window.Width = 360;
+    Settle();
+    var cut = window.GetVisualDescendants().OfType<Button>()
+        .Where(b => b.IsEffectivelyVisible && b.Bounds.Width > 0 && !b.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.Classes.Contains("chips")))
+        .Where(b => b.TranslatePoint(new Point(b.Bounds.Width, 0), window) is { } right && (right.X > 360.5 || right.X - b.Bounds.Width < -20.5)
+            || b.GetVisualAncestors().OfType<Border>().FirstOrDefault(a => a.Classes.Contains("card") || a.Classes.Contains("problem")) is { } card
+                && b.TranslatePoint(new Point(b.Bounds.Width, 0), card) is { } edge && edge.X > card.Bounds.Width + 0.5)
+        .Select(b => b.Content as string ?? ToolTip.GetTip(b) as string ?? b.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text ?? "a button").ToList();
+    if (cut.Count > 0)
+        Check($"On a narrow phone {name} cuts off: {string.Join(", ", cut)}", false);
+    window.Width = 412;
+    Settle();
 }
 
 // Five clients, their people, the quotes and invoices the PC would send over, and my tasks.

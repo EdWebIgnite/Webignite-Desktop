@@ -172,5 +172,12 @@ public sealed class PhoneOutsideTests : IAsyncDisposable
         Assert.Contains("thandi@karoo.example", written.To, StringComparison.Ordinal);
         Assert.Equal("Menu & hours", written.Subject);
         Assert.StartsWith("Hi there", written.Body, StringComparison.Ordinal);
+
+        // Who it goes to can also stand after the question mark, and so can who gets a blind copy.
+        shell.WriteFrom("mailto:?to=thandi@karoo.example&bcc=books@karoo.example&subject=Hours");
+        written = Assert.IsType<ComposeViewModel>(shell.Current);
+        Assert.Contains("thandi@karoo.example", written.To, StringComparison.Ordinal);
+        Assert.Contains("books@karoo.example", written.Bcc, StringComparison.Ordinal);
+        Assert.True(written.ShowsCc);
     }
 }
