@@ -18,7 +18,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
 {
     private readonly AppServices services;
     private readonly DispatcherTimer reloadSoon = new() { Interval = TimeSpan.FromMilliseconds(300) };
-    private FileSystemWatcher? watcher;
+    private FolderWatch? watcher;
     private IReadOnlyList<FileEntry> entries = [];
     private bool loaded;
     private bool disposed;
@@ -766,43 +766,32 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         StopWatching();
         try
         {
-            watcher = new FileSystemWatcher(Folder)
+            FolderWatch? mine = null;
+            mine = watcher = new FolderWatch(Folder, path => Dispatcher.UIThread.Post(() =>
             {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                IncludeSubdirectories = false,
-            };
-            watcher.Created += Changed;
-            watcher.Deleted += Changed;
-            watcher.Renamed += Changed;
-            watcher.Changed += Changed;
-            watcher.EnableRaisingEvents = true;
+                if (watcher == mine)
+                    Changed(path);
+            }));
         }
-        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or PlatformNotSupportedException)
+        catch (Exception e) when (FolderWatch.CantWatch(e))
         {
-            StopWatching();
+            // It is read again whenever it is opened or F5 is pressed.
         }
     }
 
     // Folders in this one with something new in them, to be added up again in Space.
     private readonly HashSet<string> changedFolders = new(StringComparer.OrdinalIgnoreCase);
 
-    private void Changed(object sender, FileSystemEventArgs e) => Dispatcher.UIThread.Post(() =>
+    private void Changed(string path)
     {
-        changedFolders.Add(e.FullPath);
+        changedFolders.Add(path);
         reloadSoon.Stop();
         reloadSoon.Start();
-    });
+    }
 
     private void StopWatching()
     {
-        if (watcher is null)
-            return;
-        watcher.EnableRaisingEvents = false;
-        watcher.Created -= Changed;
-        watcher.Deleted -= Changed;
-        watcher.Renamed -= Changed;
-        watcher.Changed -= Changed;
-        watcher.Dispose();
+        watcher?.Dispose();
         watcher = null;
     }
 

@@ -113,7 +113,7 @@ public static class FolderOffers
         {
             if (Directory.Exists(to))
                 return $"There is a folder called {Path.GetFileName(to)} there already.";
-            Directory.Move(from, to);
+            FileOps.MoveFolder(from, to);
             Moved(services, [(from, to)]);
             return null;
         }

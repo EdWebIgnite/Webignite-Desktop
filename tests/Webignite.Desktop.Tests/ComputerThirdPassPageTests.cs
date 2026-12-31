@@ -47,6 +47,28 @@ public sealed class ComputerThirdPassPageTests : IDisposable
         Assert.Equal([Path.Combine(now, "plan.txt")], app.Services.Settings.FileRecents);
     });
 
+    [Fact] // C66: Windows refuses to rename or bin a folder while one in it is watched
+    public Task Folders_watched_here_are_let_go_of_while_the_one_they_are_in_moves() => Ui.Run(() =>
+    {
+        Put("Quotes/2026/plan.txt");
+        Put("Quotes and more/a.txt");
+        var changes = new List<string>();
+        using var inside = new FolderWatch(Path.Combine(root, "Quotes", "2026"), changes.Add);
+        using var beside = new FolderWatch(Path.Combine(root, "Quotes and more"), _ => { });
+        using (FolderWatch.LetGoIn([Path.Combine(root, "Quotes")]))
+        {
+            using (FolderWatch.LetGoIn([inside.Folder]))
+                Assert.Equal((false, true), (inside.IsOn, beside.IsOn));
+            Assert.False(inside.IsOn);
+        }
+        Assert.True(inside.IsOn);
+        Assert.Contains(inside.Folder, changes); // read again
+
+        FileOps.MoveOne(Path.Combine(root, "Quotes"), Path.Combine(root, "Offers"));
+        Assert.True(Directory.Exists(Path.Combine(root, "Offers", "2026")));
+        Assert.False(inside.IsOn);
+    });
+
     [Fact] // C71
     public Task A_search_in_a_folder_that_has_gone_ends() => Ui.Run(async () =>
     {

@@ -182,6 +182,7 @@ public static class FileOps
     private static void CopyAcross(string from, string to)
     {
         CopyFolder(from, to);
+        using var letGo = FolderWatch.LetGoIn([from]);
         Directory.Delete(from, recursive: true);
     }
 
@@ -204,6 +205,16 @@ public static class FileOps
         }
     }
 
+    /// <summary>
+    /// Gives a folder its new place on the same drive. Panes and widgets of ours watching a folder in it let go first,
+    /// as Windows refuses while anything in it is open.
+    /// </summary>
+    public static void MoveFolder(string from, string to)
+    {
+        using var letGo = FolderWatch.LetGoIn([from]);
+        Directory.Move(from, to);
+    }
+
     /// <summary>Moves one file or folder to exactly this path, across drives too.</summary>
     public static void MoveOne(string from, string to)
     {
@@ -216,7 +227,7 @@ public static class FileOps
             }
             try
             {
-                Directory.Move(from, to);
+                MoveFolder(from, to);
             }
             catch (IOException e) when (e.HResult == CrossDevice && !OperatingSystem.IsWindows())
             {
@@ -314,6 +325,7 @@ public static class FileOps
         var all = paths.ToList();
         if (all.Count == 0)
             return Deleted.Kept;
+        using var letGo = FolderWatch.LetGoIn(all);
         if (OperatingSystem.IsWindows())
         {
             var binned = all.Where(HasBin).ToList();
@@ -399,7 +411,7 @@ public static class FileOps
     private static IEnumerable<string> Names(string folder) =>
         Directory.Exists(folder) ? Directory.EnumerateFileSystemEntries(folder).Select(p => Path.GetFileName(p)) : [];
 
-    private static bool IsInside(string folder, string maybeParent)
+    internal static bool IsInside(string folder, string maybeParent)
     {
         var a = Path.GetFullPath(folder).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
         var b = Path.GetFullPath(maybeParent).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;

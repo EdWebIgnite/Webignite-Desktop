@@ -863,7 +863,7 @@ public sealed partial class FilesBody : WidgetBody
     private readonly string widgetId;
     private readonly AppServices services;
     private readonly MyPagesViewModel page;
-    private FileSystemWatcher? watcher;
+    private Webignite.Desktop.Files.FolderWatch? watcher;
     private readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private int reading;
 
@@ -885,9 +885,13 @@ public sealed partial class FilesBody : WidgetBody
         };
         Folder = MyPages.StartFolder(widget.Target, Directory.Exists, FocusFolder(services, focus) ?? Webignite.Desktop.Files.FileOps.ClientRoot(services.Settings.Files),
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        services.FilesMoved += Follow;
         Watch();
         Refresh();
     }
+
+    // Renamed or moved in Files: the widget goes along.
+    private void Follow(IReadOnlyList<(string From, string To)> moves) => Go(Webignite.Core.Files.FilePaths.Follow(Folder, moves));
 
     // The project's folder when it is known for sure, else its client's.
     private static string? FocusFolder(AppServices services, PageFocus? focus)
@@ -979,33 +983,21 @@ public sealed partial class FilesBody : WidgetBody
             return;
         try
         {
-            watcher = new FileSystemWatcher(Folder)
-            {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite,
-                IncludeSubdirectories = false,
-            };
-            var watching = watcher;
-            watcher.Created += (_, _) => Dispatcher.UIThread.Post(Settle);
-            watcher.Deleted += (_, _) => Dispatcher.UIThread.Post(Settle);
-            watcher.Changed += (_, _) => Dispatcher.UIThread.Post(Settle);
-            watcher.Renamed += (_, _) => Dispatcher.UIThread.Post(Settle);
+            Webignite.Desktop.Files.FolderWatch? watching = null;
             // Too many changes at once, or the folder gone or unreachable for a moment: read it again and watch
             // it afresh, unless the widget has moved on to another folder or been let go meanwhile.
-            watcher.Error += (_, e) => Dispatcher.UIThread.Post(() =>
+            watching = watcher = new Webignite.Desktop.Files.FolderWatch(Folder, _ => Dispatcher.UIThread.Post(Settle), e => Dispatcher.UIThread.Post(() =>
             {
                 if (disposed || !ReferenceEquals(watcher, watching))
                     return;
-                Webignite.Data.AppLog.Write("Watching a folder for the Files widget", e.GetException());
+                Webignite.Data.AppLog.Write("Watching a folder for the Files widget", e);
                 Watch();
                 Refresh();
-            });
-            watcher.EnableRaisingEvents = true;
+            }));
         }
-        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or PlatformNotSupportedException)
+        catch (Exception e) when (Webignite.Desktop.Files.FolderWatch.CantWatch(e))
         {
             Webignite.Data.AppLog.Write("Watching a folder for the Files widget", e);
-            watcher?.Dispose();
-            watcher = null;
         }
     }
 
@@ -1022,6 +1014,7 @@ public sealed partial class FilesBody : WidgetBody
     {
         disposed = true;
         settle.Stop();
+        services.FilesMoved -= Follow;
         watcher?.Dispose();
         watcher = null;
         base.Dispose();
