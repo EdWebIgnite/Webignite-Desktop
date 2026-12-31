@@ -53,7 +53,9 @@ public static class WhatsNew
             "The speed test says what would help again, such as smaller pictures, now that Google gives its advice another way.",
             "A diary you rename in Settings keeps its colour and Google calendar, and one you take out can be put back with Undo.",
             "Connecting Xero has Stop waiting, for when you closed the browser.",
-        ], [Billing, Clients, Assistants, Mail, Planner, Files, Tools, Web, Settings]),
+            "Ctrl+K finds projects and the tasks in them.",
+            "A tab or window with only a client, project, invoice or Settings open closes when you close it, and what you typed is saved.",
+        ], [Billing, Clients, Assistants, Mail, Planner, Files, Tools, Web, Settings, Overview, Shell]),
         new("2026-12-31-undo-everywhere",
         [
             "The phone app has a new, brighter look, and it's yours to change: pick a style (Bright, Classic or Airy) and one of seven colours in its Settings.",

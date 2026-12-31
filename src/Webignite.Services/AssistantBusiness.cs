@@ -680,7 +680,7 @@ public sealed class AssistantBusiness
     {
         var book = notes.Notebooks().FirstOrDefault(b => b.Id == n.NotebookId)?.Name ?? "";
         return new NoteLine(n.Id, NoteRules.Name(n), book, n.Folder, n.ClientId is { } id ? clients.Get(id)?.Name : null, n.Pinned,
-            n.Changed.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), n.Text.Length > 160 ? n.Text[..160] + "…" : n.Text);
+            clock.When(n.Changed), n.Text.Length > 160 ? n.Text[..160] + "…" : n.Text);
     }
 
     private static EventLine Line(CalendarEvent e) => new(e.Id, e.Title, AssistantLookup.Day(e.Date)!, Clock(e.Start), Clock(e.End), e.Location, e.Customer, e.Notes);

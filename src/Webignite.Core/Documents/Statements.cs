@@ -91,6 +91,20 @@ public static class Statements
     }
 
     /// <summary>
+    /// What a client owes in Xero as last read from there, for a statement made while Xero can't be asked: "R 1 200.00 on 2
+    /// invoices in Xero". Null when nothing is.
+    /// </summary>
+    public static string? OwedInXero(IReadOnlyList<string> names, IEnumerable<StoredDocument> documents, string? companyId = null)
+    {
+        var keys = names.Select(Key).ToHashSet(StringComparer.Ordinal);
+        var all = documents as IReadOnlyCollection<StoredDocument> ?? [.. documents];
+        var main = CompanyBilling.ForCustomer(all, names);
+        var owed = all.Where(d => d.Own is null && d.Xero.Id is not null && d.Document.Kind == DocumentKind.Invoice && keys.Contains(Key(d.Document.Customer.Name))
+            && Receivables.Outstanding(d) > 0 && (companyId is null || (d.Document.CompanyId ?? main ?? companyId) == companyId)).ToList();
+        return owed.Count == 0 ? null : $"{Money.ShowSum(owed, Receivables.Outstanding)} on {(owed.Count == 1 ? "an invoice" : $"{owed.Count} invoices")} in Xero";
+    }
+
+    /// <summary>
     /// The lines of one statement: what is owed on invoices made here, then Xero's own, each invoice once. One taken over
     /// from Xero that Xero still has as approved is counted here, where its payments are recorded now.
     /// </summary>

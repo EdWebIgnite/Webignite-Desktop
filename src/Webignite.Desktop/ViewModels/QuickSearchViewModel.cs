@@ -6,7 +6,7 @@ using Webignite.Core.Search;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>
-/// Ctrl+K: one box that finds clients, quotes, invoices, mail, to-dos, notes, site logins, files and renewals, and
+/// Ctrl+K: one box that finds clients, projects and tasks, quotes, invoices, mail, to-dos, notes, site logins, files and renewals, and
 /// the app's pages, tools and Settings sections.
 /// Files are found by name, by tag, and (once typing stops) by the words inside them.
 /// </summary>
@@ -80,11 +80,14 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
     public void Show()
     {
         var at = ++opening;
+        var projects = pageOff?.Invoke(Page.Projects) != true;
         opened = new SearchSources
         {
             Clients = services.Clients.List(),
             Documents = services.Documents.List(),
             Tasks = services.Store.ListTasks(),
+            Projects = projects ? services.Projects.Projects() : [],
+            ProjectTasks = projects ? services.Projects.EveryTask() : [],
             Notes = services.Notes.List(),
             Logins = services.Clients.AllLogins(),
             People = services.Contacts.List(),
@@ -244,11 +247,11 @@ public sealed partial class QuickSearchViewModel(AppServices services, Action<Se
     private void Refresh()
     {
         // The one picked stays picked as more results come in, so arrowing down isn't undone.
-        var picked = Chosen is { } c ? (c.Kind, c.Title, c.FilePath) : default;
+        var picked = Chosen;
         Results.Clear();
         foreach (var hit in QuickSearch.Find(Query, Sources()))
             Results.Add(hit);
-        Chosen = Results.FirstOrDefault(h => (h.Kind, h.Title, h.FilePath) == picked) ?? Results.FirstOrDefault();
+        Chosen = Results.FirstOrDefault(h => picked is not null && h.IsSame(picked)) ?? Results.FirstOrDefault();
         SayWhetherFound();
         OnPropertyChanged(nameof(ShowHint));
     }

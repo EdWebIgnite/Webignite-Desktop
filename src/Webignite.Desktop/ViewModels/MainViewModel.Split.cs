@@ -101,7 +101,7 @@ public partial class MainViewModel
     {
         if (Beside is not { } host)
             return;
-        if (host.IsBuilt && host.Page is IHoldsWork { HoldsWork: true })
+        if (!host.ReadyToClose())
         {
             PutBesideBack();
             return;
@@ -129,7 +129,7 @@ public partial class MainViewModel
         if (Beside is not { } beside)
             return;
         var main = Current;
-        if (main.IsBuilt && main.Page is IHoldsWork { HoldsWork: true })
+        if (!main.ReadyToClose())
         {
             services.ShowNote?.Invoke($"{main.Title} has work open", "Save it or put it away first, then close this side.", null);
             return;

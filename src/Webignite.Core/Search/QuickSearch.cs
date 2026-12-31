@@ -4,11 +4,12 @@ using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
 using Webignite.Core.Notes;
+using Webignite.Core.Projects;
 using Webignite.Core.Tasks;
 
 namespace Webignite.Core.Search;
 
-public enum HitKind { Client, Person, Quote, Invoice, Mail, Todo, Note, Login, File, Page, Setting }
+public enum HitKind { Client, Person, Project, Quote, Invoice, Mail, Todo, ProjectTask, Note, Login, File, Page, Setting }
 
 /// <summary>
 /// A page, a tool or a Settings section, so typing its name ("renewals", "backups") goes there. The key is the app's own
@@ -25,6 +26,8 @@ public sealed record SearchHit(HitKind Kind, string Title, string Detail, int Sc
     public TaskItem? Task { get; init; }
     public Note? Note { get; init; }
     public Person? Person { get; init; }
+    public Project? Project { get; init; }
+    public ProjectTask? ProjectTask { get; init; }
 
     /// <summary>A site login, found by its site name, address, username or notes. Never by its password.</summary>
     public SiteLogin? Login { get; init; }
@@ -37,6 +40,12 @@ public sealed record SearchHit(HitKind Kind, string Title, string Detail, int Sc
     /// <summary>The page, tool or Settings section a Page or Setting hit opens.</summary>
     public SearchPlace? Place { get; init; }
 
+    /// <summary>Whether two hits are the same thing, also when their words are alike, such as two mails with one subject.</summary>
+    public bool IsSame(SearchHit other) => Kind == other.Kind && Equals(Id, other.Id);
+
+    private object? Id => Client?.Id ?? Person?.Id ?? Project?.Id ?? Document?.Id ?? Task?.Id ?? ProjectTask?.Id ?? Note?.Id ?? Login?.Id ?? FilePath ?? Place?.Key
+        ?? (object?)(Mail is { } m ? (m.AccountId, m.Folder, m.Uid) : null);
+
     public string KindLabel => Kind switch
     {
         HitKind.Page => "Page",
@@ -46,7 +55,8 @@ public sealed record SearchHit(HitKind Kind, string Title, string Detail, int Sc
         HitKind.Quote => "Quote",
         HitKind.Invoice => "Invoice",
         HitKind.Mail => "Mail",
-        HitKind.Todo => "Task",
+        HitKind.Todo or HitKind.ProjectTask => "Task",
+        HitKind.Project => "Project",
         HitKind.Note => "Note",
         HitKind.Login => "Site login",
         _ => "File",
@@ -60,6 +70,11 @@ public sealed record SearchSources
     public IReadOnlyList<StoredDocument> Documents { get; init; } = [];
     public IReadOnlyList<MailSummary> Mail { get; init; } = [];
     public IReadOnlyList<TaskItem> Tasks { get; init; } = [];
+
+    public IReadOnlyList<Project> Projects { get; init; } = [];
+
+    /// <summary>The tasks in the projects; done ones are left out by the search.</summary>
+    public IReadOnlyList<ProjectTask> ProjectTasks { get; init; } = [];
 
     /// <summary>Notes, Deleted ones left out by the search.</summary>
     public IReadOnlyList<Note> Notes { get; init; } = [];
@@ -80,7 +95,7 @@ public sealed record SearchSources
 }
 
 /// <summary>
-/// Search across clients, quotes, invoices, mail, to-dos, notes, site logins, files and renewals, and the app's
+/// Search across clients, projects and their tasks, quotes, invoices, mail, to-dos, notes, site logins, files and renewals, and the app's
 /// own pages, tools and Settings sections. Every word typed must appear somewhere;
 /// a match at the start of the title ranks highest. Accents and case don't matter.
 /// </summary>
@@ -105,6 +120,10 @@ public static class QuickSearch
             h => Join(string.Join(" ", h.Person!.Emails.Select(e => e.Value)), string.Join(" ", h.Person.Phones.Select(e => e.Value)),
                 string.Join(" ", h.Person.Groups), h.Person.Notes));
 
+        Add(hits, words, Everyday.Hidden(sources.Projects).Select(p => new SearchHit(HitKind.Project, p.Name,
+            Join(ClientName(sources.Clients, p.ClientId), p.Due?.ToString("d MMM yyyy", CultureInfo.InvariantCulture)), 0) { Project = p }),
+            h => h.Project!.Notes);
+
         foreach (var kind in new[] { DocumentKind.Quote, DocumentKind.Invoice })
         {
             Add(hits, words, sources.Documents.Where(d => d.Document.Kind == kind).Select(d => new SearchHit(
@@ -123,6 +142,11 @@ public static class QuickSearch
         Add(hits, words, sources.Tasks.Where(t => !t.Done).Select(t => new SearchHit(HitKind.Todo, t.Title,
             Join(t.Customer, t.Due?.ToString("d MMM yyyy", CultureInfo.InvariantCulture)), 0) { Task = t }),
             h => h.Task!.Notes ?? "");
+
+        var projects = sources.Projects.ToDictionary(p => p.Id, StringComparer.Ordinal);
+        Add(hits, words, sources.ProjectTasks.Where(t => !t.Done).Select(t => new SearchHit(HitKind.ProjectTask, t.Title,
+            Join(projects.GetValueOrDefault(t.ProjectId)?.Name, t.Due?.ToString("d MMM yyyy", CultureInfo.InvariantCulture)), 0) { ProjectTask = t }),
+            h => Join(h.ProjectTask!.Notes, string.Join(" ", h.ProjectTask.Tags), ClientName(sources.Clients, h.ProjectTask.ClientId)));
 
         Add(hits, words, sources.Notes.Where(n => n.Deleted is null).OrderByDescending(n => n.Changed).Select(n => new SearchHit(HitKind.Note,
             NoteRules.Name(n), Join(ClientName(sources.Clients, n.ClientId), n.Folder), 0) { Note = n }),

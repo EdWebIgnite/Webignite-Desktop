@@ -128,10 +128,13 @@ public static class MorningSummary
         foreach (var renewal in input.Renewals.Where(r => RenewalRules.State(r, today) == RenewalState.Overdue).OrderBy(r => r.RenewsOn))
             lines.Add(new($"{renewal.Name} was due for renewal {On(renewal.RenewsOn, today)}.", SummaryTarget.Renewals, Problem: true) { Key = string.Create(CultureInfo.InvariantCulture, $"renewal:{renewal.Id}:{renewal.RenewsOn:yyyy-MM-dd}:late") });
 
-        var waiting = Approvals.Waiting(input.Documents).Count;
+        var approvals = Approvals.Waiting(input.Documents);
+        var waiting = approvals.Count;
         if (waiting > 0)
             lines.Add(new(waiting == 1 ? "1 quote or invoice is waiting for your approval." : $"{waiting} quotes and invoices are waiting for your approval.",
-                SummaryTarget.Approvals));
+                SummaryTarget.Approvals)
+                // By the newest of them: dismissed, it stays away until another one comes in.
+                { Key = string.Create(CultureInfo.InvariantCulture, $"approvals:{approvals.Max(w => w.Stored.Created).UtcTicks}") });
 
         // Client details Claude or ChatGPT suggested: nothing changed yet, so they wait for a yes.
         foreach (var client in input.Clients.Where(c => c.Suggested is { } s && ClientSuggestions.Changes(c, s).Count > 0).OrderBy(c => c.Suggested!.At))
@@ -159,7 +162,7 @@ public static class MorningSummary
                 });
             }
             if (due.Count > MaxChaseLines)
-                lines.Add(new($"{due.Count - MaxChaseLines} more clients are due a statement. Open a client to draft theirs.", SummaryTarget.Clients));
+                lines.Add(new($"{due.Count - MaxChaseLines} more clients are due a statement. Open a client to draft theirs.", SummaryTarget.Clients) { Key = string.Create(CultureInfo.InvariantCulture, $"statement:more:{today:yyyy-MM}") });
         }
 
         lines.AddRange(WaitingOnReply(input));

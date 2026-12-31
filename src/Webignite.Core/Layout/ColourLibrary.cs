@@ -138,7 +138,7 @@ public enum EventKind
 }
 
 /// <summary>The small fixed set of entry kinds, their names and colours, and the guess made from an entry.</summary>
-public static class EventKinds
+public static partial class EventKinds
 {
     public static IReadOnlyList<EventKind> All { get; } = Enum.GetValues<EventKind>();
 
@@ -167,9 +167,15 @@ public static class EventKinds
         _ => "#586BA4",
     };
 
-    private static readonly string[] TravelWords = ["flight", "fly ", "train", "airport", "travel", "ferry", "eurostar", "taxi", "drive to", "check-in", "check in"];
-    private static readonly string[] SchoolWords = ["school", "nursery", "term ", "inset", "parents' evening", "parents evening", "pick-up", "pickup", "drop-off"];
-    private static readonly string[] CallWords = ["call", "zoom", "teams", "phone", "video"];
+    // Whole words, so "training", "butterfly" and "constraints" aren't trips, and "long term plan" isn't school.
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(flights?|fly|flying|trains?|airport|travel|travelling|traveling|ferry|eurostar|taxi|drive to|check[- ]in)\b")]
+    private static partial System.Text.RegularExpressions.Regex TravelWords { get; }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"school|\b(nursery|(first|second|third|fourth|half|school|end of|start of) term|term ([1-4]|starts|begins|ends|dates)|inset|parents'? evening|pick-?up|drop-?off)\b")]
+    private static partial System.Text.RegularExpressions.Regex SchoolWords { get; }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(calls?|calling|zoom|teams|phone|telephone|video)\b")]
+    private static partial System.Text.RegularExpressions.Regex CallWords { get; }
 
     /// <summary>
     /// A guess at an entry's kind: travel or school by its words, a call when it has a link to join, family when it is
@@ -177,12 +183,12 @@ public static class EventKinds
     /// </summary>
     public static EventKind Guess(CalendarEvent entry, bool familyDiary = false)
     {
-        var title = " " + entry.Title.ToLowerInvariant() + " ";
-        if (TravelWords.Any(title.Contains))
+        var title = entry.Title.ToLowerInvariant().Replace('’', '\'');
+        if (TravelWords.IsMatch(title))
             return EventKind.Travel;
-        if (SchoolWords.Any(title.Contains))
+        if (SchoolWords.IsMatch(title))
             return EventKind.School;
-        if (!string.IsNullOrWhiteSpace(entry.JoinLink) || CallWords.Any(w => title.Contains(" " + w)))
+        if (!string.IsNullOrWhiteSpace(entry.JoinLink) || CallWords.IsMatch(title))
             return EventKind.Call;
         return Settle(entry.Private ? EventKind.Personal
             : !string.IsNullOrWhiteSpace(entry.Location) && !entry.Location.Contains("://", StringComparison.Ordinal) ? EventKind.Visit

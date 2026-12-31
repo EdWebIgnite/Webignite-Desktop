@@ -13,6 +13,12 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
 
     public bool HoldsWork => Editor is not null;
 
+    public bool ReadyToClose()
+    {
+        Editor?.Keep();
+        return true;
+    }
+
     private readonly AppServices services;
 
     public DocumentsViewModel(DocumentKind kind, AppServices services)

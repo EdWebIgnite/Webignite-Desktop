@@ -50,8 +50,10 @@ public sealed partial class AssistantTools(LocalStore store, MailService mail, T
         if (!string.IsNullOrWhiteSpace(client))
         {
             var clients = store.ListClients();
+            // By their name or the one they trade under, whole first.
             var match = clients.FirstOrDefault(c => c.Name.Equals(client.Trim(), StringComparison.OrdinalIgnoreCase))
-                ?? clients.FirstOrDefault(c => c.Name.Contains(client.Trim(), StringComparison.OrdinalIgnoreCase));
+                ?? clients.FirstOrDefault(c => c.Called.Equals(client.Trim(), StringComparison.OrdinalIgnoreCase))
+                ?? clients.FirstOrDefault(c => c.Name.Contains(client.Trim(), StringComparison.OrdinalIgnoreCase) || c.Called.Contains(client.Trim(), StringComparison.OrdinalIgnoreCase));
             if (match is null)
                 return new SearchResult([], $"No client called {client} in Ignis.");
             withClient = new ClientMail(match);

@@ -123,7 +123,7 @@ public static class PhoneLater
         void Gone()
         {
             Off();
-            notes.Add(new("A mail set for later wasn't sent", $"\"{send.Subject}\" was no longer in Drafts."));
+            notes.Add(new("A mail set for later wasn't sent", account is null ? $"\"{send.Subject}\" to {send.To}: its mailbox isn't on this phone any more." : $"\"{send.Subject}\" was no longer in Drafts."));
         }
         if (account is null || drafts is null)
         {

@@ -263,14 +263,34 @@ public sealed class AssistantDocuments(LocalStore store, TimeProvider? clock = n
             })];
 
     /// <summary>
-    /// Lines sent back by an assistant, keeping what it can't see or send on the line in the same place with the same
-    /// item or description: a discount on the line and Xero's item code.
+    /// Lines sent back by an assistant, keeping what it can't see or send on the line it was: a discount on the line and
+    /// Xero's item code. A line is the same one when it has the same words, or else the same item: in the same place first,
+    /// then anywhere, as a line taken out or put in moves the rest.
     /// </summary>
-    private static List<Line> KeepExtras(IReadOnlyList<Line> before, List<Line> after) =>
-        [.. after.Select((line, i) => i < before.Count && (string.Equals(before[i].Description, line.Description, StringComparison.OrdinalIgnoreCase)
-                || before[i].Product is { Length: > 0 } item && string.Equals(item, line.Product, StringComparison.OrdinalIgnoreCase))
-            ? line with { DiscountPercent = before[i].DiscountPercent, DiscountAmount = before[i].DiscountAmount, ItemCode = before[i].ItemCode }
-            : line)];
+    private static List<Line> KeepExtras(IReadOnlyList<Line> before, List<Line> after)
+    {
+        var was = new Line?[after.Count];
+        var left = before.Select((line, at) => (line, at)).ToList();
+        bool Words(Line a, Line b) => string.Equals(a.Description, b.Description, StringComparison.OrdinalIgnoreCase);
+        bool Item(Line a, Line b) => a.Product is { Length: > 0 } item && string.Equals(item, b.Product, StringComparison.OrdinalIgnoreCase);
+        Func<(Line Line, int At), Line, int, bool>[] tries =
+        [
+            (b, line, i) => b.At == i && Words(b.Line, line),
+            (b, line, _) => Words(b.Line, line) && Item(b.Line, line),
+            (b, line, _) => Words(b.Line, line),
+            (b, line, i) => b.At == i && Item(b.Line, line),
+            (b, line, _) => Item(b.Line, line),
+        ];
+        foreach (var same in tries)
+            for (var i = 0; i < after.Count; i++)
+                if (was[i] is null && left.FindIndex(b => same(b, after[i], i)) is >= 0 and var found)
+                {
+                    was[i] = left[found].line;
+                    left.RemoveAt(found);
+                }
+        return [.. after.Select((line, i) => was[i] is { } old
+            ? line with { DiscountPercent = old.DiscountPercent, DiscountAmount = old.DiscountAmount, ItemCode = old.ItemCode } : line)];
+    }
 
     /// <summary>
     /// Old quotes and invoices from CSV text, kept for Eddie to look at on the Quotes or Invoices page and bring in or

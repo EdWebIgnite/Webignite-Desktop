@@ -147,6 +147,13 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     public bool HoldsWork => open is not null || Detail is not null || typed.Count > 0;
 
+    // What was typed is saved, and words half typed in its boxes are kept with the project.
+    public bool ReadyToClose()
+    {
+        Keep();
+        return true;
+    }
+
     // The list on the left
 
     public ObservableCollection<ProjectRow> SharedProjects { get; } = [];

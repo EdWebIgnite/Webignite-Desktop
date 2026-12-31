@@ -87,6 +87,19 @@ public sealed class AssistantDocumentFixesTests : IDisposable
         Assert.Equal((2800m, 10m, "LOGO"), (line.UnitPrice!.Value, line.DiscountPercent!.Value, line.ItemCode));
     }
 
+    [Fact] // X90
+    public void A_line_discount_goes_with_its_line_when_another_is_taken_out_or_put_in()
+    {
+        var made = documents.Draft("quote", "Blue Crane Studio", [new("Logo", 1, 2500m), new("Business cards", 1, 900m), new("Hosting", 1, 450m), new("Hosting", 1, 450m)], DocumentSource.Claude);
+        var stored = store.Get(made.Id)!;
+        var lines = stored.Document.Lines;
+        store.Save(stored with { Document = stored.Document with { Lines = [lines[0], lines[1] with { DiscountPercent = 10m, ItemCode = "CARDS" }, lines[2], lines[3] with { DiscountPercent = 50m }] } });
+
+        documents.Change(made.Id, DocumentSource.Claude, [new("Business cards", 1, 900m), new("Flyers", 1, 300m), new("Hosting", 1, 450m), new("Hosting", 1, 450m)]);
+        Assert.Equal([10m, null, null, 50m], store.Get(made.Id)!.Document.Lines.Select(l => l.DiscountPercent));
+        Assert.Equal("CARDS", store.Get(made.Id)!.Document.Lines[0].ItemCode);
+    }
+
     [Fact]
     public void A_listed_invoice_made_final_here_says_so_with_what_is_owed_and_lines_as_fields()
     {

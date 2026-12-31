@@ -843,10 +843,10 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public bool Close(PageHost host, bool quietly = false)
     {
-        if (host.IsMain || !Open.Contains(host) || (host.IsBuilt && host.Page is IHoldsWork { HoldsWork: true }))
+        if (host.IsMain || !Open.Contains(host) || !host.ReadyToClose())
             return false;
         var showing = Current == host;
-        host.Release();
+        host.Release(closing: true);
         Open.Remove(host);
         if (Tabs.Contains(host) && !showing)
             Tabs.Remove(host);
@@ -936,6 +936,12 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case Webignite.Core.Search.HitKind.Todo:
                 services.Go.MyTasks();
+                break;
+            case Webignite.Core.Search.HitKind.Project:
+                services.Go.Project(hit.Project!.Id);
+                break;
+            case Webignite.Core.Search.HitKind.ProjectTask:
+                services.Go.ProjectTask(hit.ProjectTask!.Id);
                 break;
             case Webignite.Core.Search.HitKind.Person:
                 services.Go.Person(hit.Person!.Id);

@@ -113,7 +113,7 @@ public sealed class AssistantPlanner
             [.. found.CustomFields.Select(f => new FieldLine(f.Id, f.Name, CustomFields.Label(f.Kind), [.. f.Options.Select(o => o.Name)]))],
             [.. found.Links.Select(l => new LinkLine(l.Title, l.Url))],
             found.Updates.FirstOrDefault() is { } update
-                ? new UpdateLine(ProjectLooks.Label(update.Health), update.Text, Team().NameOf(update.By), update.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
+                ? new UpdateLine(ProjectLooks.Label(update.Health), update.Text, Team().NameOf(update.By), clock.When(update.At))
                 : null,
             [.. tasks.Where(t => t.ParentId is null).Select(t => Line(t, found, tasks))])
         {
@@ -153,7 +153,7 @@ public sealed class AssistantPlanner
             found.Notes,
             [.. tasks.Where(t => t.ParentId == found.Id).Select(t => Line(t, owner, tasks))],
             [.. TaskDependencies.Blocking(found, tasks).Select(t => t.Title)],
-            [.. projects.Comments(found.Id).Select(c => new CommentLine(Team().NameOf(c.Created.By), c.Created.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), c.Text))],
+            [.. projects.Comments(found.Id).Select(c => new CommentLine(Team().NameOf(c.Created.By), clock.When(c.Created.At), c.Text))],
             [.. found.Attachments.Select(a => a.FileName)]);
     }
 

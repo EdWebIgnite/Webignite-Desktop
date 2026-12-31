@@ -120,12 +120,12 @@ public partial class MainWindow : Window
         preparing = true;
         try
         {
-            await FinishRecordingBeforeClose(main);
+            var unfinished = await FinishRecordingBeforeClose(main);
             string? problem;
             List<Window> hidden = [];
             try
             {
-                problem = Together(main.KeepOpenWork(), UnsavedHere());
+                problem = Together(unfinished, Together(main.KeepOpenWork(), UnsavedHere()));
                 // Everything typed is saved, so the windows go at once. A mail still to send and the last sync
                 // (a few seconds when the server is slow or off) finish behind them, and then the app ends.
                 if (problem is null)

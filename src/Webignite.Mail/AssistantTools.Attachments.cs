@@ -364,7 +364,7 @@ public sealed partial class AssistantTools
         if (picked.ContentType.Equals("message/rfc822", StringComparison.OrdinalIgnoreCase) || picked.FileName.EndsWith(".eml", StringComparison.OrdinalIgnoreCase))
         {
             var message = MimeMessage.Load(new MemoryStream(bytes));
-            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"From: {message.From}\nTo: {message.To}\nDate: {message.Date:yyyy-MM-dd HH:mm}\nSubject: {message.Subject}\n\n{MailReader.Text(message)}");
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"From: {message.From}\nTo: {message.To}\nDate: {message.Date.ToLocalTime():yyyy-MM-dd HH:mm}\nSubject: {message.Subject}\n\n{MailReader.Text(message)}");
         }
         var text = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true).ReadToEnd();
         return picked.FileName.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || picked.FileName.EndsWith(".htm", StringComparison.OrdinalIgnoreCase)

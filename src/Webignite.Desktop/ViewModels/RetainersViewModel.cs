@@ -13,6 +13,8 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
 {
     public bool HoldsWork => Editor is not null || sending || renewals?.HoldsWork == true;
 
+    public bool ReadyToClose() => !sending && Keep() is null;
+
     /// <summary>Showing domains and hosting (the old page of that name) in place of the retainers.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRetainers), nameof(Renewals), nameof(OffersXeroRepeating))]

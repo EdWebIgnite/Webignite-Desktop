@@ -142,7 +142,7 @@ public sealed class MailCheck(AppServices services)
                 services.ShowNote?.Invoke("A mail set for later may not have gone", $"\"{item.Subject}\" to {item.To}: {mayHaveGone} It is still in Drafts.", null);
             else
                 services.ShowNote?.Invoke(sent ? $"Sent to {item.To}" : "A mail set for later wasn't sent",
-                    sent ? $"\"{item.Subject}\" went at {DateTime.Now:HH:mm}, as set." : $"\"{item.Subject}\" was no longer in Drafts.", null);
+                    sent ? $"\"{item.Subject}\" went at {DateTime.Now:HH:mm}, as set." : account is null ? $"\"{item.Subject}\" to {item.To}: its mailbox isn't in Ignis any more." : $"\"{item.Subject}\" was no longer in Drafts.", null);
         }
     }
 

@@ -1804,32 +1804,32 @@ Claude and ChatGPT can do, the connector included. Controls not changed since th
 
 #### Medium
 
-- **X88. Some tabs and windows can't be closed.** Settings always says it holds work, so a second Settings tab answers "This tab has work open" for good, its own window comes back as a
+- **X88 (fixed). Some tabs and windows can't be closed.** Settings always says it holds work, so a second Settings tab answers "This tab has work open" for good, its own window comes back as a
   tab when you close it, and Settings beside another page can't be closed. Clients and Projects do the same as soon as one is open, even if you only looked at it: close a client's
   own window and it jumps back into the main one (`SettingsViewModel.HoldsWork`, `ClientsViewModel`, `ProjectsViewModel`; the editors of quotes, invoices and recurring ones look the
   same). Shown.
-- **X89. Undo of a deleted quote, invoice, client or contact keeps syncing for ever.** The mark that it was deleted isn't taken away when it is put back, so every sync sends either the
+- **X89 (fixed). Undo of a deleted quote, invoice, client or contact keeps syncing for ever.** The mark that it was deleted isn't taken away when it is put back, so every sync sends either the
   record or its deletion, in turn. A PC or phone that signs in at the wrong moment doesn't get it, and the other PC can lose it until the next sync
   (`LocalStore.Save`, `SaveClient`, `SaveContact`; bills, recurring invoices and money do it right). Shown.
-- **X90. Claude and ChatGPT can lose a line's discount.** Discount and item code are kept only for a line that stays in the same place, so taking out or adding a line above it drops
+- **X90 (fixed). Claude and ChatGPT can lose a line's discount.** Discount and item code are kept only for a line that stays in the same place, so taking out or adding a line above it drops
   them without a word, and the total goes up (`AssistantDocuments.KeepExtras`). The tool tells them it is kept. Shown.
-- **X91. Overview: click another appointment, or Add, while one is half typed** and what was typed is gone, with no question (`OverviewDiaryPart.Edit`, `Add`). Shown.
-- **X92. Search doesn't find projects or their tasks,** only your own to-dos (`QuickSearchViewModel.Show`). Shown.
+- **X91 (fixed). Overview: click another appointment, or Add, while one is half typed** and what was typed is gone, with no question (`OverviewDiaryPart.Edit`, `Add`). Shown.
+- **X92 (fixed). Search doesn't find projects or their tasks,** only your own to-dos (`QuickSearchViewModel.Show`). Shown.
 
 #### Low
 
-- **X93. Claude and ChatGPT get some times two hours early:** when a note was changed, comments, status updates and what waits to be confirmed are given in UTC
+- **X93 (fixed). Claude and ChatGPT get some times two hours early:** when a note was changed, comments, status updates and what waits to be confirmed are given in UTC
   (`AssistantBusiness`, `AssistantPlanner`, `AssistantPa`). Mail times in triage are in the sender's time zone. The note is shown, the rest read.
-- **X94. "1 quote or invoice is waiting for your approval", once dismissed, stays away for over a year** whatever comes in later (with two waiting it does show), as the line isn't about a particular one. The same goes for
+- **X94 (fixed). "1 quote or invoice is waiting for your approval", once dismissed, stays away for over a year** whatever comes in later (with two waiting it does show), as the line isn't about a particular one. The same goes for
   "more clients are due a statement" (`MorningSummary.IsDismissed`). Shown for approvals.
-- **X95. The figures on the menu add dollars to rand:** R 1 000 and $500 owed reads "R 1 500 owed", and only dollars reads "R 500 owed" (`MenuFigures.For`). Shown.
-- **X96. Overview's lists leave out the number of an invoice in Xero** and give only the client's name (`BusinessCards.DocumentTitle`). Shown.
-- **X97. Colours by kind guess wrong.** "Staff training", "Trainee interview" and "Constraints review" count as Travel, "Butterfly garden quote" too, and "Long term plan" as School
+- **X95 (fixed). The figures on the menu add dollars to rand:** R 1 000 and $500 owed reads "R 1 500 owed", and only dollars reads "R 500 owed" (`MenuFigures.For`). Shown.
+- **X96 (fixed). Overview's lists leave out the number of an invoice in Xero** and give only the client's name (`BusinessCards.DocumentTitle`). Shown.
+- **X97 (fixed). Colours by kind guess wrong.** "Staff training", "Trainee interview" and "Constraints review" count as Travel, "Butterfly garden quote" too, and "Long term plan" as School
   (`EventKinds.Guess`). Shown.
-- **X98. A statement leaves out what is owed in Xero when Xero is signed out,** without saying so, if the client also owes on invoices made in Ignis (`Statementing.DraftAsync`).
-- **X99. A reminder for a meeting stays on screen** after the meeting is moved or taken out, and all reminder cards stay when reminders are switched off (`MainRemindersPart.Remind`).
-- **X100. Search can jump to another mail.** Of two mails with the same subject, the one you picked changes to the first when more results come in (`QuickSearchViewModel.Refresh`).
-- **X101. Small ones.** Closing while a recording fails with anything but a file error stops the close, with no clear message (`FinishRecordingBeforeClose`). An assistant that proposes to
+- **X98 (fixed). A statement leaves out what is owed in Xero when Xero is signed out,** without saying so, if the client also owes on invoices made in Ignis (`Statementing.DraftAsync`).
+- **X99 (fixed). A reminder for a meeting stays on screen** after the meeting is moved or taken out, and all reminder cards stay when reminders are switched off (`MainRemindersPart.Remind`).
+- **X100 (fixed). Search can jump to another mail.** Of two mails with the same subject, the one you picked changes to the first when more results come in (`QuickSearchViewModel.Refresh`).
+- **X101 (fixed). Small ones.** Closing while a recording fails with anything but a file error stops the close, with no clear message (`FinishRecordingBeforeClose`). An assistant that proposes to
   move a late meeting past midnight, without giving an end, is told the end is before the start (`AssistantPa.ProposeMove`; X81 fixed the other way in). An assistant searching mail by
   client doesn't know the client's trading name (`AssistantTools.SearchAsync`). The scheduled mail of a mailbox you took off is said to be "no longer in Drafts" (`MailCheck.SendScheduled`).
 

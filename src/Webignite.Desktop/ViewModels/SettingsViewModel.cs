@@ -13,6 +13,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
     /// <summary>Settings stays once opened: it is small and may hold something half typed.</summary>
     public bool HoldsWork => true;
 
+    // Only what was typed and not saved, or a sign-in being waited for, keeps it open.
+    public bool ReadyToClose() => Unsaved() is null && !IsConnecting;
+
     private readonly AppServices services;
 
     // Each part of Settings that stands on its own has its own view model; the page binds to them by name.
