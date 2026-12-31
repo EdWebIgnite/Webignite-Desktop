@@ -140,6 +140,11 @@ public sealed partial class PhoneShell
                 {
                     moved = await part.Moving;
                 }
+                catch (MailPartlyMovedException e)
+                {
+                    // The server stopped half way: what did go comes back.
+                    moved = e.Moved;
+                }
                 catch (MailException)
                 {
                     // It never went, so it's back already; what was wrong is said below.
@@ -157,6 +162,14 @@ public sealed partial class PhoneShell
             try
             {
                 await part.Moving;
+            }
+            catch (MailPartlyMovedException e)
+            {
+                // Some of it went. This note takes the place of the one with Undo, so it offers that itself.
+                if (undone || e.Moved.Count == 0)
+                    Tell(e.Message, problem: true);
+                else
+                    Tell(e.Message, problem: true, actionText: "Undo", action: () => PutBackAsync(part.Account, e.Moved));
             }
             catch (MailException e)
             {

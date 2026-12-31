@@ -526,6 +526,77 @@ public sealed class PhoneManyMailTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Undo_puts_back_the_part_of_the_mail_that_did_go_when_the_server_stopped_half_way()
+    {
+        var list = await Inbox();
+        await shell.Services.MailAsync(service => service.SyncFolderAsync(account, "INBOX.Clients", cancel: TestContext.Current.CancellationToken));
+        var filed = Assert.Single(shell.Services.Store.ListMailSummaries(account.Id, "INBOX.Clients"));
+        var newest = list.Mail[0].Summary;
+        server.StuckFolder = "INBOX.Clients";
+
+        await shell.TrashMail([new(account, newest), new(account, filed)]);
+        Assert.Equal(["mail4"], server.MessageIds("INBOX.Trash"));
+        Assert.Contains("Only 1 of 2 moved.", shell.Note?.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("The mail is back where it was", shell.Note?.Text, StringComparison.Ordinal);
+
+        // The note about the part that stayed has the Undo for the part that went.
+        Assert.Equal("Undo", shell.Note!.ActionText);
+        await shell.Note.ActCommand.ExecuteAsync(null);
+        await Until(() => server.MessageIds("INBOX").Count == 4);
+        Assert.Empty(server.MessageIds("INBOX.Trash"));
+        Assert.Equal(["filed"], server.MessageIds("INBOX.Clients"));
+    }
+
+    [Fact]
+    public async Task Undo_tapped_before_the_server_stopped_half_way_puts_back_the_part_that_went()
+    {
+        var list = await Inbox();
+        await shell.Services.MailAsync(service => service.SyncFolderAsync(account, "INBOX.Clients", cancel: TestContext.Current.CancellationToken));
+        var filed = Assert.Single(shell.Services.Store.ListMailSummaries(account.Id, "INBOX.Clients"));
+        server.StuckFolder = "INBOX.Clients";
+        var moving = shell.TrashMail([new(account, list.Mail[0].Summary), new(account, filed)]);
+        await shell.Note!.ActCommand.ExecuteAsync(null);
+        await moving;
+        await Until(() => server.MessageIds("INBOX").Count == 4);
+        Assert.Empty(server.MessageIds("INBOX.Trash"));
+    }
+
+    [Fact]
+    public async Task One_mailbox_that_cant_be_reached_doesnt_hide_what_the_others_found_on_the_server()
+    {
+        var gone = Mailbox("accounts", "accounts@webignite.example", 1);
+        var list = await Inbox();
+        Assert.True(list.IsAllInboxes);
+        list.Search = "leah";
+        await Until(() => list.IsSearching && list.Mail.Count == 4);
+        await list.SearchServerCommand.ExecuteAsync(null);
+        Assert.Single(list.Mail, m => m.Subject == "Plans of last year");
+        // The other one is still said, and can be asked again.
+        Assert.True(list.MessageIsProblem);
+        Assert.True(list.CanAskServer);
+        Assert.NotEqual(account.Id, gone.Id);
+    }
+
+    [Fact]
+    public async Task Back_while_a_mail_is_set_to_go_later_leaves_one_draft_and_the_screen_behind_it()
+    {
+        var mail = await Drafting();
+        var setting = mail.SendAt(Now.AddHours(3));
+        Assert.True(shell.Back());
+        var list = Assert.IsType<MailListViewModel>(shell.Current);
+        shell.Go(new SettingsViewModel(shell));
+        await setting;
+        await Until(() => server.MessageIds("INBOX.Drafts").Count == 1);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        // Settings, opened meanwhile, stays; the mail is in Drafts once and set to go.
+        Assert.IsType<SettingsViewModel>(shell.Current);
+        Assert.Single(server.MessageIds("INBOX.Drafts"));
+        Assert.Equal(mail.DraftUid, Assert.Single(PhoneLater.Sends(shell.Services)).DraftUid);
+        Assert.True(shell.Back());
+        Assert.Same(list, shell.Current);
+    }
+
+    [Fact]
     public async Task A_mail_set_to_go_later_that_is_gone_from_drafts_isnt_sent()
     {
         var mail = await Drafting();

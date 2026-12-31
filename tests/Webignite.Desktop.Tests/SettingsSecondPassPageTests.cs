@@ -360,6 +360,37 @@ public sealed class SettingsSecondPassPageTests
         }
     });
 
+    [Fact]
+    public Task A_restore_taken_back_leaves_the_data_as_it_is_at_the_next_start() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        app.Services.Settings.Backups = app.Services.Settings.Backups with { Folder = Path.Combine(DataPaths.Root(), "backups") };
+        using var settings = new SettingsViewModel(app.Services) { NewBackupPassword = "karoo rooibos", RepeatBackupPassword = "karoo rooibos" };
+        await settings.SaveBackupPasswordCommand.ExecuteAsync(null);
+        var file = Backups.List(app.Services.BackupFolder)[0].Path;
+        Task Unlock()
+        {
+            settings.ChooseRestoreFile(file);
+            settings.RestorePassword = "karoo rooibos";
+            return settings.RestoreCommand.ExecuteAsync(null);
+        }
+
+        // Cancelled while it is still being unlocked: it doesn't wait for the next start.
+        var unlocking = Unlock();
+        settings.CancelRestoreCommand.Execute(null);
+        await unlocking;
+        Assert.Equal((false, false), (settings.RestoreReady, Backups.HasPending(DataPaths.Root())));
+
+        // Unlocked, it says so again when Settings is opened later, and can still be taken back.
+        await Unlock();
+        Assert.True(settings.RestoreReady);
+        using var later = new SettingsViewModel(app.Services);
+        Assert.True(later.RestoreReady);
+        Assert.Contains("next start", later.BackupMessage, StringComparison.Ordinal);
+        later.DontRestoreCommand.Execute(null);
+        Assert.Equal((false, false), (later.RestoreReady, Backups.HasPending(DataPaths.Root())));
+    });
+
     [Fact] // S32
     public Task A_new_backup_password_is_still_said_after_the_backup_it_makes() => Ui.Run(async () =>
     {

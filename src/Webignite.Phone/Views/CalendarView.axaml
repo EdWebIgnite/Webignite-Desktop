@@ -210,6 +210,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.day:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
       <Setter Property="Opacity" Value="0.35" />
     </Style>
     <Style Selector="Border.number">

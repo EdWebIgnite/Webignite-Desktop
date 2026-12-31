@@ -98,7 +98,8 @@ public sealed class ContactService(LocalStore store, TimeProvider? clock = null)
     /// <summary>Puts a deleted person back, for Undo, as their client's contact person and to the mail they got too.</summary>
     public Person Restore(RemovedPerson removed)
     {
-        var restored = store.SaveContact(removed.Contact);
+        // Put back now, after it was deleted: with its old time the deletion would win on the other PC, and then here too.
+        var restored = store.SaveContact(removed.Contact with { Changed = clock.GetUtcNow() });
         if (removed.Client is { } before)
         {
             store.UpdateClient(before.Id, client => ClientMailTo.PutBack(client, before, restored.Id) is var back && back != client ? back : null);

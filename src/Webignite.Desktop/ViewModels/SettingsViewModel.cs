@@ -372,6 +372,12 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         ShowAside();
         BackupStatus = BackupRules.Status(settings, HasBackupPassword, now);
         BackupProblem = BackupRules.IsProblem(settings, HasBackupPassword, now);
+        // One unlocked earlier goes in at the next start, whatever starts it, so it is shown until then with the way out.
+        if (!RestoreReady && Backups.HasPending(DataPaths.Root()))
+        {
+            RestoreReady = true;
+            Say("A backup is unlocked and goes in at the next start of Ignis.");
+        }
     }
 
     private void Say(string message, bool problem = false)
@@ -560,10 +566,37 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
 
     public void ChooseRestoreFile(string path)
     {
-        RestoreFile = path;
-        RestorePassword = "";
+        // One unlocked before isn't the one wanted now, so it no longer waits for the next start.
+        if (DropRestore())
+            (RestoreFile, RestorePassword) = (path, "");
+    }
+
+    // The data stays as it is at the next start. False, with why, when the backup waiting couldn't be let go.
+    private bool DropRestore()
+    {
+        try
+        {
+            Backups.DropPending(DataPaths.Root());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Webignite.Data.AppLog.Write("Letting go of a backup that was to be restored", e);
+            Say("The backup is still waiting for the next start: " + e.Message, true);
+            return false;
+        }
         RestoreReady = false;
         Say("");
+        return true;
+    }
+
+    /// <summary>The backup unlocked isn't put in after all.</summary>
+    [RelayCommand]
+    private void DontRestore()
+    {
+        if (!DropRestore())
+            return;
+        CancelRestore();
+        Say("Nothing is restored. Your data stays as it is.");
     }
 
     [RelayCommand]
@@ -583,6 +616,12 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         try
         {
             var made = await Task.Run(() => Backups.Stage(file, password, root, VaultKey.CanLock ? VaultKey.Protect : null));
+            // Cancelled, or another backup picked, while this one was being unlocked: it mustn't go in at the next start.
+            if (RestoreFile != file)
+            {
+                DropRestore();
+                return;
+            }
             RestorePassword = "";
             RestoreReady = true;
             Say($"The backup from {made.ToLocalTime():d MMMM yyyy} at {made.ToLocalTime():HH:mm} is unlocked. Restart Ignis to switch to it. Your current data is kept in a \"before-restore\" folder.");

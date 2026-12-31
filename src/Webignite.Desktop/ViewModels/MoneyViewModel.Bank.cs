@@ -26,6 +26,7 @@ public partial class MoneyViewModel
         try
         {
             var text = await TextFiles.ReadAsync(path);
+            BankLines.Clear(); // another statement dropped meanwhile: only the last one's lines are listed
             var statement = BankStatements.Read(Path.GetFileName(path), text);
             if (statement.Problem is { } problem)
             {

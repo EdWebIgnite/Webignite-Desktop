@@ -475,6 +475,22 @@ public sealed class PhoneMailTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Scrolling_on_reaches_all_the_mail_on_the_phone_when_conversations_are_one_row()
+    {
+        // 700 mails in 350 conversations of two: far fewer rows than mails.
+        shell.Services.Store.SaveMailSummaries([.. Enumerable.Range(100, 700).Select(n =>
+            Summary("INBOX", (uint)n, "Sender", "sender@example.com", "Talk " + n / 2) with { MessageId = "m" + n, InReplyTo = n % 2 == 0 ? "m" + (n + 1) : null })]);
+        shell.ShowFolder(account, "INBOX");
+        var list = await Settled();
+        var asked = list.Message;
+        for (var scroll = 0; scroll < 3; scroll++)
+            await list.MoreAsync();
+        Assert.Equal(702, list.Mail.Sum(m => m.Conversation.Count));
+        // The mail server, which can't be reached here, had no need to be asked for any of it.
+        Assert.Equal(asked, list.Message);
+    }
+
+    [Fact]
     public async Task A_mail_opened_shows_read_in_the_list_straight_away()
     {
         shell.Services.Store.SaveMailSummaries([Summary("INBOX", 9, "Bank", "bank@bank.example", "Statement") with { Seen = false }]);

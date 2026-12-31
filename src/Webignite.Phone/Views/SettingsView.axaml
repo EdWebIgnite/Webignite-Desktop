@@ -2,6 +2,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Webignite.Phone.ViewModels"
+             xmlns:phone="using:Webignite.Phone"
              x:Class="Webignite.Phone.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer>
@@ -112,6 +113,35 @@
         </StackPanel>
       </Border>
       <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Style" FontWeight="SemiBold" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Classes="chip" Classes.on="{Binding IsBright}" Content="Bright" Command="{Binding PickStyleCommand}" CommandParameter="{x:Static phone:PhoneStyle.Bright}" />
+            <Button Classes="chip" Classes.on="{Binding IsClassic}" Content="Classic" Command="{Binding PickStyleCommand}" CommandParameter="{x:Static phone:PhoneStyle.Classic}" />
+            <Button Classes="chip" Classes.on="{Binding IsAiry}" Content="Airy" Command="{Binding PickStyleCommand}" CommandParameter="{x:Static phone:PhoneStyle.Airy}" />
+          </WrapPanel>
+          <TextBlock Classes="muted small" Text="{Binding StyleNote}" TextWrapping="Wrap" />
+          <TextBlock Text="Colours" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <ItemsControl ItemsSource="{Binding Colours}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ColourChoice">
+                <Button Classes="plain" Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).PickColoursCommand}" CommandParameter="{Binding}">
+                  <StackPanel Spacing="4" Margin="2,6">
+                    <Border Classes="sample" Classes.on="{Binding IsPicked}">
+                      <Ellipse Fill="{Binding Sample}" Width="40" Height="40" />
+                    </Border>
+                    <TextBlock Classes="muted small" Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
         <StackPanel Spacing="4">
           <TextBlock Text="Light or dark" FontWeight="SemiBold" Margin="0,0,0,4" />
           <RadioButton GroupName="look" Content="As the phone is set" IsChecked="{Binding LooksAsThePhone}" />
@@ -134,4 +164,18 @@
       </Border>
     </StackPanel>
   </ScrollViewer>
+  <UserControl.Styles>
+    <!-- The picked colours have a ring round their circle. -->
+    <Style Selector="Border.sample">
+      <Setter Property="Width" Value="52" />
+      <Setter Property="Height" Value="52" />
+      <Setter Property="CornerRadius" Value="26" />
+      <Setter Property="BorderThickness" Value="3" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.sample.on">
+      <Setter Property="BorderBrush" Value="{DynamicResource Mark}" />
+    </Style>
+  </UserControl.Styles>
 </UserControl>

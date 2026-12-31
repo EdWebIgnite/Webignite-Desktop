@@ -265,6 +265,9 @@ public partial class ClientDetailViewModel : ViewModelBase
     internal bool Leave()
     {
         Editor?.Keep();
+        // Deleted elsewhere while only being looked at: saving would bring the client back, here and on the other PC.
+        if (!isNew && services.Clients.Get(client.Id) is null && !DetailsTyped())
+            return true;
         return (isNew && string.IsNullOrWhiteSpace(Name)) || TrySave() && KeepLogin();
     }
 

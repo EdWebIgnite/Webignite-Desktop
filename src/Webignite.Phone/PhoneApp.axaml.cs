@@ -68,7 +68,7 @@ public sealed class PhoneApp : Application
                 // of its own: thrown on, Android would close Ignis each time it is opened, without a word.
                 return CantStart(e);
             }
-            PhoneLooks.Apply(PhoneLooks.Get(services));
+            PhoneLooks.Apply(services);
             Shell = new PhoneShell(services);
             // An error nobody caught on the screen's thread is noted and said, and the app carries on, as on the PC.
             Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>

@@ -67,16 +67,7 @@ public sealed partial class PhoneShell
             Tell("Put a mailbox on this phone first.", problem: true);
             return;
         }
-        var written = link["mailto:".Length..].Split('?', 2);
-        var parts = (written.Length > 1 ? written[1] : "").Split('&', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2))
-            .Where(p => p.Length == 2).GroupBy(p => p[0].ToUpperInvariant()).ToDictionary(g => g.Key, g => Uri.UnescapeDataString(g.First()[1]), StringComparer.Ordinal);
-        Go(new ComposeViewModel(this, account, new OutgoingMail
-        {
-            AccountId = account.Id,
-            To = Recipients.Parse(Uri.UnescapeDataString(written[0])).People,
-            Cc = Recipients.Parse(parts.GetValueOrDefault("CC") ?? "").People,
-            Subject = parts.GetValueOrDefault("SUBJECT") ?? "",
-            Body = (parts.GetValueOrDefault("BODY") ?? "").Replace("\r", "", StringComparison.Ordinal),
-        }));
+        // One that names nobody and says nothing still starts an empty mail.
+        Go(new ComposeViewModel(this, account, MailLink.Start(link, account.Id) ?? new OutgoingMail { AccountId = account.Id }));
     }
 }

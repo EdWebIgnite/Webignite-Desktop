@@ -91,6 +91,28 @@ public sealed class MailSecondPassPageTests
         await services.Mail.DisposeAsync();
     });
 
+    [Fact]
+    public Task A_check_that_goes_well_takes_away_what_the_failed_one_before_it_said() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        await using var imap = new FakeImapServer("INBOX", "INBOX.Karoo");
+        var (services, account) = Open(app, imap);
+        var password = services.Secrets.Read(MailService.SecretName(account))!;
+        services.Secrets.Delete(MailService.SecretName(account));
+        using var page = new MailViewModel(services);
+        await page.SyncAll();
+        Assert.True(page.StatusIsProblem);
+        services.Secrets.Write(MailService.SecretName(account), password);
+        await page.SyncAll();
+        Assert.Equal((false, ""), (page.StatusIsProblem, page.Status));
+
+        // Any other problem stays to be read.
+        page.SetStatus("Only 1 of 2 moved", true);
+        await page.SyncAll();
+        Assert.True(page.StatusIsProblem);
+        await services.Mail.DisposeAsync();
+    });
+
     [Fact] // M65
     public Task Mail_that_moved_before_the_server_stopped_goes_off_the_list_and_can_be_undone() => Ui.Run(async () =>
     {

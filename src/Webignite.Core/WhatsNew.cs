@@ -33,6 +33,24 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-31-business-third-pass",
+        [
+            "The PDF drawn for an invoice or quote in Xero says what Xero has now, also when it was changed there.",
+            "A client or project picked while the timer runs is who the time is kept for.",
+            "Quotes and invoices brought in from a spreadsheet keep their own currency, and credit notes and bills in it are left out and listed.",
+            "Bank statements saved from Excel with semicolons or tabs can be read.",
+            "A company with its own quote or invoice design can go back to the shared one.",
+            "A login half typed on a client's page is kept when you go somewhere else, and so is what was typed about the client when you add someone.",
+            "A cleared checklist on a client's page can be put back with Undo.",
+            "A final invoice that its deposits paid in full can be voided, so it can be made again.",
+        ], [Billing, Clients, Assistants]),
+        new("2026-12-31-undo-everywhere",
+        [
+            "The phone app has a new, brighter look, and it's yours to change: pick a style (Bright, Classic or Airy) and one of seven colours in its Settings.",
+            "A person, client, quote or invoice you delete and put back with Undo is put back on your other PC too.",
+            "Scrolling down the mail list on the phone shows all the mail already on it, with or without a connection.",
+            "A backup you unlocked to restore can be taken back: Don't restore in Settings leaves your data as it is.",
+        ], [Phone, Mail, Billing, Clients, Settings]),
         new("2026-12-31-microsoft-mail",
         [
             "Outlook.com, Hotmail, Live and Microsoft 365 mailboxes can now be added. Pick it under Which mail do you use?, click Sign in with Microsoft and sign in on Microsoft's page in your browser. Ignis never sees the password.",

@@ -895,9 +895,13 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
                 await Run(() => services.Mail.SyncFolderAsync(folder.Mailbox, folder.Path), quiet: true, onError: e => failed.Add(e));
             Reload();
             if (failed.Count == 0)
+            {
+                if (StatusIsProblem && Status == checkProblem)
+                    SetStatus("", false);
                 UpToDate();
+            }
             else
-                SetStatus(string.Join("  ·  ", failed), true);
+                SetStatus(checkProblem = string.Join("  ·  ", failed), true);
         }
         finally
         {
@@ -909,6 +913,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
             await SyncAll();
         }
     }
+
+    // What the last check that failed said: a check that goes well takes it away again, and leaves any other problem to be read.
+    private string? checkProblem;
 
     private bool checkAgain; // a mailbox was added or changed while a check ran
 

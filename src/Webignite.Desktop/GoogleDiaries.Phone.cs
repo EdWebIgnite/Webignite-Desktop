@@ -41,8 +41,11 @@ public sealed partial class GoogleDiaries : IPhoneDiary
         {
             if (services.Google is not { HasSavedSignIn: true } google)
                 return "It's in Google Calendar, and Google isn't connected on the PC.";
-            if (await InGoogleAsync("Changing an entry from the phone in Google",
-                    () => google.PatchEventAsync(calendar, googleId, GoogleEvents.Patch(changed, services.Settings.Diaries.TheirZone), CancellationToken.None)) is { } problem)
+            // Only what was changed goes, as on the PC: its title, place or notes may have been changed there since the last read.
+            var zone = services.Settings.Diaries.TheirZone;
+            var fields = services.Store.GetEvent(changed.Id) is { } was ? GoogleEvents.Patch(was, changed, zone) : GoogleEvents.Patch(changed, zone);
+            if (fields is not null && await InGoogleAsync("Changing an entry from the phone in Google",
+                    () => google.PatchEventAsync(calendar, googleId, fields, CancellationToken.None)) is { } problem)
                 return problem;
         }
         services.Store.SaveEvent(changed);
