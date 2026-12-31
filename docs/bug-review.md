@@ -1605,8 +1605,9 @@ Read so far, only the parts that changed most since the last read: repeating inv
 Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too, and what the last fixes changed in projects: templates with
 their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Read whole since: reminders and their cards, notes and notebooks
 (the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
-may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too. Still to read, whole: projects and their pages, My tasks,
-and the diaries' settings.
+may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
+both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. Still to read: the Projects page
+itself with its tabs (list, board, timeline, files, messages, people, fields), templates, the Inbox, and the diaries' settings.
 
 #### Low
 
