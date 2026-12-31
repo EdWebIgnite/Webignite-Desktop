@@ -7,7 +7,7 @@ Each finding was found by reading the code and was not reproduced in the running
 
 Sections: Business, Mail, Planner, Computer, Tools and Settings are done. The shell and what runs across pages is
 at the end: its "Not read" line says what is left (the spacing lines of the layouts and the icon drawings). A second pass follows it, with every section done,
-and after that a third, which so far covers Business and Mail, and the start of Planner.
+and after that a third, which so far covers Business, Mail and Planner.
 
 ## Business
 
@@ -1549,7 +1549,7 @@ invoices deleted here staying gone; Xero's repeating invoices as retainers; the 
 Read: Microsoft's sign-in for Outlook and Microsoft 365 mailboxes (new since the last read) and how its token is kept, and the rest of Mail again: checking and watching for mail,
 sending, drafts, send later, snooze, rules, sorting into groups and money folders, conversations and their summaries, the reader with its meeting bar and attachments, the folder
 list, writing a mail and the editor, how a mail is laid out for the viewer, mail asked of the servers for clients and contacts, and everything Claude and ChatGPT may do with mail.
-Not read this time: the code behind the Mail screens themselves (the list, the writing window and its drag and drop), which was read line by line in the second pass.
+The code behind the Mail screens and the writing window was read too.
 
 #### Medium
 
@@ -1559,6 +1559,10 @@ Not read this time: the code behind the Mail screens themselves (the list, the w
   the field `editing`). Shown.
 - **M74. "Couldn't check" stays on the page after mail was checked again and all was fine.** A check that failed puts a red line above the list. The next good check only clears a
   line that isn't a problem, so the red one stays until something else is said there, and it reads as if mail still isn't coming in (`MailViewModel.UpToDate`, `SyncAll`).
+
+- **M89. "Save as…" on an attachment names the file wrong.** It uses the box made for saving a whole mail, titled "Save the mail", which adds .eml to any other name: invoice.pdf
+  is saved as invoice.pdf.eml, and then opens as a broken mail instead of the PDF. Save to Downloads is fine (`MailView.OnDataContextChanged`, `AskSavePath`,
+  `FilePicking.SaveName`). Found by reading.
 
 #### Low
 
@@ -1599,17 +1603,12 @@ own folder, a link out of an allowed folder, a draft invoice or a program; a sec
 by assistants checked on the server and written down with Put back; lessons for money mail and groups kept per kind of mail; conversations joined by their headers; the meeting
 bar keeping what was typed; copying out of a mail; and paste, undo and spelling in the editor.
 
-### Planner, third pass (started)
+### Planner, third pass
 
-Read so far, only the parts that changed most since the last read: repeating invites and entries over several days (`InviteRepeats`, `EventDays`), dragging and deleting in the
-Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too, and what the last fixes changed in projects: templates with
-their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Read whole since: reminders and their cards, notes and notebooks
-(the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
-may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
-both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. The rules behind the Projects page were read as well (the list and its
-groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Of the Projects page's own code, My tasks' to-dos, both-tick, Plan my day,
-files, the timeline and calendar tabs, custom fields, messages, most of the open task's panel and about two thirds of the page itself (My tasks, templates, the project's header, filters, adding, dragging and
-saving what is typed) were read. Still to read: how that page lists the tasks and the board, the feed, the matrix, My day at a glance, templates and the gallery, people on projects, the personal assistant cards, and the diaries' settings.
+Read: Google's diaries and meetings from invites kept there, repeating invites and entries over several days, Find a time, reminders, the Calendar with its week, two weeks and
+diary, notes, meeting briefs, Plan my day, the add boxes, My day and My tasks, both-tick to-dos, the tasks drawer, the whole Projects page with its tabs and panels, templates, people
+on projects, All projects, the service behind it all, and what Claude and ChatGPT may do there. Screen layouts were read only where a find pointed to one; the diaries' settings
+come with Settings.
 
 #### Medium
 
@@ -1617,6 +1616,12 @@ saving what is typed) were read. Still to read: how that page lists the tasks an
   rewritten to "01:00" under the cursor, and the next digit lands in the middle ("041:00"), which is then refused. Only a whole hour typed as one digit, or a pasted time,
   goes in cleanly, and a reminder could fire for the half-typed time. The boxes beside it are saved when they are left (`TaskDetail.OnDueTimeTextChanged`, `Reload`; the
   time box in `ProjectsView.axaml`). Shown in the page's code, not on screen.
+
+- **P81. Ticking a repeating task outside its project gives no word and no Undo.** In the tasks drawer it is simply gone: nothing says it was done for this week, when it comes back,
+  or how to take it back, where any other task says "Ticked off" with Undo. The diary and the reminder card tick it the same way (`TasksDrawerPart.Tick`, `DiaryPageViewModel.Tick`,
+  `MainViewModel.TickOff`; `ProjectService.TickedOffForNow` leaves the telling to the page). Shown for the drawer.
+- **P82. The Matrix tab of a project jumps back to the list by itself**, each time anything changes elsewhere: a sync, Claude or ChatGPT, an Undo, or a task made to wait on another.
+  Which tab was open is kept without the matrix in it, so a project left on its board also opens as a list after a look at the matrix (`ProjectLayout`, `TabOf`). Shown.
 
 #### Low
 
@@ -1648,3 +1653,19 @@ saving what is typed) were read. Still to read: how that page lists the tasks an
 - **P80. The add box on My day says nothing when it can't add.** Type only "tomorrow at 3pm" and press Enter: nothing is added, the words stay in the box and no reason
   shows. The reason ("Say what the task is, as well as when.") is set and then wiped by the list being drawn again, and the same goes for any other reason the add box gives
   (`ProjectMyTodosPart.AddTodo`, `ProjectsViewModel.ShowMyTasks`). Shown.
+- **P83. A task half typed on a day of a project's Calendar tab is lost** when the tasks are listed again, by a tick or a sync. The other add boxes keep theirs. It also takes words as they
+  are: "Call Sam at 3pm" gets no time there, as it does in every other add box (`CalendarCellRow`, `ProjectTimelinePart.AddOnDay`). Shown.
+- **P84. Editing a comment throws away the one being written.** Click Edit on an earlier comment with an answer half typed and the box is filled with the old comment; Cancel then empties it
+  (`TaskDetail.EditComment`). Shown.
+- **P85. Adding someone who is already on a project makes a second contact.** Their name isn't offered, as they are on it, so typing it counts as someone new: Contacts gets another
+  person of that name, and the project has both (`ProjectPeoplePart.IsNewContact`). Shown.
+- **P86. My day's Matrix leaves out your own to-dos** without saying so; only tasks in projects are in the boxes, while the list beside it has both (`ProjectsViewModel.ShowMyTasks`). Shown.
+- **P87. Small ones.** A template's preview shows no tasks that are under no heading, and shows tasks twice when two headings share a name (`ProjectGalleryPart.Preview`). The note on a
+  sorted list says "until Group is Headings", while the menu calls it Sections (`OrderNote`). "Copied" for a sender's address shows in red when a problem was showing before it
+  (`MailView.CopySenderAddress`).
+
+#### Checked and fine
+
+Repeating dates and coming back, headings and tasks dragged into order, what waits on what, templates with their subtasks and dates, moving tasks between projects and to My tasks with
+Undo, giving a to-do to your partner, both-tick from both sides, comments, likes and the Inbox, the timeline, custom fields in either number style, sort and group, files on tasks,
+reminders with snooze, half-typed words kept for each project, briefs, time zones on meetings, and the morning and Friday cards.
