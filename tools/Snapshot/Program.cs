@@ -5338,6 +5338,7 @@ SaveLooks("projects");
             taskPage.Repeat = taskPage.Repeats.First(r => r.Value == Webignite.Core.Projects.TaskRepeat.Monthly);
             taskPage.RepeatOnWeekdayCommand.Execute(null);
             taskPage.DueTimeText = "14:00";
+            taskPage.SaveDueTime(); // as leaving its box does
             Dispatcher.UIThread.RunJobs();
             var maintenance = services.Projects.GetTask(wire.Id)!;
             Check("A task can repeat on a weekday of the month, with a time, set from its due date",

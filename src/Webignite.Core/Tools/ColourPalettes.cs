@@ -80,7 +80,8 @@ public static partial class ColourPalettes
         ("Normal text, the stricter level (needs 7 to 1)", ratio >= 7),
     ];
 
-    public static string Ratio(double ratio) => string.Create(CultureInfo.InvariantCulture, $"{ratio:0.0} to 1");
+    /// <summary>"4.4 to 1". Rounded down, so 4.48 isn't shown as the 4.5 it falls short of.</summary>
+    public static string Ratio(double ratio) => string.Create(CultureInfo.InvariantCulture, $"{Math.Floor(ratio * 10 + 1e-6) / 10:0.0} to 1");
 
     /// <summary>
     /// The main colours of a picture, the most used first. Pixels are 0xAARRGGBB; see-through ones are skipped.

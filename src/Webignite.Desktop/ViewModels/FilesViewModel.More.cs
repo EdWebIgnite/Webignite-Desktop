@@ -21,11 +21,18 @@ public partial class FilesViewModel
             Say("Add a mailbox in Mail first.", problem: true);
             return;
         }
+        // Said here, with the files still picked, rather than on the mail being written.
+        if (services.Go.IsWriting)
+        {
+            Say(MailDrafts.AnotherOpen, problem: true);
+            return;
+        }
         var attachments = new List<Webignite.Core.Mail.OutgoingAttachment>();
         foreach (var path in files)
             attachments.Add(await services.Drafts.AttachAsync(Path.GetFileName(path), await File.ReadAllBytesAsync(path)));
         var subject = files.Count == 1 ? Path.GetFileNameWithoutExtension(files[0]) : $"{files.Count} files";
-        services.Drafts.Open(new MailDraft(mailbox, null, subject, "") { Attachments = attachments });
+        if (!services.Drafts.Open(new MailDraft(mailbox, null, subject, "") { Attachments = attachments }))
+            Say(MailDrafts.AnotherOpen, problem: true);
     }
 
     public bool CanMarkup => Selected is [{ IsFolder: false } one] && QuickActions.IsStillPicture(one.Name);

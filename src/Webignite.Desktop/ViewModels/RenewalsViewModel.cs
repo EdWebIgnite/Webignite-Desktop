@@ -145,7 +145,7 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
         }
         var before = EditingId is { } id ? services.Store.ListRenewals().FirstOrDefault(r => r.Id == id) : null;
         var who = For?.Value;
-        var renewal = (before ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = DateOnly.FromDateTime(date), Created = DateTimeOffset.UtcNow }) with
+        var form = (opened ?? before ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = DateOnly.FromDateTime(date), Created = DateTimeOffset.UtcNow }) with
         {
             Kind = Kind.Value,
             Name = Name.Trim(),
@@ -158,6 +158,8 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
             RemindDays = days,
             Notes = Blank(Notes),
         };
+        // Onto the renewal as it is stored now: it may have been renewed since this opened.
+        var renewal = before is not null && opened is not null ? RenewalRules.ChangeOnto(before, opened, form) : form;
         var problems = RenewalRules.CheckPlanner(renewal);
         if (problems.Count > 0)
         {
@@ -181,6 +183,7 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
     private void Clear()
     {
         EditingId = null;
+        opened = null;
         Repeats = UsualRepeats;
         Name = Cost = Provider = Notes = Message = "";
         Date = null;
@@ -191,10 +194,14 @@ public sealed partial class RenewalsViewModel : ViewModelBase, IRefreshable, IHo
 
     private static string? Blank(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    // The renewal as it was when it was put in the form.
+    private Renewal? opened;
+
     /// <summary>Puts a renewal in the form to change it.</summary>
     public void Edit(Renewal renewal)
     {
         EditingId = renewal.Id;
+        opened = renewal;
         Kind = Kinds.FirstOrDefault(k => k.Value == renewal.Kind) ?? Kinds[^1];
         Name = renewal.Name;
         For = ForChoices.FirstOrDefault(f => f.Value == (renewal.For is { } p ? "p:" + p : renewal.CompanyId is { } c ? "c:" + c : null)) ?? ForChoices[0];

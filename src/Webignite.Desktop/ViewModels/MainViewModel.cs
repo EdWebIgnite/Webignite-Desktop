@@ -471,7 +471,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 // The chat's status goes by the clock as well as by what arrives: online turns to last seen once the
                 // other PC has gone quiet, without waiting for something new to come.
-                services.PresenceChanged?.Invoke();
+                services.TellPresence();
                 ReleaseIdle(PageIdle);
                 TasksDrawer?.NewDay();
                 Remind(DateTime.Now);

@@ -84,8 +84,18 @@ public sealed partial class PageCaptureToolViewModel
     private void Browse()
     {
         if (browserGone)
+        {
+            typedEarly = true;
             StartAgainAsync().Forget("Starting the browser again", tell: true);
-        if (browser is null || CaptureWorking)
+            return;
+        }
+        if (browser is null || !browserStarted)
+        {
+            // Asked for before the browser is up: it opens once it is.
+            typedEarly = true;
+            return;
+        }
+        if (CaptureWorking)
             return;
         if (Browsing.Destination(CaptureAddress) is { } address)
             browser.Open(address);

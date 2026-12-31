@@ -1678,42 +1678,42 @@ snippets, compare and duplicate files tools, with what each asks of Windows or a
 
 #### Medium
 
-- **C64. A see-through picture put in a PDF comes out black.** A logo saved as a PNG with no background becomes a black block, as the picture is turned into a JPEG with nothing
+- **C64 (fixed). A see-through picture put in a PDF comes out black.** A logo saved as a PNG with no background becomes a black block, as the picture is turned into a JPEG with nothing
   behind it (`PdfMaker.PictureAsPdf`). Making pictures smaller for the web fills white first; this doesn't. The same happens to a big see-through WebP that Claude or ChatGPT
   looks at (`PictureTools.FitForReading`). Shown for both.
-- **C65. A photo made into a PDF is a page 1.4 metres wide, and Make smaller hardly helps.** The page is one point for every pixel, so a 4032 by 3024 photo is 142 cm by 107 cm on
+- **C65 (fixed). A photo made into a PDF is a page 1.4 metres wide, and Make smaller hardly helps.** The page is one point for every pixel, so a 4032 by 3024 photo is 142 cm by 107 cm on
   paper. Next to A4 pages in one PDF it is enormous, and Make smaller at 110 dots an inch would draw it bigger than it was: a PDF of 2.6 MB came out at 2.1 MB, or "already about
   as small as it gets" (`PdfMaker.PictureAsPdf`, `PdfEdit.Smaller`). Pages as pictures makes one of 8400 by 6300. Shown.
-- **C66. Renaming or moving a folder breaks the other tabs that are in it.** A second tab (or the other pane) open in that folder, or in one below it, keeps the old address:
+- **C66 (fixed). Renaming or moving a folder breaks the other tabs that are in it.** A second tab (or the other pane) open in that folder, or in one below it, keeps the old address:
   "Couldn't read…" and an empty list, and Back leads to more of the same. Tags, Favourites and clients' folders do follow (`FilesViewModel.Followed`). Recent files forgets a
   file that was renamed, too. Shown for the tab.
-- **C67. Links to folders are followed as if they were folders of their own.** Some programs and most website projects keep links (junctions) inside a folder. Space used counts
+- **C67 (fixed). Links to folders are followed as if they were folders of their own.** Some programs and most website projects keep links (junctions) inside a folder. Space used counts
   what they point to again, search finds the same file again and again, and a link that leads back up goes round until the path is too long: a folder with one file of 1 KB
   read as 81 KB with 81 finds, and copying it failed. Duplicate files and Compare already skip links (`FilesViewModel.FolderBytes`, `FileSearcher.Run`, `CopyJob`). Shown.
-- **C68. Compare says "The two files are the same" when they aren't.** Two files that differ in their line endings or in blank lines at the end read as the same, right after
+- **C68 (fixed). Compare says "The two files are the same" when they aren't.** Two files that differ in their line endings or in blank lines at the end read as the same, right after
   comparing their folders called them different. Worse, two CSVs in the Windows code page that differ only in an accented letter (René and Renè) are also "the same", as both
   letters are read as unknown (`FileComparer.Files`, `Text`; `TextCompare.Lines`). Files elsewhere in the app are already read in that code page since C49.
-- **C69. Dates in an Excel file reach Claude and ChatGPT as numbers.** 31 December 2026 is read out as 46387, so asking for "what's due this month" from a spreadsheet can't be
+- **C69 (fixed). Dates in an Excel file reach Claude and ChatGPT as numbers.** 31 December 2026 is read out as 46387, so asking for "what's due this month" from a spreadsheet can't be
   answered, or is answered wrongly (`SheetText.Value` leaves out how the cell is shown).
-- **C70. Mail it in Files loses the files when another mail is being written.** It goes to Mail and shows the mail already open, without the files and without a word. Mark-up and
+- **C70 (fixed). Mail it in Files loses the files when another mail is being written.** It goes to Mail and shows the mail already open, without the files and without a word. Mark-up and
   recordings say "Another mail is being written" (`FilesViewModel.MailPicked`).
 
 #### Low
 
-- **C71. Search in a folder that has gone says "Searching…" for ever** (a USB stick taken out, a folder deleted elsewhere): only a stopped search is caught
+- **C71 (fixed). Search in a folder that has gone says "Searching…" for ever** (a USB stick taken out, a folder deleted elsewhere): only a stopped search is caught
   (`FilesViewModel.RunSearch`). Shown.
-- **C72. Open with several picked** does nothing for folders, opens pictures in another program where one alone opens in Ignis, and adds nothing to Recent files
+- **C72 (fixed). Open with several picked** does nothing for folders, opens pictures in another program where one alone opens in Ignis, and adds nothing to Recent files
   (`FilesViewModel.OpenPicked`).
-- **C73. Screenshots and pictures from an iPhone or a Mac turn dull after a turn, flip, crop or resize**, when they are PNG or WebP: the note in the file that says which colours
+- **C73 (fixed). Screenshots and pictures from an iPhone or a Mac turn dull after a turn, flip, crop or resize**, when they are PNG or WebP: the note in the file that says which colours
   they were saved in is dropped. JPEGs keep it (`PictureTools.SaveInPlace`). Shown.
-- **C74. Ctrl+V in Files still pastes files copied in Ignis earlier**, after something else was copied since, such as a line of text. If they were cut, they move. Only files copied
+- **C74 (fixed). Ctrl+V in Files still pastes files copied in Ignis earlier**, after something else was copied since, such as a line of text. If they were cut, they move. Only files copied
   in another program replace them (`FilesView.PasteAsync`).
-- **C75. The Save box puts the file in the folder on screen, not the one picked.** Click a folder once, press Save, and the file lands beside the folder. In search results and
+- **C75 (fixed). The Save box puts the file in the folder on screen, not the one picked.** Click a folder once, press Save, and the file lands beside the folder. In search results and
   Recent files the picked folder is used. An address typed as the name (C:\Quotes\plan.pdf) becomes one long name, "C Quotes plan.pdf" (`FilePickerViewModel.SaveFolder`,
   `FilePicking.SaveName`). The name was shown.
-- **C76. Rename several.** Taking all of a name out leaves a file called ".jpg" without a warning. A hidden file with the new name isn't seen until Rename fails. With the folder
+- **C76 (fixed). Rename several.** Taking all of a name out leaves a file called ".jpg" without a warning. A hidden file with the new name isn't seen until Rename fails. With the folder
   gone meanwhile, Rename does nothing (`BulkRename.Plan`, `FilesViewModel.StartBulkRename`).
-- **C77. Small ones.** A long copy says "About 1 hours left", and "About 60 minutes left" just before (shown). Pages typed as 1–3 with a long dash are refused, and 5-3 answers
+- **C77 (fixed). Small ones.** A long copy says "About 1 hours left", and "About 60 minutes left" just before (shown). Pages typed as 1–3 with a long dash are refused, and 5-3 answers
   "Pick pages from 1 to 9" (shown). In January, files from last month group under "Older". A picture that can't be saved because it is locked or read-only leaves a second file
   ending in ".saving" beside it (`PictureTools.SaveInPlace`).
 
@@ -1731,30 +1731,30 @@ invoice designer was read with Business. The browser itself only runs on Windows
 
 #### Medium
 
-- **T42. The speed test hardly says what would help any more.** Google moved most of its advice (big pictures, what holds the page up, caching) to a new shape, and only the old one
+- **T42 (fixed). The speed test hardly says what would help any more.** Google moved most of its advice (big pictures, what holds the page up, caching) to a new shape, and only the old one
   is read (`SpeedReport.Parse` takes "opportunity" alone). In Google's present version only unused or untidied CSS and JavaScript, a slow server and redirects still come through, so a
   slow site with huge pictures can show no advice at all. Checked against that version's code, and shown with an answer of that shape.
-- **T43. Changing a domain can undo its renewal.** Open one in Domains and hosting, have it marked renewed on the other PC, then save a note: the old date goes back with it, so it is due again
+- **T43 (fixed). Changing a domain can undo its renewal.** Open one in Domains and hosting, have it marked renewed on the other PC, then save a note: the old date goes back with it, so it is due again
   and can be invoiced again (`DomainsViewModel.SaveForm` writes every box, changed or not). Shown.
-- **T44. The crawler reports a picture without alt text on every page that has a Facebook pixel.** The pixel sits in a part only browsers without JavaScript see (`<noscript>`), and that is
+- **T44 (fixed). The crawler reports a picture without alt text on every page that has a Facebook pixel.** The pixel sits in a part only browsers without JavaScript see (`<noscript>`), and that is
   read as if it were on the page. The other way round, a picture that loads late (a blank stand-in, the real one in `data-src`) is skipped, so its missing alt text isn't
   reported (`HtmlFacts.Read`). Shown.
 
 #### Low
 
-- **T45. Is a domain free checks another name than the one typed.** Letters with accents are dropped: "Môreson Bakkery" checks mresonbakkery, "Café Karoo" checks cafkaroo. A subdomain is
+- **T45 (fixed). Is a domain free checks another name than the one typed.** Letters with accents are dropped: "Môreson Bakkery" checks mresonbakkery, "Café Karoo" checks cafkaroo. A subdomain is
   run together: shop.karoocoffee.co.za checks shopkaroocoffee.co.za (`DomainAvailability.Label`). Shown.
-- **T46. Domains and hosting boxes.** One that renews every 3 or 5 years, as Claude and ChatGPT can add, turns into every year when anything on it is changed. With the date emptied
+- **T46 (fixed). Domains and hosting boxes.** One that renews every 3 or 5 years, as Claude and ChatGPT can add, turns into every year when anything on it is changed. With the date emptied
   it is saved as renewing today (`DomainsViewModel.Edit`, `SaveForm`). Shown.
-- **T47. Pages kept out of Google aren't always seen.** The crawler knows "noindex" on the page, not "none", which means the same (shown), nor the same request sent by the server beside
+- **T47 (fixed). Pages kept out of Google aren't always seen.** The crawler knows "noindex" on the page, not "none", which means the same (shown), nor the same request sent by the server beside
   the page (`X-Robots-Tag`).
-- **T48. The Browser.** With 12 tabs open, Open in new tab on a bookmark opens it over the page you are on. Words to search for, typed before a new tab's browser is up, are dropped and
+- **T48 (fixed). The Browser.** With 12 tabs open, Open in new tab on a bookmark opens it over the page you are on. Words to search for, typed before a new tab's browser is up, are dropped and
   the line below says to type an address (`BrowserToolViewModel.Open`, `PageCaptureToolViewModel.Browse`). Shown.
-- **T49. DNS records.** Pick another kind, or type another domain or selector, while an answer is on its way, and the answer is shown as being about the new one: "exists, but has no MX
+- **T49 (fixed). DNS records.** Pick another kind, or type another domain or selector, while an answer is on its way, and the answer is shown as being about the new one: "exists, but has no MX
   record" when A was asked (`DnsToolViewModel.ShowDnsAnswer`, `AskMail`).
-- **T50. Contrast can say "4.5 to 1" and still fail "needs 4.5 to 1".** Grey #777777 on white is 4.48, which is rounded up for show (`ColourPalettes.Ratio`). Shown.
-- **T51. Smaller JavaScript can change what code does.** Two spaces inside a pattern that follows a bracket, as in `if (x) /a  b/.test(y)`, become one (`Minify.Js`). Shown.
-- **T52. Small ones.** "1 pages read". A certificate that ran out earlier today reads "0 days left". SPF that ends in "?all" or in nothing, which stops nobody, gets no remark. A page
+- **T50 (fixed). Contrast can say "4.5 to 1" and still fail "needs 4.5 to 1".** Grey #777777 on white is 4.48, which is rounded up for show (`ColourPalettes.Ratio`). Shown.
+- **T51 (fixed). Smaller JavaScript can change what code does.** Two spaces inside a pattern that follows a bracket, as in `if (x) /a  b/.test(y)`, become one (`Minify.Js`). Shown.
+- **T52 (fixed). Small ones.** "1 pages read". A certificate that ran out earlier today reads "0 days left". SPF that ends in "?all" or in nothing, which stops nobody, gets no remark. A page
   without a title takes the name of a drawing on it as its title (shown). A domain with a port (karoo.co.za:8080) is refused in DNS records.
 
 #### Checked and fine
@@ -1770,23 +1770,23 @@ setup guide, connecting Claude and ChatGPT, spelling, shortcuts, and all of the 
 
 #### Medium
 
-- **S49. Renaming a diary throws its set-up away.** The diaries are one box of names, and a changed name counts as a new diary: "Thandi" to "Thandi M" loses its colour, its Google
+- **S49 (fixed). Renaming a diary throws its set-up away.** The diaries are one box of names, and a changed name counts as a new diary: "Thandi" to "Thandi M" loses its colour, its Google
   calendar and its Family mark. Often it gets another key too, so its entries belong to a diary that no longer exists, and family entries then count as work ones, in the summaries
   as well. Taking a name out does the same, with no question and no Undo (`BusinessDiaries.Read`, `SettingsDiariesViewModel.Save`). Shown.
-- **S50. On a slow line a PC may never finish syncing.** Each request gets 30 seconds, but one can carry about 5 MB up or 8 MB down, which needs a line of about 1.5 Mbit/s up. Slower
+- **S50 (fixed). On a slow line a PC may never finish syncing.** Each request gets 30 seconds, but one can carry about 5 MB up or 8 MB down, which needs a line of about 1.5 Mbit/s up. Slower
   than that it stops, says the server can't be reached, and the same lot goes again for ever. The phone was given smaller pages and three minutes; the PC wasn't
   (`AccountClient.Wait`, `PullWait`, `SyncService.Batches`). Mostly files on tasks and in chat, and a new PC's first sync.
 
 #### Low
 
-- **S51. An unlocked backup can't be called off.** After Unlock backup only Restart and restore is left, no Cancel. Opened again later, Settings doesn't say one is waiting, and the next
+- **S51 (fixed). An unlocked backup can't be called off.** After Unlock backup only Restart and restore is left, no Cancel. Opened again later, Settings doesn't say one is waiting, and the next
   ordinary start puts the old data back. The work done meanwhile is kept, but only in the "before-restore" folder. Picking another file and then Cancel leaves the first one waiting
   too (`SettingsViewModel.Restore`, `CancelRestore`; `Backups.HasPending` is never asked).
-- **S52. Connecting Xero can't be stopped.** Close the browser instead of signing in and Connect Xero stays grey for five minutes; Google has Stop waiting. A setting that arrives from the
+- **S52 (fixed). Connecting Xero can't be stopped.** Close the browser instead of signing in and Connect Xero stays grey for five minutes; Google has Stop waiting. A setting that arrives from the
   other PC meanwhile also changes "Finish signing in" to "Not connected" (`SettingsViewModel.LoadShared`, `UpdateXeroStatus`).
-- **S53. The setup guide.** Its first step says to type the invite code, also for someone who chose to sign in or make a new account. The ChatGPT step says the tunnel is running as soon
+- **S53 (fixed). The setup guide.** Its first step says to type the invite code, also for someone who chose to sign in or make a new account. The ChatGPT step says the tunnel is running as soon
   as Connect was clicked, even when it failed (`SetupGuide`, `MainWelcomePart.IsDone`).
-- **S54. Small ones.** Colours on screen aren't read again when the other PC changes them. The dots beside the people in the workspace stay as they were when the page opened. "One change
+- **S54 (fixed). Small ones.** Colours on screen aren't read again when the other PC changes them. The dots beside the people in the workspace stay as they were when the page opened. "One change
   went to your partner" also counts your status and what goes to your own phone. A Xero sign-in that has lapsed only goes to the log when a company's organisations are read
   (`CompanyBillingEdit.ReadOrganisations`).
 

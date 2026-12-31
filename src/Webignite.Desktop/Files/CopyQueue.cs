@@ -248,9 +248,13 @@ public sealed partial class CopyJob : ObservableObject, IDisposable
             if (isFolder)
             {
                 folders.Add((path, target));
-                foreach (var folder in Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories))
+                var inside = FolderWalk.ToCopy(path);
+                // A copy goes without a link that leads nowhere; a move would lose it for good.
+                if (Move && inside.Lost.Count > 0)
+                    throw new IOException($"{Path.GetRelativePath(path, inside.Lost[0])} is a link to something that can't be found, so {name} wasn't moved. Copy it instead, or delete the link first.");
+                foreach (var folder in inside.Folders)
                     folders.Add((folder, Path.Combine(target, Path.GetRelativePath(path, folder))));
-                foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+                foreach (var file in inside.Files)
                     plan.Add((file, Path.Combine(target, Path.GetRelativePath(path, file)), new FileInfo(file).Length));
             }
             else

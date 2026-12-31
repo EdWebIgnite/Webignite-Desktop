@@ -37,6 +37,9 @@ public sealed record DomainLookup
     /// <summary>The ending's own registry was asked and has no such name.</summary>
     public bool NotRegistered { get; init; }
     public DateTimeOffset? CertificateExpires { get; init; }
+
+    /// <summary>The moment it was looked up, for a certificate that ran out earlier the same day.</summary>
+    public DateTimeOffset? Now { get; init; }
     public string? CertificateIssuer { get; init; }
     public string? CertificateProblem { get; init; }
     /// <summary>TXT records found at each DKIM selector tried (selector._domainkey.domain). Null when not looked up.</summary>
@@ -112,9 +115,9 @@ public static class DomainReport
         {
             var days = DateOnly.FromDateTime(expires.UtcDateTime).DayNumber - look.Today.DayNumber;
             var who = look.CertificateIssuer is { Length: > 0 } issuer ? $" from {issuer}" : "";
-            findings.Add(days < 0
+            findings.Add(days < 0 || look.Now >= expires
                 ? new("Security certificate", $"Expired {Ago(-days)}. Visitors get a warning page.", true)
-                : new("Security certificate", $"Valid{who} until {Date(expires)} ({Days(days)} left)." +
+                : new("Security certificate", $"Valid{who} until {Date(expires)} ({Left(days)})." +
                     (days <= CertificateWarnDays ? " It should renew by itself soon; check if it doesn't." : ""), days <= CertificateWarnDays));
         }
 
@@ -167,13 +170,16 @@ public static class DomainReport
         else
         {
             var record = spf[0];
-            var ending = record.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
+            var parts = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var ending = parts.LastOrDefault(p => p.TrimStart('+', '-', '~', '?').Equals("all", StringComparison.OrdinalIgnoreCase))?.ToLowerInvariant();
             var own = MailRecords.Lookups(record);
             var lookups = Math.Max(own, spfLookups ?? 0);
             if (ending is "+all" or "all")
                 findings.Add(new("SPF", record + ". It ends in +all, which lets anyone send as this domain. Use ~all.", true));
             else if (lookups > MailRecords.MostLookups)
                 findings.Add(new("SPF", record + $". It has {lookups} lookups{(lookups > own ? ", counting those inside the services it includes" : "")}; more than {MailRecords.MostLookups} makes it fail.", true));
+            else if (ending == "?all" || ending is null && !parts.Any(p => p.StartsWith("redirect=", StringComparison.OrdinalIgnoreCase)))
+                findings.Add(new("SPF", record + $". It {(ending is null ? "doesn't say what to do with mail from anywhere else" : "ends in ?all")}, so it stops nobody. End it in ~all."));
             else
                 findings.Add(new("SPF", record));
         }
@@ -275,7 +281,7 @@ public static class DomainReport
         var days = DateOnly.FromDateTime(until.UtcDateTime).DayNumber - look.Today.DayNumber;
         yield return days < 0
             ? new("Registration", $"Expired {Ago(-days)}{by}. Renew it now or it can be lost.", true)
-            : new("Registration", $"Registered{by} until {Date(until)} ({Days(days)} left).", days <= RegistrationWarnDays);
+            : new("Registration", $"Registered{by} until {Date(until)} ({Left(days)}).", days <= RegistrationWarnDays);
     }
 
     // The registrar is the entity with the "registrar" role; its name sits in a vCard.
@@ -316,6 +322,6 @@ public static class DomainReport
     }
 
     private static string Date(DateTimeOffset when) => when.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
-    private static string Days(int days) => Wording.Days(days);
+    private static string Left(int days) => days == 0 ? "today is its last day" : Wording.Days(days) + " left";
     private static string Ago(int days) => Wording.Ago(days);
 }

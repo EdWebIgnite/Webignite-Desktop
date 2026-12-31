@@ -171,7 +171,7 @@ public sealed class PdfEditTests
             var built = File.ReadAllBytes(output);
             Assert.Equal(2, PdfText.Pages(built));
             Assert.Contains("Quote page", PdfText.Read(built), StringComparison.Ordinal);
-            Assert.Equal((40d, 20d), PdfEdit.PageSizes(built)[1]);
+            Assert.Equal((30d, 15d), PdfEdit.PageSizes(built)[1]); // as big as it shows on a screen
             var blue = ColourAt(built, 1, 0.5, 0.5);
             Assert.True(blue.B > 200 && blue.R < 60, $"The picture page should be blue, was {blue}");
         }

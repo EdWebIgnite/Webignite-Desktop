@@ -87,7 +87,13 @@ public sealed partial class BrowserToolViewModel : ViewModelBase, IDisposable
     /// <summary>Opens a bookmark in the tab on screen, or in a new tab when <paramref name="newTab"/>.</summary>
     public void Open(Bookmark bookmark, bool newTab = false)
     {
-        if (newTab && CanAddTab)
+        if (newTab && !CanAddTab)
+        {
+            // Not over the page on screen, which was to stay.
+            Page.Say($"There is room for {MostTabs} tabs and all of it is used. Close one first.", problem: true);
+            return;
+        }
+        if (newTab)
             Current = Add();
         Page.CaptureAddress = bookmark.Address;
         Page.BrowseCommand.Execute(null);

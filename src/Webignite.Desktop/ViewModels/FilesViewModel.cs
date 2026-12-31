@@ -49,6 +49,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         Places = BuildPlaces();
         FetchPlaceIcons();
         services.FileTags.Changed += TagsChanged;
+        services.FilesMoved += TabsFollow;
         loaded = true;
         GoTo(start ?? DefaultStart());
         // Two folders side by side when they were last time.
@@ -820,6 +821,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IRefreshable, IDispo
         StopCounting();
         StopWatchingJobs();
         services.FileTags.Changed -= TagsChanged;
+        services.FilesMoved -= TabsFollow;
         StopSearch(clear: false);
         searchSoon.Stop();
         CloseQuickLook();

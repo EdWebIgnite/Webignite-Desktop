@@ -130,15 +130,18 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             FormMessage = "Type amounts as numbers, like 99 or 250,00, or leave them empty.";
             return;
         }
-        // Onto the renewal as it is stored now: it may have been renewed since this opened.
-        var stored = editing is { } was ? Stored(was) ?? was : null;
-        var renewal = (stored ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = Today, Created = DateTimeOffset.UtcNow }) with
+        if (FormDate is not { } date)
+        {
+            FormMessage = "Pick the date it renews on.";
+            return;
+        }
+        var renewal = (editing ?? new Renewal { Id = Renewal.NewId(), Name = "", RenewsOn = Today, Created = DateTimeOffset.UtcNow }) with
         {
             Name = FormName.Trim(),
             Kind = FormKind.Kind,
             ClientName = Blank(FormClient),
             Provider = Blank(FormProvider),
-            RenewsOn = FormDate is { } d ? DateOnly.FromDateTime(d) : Today,
+            RenewsOn = DateOnly.FromDateTime(date),
             PeriodMonths = FormPeriod.Months,
             Cost = cost,
             Price = price,
@@ -150,7 +153,8 @@ public partial class DomainsViewModel : ViewModelBase, IRefreshable, IHoldsWork
             FormMessage = problem;
             return;
         }
-        services.Store.SaveRenewal(renewal);
+        // Onto the renewal as it is stored now: it may have been renewed since this opened.
+        services.Store.SaveRenewal(editing is { } opened && Stored(opened) is { } now ? RenewalRules.ChangeOnto(now, opened, renewal) : renewal);
         services.CatchUpNow();
         ClearForm();
         ShowForm = false;

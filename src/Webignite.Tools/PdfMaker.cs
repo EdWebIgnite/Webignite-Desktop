@@ -1,4 +1,5 @@
 using SkiaSharp;
+using Webignite.Core.Tools;
 
 namespace Webignite.Tools;
 
@@ -44,11 +45,15 @@ public static class PdfMaker
         File.WriteAllBytes(output, combined);
     }
 
-    /// <summary>A picture as a one-page PDF: turned the right way up and saved as a JPEG inside it.</summary>
+    /// <summary>
+    /// A picture as a one-page PDF: turned the right way up, see-through parts white, and saved as a JPEG inside it. The
+    /// page has the picture's shape, as big as it shows on a screen and at most the size of an A4 page.
+    /// </summary>
     public static byte[] PictureAsPdf(string path)
     {
         using var upright = PictureTools.Upright(path);
-        using var image = SKImage.FromBitmap(upright);
+        using var solid = PictureTools.OnWhite(upright);
+        using var image = SKImage.FromBitmap(solid);
         using var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, 90)
             ?? throw new IOException($"Couldn't read the picture in {Path.GetFileName(path)}.");
         lock (PdfPages.Gate)
@@ -57,11 +62,12 @@ public static class PdfMaker
             var target = Pdfium.FPDF_CreateNewDocument();
             try
             {
-                // A point for each pixel, as before: the page is the picture's size.
-                var page = Pdfium.FPDFPage_New(target, 0, upright.Width, upright.Height);
+                // A phone's photo at a point for each pixel would be a page 1.4 metres wide.
+                var (width, height) = PdfPlan.PageFor(upright.Width, upright.Height);
+                var page = Pdfium.FPDFPage_New(target, 0, width, height);
                 try
                 {
-                    Pdfium.PutJpeg(target, page, jpeg.ToArray(), upright.Width, upright.Height);
+                    Pdfium.PutJpeg(target, page, jpeg.ToArray(), width, height);
                 }
                 finally
                 {

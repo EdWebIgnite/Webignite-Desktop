@@ -216,6 +216,9 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
 
     private bool browserStarted;
 
+    // Enter was pressed in the address box before the browser was up.
+    private bool typedEarly;
+
     // What the browser was last told to be: no device, filling its window, to begin with.
     private (Device? Device, bool Sideways, double Fit)? shownAs = (null, false, 1.0);
 
@@ -269,7 +272,11 @@ public sealed partial class PageCaptureToolViewModel : ViewModelBase, IDisposabl
             if (asked is not null)
                 return;
             CaptureNote = "Type a web address and press Enter." + (CanSavePage ? " Once the page is open, close any cookie banner in it before saving." : "");
-            if (capturePage is null && PageCapture.Address(CaptureAddress) is not null)
+            var early = typedEarly;
+            typedEarly = false;
+            if (capturePage is null && early && Browsing.Destination(CaptureAddress) is { } typed)
+                made.Open(typed);
+            else if (capturePage is null && PageCapture.Address(CaptureAddress) is not null)
                 OpenCapturePage();
         }
         catch (Webignite.Tools.Web.WebEngineException e)

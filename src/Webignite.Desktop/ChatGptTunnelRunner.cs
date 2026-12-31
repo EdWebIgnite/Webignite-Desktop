@@ -119,6 +119,11 @@ public sealed class ChatGptTunnelRunner(AppSettings settings, ISecretStore secre
         KeepRunning();
     }
 
+    private bool reached;
+
+    /// <summary>It runs, and said it was connected to OpenAI when last asked (<see cref="ReadyAsync"/>).</summary>
+    public bool HasReached => IsRunning && reached;
+
     /// <summary>Whether the running tunnel says it's connected to OpenAI and ready.</summary>
     public async Task<bool> ReadyAsync(CancellationToken cancel = default)
     {
@@ -127,7 +132,7 @@ public sealed class ChatGptTunnelRunner(AppSettings settings, ISecretStore secre
         try
         {
             using var reply = await http.GetAsync(new Uri($"http://{ChatGptTunnel.HealthAddress}/readyz"), cancel);
-            return reply.IsSuccessStatusCode;
+            return reached = reply.IsSuccessStatusCode;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
@@ -147,6 +152,7 @@ public sealed class ChatGptTunnelRunner(AppSettings settings, ISecretStore secre
     private string? Start()
     {
         lastStart = DateTimeOffset.UtcNow;
+        reached = false;
         if (process is null)
             StopStrays();
         var program = InstalledProgram;

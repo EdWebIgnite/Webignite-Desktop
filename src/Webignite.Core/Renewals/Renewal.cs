@@ -244,6 +244,22 @@ public static class RenewalRules
     }
 
     /// <summary>
+    /// What was changed in a form, on the renewal as it is stored <paramref name="now"/>: each thing the person left as
+    /// it was when the form opened (<paramref name="opened"/>) stays as stored, so a renewal marked meanwhile isn't undone.
+    /// </summary>
+    public static Renewal ChangeOnto(Renewal now, Renewal opened, Renewal form)
+    {
+        T Of<T>(Func<Renewal, T> of) => EqualityComparer<T>.Default.Equals(of(form), of(opened)) ? of(now) : of(form);
+        return now with
+        {
+            Kind = Of(r => r.Kind), Name = Of(r => r.Name), ClientName = Of(r => r.ClientName), For = Of(r => r.For), CompanyId = Of(r => r.CompanyId),
+            RenewsOn = Of(r => r.RenewsOn), PeriodMonths = Of(r => r.PeriodMonths), Cost = Of(r => r.Cost), Price = Of(r => r.Price),
+            Provider = Of(r => r.Provider), Notes = Of(r => r.Notes), RemindDaysBefore = Of(r => r.RemindDaysBefore),
+            RemindDays = (form.RemindDays ?? []).SequenceEqual(opened.RemindDays ?? []) ? now.RemindDays : form.RemindDays,
+        };
+    }
+
+    /// <summary>
     /// Renewed: on to the next date, a period on from the date it was due (not from today, so a late renewal keeps its
     /// day). One that happens once stays where it is.
     /// </summary>

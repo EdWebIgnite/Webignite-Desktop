@@ -58,13 +58,20 @@ public sealed partial class SettingsAccountViewModel
             var isMe = string.Equals(member.Email, account.Email, StringComparison.OrdinalIgnoreCase);
             var role = member.Role == AccountRoles.Owner ? "Owner" : "Member";
             Members.Add(new MemberRowViewModel(isMe ? team.Me!.Name : member == partner ? team.Partner!.Name : member.Email, member.Email, role, isMe,
-                isMe ? chat.MyShown : member == partner ? chat.PartnerShown : PresenceState.Offline, owner && member.Role != AccountRoles.Owner && !isMe, this));
+                isMe ? chat.MyShown : member == partner ? chat.PartnerShown : PresenceState.Offline, owner && member.Role != AccountRoles.Owner && !isMe, this) { IsPartner = member == partner });
         }
         if (owner)
         {
             Background.Forget(ShowActivityAsync(), "Reading when the team last used Ignis");
             Background.Forget(Space.LoadAsync(), "Reading what the sync server keeps");
         }
+    }
+
+    // The dots follow each person's status while the page is open.
+    private void ShowPresence()
+    {
+        foreach (var row in Members.Where(m => m.IsPartner || m.IsMe && m.HasEmail))
+            row.Shown = row.IsMe ? services.Chat.MyShown : services.Chat.PartnerShown;
     }
 
     // Only the owner is shown when each person last used Ignis; the server refuses anyone else.
@@ -151,8 +158,13 @@ public sealed partial class MemberRowViewModel(string name, string email, string
     public bool HasEmail => email.Length > 0;
     public string Role => role;
     public bool IsMe => isMe;
-    public PresenceState Shown => shown;
-    public string ShownText => PresenceRules.Word(shown);
+    public bool IsPartner { get; init; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownText))]
+    public partial PresenceState Shown { get; set; } = shown;
+
+    public string ShownText => PresenceRules.Word(Shown);
     public bool CanRemove => canRemove;
 
     /// <summary>When they last used Ignis, for the workspace's owner only; empty for everyone else.</summary>

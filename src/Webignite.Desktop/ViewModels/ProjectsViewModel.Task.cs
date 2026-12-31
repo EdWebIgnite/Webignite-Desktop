@@ -345,7 +345,7 @@ public sealed partial class TaskDetail : ObservableObject
     private bool dueTimeTyped;
 
     /// <summary>Saves the time typed, when its box is left, Enter is pressed or the task closes.</summary>
-    internal void SaveDueTime()
+    public void SaveDueTime()
     {
         if (!dueTimeTyped)
             return;

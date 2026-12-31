@@ -18,15 +18,17 @@ public partial class MainWindow
         };
         services.ChatRead = main.UpdateChatUnread;
         services.ChatPopUp = fresh => PopUpChat(services, fresh);
-        services.PresenceChanged = () =>
+        void ShowPresence()
         {
             chatWindow?.Chat.ShowPresence();
             main.UpdateChatPresence();
-        };
+        }
+        services.PresenceChanged += ShowPresence;
         main.UpdateChatUnread();
         main.UpdateChatPresence();
         ClosesAlong(() =>
         {
+            services.PresenceChanged -= ShowPresence;
             chatWindow?.Close();
             chatPopUp?.Close();
         });

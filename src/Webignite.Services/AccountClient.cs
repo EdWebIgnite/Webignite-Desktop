@@ -26,7 +26,10 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
     // Each request has its own wait (Wait, PullWait), so the client itself sets none.
     private readonly HttpClient http = handler is null ? new HttpClient { Timeout = Timeout.InfiniteTimeSpan } : new HttpClient(handler, disposeHandler: false);
 
-    /// <summary>How long the server's answer is waited for before it counts as not reached.</summary>
+    /// <summary>
+    /// How long the server's answer is waited for before it counts as not reached. What it is sent gets time to go up on a
+    /// slow line on top of that (<see cref="PushAsync"/>), and an answer that is coming in is waited for as long as it comes.
+    /// </summary>
     public TimeSpan Wait { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -134,7 +137,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
                 request.Headers.Authorization = new("Bearer", used);
             using var timed = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timed.CancelAfter(wait ?? Wait);
-            using var response = await http.SendAsync(request, timed.Token);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timed.Token);
             if (response.Headers.Date is { } serverTime)
                 ServerAhead = serverTime - DateTimeOffset.UtcNow;
             // The access token was replaced meanwhile (the kept sign-in was refreshed elsewhere): refresh and try again. More
@@ -146,7 +149,7 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
                     accessToken = null;
                 return await Send<T>(method, path, body, signedIn, cancel, tries + 1, wait);
             }
-            var text = await response.Content.ReadAsStringAsync(timed.Token);
+            var text = await ReadAsync(response.Content, timed, wait ?? Wait);
             lastFailure = null;
             if (response.IsSuccessStatusCode)
                 return new Reply<T>(text.Length == 0 ? default : JsonSerializer.Deserialize<T>(text, Json));
@@ -162,6 +165,21 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             lastFailure = e.Message;
             return new Reply<T>(default, CouldNotReach);
         }
+    }
+
+    // The wait starts again with each piece that comes: a line that is slow isn't a server that can't be reached, and timing
+    // out would only have it ask for the same megabytes again, for ever.
+    private static async Task<string> ReadAsync(HttpContent content, CancellationTokenSource timed, TimeSpan wait)
+    {
+        await using var stream = await content.ReadAsStreamAsync(timed.Token);
+        using var all = new MemoryStream();
+        var piece = new byte[64 * 1024];
+        while (await stream.ReadAsync(piece, timed.Token) is > 0 and var read)
+        {
+            all.Write(piece, 0, read);
+            timed.CancelAfter(wait);
+        }
+        return System.Text.Encoding.UTF8.GetString(all.GetBuffer(), 0, (int)all.Length);
     }
 
     private const int TriesAtMost = 5;
@@ -588,7 +606,13 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
 
     /// <summary>Sends locked records to the workspace on the server.</summary>
     public Task<Reply<PushReply>> PushAsync(IReadOnlyList<SyncRecord> records, CancellationToken cancel = default) =>
-        Send<PushReply>(HttpMethod.Post, "api/sync/push", new PushRequest(records), signedIn: true, cancel);
+        Send<PushReply>(HttpMethod.Post, "api/sync/push", new PushRequest(records), signedIn: true, cancel, wait: Wait + GoingUp(records));
+
+    /// <summary>The slowest line a push is waited for, in bytes a second: a poor cell connection.</summary>
+    private const int SlowestLine = 16_000;
+
+    private static TimeSpan GoingUp(IReadOnlyList<SyncRecord> records) =>
+        TimeSpan.FromSeconds(records.Sum(r => (double)r.Payload.Length) / SlowestLine);
 
     /// <summary>Locked records changed on the server since the cursor.</summary>
     public Task<Reply<PullReply>> PullAsync(long since, string? mark = null, CancellationToken cancel = default) =>

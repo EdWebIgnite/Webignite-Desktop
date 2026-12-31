@@ -233,6 +233,9 @@ public sealed class SiteCrawler(HttpClient http, TimeSpan? mostWait = null)
                 // The server's answer says whether there is a page; the browser, when there is one, says what is on it.
                 var sent = await ReadAsync(response, cancel);
                 facts = HtmlFacts.Read(rendered is null ? sent : await rendered(url, cancel) ?? sent);
+                // Said by the server beside the page, it counts as much as on it.
+                if (response.Headers.TryGetValues("X-Robots-Tag", out var robots) && robots.Any(HtmlFacts.KeepsOut))
+                    facts = facts with { NoIndex = true };
             }
             return new CrawledPage { Url = url, Status = status, Facts = facts, FoundOn = foundOn };
         }

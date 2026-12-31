@@ -20,6 +20,7 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
 {
     private readonly AppServices services;
     private readonly IReadOnlyList<string> patterns;
+    private readonly string suggested;
     private string? replacing;
 
     public FilePickerViewModel(AppServices services, PickKind kind, string title, IReadOnlyList<string>? patterns = null,
@@ -31,7 +32,8 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
         Title = title;
         Many = many;
         Shows = FilePicking.Describe(kindName, this.patterns);
-        FileName = suggestedName ?? "";
+        suggested = suggestedName ?? "";
+        FileName = suggested;
         var from = start is { Length: > 0 } && Directory.Exists(start) ? start
             : services.Settings.Files.LastPicked is { Length: > 0 } last && Directory.Exists(last) ? last : null;
         Files = new FilesViewModel(services, from)
@@ -81,11 +83,12 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Where Save puts the file: the folder on screen. Recent files, a tag and search results come from all over, so there
-    /// it's the folder of the one picked, when its name is the name typed; otherwise none, and a folder has to be opened first.
+    /// Where Save puts the file: the folder picked, else the one on screen. Recent files, a tag and search results come from
+    /// all over, so there it's the folder of the one picked, when its name is the name typed; otherwise none, and a folder has
+    /// to be opened first.
     /// </summary>
     private string? SaveFolder =>
-        !Files.IsGathered ? InRealFolder ? Files.Folder : null
+        !Files.IsGathered && Files.Selected is not [{ IsFolder: true }] ? InRealFolder ? Files.Folder : null
         : Files.Selected is [{ IsFolder: false } one] && string.Equals(one.Name, FileName, StringComparison.OrdinalIgnoreCase) ? FilePaths.Parent(one.Entry.Path)
         : Files.Selected is [{ IsFolder: true } folder] ? folder.Entry.Path
         : null;
@@ -136,12 +139,26 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
                 Finish([Files.Folder]);
                 break;
             case PickKind.Save:
-                if (SaveFolder is not { } into)
+                // A whole address typed: a folder is opened, and a file goes where it says.
+                var typed = FileName.Trim().Trim('"');
+                var address = Path.IsPathFullyQualified(typed);
+                if (address && Directory.Exists(typed))
+                {
+                    FileName = suggested;
+                    Files.GoTo(typed);
+                    return;
+                }
+                if (address && Path.GetDirectoryName(typed) is { Length: > 0 } above && !Directory.Exists(above))
+                {
+                    Message = $"There's no folder at {above}.";
+                    return;
+                }
+                if ((address ? Path.GetDirectoryName(typed) : SaveFolder) is not { } into)
                 {
                     Message = "Open the folder to save it in first.";
                     return;
                 }
-                if (FilePicking.SaveName(FileName, patterns) is not { } name)
+                if (FilePicking.SaveName(address ? Path.GetFileName(typed) : FileName, patterns) is not { } name)
                 {
                     Message = "Type a name for the file.";
                     return;
@@ -150,7 +167,7 @@ public sealed partial class FilePickerViewModel : ViewModelBase, IDisposable
                 if (File.Exists(path) && !string.Equals(replacing, path, StringComparison.OrdinalIgnoreCase))
                 {
                     replacing = path;
-                    Message = $"There's a file called {name} {(Files.IsGathered ? "in " + Path.GetFileName(into.TrimEnd('\\', '/')) : "here")} already. Press Save again to replace it.";
+                    Message = $"There's a file called {name} {(!FileTags.Same(into, Files.Folder) || Files.IsGathered ? "in " + Path.GetFileName(into.TrimEnd('\\', '/')) : "here")} already. Press Save again to replace it.";
                     return;
                 }
                 Finish([path]);

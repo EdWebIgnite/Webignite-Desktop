@@ -393,6 +393,9 @@ public static class FileOps
     /// <summary>Opens a file in its usual program, or a folder in Explorer.</summary>
     public static void Open(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
 
+    /// <summary>Every name in a folder, hidden ones too, as none of them can be given to another file.</summary>
+    public static IReadOnlyList<string> AllNames(string folder) => [.. Directory.EnumerateFileSystemEntries(folder).Select(p => Path.GetFileName(p))];
+
     private static IEnumerable<string> Names(string folder) =>
         Directory.Exists(folder) ? Directory.EnumerateFileSystemEntries(folder).Select(p => Path.GetFileName(p)) : [];
 
@@ -472,6 +475,8 @@ public abstract record FileChange(string What)
 /// <summary>What was copied or cut in Files. Copying also puts the files on Windows' clipboard, for pasting elsewhere.</summary>
 public sealed class FileClipboard
 {
+    private bool shared;
+
     public IReadOnlyList<string> Paths { get; private set; } = [];
     public bool Cut { get; private set; }
 
@@ -479,6 +484,20 @@ public sealed class FileClipboard
     {
         Paths = paths;
         Cut = cut;
+        shared = false;
+    }
+
+    /// <summary>These are on Windows' clipboard too now.</summary>
+    public void Shared(IReadOnlyList<string> paths) => shared |= paths.Count > 0 && paths.SequenceEqual(Paths);
+
+    /// <summary>
+    /// Lets go of what was copied here when something else was copied since: other files, or, with ours put on Windows'
+    /// clipboard and no longer there, a line of text say. <paramref name="files"/> are those on Windows' clipboard now.
+    /// </summary>
+    public void Check(IReadOnlyList<string> files)
+    {
+        if (files.Count == 0 ? shared : !files.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(Paths))
+            Clear();
     }
 
     public void Clear() => Set([], false);

@@ -46,6 +46,53 @@ public sealed class AccountClientTests : IDisposable
         return client;
     }
 
+    // A line that is slow: an answer comes in small pieces, and what is sent takes a while to go up.
+    private sealed class SlowLine(HttpMessageHandler server, TimeSpan each) : DelegatingHandler(server)
+    {
+        public TimeSpan Up { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            await Task.Delay(Up, cancel);
+            var answer = await base.SendAsync(request, cancel);
+            var body = await answer.Content.ReadAsByteArrayAsync(cancel);
+            answer.Content = new StreamContent(new Dribble(body, each));
+            return answer;
+        }
+    }
+
+    private sealed class Dribble(byte[] body, TimeSpan each) : MemoryStream(body)
+    {
+        private readonly int piece = Math.Max(1, body.Length / 6);
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
+        {
+            await Task.Delay(each, cancel);
+            return await base.ReadAsync(buffer[..Math.Min(piece, buffer.Length)], cancel);
+        }
+    }
+
+    [Fact] // S50 in the bug review
+    public async Task A_slow_line_isnt_a_server_that_cant_be_reached()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        using (var first = Client())
+            Assert.True((await first.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, cancel)).Worked);
+        var wait = TimeSpan.FromSeconds(2);
+        using var line = new SlowLine(server.Server.CreateHandler(), TimeSpan.FromSeconds(0.5));
+        using var client = new AccountClient(store, secrets, line) { Wait = wait };
+
+        // In: each piece comes within the wait, all of it takes longer.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.True((await client.PullAsync(0, null, cancel)).Worked);
+        Assert.True(clock.Elapsed > wait);
+
+        // Up: 80 000 characters get five seconds on top of the wait; a small one doesn't.
+        line.Up = TimeSpan.FromSeconds(3);
+        Assert.True((await client.PushAsync([new Webignite.Core.Sync.SyncRecord("client", "a", new string('A', 80_000))], cancel)).Worked);
+        Assert.True((await client.PushAsync([new Webignite.Core.Sync.SyncRecord("client", "b", "AAAA")], cancel)).Unreachable);
+    }
+
     [Fact] // S45 in the bug review
     public async Task The_password_can_be_changed_before_the_account_was_read()
     {

@@ -321,7 +321,7 @@ public sealed class AppServices : IDisposable
         if (!result.Skipped && (phoneWaits || result.Kinds.Contains(Webignite.Core.Sync.SyncKinds.PhoneChanges)))
             DoPhoneChangesAsync().Forget("Doing what was changed on the phone");
         if (!result.Skipped)
-            PresenceChanged?.Invoke();
+            TellPresence();
         // Logged once when it starts going wrong, not every minute while the internet is down.
         if (result.Problem != lastSyncProblem && result.Problem is { } problem)
             Webignite.Data.AppLog.Write($"Syncing shared projects: {problem}");
@@ -564,7 +564,9 @@ public sealed class AppServices : IDisposable
     public Action? MailCountsChanged { get; set; }
 
     /// <summary>After each sync, as the partner's status may have changed (or gone Offline).</summary>
-    public Action? PresenceChanged { get; set; }
+    public event Action? PresenceChanged;
+
+    public void TellPresence() => PresenceChanged?.Invoke();
 
     // A note for each new message from the partner (the newest two, then a count), opening the chat when clicked.
     private void AnnounceChat(IReadOnlyList<Webignite.Core.Chat.ChatMessage> fresh)
@@ -896,6 +898,11 @@ public sealed class AppServices : IDisposable
 
     /// <summary>Big copies and moves from Files, one at a time, shared by every Files tab and window.</summary>
     public Files.CopyQueue CopyQueue => copyQueue ??= new Files.CopyQueue(moves => Files.FolderOffers.Moved(this, moves), (from, to) => FileTags.Copied(from, to));
+
+    /// <summary>Files or folders were renamed or moved in the app, with where from and where to. Said on the screen's thread.</summary>
+    public event Action<IReadOnlyList<(string From, string To)>>? FilesMoved;
+
+    internal void TellFilesMoved(IReadOnlyList<(string From, string To)> moves) => FilesMoved?.Invoke(moves);
 
     /// <summary>Tags on files and folders, read from the database the first time Files needs them.</summary>
     public Files.FileTagBook FileTags => fileTags ??= new Files.FileTagBook(Store, Settings);

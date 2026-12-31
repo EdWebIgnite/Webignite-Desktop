@@ -96,6 +96,11 @@ public sealed partial class CompanyBillingEdit : ObservableObject
         {
             Message = "Xero couldn't be reached to list the organisations. Try again later.";
         }
+        catch (Webignite.Xero.XeroException e)
+        {
+            // Such as a sign-in that has lapsed.
+            Message = "The Xero organisations couldn't be listed. " + e.Message;
+        }
     }
 
     partial void OnOrganisationChanged(Choice<string?> value)

@@ -21,12 +21,6 @@ public static class FileSearcher
             var sent = 0;
             var looked = 0;
             var lastSend = Environment.TickCount64;
-            var options = new EnumerationOptions
-            {
-                RecurseSubdirectories = true,
-                IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
-            };
             void Send(bool always)
             {
                 if (!always && batch.Count < 40 && Environment.TickCount64 - lastSend < 200)
@@ -44,8 +38,9 @@ public static class FileSearcher
                     lookedAt(count);
                 });
             }
-            foreach (var path in Directory.EnumerateFileSystemEntries(root, "*", options))
+            foreach (var item in FolderWalk.Below(root, FileAttributes.Hidden | FileAttributes.System))
             {
+                var path = item.FullName;
                 if (stop.IsCancellationRequested)
                     return;
                 looked++;

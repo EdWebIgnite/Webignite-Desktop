@@ -128,8 +128,8 @@ public sealed partial class CrawlerViewModel(AppServices services) : ViewModelBa
                 }
             }
             var progress = new Progress<CrawlProgress>(p => Progress = p.LinksChecked > 0
-                ? $"{p.PagesRead:N0} pages read. Checking links: {p.LinksChecked:N0} done."
-                : $"{p.PagesRead:N0} pages read, {p.PagesWaiting:N0} waiting.");
+                ? $"{Read(p.PagesRead)}. Checking links: {p.LinksChecked:N0} done."
+                : $"{Read(p.PagesRead)}, {p.PagesWaiting:N0} waiting.");
             var result = await services.Crawler.CrawlAsync(start, PageLimit, progress, reader is null ? null : reader.ReadAsync, stop.Token);
             ShowResult(result);
         }
@@ -153,6 +153,8 @@ public sealed partial class CrawlerViewModel(AppServices services) : ViewModelBa
         Filter = filter;
         Show(all);
     }
+
+    private static string Read(int pages) => pages == 1 ? "1 page read" : $"{pages:N0} pages read";
 
     /// <summary>Shows what a crawl found.</summary>
     public void ShowResult(CrawlResult result)

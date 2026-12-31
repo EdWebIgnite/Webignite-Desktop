@@ -44,21 +44,63 @@ public sealed record SpeedReport(int Score, IReadOnlyList<SpeedMetric> Metrics, 
             metrics.Add(new SpeedMetric(label, shown, value > good));
         }
 
-        // What would save the most time, biggest first.
-        var fixes = new List<(double Saving, string Text)>();
+        // What would save the most time, biggest first, then what is only known to be wrong.
+        var fixes = new List<(double Saving, double Score, string Text)>();
         foreach (var audit in audits.EnumerateObject())
         {
             var a = audit.Value;
+            if (Insights.TryGetValue(audit.Name, out var words))
+            {
+                if (a.TryGetProperty("score", out var passed) && passed.ValueKind == JsonValueKind.Number && passed.GetDouble() is < 0.9 and var how)
+                    fixes.Add(Insight(a, words, how));
+                continue;
+            }
             if (!a.TryGetProperty("details", out var details) || details.ValueKind != JsonValueKind.Object
                 || !details.TryGetProperty("type", out var type) || type.GetString() != "opportunity")
                 continue;
             var saving = details.TryGetProperty("overallSavingsMs", out var ms) && ms.ValueKind == JsonValueKind.Number ? ms.GetDouble() : 0;
             if (saving < 100 || !a.TryGetProperty("title", out var title))
                 continue;
-            fixes.Add((saving, $"{title.GetString()} (saves about {Seconds(saving)})"));
+            fixes.Add((saving, 0, $"{title.GetString()} (saves about {Seconds(saving)})"));
         }
 
-        return new SpeedReport(score, metrics, fixes.OrderByDescending(f => f.Saving).Take(MaxFixes).Select(f => f.Text).ToList());
+        return new SpeedReport(score, metrics, fixes.OrderByDescending(f => f.Saving).ThenBy(f => f.Score).Take(MaxFixes).Select(f => f.Text).ToList());
+    }
+
+    // Google's advice in its present shape ("insights"): each says how much sooner a timing would be, or how much less
+    // would be fetched. Its own titles name a subject ("Font display"), so what to do is said here.
+    private static readonly Dictionary<string, string> Insights = new(StringComparer.Ordinal)
+    {
+        ["image-delivery-insight"] = "Make the pictures smaller, or save them as WebP or AVIF",
+        ["render-blocking-insight"] = "Load the CSS and scripts that hold the page up later",
+        ["cache-insight"] = "Let browsers keep files for longer, so a second visit is quicker",
+        ["document-latency-insight"] = "Make the server answer sooner, without redirects and with compression on",
+        ["lcp-discovery-insight"] = "Let the browser find the main picture sooner (no lazy loading on it)",
+        ["font-display-insight"] = "Show the words while the fonts are still loading (font-display: swap)",
+        ["cls-culprits-insight"] = "Stop things jumping about: give pictures and embeds a width and height",
+        ["dom-size-insight"] = "Use fewer elements on the page",
+        ["duplicated-javascript-insight"] = "Load each script library once",
+        ["legacy-javascript-insight"] = "Leave out the JavaScript that only old browsers need",
+        ["forced-reflow-insight"] = "Fix the scripts that make the browser lay the page out again and again",
+        ["network-dependency-tree-insight"] = "Have fewer files that wait for one another before the page shows",
+        ["third-parties-insight"] = "Cut down on scripts from other companies",
+        ["viewport-insight"] = "Set the page up for phones (a viewport tag)",
+        ["modern-http-insight"] = "Serve the site over HTTP/2 or newer",
+    };
+
+    private static (double Saving, double Score, string Text) Insight(JsonElement audit, string words, double score)
+    {
+        var saving = 0d;
+        if (audit.TryGetProperty("metricSavings", out var savings) && savings.ValueKind == JsonValueKind.Object)
+            foreach (var one in savings.EnumerateObject())
+                // The jumping about (CLS) isn't a time.
+                if (one.Name != "CLS" && one.Value.ValueKind == JsonValueKind.Number)
+                    saving = Math.Max(saving, one.Value.GetDouble());
+        if (saving >= 100)
+            return (saving, score, $"{words} (saves about {Seconds(saving)})");
+        const string size = "Est savings of ";
+        var shown = audit.TryGetProperty("displayValue", out var d) && d.ValueKind == JsonValueKind.String ? (d.GetString() ?? "").Replace('\u00a0', ' ') : "";
+        return (0, score, shown.StartsWith(size, StringComparison.Ordinal) ? $"{words} (saves about {shown[size.Length..]})" : words);
     }
 
     private static string Seconds(double ms) =>

@@ -7,7 +7,8 @@ namespace Webignite.Core.Files;
 
 /// <summary>
 /// The words and figures in an Excel workbook (.xlsx), for Claude and ChatGPT to read: each sheet under its name, a
-/// row to a line, cells split by tabs. Formulas give the value Excel last worked out; formatting is left out.
+/// row to a line, cells split by tabs. Formulas give the value Excel last worked out. Dates, which Excel keeps as a count of
+/// days, are written out (2026-12-31); other formatting is left out.
 /// </summary>
 public static class SheetText
 {
@@ -20,6 +21,7 @@ public static class SheetText
     {
         using var zip = new ZipArchive(xlsx, ZipArchiveMode.Read);
         var shared = SharedStrings(zip);
+        var dates = SheetDates.Read(zip);
         var text = new StringBuilder();
         foreach (var (name, path) in Sheets(zip))
         {
@@ -40,7 +42,7 @@ public static class SheetText
                     var at = Column((string?)cell.Attribute("r"));
                     while (at is { } column && cells.Count < column)
                         cells.Add("");
-                    cells.Add(Value(cell, shared));
+                    cells.Add(Value(cell, shared, dates));
                 }
                 while (cells.Count > 0 && cells[^1].Length == 0)
                     cells.RemoveAt(cells.Count - 1);
@@ -54,7 +56,7 @@ public static class SheetText
         return text.ToString().TrimEnd();
     }
 
-    private static string Value(XElement cell, List<string> shared)
+    private static string Value(XElement cell, List<string> shared, SheetDates dates)
     {
         var type = (string?)cell.Attribute("t");
         if (type == "inlineStr")
@@ -64,6 +66,7 @@ public static class SheetText
         {
             "s" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < shared.Count => shared[index],
             "b" => value == "1" ? "TRUE" : "FALSE",
+            null or "n" => dates.Shown((string?)cell.Attribute("s"), value) ?? value,
             _ => value,
         };
     }

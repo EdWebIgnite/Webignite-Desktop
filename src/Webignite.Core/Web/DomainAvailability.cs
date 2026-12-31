@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Webignite.Core.Writing;
 
 namespace Webignite.Core.Web;
 
@@ -69,17 +70,20 @@ public static partial class DomainAvailability
     /// </summary>
     public static IReadOnlyList<string> Names(string? typed)
     {
-        var text = (typed ?? "").Trim().ToLowerInvariant();
+        // Without accents, as such a name is registered: "Môreson" is moreson.
+        var text = PlainText.PlainLetters((typed ?? "").Trim()).ToLowerInvariant();
         foreach (var prefix in new[] { "https://", "http://", "www." })
             if (text.StartsWith(prefix, StringComparison.Ordinal))
                 text = text[prefix.Length..];
         text = text.Split('/', '?', '#')[0].Trim('.');
         var said = Endings.OrderByDescending(e => e.Length).FirstOrDefault(e => text.EndsWith("." + e, StringComparison.Ordinal));
+        // Of a name inside a domain, the domain: shop.karoocoffee.co.za is part of karoocoffee.co.za.
         if (said is not null)
-            text = text[..^(said.Length + 1)];
+            text = text[..^(said.Length + 1)].Split('.')[^1];
         else if (text.Contains('.'))
         {
             // An ending that isn't on the list: check exactly what was typed, then the usual ones.
+            text = Domains.Main(text);
             var dot = text.IndexOf('.');
             var other = text[(dot + 1)..];
             var first = Label(text[..dot]);

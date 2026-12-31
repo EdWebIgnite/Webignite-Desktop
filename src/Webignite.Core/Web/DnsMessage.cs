@@ -132,6 +132,9 @@ public static class DnsMessage
         text = text.Split('/', '?', '#')[0].ToLowerInvariant();
         if (text.Contains('@'))
             text = text[(text.LastIndexOf('@') + 1)..];
+        // A site on a port of its own: karoo.co.za:8080.
+        if (text.LastIndexOf(':') is > 0 and var port && text.AsSpan(port + 1).IndexOfAnyExceptInRange('0', '9') < 0)
+            text = text[..port];
         string ascii;
         try
         {

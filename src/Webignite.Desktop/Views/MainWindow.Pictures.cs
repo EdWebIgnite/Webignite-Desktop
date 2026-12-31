@@ -12,16 +12,16 @@ public partial class MainWindow
 
     private void WirePictures(AppServices services)
     {
-        services.Go.OpenPictureAction = path => ShowPicture(path, services);
+        services.Go.OpenPictureAction = (path, among) => ShowPicture(path, services, among);
         ClosesAlong(() => pictureWindow?.Close());
     }
 
     /// <summary>Opens a picture in the viewer. Returns the window, for the screenshot tool.</summary>
-    public PictureWindow ShowPicture(string path, AppServices services)
+    public PictureWindow ShowPicture(string path, AppServices services, IReadOnlyList<string>? among = null)
     {
         if (pictureWindow is { } open)
         {
-            open.Picture.Show(path);
+            open.Picture.Show(path, among);
             Front.Bring(open);
             return open;
         }
@@ -30,7 +30,7 @@ public partial class MainWindow
         window = new PictureWindow(picture);
         window.Closed += (_, _) => pictureWindow = null;
         pictureWindow = window;
-        picture.Show(path);
+        picture.Show(path, among);
         window.Show(this);
         return window;
     }
