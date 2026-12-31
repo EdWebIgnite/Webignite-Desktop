@@ -33,6 +33,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2026-12-31-undo-everywhere",
+        [
+            "A person, client, quote or invoice you delete and put back with Undo is put back on your other PC too.",
+            "Scrolling down the mail list on the phone shows all the mail already on it, with or without a connection.",
+        ], [Phone, Mail]),
         new("2026-12-31-microsoft-mail",
         [
             "Outlook.com, Hotmail, Live and Microsoft 365 mailboxes can now be added. Pick it under Which mail do you use?, click Sign in with Microsoft and sign in on Microsoft's page in your browser. Ignis never sees the password.",

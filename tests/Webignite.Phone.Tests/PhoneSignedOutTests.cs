@@ -366,4 +366,35 @@ public sealed class PhoneSignedOutTests : IAsyncDisposable
         Assert.Empty(Services.Sync.DocumentsToSend);
         Assert.Null(Services.SignedOut);
     }
+
+    [Fact]
+    public async Task Signed_in_to_another_workspace_the_phone_keeps_the_key_it_was_just_given()
+    {
+        await SignIn();
+        Services.Sync.SendDocument(Services.Store.Save(Invoice("Made on the phone")).Id);
+        Assert.True((await pc.SignOutOtherPcsAsync(Cancel)).Worked);
+        await Services.SyncBusinessAsync(Cancel);
+        Assert.Null(Services.Account.PersonalKey);
+        // What was kept is said to be another workspace's than the one signed in to now.
+        Services.Store.SetSetting("phone-signed-out", Services.SignedOut! with { WorkspaceId = "the-one-before" });
+
+        await SignInAgain();
+        Assert.Empty(Services.Store.List());
+        // Without it the phone could open none of the tasks, calendar and mailboxes that come next.
+        Assert.NotNull(Services.Account.PersonalKey);
+        Assert.True(Services.CanChange);
+    }
+
+    [Fact]
+    public async Task A_new_task_open_over_the_mail_goes_from_the_screen_when_the_phone_is_signed_out()
+    {
+        await SignIn();
+        shell.Home();
+        shell.Go(new TaskEditViewModel(shell) { Name = "Phone the bank" });
+        Assert.True((await pc.SignOutOtherPcsAsync(Cancel)).Worked);
+        await Services.SyncBusinessAsync(Cancel);
+        await Until(() => shell.Note is not null);
+        Assert.IsNotType<TaskEditViewModel>(shell.Current);
+        Assert.Equal(1, shell.Depth);
+    }
 }

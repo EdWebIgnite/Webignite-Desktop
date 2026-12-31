@@ -208,8 +208,22 @@ public sealed partial class MailListViewModel
             var found = new List<MailSummary>();
             var worked = await Busy(async () =>
             {
-                foreach (var some in await Task.WhenAll(accounts.Select(a => Services.SearchServerAsync(a, words))))
-                    found.AddRange(some);
+                // One that can't be reached doesn't hide what the others found; the first problem is said beside it.
+                MailException? first = null;
+                foreach (var asked in accounts.Select(a => Services.SearchServerAsync(a, words)).ToList())
+                {
+                    try
+                    {
+                        found.AddRange(await asked);
+                    }
+                    catch (MailException e)
+                    {
+                        first ??= e;
+                    }
+                }
+
+                if (first is not null)
+                    throw first;
             });
             // Other words were typed meanwhile: these aren't theirs.
             if (Search.Trim() != words)

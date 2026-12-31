@@ -7,7 +7,11 @@ public sealed partial class LocalStore
 {
     private const string ContactContext = "contact:";
 
-    public Person SaveContact(Person contact) => Told(PutContactAsSynced(contact));
+    public Person SaveContact(Person contact)
+    {
+        MarkStillHere("contact", contact.Id);
+        return Told(PutContactAsSynced(contact));
+    }
 
     /// <summary>A contact as it came from the other PC.</summary>
     public Person PutContactAsSynced(Person contact) => Put("contacts", ContactContext, contact.Id, contact);

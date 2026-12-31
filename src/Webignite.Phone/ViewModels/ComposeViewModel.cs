@@ -237,15 +237,22 @@ public sealed partial class ComposeViewModel : PhonePage
 
     internal async Task SendAt(DateTimeOffset when)
     {
+        // Back pressed while this goes doesn't keep it a second time, nor does it take another screen off after.
+        handedOver = true;
         await keeping;
         string messageId = "";
         if (!await Busy(async () =>
         {
             messageId = await KeepInDrafts();
         }))
+        {
+            StillHere();
             return;
+        }
+
         if (DraftUid is not { } kept)
         {
+            StillHere();
             Say("The mail server didn't say where it kept the draft, so it can't go by itself. Send it now, or find it in Drafts later.", problem: true);
             return;
         }
@@ -254,8 +261,7 @@ public sealed partial class ComposeViewModel : PhonePage
         {
             Id = ScheduledSend.NewId(), AccountId = From.Id, DraftUid = kept, MessageId = messageId, SendAt = when, To = Recipients.Short(people), Subject = Subject,
         });
-        handedOver = true;
-        Shell.Back();
+        Shell.Done(this);
         Shell.Tell("It goes " + Core.Mail.SendLater.When(when, Services.Now) + " and waits in Drafts until then.");
     }
 

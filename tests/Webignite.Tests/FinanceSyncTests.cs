@@ -394,6 +394,72 @@ public sealed class FinanceSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task What_was_deleted_and_put_back_with_undo_stays_on_both_pcs()
+    {
+        var (owner, member) = await TwoPcs();
+        var documents = new DocumentService(owner.Store);
+        var clients = new ClientService(owner.Store);
+        var contacts = new ContactService(owner.Store);
+        var draft = documents.Put(Quote("Bosveld Builders"));
+        var client = clients.Add("Bosveld Builders");
+        var person = contacts.Save(new Person { Id = Person.NewId(), Name = "Anna Botha", ClientId = client.Id }).Saved!;
+        await Sync(owner);
+        await Sync(member);
+
+        // Each deleted, then Undo: once before the other PC heard of the deletion, and once after.
+        foreach (var heard in new[] { false, true })
+        {
+            var (goneDraft, goneClient, gonePerson) = (documents.Delete(draft.Id, out _)!, clients.Get(client.Id)!, contacts.Delete(person.Id)!);
+            var logins = clients.Delete(client.Id);
+            if (heard)
+            {
+                await Sync(owner);
+                await Sync(member);
+                Assert.Null(member.Store.Get(draft.Id));
+            }
+            await Task.Delay(20, Cancel);
+            documents.Restore(goneDraft);
+            clients.Restore(goneClient, logins);
+            contacts.Restore(gonePerson);
+            for (var round = 0; round < 3; round++)
+            {
+                await Sync(owner);
+                await Sync(member);
+            }
+
+            foreach (var pc in new[] { owner, member })
+            {
+                Assert.NotNull(pc.Store.Get(draft.Id));
+                Assert.NotNull(pc.Store.GetClient(client.Id));
+                Assert.NotNull(pc.Store.GetContact(person.Id));
+            }
+            // Nothing is left to go back and forth.
+            Assert.Equal(0, (await owner.Sync.SyncAsync(Cancel)).Sent);
+            Assert.Equal(0, (await member.Sync.SyncAsync(Cancel)).Sent);
+            Assert.Empty(owner.Store.ListGone());
+            Assert.Empty(member.Store.ListGone());
+        }
+    }
+
+    [Fact]
+    public async Task A_quote_put_back_by_an_older_ignis_stops_going_back_and_forth()
+    {
+        var (owner, member) = await TwoPcs();
+        var draft = owner.Store.Save(Quote("Bosveld Builders"));
+        // As an Ignis from before left it: the quote is here, and so is the note that it was deleted.
+        owner.Store.PutGone("document", draft.Id, draft.Updated.AddMinutes(-1));
+        owner.Store.PutAsSynced(draft);
+        for (var round = 0; round < 2; round++)
+        {
+            await Sync(owner);
+            await Sync(member);
+            Assert.NotNull(member.Store.Get(draft.Id));
+        }
+        Assert.Equal(0, (await owner.Sync.SyncAsync(Cancel)).Sent);
+        Assert.NotNull(owner.Store.Get(draft.Id));
+    }
+
+    [Fact]
     public async Task A_chat_message_with_a_screenshot_reaches_the_other_pc_whole_and_counts_as_unread_there()
     {
         var (owner, member) = await TwoPcs();

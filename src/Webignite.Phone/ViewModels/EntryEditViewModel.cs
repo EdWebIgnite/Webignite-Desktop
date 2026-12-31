@@ -79,6 +79,9 @@ public sealed partial class EntryEditViewModel : PhonePage
             Say("It ends before it starts. Pick a later end.", problem: true);
             return;
         }
+        // One with no end shows the hour it usually takes: left at that, it isn't given an end by changing its name.
+        if (entry is { End: null, Start: { } was } && start == was && end == CalendarEvents.EndOf(was))
+            end = null;
         var place = Place.Trim();
         var note = Note.Trim().Length > 0 ? Note.Trim() : null;
         var sets = entry is null ? PhoneFields.None

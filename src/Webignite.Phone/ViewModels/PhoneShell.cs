@@ -139,6 +139,10 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
                 if (home is MailListViewModel)
                     tabs[typeof(MailListViewModel)] = home;
             }
+
+            // The screen in sight was one of them, over one that stays (a new task over the mail, say).
+            if (Current is null || !stack.Contains(Current))
+                Show(stack[^1]);
         }
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(ShowsTabs));
@@ -718,16 +722,17 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
         {
             waiting.Dispose();
         }
+        var name = Named(mail);
         if (undone)
         {
-            Services.Store.SetSetting(SendingName, "");
+            NoLongerSending(name);
             return;
         }
         going = true;
         // Undo comes off the note now, so it isn't offered for a mail already on its way.
         Tell("Sending…");
         var (sent, kept, said) = await mail.SendNowAsync();
-        Services.Store.SetSetting(SendingName, "");
+        NoLongerSending(name);
         // Its draft is gone from Drafts and it is in Sent, or the other way round: the lists that are open show it.
         MailChangedElsewhere();
         if (!sent && !kept)
@@ -745,6 +750,13 @@ public sealed partial class PhoneShell : ObservableObject, IAsyncDisposable
     }
 
     private const string SendingName = "phone-sending";
+
+    // Another mail sent meanwhile is still going, and keeps its own name there.
+    private void NoLongerSending(string name)
+    {
+        if (Services.Store.GetSetting<string>(SendingName) == name)
+            Services.Store.SetSetting(SendingName, "");
+    }
 
     private static string Named(ComposeViewModel mail) => string.IsNullOrWhiteSpace(mail.Subject) ? "A mail with no subject" : $"\"{mail.Subject.Trim()}\"";
 

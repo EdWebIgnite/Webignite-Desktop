@@ -311,8 +311,16 @@ public sealed partial class DocumentViewModel(PhoneShell shell, string documentI
         if (Stored is not { } stored)
             return;
         var (name, data) = await Task.Run(() => Services.Billing.Pdf(stored));
-        if (await Services.Phone.SaveFileAsync(name, data))
-            Shell.Tell("Saved.");
+        try
+        {
+            if (await Services.Phone.SaveFileAsync(name, data))
+                Shell.Tell("Saved.");
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            PhoneBackground.Note("Saving a PDF", e);
+            Shell.Tell($"{name} couldn't be saved.", problem: true);
+        }
     }
 
     private static string Day(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
