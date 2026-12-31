@@ -1607,8 +1607,8 @@ their subtasks, Undo on a task, files taken off a task, the boxes that keep half
 (the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
 may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
 both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. The rules behind the Projects page were read as well (the list and its
-groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Still to read: the Projects page's own code
-with its tabs and panels, templates and the gallery, people on projects, and the diaries' settings.
+groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Of the Projects page's own code, My tasks' to-dos, both-tick, Plan my day
+and files were read. Still to read: the rest of that page with its tabs and panels, templates and the gallery, people on projects, and the diaries' settings.
 
 #### Low
 
@@ -1617,8 +1617,9 @@ with its tabs and panels, templates and the gallery, people on projects, and the
   (`InviteRepeats.Days` starts at the first date; `MailReaderViewModel.MeetingTyped` takes them all, `ChangeDates` only from today).
 - **P70. A time typed with no day is put today even when it has passed.** "Call Thandi at 9am" typed at three in the afternoon is due today at 09:00, so it is late the moment
   it is added and its reminder never comes (`TaskTyping.Read`).
-- **P71. Booked while Google is signed out, a meeting stays on this PC and nobody is told.** Find a time's Book this and Plan my day's blocks go to Google only while the sign-in
-  is there. Without it the entry is kept here alone, the guests get no invitation, nothing says so, and it never goes to Google later (`GoogleDiaries.AddAsync`, `IsOn`).
+- **P71. A meeting booked while Google is signed out never reaches Google.** Book this in Find a time keeps it on this PC and says no invitation went out "as this diary
+  isn't in Google Calendar", which isn't the reason. Once Google is signed in again it still isn't sent, so it stays out of the diary everyone else sees
+  (`GoogleDiaries.AddAsync` only writes while signed in; `FindTimeViewModel`).
 - **P72. Add to calendar from a mail has no Undo for a single meeting kept on this PC.** A repeating one has it, and so has one put in Google (`GoogleDiaries.PutInviteAsync`
   offers it only for more than one date).
 - **P73. Small ones.** Undo of entries just added stops at the first one Google no longer has, and leaves the rest in (`RemoveAsync`). A meeting whose own name has "Move " in it
