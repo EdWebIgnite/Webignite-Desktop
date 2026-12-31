@@ -1605,8 +1605,8 @@ Read so far, only the parts that changed most since the last read: repeating inv
 Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too, and what the last fixes changed in projects: templates with
 their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Read whole since: reminders and their cards, notes and notebooks
 (the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
-may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. Still to read, whole: projects and their pages, My tasks, the Notes page,
-meeting briefs, time zones, and the diaries' settings.
+may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too. Still to read, whole: projects and their pages, My tasks,
+and the diaries' settings.
 
 #### Low
 
@@ -1632,3 +1632,5 @@ meeting briefs, time zones, and the diaries' settings.
   day and diary).
 - **P77. Time set aside by Plan my day is counted as a meeting** in the two weeks ahead: "3 meetings, 2.5 h" with two of them your own task blocks, and a day can read Busy
   from them (`Fortnight.Build` can't tell a block from a meeting).
+- **P78. Removing a notebook takes the notes in its Deleted for good, without a word and without Undo.** Deleted notes are kept 30 days, and Empty Deleted and Delete for good
+  both offer Undo, but an "empty" notebook that still has notes in Deleted loses them the moment it is removed (`NoteService.RemoveNotebook`, `NotesViewModel.RemovePlace`).
