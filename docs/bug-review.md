@@ -1608,8 +1608,8 @@ their subtasks, Undo on a task, files taken off a task, the boxes that keep half
 may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
 both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. The rules behind the Projects page were read as well (the list and its
 groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Of the Projects page's own code, My tasks' to-dos, both-tick, Plan my day,
-files, the timeline and calendar tabs, custom fields, messages, most of the open task's panel and the first third of the page itself (My tasks, templates, the project's header, filters) were read. Still to read:
-the rest of that page (the list and the board), the feed, the matrix, My day at a glance, templates and the gallery, people on projects, the personal assistant cards, and the diaries' settings.
+files, the timeline and calendar tabs, custom fields, messages, most of the open task's panel and about two thirds of the page itself (My tasks, templates, the project's header, filters, adding, dragging and
+saving what is typed) were read. Still to read: how that page lists the tasks and the board, the feed, the matrix, My day at a glance, templates and the gallery, people on projects, the personal assistant cards, and the diaries' settings.
 
 #### Medium
 
