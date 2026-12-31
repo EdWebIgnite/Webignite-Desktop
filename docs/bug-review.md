@@ -1603,8 +1603,9 @@ bar keeping what was typed; copying out of a mail; and paste, undo and spelling 
 
 Read so far, only the parts that changed most since the last read: repeating invites and entries over several days (`InviteRepeats`, `EventDays`), dragging and deleting in the
 Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too, and what the last fixes changed in projects: templates with
-their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Still to read, whole:
-projects and their pages, My tasks, notes, reminders, the Calendar and Diary pages, the Planner's own pages, and what Claude and ChatGPT may do there.
+their subtasks, Undo on a task, files taken off a task, the boxes that keep half-typed words, and the tasks drawer. Nothing was found in those. Read whole since: reminders and their cards, notes and notebooks
+(the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
+may do with projects, tasks and to-dos. Still to read, whole: projects and their pages, My tasks, the Notes page, meeting briefs, Plan my day, and the diaries' settings.
 
 #### Low
 
@@ -1620,3 +1621,9 @@ projects and their pages, My tasks, notes, reminders, the Calendar and Diary pag
 - **P73. Small ones.** Undo of entries just added stops at the first one Google no longer has, and leaves the rest in (`RemoveAsync`). A meeting whose own name has "Move " in it
   reads "Moved Moved house" in the Undo line (`MakeAsync` changes every "Move "). A yearly meeting in Google is kept here six months ahead, not the two years a yearly one
   on this PC gets (`KeepAsync`).
+- **P74. Claude and ChatGPT can't add a to-do with the same words as an open one**, also when it is for another client or another day: "Send the invoice" for a second client
+  comes back as already on the list, and nothing is added or changed (`AssistantTasks.Add` goes by the title alone).
+- **P75. Small ones.** A reminder's card for a meeting that was deleted since stays until it is put away; one for a task that was ticked or deleted goes by itself
+  (`MainViewModel.Remind`). "Replaced the description" is written in the list of what Claude and ChatGPT changed before the change is made, so it is there also when the change
+  was turned down (`AssistantPlanner.UpdateProject`, `UpdateTask`). A meeting dragged to the last quarter of the day gets an end before its start, which the hours then draw as
+  half an hour (`DayHours.Moved`).
