@@ -1607,8 +1607,9 @@ their subtasks, Undo on a task, files taken off a task, the boxes that keep half
 (the rules and the service, not the page), the Calendar page with its month, week, two weeks and diary, free time and the hours of a day, and what Claude and ChatGPT
 may do with projects, tasks and to-dos. Plan my day, the two weeks ahead and the diary checks were read as rules. The Notes page, meeting briefs and time zones were read whole too, and so were the service behind projects (`ProjectService`), repeating tasks,
 both-tick to-dos, the tasks drawer's days, My tasks' rules and the to-dos the app raises itself; nothing was found in those. The rules behind the Projects page were read as well (the list and its
-groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Of the Projects page's own code, My tasks' to-dos, both-tick, Plan my day
-and files were read. Still to read: the rest of that page with its tabs and panels, templates and the gallery, people on projects, and the diaries' settings.
+groups, the timeline, the Inbox, comments and the feed, what waits on what, custom fields), again with nothing found. Of the Projects page's own code, My tasks' to-dos, both-tick, Plan my day,
+files, the timeline and calendar tabs, custom fields and messages were read. Still to read: the main part of that page (the list, the board and the open task), the
+feed, the matrix, My day at a glance, templates and the gallery, people on projects, the personal assistant cards, and the diaries' settings.
 
 #### Low
 
