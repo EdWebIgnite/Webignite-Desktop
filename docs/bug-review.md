@@ -1602,7 +1602,7 @@ bar keeping what was typed; copying out of a mail; and paste, undo and spelling 
 ### Planner, third pass (started)
 
 Read so far, only the parts that changed most since the last read: repeating invites and entries over several days (`InviteRepeats`, `EventDays`), dragging and deleting in the
-Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Still to read: Google's diaries,
+Calendar (`AgendaMoves`), Find a time, the add box (`TaskTyping`), where a new task goes (`NewTasks`) and half-typed words kept (`HalfTyped`). Google's diaries and meetings from invites kept there (`GoogleDiaries`) were read too. Still to read:
 projects and their pages, My tasks, notes, reminders, the Calendar and Diary pages, the Planner's own pages, and what Claude and ChatGPT may do there.
 
 #### Low
@@ -1612,3 +1612,10 @@ projects and their pages, My tasks, notes, reminders, the Calendar and Diary pag
   (`InviteRepeats.Days` starts at the first date; `MailReaderViewModel.MeetingTyped` takes them all, `ChangeDates` only from today).
 - **P70. A time typed with no day is put today even when it has passed.** "Call Thandi at 9am" typed at three in the afternoon is due today at 09:00, so it is late the moment
   it is added and its reminder never comes (`TaskTyping.Read`).
+- **P71. Booked while Google is signed out, a meeting stays on this PC and nobody is told.** Find a time's Book this and Plan my day's blocks go to Google only while the sign-in
+  is there. Without it the entry is kept here alone, the guests get no invitation, nothing says so, and it never goes to Google later (`GoogleDiaries.AddAsync`, `IsOn`).
+- **P72. Add to calendar from a mail has no Undo for a single meeting kept on this PC.** A repeating one has it, and so has one put in Google (`GoogleDiaries.PutInviteAsync`
+  offers it only for more than one date).
+- **P73. Small ones.** Undo of entries just added stops at the first one Google no longer has, and leaves the rest in (`RemoveAsync`). A meeting whose own name has "Move " in it
+  reads "Moved Moved house" in the Undo line (`MakeAsync` changes every "Move "). A yearly meeting in Google is kept here six months ahead, not the two years a yearly one
+  on this PC gets (`KeepAsync`).
