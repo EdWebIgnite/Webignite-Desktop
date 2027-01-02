@@ -38,7 +38,7 @@ public partial class SettingsViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowXero), nameof(ShowBackups), nameof(ShowFeatures), nameof(ShowLook), nameof(ShowMail), nameof(ShowFiles), nameof(ShowPictureDefault), nameof(ShowScreenshots), nameof(ShowNotes), nameof(ShowSnippetsHere), nameof(ShowShortcuts), nameof(ShowReminders), nameof(ShowPaReminders), nameof(ShowOrganisation), nameof(ShowServerSpace), nameof(ShowAccount),
-        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowHelp), nameof(ShowDiaries), nameof(ShowPeople), nameof(ShowPaPeople))]
+        nameof(ShowAssistants), nameof(ShowEmails), nameof(ShowDocuments), nameof(ShowHelp), nameof(ShowMacVersions), nameof(ShowDiaries), nameof(ShowPeople), nameof(ShowPaPeople))]
     public partial Section Current { get; set; } = Sections[0];
 
     /// <summary>Opens a section by its key, e.g. from a "Connect Xero in Settings first" note.</summary>
@@ -301,6 +301,19 @@ public partial class SettingsViewModel
     public SettingsGoogleViewModel Google => google ??= new SettingsGoogleViewModel(services);
     private SettingsGoogleViewModel? google;
     public bool ShowHelp => Current.Key == "help";
+
+    /// <summary>Only a Mac has versions that go to a few first; Windows gets each one as it is made.</summary>
+    public bool ShowMacVersions => ShowHelp && Here.IsMac;
+
+    public bool EarlyMacVersions
+    {
+        get => services.Settings.EarlyMacVersions;
+        set
+        {
+            services.Settings.EarlyMacVersions = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>The newest What's new note, to read again.</summary>
     public Webignite.Core.WhatsNewNote WhatsNewNote => Webignite.Core.WhatsNew.Newest;

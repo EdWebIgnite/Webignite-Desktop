@@ -23,6 +23,7 @@ public sealed class MacWordsTests
     [InlineData("Back (Alt+Left)", "Back (Option+Left)")]
     [InlineData("HotKey=\"Alt+Left\" ToolTip.Tip=\"Back (Alt+Left)\"", "HotKey=\"Alt+Left\" ToolTip.Tip=\"Back (Option+Left)\"")]
     [InlineData("InputGesture=\"Alt+Enter\"", "InputGesture=\"Alt+Enter\"")]
+    [InlineData("Alt+Left and Alt+Right and the mouse's side buttons do the same, and Esc", "The mouse's side buttons do the same, and Esc")]
     [InlineData("It is in the Recycle Bin.", "It is in the Bin.")]
     [InlineData("kept in Windows Credential Manager on this PC", "kept in the Mac's Keychain on this Mac")]
     [InlineData("restore on a new PC", "restore on a new computer")]

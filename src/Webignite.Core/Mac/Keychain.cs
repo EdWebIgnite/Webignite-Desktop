@@ -5,8 +5,8 @@ namespace Webignite.Core.Mac;
 
 /// <summary>
 /// One secret in the Mac's Keychain, under the signed-in person: what Credential Manager is on Windows. The Mac asks
-/// before it hands a secret to a program it doesn't know yet, and an update of Ignis can count as one, so the app
-/// keeps a single entry here and locks everything else with it.
+/// before it hands a secret to a program it doesn't know yet, and every update of Ignis counts as one, so new keys
+/// are kept through <see cref="KeychainTool"/>. This reads the ones from before that.
 /// </summary>
 [SupportedOSPlatform("macos")]
 public static class Keychain

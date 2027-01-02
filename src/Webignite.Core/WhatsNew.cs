@@ -33,6 +33,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-mac-key",
+        [
+            "On a Mac, Ignis no longer asks for your password to use its key in the keychain after an update. A Mac that already has Ignis may ask one last time.",
+            "On a Mac, Settings, Help and what's new has a switch to get new versions first, before they go to everyone.",
+        ],
+        []),
         new("2027-01-02-phases",
         [
             "A project's Timeline zooms out from weeks to months and quarters, for projects that run a year or more. Each heading is a phase with a bar of its own and how much is done, and folds up with a click. Milestones are diamonds.",

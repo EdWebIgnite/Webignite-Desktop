@@ -1,0 +1,41 @@
+name: Mac, give to everyone
+
+# Gives everyone with Ignis on a Mac the version now on the release tagged "mac-early", by copying its files to the one
+# tagged "mac", where installed copies look. Nothing is built again, so it is exactly the version that was tried, and it
+# needs no Mac. Only by hand (Actions, Mac, give to everyone, Run workflow). See docs/mac.md.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: mac-release
+
+permissions:
+  contents: read
+
+jobs:
+  give:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the version that was tried
+        run: |
+          mkdir lists files
+          gh release download mac-early --dir lists --pattern "releases.*.json" --pattern "assets.*.json" --pattern "RELEASES*"
+          # Older versions' files stay on the release, so only the ones the lists name are taken.
+          jq -r '.Assets[].FileName' lists/releases.*.json | sort -u | while read -r file; do gh release download mac-early --dir files --pattern "$file"; done
+          gh release download mac-early --dir files --pattern "*Portable.zip"
+          ls -la lists files
+      - name: Give it to everyone
+        run: |
+          # Marked a pre-release, so it is never "latest", which is where people get the Windows installer.
+          gh release view mac > /dev/null 2>&1 || gh release create mac --prerelease --title "Ignis for the Mac" --notes "WebigniteDesktop-osx-arm64-Portable.zip is for an Apple chip (M1 and newer), WebigniteDesktop-osx-Portable.zip for Intel. How to open it the first time is in docs/mac.md."
+          # The lists of versions go last, so a Mac never reads of a file that isn't there yet.
+          gh release upload mac files/* --clobber
+          gh release upload mac lists/* --clobber
+          for list in lists/releases.*.json; do echo "::notice title=Given to everyone::$(basename "$list" .json | cut -d. -f2): $(jq -r '[.Assets[].Version] | unique | join(", ")' "$list")"; done
