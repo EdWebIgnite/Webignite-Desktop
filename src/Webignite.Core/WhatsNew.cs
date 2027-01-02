@@ -33,7 +33,7 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
-        new("2027-01-02-search-in-files", [], [Files]),
+        new("2027-01-02-search-in-files", [], [Files, Settings]),
         new("2027-01-02-back-button",
         [
             "The back arrow works like a browser's: each press goes one step further back through where you have been, whichever page, client, invoice, project or mail that was. Alt+Left and Alt+Right and the mouse's side buttons do the same, and Esc still closes what is open.",

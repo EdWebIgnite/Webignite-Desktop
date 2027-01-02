@@ -1926,3 +1926,5 @@ Found on 2 January 2027, when the tests were run on the laptop for the first tim
 - **X128 (fixed). Searching stops on a file with one odd character in it.** Looking inside files breaks off with an error when the words found sit next to the character U+FFFE, which .NET won't take accents off.
   `src/Webignite.Core/Writing/PlainText.cs`
 - **X129 (fixed). Two tests only pass on some PCs.** One needs the PC to be on UK time, the other needs Windows' permission to make links.
+- **X130 (fixed). A line that goes down part way through the sync server's answer** is shown as an unexpected error, not as "Couldn't reach the sync server".
+  `src/Webignite.Services/AccountClient.cs`
