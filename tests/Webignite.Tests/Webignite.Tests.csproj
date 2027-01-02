@@ -9,6 +9,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- Keeps the tests away from what is really on the PC they run on. -->
+    <Compile Include="..\ThrowawayPc.cs" Link="ThrowawayPc.cs" />
     <Using Include="Webignite.Core.Documents" />
   </ItemGroup>
   <ItemGroup>

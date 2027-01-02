@@ -162,6 +162,36 @@ public sealed class AccountClientTests : IDisposable
         Assert.Equal(workspaceKey, fresh.WorkspaceKey);
     }
 
+    // The line goes down part way through the server's answer.
+    private sealed class CutOff : HttpMessageHandler
+    {
+        private sealed class HalfAnAnswer : MemoryStream
+        {
+            private bool begun;
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                if (begun)
+                    throw new HttpIOException(HttpRequestError.ResponseEnded);
+                begun = true;
+                "{"u8.CopyTo(buffer.Span);
+                return ValueTask.FromResult(1);
+            }
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StreamContent(new HalfAnAnswer()) });
+    }
+
+    [Fact]
+    public async Task An_answer_that_breaks_off_part_way_is_a_server_that_cant_be_reached()
+    {
+        using var client = new AccountClient(store, secrets, new CutOff());
+        Assert.Null(client.UseServer("http://localhost"));
+        var signUp = await client.SignUpAsync("eddie@webignite.co.za", "karoo rooibos sunrise", "Webignite", null, TestContext.Current.CancellationToken);
+        Assert.Equal((false, AccountClient.CouldNotReach), (signUp.Worked, signUp.Problem));
+        Assert.False(client.IsSignedIn);
+    }
+
     private sealed class NoServer : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

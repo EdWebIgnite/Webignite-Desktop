@@ -165,7 +165,7 @@ public sealed class PlannerPicksBTests
     public void A_meeting_outside_eight_to_eight_for_someone_abroad_is_flagged()
     {
         var day = new DateOnly(2026, 12, 1);
-        var diaries = new DiarySettings();
+        var diaries = new DiarySettings { TheirZone = "Europe/London", MyZone = "Europe/London" };
         var late = Meeting(day, 16, "Mia Chen") with { Notes = "Agenda", JoinLink = "https://zoom.us/j/1", Location = "Zoom" };
         var flag = Assert.Single(Diaries.Check([late], diaries, day, day, Zones), f => f.Kind == DiaryFlagKind.OutsideTheirHours);
         Assert.Equal("Call is at 03:00 for Mia Chen in Sydney the next day", flag.Text);

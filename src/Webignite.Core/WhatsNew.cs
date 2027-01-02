@@ -33,6 +33,7 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-search-in-files", [], [Files, Settings]),
         new("2027-01-02-private-pdfs",
         [
             "In PDF tools, Black out hides names, ID, bank and card numbers or anything you draw a box over. What is under the black is taken out of the file when you save.",

@@ -417,6 +417,8 @@ Every row's payload is JSON encrypted by the `Vault` with a key tied to the row,
 
 **Secrets.** In Windows Credential Manager, each named "Webignite Desktop/…": `Mail/{address}` for each mailbox, `Xero` for the Xero sign-in, `Backup/password`, `google-sign-in` and `google-client-secret`, `chatgpt-tunnel-key`, and the sync server's `webignite-sync-refresh`, `webignite-workspace-key` and `webignite-personal-key`. None of them is in a backup.
 
+**The person's own places** (`OwnPlaces` in `Webignite.Data`): Documents, Downloads, Pictures, OneDrive, `C:\Projects`, other programs' settings. Everything asks there, and for passwords `SecretStores.ForThisComputer()`, so that with `WEBIGNITE_STAND_IN_DIR` set they are empty ones in that folder and passwords and the Xero sign-in stay in memory. `OwnPlaces.UseThrowaway` sets it, and the data folder with it, for the tests (`tests/ThrowawayPc.cs`), `tools/Snapshot` and `tools/Measure`, which can then run on a PC Ignis is used on. `HouseRulesTests` stops code going round it.
+
 **The data folder** (`%LOCALAPPDATA%\Webignite`, or `WEBIGNITE_DATA_DIR`; `DataPaths`): `webignite.db` and `vault.key` (the database key, under DPAPI), `logs` (`AppLog`, a file a day), `receipts` (copies of expense and bill receipts), `outgoing` (files attached to mail being written, cleared after a month), `restore-pending` (a backup waiting to be restored at the next start) and `before-restore` (what was there before a restore), `demo.on` and the `Demo` folder while the demo is on.
 
 ## 4. How the main jobs flow

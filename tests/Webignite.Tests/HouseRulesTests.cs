@@ -73,6 +73,24 @@ public sealed partial class HouseRulesTests
     [GeneratedRegex(@"<(Project|Package)Reference\b")]
     private static partial Regex Reference();
 
+    [GeneratedRegex(@"Environment\.GetFolderPath|""OneDrive""\)|@""C:\\Projects""")]
+    private static partial Regex LooksForThePersonsOwnPlaces();
+
+    [GeneratedRegex(@"\bnew\s+Windows(Secret|Credential)Store\b|\bOnThisMac\(\)")]
+    private static partial Regex OpensTheSavedPasswords();
+
+    [Fact]
+    public void The_persons_own_places_are_asked_for_in_one_place_so_tests_can_be_kept_out()
+    {
+        // MacWebCore is where a page on a Mac saves a download; Webignite.Tools doesn't know Webignite.Data.
+        None(Lines(Files("*.cs"), LooksForThePersonsOwnPlaces(), f => Path.GetFileName(f) is "OwnPlaces.cs" or "MacWebCore.cs"),
+            "Ask OwnPlaces for the person's folders (Documents, OneDrive, C:\\Projects), so a test on a PC in use gets a throwaway one.");
+        None(Lines(Files("*.cs"), OpensTheSavedPasswords(), f => Path.GetFileName(f) is "LockedSecretStore.cs" or "App.axaml.cs" || (Path.GetFileName(f) == "AppServices.cs" && File.ReadAllText(f).Contains("OwnPlaces.StandIn is not null ? new MemoryTokenStore()", StringComparison.Ordinal))),
+            "Get saved passwords from SecretStores.ForThisComputer(), so a test on a PC in use can't read or replace them.");
+        foreach (var project in Directory.EnumerateFiles(Path.Combine(Root, "tests"), "*.csproj", SearchOption.AllDirectories))
+            Assert.Contains("ThrowawayPc.cs", File.ReadAllText(project), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Dropped_tasks_go_through_Forget_never_async_void()
     {

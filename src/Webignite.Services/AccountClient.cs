@@ -156,8 +156,9 @@ public sealed class AccountClient(LocalStore store, ISecretStore secrets, HttpMe
             var problem = text.Length > 0 && text.TrimStart().StartsWith('{') ? JsonSerializer.Deserialize<Problem>(text, Json) : null;
             return new Reply<T>(default, problem?.Message ?? $"The server said no ({(int)response.StatusCode}).", problem?.Need, (int)response.StatusCode);
         }
-        // A timeout is a server that didn't answer; a cancel asked for by the caller goes back to them as one.
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException && !cancel.IsCancellationRequested)
+        // A timeout is a server that didn't answer; a cancel asked for by the caller goes back to them as one. An
+        // IOException is a line that went down part way through the answer.
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or JsonException && !cancel.IsCancellationRequested)
         {
             // Sync tries every minute; while the internet is down the same failure is logged once, not every time.
             if (e.Message != lastFailure)

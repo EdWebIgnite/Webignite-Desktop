@@ -33,6 +33,10 @@ public sealed class EmojiTests
         Assert.Equal("ab😀", PlainText.Cut("ab😀c", 4));
         Assert.Equal("ab", PlainText.Cut("ab😀c", 3));
         Assert.Equal("lerato 😀", PlainText.Fold("Léràto 😀"));
+        // Found inside a file that isn't really text. .NET won't take accents off a text with it.
+        Assert.Equal("lerato \uFFFD", PlainText.Fold("Léràto \uFFFE"));
+        Assert.Equal("Lerato \uFFFD", PlainText.PlainLetters("Léràto \uFFFE"));
+        Assert.Equal('\uFFFE', PlainText.WithoutAccent('\uFFFE'));
     }
 
     [Theory]

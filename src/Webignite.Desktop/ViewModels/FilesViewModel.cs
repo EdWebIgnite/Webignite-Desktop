@@ -234,7 +234,7 @@ public sealed partial class FilesViewModel : ViewModelBase, IHasSpot, IRefreshab
     {
         if (ClientRoot() is { } root)
             return root;
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var documents = Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.MyDocuments);
         return documents.Length > 0 && Directory.Exists(documents) ? documents : Path.GetPathRoot(Environment.CurrentDirectory) ?? "/";
     }
 

@@ -72,13 +72,13 @@ public static class FileOps
     /// <summary>The usual folders, in the order the side list shows them.</summary>
     public static IReadOnlyList<(string Name, string Path)> UsualFolders()
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var home = Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.UserProfile);
         (string, string)[] folders =
         [
-            ("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
-            ("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
+            ("Desktop", Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.DesktopDirectory)),
+            ("Documents", Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.MyDocuments)),
             ("Downloads", Path.Combine(home, "Downloads")),
-            ("Pictures", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
+            ("Pictures", Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.MyPictures)),
             ("Home", home),
         ];
         return [.. folders.Where(f => f.Item2.Length > 0 && Directory.Exists(f.Item2)).DistinctBy(f => f.Item2)];
@@ -342,7 +342,7 @@ public static class FileOps
                 MacFiles.Bin(path);
                 continue;
             }
-            var trash = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash", "files");
+            var trash = Path.Combine(Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.UserProfile), ".local", "share", "Trash", "files");
             Directory.CreateDirectory(trash);
             var name = Path.GetFileName(path.TrimEnd('/'));
             MoveOne(path, Path.Combine(trash, FileNames.Unique(name, Directory.Exists(path), Names(trash))));

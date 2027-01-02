@@ -5,7 +5,8 @@ namespace Webignite.Core.Writing;
 
 /// <summary>
 /// Cutting and folding text that may hold emoji. An emoji is two characters to .NET; half of one on its own is not
-/// valid text, and taking accents off it throws, so nothing here leaves half an emoji or trips over one.
+/// valid text, and taking accents off it throws, so nothing here leaves half an emoji or trips over one. Nor over U+FFFE,
+/// which is never a letter and throws too: a file that isn't really text can hold one.
 /// </summary>
 public static class PlainText
 {
@@ -17,7 +18,7 @@ public static class PlainText
         return length > 0 && char.IsHighSurrogate(text[length - 1]) && char.IsLowSurrogate(text[length]) ? text[..(length - 1)] : text[..length];
     }
 
-    /// <summary>The text with its accents apart from their letters, ready to drop. Half an emoji becomes a question mark box.</summary>
+    /// <summary>The text with its accents apart from their letters, ready to drop. Half an emoji, or U+FFFE, becomes a question mark box.</summary>
     public static string Decomposed(string text) => Whole(text).Normalize(NormalizationForm.FormD);
 
     /// <summary>
@@ -41,9 +42,9 @@ public static class PlainText
         return plain.ToString().Normalize(NormalizationForm.FormC);
     }
 
-    /// <summary>One character without its accent; half an emoji is left as it is.</summary>
+    /// <summary>One character without its accent; half an emoji or U+FFFE is left as it is.</summary>
     public static char WithoutAccent(char c) =>
-        c < 128 || char.IsSurrogate(c) ? c : c.ToString().Normalize(NormalizationForm.FormD)[0];
+        c < 128 || char.IsSurrogate(c) || c == NotACharacter ? c : c.ToString().Normalize(NormalizationForm.FormD)[0];
 
     /// <summary>Without accents, lower case, for finding "léràto" by "lerato".</summary>
     public static string Fold(string text)
@@ -56,13 +57,15 @@ public static class PlainText
         return builder.ToString();
     }
 
-    // The same text with any half emoji made into the usual "unknown" mark, copied only when there is one.
+    private const char NotACharacter = '\uFFFE';
+
+    // The same text with any half emoji or U+FFFE made into the usual "unknown" mark, copied only when there is one.
     private static string Whole(string text)
     {
         StringBuilder? mended = null;
         for (var i = 0; i < text.Length; i++)
         {
-            if (!char.IsSurrogate(text[i]))
+            if (!char.IsSurrogate(text[i]) && text[i] != NotACharacter)
                 continue;
             if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
             {

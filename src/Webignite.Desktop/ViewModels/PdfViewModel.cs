@@ -440,9 +440,9 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
     // A free name beside the first file (or in Documents for a mail's attachment).
     private string Beside(string name)
     {
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var documents = Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.MyDocuments);
         var folder = Main is { IsTemporary: false } main ? Path.GetDirectoryName(main.Path)!
-            : documents.Length > 0 ? documents : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            : documents.Length > 0 ? documents : Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.UserProfile);
         var taken = Directory.Exists(folder) ? Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).OfType<string>() : [];
         return Path.Combine(folder, FileNames.Unique(name, !name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase), taken));
     }

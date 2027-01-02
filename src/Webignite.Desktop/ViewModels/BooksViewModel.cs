@@ -173,7 +173,7 @@ public partial class BooksViewModel : ViewModelBase, IRefreshable
         var company = services.Settings.Companies.Companies.FirstOrDefault(c => c.Id == Company())?.Name;
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Webignite", BookExport.FolderName(asOf, company));
+            var folder = Path.Combine(Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.MyDocuments), "Webignite", BookExport.FolderName(asOf, company));
             Directory.CreateDirectory(folder);
             var from = TaxYears.Start(asOf);
             // With the mark that tells Excel it is UTF-8, or accents in names come out wrong.

@@ -777,11 +777,7 @@ public sealed class AppServices : IDisposable
     /// <summary>OneDrive when it's set up on this PC, so backups leave the machine; otherwise Documents.</summary>
     public static string DefaultBackupFolder()
     {
-        var oneDrive = Environment.GetEnvironmentVariable("OneDrive");
-        var parent = oneDrive is { Length: > 0 } && Directory.Exists(oneDrive)
-            ? oneDrive
-            : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        return Path.Combine(parent, "Webignite backups");
+        return Path.Combine(OwnPlaces.OneDrive() ?? OwnPlaces.Folder(Environment.SpecialFolder.MyDocuments), "Webignite backups");
     }
 
     public string BackupFolder => Settings.Backups.Folder is { Length: > 0 } folder ? folder : DefaultBackupFolder();
@@ -839,7 +835,7 @@ public sealed class AppServices : IDisposable
 
     // Mail
 
-    /// <summary>Mailbox passwords. Credential Manager on Windows, the Keychain on a Mac; memory only elsewhere (tests and screenshots).</summary>
+    /// <summary>Mailbox passwords. Credential Manager on Windows, the Keychain on a Mac; memory only elsewhere, in tests and for screenshots.</summary>
     public ISecretStore Secrets { get; init; } = SecretStores.ForThisComputer();
 
     private MailService? mail;
@@ -965,7 +961,8 @@ public sealed class AppServices : IDisposable
 
     // Xero
 
-    public ITokenStore TokenStore { get; init; } = OperatingSystem.IsWindows() ? new WindowsCredentialStore()
+    public ITokenStore TokenStore { get; init; } = OwnPlaces.StandIn is not null ? new MemoryTokenStore()
+        : OperatingSystem.IsWindows() ? new WindowsCredentialStore()
         : OperatingSystem.IsMacOS() ? new SecretTokenStore(SecretStores.ForThisComputer(), "Xero")
         : new MemoryTokenStore();
 
@@ -1185,7 +1182,7 @@ public sealed class AppServices : IDisposable
     /// <summary>The person's Downloads folder, where saved attachments go.</summary>
     public static string DownloadsFolder()
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        var folder = Path.Combine(OwnPlaces.Folder(Environment.SpecialFolder.UserProfile), "Downloads");
         Directory.CreateDirectory(folder);
         return folder;
     }

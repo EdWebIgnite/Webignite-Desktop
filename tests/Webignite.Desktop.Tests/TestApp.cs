@@ -10,6 +10,7 @@ namespace Webignite.Desktop.Tests;
 /// </summary>
 public sealed class TestApp : IDisposable
 {
+    private readonly string? folderBefore = Environment.GetEnvironmentVariable(DataPaths.EnvironmentVariable);
     private readonly string folder = Directory.CreateTempSubdirectory("webignite-desktop-tests-").FullName;
 
     /// <param name="xero">Stands in for Xero's web address: the app is then signed in to it as the organisation "t1".</param>
@@ -69,7 +70,8 @@ public sealed class TestApp : IDisposable
     public void Dispose()
     {
         Services.Dispose();
-        Environment.SetEnvironmentVariable(DataPaths.EnvironmentVariable, null);
+        // Back to the run's own folder, never to the real one: work still finishing would write its log there.
+        Environment.SetEnvironmentVariable(DataPaths.EnvironmentVariable, folderBefore);
         try
         {
             Directory.Delete(folder, recursive: true);
