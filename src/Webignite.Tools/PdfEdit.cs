@@ -12,9 +12,14 @@ namespace Webignite.Tools;
 /// </summary>
 public static class PdfEdit
 {
-    /// <summary>The pages listed, from the files given, with their turns and anything stamped on, as a new PDF.</summary>
+    /// <summary>
+    /// The pages listed, from the files given, with their turns and anything stamped on, as a new PDF. A page with a black
+    /// box on it goes in as a picture of itself with the black in it, so nothing of what was there is left in the file.
+    /// </summary>
     public static byte[] Build(IReadOnlyList<byte[]> files, IReadOnlyList<PdfPage> pages, IReadOnlyList<PdfStamp> stamps)
     {
+        if (stamps.Any(s => s.Black))
+            return Blacken(Build(files, pages, [.. stamps.Where(s => !s.Black)]), [.. stamps.Where(s => s.Black)]);
         lock (PdfPages.Gate)
         {
             Pdfium.Start();
@@ -45,11 +50,126 @@ public static class PdfEdit
         }
     }
 
+    // A new PDF of the pages: those with black boxes as pictures of themselves, sharp enough to print, and the others copied
+    // without anything they only carried along. Nothing else of the old file comes with (its title, bookmarks, attachments,
+    // the workings of a form), as any of it may say what is under the black.
+    private static byte[] Blacken(byte[] pdf, IReadOnlyList<PdfStamp> boxes)
+    {
+        const int dotsPerInch = 200, quality = 88;
+        lock (PdfPages.Gate)
+        {
+            using var source = Open(pdf);
+            var target = Pdfium.FPDF_CreateNewDocument();
+            try
+            {
+                for (var i = 0; i < source.PageCount; i++)
+                {
+                    var here = boxes.Where(b => b.Page == i).ToList();
+                    if (here.Count == 0)
+                    {
+                        Pdfium.Flatten(source, i);
+                        Pdfium.DropUnused(source, i);
+                        if (!Pdfium.FPDF_ImportPages(target, source.Handle, (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), i))
+                            throw new IOException($"Page {i + 1} couldn't be copied.");
+                        continue;
+                    }
+                    if (Pdfium.FPDF_GetPageSizeByIndex(source.Handle, i, out var width, out var height) == 0)
+                        throw new IOException($"Page {i + 1} couldn't be read.");
+                    var across = PdfPlan.DrawnWidth(width, height, dotsPerInch, 5000);
+                    var (pixels, wide, high) = Pdfium.Draw(source, i, across, across * 20);
+                    foreach (var box in here)
+                        PaintBlack(pixels, wide, high, box);
+                    var page = Pdfium.FPDFPage_New(target, i, width, height);
+                    try
+                    {
+                        Pdfium.PutJpeg(target, page, Jpeg(pixels, wide, high, quality), width, height);
+                    }
+                    finally
+                    {
+                        Pdfium.FPDF_ClosePage(page);
+                    }
+                }
+                return Pdfium.Save(target);
+            }
+            finally
+            {
+                Pdfium.FPDF_CloseDocument(target);
+            }
+        }
+    }
+
+    // Black over every pixel the box touches, in the picture itself.
+    private static void PaintBlack(byte[] pixels, int width, int height, PdfStamp box)
+    {
+        var (left, top) = (Math.Clamp((int)Math.Floor(box.X * width), 0, width), Math.Clamp((int)Math.Floor(box.Y * height), 0, height));
+        var (right, bottom) = (Math.Clamp((int)Math.Ceiling((box.X + box.Width) * width), 0, width), Math.Clamp((int)Math.Ceiling((box.Y + box.Height) * height), 0, height));
+        for (var y = top; y < bottom; y++)
+        {
+            for (var x = left; x < right; x++)
+            {
+                var at = (y * width + x) * 4;
+                (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = (0, 0, 0, 255);
+            }
+        }
+    }
+
+    private static byte[] Jpeg(byte[] pixels, int width, int height, int quality)
+    {
+        using var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, quality);
+        return jpeg.ToArray();
+    }
+
+    /// <summary>
+    /// What to black out on the pages of a PDF, as black boxes over it: the words given, or with none the ID, bank account
+    /// and card numbers. Also how many pages have no words to search, as a scan has none.
+    /// </summary>
+    public static (IReadOnlyList<PdfStamp> Boxes, int Wordless) FindToBlackOut(byte[] pdf, string? words)
+    {
+        lock (PdfPages.Gate)
+        {
+            using var document = Open(pdf);
+            var found = new List<PdfStamp>();
+            var wordless = 0;
+            for (var i = 0; i < document.PageCount; i++)
+            {
+                var letters = Pdfium.Letters(document, i);
+                if (letters.All(l => char.IsWhiteSpace(l.Letter)))
+                    wordless++;
+                found.AddRange(words is null ? PdfBlackout.FindNumbers(i, letters) : PdfBlackout.Find(i, letters, words));
+            }
+            return (found, wordless);
+        }
+    }
+
+    /// <summary>Whether a PDF opens only with a password.</summary>
+    public static bool IsLocked(byte[] pdf)
+    {
+        lock (PdfPages.Gate)
+        {
+            using var document = Pdfium.TryOpen(pdf, null);
+            return document is null;
+        }
+    }
+
+    /// <summary>A locked PDF without its password, to work on. Null when that isn't its password.</summary>
+    public static byte[]? Unlock(byte[] pdf, string password)
+    {
+        lock (PdfPages.Gate)
+        {
+            using var document = Pdfium.TryOpen(pdf, password);
+            return document is null ? null : Pdfium.Save(document.Handle, unlocked: true);
+        }
+    }
+
     /// <summary>
     /// What a new PDF of these pages leaves behind: the workings of a form (what was typed stays, as part of the page) and
-    /// the bookmarks. Nothing when the pages are all of one file in their own order, as that file itself is then kept.
+    /// the bookmarks. Nothing when the pages are all of one file in their own order, as that file itself is then kept, unless
+    /// something is <paramref name="blackedOut"/>.
     /// </summary>
-    public static (bool Form, bool Bookmarks) LeavesBehind(IReadOnlyList<byte[]> files, IReadOnlyList<PdfPage> pages)
+    public static (bool Form, bool Bookmarks) LeavesBehind(IReadOnlyList<byte[]> files, IReadOnlyList<PdfPage> pages, bool blackedOut = false)
     {
         lock (PdfPages.Gate)
         {
@@ -57,7 +177,7 @@ public static class PdfEdit
             foreach (var source in pages.Select(p => p.Source).Distinct())
             {
                 using var document = Open(files[source]);
-                if (PdfPlan.IsWhole(pages, document.PageCount))
+                if (!blackedOut && PdfPlan.IsWhole(pages, document.PageCount))
                     return (false, false);
                 var has = Pdfium.Workings(document);
                 form |= has.Form;

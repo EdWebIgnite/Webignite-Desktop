@@ -1,8 +1,11 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
 using Webignite.Core.People;
 using Webignite.Data;
 using Webignite.Desktop.ViewModels;
+using Webignite.Desktop.Views;
 
 namespace Webignite.Desktop.Tests;
 
@@ -179,5 +182,23 @@ public sealed class SettingsLowFixesTests
         Assert.Equal(40, run.Rows.Count);
         Assert.StartsWith("And 20 more", run.MoreText, StringComparison.Ordinal);
         Assert.Contains("60 changes", run.Heading, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task Project_mails_show_only_under_email_wording() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var settings = new SettingsViewModel(app.Services);
+        var view = new SettingsView { DataContext = settings };
+        var window = new Window { Content = view, Width = 1200, Height = 900 };
+        window.Show();
+        foreach (var section in SettingsViewModel.Sections)
+        {
+            settings.Current = section;
+            window.UpdateLayout();
+            var heading = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "Project mails" && t.IsEffectivelyVisible);
+            Assert.Equal(section.Key == "emails" ? 1 : 0, heading.Count());
+        }
+        window.Close();
     });
 }

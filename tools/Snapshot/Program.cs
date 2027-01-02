@@ -2743,7 +2743,7 @@ Save("client-mail");
     pdf.Picked = [pdf.Pages[1]];
     pdf.TurnRightCommand.Execute(null);
     pdf.MovePicked(0);
-    Check("A page can be turned and moved to the front", pdf.Pages[0].From == "Website brief v2.pdf" && pdf.Pages[0].Angle == 90 && pdf.Pages[0].Number == 1);
+    Check("A page can be turned and moved to the front", pdf.Pages[0].Words == "Website brief v2.pdf" && pdf.Pages[0].Angle == 90 && pdf.Pages[0].Number == 1);
     Save("pdf-pages");
     pdf.RangeText = "2";
     Wait(pdf.TakeOutCommand.ExecuteAsync(null), "Taking a page out into a new PDF");
@@ -3272,7 +3272,7 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Dispatcher.UIThread.RunJobs();
 }
 Check("Tools pinned to the menu sit under the Computer and Tools tabs, as on the ribbon, beside Files and Notes",
-    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
+    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
     && vm[Page.Files].Group?.Key == "computer" && vm[Page.Notes].Group?.Key == "computer");
 vm.SelectedNav = vm.Sidebar.Items.OfType<ToolLink>().First(t => t.Kind == ToolKind.Calculator);
 var calculatorWindow = window.ShowTool(ToolKind.Calculator, services);
@@ -3650,6 +3650,25 @@ snippetWindow.Close();
         && new[] { Path.Combine(copies, "brief.txt"), Path.Combine(copies, "old", "brief (1).txt") }.Count(File.Exists) == 1 && File.Exists(Path.Combine(copies, "notes.txt"))
         && !duplicates.Duplicates.HasDuplicateSets && duplicates.Duplicates.DuplicateSummary.StartsWith("3 files are in the Recycle Bin; one copy of each was kept.", StringComparison.Ordinal));
     duplicatesWindow.Close();
+
+    // Folder tidy-up: what a rule says, ticked and shown with its folder; nothing moved yet.
+    var loose = Path.Combine(data, "loose");
+    Directory.CreateDirectory(Path.Combine(loose, "Bank"));
+    foreach (var name in new[] { "Statement 2026-11.pdf", "holiday.jpg" })
+    {
+        File.WriteAllText(Path.Combine(loose, name), name);
+        File.SetLastWriteTime(Path.Combine(loose, name), DateTime.Now.AddDays(-2));
+    }
+    services.Settings.Tidy = new Webignite.Core.Files.TidySettings { Rules = [new Webignite.Core.Files.TidyRule { Id = "1", Words = "statement", Folder = Path.Combine(loose, "Bank") }] };
+    var tidyWindow = window.ShowTool(ToolKind.Tidy, services);
+    var tidy = tidyWindow.Tools.Tidy;
+    tidy.StartTidy(loose);
+    Check("Folder tidy-up ticks what it knows and moves nothing by itself", Until(() => !tidy.IsBusy && tidy.Files.Count == 2)
+        && tidy.Files[0] is { Name: "Statement 2026-11.pdf", IsTicked: true } && tidy.Files[1] is { HasPlace: false, IsTicked: false }
+        && tidy.MoveText == "Move 1 file" && File.Exists(Path.Combine(loose, "Statement 2026-11.pdf")));
+    SaveWindow(tidyWindow, "tools-tidy");
+    tidyWindow.Close();
+    services.Settings.Tidy = new Webignite.Core.Files.TidySettings();
 }
 var screenTextWindow = window.ShowTool(ToolKind.ScreenText, services);
 Check("Text from the screen names its shortcut and shows nothing until something is read",
