@@ -33,6 +33,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-mail-buttons",
+        [
+            "Mail's buttons in the ribbon (Archive, Delete, Flag and the rest) sit right above the open mail, and move with it when you drag the line or change the window's size.",
+        ],
+        []),
         new("2027-01-02-small-items",
         [
             "With the tabs across the top, Mail's buttons for the open mail (Archive, Delete, Flag and the rest) sit in the ribbon, so the mail starts higher up.",

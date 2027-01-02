@@ -242,6 +242,10 @@
   <Style Selector="Button.tool:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource TableHead}" />
   </Style>
+  <!-- Nothing picked: only the icon and name go faint, with no grey block behind them. -->
+  <Style Selector="Border.ribbon Button.ribbonitem:disabled /template/ ContentPresenter#PART_ContentPresenter, Border.ribbon Button.tool:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <Style Selector="Rectangle.toolgap">
     <Setter Property="Width" Value="1" />
     <Setter Property="Height" Value="18" />

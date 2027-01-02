@@ -1,4 +1,7 @@
 using System.Net;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Webignite.Core.Layout;
 using Webignite.Core.Mail;
 using Webignite.Core.Projects;
@@ -76,6 +79,50 @@ public sealed class SmallItemsPageTests
         main.MenuPart.MenuKindChanged();
         Assert.Null(main.DrawerPart.RibbonMail);
         Assert.False(mail.ActionsInRibbon);
+    });
+
+    [Theory]
+    [InlineData(100, 400, 1000, 500d, 500)] // over the open mail
+    [InlineData(100, 400, 1000, 800d, 600)] // no room from there: further left
+    [InlineData(100, 400, 1000, 50d, 100)] // never over the pages
+    [InlineData(100, 400, 1000, null, 100)] // no open mail on screen: straight after the pages
+    [InlineData(100, 400, 300, 200d, 100)]
+    public void The_ribbons_second_part_starts_over_the_open_mail(double pages, double buttons, double width, double? split, double starts) =>
+        Assert.Equal(starts, Webignite.Desktop.Controls.RibbonSplit.Start(pages, buttons, width, split));
+
+    [Fact]
+    public Task Mails_ribbon_buttons_follow_the_open_mail() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var demo = Demo(app);
+        demo.Settings.Appearance = demo.Settings.Appearance with { Menu = MenuKind.Dock, Places = MenuPlaces.Top };
+        var main = new MainViewModel(demo);
+        var window = new Views.MainWindow { DataContext = main, Width = 1800, Height = 800 };
+        window.Show();
+        main.Selected = main[Page.Mail];
+        var mail = (MailViewModel)main.Current.Page;
+        var buttons = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "RibbonMailPart");
+        var before = Lined();
+
+        mail.Panels.Resized("messages", 520);
+        var after = Lined();
+        Assert.NotEqual(before, after);
+
+        // Folded, the small icons keep their place over it too.
+        main.DrawerPart.ToggleRibbonCommand.Execute(null);
+        Assert.Equal(after, Lined());
+        window.Width = 1500;
+        Lined();
+        window.Close();
+
+        double Lined()
+        {
+            for (var i = 0; i < 3; i++)
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var reader = mail.ReaderLeft!.Value;
+            Assert.Equal(reader, buttons.TranslatePoint(default, window)!.Value.X, 1.5);
+            return reader;
+        }
     });
 
     [Fact]

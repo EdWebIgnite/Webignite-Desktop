@@ -771,7 +771,7 @@
       </Border>
 
       <!-- The open message, or what to do with several -->
-      <DockPanel c:PanelGrid.Pane="reader" c:PanelGrid.DefaultWidth="560" Background="{DynamicResource Surface}">
+      <DockPanel x:Name="ReaderPane" c:PanelGrid.Pane="reader" c:PanelGrid.DefaultWidth="560" Background="{DynamicResource Surface}">
         <!-- What you can do to the picked mail. With the tabs across the top these are in the ribbon instead, so the mail
              has the room (MailActionsView in MainWindow). -->
         <ContentControl DockPanel.Dock="Top" Content="{Binding RowActions}">

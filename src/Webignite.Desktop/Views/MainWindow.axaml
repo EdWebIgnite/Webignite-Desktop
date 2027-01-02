@@ -447,43 +447,40 @@
               <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding DrawerPart.RibbonFolded}" />
             </Panel>
           </Button>
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding DrawerPart.ShowsStrip}">
-            <StackPanel Orientation="Horizontal">
-            <ItemsControl x:Name="Ribbon" ItemsSource="{Binding DrawerPart.RibbonItems}" ClipToBounds="False" IsVisible="{Binding DrawerPart.ShowsRibbon}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:DrawerItem">
-                  <Button Classes="ribbonitem" Classes.on="{Binding IsCurrent}" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Title}"
-                          PointerPressed="RibbonPressed">
-                    <StackPanel Spacing="4">
-                      <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="18" HorizontalAlignment="Center" />
-                      <TextBlock Classes="ribbonname" Text="{Binding Title}" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <!-- While Mail is on screen, what can be done to the picked mail: after a divider, or while the ribbon is
-                 folded on their own as small icons. -->
-            <Rectangle Width="1" Margin="8,4" Fill="{DynamicResource Line}">
-              <Rectangle.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding Path="DrawerPart.ShowsRibbon" />
-                  <Binding Path="DrawerPart.RibbonMail" Converter="{x:Static ObjectConverters.IsNotNull}" />
-                </MultiBinding>
-              </Rectangle.IsVisible>
-            </Rectangle>
-            <ContentControl x:Name="RibbonMail" Content="{Binding DrawerPart.RibbonMail}">
-              <ContentControl.ContentTemplate>
-                <DataTemplate x:DataType="vm:MailViewModel">
-                  <v:MailActionsView Big="{Binding $parent[Window].((vm:MainViewModel)DataContext).DrawerPart.ShowsRibbon}" />
-                </DataTemplate>
-              </ContentControl.ContentTemplate>
-            </ContentControl>
-            </StackPanel>
-          </ScrollViewer>
+          <!-- On Mail the ribbon is in two: the pages, and what can be done to the picked mail, over the open mail itself. -->
+          <c:RibbonSplit x:Name="RibbonParts" SplitAt="{Binding DrawerPart.RibbonMail.ReaderLeft, FallbackValue={x:Null}, TargetNullValue={x:Null}}" IsVisible="{Binding DrawerPart.ShowsStrip}">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding DrawerPart.ShowsRibbon}">
+              <ItemsControl x:Name="Ribbon" ItemsSource="{Binding DrawerPart.RibbonItems}" ClipToBounds="False">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:DrawerItem">
+                    <Button Classes="ribbonitem" Classes.on="{Binding IsCurrent}" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Title}"
+                            PointerPressed="RibbonPressed">
+                      <StackPanel Spacing="4">
+                        <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="18" HorizontalAlignment="Center" />
+                        <TextBlock Classes="ribbonname" Text="{Binding Title}" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <!-- The line between the two runs the height of the ribbon, on from the one beside the open mail. -->
+            <Border x:Name="RibbonMailPart" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Margin="-1,-6,0,-6" Padding="8,6,0,6"
+                    IsVisible="{Binding DrawerPart.RibbonMail, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ContentControl x:Name="RibbonMail" Content="{Binding DrawerPart.RibbonMail}">
+                  <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:MailViewModel">
+                      <v:MailActionsView Big="{Binding $parent[Window].((vm:MainViewModel)DataContext).DrawerPart.ShowsRibbon}" />
+                    </DataTemplate>
+                  </ContentControl.ContentTemplate>
+                </ContentControl>
+              </ScrollViewer>
+            </Border>
+          </c:RibbonSplit>
         </DockPanel>
       </Border>
       <ContentControl x:Name="DockHost" DockPanel.Dock="Bottom" ZIndex="5" />

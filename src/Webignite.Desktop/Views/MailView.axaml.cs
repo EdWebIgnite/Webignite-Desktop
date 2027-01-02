@@ -57,6 +57,29 @@ public partial class MailView : FullBleedView
 
     private MailViewModel? Mail => DataContext as MailViewModel;
 
+    // The open mail's place is said after every layout, so the ribbon's buttons follow a dragged line, a folded pane or a
+    // new window size.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        LayoutUpdated += SayWhereReaderIs;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        LayoutUpdated -= SayWhereReaderIs;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void SayWhereReaderIs(object? sender, EventArgs e)
+    {
+        if (Mail is not { } mail)
+            return;
+        double? left = ReaderPane.IsEffectivelyVisible && TopLevel.GetTopLevel(this) is { } window ? ReaderPane.TranslatePoint(default, window)?.X : null;
+        if (left is { } now && mail.ReaderLeft is { } was ? Math.Abs(now - was) >= 0.5 : left != mail.ReaderLeft)
+            mail.ReaderLeft = left;
+    }
+
     // The menu's clipboard, Save box and Select all belong to the window and the list, so they're handed in here.
     protected override void OnDataContextChanged(EventArgs e)
     {
