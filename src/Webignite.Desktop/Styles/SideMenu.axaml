@@ -59,6 +59,11 @@
   <Style Selector="Button.navtoggle.navback:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <!-- In a group's list beside its icon, the page on screen. -->
+  <Style Selector="Button.groupline.current">
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
   <!-- A heading with no words is just a little space, e.g. above Settings. -->
   <Style Selector="ListBox.nav ListBoxItem.gap">
     <Setter Property="Padding" Value="0" />

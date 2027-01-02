@@ -52,8 +52,10 @@ public sealed partial class SidebarViewModel : ObservableObject
         }
         Items = [];
         PlannerItems = [];
+        PlannerShown = [];
+        workHeading.Owner = planHeading.Owner = this;
         Pages = [];
-        ShowMode(layout.Mode);
+        ShowMode(Sidebar.Showing(layout, narrow));
         Apply();
     }
 
@@ -94,23 +96,24 @@ public sealed partial class SidebarViewModel : ObservableObject
             if (narrow == value)
                 return;
             narrow = value;
-            ShowMode(layout.Mode);
+            ShowMode(Sidebar.Showing(layout, narrow));
         }
     }
 
     private void ShowMode(SidebarMode mode)
     {
-        if (narrow && mode == SidebarMode.Open)
-            mode = SidebarMode.Icons;
         IsHidden = mode == SidebarMode.Hidden;
         IsIcons = mode == SidebarMode.Icons;
         IsFull = mode == SidebarMode.Open;
         OnPropertyChanged(nameof(ToggleTip));
     }
 
-    /// <summary>Names, icons, tucked away, and round again.</summary>
+    /// <summary>Names, icons, tucked away, and round again, from what is on screen now.</summary>
     [RelayCommand]
-    public void Toggle() => Change(Sidebar.Toggle(layout));
+    public void Toggle() => Change(Sidebar.Toggle(layout, narrow));
+
+    /// <summary>The lists were made again or swapped, so what is marked on them has to be marked again.</summary>
+    public event Action? Drawn;
 
     /// <summary>True while a Planner page is open: the side menu shows Planner's own list, with a way back.</summary>
     [ObservableProperty] public partial bool IsPlanner { get; private set; }
@@ -123,6 +126,7 @@ public sealed partial class SidebarViewModel : ObservableObject
     {
         IsPlanner = true;
         ShowIcons();
+        Drawn?.Invoke();
     }
 
     /// <summary>The arrow at the top of Planner's list: back to the main one, leaving the page on screen.</summary>
@@ -134,6 +138,7 @@ public sealed partial class SidebarViewModel : ObservableObject
     {
         IsPlanner = false;
         ShowIcons();
+        Drawn?.Invoke();
     }
 
     private void ShowIcons()
@@ -203,8 +208,11 @@ public sealed partial class SidebarViewModel : ObservableObject
     /// </summary>
     public ObservableCollection<object> PlannerItems { get; }
 
-    private readonly NavHeading workHeading = new("WORK");
-    private readonly NavHeading planHeading = new("PLAN");
+    /// <summary>The same as the side menu shows it, without what is under a heading the person folded.</summary>
+    public ObservableCollection<object> PlannerShown { get; }
+
+    private readonly NavHeading workHeading = new("WORK") { Key = Sidebar.PlannerWork };
+    private readonly NavHeading planHeading = new("PLAN") { Key = Sidebar.PlannerPlan };
     private readonly NavHeading plannerGap = new("");
 
     /// <summary>Every page in the order the sidebar has them, folded or not. Ctrl+1 to Ctrl+9 count down this.</summary>
@@ -224,18 +232,41 @@ public sealed partial class SidebarViewModel : ObservableObject
     [RelayCommand]
     private void Reset() => Change(Sidebar.Reset(layout));
 
-    internal void Fold(NavGroup group, bool open) => Change(Sidebar.Fold(layout, group.Key, open));
+    internal void Fold(NavGroup group, bool open) => Fold(group.Key, open);
 
-    internal void Move(object item, int by) => Change(Sidebar.Move(layout, defaults, Key(item), by, key => byKey.TryGetValue(key, out var other) && hides(other)));
+    internal void Fold(string heading, bool open) => Change(Sidebar.Fold(layout, heading, open));
 
-    internal bool CanMove(object item, int by) => Sidebar.CanMove(layout, defaults, Key(item), by, key => byKey.TryGetValue(key, out var other) && hides(other));
+    internal void Move(object item, int by)
+    {
+        if (item is not Module { InPlanner: true } planned)
+            Change(Sidebar.Move(layout, defaults, Key(item), by, Unseen));
+        else if (BesideInPlan(planned, by) is { } other)
+            Change(Sidebar.MoveTo(layout, defaults, Key(planned), Key(other), below: by > 0));
+    }
+
+    internal bool CanMove(object item, int by) =>
+        item is Module { InPlanner: true } planned ? BesideInPlan(planned, by) is not null : Sidebar.CanMove(layout, defaults, Key(item), by, Unseen);
+
+    // Stepped over by a move up or down, as nobody would see it pass: what is hidden, and Planner's pages, which are on a list of their own.
+    private bool Unseen(string key) => byKey.TryGetValue(key, out var other) && (hides(other) || other is Module { InPlanner: true });
+
+    // Planner's list keeps My day, Inbox and Projects in their places; the pages under Plan are the ones put in order.
+    private static bool KeepsPlace(object item) => item is Module { InPlanner: true, Key: Page.Home or Page.Inbox or Page.Projects };
+
+    private Module? BesideInPlan(Module page, int by)
+    {
+        var plan = PlannerItems.OfType<Module>().Where(m => !KeepsPlace(m)).ToList();
+        var at = plan.IndexOf(page);
+        return at < 0 ? null : plan.ElementAtOrDefault(at + Math.Sign(by));
+    }
 
     /// <summary>True for an entry that can be dragged: a page, a group heading, a tool or a section.</summary>
-    public bool CanDrag(object item) => item is NavGroup { CanFold: true } or Module or ToolLink or SectionLink && byKey.ContainsKey(Key(item)) && Key(item) != Sidebar.First;
+    public bool CanDrag(object item) => item is NavGroup { CanFold: true } or Module or ToolLink or SectionLink && byKey.ContainsKey(Key(item)) && Key(item) != Sidebar.First && !KeepsPlace(item);
 
     /// <summary>Whether an entry dragged onto another would land just above it, or just below it.</summary>
     public bool CanMoveTo(object item, object target, bool below) =>
         CanDrag(item) && target is NavGroup or Module or ToolLink or SectionLink && byKey.ContainsKey(Key(target))
+        && item is Module { InPlanner: true } == target is Module { InPlanner: true } && !KeepsPlace(target)
         && Sidebar.CanMoveTo(layout, defaults, Key(item), Key(target), below);
 
     /// <summary>Drops a dragged entry just above or below another; a heading takes its pages with it.</summary>
@@ -305,6 +336,9 @@ public sealed partial class SidebarViewModel : ObservableObject
         return all;
     }
 
+    /// <summary>Every group, in the app's own order, whether anything in it is on the menus or not.</summary>
+    public IReadOnlyList<NavGroup> Groups => [.. defaults.Select(key => byKey[key]).OfType<NavGroup>()];
+
     /// <summary>What has been taken off, in the app's own order.</summary>
     public IReadOnlyList<object> TakenOff() => [.. Sidebar.TakenOff(layout, defaults).Select(key => byKey[key]).Where(item => !hides(item))];
 
@@ -373,11 +407,14 @@ public sealed partial class SidebarViewModel : ObservableObject
                     wanted.Add(tool);
             }
         }
+        // A heading with nothing of its own on the menu goes too.
+        wanted.RemoveAll(item => item is NavGroup { CanFold: true } empty && !entries.ContainsKey(empty));
         Rebuild(Items, wanted);
         mainIcons = FoldGroups(icons, entries);
-        ShowMode(layout.Mode);
+        ShowMode(Sidebar.Showing(layout, narrow));
         BuildPlanner(order);
         ShowIcons();
+        Count();
         foreach (var item in byKey.Values)
         {
             if (item is Module module)
@@ -389,6 +426,16 @@ public sealed partial class SidebarViewModel : ObservableObject
             else if (item is NavGroup heading)
                 heading.Changed();
         }
+        Drawn?.Invoke();
+    }
+
+    /// <summary>Adds up what the pages count, for Planner's entry and for each group.</summary>
+    internal void Count()
+    {
+        foreach (var section in byKey.Values.OfType<SectionLink>())
+            section.Badge = PlannerItems.OfType<Module>().Sum(m => m.Badge);
+        foreach (var group in byKey.Values.OfType<NavGroup>())
+            group.Badge = group.Entries.Sum(e => e.Counts?.Badge ?? 0);
     }
 
     // Planner's own list, built from the Planner pages in the app's order and the links that go with Projects.
@@ -411,9 +458,21 @@ public sealed partial class SidebarViewModel : ObservableObject
             wanted.Add(projects);
         wanted.Add(workHeading);
         wanted.AddRange(below);
-        wanted.Add(planHeading);
-        wanted.AddRange(pages.Where(m => m != home && m != inbox && m != projects));
+        var plan = pages.Where(m => m != home && m != inbox && m != projects).ToList();
+        if (plan.Count > 0)
+            wanted.Add(planHeading);
+        wanted.AddRange(plan);
         Rebuild(PlannerItems, wanted);
+        var shown = new List<object>();
+        var open = true;
+        foreach (var item in wanted)
+        {
+            if (item is NavHeading heading)
+                open = heading.IsOpen = !heading.CanFold || layout.IsOpen(heading.Key);
+            if (open || item is NavHeading)
+                shown.Add(item);
+        }
+        Rebuild(PlannerShown, shown);
         plannerIcons = [PlannerBack, .. pages];
     }
 
@@ -445,18 +504,13 @@ public sealed partial class SidebarViewModel : ObservableObject
                 continue;
             }
             var list = entries[group];
-            if (list.Count == 1)
-            {
-                strip.Add(list[0].Target);
-                continue;
-            }
-            if (!group.Entries.SequenceEqual(list))
+            if (group.Entries.Count != list.Count || !group.Entries.Zip(list).All(pair => pair.First.IsSameAs(pair.Second)))
             {
                 group.Entries.Clear();
                 foreach (var entry in list)
                     group.Entries.Add(entry);
             }
-            strip.Add(group);
+            strip.Add(list.Count == 1 ? list[0].Target : group);
         }
         return strip;
     }

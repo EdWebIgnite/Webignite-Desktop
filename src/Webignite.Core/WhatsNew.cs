@@ -33,6 +33,15 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-side-menu-dock",
+        [
+            "On the side menu a click on a heading folds it, also Work and Plan on Planner's list, and a folded heading or an icon still shows what is unread inside.",
+            "Entries on the side menu can be dragged to another place.",
+            "The side menu has buttons for the Browser and for every page, and says when an update is ready at any width.",
+            "With the dock or the side menu and no tabs, the whole menu (Ctrl+M) has the bell, the Browser, chat, the version and everything in Business, Computer and Tools.",
+            "A full dock fits a small window, and groups and Planner on it show their counts.",
+        ],
+        [Shell]),
         new("2026-12-31-business-third-pass",
         [
             "The PDF drawn for an invoice or quote in Xero says what Xero has now, also when it was changed there.",

@@ -326,7 +326,12 @@ public partial class MainViewModel : ViewModelBase
         // What the menus behind More and the dock list, in groups that are the ribbon's tabs, in the tabs' order and
         // named as the tabs are; the pages and tools under each are the ones its ribbon shows. Each page is built the
         // first time it is opened, so starting the app builds Overview and nothing else.
-        static NavGroup Tab(AppArea area, string key) => new(key, ToolCatalogue.AreaTitle(area).ToUpperInvariant()) { Icon = ToolCatalogue.AreaIcon(area) };
+        Dictionary<string, AppArea> areas = [];
+        NavGroup Tab(AppArea area, string key)
+        {
+            areas[key] = area;
+            return new(key, ToolCatalogue.AreaTitle(area).ToUpperInvariant()) { Icon = ToolCatalogue.AreaIcon(area) };
+        }
         object[] nav =
         [
             // Overview first, above the groups: the page the app opens on is no area's, and it stays at the top
@@ -404,6 +409,14 @@ public partial class MainViewModel : ViewModelBase
                 module.Group = group;
         }
         Modules = [.. nav.OfType<Module>()];
+        // The page of tiles with everything in an area, for the menus to offer where there are no tabs to open it.
+        foreach (var heading in nav.OfType<NavGroup>().Where(g => areas.ContainsKey(g.Key)))
+        {
+            if (Modules.FirstOrDefault(m => m.IsArea && m.Key == ToolCatalogue.AreaPage(areas[heading.Key])) is not { } everything)
+                continue;
+            heading.Everything = everything;
+            heading.OpenEverythingCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => Selected = everything);
+        }
         // The areas' own pages are opened by the tabs only: they are never on the menus, nor among what can be put there.
         // Nor are the pages that are tabs of another (Billing's): their entry is the one on the menus.
         // When the rest moves to the areas' pages, someone who has made pages of their own keeps them on the sidebar,
@@ -420,7 +433,14 @@ public partial class MainViewModel : ViewModelBase
         Sidebar = new SidebarViewModel(services.Settings, [.. nav.Where(item => item is not Module { IsArea: true } and not Module { Under: not null })], ToolCatalogue.OffToStart, Keep) { EditAsked = () => MenuPart.EditMenuCommand.Execute(null) };
         // The personal assistant tools are left off the menus unless switched on, and follow at once when they are.
         // So are the features switched off in Settings, Features, here or on the other PC.
-        Sidebar.Hides = item => item is Module module && module.IsOff(services.Settings);
+        // Inbox holds what others do on shared projects, so, as on the ribbon, it waits until there is someone to share with.
+        sharing = services.MaySync;
+        Sidebar.Hides = item => item is Module module && (module.IsOff(services.Settings) || module.Key == Page.Inbox && !sharing);
+        Sidebar.Drawn += () =>
+        {
+            OnPropertyChanged(nameof(SelectedNav));
+            OnPropertyChanged(nameof(SelectedIcon));
+        };
         services.Settings.PaToolsChanged += () =>
         {
             Sidebar.Refresh();
@@ -1071,26 +1091,30 @@ public partial class MainViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(SelectedNav), nameof(SelectedIcon))]
     public partial Module Selected { get; set; }
 
+    // Whether there was someone to share with when the menus were last made.
+    private bool sharing;
+
     /// <summary>
-    /// The side menu's icon strip selection: the page, or the icon of the group it's in, as a group is one icon there.
-    /// Picking a group's icon opens nothing by itself (its pages open beside it), so the pick goes back to the page on screen.
+    /// What is marked on the side menu's icon strip: the page, or the icon of the group it's in, as a group is one
+    /// icon there. In the main list a Planner page is Planner's entry.
     /// </summary>
     public object? SelectedIcon
     {
-        get => !Sidebar.IsPlanner && OnMenusFor(Selected).Group is { CanFold: true } group && Sidebar.IconPages.Contains(group) ? group : OnMenusFor(Selected);
-        set
+        get
         {
-            if (value is not NavGroup)
-                SelectedNav = value;
-            OnPropertyChanged();
+            var page = OnMenusFor(Selected);
+            if (Sidebar.IsPlanner)
+                return page;
+            var group = page.InPlanner ? plannerSection.Group : page.Group;
+            return group is { CanFold: true } && Sidebar.IconPages.Contains(group) ? group : page.InPlanner ? plannerSection : page;
         }
     }
 
     /// <summary>What the menus mark as on screen, and what picking an entry there opens. Headings can't be picked.</summary>
     public object? SelectedNav
     {
-        get => (object?)ShownProjectLink() ?? (object?)ShownMyPageLink()
-            ?? (Selected is { InPlanner: true } && !Sidebar.IsPlanner && MenuPart?.IsSidebarMenu == true ? plannerSection : OnMenusFor(Selected));
+        get => Selected is { InPlanner: true } && !Sidebar.IsPlanner && MenuPart?.IsSidebarMenu == true ? plannerSection
+            : (object?)ShownProjectLink() ?? (object?)ShownMyPageLink() ?? OnMenusFor(Selected);
         set
         {
             // A list that doesn't hold the page on screen clears its pick; that's not a choice.
@@ -1332,6 +1356,13 @@ public partial class MainViewModel : ViewModelBase
     partial void OnCurrentChanged(PageHost value)
     {
         KeepInTabs(value);
+        // A page opened by a shortcut or a note is what the person wants to see, not the whole menu over it.
+        MenuPart.IsMenuOpen = false;
+        if (sharing != services.MaySync)
+        {
+            sharing = services.MaySync;
+            Sidebar.Refresh();
+        }
         MenuPart.FillDock();
         WatchProjects(value);
         WatchMyPages(value);

@@ -21,6 +21,12 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
     /// <summary>The tabs across the top are showing: hidden when the person chose the dock alone or the side menu.</summary>
     public bool HasTopTabs => !IsSidebarMenu && (!IsDockMenu || MenuPlacesRules.ShowsTabs(services.Settings.Appearance.Places));
 
+    /// <summary>
+    /// There are no tabs across the top, so what sits beside them (the bell, the Browser, an update that is ready,
+    /// the version) and the pages with everything in an area are on the whole menu instead.
+    /// </summary>
+    public bool HasNoTabs => !HasTopTabs;
+
     /// <summary>The whole menu is open over the page.</summary>
     [ObservableProperty] public partial bool IsMenuOpen { get; set; }
 
@@ -43,7 +49,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         if (lastKind is { } was && was != Menu)
             IsMenuOpen = false;
         lastKind = Menu;
-        foreach (var name in new[] { nameof(Menu), nameof(IsDockMenu), nameof(HasTopTabs), nameof(IsSidebarMenu) })
+        foreach (var name in new[] { nameof(Menu), nameof(IsDockMenu), nameof(HasTopTabs), nameof(HasNoTabs), nameof(IsSidebarMenu) })
             OnPropertyChanged(name);
         FillDock();
         main.DockBarPart.FillBar();
@@ -62,6 +68,19 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
     {
         if (!value)
             IsMenuEditing = false;
+    }
+
+    /// <summary>Search, the Browser or chat, from the buttons on the whole menu: it makes way for what they open.</summary>
+    [RelayCommand]
+    private void FromMenu(string what)
+    {
+        IsMenuOpen = false;
+        (what switch
+        {
+            "search" => main.Search.ShowCommand,
+            "browser" => main.OpenBrowserCommand,
+            _ => (System.Windows.Input.ICommand)main.OpenChatCommand,
+        }).Execute(null);
     }
 
     [RelayCommand]
@@ -159,7 +178,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         var now = DockNow();
         var moved = DockPages.Move(now, key, target, after);
         if (!moved.SequenceEqual(now))
-            services.Settings.Appearance = services.Settings.Appearance with { Dock = moved };
+            KeepDock(now, moved);
     }
 
     /// <summary>
@@ -190,11 +209,23 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         var home = Page.Home.ToString();
         if (key == DockKeys.Group(MainViewModel.PlannerKey) && !now.Contains(key) && now.Contains(home))
             changed = [.. now.Select(k => k == home ? key : k)];
-        services.Settings.Appearance = services.Settings.Appearance with { Dock = changed };
+        KeepDock(now, changed);
         FillDock();
         if (IsMenuOpen)
             FillMenu();
     }
+
+    // What is on the dock but not showing just now is kept for when it is back.
+    private void KeepDock(IReadOnlyList<string> shown, IReadOnlyList<string> changed)
+    {
+        var look = services.Settings.Appearance;
+        services.Settings.Appearance = look with { Dock = DockPages.Kept(look.Dock, shown, changed) };
+    }
+
+    /// <summary>Whether the entry is on the dock, and may be put on it, for the right-click of a row in one of its lists.</summary>
+    public bool IsOnDock(MenuEntry entry) => entry.PageKey is { } key && DockNow().Contains(key);
+
+    public bool CanGoOnDock(MenuEntry entry) => entry.PageKey is { } key && DockPages.CanAdd(DockNow(), key);
 
     // Pages and tools taken off the menus are off the dock too. A group stays while it has a name to show.
     private IReadOnlyList<string> DockNow() => DockPages.Shown(services.Settings.Appearance.Dock,
@@ -228,10 +259,10 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
                 // A whole tab: a click opens a short list of what is in it, just above the dock, as its ribbon has it.
                 // Planner's holds its own list: My day and Inbox, the projects under Work, the planning pages under Plan.
                 var group = onMenus.OfType<NavGroup>().First(g => g.Key == groupKey);
-                var inside = InGroup(group, editing: false)
-                    .Select(i => i is NavHeading or Module { InPlanner: true } ? PlannerEntry(i) : Plain(i, keys)).OfType<MenuEntry>().ToList();
+                var inside = InList(group, keys);
                 Dock.Add(new MenuEntry(group, group.Name, group.Icon)
                 {
+                    Counts = group,
                     PageKey = key, OnDock = true, CanTakeOff = canTakeOff, Inside = inside, IsCurrent = inside.Any(e => e.IsCurrent),
                 });
             }
@@ -241,9 +272,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
                 // A page with pages of its own under it opens a short list of them above the dock, as a group does:
                 // Planner's button lists Planner's whole menu (its Home first), and a page such as My pages
                 // lists itself and what the menu shows under it.
-                var under = module.Key == Page.Home
-                    ? main.Sidebar.PlannerItems.Select(PlannerEntry).OfType<MenuEntry>().ToList()
-                    : UnderOnMenu(module, keys);
+                var under = InList(module, keys);
                 // Planner's Home stands for the whole of Planner on the dock, so it is named for it.
                 Dock.Add(new MenuEntry(module, module.Key == Page.Home ? "Planner" : module.Title, module.Icon)
                 {
@@ -252,12 +281,25 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
                     // A Planner page on the dock stays lit for the whole of Planner, as the sidebar's Planner entry does.
                     IsCurrent = main.IsOnScreen(module) || (module.Key == Page.Home && main.Selected.InPlanner && !keys.Contains(main.Selected.Key.ToString())),
                     Module = module,
+                    Counts = module.Key == Page.Home ? main.PlannerSection : module,
                     OnDock = true,
                     CanTakeOff = canTakeOff,
                 });
             }
         }
     }
+
+    /// <summary>What the list of an entry on the dock holds as things stand now: read as it opens, as a project may have been made or renamed since.</summary>
+    public IReadOnlyList<MenuEntry> ListOf(string key) => OnDock(key) is { } entry ? InList(entry.Item, DockNow()) : [];
+
+    private List<MenuEntry> InList(object item, IReadOnlyList<string> dock) => item switch
+    {
+        NavGroup group => [.. InGroup(group, editing: false)
+            .Select(i => i is NavHeading or Module { InPlanner: true } ? PlannerEntry(i) : Plain(i, dock)).OfType<MenuEntry>()],
+        Module { Key: Page.Home } => [.. main.Sidebar.PlannerItems.Select(PlannerEntry).OfType<MenuEntry>()],
+        Module module => UnderOnMenu(module, dock),
+        _ => [],
+    };
 
     /// <summary>
     /// What a tab's group holds on the menus, in order. Planner's own list (Home, Inbox, Projects with its projects,
@@ -275,14 +317,16 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
                 if (planned)
                     continue;
                 planned = true;
-                // Inbox holds what others do on shared projects, so, as on the ribbon, it waits until there is someone to share with.
                 foreach (var entry in main.Sidebar.PlannerItems)
-                    if ((entry is Module module && (module.Key != Page.Inbox || services.MaySync)) || (!editing && entry is SubLink or NavHeading { IsGap: false }))
+                    if (entry is Module || (!editing && entry is SubLink or NavHeading { IsGap: false }))
                         yield return entry;
                 continue;
             }
             yield return item;
         }
+        // With no tabs to open it, the page with everything in the area comes last.
+        if (!editing && HasNoTabs && group.Everything is { } everything)
+            yield return everything;
     }
 
     // The page itself and the links the menu shows straight under it (the person's own pages under My pages);
@@ -306,6 +350,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
     // An entry as a group's short list shows it: no figures, only what it is and whether it is on screen.
     private MenuEntry? Plain(object item, IReadOnlyList<string> dock) => item switch
     {
+        Module { IsArea: true } everything => Everything(everything),
         Module { InPlanner: false } module => new MenuEntry(module, module.Title, module.Icon)
             { PageKey = module.Key.ToString(), Module = module, IsCurrent = main.IsOnScreen(module), OnDock = dock.Contains(module.Key.ToString()) },
         ToolLink tool => new MenuEntry(tool, tool.Title, tool.Icon) { PageKey = DockKeys.Tool(tool.Kind.ToString()) },
@@ -313,6 +358,9 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         SubLink link => new MenuEntry(link, link.Title, link.Icon) { IsCurrent = ReferenceEquals(main.SelectedNav, link) },
         _ => null,
     };
+
+    // "Everything in Tools": the area's page of tiles. It is not one of the entries a person puts on a menu or the dock.
+    private MenuEntry Everything(Module page) => new(page, "Everything in " + page.Title, "Tiles") { IsCurrent = main.IsOnScreen(page) };
 
     private const string AboutTheApp = "Ignis";
 
@@ -359,12 +407,16 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
             if (Entry(item) is { } entry)
                 first.Entries.Add(entry);
         Keep(first);
-        foreach (var group in main.Sidebar.OnMenus().OfType<NavGroup>())
+        var groups = main.Sidebar.OnMenus().OfType<NavGroup>().ToList();
+        // A group with nothing on the menu still has its page with everything in it, before Settings at the end.
+        if (HasNoTabs && !IsMenuEditing)
+            groups.InsertRange(Math.Max(0, groups.Count - 1), main.Sidebar.Groups.Where(g => g.HasEverything && !groups.Contains(g)).ToList());
+        foreach (var group in groups)
         {
             // The space above Settings has no name; what follows it is about the app itself.
             var column = group.CanFold ? Column(group.Name, group.Key) : new MenuColumn(AboutTheApp);
             // A tab can go on the dock whole, where it opens a short list of what is in it.
-            if (group.CanFold && IsDockMenu && !IsMenuEditing)
+            if (group.CanFold && IsDockMenu && !IsMenuEditing && main.Sidebar.OnMenus().Contains(group))
             {
                 var groupKey = DockKeys.Group(group.Key);
                 column.Heading = new MenuEntry(group, group.Name, group.Icon)
@@ -403,6 +455,8 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         {
             switch (item)
             {
+                case Module { IsArea: true } everything:
+                    return Everything(everything);
                 case Module module:
                     var key = module.Key.ToString();
                     var figure = figures.GetValueOrDefault(key);
@@ -501,8 +555,11 @@ public sealed record MenuEntry(object Item, string Title, string Icon)
     public bool IsLink => Item is SubLink;
     public bool IsNotGroup => !IsGroup;
 
-    /// <summary>The page itself, for its live count (unread mail) on the dock.</summary>
+    /// <summary>The page itself, when it is one.</summary>
     public Module? Module { get; init; }
+
+    /// <summary>What has its live count on the dock: a page (unread mail), or what its pages count together for a group and for Planner.</summary>
+    public ICounted? Counts { get; init; }
 
     /// <summary>How things stand there, in a few words: "R 6 825 owed".</summary>
     public string Figure { get; init; } = "";

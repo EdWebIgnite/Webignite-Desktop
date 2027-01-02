@@ -67,8 +67,18 @@ public static class Sidebar
     public static string Heading(string group) => HeadingMark + group;
     public static bool IsHeading(string key) => key.StartsWith(HeadingMark, StringComparison.Ordinal);
 
-    /// <summary>The button and Ctrl+B go round the three: open, then icons only, then tucked away, then open again.</summary>
-    public static SidebarLayout Toggle(SidebarLayout layout) => Show(layout, layout.Mode switch
+    /// <summary>The headings in Planner's own list, which fold as the groups do.</summary>
+    public const string PlannerWork = "planner-work", PlannerPlan = "planner-plan";
+
+    /// <summary>How it shows: a window too narrow for the names has icons instead, whatever is saved.</summary>
+    public static SidebarMode Showing(SidebarLayout layout, bool narrow) =>
+        narrow && layout.Mode == SidebarMode.Open ? SidebarMode.Icons : layout.Mode;
+
+    /// <summary>
+    /// The button and Ctrl+B go round the three: open, then icons only, then tucked away, then open again. It goes on
+    /// from what is on screen, so in a narrow window, where open shows as icons, it is icons and tucked away in turn.
+    /// </summary>
+    public static SidebarLayout Toggle(SidebarLayout layout, bool narrow = false) => Show(layout, Showing(layout, narrow) switch
     {
         SidebarMode.Open => SidebarMode.Icons,
         SidebarMode.Icons => SidebarMode.Hidden,
@@ -329,7 +339,7 @@ public static class Sidebar
         var newGroup = saved.Order.Count > 0 && groups.Any(g => !saved.Order.Contains(Heading(g), StringComparer.Ordinal));
         return saved with
         {
-            Folded = saved.Folded.Where(g => groups.Contains(g, StringComparer.Ordinal)).Distinct().ToList(),
+            Folded = saved.Folded.Where(g => g is PlannerWork or PlannerPlan || groups.Contains(g, StringComparer.Ordinal)).Distinct().ToList(),
             Order = newGroup ? [] : saved.Order,
         };
     }

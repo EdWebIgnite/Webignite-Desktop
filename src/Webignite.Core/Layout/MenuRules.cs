@@ -167,14 +167,6 @@ public static class MenuFigures
         var when = first <= today ? "today" : first.Year == today.Year && first.Month == today.Month ? "on the " + (first.Day == 31 ? "31st" : Wording.DayOfMonth(first.Day)) : Wording.Day(first, today);
         return new MenuFigure(count == 1 ? $"1 goes out {when}" : string.Create(CultureInfo.InvariantCulture, $"{count} go out {when}"));
     }
-
-    // Whole rands, as there is little room: "R 6 825".
-    private static string Whole(decimal amount, string? currency = null)
-    {
-        var rand = Money.Show(Math.Round(amount, 0, MidpointRounding.AwayFromZero), currency);
-        var cents = rand.LastIndexOf('.');
-        return cents < 0 ? rand : rand[..cents];
-    }
 }
 
 /// <summary>The tabs across the top of a page that is several pages in one (Billing).</summary>
@@ -220,6 +212,24 @@ public static class DockPages
     public static IReadOnlyList<string> Remove(IReadOnlyList<string> dock, string page) => CanRemove(dock, page) ? [.. dock.Where(p => p != page)] : dock;
 
     /// <summary>
+    /// The dock to save after a change to what shows on it. What is saved but doesn't show just now (taken off the
+    /// menus, or of a feature that is switched off) stays, after the one it followed, for when it is back.
+    /// </summary>
+    public static IReadOnlyList<string> Kept(IReadOnlyList<string>? saved, IReadOnlyList<string> shown, IReadOnlyList<string> changed)
+    {
+        var before = Pinned(Moved(saved ?? Usual)).Distinct().ToList();
+        var kept = changed.ToList();
+        for (var i = 0; i < before.Count; i++)
+        {
+            if (shown.Contains(before[i]) || kept.Contains(before[i]))
+                continue;
+            var after = before.Take(i).LastOrDefault(kept.Contains);
+            kept.Insert(after is null ? kept.Count : kept.IndexOf(after) + 1, before[i]);
+        }
+        return kept;
+    }
+
+    /// <summary>
     /// Moves one along the dock, to just before or just after another. The dock is left as it is when either isn't
     /// on it, or when one is moved onto itself. Overview stays first: it isn't moved, and nothing goes before it.
     /// </summary>
@@ -254,7 +264,7 @@ public static class DockKeys
 }
 
 /// <summary>The small things that can sit beside the dock, in the space left and right of it.</summary>
-public enum BarWidget { Today, Clock, Timer, Chat, Search, QuickNote, Sync }
+public enum BarWidget { Today, Clock, Timer, Chat, Search, QuickNote, Sync, Notifications, Browser }
 
 /// <summary>Which side of the dock.</summary>
 public enum BarSide { Left, Right }
@@ -290,6 +300,8 @@ public static class DockBar
         BarWidget.Search => "Search",
         BarWidget.QuickNote => "Quick note",
         BarWidget.Sync => "Sync now",
+        BarWidget.Notifications => "Notifications",
+        BarWidget.Browser => "Browser",
         _ => throw new ArgumentOutOfRangeException(nameof(widget), widget, null),
     };
 

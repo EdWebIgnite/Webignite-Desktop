@@ -8,6 +8,10 @@ namespace Webignite.Desktop.ViewModels;
 public partial class MainViewModel
 {
     private readonly SectionLink plannerSection = new("planner", "Planner", "Planner");
+
+    /// <summary>Planner's entry on the menus, for its count on the dock.</summary>
+    public SectionLink PlannerSection => plannerSection;
+
     private readonly ProjectLink allLink = new(ProjectLinkKind.All, null, "All projects", "Projects");
     private readonly ProjectLink templatesLink = new(ProjectLinkKind.Templates, null, "Templates", "Clipboard");
     private readonly Dictionary<string, ProjectLink> projectLinks = [];
@@ -48,7 +52,9 @@ public partial class MainViewModel
             ProjectsViewModel.ShowingAll => allLink,
             _ => projectLinks.GetValueOrDefault(showing),
         };
-        return link is not null && Sidebar.PlannerItems.Contains(link) ? link : null;
+        // Under a heading folded on the side menu it isn't there to mark, so Projects is.
+        var listed = MenuPart.IsSidebarMenu ? Sidebar.PlannerShown : Sidebar.PlannerItems;
+        return link is not null && listed.Contains(link) ? link : null;
     }
 
     private void OpenProjectLink(ProjectLink link)

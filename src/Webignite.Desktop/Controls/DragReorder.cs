@@ -61,7 +61,11 @@ public sealed class DragReorder
         // With a handle set, only a press on it picks the row up, so rows can hold other draggable things.
         if (rules.Handle is { } handle && (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<StyledElement>().Any(v => v.Classes.Contains(handle)) != true)
             return;
-        var (container, item) = ItemAt(e.Source as Visual, rules.CanDrag);
+        // A press already dealt with, e.g. a Ctrl+click that opened a tab, isn't a click on the row as well.
+        if (rules.Click is not null && e.Handled)
+            return;
+        // A list that takes its clicks from here takes them for the rows that stay put as well.
+        var (container, item) = ItemAt(e.Source as Visual, row => rules.Click is not null || rules.CanDrag(row));
         if (container is null || item is null)
             return;
         pressedOn = container;
@@ -87,6 +91,8 @@ public sealed class DragReorder
                 Forget();
                 return;
             }
+            if (!rules.CanDrag(pressedItem))
+                return;
             drag = Drag.Begin(host, pressedOn, pressedItem, rules.Label(pressedItem));
             if (drag is null)
             {
@@ -115,12 +121,14 @@ public sealed class DragReorder
                 rules.Drop(going.Item, target, below);
             return;
         }
-        if (held && pressedItem is { } item && e.InitialPressMouseButton == MouseButton.Left)
+        var clicked = held && pressedItem is not null && e.InitialPressMouseButton == MouseButton.Left
+            && pressedOn is { } row && new Rect(row.Bounds.Size).Contains(e.GetPosition(row)) ? pressedItem : null;
+        Forget();
+        if (clicked is not null)
         {
-            rules.Click?.Invoke(item);
+            rules.Click?.Invoke(clicked);
             e.Handled = true;
         }
-        Forget();
     }
 
     /// <summary>Stops a drag, leaving everything where it was.</summary>
