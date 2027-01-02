@@ -7,7 +7,7 @@ using Webignite.Core.Layout;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The Quotes or Invoices module: a list, and the editor when one is open.</summary>
-public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IGoesBack
+public partial class DocumentsViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork, ITabTitle, IGoesBack
 {
     public string? TabTitle => Editor?.Title;
 
@@ -172,6 +172,21 @@ public partial class DocumentsViewModel : ViewModelBase, IRefreshable, IHoldsWor
     public bool CanGoBack => Editor is not null;
 
     public void GoBack() => Editor?.BackCommand.Execute(null);
+
+    public string Spot => Editor is { } open ? open.Spot : "";
+
+    public bool ShowSpot(string spot)
+    {
+        if (spot.Length == 0)
+        {
+            GoBack();
+            return IsListing;
+        }
+        if (services.Documents.Get(spot) is not { } stored)
+            return false;
+        OpenDocument(stored);
+        return true;
+    }
 
     [RelayCommand]
     private void New() => Editor = new DocumentEditorViewModel(Kind, services, Close) { DeleteIt = Delete };

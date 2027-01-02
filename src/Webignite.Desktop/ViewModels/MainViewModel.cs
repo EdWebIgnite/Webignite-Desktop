@@ -1369,6 +1369,7 @@ public partial class MainViewModel : ViewModelBase
             Sidebar.Refresh();
         }
         MenuPart.FillDock();
+        WatchPlace(value);
         WatchProjects(value);
         WatchMyPages(value);
         leaving = null;

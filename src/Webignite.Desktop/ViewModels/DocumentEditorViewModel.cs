@@ -15,6 +15,10 @@ public partial class DocumentEditorViewModel : ViewModelBase
     private readonly AppServices services;
     private readonly Action close;
     private StoredDocument? stored;
+
+    /// <summary>Which one is open, for the back arrow (<see cref="IHasSpot"/>); one not saved yet has nothing to come back to.</summary>
+    internal string Spot => stored?.Id ?? "new";
+
     private bool loading;
     private bool changed; // typed into since it was opened or last saved
     private readonly DocumentSettings documentSettings; // read once: Build runs on every key

@@ -201,8 +201,8 @@
     <Border x:Name="DockCard" Grid.Column="1" Classes="dock">
       <StackPanel x:Name="Strip" Orientation="Horizontal" Spacing="4">
         <!-- Back within the page on screen, when there are no tabs across the top to carry it. -->
-        <Button Classes="dockitem dockback" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" IsVisible="{Binding !MenuPart.HasTopTabs}"
-                ToolTip.Tip="Back within this page (Esc)">
+        <Button Classes="dockitem dockback" Command="{Binding BackCommand}" IsEnabled="{Binding CanStepBack}" IsVisible="{Binding !MenuPart.HasTopTabs}"
+                ToolTip.Tip="Back to where you were">
           <StackPanel Spacing="4">
             <c:Icon Data="{StaticResource Icon.Back}" Size="20" HorizontalAlignment="Center" />
             <TextBlock Classes="dockname" Text="Back" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" />

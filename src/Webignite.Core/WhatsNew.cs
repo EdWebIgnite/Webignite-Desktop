@@ -35,6 +35,7 @@ public static class WhatsNew
     [
         new("2027-01-02-back-button",
         [
+            "The back arrow works like a browser's: each press goes one step further back through where you have been, whichever page, client, invoice, project or mail that was. Alt+Left and Alt+Right and the mouse's side buttons do the same, and Esc still closes what is open.",
             "A project has a Client tab with what you still need from the client: who you asked, by when, and a mail with the list. Tick each as it comes in. What is late also shows on My day.",
         ],
         []),

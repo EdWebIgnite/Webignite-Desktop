@@ -7,7 +7,7 @@ using Webignite.Core;
 
 namespace Webignite.Desktop.ViewModels;
 
-public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
+public partial class CalendarViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork
 {
     private readonly AppServices services;
     private DateOnly month;
@@ -37,6 +37,20 @@ public partial class CalendarViewModel : ViewModelBase, IRefreshable, IHoldsWork
     public partial bool IsDiary { get; set; }
 
     public bool IsMonth => !IsWeek && !IsDiary && !IsFortnight;
+
+    public string Spot => IsWeek ? "week" : IsDiary ? "diary" : IsFortnight ? "fortnight" : "month";
+
+    public bool ShowSpot(string spot)
+    {
+        switch (spot)
+        {
+            case "week": IsWeek = true; break;
+            case "diary": IsDiary = true; break;
+            case "fortnight": IsFortnight = true; break;
+            default: ShowMonth(); break;
+        }
+        return Spot == spot;
+    }
 
     /// <summary>Showing the two weeks ahead: a line a day with meetings, tasks due, clashes and how full it is.</summary>
     [ObservableProperty]

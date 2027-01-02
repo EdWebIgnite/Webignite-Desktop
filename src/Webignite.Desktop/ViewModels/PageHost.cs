@@ -12,6 +12,11 @@ public sealed partial class PageHost(Module module, Func<ViewModelBase> build) :
 {
     private ViewModelBase? page;
 
+    private static int made;
+
+    /// <summary>Tells this copy from the page's others while the app is open.</summary>
+    public int Id { get; } = Interlocked.Increment(ref made);
+
     public Module Module { get; } = module;
     public Page Key => Module.Key;
     /// <summary>What the tab says: what is open in the page (a client, an invoice), or the page's name.</summary>

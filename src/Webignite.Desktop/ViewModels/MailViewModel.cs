@@ -14,7 +14,7 @@ namespace Webignite.Desktop.ViewModels;
 /// What you can do to the selected mail (mark, move, archive, categories) is in MailViewModel.Actions.cs, and
 /// making folders and categories in MailViewModel.Editors.cs.
 /// </summary>
-public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisposable, IGoesBack
+public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPanes, IDisposable, IGoesBack
 {
     public bool HoldsWork => HasMailGoing || ShowSetup && Setup.HasTyped;
 
@@ -261,6 +261,46 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     // is kept as a draft when anything was typed. Setting up a mailbox has its own Cancel, so a password half typed is
     // never dropped by a stray Esc.
     public bool CanGoBack => RulesPart.ShowRules || FocusPart.Showing is not null || Composer is not null;
+
+    private string ListSpot => (CurrentCategory?.Key ?? CurrentFolder?.Key ?? "").Replace('/', '|');
+
+    public string Spot => RulesPart.ShowRules ? "rules" : FocusPart.Showing is not null ? "focus" : ShowComposerHere ? "writing" : ListSpot
+        + (Reader is { } open ? $"/{open.Summary.AccountId}/{open.Summary.Uid}/{open.Summary.Folder}" : "");
+
+    /// <summary>
+    /// A list, or a mail as it was opened from one. A mail moved or deleted since is passed over, and so are Mail rules,
+    /// Focus and a mail that was being written, which are closed on the way.
+    /// </summary>
+    public bool ShowSpot(string spot)
+    {
+        if (spot is "rules" or "focus" or "writing")
+            return false;
+        for (var i = 0; i < 3 && (RulesPart.ShowRules || FocusPart.Showing is not null || ShowComposerHere); i++)
+            GoBack();
+        var parts = spot.Split('/', 4);
+        MailSummary? mail = null;
+        if (parts.Length == 4 && (!uint.TryParse(parts[2], out var uid) || (mail = services.Store.GetMailSummary(parts[1], parts[3], uid)) is null))
+            return false;
+        if (ListSpot != parts[0])
+        {
+            if (Mailboxes.SelectMany(m => m.Folders).FirstOrDefault(f => f.Key.Replace('/', '|') == parts[0]) is { } folder)
+                Open(folder);
+            else if (KeywordNodes.FirstOrDefault(c => c.Key.Replace('/', '|') == parts[0]) is { } category)
+                Open(category);
+            else
+                return false;
+        }
+        if (mail is null)
+        {
+            Selection.Clear();
+            Reader = null;
+        }
+        else if (Messages.FirstOrDefault(r => Key(r.Summary) == Key(mail)) is { } row)
+            Select(row).Forget("Opening a mail");
+        else if (accounts.FirstOrDefault(a => a.Id == mail.AccountId) is { } account)
+            Select(new MailRowViewModel(mail, account, false, this)).Forget("Opening a mail");
+        return true;
+    }
 
     public void GoBack()
     {

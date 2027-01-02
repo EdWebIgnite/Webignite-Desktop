@@ -12,7 +12,7 @@ namespace Webignite.Desktop.ViewModels;
 /// Add to Monday's agenda opens the weekly call's agenda with a section for each person; both are drafts in Mail,
 /// sent only when the person clicks Send.
 /// </summary>
-public sealed partial class PersonListsViewModel : ViewModelBase, IRefreshable
+public sealed partial class PersonListsViewModel : ViewModelBase, IHasSpot, IRefreshable
 {
     private readonly AppServices services;
     private PersonList? list;
@@ -48,6 +48,14 @@ public sealed partial class PersonListsViewModel : ViewModelBase, IRefreshable
     }
 
     /// <summary>Shows one person's list.</summary>
+    public string Spot => Showing ?? "";
+
+    public bool ShowSpot(string spot)
+    {
+        Show(spot);
+        return Spot == spot;
+    }
+
     public void Show(string? personId)
     {
         var person = PlannerPicks.People(services).FirstOrDefault(p => p.Id == personId);

@@ -11,7 +11,7 @@ namespace Webignite.Desktop.ViewModels;
 /// The Money module: what came in and went out in a month, and the expenses that repeat monthly.
 /// Amounts are typed in here by hand. Nothing is sent to Xero.
 /// </summary>
-public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
+public partial class MoneyViewModel : ViewModelBase, IHasSpot, IRefreshable, IDisposable
 {
     /// <summary>Let go: what was typed is saved first.</summary>
     public void Dispose()
@@ -49,6 +49,21 @@ public partial class MoneyViewModel : ViewModelBase, IRefreshable, IDisposable
     public partial bool IsReports { get; set; }
 
     public bool IsMonth => !IsReports && !IsExpected && !IsCards && !IsBooks;
+
+    public string Spot => IsReports ? "reports" : IsExpected ? "expected" : IsCards ? "cards" : IsBooks ? "books" : "month";
+
+    public bool ShowSpot(string spot)
+    {
+        switch (spot)
+        {
+            case "reports": IsReports = true; break;
+            case "expected": IsExpected = true; break;
+            case "cards": IsCards = true; break;
+            case "books": IsBooks = true; break;
+            default: ShowMonth(); break;
+        }
+        return Spot == spot;
+    }
 
     /// <summary>Showing the Books tab: profit and loss, balance sheet and trial balance, and the export for the accountant.</summary>
     [ObservableProperty]

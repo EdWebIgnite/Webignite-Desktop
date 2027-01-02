@@ -35,6 +35,7 @@ public partial class MainViewModel
         new("F5", "Read this page again, or check for mail on Mail", ShortcutList.Everywhere),
         new("F1", "Show or hide this list", ShortcutList.Everywhere),
         new("Esc", "Close this list or the search box, or go back from what's open", ShortcutList.Everywhere),
+        .. Here.IsMac ? Array.Empty<Shortcut>() : [new("Alt+Left, Alt+Right", "Back to where you were, and forward again (the mouse's back and forward buttons too)", ShortcutList.Everywhere)],
         new("Enter, Esc", "In a small form (an appointment, a payment, a new card): save, or cancel", ShortcutList.Everywhere),
         new("Esc", "In a tool's window: close it", ShortcutList.Everywhere),
         .. Here.Shortcuts
@@ -128,15 +129,12 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// The back arrow, Esc and the mouse's back button: back one step within the page on screen (an invoice to the list,
+    /// Esc: closes what is open on the page on screen (an invoice to the list,
     /// a quote opened from a client to the client, Mail rules to the mail), saving what was typed as its Back or Done
-    /// does. Never to another page. Returns false when there is nowhere to go back to.
+    /// does. Never to another page: the back arrow and the mouse's back button do that (<see cref="StepBack"/>).
+    /// Returns false when nothing was open.
     /// </summary>
     public bool GoBack() => Working.GoBack();
-
-    // The arrow is the main side's.
-    [RelayCommand]
-    private void Back() => Current.GoBack();
 
     /// <summary>Ctrl+1 to Ctrl+9: the pages in the order the menu lists them.</summary>
     [RelayCommand]

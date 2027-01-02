@@ -308,6 +308,8 @@ public partial class ClientDetailViewModel : ViewModelBase
     [RelayCommand]
     private void OpenDocument(DocumentRow row) => Editor = new DocumentEditorViewModel(row.Stored, services, CloseEditor);
 
+    internal void ShowDocument(StoredDocument document) => Editor = new DocumentEditorViewModel(document, services, CloseEditor);
+
     private void CloseEditor()
     {
         Editor = null;

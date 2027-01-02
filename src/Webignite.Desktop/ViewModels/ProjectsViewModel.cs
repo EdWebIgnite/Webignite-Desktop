@@ -14,7 +14,7 @@ namespace Webignite.Desktop.ViewModels;
 /// tasks. Tasks are given to someone, dated and ticked off in the list, and dragged to a new place or heading.
 /// What's typed in a name or title is saved a moment after typing stops. Nothing syncs yet.
 /// </summary>
-public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IDisposable, IGoesBack
+public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IDisposable, IGoesBack
 {
     private readonly AppServices services;
     public ProjectOverviewPart OverviewPart { get; }
@@ -379,6 +379,44 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     }
 
     public bool IsClosed => !IsOpen && !IsMyTasks && !IsTemplates;
+
+    string IHasSpot.Spot => (IsTemplates ? "templates" : IsMyTasks ? "mine" : open is { } project ? $"{project.Id}/{Tab}" : "")
+        + (Detail is { } task && (IsMyTasks || IsOpen) ? "/" + task.Task.Id : "");
+
+    public bool ShowSpot(string spot)
+    {
+        var parts = spot.Split('/');
+        switch (parts[0])
+        {
+            case "":
+                ShowAll();
+                return IsClosed;
+            case "templates":
+                ShowTemplates();
+                return true;
+            case "mine":
+                if (!IsMyTasks)
+                    ShowMine();
+                break;
+            default:
+                if (services.Projects.Get(parts[0]) is null || !Enum.TryParse<ProjectTab>(parts[1], out var tab))
+                    return false;
+                if (open?.Id != parts[0] || !IsOpen)
+                    OpenProject(parts[0]);
+                ShowOnly(tab == ProjectTab.Client && !ClientPart.Shows ? ProjectTab.List : tab);
+                break;
+        }
+        var wanted = parts[0] == "mine" ? parts.ElementAtOrDefault(1) : parts.ElementAtOrDefault(2);
+        if (wanted is null)
+        {
+            if (Detail is not null)
+                CloseTask();
+            return true;
+        }
+        if (Detail?.Task.Id != wanted)
+            OpenTaskById(wanted);
+        return Detail?.Task.Id == wanted;
+    }
 
     // My tasks: everything given to me across projects, by when it's due.
 

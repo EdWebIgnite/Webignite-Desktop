@@ -86,7 +86,7 @@
           <Button Classes="navtoggle" HorizontalAlignment="Center" Command="{Binding Search.ShowCommand}" ToolTip.Tip="Search (Ctrl+K)">
             <c:Icon Data="{StaticResource Icon.Search}" Size="18" />
           </Button>
-          <Button Classes="navtoggle navback" HorizontalAlignment="Center" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" ToolTip.Tip="Back (Esc)">
+          <Button Classes="navtoggle navback" HorizontalAlignment="Center" Command="{Binding BackCommand}" IsEnabled="{Binding CanStepBack}" ToolTip.Tip="Back to where you were">
             <c:Icon Data="{StaticResource Icon.Back}" Size="18" />
           </Button>
         </StackPanel>
@@ -213,9 +213,9 @@
               <TextBlock Text="Search" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
             </DockPanel>
           </Button>
-          <!-- Back within the page on screen: from an invoice to the list, from Mail rules to the mail. -->
-          <Button Classes="navsearch navback" Margin="0,6,0,0" HorizontalAlignment="Stretch" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}"
-                  ToolTip.Tip="Back within this page">
+          <!-- Back to the place before this one, whichever page it is on. -->
+          <Button Classes="navsearch navback" Margin="0,6,0,0" HorizontalAlignment="Stretch" Command="{Binding BackCommand}" IsEnabled="{Binding CanStepBack}"
+                  ToolTip.Tip="Back to where you were">
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Text="Esc" FontSize="{DynamicResource Text11}" Foreground="{DynamicResource NavMuted}" VerticalAlignment="Center" />
               <c:Icon Classes="navicon" Data="{StaticResource Icon.Back}" Size="16" Foreground="{DynamicResource NavMuted}" Margin="0,0,10,0" VerticalAlignment="Center" />
@@ -461,7 +461,7 @@
              Chat move into the ... menu (MainWindow.Menu.cs, SqueezeTop). -->
         <c:SqueezeRow x:Name="TopRow">
           <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left">
-            <Button Classes="pageback" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" ToolTip.Tip="Back (Esc)">
+            <Button Classes="pageback" Command="{Binding BackCommand}" IsEnabled="{Binding CanStepBack}" ToolTip.Tip="Back to where you were">
               <c:Icon Data="{StaticResource Icon.Back}" Size="15" />
             </Button>
             <c:AreaBar x:Name="Areas" Tabs="{Binding TopTabs}" AutomationProperties.Name="Areas" VerticalAlignment="Center" />
