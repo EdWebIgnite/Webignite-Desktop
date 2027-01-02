@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DragInRibbon();
         // Made before the window's template is applied, so it can put itself in the window's top layer.
         notes = new WindowNotificationManager(this) { Position = NotificationPosition.BottomRight, MaxItems = 3 };
         // The mouse's back button, wherever it is pressed: back within the page, as the arrow and Esc go.

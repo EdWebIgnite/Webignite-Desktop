@@ -234,6 +234,47 @@ public static class DockPages
 }
 
 /// <summary>
+/// The order of what is in a tab's ribbon. Until the person drags something it is the app's own; after that theirs is
+/// kept for that tab, by the names <see cref="DockKeys"/> gives pages and tools.
+/// </summary>
+public static class RibbonOrder
+{
+    /// <summary>
+    /// What the ribbon shows, in the person's order. Something the app has added since comes after what it follows in
+    /// the app's own order.
+    /// </summary>
+    /// <param name="saved">The order the person left the ribbon in, or null when nothing was moved.</param>
+    /// <param name="shown">What is in the ribbon now, in the app's own order.</param>
+    public static IReadOnlyList<string> Shown(IReadOnlyList<string>? saved, IReadOnlyList<string> shown) =>
+        saved is null ? shown : [.. Merged(saved, shown).Where(shown.Contains)];
+
+    /// <summary>
+    /// Drops one just before or just after another. What isn't in the ribbon for now, such as a page of a feature that
+    /// is switched off, keeps its place for when it is back. Null when nothing would move.
+    /// </summary>
+    public static IReadOnlyList<string>? Move(IReadOnlyList<string>? saved, IReadOnlyList<string> shown, string item, string beside, bool after)
+    {
+        if (item == beside || !shown.Contains(item) || !shown.Contains(beside))
+            return null;
+        var order = Merged(saved ?? [], shown);
+        order.Remove(item);
+        order.Insert(order.IndexOf(beside) + (after ? 1 : 0), item);
+        return order.Where(shown.Contains).SequenceEqual(Shown(saved, shown)) ? null : order;
+    }
+
+    private static List<string> Merged(IReadOnlyList<string> saved, IReadOnlyList<string> shown)
+    {
+        var order = saved.Distinct().ToList();
+        for (var i = 0; i < shown.Count; i++)
+        {
+            if (!order.Contains(shown[i]))
+                order.Insert(i == 0 ? 0 : order.IndexOf(shown[i - 1]) + 1, shown[i]);
+        }
+        return order;
+    }
+}
+
+/// <summary>
 /// What a name on the dock stands for. A page goes by its own name ("Mail"), as it always has; a tool and a whole
 /// group of the menu carry what they are in front, so a saved dock from before still reads the same.
 /// </summary>

@@ -195,6 +195,12 @@ public sealed class DragReorder
         var step = y < EdgeScroll ? -14 : y > scroller.Bounds.Height - EdgeScroll ? 14 : 0;
         if (step != 0)
             scroller.Offset = scroller.Offset.WithY(Math.Clamp(scroller.Offset.Y + step, 0, Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height)));
+        if (!rules.ScrollsAcross)
+            return;
+        var x = e.GetPosition(scroller).X;
+        step = x < EdgeScroll ? -14 : x > scroller.Bounds.Width - EdgeScroll ? 14 : 0;
+        if (step != 0)
+            scroller.Offset = scroller.Offset.WithX(Math.Clamp(scroller.Offset.X + step, 0, Math.Max(0, scroller.Extent.Width - scroller.Viewport.Width)));
     }
 
     /// <summary>The innermost row under a point whose data passes the test: a child of an items panel, or of the host itself.</summary>
@@ -373,6 +379,9 @@ public sealed record DragRules
 
     /// <summary>For an item, whether above or below is decided by left and right rather than up and down (tiles in a grid, columns in a row).</summary>
     public Func<object, bool> Across { get; init; } = _ => false;
+
+    /// <summary>The list scrolls sideways when a drag nears its left or right end.</summary>
+    public bool ScrollsAcross { get; init; }
 
     /// <summary>Only for a list box: a press doesn't pick until it turns out to be a click, so a drag doesn't open the page.</summary>
     public Action<object>? Click { get; init; }

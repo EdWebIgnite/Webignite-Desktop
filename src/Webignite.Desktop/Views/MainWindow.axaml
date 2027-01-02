@@ -450,7 +450,7 @@
           <!-- On Mail the ribbon is in two: the pages, and what can be done to the picked mail, over the open mail itself. -->
           <c:RibbonSplit x:Name="RibbonParts" SplitAt="{Binding DrawerPart.RibbonMail.ReaderLeft, FallbackValue={x:Null}, TargetNullValue={x:Null}}" IsVisible="{Binding DrawerPart.ShowsStrip}">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding DrawerPart.ShowsRibbon}">
-              <ItemsControl x:Name="Ribbon" ItemsSource="{Binding DrawerPart.RibbonItems}" ClipToBounds="False">
+              <ItemsControl x:Name="Ribbon" ItemsSource="{Binding DrawerPart.RibbonItems}" ClipToBounds="False" ContextRequested="RibbonAsked">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>

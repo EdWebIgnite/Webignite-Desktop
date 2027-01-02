@@ -36,6 +36,7 @@ public static class WhatsNew
         new("2027-01-02-mail-buttons",
         [
             "Mail's buttons in the ribbon (Archive, Delete, Flag and the rest) sit right above the open mail, and move with it when you drag the line or change the window's size.",
+            "Drag anything in the ribbon to another place, on any tab. Right-click the ribbon to put it back in the usual order.",
         ],
         []),
         new("2027-01-02-small-items",
