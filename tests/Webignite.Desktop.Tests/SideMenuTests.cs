@@ -395,6 +395,8 @@ public sealed class DockUseTests
         using var app = new TestApp();
         var (window, main, dock) = Open(app, width, Full);
         Assert.Equal(DockPages.Most, main.MenuPart.Dock.Count);
+        // A change of order makes the buttons anew, and those fit as well.
+        main.MenuPart.MoveOnDock(main.MenuPart.OnDock("Notes")!, main.MenuPart.OnDock("Contacts")!, after: false);
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
         var buttons = dock.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("dockitem") && b.IsEffectivelyVisible).ToList();

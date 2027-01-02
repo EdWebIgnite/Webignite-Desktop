@@ -33,7 +33,7 @@ public partial class DockView : UserControl
         // What is on it, or Back and the update beside them, changed: laid out anew once their buttons are made.
         Strip.LayoutUpdated += (_, _) =>
         {
-            if (fitted != Buttons().Count())
+            if (!Buttons().SequenceEqual(fitted))
                 Fit();
         };
         // A page with Ctrl held opens in a tab of its own, and with the middle button in a window.
@@ -58,7 +58,7 @@ public partial class DockView : UserControl
     /// <summary>A button narrower than this has its icon only; its name is in the tip.</summary>
     private const double RoomForName = 58;
 
-    private int fitted;
+    private List<Button> fitted = [];
 
     private IEnumerable<Button> Buttons() => Strip.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("dockitem") && b.IsEffectivelyVisible);
 
@@ -67,7 +67,7 @@ public partial class DockView : UserControl
     private void Fit()
     {
         var buttons = Buttons().ToList();
-        fitted = buttons.Count;
+        fitted = buttons;
         if (buttons.Count == 0 || Bounds.Width <= 0)
             return;
         buttons.ForEach(b => b.ClearValue(WidthProperty));
