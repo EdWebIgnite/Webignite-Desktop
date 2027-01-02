@@ -8,7 +8,7 @@ public sealed class BuiltInTemplatesTests
     [Fact]
     public void Every_template_is_whole_and_files_its_tasks_under_its_own_headings()
     {
-        Assert.Equal(19, BuiltInTemplates.All.Count);
+        Assert.Equal(20, BuiltInTemplates.All.Count);
         Assert.Equal(BuiltInTemplates.Websites, BuiltInTemplates.Categories[0]); // the website boards first, the business's own work
         Assert.Equal(BuiltInTemplates.All.Count, BuiltInTemplates.All.Select(t => t.Id).Distinct().Count());
         foreach (var template in BuiltInTemplates.All)
@@ -38,6 +38,24 @@ public sealed class BuiltInTemplatesTests
         Assert.All(tasks, t => Assert.False(t.Done));
         Assert.Equal(["Design", "Marketing", "Operations"], BuiltInTemplates.Categories.Where(c => c is "Design" or "Marketing" or "Operations").Order());
         Assert.Equal(4, BuiltInTemplates.In(BuiltInTemplates.Operations).Count);
+    }
+
+    [Fact]
+    public void The_year_long_programme_has_phases_milestones_and_tasks_that_wait_and_saving_it_again_keeps_them()
+    {
+        var made = BuiltInTemplates.Find("builtin-client-programme")!.Template;
+        Assert.Equal(364, made.Tasks.Max(t => t.DueDay));
+        Assert.All(made.Headings, h => Assert.Contains(made.Tasks, t => t.Heading == h && t.Milestone));
+        Assert.All(made.Tasks.SelectMany((t, i) => t.WaitsOn.Select(w => (t, i, w))), x => Assert.InRange(x.w, 0, x.i - 1));
+        Assert.All(made.Tasks, t => Assert.True(t.StartDay is null || t.DueDay >= t.StartDay));
+
+        var start = new DateOnly(2027, 1, 4);
+        var (project, headings, tasks) = ProjectRules.FromTemplate(made, "Programme", start, 1);
+        var second = tasks.Single(t => t.Title == "Stage 2");
+        Assert.Equal(tasks.Single(t => t.Title == "Stage 1 review with the client").Id, Assert.Single(second.BlockedBy));
+        var again = ProjectRules.TemplateOf(project.Name, headings, tasks);
+        Assert.Equal(made.Tasks.Count(t => t.Milestone), again.Tasks.Count(t => t.Milestone));
+        Assert.Equal(made.Tasks.Sum(t => t.WaitsOn.Count), again.Waits.Count);
     }
 
     [Fact]

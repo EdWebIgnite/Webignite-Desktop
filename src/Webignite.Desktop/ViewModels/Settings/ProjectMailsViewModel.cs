@@ -23,6 +23,7 @@ public sealed class ProjectMailsViewModel : ObservableObject
             new(services, Feature.ClientNeeds, "Needed from the client", "[List]", m => m.Needs, (m, t) => m with { Needs = t }),
             new(services, Feature.Forms, "Forms and surveys", "[Form]  [Link]  [By] (by the closing date)", m => m.Form, (m, t) => m with { Form = t }),
             new(services, Feature.Feedback, "Feedback", "[Phase]", m => m.Feedback, (m, t) => m with { Feedback = t }),
+            new(services, Feature.Sessions, "Meeting notes", "[Meeting]  [Date]  [Notes]  [Actions]", m => m.Meeting, (m, t) => m with { Meeting = t }),
         ];
     }
 

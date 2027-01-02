@@ -90,6 +90,54 @@ public class ProjectTimelineTests
     }
 
     [Fact]
+    public void Zoomed_out_the_columns_are_weeks_then_months_under_months_then_quarters()
+    {
+        // Twenty months, from a Monday in October.
+        var (from, days) = ProjectTimeline.Range([Task("End", due: new DateOnly(2028, 7, 3))], Today, zoom: TimelineZoom.Quarters);
+        Assert.Equal(new DateOnly(2026, 10, 26), from);
+        Assert.Equal(days, ProjectTimeline.Columns(from, days, TimelineZoom.Weeks).Count);
+
+        var weeks = ProjectTimeline.Columns(from, days, TimelineZoom.Months);
+        Assert.All(weeks.SkipLast(1), w => Assert.Equal((DayOfWeek.Monday, 7), (w.From.DayOfWeek, w.Days)));
+        Assert.Equal(days, weeks.Sum(w => w.Days));
+
+        var months = ProjectTimeline.Columns(from, days, TimelineZoom.Quarters);
+        Assert.Equal((new DateOnly(2026, 11, 1), 30), (months[1].From, months[1].Days));
+        Assert.Equal(6, months[0].Days); // what is left of October
+        Assert.Equal(months, ProjectTimeline.Heads(from, days, TimelineZoom.Months));
+        var quarters = ProjectTimeline.Heads(from, days, TimelineZoom.Quarters);
+        Assert.Equal(new DateOnly(2027, 1, 1), quarters[1].From);
+        Assert.Equal(days, quarters.Sum(q => q.Days));
+    }
+
+    [Fact]
+    public void A_short_project_still_fills_the_screen_when_zoomed_out()
+    {
+        Assert.Equal(42, ProjectTimeline.Range([], Today).Days);
+        Assert.Equal(210, ProjectTimeline.Range([], Today, zoom: TimelineZoom.Months).Days);
+        Assert.Equal(730, ProjectTimeline.Range([], Today, zoom: TimelineZoom.Quarters).Days);
+    }
+
+    [Fact]
+    public void A_phase_runs_from_its_first_start_to_its_last_due_date_and_counts_every_task()
+    {
+        var from = new DateOnly(2026, 11, 2);
+        ProjectTask[] tasks =
+        [
+            Task("Plan", start: new DateOnly(2026, 11, 4), due: new DateOnly(2026, 11, 6), heading: "h1") with { Done = true },
+            Task("Agreed", due: new DateOnly(2026, 11, 20), heading: "h1") with { Milestone = true },
+            Task("Someday", heading: "h1"), Task("Step", due: new DateOnly(2027, 1, 1), heading: "h1", parent: "Plan"),
+            Task("Elsewhere", due: Today, heading: "h2"),
+        ];
+        var phase = ProjectTimeline.Phase("h1", tasks, from)!;
+        Assert.Equal((2, 17, 1, 3), (phase.Start, phase.Length, phase.Done, phase.Total));
+        Assert.Equal("1 of 3 done", phase.Count);
+        Assert.Equal("Agreed", Assert.Single(phase.Milestones).Task.Title);
+        Assert.Equal("Done", ProjectTimeline.Phase("h2", [tasks[4] with { Done = true }], from)!.Count);
+        Assert.Null(ProjectTimeline.Phase("h1", [Task("Someday", heading: "h1")], from));
+    }
+
+    [Fact]
     public void A_month_is_six_weeks_from_the_weeks_first_day_with_tasks_on_their_due_dates()
     {
         var tasks = new[] { Task("Launch", due: new DateOnly(2026, 11, 30)), Task("Brief", due: new DateOnly(2026, 11, 3), order: 2), Task("Call", due: new DateOnly(2026, 11, 3), order: 1) };

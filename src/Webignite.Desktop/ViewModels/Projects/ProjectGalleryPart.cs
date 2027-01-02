@@ -136,6 +136,9 @@ public sealed partial class ProjectGalleryPart(AppServices services, ProjectsVie
         // A board template opens on its board.
         if (card.Board)
             page.StartLayout(saved.Id, new ProjectLayout { Board = true });
+        // One that runs for most of a year opens where it can be seen whole.
+        else if (page.HasTimelinePhases && card.Template.Tasks.Max(t => t.DueDay) > 240)
+            page.StartLayout(saved.Id, new ProjectLayout { Timeline = true, Zoom = TimelineZoom.Quarters });
         // A template from the gallery brings its own colour and icon, as Asana's do.
         if (card.Icon is { } icon && card.Colour is { } colour)
             saved = page.Ours(() => services.Projects.Change(saved.Id, p => p with { Icon = icon, Colour = colour })).Saved ?? saved;

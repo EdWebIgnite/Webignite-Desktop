@@ -245,6 +245,13 @@ public static class StudioDemo
                 new ProjectPerson { Id = "s-pp-pieter", ContactId = "s-p-pieter", Role = "Decision maker", GetsUpdates = true },
                 new ProjectPerson { Id = "s-pp-finance", Role = "Finance" },
             ],
+            Sessions =
+            [
+                new ProjectSession { Id = "s-ses-kickoff", Title = "Kick-off", Date = today.AddDays(-9), Start = new(10, 0), End = new(11, 0), Place = "Bramley's yard", Who = "Pieter van Wyk",
+                    Notes = "Six pages and a gallery. Pieter wants the quote form on every page.\n[ ] Ask for the crew photos\n[ ] Check the domain's renewal date",
+                    NotesHtml = "" },
+                new ProjectSession { Id = "s-ses-review", Title = "Design review", Date = today.AddDays(2), Start = new(14, 0), End = new(15, 0), Place = "Teams", Who = "Pieter van Wyk" },
+            ],
             Feedback =
             [
                 new FeedbackAsk { Id = "s-fb-brief", About = "Brief and quote", AboutId = "s-fb-1", AskedOf = "Pieter van Wyk", Rating = 4,

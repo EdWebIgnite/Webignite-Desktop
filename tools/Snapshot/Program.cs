@@ -370,7 +370,7 @@ Save("overview-start");
     toolsArea.Find = "pdf";
     Dispatcher.UIThread.RunJobs();
     Check("Typing finds pages and tools in any area by name or by what they do",
-        toolsArea.Groups.Single().Tiles.Select(t => t.Title).SequenceEqual(["PDF tools", "Page to PDF or picture"]));
+        toolsArea.Groups.Single().Tiles.Select(t => t.Title).SequenceEqual(["PDF tools", "Letters", "Page to PDF or picture"]));
     Save("area-find");
     toolsArea.Find = "";
     vm.AreaTabs[0].PickCommand.Execute(null);
@@ -3272,7 +3272,7 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Dispatcher.UIThread.RunJobs();
 }
 Check("Tools pinned to the menu sit under the Computer and Tools tabs, as on the ribbon, beside Files and Notes",
-    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
+    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
     && vm[Page.Files].Group?.Key == "computer" && vm[Page.Notes].Group?.Key == "computer");
 vm.SelectedNav = vm.Sidebar.Items.OfType<ToolLink>().First(t => t.Kind == ToolKind.Calculator);
 var calculatorWindow = window.ShowTool(ToolKind.Calculator, services);
@@ -3669,6 +3669,18 @@ snippetWindow.Close();
     SaveWindow(tidyWindow, "tools-tidy");
     tidyWindow.Close();
     services.Settings.Tidy = new Webignite.Core.Files.TidySettings();
+}
+{
+    var clientFor = services.Clients.List()[0];
+    services.Go.Letter(clientFor.Id);
+    var lettersWindow = window.ShowTool(ToolKind.Letters, services);
+    var letters = lettersWindow.Tools.Letters;
+    letters.Subject = "Our new prices";
+    Check("Write a letter on a client starts one with their name on it, and shows its page",
+        Until(() => letters.Pages.Count == 1) && letters.To.StartsWith(clientFor.Called, StringComparison.Ordinal));
+    SaveWindow(lettersWindow, "tools-letters");
+    letters.DeleteCommand.Execute(null);
+    lettersWindow.Close();
 }
 var screenTextWindow = window.ShowTool(ToolKind.ScreenText, services);
 Check("Text from the screen names its shortcut and shows nothing until something is read",
@@ -5628,6 +5640,35 @@ SaveLooks("projects");
         Check("A name not in Contacts asks for their email, to add them there too", projectsPage.PeoplePart.IsNewContact);
         Save("projects-overview-add-person");
         projectsPage.PeoplePart.CancelAddCommand.Execute(null);
+        {
+            // Meetings on the Client tab: notes with two actions, and a line for them on Overview.
+            var meetings = projectsPage.ClientPart.Sessions;
+            projectsPage.ClientViewCommand.Execute(null);
+            meetings.StartAddCommand.Execute(null);
+            meetings.Title = "Kick-off";
+            meetings.Day = DateTime.Today.AddDays(-3);
+            meetings.From = "10:00";
+            meetings.Who = "Peter Ashby, Sipho Mokoena";
+            meetings.InDiary = false;
+            meetings.SaveCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var kickOff = meetings.Past[0];
+            kickOff.ToggleCommand.Execute(null);
+            kickOff.Document = Webignite.Core.Writing.RichText.FromText("We start with the two front rooms.\n- Colours are agreed\n[ ] Order the sample boards\n[ ] Send the floor plans");
+            kickOff.Revision = 1;
+            projectsPage.Keep();
+            Dispatcher.UIThread.RunJobs();
+            Check("A meeting's lines with a box are actions to make into tasks", kickOff.Actions.Count == 2 && kickOff.MakeText == "Make 2 tasks");
+            Save("projects-client");
+            var lookWas = services.Settings.Appearance;
+            services.Settings.Appearance = lookWas with { Theme = Theme.Dark, DarkPalette = DarkPalette.Webignite };
+            Dispatcher.UIThread.RunJobs();
+            Save("projects-client-dark");
+            services.Settings.Appearance = lookWas;
+            services.Projects.Change(site.Id, p => p with { Sessions = [] });
+            projectsPage.OverviewViewCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+        }
         window.Width = 1280;
         // Put the project back for the checks after.
         services.Projects.Change(site.Id, p => p with { People = [] });
@@ -5673,6 +5714,14 @@ SaveLooks("projects");
         var arrows = window.GetVisualDescendants().OfType<Avalonia.Controls.Canvas>().First(c => c.Name == "TimelineArrows");
         Check("The timeline draws an arrow from a task to the one waiting on it", arrows.Children.Count == 1);
         Save("projects-timeline");
+        // Zoomed out to quarters with the phases folded, and back.
+        projectsPage.TimelinePart.ZoomToCommand.Execute(Webignite.Core.Projects.TimelineZoom.Quarters);
+        projectsPage.TimelinePart.FoldAllCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("The timeline's phases fold to a bar each", projectsPage.TimelinePart.TimelineLanes.Where(l => l.HasPhase).All(l => l.IsFolded && l.Bars.Count == 0) && projectsPage.TimelinePart.AnyPhases);
+        Save("projects-timeline-quarters");
+        projectsPage.TimelinePart.FoldAllCommand.Execute(null);
+        projectsPage.TimelinePart.ZoomToCommand.Execute(Webignite.Core.Projects.TimelineZoom.Weeks);
         // Another page and back: the view is made again for bars already there, and still draws the arrow.
         Open(Page.Invoices);
         Dispatcher.UIThread.RunJobs();

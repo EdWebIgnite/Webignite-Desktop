@@ -37,7 +37,9 @@ public sealed partial class ProjectsViewModel
     internal ProjectLayout LayoutOf(string projectId) =>
         services.Settings.ProjectLayouts.TryGetValue(projectId, out var layout) ? layout : new ProjectLayout { Board = services.Settings.ProjectView.Board };
 
-    private void SaveLayout(ProjectLayout layout)
+    internal bool HasTimelinePhases => services.Settings.Features.Has(Webignite.Core.Layout.Feature.TimelinePhases);
+
+    internal void SaveLayout(ProjectLayout layout)
     {
         Layout = layout;
         if (open is null)

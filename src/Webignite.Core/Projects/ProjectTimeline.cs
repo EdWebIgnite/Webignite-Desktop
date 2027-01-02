@@ -6,6 +6,25 @@ public sealed record TimelineBar(ProjectTask Task, int Start, int Length);
 /// <summary>A heading's dated tasks on the timeline, one row each.</summary>
 public sealed record TimelineLane(string Key, string Title, IReadOnlyList<TimelineBar> Bars);
 
+/// <summary>How far the timeline is zoomed out: a column a day, a column a week, or a column a month.</summary>
+public enum TimelineZoom { Weeks, Months, Quarters }
+
+/// <summary>A column of the timeline under its heading: the day it starts on, how many days it covers, and what it says.</summary>
+public sealed record TimelineColumn(DateOnly From, int Days);
+
+/// <summary>
+/// A heading as a phase: one bar from its earliest start to its latest due date, how many of its tasks are done out of
+/// them all (undated ones too), and its milestones, which stay in sight while it's folded up.
+/// </summary>
+public sealed record TimelinePhase(int Start, int Length, int Done, int Total, IReadOnlyList<TimelineBar> Milestones)
+{
+    /// <summary>"3 of 8 done", or "Done" once they all are.</summary>
+    public string Count => Done == Total ? "Done" : $"{Done} of {Total} done";
+
+    /// <summary>How much of the bar is drawn as done, 0 to 1.</summary>
+    public double Share => Total == 0 ? 0 : (double)Done / Total;
+}
+
 /// <summary>
 /// The rules for a project's Timeline tab, as Asana's: each dated task is a bar from its start to its due date, under
 /// its heading, and dragging moves or stretches it a day at a time.
@@ -17,7 +36,7 @@ public static class ProjectTimeline
     /// pass as the PC's) a week before the earliest date (or today), to two weeks past the latest, and never fewer
     /// than six weeks, so there's room to drag.
     /// </summary>
-    public static (DateOnly From, int Days) Range(IEnumerable<ProjectTask> tasks, DateOnly today, DayOfWeek firstDay = DayOfWeek.Monday)
+    public static (DateOnly From, int Days) Range(IEnumerable<ProjectTask> tasks, DateOnly today, DayOfWeek firstDay = DayOfWeek.Monday, TimelineZoom zoom = TimelineZoom.Weeks)
     {
         // Only what is drawn counts: a task with a due date, from its start when that comes first. A start on a task
         // with no due date, or dates on subtasks, draw no bar, and would only stretch the days into empty months.
@@ -25,7 +44,51 @@ public static class ProjectTimeline
             .SelectMany(t => new[] { t.Start is { } start && start <= t.Due ? start : t.Due, t.Due }).OfType<DateOnly>().Append(today).ToList();
         var from = Dates.WeekStart(dates.Min().AddDays(-7), firstDay);
         var to = dates.Max().AddDays(14);
-        return (from, Math.Max(42, to.DayNumber - from.DayNumber + 1));
+        // Zoomed out, six weeks would be a sliver: a short project gets enough days to fill the screen.
+        var least = zoom switch { TimelineZoom.Months => 30 * 7, TimelineZoom.Quarters => 365 * 2, _ => 42 };
+        return (from, Math.Max(least, to.DayNumber - from.DayNumber + 1));
+    }
+
+    /// <summary>
+    /// The timeline's columns: days, weeks from the PC's first day of the week, or months. The first and last are cut
+    /// where the timeline starts and ends.
+    /// </summary>
+    public static IReadOnlyList<TimelineColumn> Columns(DateOnly from, int days, TimelineZoom zoom) => zoom switch
+    {
+        TimelineZoom.Weeks => [.. Enumerable.Range(0, days).Select(i => new TimelineColumn(from.AddDays(i), 1))],
+        // The timeline starts on the week's first day, so every seven days is a week.
+        TimelineZoom.Months => Cut(from, days, day => day.AddDays(7)),
+        _ => Cut(from, days, day => new DateOnly(day.Year, day.Month, 1).AddMonths(1)),
+    };
+
+    /// <summary>The band above the columns: months over days and weeks, and quarters over months.</summary>
+    public static IReadOnlyList<TimelineColumn> Heads(DateOnly from, int days, TimelineZoom zoom) => zoom == TimelineZoom.Quarters
+        ? Cut(from, days, day => new DateOnly(day.Year, (day.Month - 1) / 3 * 3 + 1, 1).AddMonths(3))
+        : Cut(from, days, day => new DateOnly(day.Year, day.Month, 1).AddMonths(1));
+
+    private static List<TimelineColumn> Cut(DateOnly from, int days, Func<DateOnly, DateOnly> next)
+    {
+        var columns = new List<TimelineColumn>();
+        var end = from.AddDays(days);
+        for (var day = from; day < end;)
+        {
+            var until = next(day) is var n && n < end ? n : end;
+            columns.Add(new TimelineColumn(day, until.DayNumber - day.DayNumber));
+            day = until;
+        }
+        return columns;
+    }
+
+    /// <summary>A heading's phase from its top-level tasks, or null while none of them has a due date.</summary>
+    public static TimelinePhase? Phase(string headingId, IEnumerable<ProjectTask> tasks, DateOnly from)
+    {
+        var mine = tasks.Where(t => t.Deleted is null && t.ParentId is null && t.HeadingId == headingId).ToList();
+        var bars = mine.Select(t => Bar(t, from)).OfType<TimelineBar>().ToList();
+        if (bars.Count == 0)
+            return null;
+        var start = bars.Min(b => b.Start);
+        return new TimelinePhase(start, bars.Max(b => b.Start + b.Length) - start, mine.Count(t => t.Done), mine.Count,
+            [.. bars.Where(b => b.Task.Milestone).OrderBy(b => b.Start + b.Length)]);
     }
 
     /// <summary>A task's bar, or null when it has no due date. A start after the due date is read as the due date.</summary>

@@ -96,6 +96,7 @@
                             <MenuItem Header="New task for them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NewTaskForCommand}" CommandParameter="{Binding}" />
                             <MenuItem Header="New quote for them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NewQuoteForCommand}" CommandParameter="{Binding}" />
                             <MenuItem Header="New invoice for them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NewInvoiceForCommand}" CommandParameter="{Binding}" />
+                            <MenuItem Classes="extra" Header="Write a letter" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).LetterForCommand}" CommandParameter="{Binding}" />
                             <MenuItem Classes="extra" Header="Notes about them" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).NotesForCommand}" CommandParameter="{Binding}" />
                             <MenuItem Classes="extra" Header="Their folder" Command="{Binding #Root.((vm:ClientsViewModel)DataContext).FolderForCommand}" CommandParameter="{Binding}" />
                             <Separator />

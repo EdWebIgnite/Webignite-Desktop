@@ -36,6 +36,7 @@ public partial class MainWindow
         services.Go.CompareAction = (left, right) => ShowTool(ToolKind.Compare, services).Tools.Compare.StartCompare(left, right);
         services.Go.DuplicatesAction = folder => ShowTool(ToolKind.Duplicates, services).Tools.Duplicates.StartDuplicates(folder);
         services.Go.TidyAction = folder => ShowTool(ToolKind.Tidy, services).Tools.Tidy.StartTidy(folder);
+        services.Go.LetterAction = client => ShowTool(ToolKind.Letters, services).Tools.Letters.StartFor(client);
         services.Go.DesignAction = kind => ShowTool(ToolKind.Design, services).Tools.Design.ShowKindCommand.Execute(kind);
         services.Go.MainToFrontAction = () => Front.Bring(this);
         OnShortcut(Webignite.Core.Tools.GlobalShortcut.Snippets, () => ShowSnippetsFromAnywhere(services));

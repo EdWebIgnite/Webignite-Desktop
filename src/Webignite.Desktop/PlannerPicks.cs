@@ -93,6 +93,7 @@ public static class PlannerPicks
             Todos = services.Store.ListTasks(),
             Documents = services.Documents.List(),
             PeopleWorkedFor = [.. People(services).Select(p => p.Name)],
+            WithProject = services.Settings.Features.Has(Webignite.Core.Layout.Feature.Sessions),
         };
         var pack = MeetingBriefs.Gather(facts);
         if (pack.Client is not { } client)

@@ -130,6 +130,12 @@ public sealed partial class ProjectsViewModel
         services.Go.Mail(found ?? new MailSummary { AccountId = link.AccountId, Folder = link.Folder, Uid = link.Uid, MessageId = link.MessageId, Subject = link.Subject, Date = link.Date });
     }
 
+    /// <summary>The meeting a task came from, while meetings are switched on.</summary>
+    internal ProjectSession? MeetingOf(ProjectTask task) =>
+        task.SessionId is { } id && HasMeetings ? services.Projects.Get(task.ProjectId)?.Sessions.FirstOrDefault(s => s.Id == id) : null;
+
+    internal void OpenMeeting(string projectId, string sessionId) => services.Go.ProjectClient(projectId, sessionId);
+
     internal void OpenClient(Client client) => services.Go.Client(client);
 
     internal void OpenDocument(StoredDocument stored) => services.Go.Document(stored);
@@ -389,6 +395,9 @@ public sealed partial class TaskDetail : ObservableObject
     public bool NoMail => Task.Mail is null;
     public string MailSubject => Task.Mail is { } mail ? (mail.Subject.Length > 0 ? mail.Subject : "(no subject)") : "";
     public string MailAbout => Task.Mail is { } mail ? string.Join(" · ", new[] { mail.From, mail.Date.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture) }.Where(t => !string.IsNullOrEmpty(t))) : "";
+    private ProjectSession? Meeting => page.MeetingOf(Task);
+    public bool HasMeeting => Meeting is not null;
+    public string MeetingText => Meeting is { } meeting ? $"From {meeting.Title}, {meeting.Date.ToString("d MMM yyyy", CultureInfo.CurrentCulture)}" : "";
     public bool HasClient => Client?.Value is not null;
     public bool HasDocument => Document?.Value is not null;
     public bool HasMailFound => MailFound.Count > 0;
@@ -480,6 +489,8 @@ public sealed partial class TaskDetail : ObservableObject
         ShowLikesAndFollowers();
         LoadFeed();
         OnPropertyChanged(nameof(HasMail));
+        OnPropertyChanged(nameof(HasMeeting));
+        OnPropertyChanged(nameof(MeetingText));
         OnPropertyChanged(nameof(NoMail));
         OnPropertyChanged(nameof(MailSubject));
         OnPropertyChanged(nameof(MailAbout));
@@ -744,6 +755,13 @@ public sealed partial class TaskDetail : ObservableObject
 
     [RelayCommand]
     private void Delete() => page.DeleteTask(Task);
+
+    [RelayCommand]
+    private void OpenMeeting()
+    {
+        if (Meeting is { } meeting)
+            page.OpenMeeting(Task.ProjectId, meeting.Id);
+    }
 
     [RelayCommand]
     private void OpenClient()

@@ -374,6 +374,7 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Files, "Files", () => new FilesViewModel(services, offerSecondPane: true), "Folder", fullBleed: true),
             new Module(Page.Notes, "Notes", () => new NotesViewModel(services), "Notes", fullBleed: true),
             new Module(Page.Pdf, "PDF tools", () => new PdfViewModel(services), "Quotes", fullBleed: true),
+            ToolCatalogue.Link(ToolKind.Letters),
             // The small tools live on their area's page; the ones pinned there show here too, under their heading.
             ToolCatalogue.Link(ToolKind.Compare),
             ToolCatalogue.Link(ToolKind.Duplicates),
@@ -700,13 +701,15 @@ public partial class MainViewModel : ViewModelBase
             projects.OpenProject(id);
             projects.MessagesViewCommand.Execute(null);
         };
-        go.OpenProjectClientAction = id =>
+        go.OpenProjectClientAction = (id, session) =>
         {
             Selected = this[Page.Projects];
             var projects = PageOf<ProjectsViewModel>(Page.Projects);
             projects.OpenProject(id);
             if (projects.ClientPart.Shows)
                 projects.ClientViewCommand.Execute(null);
+            if (session is not null)
+                projects.ClientPart.Sessions.OpenNotes(session);
         };
         go.MyTasksAction = () => Selected = this[Page.Home];
         go.EditToDoAction = id =>

@@ -36,6 +36,7 @@ public sealed class ToolWindow : Window
             ToolKind.ScreenText => 520,
             ToolKind.Compare => 1180,
             ToolKind.Duplicates or ToolKind.Tidy => 900,
+            ToolKind.Letters => 1320,
             ToolKind.Logos => 640,
             ToolKind.Social => 700,
             ToolKind.Design => 1240,
@@ -75,6 +76,7 @@ public sealed class ToolWindow : Window
             ToolKind.Compare => new CompareView(),
             ToolKind.Duplicates => new DuplicatesView(),
             ToolKind.Tidy => new TidyView(),
+            ToolKind.Letters => new LettersView(),
             ToolKind.Logos => new LogosView(),
             ToolKind.Social => new SocialView(),
             ToolKind.Design => new DesignView(),
@@ -110,7 +112,7 @@ public sealed class ToolWindow : Window
     public Control View { get; }
 
     /// <summary>True for a tool that needs room (a web page, two files side by side, a long list): it fills a big window that stands on its own.</summary>
-    public bool Fills => Kind is ToolKind.PageCapture or ToolKind.Browser or ToolKind.Compare or ToolKind.Duplicates or ToolKind.Tidy or ToolKind.Design;
+    public bool Fills => Kind is ToolKind.PageCapture or ToolKind.Browser or ToolKind.Compare or ToolKind.Duplicates or ToolKind.Tidy or ToolKind.Letters or ToolKind.Design;
 
     public ToolsViewModel Tools { get; }
 

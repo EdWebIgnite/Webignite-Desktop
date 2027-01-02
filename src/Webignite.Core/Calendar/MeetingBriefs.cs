@@ -34,6 +34,9 @@ public sealed record MeetingPackFacts
 
     /// <summary>The people worked for, by name, so they aren't taken for the client.</summary>
     public IReadOnlyList<string> PeopleWorkedFor { get; init; } = [];
+
+    /// <summary>Whether a meeting linked to a project brings what the project's earlier meetings left open (the Meetings on projects feature).</summary>
+    public bool WithProject { get; init; }
 }
 
 /// <summary>Someone coming to a meeting, as Contacts knows them (or just the name on the invitation).</summary>
@@ -50,6 +53,9 @@ public sealed record MeetingPack(CalendarEvent Meeting, IReadOnlyList<PackPerson
 {
     public string? Agenda => Meeting.Notes is { Length: > 0 } notes ? notes.Trim() : null;
     public string? JoinLink => Meeting.JoinLink;
+
+    /// <summary>For a meeting of a project: its last meeting and what is still open from it and from the client (<see cref="ProjectSessions.ForBrief"/>).</summary>
+    public IReadOnlyList<(string Heading, IReadOnlyList<string> Lines)> Project { get; init; } = [];
 }
 
 /// <summary>
@@ -92,7 +98,10 @@ public static class MeetingBriefs
             || m.To.Concat(m.Cc).Any(p => addresses.Contains(p.Address.ToLowerInvariant()));
         var mails = facts.Mail.Where(With).OrderByDescending(m => m.Date).DistinctBy(m => m.MessageId ?? $"{m.AccountId}/{m.Folder}/{m.Uid}").Take(Mails).ToList();
         return new MeetingPack(meeting, people, client, mails, client is null ? [] : OpenTasks(facts, client), client is null ? [] : Money(facts, client),
-            Recent(facts.Files, facts.Today));
+            Recent(facts.Files, facts.Today))
+        {
+            Project = facts.WithProject ? ProjectSessions.ForBrief(meeting, facts.Projects, facts.Tasks, facts.Today) : [],
+        };
     }
 
     private static bool SameName(string name, string worksFor) =>
@@ -112,6 +121,8 @@ public static class MeetingBriefs
     {
         if (ClientDirectory.Find(facts.Clients, facts.Meeting.Customer) is { } named)
             return named;
+        if (facts.WithProject && ProjectSessions.ProjectOf(facts.Projects, facts.Meeting.Id)?.ClientId is { } projects && facts.Clients.FirstOrDefault(c => c.Id == projects) is { } its)
+            return its;
         foreach (var person in people)
         {
             if (person.ContactId is { } id && facts.Contacts.FirstOrDefault(c => c.Id == id)?.ClientId is { } clientId
@@ -178,6 +189,7 @@ public static class MeetingBriefs
         sections.Add(("Agenda", pack.Agenda is { } agenda ? [.. agenda.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : ["No agenda yet."]));
         if (pack.JoinLink is { Length: > 0 } link)
             sections.Add(("Join", [link]));
+        sections.AddRange(pack.Project);
         sections.Add(("Last mails", pack.LastMails.Count == 0 ? ["No mail with them on this PC."]
             : [.. pack.LastMails.Select(m => $"{Wording.Capital(Wording.Day(DateOnly.FromDateTime(m.Date.LocalDateTime), today))}, {m.From?.Display ?? "?"}: {m.Subject}")]));
         if (pack.Client is not null)

@@ -216,7 +216,7 @@ public sealed class ProjectClientPartTests
         var (page, project) = Setup(app);
         page.ClientViewCommand.Execute(null);
         Need(page, "Logo files");
-        app.Services.Settings.Features = app.Services.Settings.Features.With(Feature.ClientNeeds, false).With(Feature.Forms, false).With(Feature.Feedback, false);
+        app.Services.Settings.Features = app.Services.Settings.Features.With(Feature.ClientNeeds, false).With(Feature.Forms, false).With(Feature.Feedback, false).With(Feature.Sessions, false);
         var again = new ProjectsViewModel(app.Services);
         again.OpenProject(project.Id);
         // Left on the Client tab, it opens on the list instead.

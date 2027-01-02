@@ -201,8 +201,8 @@
       <Setter Property="BorderThickness" Value="2" />
     </Style>
   </Style>
-  <!-- The line across today. The project timeline's line takes it too. -->
-  <Style Selector="v|CalendarView, v|DiaryView, v|PlannerView, v|ProjectsView">
+  <!-- The line across today. -->
+  <Style Selector="v|CalendarView, v|DiaryView, v|PlannerView">
     <Style Selector="^ Border.todayline">
       <Setter Property="Height" Value="2" />
       <Setter Property="Background" Value="{DynamicResource Primary}" />
