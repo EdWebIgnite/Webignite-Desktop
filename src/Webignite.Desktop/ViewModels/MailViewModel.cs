@@ -60,14 +60,44 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
         if (!letGo)
             Reload();
     }
+    private readonly MailboxViewModel? box;
+
+    /// <summary>The working part of a mailbox on another page, not the Mail page itself.</summary>
+    internal bool InBox => box is not null;
+
+    /// <summary>Lists what the mailbox on another page found.</summary>
+    internal void ShowFound(IReadOnlyList<MailSummary> found) => ShowMessages(found);
+
+    private bool readAgain;
+
+    // Mail was marked, moved or filed on another page: read again, once for a few changes together.
+    private void ChangedElsewhere(MailViewModel by)
+    {
+        if (by == this || readAgain)
+            return;
+        readAgain = true;
+        DispatcherTimer.RunOnce(() =>
+        {
+            readAgain = false;
+            if (!letGo && !syncing)
+                Reload();
+        }, TimeSpan.FromSeconds(1));
+    }
+
     private IReadOnlyList<MailAccount> accounts = [];
     private IReadOnlyList<MailCategory> categories = [];
     private bool syncing;
     private bool rebuilding;
 
-    public MailViewModel(AppServices services)
+    public MailViewModel(AppServices services) : this(services, null)
+    {
+    }
+
+    /// <param name="box">The mailbox on another page that this is the working part of (<see cref="MailboxViewModel"/>); null for the Mail page.</param>
+    internal MailViewModel(AppServices services, MailboxViewModel? box)
     {
         this.services = services;
+        this.box = box;
         SendingPart = new(services, this);
         SnoozePart = new(services, this);
         EditorsPart = new(services, this);
@@ -83,6 +113,9 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
         Selection = new SelectionModel<MailRowViewModel> { SingleSelect = false, Source = Messages };
         Selection.SelectionChanged += (_, _) => OnSelectionChanged();
         Filters = Enum.GetValues<MailFilter>().Select(f => new FilterChip(MailFilters.Label(f), () => Filter = f) { IsOn = f == MailFilter.All }).ToList();
+        if (box is not null)
+            return; // it reads once it is ready itself
+        services.MailChanged += ChangedElsewhere;
         Reload();
     }
 
@@ -138,6 +171,7 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
     {
         letGo = true;
         services.Proposals.Changed -= AssistantsChanged;
+        services.MailChanged -= ChangedElsewhere;
         searching?.Cancel();
         searching?.Dispose();
         searching = null;
@@ -384,7 +418,7 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
         : "";
 
     /// <summary>The key the open list is known by, for settings kept per list.</summary>
-    private string? ListKey => Search.Trim().Length > 0 ? null : CurrentCategory?.Key ?? CurrentFolder?.Key;
+    private string? ListKey => box is not null ? "box:" + box.Scope.Kind : Search.Trim().Length > 0 ? null : CurrentCategory?.Key ?? CurrentFolder?.Key;
 
     /// <summary>Replies grouped under the first mail, one row per conversation. Each list can switch it off; search never groups.</summary>
     public bool Conversations => ListKey is { } key && services.Settings.MailView.ConversationsIn(key);
@@ -503,7 +537,14 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
               ?? folders.FirstOrDefault(f => f.Kind == FolderKind.Folder);
         MarkCurrent();
         // The folder counts just read are the ones Mail in the sidebar should show too.
-        services.MailCountsChanged?.Invoke();
+        if (box is null)
+            services.MailCountsChanged?.Invoke();
+        if (box is not null)
+        {
+            CurrentFolder = null;
+            box.Load();
+            return;
+        }
         ShowSetup = accounts.Count == 0 || ShowSetup && Setup.IsOpen;
         // A first mailbox half typed stays as it is.
         if (accounts.Count == 0 && (!Setup.IsOpen || Setup.IsEditing))
@@ -676,6 +717,11 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
 
     private void ShowMessages(IReadOnlyList<MailSummary>? searched = null, bool waitingRead = false)
     {
+        if (box is not null && searched is null)
+        {
+            box.Load();
+            return;
+        }
         if (Filter == MailFilter.Waiting && !waitingRead)
         {
             FindingWaiting = FindWaiting();
@@ -690,6 +736,8 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
         var ids = accounts.Select(a => a.Id).ToList();
         if (Filter == MailFilter.Waiting)
             list = waitingFound; // sent mail from every mailbox, whatever folder is open
+        else if (box is not null)
+            list = searched ?? [];
         else if (Search.Trim().Length > 0)
             list = WithServerFinds(searched ?? services.Store.SearchMail(ids, Search.Trim()));
         else if (CurrentCategory is { } category)
@@ -712,7 +760,7 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
         else
             list = [];
 
-        var showMailbox = accounts.Count > 1 && (Filter == MailFilter.Waiting || Search.Trim().Length > 0 || CurrentCategory is not null || CurrentFolder is { Kind: not FolderKind.Folder });
+        var showMailbox = accounts.Count > 1 && (box is not null || Filter == MailFilter.Waiting || Search.Trim().Length > 0 || CurrentCategory is not null || CurrentFolder is { Kind: not FolderKind.Folder });
         var kept = list.Where(s => MailFilters.Keep(s, Filter));
         if (ClientFilter?.Value is { } onlyClient)
         {
@@ -775,7 +823,8 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
             // Opened once the list has finished with the click, never during it: a draft from Claude opens the editor,
             // which reads the page again, and a list emptied halfway through its own selection change is left holding
             // a row that is gone.
-            if (Reader is null || Key(Reader.Summary) != Key(rows[0].Summary))
+            // In a mailbox with no room beside the list, it opens on a click let go (MailboxView) instead.
+            if (box is not { Beside: false } && (Reader is null || Key(Reader.Summary) != Key(rows[0].Summary)))
                 Dispatcher.UIThread.Post(OpenPicked);
         }
         else if (rows.Count > 1)
@@ -838,6 +887,8 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
     public void ShowWriting()
     {
         Reader?.ClearWritingElsewhere();
+        if (box is not null)
+            services.Go.ShowWriting();
         if (Composer is { } writing && ComposerOut)
             services.BringComposerForward?.Invoke(writing);
     }
@@ -887,8 +938,16 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
     }
 
     public bool Compose(OutgoingMail mail, byte[]? source = null, MailSummary? answering = null, Func<IReadOnlyList<MailPerson>, Task>? afterSent = null,
-        Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = null)
+        Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = null, bool aside = false)
     {
+        // Written from a mailbox on another page: the Mail page holds it, in a window of its own.
+        if (box is not null)
+        {
+            if (services.Go.ComposeAside(mail, source, answering))
+                return true;
+            Reader?.SayWritingElsewhere();
+            return false;
+        }
         if (Composer is { HoldsWork: true } open)
         {
             open.Message = "Finish or close this mail before starting another.";
@@ -899,7 +958,7 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
             return false;
         }
         Reload();
-        Composer = new ComposeViewModel(services, this, accounts, mail, source, answering, afterSent, beforeSend);
+        Composer = new ComposeViewModel(services, this, accounts, mail, source, answering, afterSent, beforeSend) { Aside = aside };
         return true;
     }
 
@@ -1019,6 +1078,8 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
     {
         var keys = gone.Select(Key).ToHashSet();
         ServerFindsGone(keys);
+        box?.Gone(keys);
+        services.SayMailChanged(this);
         // A conversation goes when all its mail has gone; otherwise it keeps what is left.
         foreach (var row in Messages.Where(r => r.Thread.Count > 1 && r.Thread.Any(m => keys.Contains(Key(m)))).ToList())
         {
@@ -1043,7 +1104,8 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
         OnPropertyChanged(nameof(NoMessages));
         // Unread mail that went away comes off its folder's count.
         AdjustCounts(gone.Where(m => !m.Seen).Select(m => (m.AccountId, m.Folder, -1)), []);
-        if (next >= 0 && Messages.Count > 0 && PickedRows.Count == 0)
+        // Where the open mail takes the list's place, the list shows again instead.
+        if (next >= 0 && Messages.Count > 0 && PickedRows.Count == 0 && box is not { Beside: false })
             Select(Messages[Math.Min(next, Messages.Count - 1)]).Forget("Opening the next mail");
         else
             SelectedCount = PickedRows.Count;
@@ -1056,6 +1118,8 @@ public partial class MailViewModel : ViewModelBase, IHasSpot, IHoldsWork, IHasPa
             return;
         var byKey = changed.ToDictionary(Key);
         ServerFindsChanged(byKey);
+        box?.Changed(byKey);
+        services.SayMailChanged(this);
         // How each mail was before, from the list, so the unread counts move by the difference.
         var before = Messages.SelectMany(r => r.Thread).Where(m => byKey.ContainsKey(Key(m)))
             .GroupBy(Key).ToDictionary(g => g.Key, g => g.First());

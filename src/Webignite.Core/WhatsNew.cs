@@ -36,6 +36,9 @@ public static class WhatsNew
         new("2027-01-02-feedback",
         [
             "When you tick off a milestone, or the last task under a heading, Ignis offers a mail that asks the client how it went. Right-click their reply and pick This is feedback for, then type the rating on the project's Client tab. All projects shows the latest rating.",
+            "A client's page has all their mail under Mail: every folder, with older mail fetched as you scroll, All, Received, Sent and Unread, and a search. Read, reply, archive and file it there without leaving the page.",
+            "Timeline on a client's page lists their mail, quotes, invoices, payments, meetings and notes by date.",
+            "On My pages, a mail widget is a mailbox you can read and answer mail in. Pick whose mail it shows: the whole inbox, a client's or a project's. Drag mail onto a project's mailbox to file it there.",
             "A task can wait on a task in another project. Under Blocked by, type part of its name or the project's. The Timeline marks it beside the bar, and a click opens the other task.",
         ],
         []),

@@ -20,7 +20,7 @@ public sealed class MailBeyond(AppServices services)
     private static readonly TimeSpan Fresh = TimeSpan.FromHours(1);
     private const int MostHeld = 30;
 
-    private readonly Dictionary<string, (DateTimeOffset At, IReadOnlyList<MailSummary> Found)> held = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (DateTimeOffset At, int Most, IReadOnlyList<MailSummary> Found)> held = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> askedAbout = new(StringComparer.Ordinal);
     private DateTimeOffset? nextLook;
     private Task? looking;
@@ -44,13 +44,26 @@ public sealed class MailBeyond(AppServices services)
     /// The newest mail with these addresses or domains that isn't on this PC, from every mailbox. Asked for once an hour
     /// at most. Null when no server could be reached, or <paramref name="cancel"/> was given because the page was left.
     /// </summary>
-    public async Task<IReadOnlyList<MailSummary>?> WithAsync(IReadOnlyList<string> who, Func<MailSummary, bool> matches, int most, CancellationToken cancel)
+    public async Task<IReadOnlyList<MailSummary>?> WithAsync(IReadOnlyList<string> who, Func<MailSummary, bool> matches, int most, CancellationToken cancel) =>
+        who.Count == 0 ? null : await FindAsync(new MailAsk(who, null, false, most), matches, cancel);
+
+    /// <summary>
+    /// The same for the mail carrying a mark, such as the mail filed under a project (<see cref="MailProjects.Keyword"/>).
+    /// </summary>
+    public Task<IReadOnlyList<MailSummary>?> MarkedAsync(string keyword, int most, CancellationToken cancel) =>
+        FindAsync(new MailAsk([], null, false, most, keyword), m => MailCategories.Has(m, keyword), cancel);
+
+    /// <summary>Mail was moved, marked or filed: what the servers said of it may not hold any more, so they are asked again.</summary>
+    public void Forget() => held.Clear();
+
+    private async Task<IReadOnlyList<MailSummary>?> FindAsync(MailAsk asked, Func<MailSummary, bool> matches, CancellationToken cancel)
     {
-        var key = string.Join('|', who.Select(w => w.ToLowerInvariant()).Order(StringComparer.Ordinal));
-        if (held.TryGetValue(key, out var kept) && DateTimeOffset.Now - kept.At < Fresh)
-            return kept.Found;
+        var most = asked.Most;
+        var key = asked.Keyword ?? string.Join('|', asked.Who.Select(w => w.ToLowerInvariant()).Order(StringComparer.Ordinal));
+        if (held.TryGetValue(key, out var kept) && kept.Most >= most && DateTimeOffset.Now - kept.At < Fresh)
+            return [.. kept.Found.Take(most)];
         var accounts = Accounts;
-        if (accounts.Count == 0 || who.Count == 0)
+        if (accounts.Count == 0)
             return null;
         var found = new List<MailSummary>();
         var reached = 0;
@@ -58,7 +71,7 @@ public sealed class MailBeyond(AppServices services)
         {
             try
             {
-                found.AddRange((await AskAsync(account, [new MailAsk(who, null, false, most)], true, cancel)).SelectMany(m => m));
+                found.AddRange((await AskAsync(account, [asked], true, cancel)).SelectMany(m => m));
                 reached++;
             }
             catch (OperationCanceledException)
@@ -78,7 +91,7 @@ public sealed class MailBeyond(AppServices services)
         {
             if (held.Count >= MostHeld)
                 held.Remove(held.MinBy(h => h.Value.At).Key);
-            held[key] = (DateTimeOffset.Now, newest);
+            held[key] = (DateTimeOffset.Now, most, newest);
         }
         return newest;
     }

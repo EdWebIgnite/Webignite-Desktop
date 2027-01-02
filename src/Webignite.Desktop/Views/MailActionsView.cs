@@ -70,7 +70,7 @@ public sealed class MailActionsView : UserControl
         menu.Filling += (_, _) =>
         {
             if (mail is { } on)
-                MailView.Fill(menu.Items, items(on));
+                MailMenu.Fill(menu.Items, items(on));
         };
         Add(name, icon, tip).Flyout = menu;
     }

@@ -564,6 +564,11 @@ public sealed class AppServices : IDisposable
     /// <summary>Mail was read or marked unread on the Mail page: the sidebar's count is read again at once.</summary>
     public Action? MailCountsChanged { get; set; }
 
+    /// <summary>Mail was marked, moved, deleted or filed on a page (the one given): the other lists of mail read theirs again.</summary>
+    public event Action<ViewModels.MailViewModel>? MailChanged;
+
+    internal void SayMailChanged(ViewModels.MailViewModel by) => MailChanged?.Invoke(by);
+
     /// <summary>After each sync, as the partner's status may have changed (or gone Offline).</summary>
     public event Action? PresenceChanged;
 

@@ -101,6 +101,14 @@ public sealed class Navigator
         Func<OutgoingMail, Task<OutgoingMail>>? beforeSend = null) =>
         ComposeMailAction?.Invoke(mail, note, afterSent, beforeSend) ?? false;
 
+    internal Func<OutgoingMail, byte[]?, MailSummary?, bool>? ComposeAsideAction { get; set; }
+
+    /// <summary>
+    /// A mail written from another page than Mail: it opens in a window of its own and the page on screen stays. The Mail
+    /// page still holds it, so it is kept and sent as any other. False when another mail is being written.
+    /// </summary>
+    public bool ComposeAside(OutgoingMail mail, byte[]? source = null, MailSummary? answering = null) => ComposeAsideAction?.Invoke(mail, source, answering) ?? false;
+
     internal Func<bool>? SendWritingAction { get; set; }
 
     /// <summary>Presses Send on the mail being written. False when it isn't on its way, e.g. it has a problem, and stays open.</summary>

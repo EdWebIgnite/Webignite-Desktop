@@ -284,7 +284,6 @@
       </Panel>
     </DataTemplate>
 
-    <!-- The newest mail across the inboxes -->
     <!-- A client's quotes and invoices: what is owed, late, waiting or in draft, each opening on a click -->
     <DataTemplate DataType="vm:ClientMoneyBody">
       <DockPanel>
@@ -321,34 +320,9 @@
       </DockPanel>
     </DataTemplate>
 
+    <!-- A mailbox: every inbox, a client's mail or a project's -->
     <DataTemplate DataType="vm:MailBody">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="14" Margin="0,8,0,0">
-          <Button Classes="link" Content="{Binding OpenText}" Command="{Binding OpenMailCommand}" Padding="0" />
-          <Button Classes="link" Content="Write a mail" Command="{Binding WriteCommand}" Padding="0" IsVisible="{Binding CanWrite}" />
-        </StackPanel>
-        <Panel>
-          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" />
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Lines}" Margin="0,0,12,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:MailLine">
-                  <Button Classes="minday" Command="{Binding OpenCommand}" HorizontalContentAlignment="Stretch" Padding="6,5" Margin="-6,0">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding When}" VerticalAlignment="Top" Margin="8,1,0,0" />
-                      <StackPanel>
-                        <TextBlock Text="{Binding From}" FontSize="{DynamicResource Text12x5}" TextTrimming="CharacterEllipsis"
-                                   FontWeight="{Binding Unread, Converter={x:Static v:MyPagesView.Bold}}" />
-                        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
-                      </StackPanel>
-                    </DockPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-        </Panel>
-      </DockPanel>
+      <v:MailboxView DataContext="{Binding Box}" />
     </DataTemplate>
 
     <!-- A small file explorer: a folder opens in place, a file opens on a double-click and drags out -->
