@@ -370,7 +370,7 @@ Save("overview-start");
     toolsArea.Find = "pdf";
     Dispatcher.UIThread.RunJobs();
     Check("Typing finds pages and tools in any area by name or by what they do",
-        toolsArea.Groups.Single().Tiles.Select(t => t.Title).SequenceEqual(["PDF tools", "Page to PDF or picture"]));
+        toolsArea.Groups.Single().Tiles.Select(t => t.Title).SequenceEqual(["PDF tools", "Letters", "Page to PDF or picture"]));
     Save("area-find");
     toolsArea.Find = "";
     vm.AreaTabs[0].PickCommand.Execute(null);
