@@ -43,7 +43,8 @@ public sealed partial class ProjectTimelinePart(ProjectsViewModel page) : ViewMo
     public string VisibleMonth => TimelineDays.Count == 0 ? ""
         : timelineFrom.AddDays((int)(TimelineScrollX / DayWidth)).ToString("MMMM yyyy", CultureInfo.CurrentCulture);
 
-    internal void LoadTimeline(IReadOnlyList<ProjectTask> tasks, IReadOnlyList<Heading> headings, Func<ProjectTask, TaskRow> row)
+    internal void LoadTimeline(IReadOnlyList<ProjectTask> tasks, IReadOnlyList<Heading> headings, Func<ProjectTask, TaskRow> row,
+        IReadOnlyList<ProjectTask> linked)
     {
         TimelineDays.Clear();
         TimelineLanes.Clear();
@@ -58,13 +59,20 @@ public sealed partial class ProjectTimelinePart(ProjectsViewModel page) : ViewMo
         for (var i = 0; i < days; i++)
             TimelineDays.Add(new TimelineDay(from.AddDays(i), i == 0, today));
         foreach (var lane in ProjectTimeline.Lanes(headings, tasks, from))
-            TimelineLanes.Add(new TimelineLaneRow(lane.Title, [.. lane.Bars.Select(b => new TimelineBarRow(row(b.Task), b, page))], page));
+            TimelineLanes.Add(new TimelineLaneRow(lane.Title, [.. lane.Bars.Select(b => new TimelineBarRow(row(b.Task), b, page, Elsewhere(b.Task, linked)))], page));
         foreach (var task in ProjectTimeline.Unscheduled(tasks))
             Unscheduled.Add(row(task));
         OnPropertyChanged(nameof(VisibleMonth));
         OnPropertyChanged(nameof(NoUnscheduled));
         OnPropertyChanged(nameof(NoTimelineBars));
     }
+
+    // The tasks in other projects it waits on or holds up: no arrow can be drawn to those, so the bar has a marker.
+    private IReadOnlyList<TimelineLink> Elsewhere(ProjectTask task, IReadOnlyList<ProjectTask> linked) =>
+    [
+        .. TaskDependencies.BlockedBy(task, linked).Where(t => t.ProjectId != task.ProjectId).Select(t => new TimelineLink(t.Id, "Waits on " + TaskDependencies.Named(t, task, page.ProjectName))),
+        .. TaskDependencies.Blocking(task, linked).Where(t => t.ProjectId != task.ProjectId).Select(t => new TimelineLink(t.Id, "Holds up " + TaskDependencies.Named(t, task, page.ProjectName))),
+    ];
 
     /// <summary>A bar dragged by whole days: moved, or stretched at its start or end.</summary>
     public void DragBar(TimelineBarRow bar, int days, BarEdge edge)
@@ -193,12 +201,22 @@ public sealed class TimelineDay(DateOnly day, bool first, DateOnly today)
     public static double Width => ProjectTimelinePart.DayWidth;
 }
 
+/// <summary>A task in another project that a bar's task waits on or holds up, in words.</summary>
+public sealed record TimelineLink(string TaskId, string Text);
+
 /// <summary>A heading on the timeline, with a row per dated task.</summary>
 public sealed record TimelineLaneRow(string Title, IReadOnlyList<TimelineBarRow> Bars, ProjectsViewModel Page);
 
 /// <summary>A task's bar on the timeline: placed by day, its name inside when there's room, beside it when not.</summary>
-public sealed class TimelineBarRow(TaskRow row, TimelineBar bar, ProjectsViewModel page)
+public sealed class TimelineBarRow(TaskRow row, TimelineBar bar, ProjectsViewModel page, IReadOnlyList<TimelineLink> elsewhere)
 {
+    /// <summary>The tasks in other projects it waits on or holds up.</summary>
+    public IReadOnlyList<TimelineLink> Elsewhere { get; } = elsewhere;
+    public bool HasElsewhere => Elsewhere.Count > 0;
+
+    /// <summary>"Waits on Copy (Brochure)", beside the bar, with how many more.</summary>
+    public string ElsewhereText => Elsewhere.Count == 0 ? "" : Elsewhere[0].Text + (Elsewhere.Count > 1 ? $" and {Elsewhere.Count - 1} more" : "");
+
     public TaskRow Row { get; } = row;
     public TimelineBar Bar { get; } = bar;
     public ProjectsViewModel Page { get; } = page;

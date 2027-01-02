@@ -36,6 +36,7 @@ public static class WhatsNew
         new("2027-01-02-feedback",
         [
             "When you tick off a milestone, or the last task under a heading, Ignis offers a mail that asks the client how it went. Right-click their reply and pick This is feedback for, then type the rating on the project's Client tab. All projects shows the latest rating.",
+            "A task can wait on a task in another project. Under Blocked by, type part of its name or the project's. The Timeline marks it beside the bar, and a click opens the other task.",
         ],
         []),
         new("2027-01-02-back-button",
