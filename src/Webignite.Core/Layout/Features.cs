@@ -12,6 +12,8 @@ public enum Feature
     ProjectGlance,
     ClientNeeds,
     Forms,
+    Feedback,
+    ProjectLinks,
 }
 
 /// <summary>One feature as Settings lists it: the key it is stored under, its name, a line on what it is, and the assistants' tools that belong to it.</summary>
@@ -27,8 +29,10 @@ public static class FeatureCatalogue
     [
         new(Feature.ProjectGlance, "project-glance", "All projects at a glance", "Every running project in one table: status, next milestone, progress, due date and who's on it.", []),
         new(Feature.ProjectPeople, "project-people", "People on projects", "The client's people on each project, with their role and who gets updates.", []),
+        new(Feature.ProjectLinks, "project-links", "Waiting on other projects", "A task can wait on a task in another project, not only in its own.", []),
         new(Feature.ClientNeeds, "client-needs", "Needed from the client", "What each project is waiting on from its client, and a mail with the list.", []),
         new(Feature.Forms, "forms", "Forms and surveys", "Forms run for a project in another tool, such as Google Forms: who they're for, when they close, and a summary of the results.", []),
+        new(Feature.Feedback, "feedback", "Feedback from the client", "Offers a mail that asks the client how it went when a milestone or phase is done, and keeps their replies and ratings with the project.", []),
         new(Feature.Time, "time", "Time", "Log hours with a timer or by hand, see them per client and project, and invoice them.", ["list_time", "log_time"]),
     ];
 

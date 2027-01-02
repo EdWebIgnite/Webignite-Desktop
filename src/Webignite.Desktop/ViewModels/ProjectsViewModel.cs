@@ -970,6 +970,8 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefres
         if (open is null)
             return;
         var tasks = services.Projects.AllTasks(open.Id);
+        // What its tasks wait on can be in another project; read only when one waits, or for the timeline's markers.
+        var linked = IsTimeline || tasks.Any(t => t.BlockedBy.Count > 0) ? services.Projects.LinkTasks(open.Id) : tasks;
         ProjectTags = ProjectRules.AllTags(tasks);
         TagFilters = [new Choice<string?>("Any tag", null), .. ProjectTags.Select(t => new Choice<string?>(t, t))];
         OnPropertyChanged(nameof(TagFilters));
@@ -992,7 +994,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefres
             IsPicked = picked.Contains(task.Id),
             IsExpanded = expanded.Contains(task.Id),
             CommentCount = commentCounts.GetValueOrDefault(task.Id),
-            WaitingTip = TaskDependencies.WaitingOn(task, tasks),
+            WaitingTip = TaskDependencies.WaitingOn(task, linked, ProjectName),
             FieldCells = FieldsPart.CellsFor(task),
         };
         FieldsPart.LoadFieldHeaders();
@@ -1043,10 +1045,10 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefres
         {
             IsOpen = task.Id == Detail?.Task.Id,
             CommentCount = commentCounts.GetValueOrDefault(task.Id),
-            WaitingTip = TaskDependencies.WaitingOn(task, tasks),
+            WaitingTip = TaskDependencies.WaitingOn(task, linked, ProjectName),
             FieldCells = FieldsPart.CellsFor(task),
         };
-        TimelinePart.LoadTimeline(shown, headings, Plain);
+        TimelinePart.LoadTimeline(shown, headings, Plain, linked);
         TimelinePart.LoadCalendar(shown, Plain);
         Summary = SummaryOf(tasks);
         if (HasFilter)

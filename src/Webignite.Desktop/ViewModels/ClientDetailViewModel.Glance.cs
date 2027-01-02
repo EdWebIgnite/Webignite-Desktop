@@ -3,6 +3,7 @@ using Webignite.Core.Calendar;
 using Webignite.Core.Clients;
 using Webignite.Core.Documents;
 using Webignite.Core.Mail;
+using Webignite.Core.Notes;
 using Webignite.Core.Projects;
 using Webignite.Core.Tasks;
 
@@ -75,6 +76,9 @@ public partial class ClientDetailViewModel
                 break;
             case CalendarEvent ev:
                 OpenEvent(ev);
+                break;
+            case Note note:
+                services.Go.Note(note.Id);
                 break;
         }
     }

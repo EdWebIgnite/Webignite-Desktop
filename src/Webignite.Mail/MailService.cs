@@ -503,6 +503,8 @@ public sealed class MailService(LocalStore store, ISecretStore secrets, MailToke
     // The question as the server is asked it; null when it names nobody.
     private static SearchQuery? Query(MailAsk ask)
     {
+        if (ask.Keyword is { Length: > 0 } keyword)
+            return SearchQuery.HasKeyword(keyword);
         var who = ask.Who.Where(w => w.Trim().Length > 0)
             .Select(w => ask.FromOnly ? (SearchQuery)SearchQuery.FromContains(w) : SearchQuery.FromContains(w).Or(SearchQuery.ToContains(w)).Or(SearchQuery.CcContains(w)))
             .Aggregate((SearchQuery?)null, (all, one) => all is null ? one : all.Or(one));

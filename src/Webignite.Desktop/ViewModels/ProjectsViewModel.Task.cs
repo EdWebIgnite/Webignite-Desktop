@@ -110,6 +110,9 @@ public sealed partial class ProjectsViewModel
         detail.LoadSubtasks();
     }
 
+    /// <summary>A project's name, for a task shown beside another project's.</summary>
+    internal string? ProjectName(string id) => services.Projects.Get(id)?.Name;
+
     /// <summary>Finds mail to link, by words in its subject, sender or text. Read off the screen's thread.</summary>
     internal async Task<IReadOnlyList<MailSummary>> FindMailAsync(string words)
     {
@@ -613,7 +616,7 @@ public sealed partial class TaskDetail : ObservableObject
     partial void OnDoneChanged(bool value)
     {
         Change(t => t with { Done = value });
-        if (value && !loading && TaskDependencies.WaitingOn(Task, services.Projects.AllTasks(Task.ProjectId)) is { Length: > 0 } waiting)
+        if (value && !loading && TaskDependencies.WaitingOn(Task, services.Projects.LinkTasks(Task.ProjectId), page.ProjectName) is { Length: > 0 } waiting)
             page.Tell($"Done, though it was still waiting on {waiting}.");
     }
     partial void OnAssignedToChanged(Choice<string?>? value)

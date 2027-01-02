@@ -1,0 +1,290 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Webignite.Desktop.Controls">
+  <!-- Mail's own styles: the Mail page's, the open mail's (MailReaderView) and those of the mailbox on a client's page and
+       on My pages (MailboxView). Kept on each of those, not on the app, so no other page tries them. -->
+  <!-- The sender's client and contact beside their name in the reader: small rounded chips. -->
+  <Style Selector="Button.senderchip">
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <!-- A mailbox's Edit and New folder show while the pointer is on that mailbox. -->
+  <Style Selector="StackPanel.mailbox > Button.onhover, StackPanel.mailbox > DockPanel > Button.onhover">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.mailbox:pointerover > Button.onhover, StackPanel.mailbox:pointerover > DockPanel > Button.onhover">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <!-- Folders at Thunderbird's size: small type, small icons, rows close together, so a long list is seen at once. -->
+  <Style Selector="Button.folder">
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <!-- Palette hover and press, not Fluent's own grey, which doesn't match the dark looks. -->
+  <Style Selector="Button.folder:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="Button.folder:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+  </Style>
+  <Style Selector="Button.folder.current">
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+  </Style>
+  <Style Selector="Button.folder.current TextBlock.name">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.folder.drop">
+    <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
+  </Style>
+  <Style Selector="Button.folder c|Icon.foldericon">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
+  <Style Selector="Button.folder.important c|Icon.foldericon">
+    <Setter Property="Foreground" Value="{DynamicResource Important}" />
+  </Style>
+  <Style Selector="Button.newfolder">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
+  <!-- Set here rather than on the parts themselves, so a style (Styles/Looks) can lay its own over them. -->
+  <Style Selector="Border.folderpane">
+    <Setter Property="Background" Value="{DynamicResource Canvas}" />
+  </Style>
+  <Style Selector="StackPanel.mailbox">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="StackPanel.listhead">
+    <Setter Property="Margin" Value="10,8,10,6" />
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="Grid.mailrow > StackPanel">
+    <Setter Property="Spacing" Value="7" />
+  </Style>
+  <!-- A row is the sender and the subject, as Thunderbird's; a line of the mail only when picked in the list's menu. -->
+  <Style Selector="ListBox.messages TextBlock.preview">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ListBox.messages.previews TextBlock.preview">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <!-- The message list as Thunderbird's cards view: each mail a card with a thin edge and small round corners, a
+       few pixels apart on the page colour; the sender in bold over the subject. The card itself shows hover and the
+       open mail, not the row behind it. -->
+  <Style Selector="ListBox.messages">
+    <Setter Property="Background" Value="{DynamicResource Canvas}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0,3" />
+  </Style>
+  <Style Selector="ListBox.messages ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="4,0,4,5" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="ListBox.messages ListBoxItem /template/ ContentPresenter, ListBox.messages ListBoxItem:pointerover /template/ ContentPresenter, ListBox.messages ListBoxItem:selected /template/ ContentPresenter, ListBox.messages ListBoxItem:selected:pointerover /template/ ContentPresenter, ListBox.messages ListBoxItem:selected:focus-within /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.messages ListBoxItem:pointerover Border.mailcard">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+  </Style>
+  <!-- The open message sits a little above the rows round it. -->
+  <Style Selector="ListBox.messages ListBoxItem:selected">
+    <Setter Property="ZIndex" Value="1" />
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="ListBox.messages ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <!-- Conversations: the count beside the sender in the list -->
+  <Style Selector="Border.threadcount">
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The sender's address beside their name: muted words, a hand and a soft fill under the mouse, copied on a click. -->
+<Style Selector="Button.copyaddress">
+  <Setter Property="Background" Value="Transparent" />
+  <Setter Property="BorderThickness" Value="0" />
+  <Setter Property="Padding" Value="4,1" />
+  <Setter Property="CornerRadius" Value="4" />
+  <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+  <Setter Property="Cursor" Value="Hand" />
+</Style>
+<Style Selector="Button.copyaddress:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Setter Property="Background" Value="{DynamicResource Surface2}" />
+  <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+</Style>
+  <Style Selector="Button.attachchip">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="8,1,2,1" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="TextBlock.who.unread">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.mailcard">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="12,9,12,17" />
+  </Style>
+  <!-- Unread mail: the dot, and the card's edge in the accent. -->
+  <Style Selector="Border.mailcard.unread">
+    <Setter Property="BorderBrush" Value="{DynamicResource InvoiceTint}" />
+  </Style>
+  <Style Selector="ListBox.messages ListBoxItem:selected Border.mailcard">
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+  </Style>
+  <Style Selector="ListBox.messages ListBoxItem:selected:focus-within Border.mailcard">
+    <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
+  </Style>
+  <!-- Calm rows: the sender a touch larger than the subject, both in the palette's softer text colour, not pure
+       white on the dark looks; unread shows by the dot, the left edge and a bolder sender. -->
+  <Style Selector="Grid.mailrow TextBlock.subject">
+    <Setter Property="FontSize" Value="{DynamicResource Text13}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Grid.mailrow TextBlock.who">
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Grid.mailrow.unread TextBlock.who">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Grid.mailrow.unread TextBlock.subject">
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <!-- The open mail's subject: smaller and softer than a page heading -->
+  <!-- The open mail's buttons: our own look, at Thunderbird's size, so the header stays one short row. -->
+  <Style Selector="Button.readbtn">
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+  <Style Selector="Button.readicon">
+    <Setter Property="Padding" Value="6,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+  <Style Selector="TextBlock.readersubject">
+    <Setter Property="FontSize" Value="{DynamicResource Text15}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource SoftText}" />
+  </Style>
+  <!-- Where a dragged mailbox will go: a line above or below another -->
+  <Style Selector="Border.mailboxdrop">
+    <Setter Property="Height" Value="2" />
+    <Setter Property="Margin" Value="4,0,4,2" />
+    <Setter Property="CornerRadius" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource DropMark}" />
+  </Style>
+  <!-- A mailbox's name: a click opens its Inbox. Its arrow, to the left, drops the folders down. -->
+  <Style Selector="Button.mailboxfold">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="2,7,4,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mailboxfold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+  </Style>
+  <Style Selector="Button.folderfold">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Width" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.folderfold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.mailboxhead">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,4" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.mailboxhead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+  </Style>
+  <Style Selector="Button.mailboxhead.current">
+    <Setter Property="Background" Value="{DynamicResource TableHead}" />
+  </Style>
+  <!-- Quick filters above the list -->
+  <Style Selector="Button.filterchip">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line2}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="FontSize" Value="{DynamicResource Text12}" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
+  <Style Selector="Button.filterchip.chosen">
+    <Setter Property="Background" Value="{DynamicResource Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryLine}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+  </Style>
+  <Style Selector="Button.filterchip.chosen:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+  </Style>
+  <!-- The icon buttons above the open message -->
+  <Style Selector="Button.swatch">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.swatch.chosen">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="Border.categorytag">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="8,2" />
+  </Style>
+  <Style Selector="Border.editor">
+    <Setter Property="Padding" Value="12" />
+  </Style>
+  <Style Selector="Border.unreaddot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="{DynamicResource InvoiceTint}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.mailtag">
+    <Setter Property="Background" Value="{DynamicResource InvoiceSoft}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="6,1" />
+  </Style>
+</Styles>

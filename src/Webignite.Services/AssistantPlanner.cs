@@ -152,7 +152,7 @@ public sealed class AssistantPlanner
             Line(found, owner, tasks),
             found.Notes,
             [.. tasks.Where(t => t.ParentId == found.Id).Select(t => Line(t, owner, tasks))],
-            [.. TaskDependencies.Blocking(found, tasks).Select(t => t.Title)],
+            [.. TaskDependencies.Blocking(found, projects.LinkTasks(owner.Id)).Select(t => TaskDependencies.Named(t, found, ProjectName))],
             [.. projects.Comments(found.Id).Select(c => new CommentLine(Team().NameOf(c.Created.By), clock.When(c.Created.At), c.Text))],
             [.. found.Attachments.Select(a => a.FileName)]);
     }
@@ -500,12 +500,14 @@ public sealed class AssistantPlanner
             tasks.Count(t => !t.Done && t.Due < Today));
     }
 
+    private string? ProjectName(string id) => projects.Get(id)?.Name;
+
     private TaskLine Line(ProjectTask task, Project project, IReadOnlyList<ProjectTask> tasks)
     {
         var headings = projects.Headings(project.Id);
         return new TaskLine(task.Id, task.Title, project.Name, headings.FirstOrDefault(h => h.Id == task.HeadingId)?.Name, NameOf(task.AssignedTo),
             AssistantLookup.Day(task.Start), AssistantLookup.Day(task.Due), task.Done, ProjectRules.Label(task.Priority), task.Tags, task.Milestone,
-            [.. TaskDependencies.BlockedBy(task, tasks).Where(t => !t.Done).Select(t => t.Title)],
+            task.BlockedBy.Count == 0 ? [] : [.. TaskDependencies.BlockedBy(task, projects.LinkTasks(project.Id)).Where(t => !t.Done).Select(t => TaskDependencies.Named(t, task, ProjectName))],
             task.ParentId is null ? ProjectRules.SubtaskCount(tasks.Where(t => t.ParentId == task.Id)) is { Length: > 0 } count ? count : null : null,
             project.CustomFields.Where(f => task.Values.ContainsKey(f.Id))
                 .ToDictionary(f => f.Name, f => CustomFields.Show(f, task.Values[f.Id], CultureInfo.InvariantCulture)),

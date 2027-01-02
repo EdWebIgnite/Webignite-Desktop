@@ -1202,8 +1202,8 @@ SaveLooks("client");
     var detail = vm.Clients.Detail!;
     Dispatcher.UIThread.RunJobs();
     var rows = window.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldSection>().ToList();
-    Check("A client's page has its details and nine rows that fold, with At a glance, To-do and Quotes open at first",
-        rows.Count == 9 && rows.Where(r => r.IsOpen).Select(r => r.Key).SequenceEqual(["glance", "todo", "documents"]) && rows.All(r => !string.IsNullOrEmpty(r.Summary)));
+    Check("A client's page has its details and ten rows that fold, with At a glance, To-do and Quotes open at first",
+        rows.Count == 10 && rows.Where(r => r.IsOpen).Select(r => r.Key).SequenceEqual(["glance", "todo", "documents"]) && rows.All(r => !string.IsNullOrEmpty(r.Summary)));
     var mailRow = rows.First(r => r.Key == "mail");
     var header = mailRow.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.Name == "PART_Header");
     header.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
@@ -1218,7 +1218,7 @@ SaveLooks("client");
     Dispatcher.UIThread.RunJobs();
     Check("The order and what's open are the same for the next client", vm.Clients.Detail!.Sections.Layout.Order[0] == "logins"
         && !vm.Clients.Detail.Sections.IsOpen("mail"));
-    vm.Clients.Detail.Sections.MoveTo("logins", 8);
+    vm.Clients.Detail.Sections.MoveTo("logins", 9);
     vm.Clients.OpenCommand.Execute(vm.Clients.Rows[0]);
     Dispatcher.UIThread.RunJobs();
 }
@@ -5759,8 +5759,9 @@ SaveLooks("projects");
         Save("task-dependencies");
         window.Width = 1280;
         projectsPage.OpenTaskById(colourTask.Id);
+        projectsPage.Detail!.FindDependencies();
         Check("The task held up says so, and can't wait on the one waiting on it", projectsPage.Detail!.BlockingText == "Holding up: Build the five pages"
-            && projectsPage.Detail.DependencyChoices().All(t => t.Id != pages.Id));
+            && projectsPage.Detail.DependencyChoices.All(t => t.Id != pages.Id));
         services.Projects.RemoveDependency(pages.Id, colourTask.Id);
         projectsPage.CloseTaskCommand.Execute(null);
         projectsPage.Refresh();
@@ -6572,8 +6573,16 @@ SaveLooks("planner-home");
             && vm.Sidebar.Items.OfType<MyPageLink>().Any(l => l.Title == "Monday"));
         myPages.AddWidget(WidgetKind.NeedsYou);
         myPages.AddWidget(WidgetKind.Mail);
+        // A mailbox reads its mail off the screen's thread.
+        MailboxViewModel Mailbox(WidgetKind kind)
+        {
+            var box = ((MailBody)myPages.Widgets.Single(w => w.Kind == kind).Body).Box;
+            Wait(box.Loaded, "A mailbox on My pages reads its mail");
+            return box;
+        }
+        Mailbox(WidgetKind.Mail);
         Check("Needs you and the mail widget show what Overview and Mail have", myPages.Widgets.Single(w => w.Kind == WidgetKind.NeedsYou).Body is NeedsYouBody { Lines.Count: > 0 }
-            && myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail).Body is MailBody { Lines.Count: > 0 } mailBody && mailBody.Title!.StartsWith("Mail inbox", StringComparison.Ordinal));
+            && myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail).Body is MailBody { Box.Mail.Messages.Count: > 0 } mailBody && mailBody.Title!.StartsWith("Mail inbox", StringComparison.Ordinal));
         savedPage = services.Settings.MyPages.Single();
         Check("Widgets go on the grid without overlapping", savedPage.Widgets.All(x => savedPage.Widgets.All(y => x.Id == y.Id || !MyPages.Overlap(x, y))));
         Check("The project widget shows the project's open tasks", myPages.Widgets.Single(w => w.Kind == WidgetKind.Project).Body is TasksBody { Lines.Count: > 0 } projectBody
@@ -6707,10 +6716,10 @@ SaveLooks("planner-home");
         {
             myPages.AddWidget(WidgetKind.ClientMail, services.Clients.List().First(c => c.Name == "Fairfield Physio").Id);
             WidgetViewModel Of(WidgetKind kind) => myPages.Widgets.Single(w => w.Kind == kind);
-            var clientMail = (MailBody)Of(WidgetKind.ClientMail).Body;
+            var clientMail = Mailbox(WidgetKind.ClientMail);
             Check("A client's mail widget lists the mail to and from that client only, wherever it is filed",
-                clientMail.IsForClient && clientMail.Lines.Count > 0 && clientMail.Lines.All(l => l.From.Contains("Lucy", StringComparison.Ordinal) || l.From.Contains("Eddie", StringComparison.Ordinal))
-                && clientMail.Title!.StartsWith("Mail, Fairfield Physio", StringComparison.Ordinal));
+                clientMail.Mail.Messages.Count > 0 && clientMail.Mail.Messages.All(m => m.ClientName == "Fairfield Physio" || m.Who.Contains("Lucy", StringComparison.Ordinal))
+                && clientMail.Heading.StartsWith("Mail, Fairfield Physio", StringComparison.Ordinal));
             // Heading, body and top line each take a colour of their own.
             Of(WidgetKind.NeedsYou).Wear(new TileLook { Head = "#FBCFC0", Body = "#FDDDBE" });
             Of(WidgetKind.Mail).Wear(new TileLook { Head = "#C6E3F7" });
@@ -6812,18 +6821,17 @@ SaveLooks("planner-home");
             Check("A client's quotes and invoices widget names the client and sums up what they owe",
                 money.Title == "Quotes and invoices, " + money.Client?.Name && money.Summary.Length > 0 && (money.IsEmpty || money.Rows.Count > 0));
             var pageMail = myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail);
-            var lines = ((MailBody)pageMail.Body).Lines.Select(l => l.Subject).ToList();
+            var lines = Mailbox(WidgetKind.Mail).Mail.Messages.Select(l => l.Summary.Subject).ToList();
             Check("On a project's page the mail widget lists only the mail filed under the project",
-                lines.Count == 2 && filed.All(f => lines.Contains(f.Subject.Length > 0 ? f.Subject : "(no subject)")) && pageMail.Title.StartsWith("Mail, " + project.Name, StringComparison.Ordinal)
-                && pageMail.CanKeepTo && !myPages.Widgets.Single(w => w.Kind == WidgetKind.Note).CanKeepTo);
+                lines.Count == 2 && filed.All(f => lines.Contains(f.Subject)) && pageMail.Title.StartsWith("Mail, " + project.Name, StringComparison.Ordinal)
+                && !pageMail.CanKeepTo && !myPages.Widgets.Single(w => w.Kind == WidgetKind.Note).CanKeepTo);
             Check("Today and Needs you on a project's page say whose they are",
                 myPages.Widgets.Single(w => w.Kind == WidgetKind.Today).Title == "Today, " + project.Name
                 && myPages.Widgets.Single(w => w.Kind == WidgetKind.NeedsYou) is { CanKeepTo: true } needs && needs.Title == "Needs you, " + project.Name);
             Save("my-pages-for-project");
-            pageMail.ToggleKeepToCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            Check("Switched to everything, the mail widget lists the whole inbox again",
-                myPages.Widgets.Single(w => w.Kind == WidgetKind.Mail) is { KeepToText: "Everything", Body: MailBody { Lines.Count: > 2 } });
+            ((MailBody)pageMail.Body).Box.Picks!().First(p => p.Header == "Whole inbox").Run!().Forget("Picking the whole inbox");
+            Check("Whole inbox picked on it, the mail widget lists the whole inbox",
+                Mailbox(WidgetKind.Mail) is { PickText: "Whole inbox", Mail.Messages.Count: > 2 });
             myPages.DeletePageCommand.Execute(null);
             services.Store.SaveMailSummaries(inbox.Take(2));
             Dispatcher.UIThread.RunJobs();

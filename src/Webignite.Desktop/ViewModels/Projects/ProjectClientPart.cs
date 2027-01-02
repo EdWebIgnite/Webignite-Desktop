@@ -12,9 +12,10 @@ public sealed partial class ProjectClientPart(AppServices services, ProjectsView
 {
     public ProjectNeedsPart Needs { get; } = new(services, page);
     public ProjectFormsPart Forms { get; } = new(services, page);
+    public ProjectFeedbackPart Feedback { get; } = new(services, page);
 
     /// <summary>The tab is there: one of its cards is switched on, and the project has a client or something kept here.</summary>
-    public bool Shows => (Needs.Shows || Forms.Shows) && page.open is { } project
+    public bool Shows => (Needs.Shows || Forms.Shows || Feedback.Shows) && page.open is { } project
         && (project.ClientId is not null || project.People.Count > 0 || project.NeedsMailed is not null
             || services.Projects.AllTasks(project.Id).Any(t => (t.ClientNeed && Needs.Shows) || (t.IsForm && Forms.Shows)));
 
@@ -35,6 +36,7 @@ public sealed partial class ProjectClientPart(AppServices services, ProjectsView
             return;
         Needs.Load();
         Forms.Load();
+        Feedback.Load();
     }
 
     /// <summary>What was half typed here for the project.</summary>
@@ -56,6 +58,8 @@ public sealed partial class ProjectClientPart(AppServices services, ProjectsView
                 Lines.Add(new ClientLine("Needed from the client", ClientNeeds.Count(tasks, today), tasks.Any(t => ClientNeeds.IsLate(t, today))));
             if (Forms.Shows)
                 Lines.Add(new ClientLine("Forms and surveys", ProjectForms.Count(tasks), tasks.Any(t => ProjectForms.IsPast(t, today))));
+            if (Feedback.Shows && services.Projects.Get(project.Id) is { } stored)
+                Lines.Add(new ClientLine("Feedback", ProjectFeedback.Summary(stored), false));
         }
         OnPropertyChanged(nameof(Shows));
         OnPropertyChanged(nameof(HasLines));
