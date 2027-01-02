@@ -296,6 +296,21 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IHasSpot, IRefresh
         shown.Dispose();
     }
 
+    /// <summary>Whose mail a mailbox on this page shows.</summary>
+    internal Webignite.Core.Mail.MailScope MailOf(Widget widget) => page is null ? Webignite.Core.Mail.MailScope.Inbox : MyPages.MailOf(page, widget);
+
+    /// <summary>Another inbox, client or project picked on a mailbox: kept with the page, and built again to show it.</summary>
+    internal void SetMailOf(string widgetId, Webignite.Core.Mail.MailScope scope)
+    {
+        if (page is null || Widgets.FirstOrDefault(w => w.Id == widgetId) is not { } shown)
+            return;
+        Save(MyPages.SetMailOf(page, widgetId, scope));
+        if (page.Widgets.FirstOrDefault(w => w.Id == widgetId) is not { } widget)
+            return;
+        Widgets[Widgets.IndexOf(shown)] = Made(page, widget);
+        shown.Dispose();
+    }
+
     public void RemoveWidget(WidgetViewModel widget)
     {
         if (page is null)
@@ -505,7 +520,8 @@ public sealed partial class WidgetViewModel : ObservableObject, IDisposable
         Body = body;
         Id = widget.Id;
         Kind = widget.Kind;
-        CanKeepTo = pageIsFor is not null && MyPages.Follows(widget.Kind);
+        // A mailbox has a choice of its own for whose mail it shows.
+        CanKeepTo = pageIsFor is not null && MyPages.Follows(widget.Kind) && widget.Kind != WidgetKind.Mail;
         this.pageIsFor = pageIsFor ?? "";
         Everything = widget.Everything;
         Place(widget);

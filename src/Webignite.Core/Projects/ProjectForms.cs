@@ -64,12 +64,9 @@ public static class ProjectForms
     /// <summary>The link as it is kept: with https:// when it was typed without. Null with the problem when it isn't a web address.</summary>
     public static (string? Link, string? Problem) TidyLink(string typed)
     {
-        var link = typed.Trim();
-        if (link.Length == 0)
+        if (typed.Trim().Length == 0)
             return ("", null);
-        if (!link.Contains("://", StringComparison.Ordinal))
-            link = "https://" + link;
-        return Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http" && uri.Host.Contains('.', StringComparison.Ordinal) && !link.Contains(' ', StringComparison.Ordinal)
+        return ProjectOverview.Address(typed) is { } link && !link.Contains(' ', StringComparison.Ordinal)
             ? (link, null)
             : (null, "That link isn't a web address. Copy it from the form's Share or Send button.");
     }

@@ -1,7 +1,7 @@
 namespace Webignite.Core.Projects;
 
 /// <summary>A column of All projects that the rows can be sorted by.</summary>
-public enum GlanceSort { Name, Client, Status, Milestone, Progress, Due, Updated, Overdue, Needed }
+public enum GlanceSort { Name, Client, Status, Milestone, Progress, Due, Updated, Overdue, Needed, Feedback }
 
 /// <summary>How All projects groups its rows.</summary>
 public enum GlanceGroup { None, Status, Client }
@@ -46,6 +46,10 @@ public sealed record GlanceRow(
     /// <summary>What is still needed from the client, and how much of it is past the day it was needed by.</summary>
     public int Needed { get; init; }
     public int NeededLate { get; init; }
+
+    /// <summary>The client's latest rating, 1 to 5 (<see cref="ProjectFeedback"/>), and whether a reply is still awaited.</summary>
+    public int? Rating => ProjectFeedback.Latest(Project);
+    public bool FeedbackWaiting => Project.Feedback.Any(ProjectFeedback.IsWaiting);
 }
 
 /// <summary>The rules for All projects: every running project in one table, sorted, filtered and grouped.</summary>
@@ -118,6 +122,8 @@ public static class ProjectGlance
             // The most recent update first, the way it's read; descending puts the longest silent first.
             GlanceSort.Updated => By(list, r => r.LastUpdate is null, r => r.LastUpdate ?? DateTimeOffset.MinValue, !descending),
             GlanceSort.Overdue => By(list, _ => false, r => r.Overdue, !descending),
+            // The lowest rating first, the way a problem is looked for.
+            GlanceSort.Feedback => By(list, r => r.Rating is null, r => r.Rating ?? 0, descending),
             GlanceSort.Needed => By(list, _ => false, r => r.Needed, !descending),
             _ => By(list, _ => false, r => r.Project.Name.ToUpperInvariant(), descending),
         };

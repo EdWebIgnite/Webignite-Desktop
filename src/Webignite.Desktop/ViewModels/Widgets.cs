@@ -45,8 +45,7 @@ public abstract partial class WidgetBody : ObservableObject, IDisposable
         WidgetKind.Timer => new TimerBody(services),
         WidgetKind.Client => new ClientBody(services, widget.Target),
         WidgetKind.NeedsYou => new NeedsYouBody(services, focus),
-        WidgetKind.Mail => focus is null ? new MailBody(services) : new MailBody(services, focus),
-        WidgetKind.ClientMail => new MailBody(services, widget.Target),
+        WidgetKind.Mail or WidgetKind.ClientMail => new MailBody(widget, page.MailOf(widget), services, page),
         WidgetKind.ClientMoney => new ClientMoneyBody(services, widget.Target),
         WidgetKind.ProjectProgress => new ProgressBody(services, widget.Target),
         WidgetKind.MoneySums => new ToolBody(page.Tools.MoneySums),
@@ -800,148 +799,86 @@ public sealed partial class NeedsYouBody : WidgetBody
     }
 }
 
-/// <summary>A mail in the inbox widget: who from, what about, when; a click opens it in Mail.</summary>
-public sealed partial class MailLine(Webignite.Core.Mail.MailSummary mail, AppServices services)
+/// <summary>
+/// A mailbox: every inbox, a client's mail or the mail filed under a project, as picked on it. Mail is read, answered
+/// and filed here (<see cref="MailboxViewModel"/>).
+/// </summary>
+public sealed class MailBody : WidgetBody
 {
-    public string From => mail.From is { } from ? string.IsNullOrWhiteSpace(from.Name) ? from.Address : from.Name! : "";
-    public string Subject => mail.Subject.Length > 0 ? mail.Subject : "(no subject)";
-    public bool Unread => !mail.Seen;
-
-    public string When => mail.Date.LocalDateTime.Date == DateTime.Today
-        ? mail.Date.LocalDateTime.ToString("HH:mm", CultureInfo.CurrentCulture)
-        : mail.Date.LocalDateTime.ToString("d MMM", CultureInfo.CurrentCulture);
-
-    [RelayCommand]
-    private void Open() => services.Go.Mail(mail);
-}
-
-/// <summary>The newest mail across every inbox, unread in bold; or, given a client, the newest mail to and from that client in any folder.</summary>
-public sealed partial class MailBody : WidgetBody
-{
-    private const int Shown = 30;
     private readonly AppServices services;
-    private readonly string? clientId;
-    private readonly bool forClient;
-    private readonly string? projectId;
+    private readonly MyPagesViewModel page;
+    private readonly string widgetId;
+    private readonly (string? Project, string? Client) pageIsFor;
 
-    public MailBody(AppServices services)
+    public MailBody(Widget widget, Webignite.Core.Mail.MailScope scope, AppServices services, MyPagesViewModel page)
     {
         this.services = services;
-        Refresh();
+        this.page = page;
+        widgetId = widget.Id;
+        var project = page.ForProject is { } id ? services.Projects.Get(id) : null;
+        pageIsFor = (project?.Id, page.ForClient ?? project?.ClientId);
+        Box = new MailboxViewModel(services, scope) { Picks = Picks, PickText = Said(scope) };
+        Box.PropertyChanged += HeadingChanged;
     }
 
-    /// <summary>
-    /// The inbox widget on a page for a project or client: the mail filed under the project, or with only a
-    /// client, the mail to and from them.
-    /// </summary>
-    public MailBody(AppServices services, PageFocus focus)
+    public MailboxViewModel Box { get; }
+
+    public override string? Title => Box.Heading;
+
+    public override void Refresh() => Box.Mail.Reload();
+
+    private void HeadingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        this.services = services;
-        projectId = focus.ProjectId;
-        clientId = focus.ClientId;
-        forClient = projectId is null;
-        Refresh();
+        if (e.PropertyName == nameof(MailboxViewModel.Heading))
+            OnPropertyChanged(nameof(Title));
     }
 
-    public MailBody(AppServices services, string? clientId)
+    private string Said(Webignite.Core.Mail.MailScope scope) => scope.Kind switch
     {
-        this.services = services;
-        this.clientId = clientId;
-        forClient = true;
-        Refresh();
-    }
+        Webignite.Core.Mail.MailScopeKind.Project => scope.Id == pageIsFor.Project ? "This project's mail" : services.Projects.Get(scope.Id!)?.Name ?? "A project's mail",
+        Webignite.Core.Mail.MailScopeKind.Client => scope.Id == pageIsFor.Client ? "This client's mail" : services.Clients.Get(scope.Id!)?.Called ?? "A client's mail",
+        _ => "Whole inbox",
+    };
 
-    public ObservableCollection<MailLine> Lines { get; } = [];
-
-    [ObservableProperty] public partial string Heading { get; private set; } = "Mail inbox";
-    [ObservableProperty] public partial bool IsEmpty { get; private set; }
-
-    /// <summary>What to say when there is nothing to list.</summary>
-    [ObservableProperty] public partial string EmptyText { get; private set; } = "No mail here yet. Add a mailbox under Mail.";
-
-    /// <summary>The client whose mail this is; null for the inbox widget, or when the client has gone.</summary>
-    public Client? Client { get; private set; }
-    public bool IsForClient => forClient;
-    public bool CanWrite => Client is { Email.Length: > 0 };
-    public string OpenText => projectId is not null ? "Open in Mail" : forClient ? "Open the client" : "Open Mail";
-
-    public override string? Title => Heading;
-
-    public override void Refresh()
+    // Whose mail to show: the page's own project and client first, then any other, and where to open it in full.
+    private List<MailMenuItem> Picks()
     {
-        Lines.Clear();
-        if (projectId is not null)
-            ShowProject();
-        else if (forClient)
-            ShowClient();
-        else
+        MailMenuItem Pick(string name, Webignite.Core.Mail.MailScope scope) => new(name, () =>
         {
-            var inbox = Summaries.Inbox(services, Shown);
-            foreach (var mail in inbox.OrderByDescending(m => m.Date).Take(Shown))
-                Lines.Add(new MailLine(mail, services));
-            var unread = inbox.Count(m => !m.Seen);
-            Heading = unread == 0 ? "Mail inbox" : $"Mail inbox, {unread} unread";
-        }
-        IsEmpty = Lines.Count == 0;
-        OnPropertyChanged(nameof(Title));
-        OnPropertyChanged(nameof(CanWrite));
+            page.SetMailOf(widgetId, scope);
+            return Task.CompletedTask;
+        }) { Checked = scope == Box.Scope };
+        var items = new List<MailMenuItem> { Pick("Whole inbox", Webignite.Core.Mail.MailScope.Inbox) };
+        if (pageIsFor.Project is { } project)
+            items.Add(Pick("This project's mail", Webignite.Core.Mail.MailScope.Project(project)));
+        if (pageIsFor.Client is { } client)
+            items.Add(Pick("This client's mail", Webignite.Core.Mail.MailScope.Client(client)));
+        items.Add(MailMenuItem.Separator);
+        List<MailMenuItem> projects = [.. page.ProjectChoices().Select(p => Pick(p.Name, Webignite.Core.Mail.MailScope.Project(p.Id)))];
+        List<MailMenuItem> clients = [.. page.ClientChoices().Select(c => Pick(c.Name, Webignite.Core.Mail.MailScope.Client(c.Id)))];
+        items.Add(new("A project's mail") { Items = projects, IsEnabled = projects.Count > 0 });
+        items.Add(new("A client's mail") { Items = clients, IsEnabled = clients.Count > 0 });
+        items.Add(MailMenuItem.Separator);
+        items.Add(Box.Scope.Kind == Webignite.Core.Mail.MailScopeKind.Client && Box.Client is not null ? new("Open the client", Open) : new("Open in Mail", Open));
+        return items;
     }
 
-    // Mail filed under the project, in whichever folder it sits, newest first.
-    private void ShowProject()
+    private Task Open()
     {
-        Client = clientId is null ? null : services.Clients.Get(clientId);
-        var project = services.Projects.Get(projectId!);
-        var name = project?.Name ?? "this project";
-        var focus = new PageFocus(clientId, projectId);
-        var found = services.Store.FindMail(services.Store.ListMailAccounts().Select(a => a.Id), m => focus.Holds(m, null), Shown);
-        foreach (var mail in found.OrderByDescending(m => m.Date).Take(Shown))
-            Lines.Add(new MailLine(mail, services));
-        var unread = found.Count(m => !m.Seen);
-        Heading = unread == 0 ? $"Mail, {name}" : $"Mail, {name}, {unread} unread";
-        EmptyText = project is null
-            ? "This project is no longer in the app."
-            : "No mail filed under this project yet. In Mail, right-click a mail and pick File under a project.";
-    }
-
-    // Mail to or from the client's own addresses and domain, wherever it was filed, newest first.
-    private void ShowClient()
-    {
-        Client = clientId is null ? null : services.Clients.List().FirstOrDefault(c => c.Id == clientId);
-        if (Client is not { } client)
-        {
-            Heading = "A client's mail";
-            EmptyText = "This client is no longer in the app.";
-            return;
-        }
-        var theirs = new Webignite.Core.Mail.ClientMail(client);
-        var found = theirs.IsEmpty ? [] : services.Store.FindMail(services.Store.ListMailAccounts().Select(a => a.Id), theirs.Matches, Shown);
-        foreach (var mail in found.OrderByDescending(m => m.Date).Take(Shown))
-            Lines.Add(new MailLine(mail, services));
-        var unread = found.Count(m => !m.Seen);
-        Heading = unread == 0 ? $"Mail, {client.Name}" : $"Mail, {client.Name}, {unread} unread";
-        EmptyText = theirs.IsEmpty
-            ? "This client has no email address or website yet, so their mail can't be told apart. Add one on the client."
-            : "No mail to or from this client yet.";
-    }
-
-    [RelayCommand]
-    private void OpenMail()
-    {
-        if (projectId is not null)
-            services.Go.MailGroup(Webignite.Core.Mail.MailProjects.Keyword(projectId));
-        else if (!forClient)
-            services.Go.To(Page.Mail);
-        else if (Client is { } client)
+        if (Box.Scope is { Kind: Webignite.Core.Mail.MailScopeKind.Project, Id: { } project })
+            services.Go.MailGroup(Webignite.Core.Mail.MailProjects.Keyword(project));
+        else if (Box.Scope.Kind == Webignite.Core.Mail.MailScopeKind.Client && Box.Client is { } client)
             services.Go.Client(client);
+        else
+            services.Go.To(Page.Mail);
+        return Task.CompletedTask;
     }
 
-    /// <summary>A new mail to the client. Nothing is sent until Send is clicked.</summary>
-    [RelayCommand]
-    private void Write()
+    public override void Dispose()
     {
-        if (Client is { } client && Webignite.Core.Mail.Recipients.Of(client) is { Count: > 0 } people)
-            services.Go.WriteMail(people);
+        Box.PropertyChanged -= HeadingChanged;
+        Box.Dispose();
+        base.Dispose();
     }
 }
 

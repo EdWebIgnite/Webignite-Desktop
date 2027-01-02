@@ -1,0 +1,313 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:html="using:TheArtOfDev.HtmlRenderer.Avalonia"
+             xmlns:core="using:Webignite.Core.Mail"
+             xmlns:cal="using:Webignite.Core.Calendar"
+             x:Class="Webignite.Desktop.Views.MailReaderView"
+             x:DataType="vm:MailReaderViewModel">
+  <!-- The open mail: on the Mail page, and in a mailbox on a client's page or My pages. -->
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Mail.axaml" />
+  </UserControl.Styles>
+  <DockPanel>
+    <!-- At the top, kept as short as Thunderbird's so the mail itself has the room: the sender with small buttons on
+         the same row, the subject, then who it went to and the date. Add to calendar and Show pictures are icons. -->
+    <StackPanel DockPanel.Dock="Top" Margin="18,10,18,6" Spacing="4" Background="Transparent">
+      <StackPanel.ContextMenu>
+        <ContextMenu Opening="MessageMenuOpening" />
+      </StackPanel.ContextMenu>
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="10,0,0,0" VerticalAlignment="Center">
+          <Button Classes="quiet readicon" ToolTip.Tip="Pictures from the internet are hidden so the sender can't tell you opened this. Click to show them."
+                  Command="{Binding ShowImagesCommand}" IsVisible="{Binding CanShowImages}">
+            <c:Icon Data="{StaticResource Icon.Picture}" Size="14" />
+          </Button>
+          <Button Classes="quiet readicon" ToolTip.Tip="Add to calendar: put this mail in your calendar as a meeting or appointment"
+                  Command="{Binding OfferMeetingCommand}" IsVisible="{Binding CanOfferMeeting}">
+            <c:Icon Data="{StaticResource Icon.Calendar}" Size="14" />
+          </Button>
+          <!-- The mail's files: a click drops them down to show, save or save all. -->
+          <Button Classes="quiet readbtn" Content="{Binding FilesText}" ToolTip.Tip="{Binding FilesTip}" IsVisible="{Binding HasAttachments}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Spacing="8" MaxWidth="420">
+                  <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Attachments}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AttachmentViewModel">
+                          <Button Classes="attachchip" Command="{Binding ActivateCommand}" ToolTip.Tip="Click to show it. Right-click for more"
+                                  ContextRequested="AttachmentMenu" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                              <Button DockPanel.Dock="Right" Classes="sidebutton" Command="{Binding SaveCommand}" ToolTip.Tip="Save to Downloads" Padding="3">
+                                <c:Icon Data="{StaticResource Icon.Download}" Size="12" />
+                              </Button>
+                              <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Size}" VerticalAlignment="Center" Margin="8,0" />
+                              <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Text12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <Button Classes="link" FontSize="{DynamicResource Text12}" Padding="0" Content="Save all to Downloads" Command="{Binding SaveAllCommand}" HorizontalAlignment="Left" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding AttachmentMessage}" TextWrapping="Wrap" IsVisible="{Binding HasAttachmentMessage}" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Classes="quiet readbtn" Content="Summary" Command="{Binding SummaryPart.SummariseCommand}" IsVisible="{Binding CanSummarise}"
+                  ToolTip.Tip="Sum up this conversation: who wants what, what was agreed, what's still open and any dates" />
+          <Button Classes="primary readbtn" Content="Reply" ToolTip.Tip="Reply (R)" Command="{Binding ReplyCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
+          <Button Classes="quiet readbtn" Content="Reply all" ToolTip.Tip="Reply to everyone (Shift+R)" Command="{Binding ReplyAllCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
+          <Button Classes="quiet readbtn" Content="Forward" ToolTip.Tip="Forward (F)" Command="{Binding ForwardCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
+          <Button Classes="primary readbtn" Content="Edit draft" Command="{Binding EditDraftCommand}" IsVisible="{Binding IsDraft}" IsEnabled="{Binding CanWrite}" />
+        </StackPanel>
+        <!-- Folds the two chips away to the side, for every mail; only this arrow is left. First, so it always has its place. -->
+        <Button x:Name="ChipsArrow" DockPanel.Dock="Right" Classes="quiet readicon" Command="{Binding ToggleChipsCommand}" ToolTip.Tip="{Binding ChipsTip}"
+                IsVisible="{Binding HasChips}" VerticalAlignment="Center" Margin="4,0,0,0" Padding="4,4" BorderThickness="0" Background="Transparent">
+          <Panel>
+            <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding !ChipsFolded}" />
+            <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="12" IsVisible="{Binding ChipsFolded}" />
+          </Panel>
+        </Button>
+        <!-- Who it is from comes before the chips: where there isn't room for all, the chips are cut short. -->
+        <TextBlock DockPanel.Dock="Left" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding From}" Text="{Binding FromName}" FontWeight="SemiBold" />
+        <!-- The sender's client and them in Contacts, as small chips that open them; built only when known. -->
+        <DockPanel DockPanel.Dock="Right" IsVisible="{Binding ShowsChips}" VerticalAlignment="Center">
+          <DockPanel.DataTemplates>
+            <DataTemplate x:DataType="vm:SenderChip">
+              <Button Classes="link senderchip" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tip}">
+                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+              </Button>
+            </DataTemplate>
+          </DockPanel.DataTemplates>
+          <ContentControl DockPanel.Dock="Left" Content="{Binding ClientChip}" Margin="6,0,0,0" SizeChanged="ChipSized" />
+          <ContentControl Content="{Binding PersonChip}" Margin="6,0,0,0" SizeChanged="ChipSized" />
+        </DockPanel>
+        <!-- The address copies with a click, so there's no Copy email address on the menu. -->
+        <Button Classes="copyaddress" Content="{Binding FromAddress}" IsVisible="{Binding FromAddress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Left"
+                Click="CopySenderAddress" ToolTip.Tip="Click to copy the address" VerticalAlignment="Center" Margin="4,0,0,0" />
+      </DockPanel>
+      <DockPanel>
+        <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Flag}" Size="15" Margin="8,2,0,0" VerticalAlignment="Top"
+                Foreground="{DynamicResource Important}" IsVisible="{Binding IsImportant}" ToolTip.Tip="Important" />
+        <TextBlock Classes="readersubject" Text="{Binding Subject}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Margin="10,0,0,0" Text="{Binding Date}" VerticalAlignment="Center" />
+        <!-- The conversation: the mail before and after this one, and where this one sits. -->
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="10,0,0,0" VerticalAlignment="Center"
+                    IsVisible="{Binding HasThread}" ToolTip.Tip="{Binding ThreadTip}">
+          <Button Classes="quiet readicon" Command="{Binding OlderCommand}" IsEnabled="{Binding CanGoOlder}" ToolTip.Tip="The mail before this one">
+            <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="12" />
+          </Button>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ThreadPosition}" VerticalAlignment="Center" Margin="4,0" />
+          <Button Classes="quiet readicon" Command="{Binding NewerCommand}" IsEnabled="{Binding CanGoNewer}" ToolTip.Tip="The mail after this one">
+            <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" />
+          </Button>
+        </StackPanel>
+        <!-- Replies go to another address than the sender's: a small mark here, said in full on the reply. -->
+        <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Alert}" Size="13" Margin="8,0,0,0" VerticalAlignment="Center"
+                Foreground="{DynamicResource Important}" IsVisible="{Binding HasRepliesElsewhere}" ToolTip.Tip="{Binding RepliesElsewhere}" />
+        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Categories}" IsVisible="{Binding HasCategories}" VerticalAlignment="Center" Margin="8,0,0,0">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="core:MailCategory">
+              <Border Classes="categorytag">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:CategoryDot Colour="{Binding Colour}" Size="8" />
+                  <TextBlock FontSize="{DynamicResource Text12}" Text="{Binding Name}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button DockPanel.Dock="Left" Classes="link" FontSize="{DynamicResource Text12}" Padding="0,0,8,0" Content="{Binding RecipientsToggleText}" Command="{Binding ToggleRecipientsCommand}"
+                ToolTip.Tip="Who else it went to" VerticalAlignment="Center" />
+        <Panel />
+      </DockPanel>
+      <StackPanel Spacing="2" IsVisible="{Binding ShowRecipients}">
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap">
+          <Run Text="To " /><Run Text="{Binding To}" />
+        </TextBlock>
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding HasCc}">
+          <Run Text="Cc " /><Run Text="{Binding Cc}" />
+        </TextBlock>
+      </StackPanel>
+      <Border Classes="card" Padding="12,8" IsVisible="{Binding IsScheduled}" Background="{DynamicResource InvoiceSoft}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="link" Content="Don't send it" Command="{Binding DontSendCommand}" Margin="8,0,0,0" />
+          <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding ScheduledText}" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <Border Classes="card" Padding="12,8" IsVisible="{Binding HasDraftedBy}" Background="{DynamicResource InvoiceSoft}">
+        <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding DraftedBy}" />
+      </Border>
+      <Border Classes="card" Padding="12,8" IsVisible="{Binding WritingElsewhere}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="10,0,0,0">
+            <Button Classes="quiet" Content="Show that mail" Command="{Binding ShowWritingCommand}" />
+          </StackPanel>
+          <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     Text="{x:Static vm:MailReaderViewModel.WritingElsewhereText}" />
+        </DockPanel>
+      </Border>
+      <!-- What to remember about the sender, from Contacts. Built only when they have notes. -->
+      <ContentControl Content="{Binding NotesCard}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="x:String">
+            <Border Classes="card" Padding="12,8">
+              <DockPanel>
+                <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Contacts}" Size="14" Foreground="{DynamicResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding}" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+
+      <!-- The task just made from this mail: its due date, read from the mail, to change. -->
+      <Border Classes="card" Padding="12,6" IsVisible="{Binding TaskPart.HasAdded}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding TaskPart.CloseCommand}" ToolTip.Tip="Close" VerticalAlignment="Center">
+            <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+          </Button>
+          <c:DateBox DockPanel.Dock="Right" SelectedDate="{Binding TaskPart.Due}" PlaceholderText="Due" Width="150" Margin="8,0,0,0"
+                     ToolTip.Tip="When the task is due; change it here" />
+          <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding TaskPart.Added}" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+
+      <!-- A long conversation, summed up on this PC (Summary, by Reply): who wants what, what was agreed, what's open, the dates. -->
+      <ContentControl Content="{Binding SummaryPart.Card}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:ThreadSummaryCard">
+            <Border Classes="card" Padding="14,10">
+              <StackPanel Spacing="8">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="link" Padding="6,2" Command="{Binding CloseCommand}" ToolTip.Tip="Close the summary">
+                    <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+                  </Button>
+                  <TextBlock FontWeight="SemiBold" Text="Summary of this conversation" VerticalAlignment="Center" />
+                </DockPanel>
+                <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="{DynamicResource Text12}" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Note}" TextWrapping="Wrap" />
+                <WrapPanel ItemSpacing="8" LineSpacing="6">
+                  <Button Classes="quiet" Content="Copy" Command="{Binding CopyCommand}" />
+                  <ItemsControl ItemsSource="{Binding Briefs}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="6" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:BriefTarget">
+                        <Button Classes="quiet" Content="{Binding Label}" Command="{Binding DraftCommand}" ToolTip.Tip="A short mail with this summary, opened for you to check and send" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </WrapPanel>
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap"
+                           IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+
+      <!-- A meeting in the mail (an invite, or a Teams, Zoom or Meet link): check it and add it to the calendar. -->
+      <Border Classes="card" Padding="12,10" IsVisible="{Binding HasMeeting}">
+        <StackPanel Spacing="8">
+          <DockPanel>
+            <c:Icon DockPanel.Dock="Left" Data="{StaticResource Icon.Calendar}" Size="16" Foreground="{DynamicResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Classes="link" Content="Show in the diary" Command="{Binding ShowMeetingInDiaryCommand}" IsVisible="{Binding MeetingAdded}" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Classes="link" Content="Join" Command="{Binding JoinMeetingCommand}" IsVisible="{Binding CanJoinMeeting}" Margin="8,0,0,0"
+                    ToolTip.Tip="{Binding MeetingLink}" />
+            <TextBlock FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding MeetingLead}" VerticalAlignment="Center" />
+          </DockPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding MeetingCanBeAdded}">
+            <TextBox Text="{Binding MeetingTitle}" Width="260" PlaceholderText="What the meeting is" />
+            <c:DateBox SelectedDate="{Binding MeetingDay}" Width="160" PlaceholderText="Day" />
+            <TextBox Text="{Binding MeetingTime}" Width="90" PlaceholderText="Time" ToolTip.Tip="Like 9:30 or 14:00; leave empty for all day" />
+            <TextBox Text="{Binding MeetingLinkTyped}" Width="340" PlaceholderText="Link to join (Teams, Zoom, Meet), if it is online"
+                     ToolTip.Tip="Kept on the event, so Join in the calendar and the diary opens the meeting" />
+            <ComboBox ItemsSource="{Binding MeetingDiaries}" SelectedItem="{Binding MeetingDiary}" MinWidth="130" IsVisible="{Binding CanPickDiary}"
+                      ToolTip.Tip="The diary it goes in">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="cal:DiaryCalendar">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Classes.primary="{Binding !CanAnswerMeeting}" Classes.quiet="{Binding CanAnswerMeeting}" Content="Add to calendar" Command="{Binding AddMeetingCommand}" />
+            <CheckBox IsVisible="{Binding MeetingRepeats}" IsChecked="{Binding MeetingEveryDate}" Content="{Binding MeetingRepeatsText}" />
+          </WrapPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding CanAnswerMeeting}">
+            <TextBlock FontSize="{DynamicResource Text12}" Text="{Binding MeetingAnswerText}" VerticalAlignment="Center" />
+            <Button Classes="primary readbtn" Content="Accept" Command="{Binding AcceptMeetingCommand}"
+                    ToolTip.Tip="Opens the answer in Mail for you to send; the meeting goes in your calendar once it has gone" />
+            <Button Classes="quiet readbtn" Content="Maybe" Command="{Binding MaybeMeetingCommand}"
+                    ToolTip.Tip="Tells them you aren't sure yet, and puts the meeting in your calendar" />
+            <Button Classes="quiet readbtn" Content="Decline" Command="{Binding DeclineMeetingCommand}"
+                    ToolTip.Tip="Opens the answer in Mail for you to send; the meeting comes out of your calendar if it is there" />
+          </WrapPanel>
+          <Button Classes="quiet" HorizontalAlignment="Left" Content="Take it out of the calendar" Command="{Binding TakeOutMeetingCommand}" IsVisible="{Binding CanTakeOutMeeting}" />
+          <Button Classes="quiet" HorizontalAlignment="Left" Content="Change it in the calendar" Command="{Binding MoveMeetingCommand}" IsVisible="{Binding CanMoveMeeting}" />
+          <TextBlock Classes="short" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Text="{Binding MeetingMessage}"
+                     IsVisible="{Binding MeetingMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </Border>
+
+
+    </StackPanel>
+
+    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+      <Grid>
+        <TextBlock Classes="muted" Margin="24" Text="Opening…" IsVisible="{Binding IsLoading}" />
+        <TextBlock Classes="problem" Margin="24" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
+        <!-- Mail is shown on paper white in every look: senders colour their text for a white page. -->
+        <Border Background="{DynamicResource Paper}" CornerRadius="6" Margin="12,8" Padding="12,8" IsVisible="{Binding IsNotPreviewing}">
+          <html:HtmlPanel x:Name="Body" Text="{Binding Html}" Background="{DynamicResource Paper}" />
+        </Border>
+        <!-- A PDF or picture shown here in place of the mail, page by page. -->
+        <Panel IsVisible="{Binding IsPreviewing}">
+          <DockPanel DataContext="{Binding Preview}" x:DataType="vm:AttachmentPreviewViewModel">
+            <Border DockPanel.Dock="Top" Padding="24,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                  <Button Classes="link" Content="Open" Command="{Binding OpenCommand}" ToolTip.Tip="Open it in another program" />
+                  <Button Classes="link" Content="Save" Command="{Binding SaveCommand}" />
+                  <Button Classes="link" Content="PDF tools" Command="{Binding EditPdfCommand}" IsVisible="{Binding CanEditPdf}"
+                          ToolTip.Tip="Open it in the PDF tools to sign it, fill it in or take pages out" />
+                  <Button Classes="quiet" Content="Back to the mail" Command="{Binding CloseCommand}" />
+                </StackPanel>
+                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </Border>
+            <TextBlock DockPanel.Dock="Top" Classes="muted" FontSize="{DynamicResource Text12}" Margin="24,8,24,0" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+            <Panel>
+              <TextBlock Classes="muted" Margin="24" Text="Opening…" IsVisible="{Binding IsLoading}" />
+              <ScrollViewer Background="{DynamicResource Canvas}">
+                <ItemsControl ItemsSource="{Binding Pages}" Margin="24,16">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="Bitmap">
+                      <!-- White behind each page, as on paper, in light and dark alike. -->
+                      <Border Background="{DynamicResource Paper}" BoxShadow="{DynamicResource CardShadow}" Margin="0,0,0,16" HorizontalAlignment="Center">
+                        <Image Source="{Binding}" Stretch="Uniform" StretchDirection="DownOnly" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Panel>
+          </DockPanel>
+        </Panel>
+      </Grid>
+    </Border>
+  </DockPanel>
+</UserControl>

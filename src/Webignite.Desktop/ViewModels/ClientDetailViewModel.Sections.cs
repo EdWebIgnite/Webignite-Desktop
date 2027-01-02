@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Webignite.Core.Clients;
 
 namespace Webignite.Desktop.ViewModels;
@@ -8,7 +9,7 @@ namespace Webignite.Desktop.ViewModels;
 // one-line summary each shows while closed.
 public partial class ClientDetailViewModel
 {
-    public static readonly IReadOnlyList<string> SectionKeys = ["glance", "todo", "documents", "mail", "people", "checklist", "projects", "logins", "files"];
+    public static readonly IReadOnlyList<string> SectionKeys = ["glance", "todo", "documents", "mail", "timeline", "people", "checklist", "projects", "logins", "files"];
 
     private SectionsViewModel? sections;
 
@@ -35,7 +36,35 @@ public partial class ClientDetailViewModel
         Follow(LogEntries, nameof(FilesSummary));
         Follow(FileRows, nameof(FilesSummary));
         PropertyChanged += SummaryInputs;
+        made.PropertyChanged += (_, _) => FitParts();
+        FitParts(made);
         return made;
+    }
+
+    /// <summary>All mail with this client, to read and answer on their page; there only while the Mail section is open.</summary>
+    [ObservableProperty] public partial MailboxViewModel? Mailbox { get; private set; }
+
+    /// <summary>Their mail, quotes, invoices, meetings and notes by date; there only while the Timeline section is open.</summary>
+    [ObservableProperty] public partial ClientTimelineViewModel? Timeline { get; private set; }
+
+    private bool left; // another page or client is open now
+
+    // The mailbox and the timeline are made as their section opens and let go as it closes.
+    private void FitParts(SectionsViewModel? with = null)
+    {
+        bool Wanted(string key) => !left && !isNew && (with ?? sections)?.IsOpen(key) == true;
+        if (Wanted("mail") != Mailbox is not null)
+        {
+            var gone = Mailbox;
+            Mailbox = gone is null ? new MailboxViewModel(services, Webignite.Core.Mail.MailScope.Client(client.Id)) : null;
+            gone?.Dispose();
+        }
+        if (Wanted("timeline") != Timeline is not null)
+        {
+            var gone = Timeline;
+            Timeline = gone is null ? new ClientTimelineViewModel(services, client.Id, OpenGlance) : null;
+            gone?.Dispose();
+        }
     }
 
     private void SummaryInputs(object? sender, PropertyChangedEventArgs e)

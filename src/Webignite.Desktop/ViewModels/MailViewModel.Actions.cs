@@ -121,7 +121,11 @@ public partial class MailViewModel
         var (gone, moved, problem) = await MoveEach(mail, ArchiveMailAsync);
         if (gone.Count == 0)
             return false;
-        RemovedAndReload(gone);
+        // A client's or a project's mail is still theirs once archived, so there it stays on the list.
+        var stays = box is { EveryFolder: true } ? moved : [];
+        FollowMoved(stays);
+        var kept = stays.Select(m => Key(m.Was)).ToHashSet();
+        RemovedAndReload([.. gone.Where(m => !kept.Contains(Key(m)))]);
         Said(MailMoves.Said("Archived", gone.Count), moved, problem: problem);
         return gone.Count == mail.Count;
     }
@@ -234,7 +238,7 @@ public partial class MailViewModel
     }
 
     // A list of mail from any folder: Important, a category or project, or what a search found.
-    private bool ShowsEveryFolder => Filter != MailFilter.Waiting && (Search.Trim().Length > 0 || CurrentCategory is not null || CurrentFolder is { Kind: FolderKind.Important });
+    private bool ShowsEveryFolder => box is { EveryFolder: true } || box is null && Filter != MailFilter.Waiting && (Search.Trim().Length > 0 || CurrentCategory is not null || CurrentFolder is { Kind: FolderKind.Important });
 
     // Mail that moved but stays on the list: its rows, the open mail and what the server found point at where it is now.
     private void FollowMoved(IReadOnlyList<MailMoved> moved)
@@ -247,6 +251,7 @@ public partial class MailViewModel
         if (Reader is { } reader)
             reader.Follow(now);
         ServerFindsChanged(now);
+        box?.Changed(now);
         AdjustCounts(moved.Where(m => !m.Was.Seen).SelectMany(m => new[] { (m.Was.AccountId, m.Was.Folder, -1), (m.Now.AccountId, m.Now.Folder, 1) }), []);
     }
 
@@ -372,6 +377,8 @@ public partial class MailViewModel
         var important = mail.All(m => m.Flagged);
         items.Add(new(important ? "Not important" : "Mark important", () => Mark(MailMark.Important, !important)) { Icon = "Flag", Gesture = "I", Main = true });
         items.Add(new("Categories") { Icon = "Tag", Items = CategoryMenu(), Main = true });
+        if (box?.TakeOutItem(mail) is { } takeOut)
+            items.Add(takeOut);
         items.Add(new("File under a project") { Icon = "Projects", Items = ProjectMenu(), Main = true });
         items.Add(new("Move to") { Icon = "FolderMove", Items = MoveMenu(), Main = true });
         items.Add(new("Snooze") { Icon = "Snooze", Items = SnoozePart.SnoozeMenu() });
@@ -385,7 +392,9 @@ public partial class MailViewModel
                 items.Add(new("Summarise this conversation", () => SummaryPart.Summarise()) { Icon = "Notes" });
             items.AddRange(MoreForOne(one));
         }
-        items.Add(new("Go through these one by one", () =>
+        // Its big buttons are the Mail page's own.
+        if (box is null)
+            items.Add(new("Go through these one by one", () =>
         {
             FocusPart.Start();
             return Task.CompletedTask;
@@ -409,6 +418,9 @@ public partial class MailViewModel
             var all = mail.Count > 0 && mail.All(m => MailCategories.Has(m, c.Keyword));
             return new MailMenuItem(c.Name, () => SetCategory(c.Keyword, !all)) { Checked = all, Colour = c.Colour, IsEnabled = mail.Count > 0 };
         }).ToList();
+        // Made on the Mail page, beside its list.
+        if (box is not null)
+            return items.Count > 0 ? items : [new("No categories yet. Make them in Mail.") { IsEnabled = false }];
         if (items.Count > 0)
             items.Add(MailMenuItem.Separator);
         items.Add(new("New category…", () =>

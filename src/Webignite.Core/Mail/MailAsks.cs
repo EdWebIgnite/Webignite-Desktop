@@ -7,7 +7,8 @@ namespace Webignite.Core.Mail;
 /// </summary>
 /// <param name="FromOnly">Only mail from them, for an answer that is waited on.</param>
 /// <param name="Most">The most brought back from each folder.</param>
-public sealed record MailAsk(IReadOnlyList<string> Who, DateOnly? Since, bool FromOnly, int Most);
+/// <param name="Keyword">Asks for the mail carrying this mark instead, such as a project's.</param>
+public sealed record MailAsk(IReadOnlyList<string> Who, DateOnly? Since, bool FromOnly, int Most, string? Keyword = null);
 
 /// <summary>When someone in Contacts was last mailed as far as the mail servers know, and the day they were asked.</summary>
 public sealed record TouchSeen(string PersonId, DateOnly? Last, DateOnly Asked);

@@ -36,6 +36,7 @@ public partial class ClientDetailViewModel
         LoadNoteLinks();
         LoadLogins();
         LoadPeople();
+        Timeline?.Load();
     }
 
     // Notes and files are changed on the client as stored now, so unsaved typing in the details stays typed

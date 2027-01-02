@@ -1,3 +1,4 @@
+using Webignite.Core.Layout;
 using Webignite.Core.Projects;
 using Webignite.Data;
 
@@ -319,6 +320,12 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return [.. store.ListProjectTasks().Where(t => t.Deleted is null && live.Contains(t.ProjectId))];
     }
 
+    /// <summary>
+    /// The tasks that a project's can wait on or hold up (<see cref="TaskDependencies"/>): every live project's, or only its
+    /// own while Waiting on other projects is switched off.
+    /// </summary>
+    public IReadOnlyList<ProjectTask> LinkTasks(string projectId) =>
+        (store.GetSetting<FeatureSettings>(FeatureCatalogue.SettingName) ?? new FeatureSettings()).Has(Feature.ProjectLinks) ? EveryTask() : AllTasks(projectId);
 
     public ProjectTask? GetTask(string id) => store.GetProjectTask(id) is { Deleted: null } task ? task : null;
 
@@ -553,12 +560,12 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return problem.Length > 0 ? (null, [problem]) : ChangeTask(taskId, t => CustomFields.WithValue(t, fieldId, value));
     }
 
-    /// <summary>Makes a task wait on another in its project, as Asana's dependencies; says why when it can't.</summary>
+    /// <summary>Makes a task wait on another, in its project or another live one, as Asana's dependencies; says why when it can't.</summary>
     public (ProjectTask? Saved, IReadOnlyList<string> Problems) AddDependency(string id, string blockerId)
     {
         if (GetTask(id) is not { } task)
             return (null, ["The task is gone."]);
-        var problem = TaskDependencies.Problem(task, blockerId, AllTasks(task.ProjectId));
+        var problem = TaskDependencies.Problem(task, blockerId, LinkTasks(task.ProjectId), store.ListProjects());
         return problem.Length > 0 ? (null, [problem]) : ChangeTask(id, t => TaskDependencies.Add(t, blockerId));
     }
 
@@ -568,21 +575,25 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
     /// <summary>
     /// Moves a task to another project, as when it's dropped on the project in the sidebar: it goes last among the
     /// tasks under no heading there, and takes its subtasks along. A subtask moved on its own becomes a task.
-    /// Waiting only works within a project, so what it waited on stays behind, and tasks left behind stop
-    /// waiting on it; each of those changes shows on the task's feed.
+    /// It keeps waiting on what it waited on, and what waited on it still does, except where a task in a shared project
+    /// would be left waiting on one only on this PC; each of those changes shows on the task's feed.
     /// </summary>
     public (ProjectTask? Saved, IReadOnlyList<string> Problems) MoveTask(string id, string projectId)
     {
         if (GetTask(id) is not { } current)
             return (null, ["The task is gone."]);
-        if (Get(projectId) is null)
+        if (Get(projectId) is not { } target)
             return (null, ["The project is gone."]);
         if (current.ProjectId == projectId)
             return (current, []);
         var going = TaskDependencies.Going(current, AllTasks(current.ProjectId));
-        // Before it goes: unhook it from the tasks staying behind, both ways, as changes to each as stored now.
-        foreach (var task in AllTasks(current.ProjectId).Where(t => !ReferenceEquals(TaskDependencies.Unhooked(t, going), t)))
-            ChangeTask(task.Id, t => TaskDependencies.Unhooked(t, going));
+        // Before it goes: links your partner couldn't follow come off, both ways, as changes to each task as stored now.
+        var every = EveryTask();
+        var sharedProjects = store.ListProjects().Where(p => p.Shared).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        var alone = every.Where(t => !sharedProjects.Contains(t.ProjectId)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        ProjectTask Unhooked(ProjectTask t) => TaskDependencies.Unhooked(t, going, target.Shared, taskId => !alone.Contains(taskId));
+        foreach (var task in every.Where(t => !ReferenceEquals(Unhooked(t), t)))
+            ChangeTask(task.Id, Unhooked);
         if (GetTask(id) is not { } unhooked)
             return (null, ["The task is gone."]);
         current = unhooked;
@@ -608,7 +619,7 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         var all = AllTasks(task.ProjectId);
         var going = TaskDependencies.Going(task, all);
         return new MovedTask(task, [.. all.Where(t => t.ParentId == id)],
-            [.. all.Where(t => !going.Contains(t.Id)).SelectMany(t => t.BlockedBy.Where(going.Contains).Select(on => (t.Id, on)))]);
+            [.. EveryTask().Where(t => !going.Contains(t.Id)).SelectMany(t => t.BlockedBy.Where(going.Contains).Select(on => (t.Id, on)))]);
     }
 
     /// <summary>

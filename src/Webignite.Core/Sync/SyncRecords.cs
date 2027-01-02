@@ -176,7 +176,7 @@ public static class RecordMerge
         ["icon"] = ["Icon"], ["colour"] = ["Colour"], ["health"] = ["Health"], ["favourite"] = ["Favourite"], ["name"] = ["Name"],
         ["shared"] = ["Shared"], ["client"] = ["ClientId"], ["status"] = ["Status"], ["due"] = ["Due"], ["notes"] = ["Notes"],
         ["order"] = ["Order"], ["noteshtml"] = ["NotesHtml"], ["links"] = ["Links"], ["updates"] = ["Updates"], ["customfields"] = ["CustomFields"],
-        ["template"] = ["Template"], ["for"] = ["For"], ["rate"] = ["HourlyRate"], ["needsmailed"] = ["NeedsMailed"],
+        ["template"] = ["Template"], ["for"] = ["For"], ["rate"] = ["HourlyRate"], ["needsmailed"] = ["NeedsMailed"], ["feedback"] = ["Feedback"],
     };
 
     private static readonly Dictionary<string, string[]> HeadingMap = new(StringComparer.Ordinal)
@@ -220,7 +220,7 @@ public static class RecordMerge
 
     // Lists of rows with their own ids, merged row by row by their own stamps ("person:{id}"): the row as the side
     // that changed it last has it, or gone when that side took it out.
-    private static readonly (string Prefix, string Property)[] ProjectItems = [(Sets.Person, "People"), (Sets.Link, "Links"), (Sets.Update, "Updates"), (Sets.CustomField, "CustomFields")];
+    private static readonly (string Prefix, string Property)[] ProjectItems = [(Sets.Person, "People"), (Sets.Link, "Links"), (Sets.Update, "Updates"), (Sets.CustomField, "CustomFields"), (Sets.Feedback, "Feedback")];
 
     public static Project Merge(Project local, Project remote)
     {

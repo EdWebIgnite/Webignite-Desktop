@@ -72,7 +72,7 @@ public sealed class PlannerLowFixesTests : IDisposable
 
         var place = projects.PlaceOf(moved.Id)!;
         Assert.NotNull(projects.MoveTask(moved.Id, to.Id).Saved);
-        Assert.Empty(projects.GetTask(after.Id)!.BlockedBy);
+        Assert.Equal([moved.Id], projects.GetTask(after.Id)!.BlockedBy);
 
         Assert.NotNull(projects.MoveBack(place).Saved);
         var back = projects.GetTask(moved.Id)!;

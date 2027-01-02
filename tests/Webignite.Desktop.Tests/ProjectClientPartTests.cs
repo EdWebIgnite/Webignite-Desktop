@@ -161,6 +161,52 @@ public sealed class ProjectClientPartTests
     });
 
     [Fact]
+    public Task Finishing_a_milestone_offers_the_mail_and_the_reply_and_rating_are_kept() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        var opened = CatchMail(app);
+        var notes = new List<(string Title, Action? Click)>();
+        app.Services.ShowNote = (title, _, click) => notes.Add((title, click));
+        var (page, project) = Setup(app);
+        var projects = app.Services.Projects;
+        var milestone = projects.AddTask(new ProjectTask { Id = ProjectRules.NewId(), ProjectId = project.Id, Title = "Designs approved", Milestone = true }).Saved!;
+        projects.ChangeTask(milestone.Id, t => t with { Done = true });
+        var offer = Assert.Single(notes, n => n.Title == "Designs approved is done");
+        offer.Click!();
+        var (mail, sent) = Assert.Single(opened);
+        Assert.Equal("How did it go? Designs approved", mail.Subject);
+        Assert.Empty(projects.Get(project.Id)!.Feedback);
+        await sent!(mail.To);
+        Assert.Equal(("Designs approved", "Thandi Nkosi"), (projects.Get(project.Id)!.Feedback[0].About, projects.Get(project.Id)!.Feedback[0].AskedOf));
+
+        page.OpenProject(project.Id);
+        page.ClientViewCommand.Execute(null);
+        var part = page.ClientPart.Feedback;
+        Assert.Equal("Thandi Nkosi, asked today, no reply yet", Assert.Single(part.Asks).Line);
+        Assert.Equal("Strategy review", part.Point!.Name);
+
+        // Their reply, from its right-click in Mail.
+        var reply = new MailSummary { AccountId = "a", Folder = "INBOX", Uid = 7, MessageId = "<r1>", Subject = "Re: How did it go?", From = new MailPerson("Thandi Nkosi", "thandi@example.com"), Date = DateTimeOffset.Now };
+        using var inbox = new MailViewModel(app.Services);
+        var item = Assert.Single(inbox.FeedbackItems(reply));
+        Assert.Equal("Designs approved, Strategy review", item.Header);
+        await item.Run!();
+        Assert.Contains(notes, n => n.Title == "Kept as feedback for Designs approved");
+        Assert.Empty(inbox.FeedbackItems(reply));
+
+        page.OpenProject(project.Id);
+        Assert.True(part.Asks[0].HasReply);
+        part.Asks[0].RatingIndex = 4;
+        Assert.Equal("Latest 4 of 5", part.SummaryText);
+        part.Asks[0].RemoveCommand.Execute(null);
+        Assert.True(part.NothingYet);
+        Assert.True(app.Services.UndoLast());
+        Assert.Equal(4, ProjectFeedback.Latest(projects.Get(project.Id)!));
+        page.GlancePart.ShowAllCommand.Execute(null);
+        Assert.Equal("4 of 5", Assert.Single(page.GlancePart.Groups.SelectMany(g => g.Items)).FeedbackText);
+    });
+
+    [Fact]
     public Task The_tab_is_there_for_a_client_and_gone_when_switched_off_with_the_list_kept() => Ui.Run(() =>
     {
         using var app = new TestApp();
@@ -170,7 +216,7 @@ public sealed class ProjectClientPartTests
         var (page, project) = Setup(app);
         page.ClientViewCommand.Execute(null);
         Need(page, "Logo files");
-        app.Services.Settings.Features = app.Services.Settings.Features.With(Feature.ClientNeeds, false).With(Feature.Forms, false);
+        app.Services.Settings.Features = app.Services.Settings.Features.With(Feature.ClientNeeds, false).With(Feature.Forms, false).With(Feature.Feedback, false);
         var again = new ProjectsViewModel(app.Services);
         again.OpenProject(project.Id);
         // Left on the Client tab, it opens on the list instead.

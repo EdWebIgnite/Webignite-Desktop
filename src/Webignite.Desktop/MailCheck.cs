@@ -19,6 +19,9 @@ public sealed class MailCheck(AppServices services)
     // Mail set for later that couldn't go, already told about, so the note isn't shown at every check.
     private readonly HashSet<string> toldNotSent = new(StringComparer.Ordinal);
 
+    /// <summary>A check is done, so there may be new mail: the mailboxes on other pages read theirs again.</summary>
+    public event Action? Checked;
+
     /// <summary>
     /// Checks every mailbox. Returns what went wrong, one line per problem (empty when all went well), or null
     /// when a check was already running.
@@ -55,6 +58,7 @@ public sealed class MailCheck(AppServices services)
         {
             running = false;
             finishing.TrySetResult();
+            Checked?.Invoke();
         }
     }
 

@@ -21,37 +21,52 @@ public sealed class MyPagesFocusTests
     };
 
     [Fact]
-    public Task The_mail_widget_on_a_project_page_shows_only_mail_filed_under_the_project() => Ui.Run(() =>
+    public Task A_mailbox_on_a_project_page_starts_on_the_projects_mail_and_can_show_another() => Ui.Run(async () =>
     {
         using var app = new TestApp();
         app.Store.SaveMailAccount(new MailAccount { Id = "work", DisplayName = "Work", Address = "me@example.com", ImapHost = "mail.example", SmtpHost = "mail.example" });
         app.Store.SaveMailFolder(new MailFolder { AccountId = "work", Path = "INBOX", Name = "Inbox", Role = FolderRole.Inbox });
         var vivant = app.Services.Clients.Add("Vivant");
+        app.Services.Clients.Change(vivant.Id, c => c with { Email = "someone@example.com" });
         var site = app.Services.Projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Black Orange Website", ClientId = vivant.Id }).Saved!;
         app.Store.SaveMailSummaries([
             Mail(1, "Homepage copy", MailProjects.Keyword(site.Id)),
             Mail(2, "Your electricity bill"),
             Mail(3, "Logo files", MailProjects.Keyword(site.Id), "wi_fyi"),
         ]);
+        app.Services.MailBeyond.Asking = (_, asks, _, _) => Task.FromResult<IReadOnlyList<IReadOnlyList<MailSummary>>>([.. asks.Select(_ => (IReadOnlyList<MailSummary>)[])]);
         var main = new MainViewModel(app.Services);
         var pages = Pages(main);
         pages.NewPage();
         pages.SetProject(site.Id);
         pages.AddWidget(WidgetKind.Mail);
 
-        var widget = pages.Widgets.Single();
-        var mail = (ViewModels.MailBody)widget.Body;
-        Assert.Equal(["Homepage copy", "Logo files"], mail.Lines.Select(l => l.Subject));
-        Assert.Equal("Mail, Black Orange Website, 2 unread", widget.Title);
-        Assert.True(widget.CanKeepTo);
-        Assert.Equal("Just this project", widget.KeepToText);
+        WidgetViewModel Widget() => pages.Widgets.Single();
+        MailboxViewModel Box() => ((ViewModels.MailBody)Widget().Body).Box;
+        async Task<string[]> Subjects()
+        {
+            await Box().Loaded;
+            return [.. Box().Mail.Messages.Select(m => m.Subject)];
+        }
+        Assert.Equal(["Homepage copy", "Logo files"], await Subjects());
+        Assert.Equal("Mail, Black Orange Website, 2 unread", Widget().Title);
+        Assert.Equal("This project's mail", Box().PickText);
+        Assert.False(Widget().CanKeepTo);
 
-        // Switched to everything, it is the whole inbox again, and stays so when the page is read back.
-        widget.ToggleKeepToCommand.Execute(null);
-        var all = pages.Widgets.Single();
-        Assert.Equal("Everything", all.KeepToText);
-        Assert.Equal(3, ((ViewModels.MailBody)all.Body).Lines.Count);
-        Assert.True(app.Services.Settings.MyPages.Single(p => p.ProjectId == site.Id).Widgets.Single().Everything);
+        // Switched to the whole inbox, and kept with the page.
+        var picks = Box().Picks!();
+        Assert.Equal(["Whole inbox", "This project's mail", "This client's mail", "-", "A project's mail", "A client's mail", "-", "Open in Mail"], picks.Select(p => p.Header));
+        Assert.Equal([false, true, false], picks.Take(3).Select(p => p.Checked));
+        await picks[0].Run!();
+        Assert.Equal(3, (await Subjects()).Length);
+        Assert.Equal("Whole inbox", Box().PickText);
+        Assert.Equal("inbox", app.Services.Settings.MyPages.Single(p => p.ProjectId == site.Id).Widgets.Single().MailOf);
+
+        // The client's own mail, on the project's page.
+        await Box().Picks!()[2].Run!();
+        await Subjects();
+        Assert.Equal("Mail, Vivant, 3 unread", Widget().Title);
+        pages.Dispose();
     });
 
     [Fact]

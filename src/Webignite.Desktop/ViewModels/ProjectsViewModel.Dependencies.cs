@@ -5,8 +5,8 @@ using Webignite.Core.Projects;
 
 namespace Webignite.Desktop.ViewModels;
 
-// Dependencies, as Asana's: in the task pane, the tasks it's waiting on (add from a menu of the project's tasks,
-// take one off) and the ones it holds up. A task still waiting shows a small sign in the list, on its card and
+// Dependencies, as Asana's: in the task pane, the tasks it's waiting on, in its project or another (found by typing
+// part of a name, or picked from the list; taken off with the cross) and the ones it holds up. A task still waiting shows a small sign in the list, on its card and
 // in the calendar.
 public sealed partial class TaskDetail
 {
@@ -20,16 +20,37 @@ public sealed partial class TaskDetail
 
     private void LoadDependencies()
     {
-        var tasks = services.Projects.AllTasks(Task.ProjectId);
+        var tasks = services.Projects.LinkTasks(Task.ProjectId);
         WaitingOn.Clear();
         foreach (var blocker in TaskDependencies.BlockedBy(Task, tasks))
-            WaitingOn.Add(new DependencyRow(blocker, this));
+            WaitingOn.Add(new DependencyRow(blocker, TaskDependencies.Named(blocker, Task, page.ProjectName), this));
         var blocking = TaskDependencies.Blocking(Task, tasks);
-        BlockingText = blocking.Count == 0 ? "" : "Holding up: " + string.Join(", ", blocking.Select(t => t.Title));
+        BlockingText = blocking.Count == 0 ? "" : "Holding up: " + string.Join(", ", blocking.Select(t => TaskDependencies.Named(t, Task, page.ProjectName)));
     }
 
-    /// <summary>The project's tasks this one could wait on, for the Add menu.</summary>
-    public IReadOnlyList<ProjectTask> DependencyChoices() => TaskDependencies.Choices(Task, services.Projects.AllTasks(Task.ProjectId));
+    /// <summary>What is typed to find a task to wait on.</summary>
+    [ObservableProperty] public partial string DependencyWords { get; set; } = "";
+
+    /// <summary>The tasks it could wait on that fit what's typed, this project's first; the first of many.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoDependencyChoices))]
+    public partial IReadOnlyList<DependencyChoice> DependencyChoices { get; private set; } = [];
+
+    public bool NoDependencyChoices => DependencyChoices.Count == 0;
+
+    private const int ChoicesShown = 40;
+
+    partial void OnDependencyWordsChanged(string value) => FindDependencies();
+
+    /// <summary>Fills the choices: as the list opens, and with each letter typed.</summary>
+    public void FindDependencies()
+    {
+        var projects = services.Projects.Projects();
+        // Projects still running, and this one whatever it is.
+        IReadOnlyList<Project> live = [.. ProjectRules.Listed(projects, showDone: false), .. projects.Where(p => p.Id == Task.ProjectId)];
+        DependencyChoices = [.. TaskDependencies.Choices(Task, services.Projects.LinkTasks(Task.ProjectId), [.. live.DistinctBy(p => p.Id)], DependencyWords).Take(ChoicesShown)
+            .Select(t => new DependencyChoice(t.Id, t.Title, t.ProjectId == Task.ProjectId ? "" : page.ProjectName(t.ProjectId) ?? ""))];
+    }
 
     public void AddDependency(string blockerId)
     {
@@ -55,11 +76,17 @@ public sealed partial class TaskDetail
     }
 }
 
-/// <summary>A task the open one is waiting on: its name (click to open it), whether it's done, and a cross to take it off.</summary>
-public sealed partial class DependencyRow(ProjectTask task, TaskDetail detail) : ObservableObject
+/// <summary>A task the open one could wait on: its name, and its project when that is another one.</summary>
+public sealed record DependencyChoice(string Id, string Title, string Project)
+{
+    public bool HasProject => Project.Length > 0;
+}
+
+/// <summary>A task the open one is waiting on: its name with its project when that is another one (click to open it), whether it's done, and a cross to take it off.</summary>
+public sealed partial class DependencyRow(ProjectTask task, string name, TaskDetail detail) : ObservableObject
 {
     public ProjectTask Task { get; } = task;
-    public string Title => Task.Title;
+    public string Title => name;
     public bool Done => Task.Done;
     public bool Open => !Task.Done;
 
