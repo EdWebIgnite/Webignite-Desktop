@@ -114,7 +114,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     public partial CategoryNodeViewModel? CurrentCategory { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasReader), nameof(ShowReader), nameof(ShowNothing), nameof(HasTargets), nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(HasReader), nameof(ShowReader), nameof(ShowNothing), nameof(HasTargets), nameof(ShowActions), nameof(RowActions))]
     public partial MailReaderViewModel? Reader { get; set; }
 
     // A reader replaced by another lets go of any attachment preview it was showing.
@@ -147,11 +147,11 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasComposer), nameof(ShowReader), nameof(ShowNothing), nameof(ShowMany), nameof(ShowActions), nameof(CanGoBack))]
+    [NotifyPropertyChangedFor(nameof(HasComposer), nameof(ShowReader), nameof(ShowNothing), nameof(ShowMany), nameof(ShowActions), nameof(RowActions), nameof(CanGoBack))]
     public partial ComposeViewModel? Composer { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowMany), nameof(ShowNothing), nameof(ManyText), nameof(HasTargets), nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(ShowMany), nameof(ShowNothing), nameof(ManyText), nameof(HasTargets), nameof(ShowActions), nameof(RowActions))]
     public partial int SelectedCount { get; set; }
 
     [ObservableProperty] public partial MailFilter Filter { get; set; } = MailFilter.All;
@@ -195,7 +195,7 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
 
     /// <summary>The mail being written is in a window of its own, so this page goes on showing the mail being read.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowComposerHere), nameof(ShowReader), nameof(ShowNothing), nameof(ShowMany), nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(ShowComposerHere), nameof(ShowReader), nameof(ShowNothing), nameof(ShowMany), nameof(ShowActions), nameof(RowActions))]
     public partial bool ComposerOut { get; private set; }
 
     public bool ShowComposerHere => Composer is not null && !ComposerOut;
@@ -218,6 +218,14 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     /// <summary>Whether the buttons for marking, moving and deleting have something to work on.</summary>
     public bool HasTargets => SelectedCount > 0 || Reader is not null;
     public bool ShowActions => HasTargets && !ShowComposerHere;
+
+    /// <summary>The window's ribbon has the buttons (Mail is the page on screen under the tabs), so the page leaves them out. Set by the window.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowActions))]
+    public partial bool ActionsInRibbon { get; set; }
+
+    /// <summary>This page while the row of buttons over the mail shows, else null, so the row is only built where it is used.</summary>
+    public MailViewModel? RowActions => ShowActions && !ActionsInRibbon ? this : null;
 
     [ObservableProperty] public partial string Search { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "";

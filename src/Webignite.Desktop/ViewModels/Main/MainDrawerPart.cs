@@ -83,7 +83,30 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
     {
         foreach (var name in new[] { nameof(RibbonIsMail), nameof(RibbonIsPlanner), nameof(RibbonIsAccounts), nameof(RibbonIsComputer), nameof(RibbonIsTools) })
             OnPropertyChanged(name);
+        FollowMail();
     }
+
+    /// <summary>
+    /// The Mail page on screen while the ribbon shows Mail's pages: its buttons (Archive, Delete and the rest) go in the
+    /// ribbon after a divider, as small icons when it is folded, and the page leaves its own row out. Null with no tabs
+    /// across the top, and while a click on another tab shows that tab's ribbon.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsStrip))]
+    public partial MailViewModel? RibbonMail { get; private set; }
+
+    partial void OnRibbonMailChanged(MailViewModel? oldValue, MailViewModel? newValue)
+    {
+        oldValue?.ActionsInRibbon = false;
+        newValue?.ActionsInRibbon = true;
+    }
+
+    /// <summary>Looks again at whether the ribbon has Mail's buttons: the page on screen, the menu or the ribbon's tab changed.</summary>
+    internal void FollowMail() =>
+        RibbonMail = main.MenuPart.HasTopTabs && RibbonArea == AppArea.Mail && main.Current is { IsBuilt: true, Page: MailViewModel mail } ? mail : null;
+
+    /// <summary>There is something in the ribbon's strip: the pages, or while folded only Mail's buttons.</summary>
+    public bool ShowsStrip => ShowsRibbon || (HasRibbon && RibbonMail is not null);
 
     /// <summary>What the ribbon shows, made when its tab changes.</summary>
     [ObservableProperty] public partial IReadOnlyList<DrawerItem> RibbonItems { get; private set; } = [];
@@ -99,6 +122,7 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
             services.Settings.Appearance = services.Settings.Appearance with { RibbonFolded = value };
             OnPropertyChanged();
             OnPropertyChanged(nameof(ShowsRibbon));
+            OnPropertyChanged(nameof(ShowsStrip));
         }
     }
 
@@ -111,6 +135,7 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
     {
         OnPropertyChanged(nameof(ShowsRibbon));
         OnPropertyChanged(nameof(HasRibbon));
+        OnPropertyChanged(nameof(ShowsStrip));
     }
 
     /// <summary>Overview is on screen: no ribbon, so the strip goes and the page has the room.</summary>

@@ -238,7 +238,7 @@ public partial class MyPagesView : UserControl
         foreach (var kind in Enum.GetValues<WidgetKind>().Where(k => !MyPages.IsGone(k) && !MyPages.IsTucked(k) && pages.Shows(k)))
         {
             var item = new MenuItem { Header = MyPages.Label(kind) };
-            if (kind == WidgetKind.Project)
+            if (kind is WidgetKind.Project or WidgetKind.ProjectProgress)
             {
                 foreach (var (id, name) in pages.ProjectChoices())
                 {

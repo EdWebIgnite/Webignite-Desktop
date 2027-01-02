@@ -48,6 +48,11 @@ public abstract partial class WidgetBody : ObservableObject, IDisposable
         WidgetKind.Mail => focus is null ? new MailBody(services) : new MailBody(services, focus),
         WidgetKind.ClientMail => new MailBody(services, widget.Target),
         WidgetKind.ClientMoney => new ClientMoneyBody(services, widget.Target),
+        WidgetKind.ProjectProgress => new ProgressBody(services, widget.Target),
+        WidgetKind.MoneySums => new ToolBody(page.Tools.MoneySums),
+        WidgetKind.Launcher => new ToolBody(page.Tools.Launcher),
+        WidgetKind.Clock => new ToolBody(page.Tools.Clock),
+        WidgetKind.Converter => new ToolBody(page.Tools.Converter),
         WidgetKind.Files => new FilesBody(widget, services, page, focus),
         _ => new SoonBody(),
     };
@@ -520,6 +525,93 @@ public sealed partial class NoteBody : WidgetBody
 public sealed class CalculatorBody(ToolsViewModel tools) : WidgetBody
 {
     public CalculatorToolViewModel Tools { get; } = tools.Calculator;
+}
+
+/// <summary>A small tool, as in its own window; the page's template picks its screen by what <see cref="Tool"/> is.</summary>
+public sealed class ToolBody(ViewModelBase tool) : WidgetBody
+{
+    public ViewModelBase Tool { get; } = tool;
+}
+
+/// <summary>
+/// How far a project is: the share of its tasks done, its milestones in order, and its late tasks. A click opens the
+/// project or the task.
+/// </summary>
+public sealed partial class ProgressBody : WidgetBody
+{
+    private readonly AppServices services;
+    private readonly string? projectId;
+
+    public ProgressBody(AppServices services, string? projectId)
+    {
+        this.services = services;
+        this.projectId = projectId;
+        services.Projects.Changed += ProjectsChanged;
+        Refresh();
+    }
+
+    public string? Name { get; private set; }
+    public override string? Title => Name ?? "A project's progress";
+    public bool IsMissing => Name is null;
+
+    public double Share { get; private set; }
+    public string Percent => $"{Math.Floor(Share * 100):0}%";
+
+    /// <summary>"12 of 20 tasks done", "No tasks yet".</summary>
+    public string Done { get; private set; } = "";
+
+    public IReadOnlyList<ProgressLine> Milestones { get; private set; } = [];
+    public bool HasMilestones => Milestones.Count > 0;
+    public IReadOnlyList<ProgressLine> Late { get; private set; } = [];
+    public bool HasLate => Late.Count > 0;
+    public string LateText => Webignite.Core.Wording.Count(Late.Count, "task") + " late";
+
+    private void ProjectsChanged(string? id)
+    {
+        if (id is null || id == projectId)
+            Refresh();
+    }
+
+    public override void Refresh()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var project = services.Projects.Projects().FirstOrDefault(p => p.Id == projectId && p.Deleted is null);
+        Name = project?.Name;
+        var tasks = project is null ? [] : services.Projects.EveryTask().Where(t => t.ProjectId == project.Id && t.Deleted is null).ToList();
+        var progress = Webignite.Core.Projects.ProjectOverview.Progress(tasks, today);
+        Share = progress.Share;
+        Done = progress.Total == 0 ? "No tasks yet" : $"{progress.Done} of {Webignite.Core.Wording.Count(progress.Total, "task")} done";
+        Milestones = [.. Webignite.Core.Projects.ProjectOverview.Milestones(tasks).Select(t => new ProgressLine(t, today, services))];
+        // A late milestone is already marked among the milestones.
+        Late = [.. tasks.Where(t => !t.Done && !t.Milestone && t.Due < today).OrderBy(t => t.Due).Select(t => new ProgressLine(t, today, services))];
+        OnPropertyChanged(string.Empty);
+    }
+
+    [RelayCommand]
+    private void Open()
+    {
+        if (Name is not null && projectId is not null)
+            services.Go.Project(projectId);
+    }
+
+    public override void Dispose()
+    {
+        services.Projects.Changed -= ProjectsChanged;
+        base.Dispose();
+    }
+}
+
+/// <summary>A milestone or a late task on the progress widget.</summary>
+public sealed partial class ProgressLine(Webignite.Core.Projects.ProjectTask task, DateOnly today, AppServices services)
+{
+    public string Name => task.Title;
+    public bool IsDone => task.Done;
+    public bool IsLate => !task.Done && task.Due < today;
+    public bool IsAhead => !task.Done && !IsLate;
+    public string When => task.Done ? "Done" : task.Due is { } due ? IsLate ? Webignite.Core.Wording.Days(today.DayNumber - due.DayNumber) + " late" : due.ToString("d MMM", CultureInfo.CurrentCulture) : "No date";
+
+    [RelayCommand]
+    private void Open() => services.Go.ProjectTask(task.Id);
 }
 
 /// <summary>The colours tool, as in its own window.</summary>

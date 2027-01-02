@@ -413,6 +413,10 @@ public partial class ClientDetailViewModel : ViewModelBase
         if (read != mailRead)
             return;
         ShowMail(found, accounts);
+        var unanswered = await Task.Run(() => MailWaiting.Find(services, DateTimeOffset.Now).Where(u => u.Mail.To.Any(matcher.Matches)).ToList());
+        if (read != mailRead)
+            return;
+        ShowGlanceMail(found, unanswered);
         if (!services.MailBeyond.CanAsk)
             return;
         stopAsking?.Invoke();
@@ -434,8 +438,11 @@ public partial class ClientDetailViewModel : ViewModelBase
             return;
         askedForMail = more is not null;
         AskingForMail = false;
-        if (more is { Count: > 0 })
-            ShowMail([.. MailSearch.Newest([.. found, .. more]).Take(12)], accounts);
+        if (more is not { Count: > 0 })
+            return;
+        IReadOnlyList<MailSummary> both = [.. MailSearch.Newest([.. found, .. more]).Take(12)];
+        ShowMail(both, accounts);
+        ShowGlanceMail(both);
     }
 
     private void ShowMail(IReadOnlyList<MailSummary> found, IReadOnlyList<MailAccount> accounts)
@@ -496,12 +503,14 @@ public partial class ClientDetailViewModel : ViewModelBase
                 Documents.Add(new DocumentRow(doc, Today) { UsesXero = services.UsesXero });
             foreach (var task in summary.OpenTasks)
                 Tasks.Add(new ClientTaskViewModel(task, this));
-            foreach (var (task, project) in ClientPlanner.OpenTasks(services.Projects.Projects(), services.Projects.EveryTask(), client.Id))
+            var inProjects = ClientPlanner.OpenTasks(services.Projects.Projects(), services.Projects.EveryTask(), client.Id);
+            foreach (var (task, project) in inProjects)
                 Tasks.Add(new ClientTaskViewModel(task, project, this));
             foreach (var ev in summary.UpcomingEvents)
                 Events.Add(new ClientEventViewModel(ev, this));
             Owed = summary.Owed == 0 ? "" : $"{summary.OwedShown} invoiced and not yet marked paid";
             LoadMoney(summary.Documents);
+            ShowGlance(summary, [.. inProjects]);
         }
         else
             ShowMoney = false;

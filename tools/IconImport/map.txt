@@ -167,3 +167,6 @@ Icon.Lists          task-list
 Icon.Briefs         journal-page
 Icon.FindTime       calendar-check
 Icon.Renewals       calendar-rotate
+Icon.Percent        percentage
+Icon.Launch         rocket
+Icon.Alarm          alarm

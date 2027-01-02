@@ -35,6 +35,9 @@ public sealed record SidebarLayout
     /// </summary>
     public bool ToolsTucked { get; init; }
 
+    /// <summary>Tools the app got later that were kept off the menus once too (<see cref="Sidebar.TuckAdded"/>).</summary>
+    public IReadOnlyList<string> Tucked { get; init; } = [];
+
     public bool IsOpen(string group) => !Folded.Contains(group, StringComparer.Ordinal);
 
     /// <summary>Taken off the menus. Overview never is (<see cref="Sidebar.First"/>), even when a layout from before says so.</summary>
@@ -117,6 +120,16 @@ public static class Sidebar
     /// </summary>
     public static SidebarLayout TuckTools(SidebarLayout layout, IReadOnlyList<string> tools) =>
         layout.ToolsTucked ? layout : layout with { ToolsTucked = true, Off = [.. layout.Off.Union(tools, StringComparer.Ordinal)] };
+
+    /// <summary>
+    /// Tools added to the app after the menus became a shortlist stay off them as well, each once, so an update doesn't
+    /// grow someone's menu and one pinned afterwards stays pinned.
+    /// </summary>
+    public static SidebarLayout TuckAdded(SidebarLayout layout, IReadOnlyList<string> added)
+    {
+        var fresh = added.Except(layout.Tucked, StringComparer.Ordinal).ToList();
+        return fresh.Count == 0 ? layout : layout with { Tucked = [.. layout.Tucked, .. fresh], Off = [.. layout.Off.Union(fresh, StringComparer.Ordinal)] };
+    }
 
     /// <summary>
     /// The menu keys of what is on the dock: a page by its name, a tool, and for a group everything under its heading.

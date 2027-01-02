@@ -39,6 +39,8 @@ public sealed class ToolWindow : Window
             ToolKind.Logos => 640,
             ToolKind.Social => 700,
             ToolKind.Design => 1240,
+            ToolKind.MoneySums or ToolKind.Clock or ToolKind.Converter => 440,
+            ToolKind.Launcher => 480,
             _ => 640,
         };
         MinWidth = 340;
@@ -75,6 +77,10 @@ public sealed class ToolWindow : Window
             ToolKind.Logos => new LogosView(),
             ToolKind.Social => new SocialView(),
             ToolKind.Design => new DesignView(),
+            ToolKind.MoneySums => new MoneySumsView(),
+            ToolKind.Launcher => new LauncherView(),
+            ToolKind.Clock => new ClockView(),
+            ToolKind.Converter => new ConverterView(),
             _ => new ImagesView(),
         };
         view.Margin = new Thickness(18, 16);
