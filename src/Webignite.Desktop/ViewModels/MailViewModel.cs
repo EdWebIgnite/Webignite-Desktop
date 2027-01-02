@@ -224,6 +224,9 @@ public partial class MailViewModel : ViewModelBase, IHoldsWork, IHasPanes, IDisp
     [NotifyPropertyChangedFor(nameof(RowActions))]
     public partial bool ActionsInRibbon { get; set; }
 
+    /// <summary>Where the open mail starts, across the window, so the ribbon's buttons sit over it; null while it isn't on screen. Said by the view.</summary>
+    [ObservableProperty] public partial double? ReaderLeft { get; set; }
+
     /// <summary>This page while the row of buttons over the mail shows, else null, so the row is only built where it is used.</summary>
     public MailViewModel? RowActions => ShowActions && !ActionsInRibbon ? this : null;
 

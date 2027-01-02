@@ -1,4 +1,11 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Webignite.Desktop.ViewModels;
+using Webignite.Desktop.Views;
 
 namespace Webignite.Desktop.Tests;
 
@@ -24,6 +31,48 @@ public sealed class AreaDrawerTests
         Assert.Equal(["Text from the screen", "Mark-up"], Titles(AppArea.Computer)[^2..]);
         Assert.Equal(["Browser and phone preview", "Site check", "Site crawler", "Page to PDF or picture", "Is a domain free?", "DNS records", "Web helpers", "QR code", "Smaller pictures", "Logos and brand sheet", "Social images", "Colours"],
             Titles(AppArea.Tools));
+    });
+
+    [Fact]
+    public Task A_tool_dragged_along_the_ribbon_stays_there_and_a_right_click_puts_the_order_back() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        var main = new MainViewModel(app.Services);
+        var window = new MainWindow { DataContext = main, Width = 1700, Height = 800 };
+        window.Show();
+        app.Services.Go.To(Page.Files);
+        Dispatcher.UIThread.RunJobs();
+        string[] Titles() => [.. main.DrawerPart.RibbonItems.Select(i => i.Title)];
+        var usual = Titles();
+        Assert.Equal(["Files", "Notes", "PDF tools"], usual[..3]);
+        Assert.False(main.DrawerPart.RibbonMoved);
+
+        var ribbon = window.FindControl<ItemsControl>("Ribbon")!;
+        Point On(int i, double across)
+        {
+            var at = ribbon.ContainerFromIndex(i)!;
+            return at.TranslatePoint(new Point(at.Bounds.Width * across, at.Bounds.Height / 2), window)!.Value;
+        }
+        window.MouseDown(On(2, 0.5), MouseButton.Left);
+        window.MouseMove(On(1, 0.5), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(On(0, 0.2), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(On(0, 0.2), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["PDF tools", "Files", "Notes", .. usual[3..]], Titles());
+        Assert.Equal(Page.Files, main.Selected.Key);
+        Assert.True(main.DrawerPart.RibbonItems.Single(i => i.Title == "Files").IsCurrent);
+        // Kept: another tab and back, and the next time the app opens. Other tabs are as they were.
+        app.Services.Go.To(Page.Invoices);
+        Assert.Equal("Clients", Titles()[0]);
+        app.Services.Go.To(Page.Files);
+        Assert.Equal("PDF tools", Titles()[0]);
+        Assert.Equal("PDF tools", new MainViewModel(app.Services).DrawerPart.For(AppArea.Computer)[0].Title);
+
+        main.DrawerPart.UsualRibbonOrder();
+        Assert.Equal(usual, Titles());
+        Assert.Null(app.Services.Settings.Appearance.RibbonOrder);
+        window.Close();
     });
 
     [Fact]

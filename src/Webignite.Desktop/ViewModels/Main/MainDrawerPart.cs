@@ -1,11 +1,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Webignite.Core.Layout;
 
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>A page or tool in a tab's drawer: an icon over a short name.</summary>
 public sealed partial class DrawerItem(string title, string icon, Action open, Action close, Action? popOut = null) : ObservableObject
 {
+    /// <summary>Its name in the order kept for the ribbon: the page's or the tool's, as on the dock.</summary>
+    public string Key { get; init; } = title;
+
     /// <summary>The page it opens, to mark it in the ribbon while it is on screen; null for a tool or Templates.</summary>
     public Desktop.Page? Page { get; init; }
 
@@ -167,12 +171,58 @@ public sealed partial class MainDrawerPart(MainViewModel main, AppServices servi
             RibbonItems = For(area);
     }
 
-    /// <summary>What a tab's drawer holds, in the order the area's own page lists it.</summary>
-    public IReadOnlyList<DrawerItem> For(AppArea area)
+    /// <summary>Drops something in the ribbon beside another, as when it's dragged; the order is kept for that tab.</summary>
+    public void MoveInRibbon(DrawerItem item, DrawerItem beside, bool after)
+    {
+        if (RibbonArea is not { } area || RibbonOrder.Move(SavedOrder(area), [.. Usual(area).Select(i => i.Key)], item.Key, beside.Key, after) is not { } order)
+            return;
+        KeepOrder(area, order);
+        // The same buttons in their new places, so the open page stays marked.
+        RibbonItems = Sorted(area, RibbonItems);
+    }
+
+    /// <summary>The ribbon on screen was put in an order of the person's own.</summary>
+    public bool RibbonMoved => RibbonArea is { } area && SavedOrder(area) is not null;
+
+    /// <summary>The ribbon on screen back in the app's own order.</summary>
+    public void UsualRibbonOrder()
+    {
+        if (RibbonArea is not { } area || !RibbonMoved)
+            return;
+        KeepOrder(area, null);
+        var usual = Usual(area).Select(i => i.Key).ToList();
+        RibbonItems = [.. RibbonItems.OrderBy(i => usual.IndexOf(i.Key))];
+    }
+
+    private IReadOnlyList<string>? SavedOrder(AppArea area) => services.Settings.Appearance.RibbonOrder?.GetValueOrDefault(area.ToString());
+
+    private void KeepOrder(AppArea area, IReadOnlyList<string>? order)
+    {
+        var all = new Dictionary<string, IReadOnlyList<string>>(services.Settings.Appearance.RibbonOrder ?? new Dictionary<string, IReadOnlyList<string>>());
+        if (order is null)
+            all.Remove(area.ToString());
+        else
+            all[area.ToString()] = order;
+        services.Settings.Appearance = services.Settings.Appearance with { RibbonOrder = all.Count == 0 ? null : all };
+    }
+
+    private IReadOnlyList<DrawerItem> Sorted(AppArea area, IReadOnlyList<DrawerItem> items)
+    {
+        if (SavedOrder(area) is not { } saved)
+            return items;
+        var order = RibbonOrder.Shown(saved, [.. Usual(area).Select(i => i.Key)]).ToList();
+        return [.. items.OrderBy(i => order.IndexOf(i.Key))];
+    }
+
+    /// <summary>What a tab's drawer and ribbon hold, in the person's own order where they dragged them about.</summary>
+    public IReadOnlyList<DrawerItem> For(AppArea area) => Sorted(area, Usual(area));
+
+    // In the order the area's own page lists it.
+    private List<DrawerItem> Usual(AppArea area)
     {
         var items = new List<DrawerItem>();
-        void Page(string title, string icon, Desktop.Page page) => items.Add(new DrawerItem(title, icon, () => services.Go.To(page), Close, () => main.OpenInWindow(main[page])) { Page = page });
-        void Tool(string title, string icon, ToolKind kind) => items.Add(new DrawerItem(title, icon, () => services.Go.Tool(kind), Close));
+        void Page(string title, string icon, Desktop.Page page) => items.Add(new DrawerItem(title, icon, () => services.Go.To(page), Close, () => main.OpenInWindow(main[page])) { Key = page.ToString(), Page = page });
+        void Tool(string title, string icon, ToolKind kind) => items.Add(new DrawerItem(title, icon, () => services.Go.Tool(kind), Close) { Key = DockKeys.Tool(kind.ToString()) });
 
         switch (area)
         {

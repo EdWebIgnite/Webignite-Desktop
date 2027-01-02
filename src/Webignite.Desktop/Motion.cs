@@ -62,6 +62,9 @@ public sealed record AppearanceSettings
     /// <summary>The ribbon under the tabs is folded away (Ctrl+F1).</summary>
     public bool RibbonFolded { get; init; }
 
+    /// <summary>The order of what is in each tab's ribbon, by the tab's name, for the tabs the person changed (<see cref="Webignite.Core.Layout.RibbonOrder"/>).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? RibbonOrder { get; init; }
+
     /// <summary>The pages on the dock, by name, in order; null until the person changes them (<see cref="Webignite.Core.Layout.DockPages"/>).</summary>
     public IReadOnlyList<string>? Dock { get; init; }
 

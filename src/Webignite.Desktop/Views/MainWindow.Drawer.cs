@@ -12,6 +12,33 @@ namespace Webignite.Desktop.Views;
 // The ribbon under the tabs (MainWindow.axaml, MainDrawerPart), and the card of icons My pages opens.
 public partial class MainWindow
 {
+    // Anything in the ribbon can be dragged along it to another place, as on the dock.
+    private void DragInRibbon() => Controls.DragReorder.Attach(Ribbon, new Controls.DragRules
+    {
+        CanDrag = item => item is DrawerItem,
+        CanDrop = (item, target, _) => item is DrawerItem && target is DrawerItem && !ReferenceEquals(item, target),
+        Drop = (item, target, after) =>
+        {
+            if (item is DrawerItem moved && target is DrawerItem beside)
+                (DataContext as MainViewModel)?.DrawerPart.MoveInRibbon(moved, beside, after);
+        },
+        Across = _ => true,
+        ScrollsAcross = true,
+        Label = item => (item as DrawerItem)?.Title ?? "",
+    });
+
+    // The ribbon's right-click menu, only once something in it was moved: back to the order it came in.
+    private void RibbonAsked(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Control ribbon || DataContext is not MainViewModel { DrawerPart: { RibbonMoved: true } part })
+            return;
+        var back = new MenuItem { Header = "Back to the usual order" };
+        back.Click += (_, _) => part.UsualRibbonOrder();
+        var menu = new ContextMenu { ItemsSource = new[] { back } };
+        menu.Open(ribbon);
+        e.Handled = true;
+    }
+
     // The ribbon's own: a middle click opens the page in a window of its own, as on the tabs.
     private void RibbonPressed(object? sender, PointerPressedEventArgs e)
     {

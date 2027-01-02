@@ -33,6 +33,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-mail-buttons",
+        [
+            "Mail's buttons in the ribbon (Archive, Delete, Flag and the rest) sit right above the open mail, and move with it when you drag the line or change the window's size.",
+            "Drag anything in the ribbon to another place, on any tab. Right-click the ribbon to put it back in the usual order.",
+        ],
+        []),
         new("2027-01-02-side-menu-dock",
         [
             "On the side menu a click on a heading folds it, also Work and Plan on Planner's list, and a folded heading or an icon still shows what is unread inside.",
