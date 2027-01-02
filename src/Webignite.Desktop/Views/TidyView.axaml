@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.TidyView"
+             x:DataType="vm:TidyToolViewModel">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top">
+      <Button DockPanel.Dock="Right" Classes="quiet" Content="Look again" Margin="8,0,0,0" IsDefault="True" Command="{Binding LookCommand}" />
+      <Button DockPanel.Dock="Right" Classes="quiet" Content="Folder…" Margin="8,0,0,0" Click="BrowseFolder" IsEnabled="{Binding !IsBusy}" />
+      <TextBox Text="{Binding TidyFolder}" PlaceholderText="The folder to tidy, such as Downloads" IsEnabled="{Binding !IsBusy}" />
+    </DockPanel>
+
+    <DockPanel DockPanel.Dock="Top" Margin="0,10,0,8">
+      <Button DockPanel.Dock="Right" Classes="primary" Margin="8,0,0,0" Content="{Binding MoveText}" Command="{Binding MoveCommand}" IsVisible="{Binding HasFiles}" VerticalAlignment="Top" />
+      <Button DockPanel.Dock="Right" Classes="quiet" Margin="8,0,0,0" Content="{Binding UndoText}" Command="{Binding UndoMoveCommand}" IsVisible="{Binding CanUndoMove}" VerticalAlignment="Top" />
+      <c:Spinner DockPanel.Dock="Left" Size="16" Margin="0,0,10,0" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+      <TextBlock Classes.problem="{Binding IsProblem}" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+    </DockPanel>
+
+    <Border DockPanel.Dock="Bottom" Classes="card" Padding="0" Margin="0,10,0,0">
+      <StackPanel>
+        <Button Classes="foldhead" Padding="14,10" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding FoldRulesCommand}">
+          <DockPanel>
+            <Panel DockPanel.Dock="Right">
+              <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="14" IsVisible="{Binding !RulesOpen}" />
+              <c:Icon Data="{StaticResource Icon.ChevronUp}" Size="14" IsVisible="{Binding RulesOpen}" />
+            </Panel>
+            <TextBlock Text="{Binding RulesTitle}" FontWeight="SemiBold" />
+          </DockPanel>
+        </Button>
+        <StackPanel Spacing="8" Margin="14,0,14,12" IsVisible="{Binding RulesOpen}">
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                     Text="Your rules come first. After them Ignis goes by the client, project, quote or invoice number in a file's name." />
+          <ScrollViewer MaxHeight="150" IsVisible="{Binding HasRules}">
+            <ItemsControl ItemsSource="{Binding Rules}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TidyRuleView">
+                  <DockPanel Margin="0,2">
+                    <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Padding="6,2" Command="{Binding RemoveCommand}" />
+                    <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center"><Run Text="{Binding Text, Mode=OneWay}" /><Run Text=" go to " /><Run Text="{Binding Folder, Mode=OneWay}" /></TextBlock>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <Grid ColumnDefinitions="*,Auto,*,Auto,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding RuleWords}" PlaceholderText="Words in the name, e.g. statement" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Kinds}" SelectedItem="{Binding RuleKind}" MinWidth="130" />
+            <TextBox Grid.Column="2" Text="{Binding RuleFolder}" PlaceholderText="The folder they go to" />
+            <Button Grid.Column="3" Classes="quiet" Content="Folder…" Click="PickRuleFolder" />
+            <Button Grid.Column="4" Classes="quiet" Content="Add rule" Command="{Binding AddRuleCommand}" />
+          </Grid>
+          <TextBlock Classes="problem" Text="{Binding RuleProblem}" TextWrapping="Wrap" IsVisible="{Binding RuleProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding NeedsClientFolder}"
+                 Text="Say where your clients' folders live in Settings, Files, and files with a client's name in them will find their own way." />
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
+                 Text="Nothing moves until you click Move. Files still downloading are left out." />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasFiles}" Margin="0,0,0,6">
+      <Button Classes="link" Content="Tick all with a place" Command="{Binding TickAllCommand}" />
+      <Button Classes="link" Content="Untick all" Command="{Binding UntickAllCommand}" />
+    </StackPanel>
+
+    <ScrollViewer IsVisible="{Binding HasFiles}">
+      <ItemsControl ItemsSource="{Binding Files}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TidyFileView">
+            <StackPanel>
+              <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Margin="2,10,0,6" IsVisible="{Binding HasHeading}" />
+              <Border Classes="card" Padding="12,8" Margin="0,0,0,6">
+                <Grid ColumnDefinitions="Auto,*,*,Auto" ColumnSpacing="12">
+                  <CheckBox IsChecked="{Binding IsTicked}" IsEnabled="{Binding HasPlace}" VerticalAlignment="Center" MinWidth="0" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding HasPlace}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <c:Icon Data="{StaticResource Icon.Folder}" Size="14" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding PlaceText}" ToolTip.Tip="{Binding PlaceTip}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Place.Why, FallbackValue=''}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !CanRemember}" />
+                    <Button Classes="link" Content="Always for files like this" FontSize="{DynamicResource Text12}" Padding="0" HorizontalAlignment="Left" Command="{Binding RememberCommand}" IsVisible="{Binding CanRemember}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Classes="link" Content="{Binding PickText}" Padding="6,2" Click="PickPlace" />
+                    <Button Classes="link" Content="Show" ToolTip.Tip="Show it in Files" Padding="6,2" Command="{Binding ShowCommand}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

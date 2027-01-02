@@ -95,18 +95,23 @@ public partial class MainViewModel
     }
 }
 
-// My pages on the bar along the top, now there is no sidebar: each page the person made, then New page and My
-// pages. Made each time it opens, so it is as the pages are now.
+// My pages on the bar along the top, now there is no sidebar: each page the person made, those for a client or a project
+// under its name. Made each time it opens, so it is as the pages are now.
 public partial class MainViewModel
 {
-    public IReadOnlyList<DrawerItem> MyPagesItems()
+    /// <summary>The list My pages opens, made for <paramref name="close"/> to be called once something in it is picked.</summary>
+    public MyPagesMenu MyPagesMenu(Action close)
     {
-        var items = new List<DrawerItem>();
-        foreach (var page in services.Settings.MyPages)
-            items.Add(new DrawerItem(page.Name, "Tiles", () => OpenMyPage(page.Id), () => { }));
-        items.Add(new DrawerItem("New page", "Plus", () => OpenMyPage(null), () => { }));
-        items.Add(new DrawerItem("My pages", "Tiles", () => GoTo(Page.MyPages), () => { }, () => OpenInWindow(this[Page.MyPages])));
-        return items;
+        var showing = Selected?.Key == Page.MyPages ? (Current?.Page as MyPagesViewModel)?.Showing : null;
+        var rows = new List<object>();
+        foreach (var group in Webignite.Core.Layout.MyPages.Grouped(services.Settings.MyPages, id => services.Clients.Get(id)?.Name, id => services.Projects.Get(id)?.Name))
+        {
+            if (group.Kind != Webignite.Core.Layout.PageGroupKind.None)
+                rows.Add(group.Name);
+            foreach (var page in group.Pages)
+                rows.Add(new DrawerItem(page.Name, "Tiles", () => OpenMyPage(page.Id), close) { IsCurrent = page.Id == showing });
+        }
+        return new MyPagesMenu(rows, new DrawerItem("New page", "Plus", () => OpenMyPage(null), close));
     }
 
     /// <summary>Opens one of the person's pages, or a new one when the id is null.</summary>
@@ -124,3 +129,6 @@ public partial class MainViewModel
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void OpenSettings() => GoTo(Page.Settings);
 }
+
+/// <summary>The list My pages on the top bar opens: the pages, with a client's or project's name as a heading over its own, and a new one.</summary>
+public sealed record MyPagesMenu(IReadOnlyList<object> Rows, DrawerItem New);

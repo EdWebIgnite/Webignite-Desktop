@@ -12,7 +12,7 @@ namespace Webignite.Desktop.ViewModels;
 /// <summary>
 /// PDF tools: open PDFs and pictures, then put the pages in order, turn them, take some out, fill in and sign,
 /// and save. Also: take pages out into a file of their own, split, make a smaller copy, save the pages as
-/// pictures. The files opened are only changed by Save, and the old one goes to the Recycle Bin.
+/// pictures, black out what nobody else should read and lock with a password (PdfViewModel.Private.cs). The files opened are only changed by Save, and the old one goes to the Recycle Bin.
 /// </summary>
 public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposable, ITabTitle
 {
@@ -91,6 +91,12 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
                 try
                 {
                     data = await Task.Run(() => isPdf ? File.ReadAllBytes(path) : PictureAsPdf(path));
+                    if (isPdf && await Task.Run(() => IsLocked(data)))
+                    {
+                        // Asked for once the others are in.
+                        locked.Enqueue((path, data));
+                        continue;
+                    }
                     count = await Task.Run(() => PageCount(data));
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -99,24 +105,35 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
                     problems.Add($"Couldn't open {Path.GetFileName(path)}: {e.Message}");
                     continue;
                 }
-                // A mail's attachment opened here is kept in the app's own temporary folder until saved somewhere.
-                var temporary = path.StartsWith(Path.Combine(Path.GetTempPath(), "Webignite PDFs"), StringComparison.OrdinalIgnoreCase);
-                var source = new PdfSource(path, data, isPdf, temporary);
-                sources.Add(source);
-                for (var i = 0; i < count; i++)
-                    Pages.Add(new PdfPageRow(new PdfPage(sources.Count - 1, i), source.Name));
-                Draw(source, sources.Count - 1).Forget("Drawing the pages");
+                Add(path, data, isPdf, count);
             }
-            // Two files together, or pictures, are a new PDF until saved.
-            if (sources.Count > 1 || sources.Any(s => !s.IsPdf))
-                Touch();
             if (problems.Count > 0)
                 Say(string.Join(" ", problems), problem: true);
-            Renumber();
-            OnPropertyChanged(nameof(Title));
-            OnPropertyChanged(nameof(TabTitle));
-            OnPropertyChanged(nameof(CanSaveInPlace));
+            Opened();
+            AskForPassword();
         });
+    }
+
+    private void Add(string path, byte[] data, bool isPdf, int count)
+    {
+        // A mail's attachment opened here is kept in the app's own temporary folder until saved somewhere.
+        var temporary = path.StartsWith(Path.Combine(Path.GetTempPath(), "Webignite PDFs"), StringComparison.OrdinalIgnoreCase);
+        var source = new PdfSource(path, data, isPdf, temporary);
+        sources.Add(source);
+        for (var i = 0; i < count; i++)
+            Pages.Add(new PdfPageRow(new PdfPage(sources.Count - 1, i), source.Name));
+        Draw(source, sources.Count - 1).Forget("Drawing the pages");
+    }
+
+    private void Opened()
+    {
+        // Two files together, or pictures, are a new PDF until saved.
+        if (sources.Count > 1 || sources.Any(s => !s.IsPdf))
+            Touch();
+        Renumber();
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(TabTitle));
+        OnPropertyChanged(nameof(CanSaveInPlace));
     }
 
     // Methods of their own, so the PDF library is only read from disk when a PDF is opened.
@@ -177,7 +194,11 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         var turned = PdfPlan.Turn(Plan, picked, quarter);
         foreach (var i in picked)
             Pages[i].Page = turned[i];
+        var following = PdfPlan.TurnBlack(stamps, picked, quarter);
+        stamps.Clear();
+        stamps.AddRange(following);
         Touch();
+        ShowStamps(picked.Where(i => stamps.Any(s => s.Page == i && !s.Black)));
     }
 
     [RelayCommand]
@@ -243,7 +264,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             TakeInFilling();
             var at = edits;
             var plan = Plan;
-            var built = await Build(plan, stamps);
+            var built = await Finished(await Build(plan, stamps));
             var left = await LeftBehind(plan);
             var path = main.Path;
             // Written beside it first, so the old file only goes once the new one is safely there.
@@ -256,7 +277,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
                 var kept = File.Exists(path) && FileOps.HasBin(path) && FileOps.Delete([path]) == Webignite.Core.Files.Deleted.InBin;
                 oldGone = !File.Exists(path);
                 File.Move(fresh, path, overwrite: true);
-                Saved($"Saved {main.Name}." + (kept ? " The old copy is in the Recycle Bin." : "") + left, at);
+                Saved($"Saved {main.Name}." + (!kept ? "" : HasBlack ? " The old copy, with nothing blacked out, is in the Recycle Bin." : " The old copy is in the Recycle Bin.") + left, at);
             }
             catch (Exception e) when (oldGone && File.Exists(fresh) && e is (IOException or UnauthorizedAccessException))
             {
@@ -277,12 +298,13 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         var at = edits;
         var plan = Plan;
         var built = await Build(plan, stamps);
+        var finished = await Finished(built);
         var left = await LeftBehind(plan);
         // Beside it first, so a file already there isn't lost to a save that stops half way.
         var fresh = path + ".saving";
         try
         {
-            await File.WriteAllBytesAsync(fresh, built);
+            await File.WriteAllBytesAsync(fresh, finished);
             File.Move(fresh, path, overwrite: true);
         }
         finally
@@ -306,13 +328,14 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
     private Task<string> LeftBehind(IReadOnlyList<PdfPage> plan)
     {
         var files = sources.Select(s => s.Data).ToList();
-        return Task.Run(() => LeftBehindNow(files, plan));
+        var black = HasBlack;
+        return Task.Run(() => LeftBehindNow(files, plan, black));
     }
 
-    private static string LeftBehindNow(List<byte[]> files, IReadOnlyList<PdfPage> plan)
+    private static string LeftBehindNow(List<byte[]> files, IReadOnlyList<PdfPage> plan, bool black)
     {
-        var (form, bookmarks) = Webignite.Tools.PdfEdit.LeavesBehind(files, plan);
-        return PdfPlan.LeftBehind(form, bookmarks);
+        var (form, bookmarks) = Webignite.Tools.PdfEdit.LeavesBehind(files, plan, black);
+        return (black ? " Pages with black on them are pictures now, so nothing under it is left in the file." : "") + PdfPlan.LeftBehind(form, bookmarks);
     }
 
     /// <summary>The picked pages, or those typed as "1-3, 5", into a PDF of their own beside the first file.</summary>
@@ -340,7 +363,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             return;
         }
         var path = Beside(PdfPlan.PartName(Main!.Name, chosen));
-        await File.WriteAllBytesAsync(path, await Build([.. chosen.Select(i => Pages[i].Page)], PdfPlan.Follow(stamps, chosen)));
+        await File.WriteAllBytesAsync(path, await Finished(await Build([.. chosen.Select(i => Pages[i].Page)], PdfPlan.Follow(stamps, chosen))));
         Say($"Made {Path.GetFileName(path)}.", problem: false);
     });
 
@@ -351,7 +374,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         foreach (var group in groups)
         {
             var path = Beside(PdfPlan.PartName(Main!.Name, group));
-            await File.WriteAllBytesAsync(path, await Build([.. group.Select(i => Pages[i].Page)], PdfPlan.Follow(stamps, group)));
+            await File.WriteAllBytesAsync(path, await Finished(await Build([.. group.Select(i => Pages[i].Page)], PdfPlan.Follow(stamps, group))));
         }
         Say($"Made {groups.Count} PDFs beside {Main!.Name}.", problem: false);
     });
@@ -369,7 +392,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             return;
         }
         var path = Beside(Path.GetFileNameWithoutExtension(Main!.Name) + " (smaller).pdf");
-        await File.WriteAllBytesAsync(path, smaller);
+        await File.WriteAllBytesAsync(path, await Finished(smaller));
         Say($"Made {Path.GetFileName(path)}: {FileSizes.Format(smaller.Length)} instead of {FileSizes.Format(built.Length)}. Its text can't be picked or searched.", problem: false);
     });
 
@@ -434,7 +457,9 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
 
     /// <summary>The picked page, large, to put words and a signature on.</summary>
     [RelayCommand]
-    private Task FillIn()
+    private Task FillIn() => ShowLarge(FillTool.Text);
+
+    private Task ShowLarge(FillTool tool)
     {
         var index = PickedIndexes().Order().FirstOrDefault(-1);
         if (index < 0)
@@ -446,7 +471,7 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
             var single = await Build([Pages[index].Page], []);
             var (drawn, _) = await Task.Run(() => Render(single, 900, 1));
             Filling?.Free();
-            Filling = new PdfFillViewModel(index, drawn[0], [.. stamps.Where(s => s.Page == index)], services.Settings.Signature, this);
+            Filling = new PdfFillViewModel(index, drawn[0], [.. stamps.Where(s => s.Page == index)], services.Settings.Signature, this) { Tool = tool };
         });
     }
 
@@ -457,10 +482,15 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         stamps.RemoveAll(s => s.Page == page);
         stamps.AddRange(placed);
         if (changed)
+        {
             Touch();
+            ShowStamps([page]);
+        }
         Filling?.Free();
         Filling = null;
-        Say(placed.Count == 0 ? changed ? $"Page {page + 1} has nothing on it any more. Save to keep it so." : "" : $"Page {page + 1} is filled in. Save to keep it.", problem: false);
+        Say(placed.Count == 0 ? changed ? $"Page {page + 1} has nothing on it any more. Save to keep it so." : ""
+            : placed.Any(s => s.Black) ? $"Page {page + 1} has black on it. Save to take out what is under it."
+            : $"Page {page + 1} is filled in. Save to keep it.", problem: false);
     }
 
     internal void KeepSignature(byte[] png) => services.Settings.Signature = png;
@@ -499,6 +529,8 @@ public sealed partial class PdfViewModel : ViewModelBase, IHoldsWork, IDisposabl
         Filling?.Free();
         Filling = null;
         sources.Clear();
+        locked.Clear();
+        Unlocking = null;
         savedAs = null;
     }
 }
@@ -516,13 +548,34 @@ public sealed partial class PdfPageRow(PdfPage page, string from) : ViewModelBas
     [NotifyPropertyChangedFor(nameof(Angle))]
     public partial PdfPage Page { get; set; } = page;
 
+    /// <summary>Counts up each time its small picture is drawn again, so an older drawing that comes late is let go.</summary>
+    internal int Drawing { get; set; }
+
+    /// <summary>The turn its small picture was drawn with already.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Angle))]
+    public partial int DrawnTurns { get; set; }
+
+    /// <summary>What was put on it: "blacked out", "filled in", or nothing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Words))]
+    public partial string Mark { get; set; } = "";
+
+    public string Words => Mark.Length > 0 ? $"{from} · {Mark}" : from;
+
     [ObservableProperty] public partial Bitmap? Thumbnail { get; set; }
     [ObservableProperty] public partial int Number { get; set; }
 
-    public string From => from;
-
     /// <summary>The turn shown on the small picture.</summary>
-    public double Angle => Page.Turns * 90;
+    public double Angle => (Page.Turns - DrawnTurns) * 90;
+
+    /// <summary>A new small picture, drawn as the page is turned now.</summary>
+    public void Show(Bitmap drawn, int turns)
+    {
+        Free();
+        DrawnTurns = turns;
+        Thumbnail = drawn;
+    }
 
     public void Free()
     {

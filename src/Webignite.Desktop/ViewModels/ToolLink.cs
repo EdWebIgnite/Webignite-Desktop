@@ -28,6 +28,7 @@ public enum ToolKind
     Launcher,
     Clock,
     Converter,
+    Tidy,
 }
 
 /// <summary>

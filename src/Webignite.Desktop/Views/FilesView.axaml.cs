@@ -413,6 +413,8 @@ public partial class FilesView : FullBleedView
                 items.Add(Extra(Item("Compare the two", null, () => App.Services?.Go.Compare(picked[0].Entry.Path, picked[1].Entry.Path))));
             if (picked is [{ IsFolder: true } lookIn])
                 items.Add(Extra(Item("Find duplicate files in it", null, () => App.Services?.Go.Duplicates(lookIn.Entry.Path))));
+            if (picked is [{ IsFolder: true } messy])
+                items.Add(Extra(Item("Tidy up the files in it", null, () => App.Services?.Go.Tidy(messy.Entry.Path))));
             items.Add(TagsMenu(files));
             if (picked.Any(r => !r.IsFolder))
                 items.Add(Item(picked.Count(r => !r.IsFolder) == 1 ? "Mail it" : "Mail them", null, () => files.MailPicked().Forget("Putting the files in a mail", tell: true)));
@@ -455,6 +457,8 @@ public partial class FilesView : FullBleedView
             items.Add(new Separator());
             items.Add(ViewMenu(files));
             items.Add(Item("Refresh", "F5", files.RefreshAll));
+            if (System.IO.Directory.Exists(files.Folder))
+                items.Add(Extra(Item("Tidy up this folder", null, () => App.Services?.Go.Tidy(files.Folder))));
             if (System.IO.Directory.Exists(files.Folder))
                 items.Add(Extra(files.FolderIsFavourite
                     ? Item("Remove this folder from Favourites", null, () => files.RemoveFavourite(files.Folder))
