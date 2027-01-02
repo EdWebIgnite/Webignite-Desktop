@@ -253,6 +253,38 @@
              what's open and the order are remembered for every client. -->
         <Border x:Name="SectionsCard" Grid.Column="2" Classes="card" Padding="0" VerticalAlignment="Top">
           <c:FoldList Sections="{Binding Sections}">
+            <c:FoldSection Key="glance" Title="At a glance" Icon="{StaticResource Icon.Overview}" Summary="{Binding GlanceSummary}" Attention="{Binding GlanceAttention}">
+              <StackPanel Spacing="12">
+                <StackPanel.Resources>
+                  <DataTemplate x:Key="GlanceRow" x:DataType="vm:ClientGlanceRow">
+                    <Panel>
+                      <Button Classes="link" Padding="0,2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding OpenCommand}" IsVisible="{Binding CanOpen}" ToolTip.Tip="Open it">
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource Text}" Classes.problem="{Binding Late}" />
+                      </Button>
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2" IsVisible="{Binding !CanOpen}" Classes.problem="{Binding Late}" />
+                    </Panel>
+                  </DataTemplate>
+                </StackPanel.Resources>
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto">
+                  <TextBlock Classes="label" Text="Owed" Margin="0,4" />
+                  <ContentControl Grid.Column="1" Content="{Binding GlanceOwed}" ContentTemplate="{StaticResource GlanceRow}" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="Last contact" Margin="0,4" />
+                  <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding GlanceContact}" ContentTemplate="{StaticResource GlanceRow}" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="Next meeting" Margin="0,4" />
+                  <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding GlanceMeeting}" ContentTemplate="{StaticResource GlanceRow}" />
+                </Grid>
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="label" Text="Waiting on you" />
+                  <ItemsControl ItemsSource="{Binding GlanceOnYou}" ItemTemplate="{StaticResource GlanceRow}" />
+                  <TextBlock Classes="muted" Text="Nothing" IsVisible="{Binding !GlanceOnYou.Count}" />
+                </StackPanel>
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="label" Text="Waiting on them" />
+                  <ItemsControl ItemsSource="{Binding GlanceOnThem}" ItemTemplate="{StaticResource GlanceRow}" />
+                  <TextBlock Classes="muted" Text="Nothing" IsVisible="{Binding !GlanceOnThem.Count}" />
+                </StackPanel>
+              </StackPanel>
+            </c:FoldSection>
             <c:FoldSection Key="todo" Title="Tasks and coming up" Icon="{StaticResource Icon.Todo}" Summary="{Binding TodoSummary}" Attention="{Binding TodoAttention}">
               <StackPanel Spacing="10">
                               <ItemsControl ItemsSource="{Binding Tasks}">

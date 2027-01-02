@@ -21,6 +21,9 @@ public sealed record MailViewSettings
     /// <summary>Who else the mail went to (To and Cc) shows under the sender.</summary>
     public bool ShowRecipients { get; init; }
 
+    /// <summary>The sender's client and contact in the reader's heading are folded away to the side.</summary>
+    public bool SenderFolded { get; init; }
+
     public MailViewSettings WithConversations(string list, bool on) => this with
     {
         ConversationsOff = on ? ConversationsOff.Where(k => k != list).ToList() : ConversationsOff.Append(list).Distinct().ToList(),

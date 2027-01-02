@@ -912,6 +912,16 @@ public sealed class AppServices : IDisposable
     /// <summary>The time-tracking timer, shown in the sidebar and on Time.</summary>
     public TimerClock Timer => timer ??= new TimerClock(this);
 
+    private AlarmClock? alarmClock;
+
+    /// <summary>Alarms, the countdown and the stopwatch, which go on while the clock tool is closed.</summary>
+    public AlarmClock AlarmClock => alarmClock ??= new AlarmClock(this);
+
+    /// <summary>The launcher's list changed, so every launcher on screen shows it.</summary>
+    public event Action? LauncherChanged;
+
+    internal void TellLauncherChanged() => LauncherChanged?.Invoke();
+
     private MailCheck? mailCheck;
 
     /// <summary>The mail check that runs whether or not the Mail page is open.</summary>
@@ -1217,6 +1227,7 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         (spelling as IDisposable)?.Dispose();
+        alarmClock?.Dispose();
         // Off the screen's thread: closing the connections continues on whatever thread it started on, so
         // waiting for it here, on that same thread, would only ever time out.
         if (mailWatch is { } watch)

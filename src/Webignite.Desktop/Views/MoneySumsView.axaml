@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:t="using:Webignite.Core.Tools"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.MoneySumsView"
+             x:DataType="vm:MoneySumsToolViewModel">
+  <StackPanel Spacing="12">
+    <Border Classes="segments" HorizontalAlignment="Left">
+      <WrapPanel>
+        <Button Classes="segment" Classes.on="{Binding IsVat}" Content="VAT" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:MoneySumPart.Vat}" />
+        <Button Classes="segment" Classes.on="{Binding IsMarkup}" Content="Markup" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:MoneySumPart.Markup}" ToolTip.Tip="Markup and margin" />
+        <Button Classes="segment" Classes.on="{Binding IsLoan}" Content="Loan" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:MoneySumPart.Loan}" ToolTip.Tip="What a loan costs a month" />
+        <Button Classes="segment" Classes.on="{Binding IsHourly}" Content="Per hour" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:MoneySumPart.Hourly}" ToolTip.Tip="What to charge per hour" />
+      </WrapPanel>
+    </Border>
+
+    <StackPanel Spacing="10" IsVisible="{Binding IsVat}">
+      <Border Classes="segments" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="segment" Classes.on="{Binding VatComesOn}" Content="Add VAT" Command="{Binding AddVatCommand}" />
+          <Button Classes="segment" Classes.on="{Binding VatComesOff}" Content="Take VAT off" Command="{Binding TakeOffVatCommand}" />
+        </StackPanel>
+      </Border>
+      <Grid ColumnDefinitions="*,12,90">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="Amount" />
+          <TextBox x:Name="VatAmountBox" Text="{Binding VatAmount}" PlaceholderText="0.00" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="4">
+          <TextBlock Classes="label" Text="VAT, %" />
+          <TextBox Text="{Binding VatRate}" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+
+    <StackPanel Spacing="10" IsVisible="{Binding IsMarkup}">
+      <Border Classes="segments" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="segment" Classes.on="{Binding FromMarkup}" Content="Markup" Command="{Binding StartFromCommand}" CommandParameter="{x:Static vm:PriceFrom.Markup}" ToolTip.Tip="A percentage on top of the cost" />
+          <Button Classes="segment" Classes.on="{Binding FromMargin}" Content="Margin" Command="{Binding StartFromCommand}" CommandParameter="{x:Static vm:PriceFrom.Margin}" ToolTip.Tip="The profit as a percentage of the price" />
+          <Button Classes="segment" Classes.on="{Binding FromPrice}" Content="I have a price" Command="{Binding StartFromCommand}" CommandParameter="{x:Static vm:PriceFrom.Price}" ToolTip.Tip="See the markup and margin in it" />
+        </StackPanel>
+      </Border>
+      <Grid ColumnDefinitions="*,12,*">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="What it costs you" />
+          <TextBox Text="{Binding Cost}" PlaceholderText="0.00" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="4">
+          <TextBlock Classes="label" Text="{Binding PriceValueLabel}" />
+          <TextBox Text="{Binding PriceValue}" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+
+    <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,10,Auto" IsVisible="{Binding IsLoan}">
+      <StackPanel Grid.ColumnSpan="3" Spacing="4">
+        <TextBlock Classes="label" Text="Amount borrowed" />
+        <TextBox Text="{Binding LoanAmount}" PlaceholderText="0.00" />
+      </StackPanel>
+      <StackPanel Grid.Row="2" Spacing="4">
+        <TextBlock Classes="label" Text="Interest a year, %" />
+        <TextBox Text="{Binding LoanRate}" PlaceholderText="e.g. 11.5" />
+      </StackPanel>
+      <StackPanel Grid.Row="2" Grid.Column="2" Spacing="4">
+        <TextBlock Classes="label" Text="Years" />
+        <TextBox Text="{Binding LoanYears}" PlaceholderText="e.g. 5" />
+      </StackPanel>
+    </Grid>
+
+    <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,10,Auto,10,Auto" IsVisible="{Binding IsHourly}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="label" Text="Take home a month" TextTrimming="CharacterEllipsis" />
+        <TextBox Text="{Binding TakeHome}" PlaceholderText="0.00" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Spacing="4">
+        <TextBlock Classes="label" Text="Costs a month" TextTrimming="CharacterEllipsis" ToolTip.Tip="Software, internet, rent, insurance" />
+        <TextBox Text="{Binding Costs}" PlaceholderText="0.00" />
+      </StackPanel>
+      <StackPanel Grid.Row="2" Spacing="4">
+        <TextBlock Classes="label" Text="Tax to set aside, %" TextTrimming="CharacterEllipsis" />
+        <TextBox Text="{Binding TaxPercent}" />
+      </StackPanel>
+      <StackPanel Grid.Row="2" Grid.Column="2" Spacing="4">
+        <TextBlock Classes="label" Text="Hours billed a week" TextTrimming="CharacterEllipsis" />
+        <TextBox Text="{Binding HoursAWeek}" />
+      </StackPanel>
+      <StackPanel Grid.Row="4" Spacing="4">
+        <TextBlock Classes="label" Text="Weeks off a year" TextTrimming="CharacterEllipsis" />
+        <TextBox Text="{Binding WeeksOff}" />
+      </StackPanel>
+    </Grid>
+
+    <Border Classes="card" Padding="14,10" IsVisible="{Binding HasLines}">
+      <StackPanel Spacing="6">
+        <ItemsControl ItemsSource="{Binding Lines}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SumLine">
+              <DockPanel Margin="0,3">
+                <SelectableTextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold" FontSize="{DynamicResource Text16}" Margin="10,0,0,0" IsVisible="{Binding Main}" />
+                <SelectableTextBlock DockPanel.Dock="Right" Text="{Binding Value}" Margin="10,0,0,0" IsVisible="{Binding !Main}" />
+                <TextBlock Classes="muted" Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="Copy the answer" Command="{Binding CopyCommand}" CommandParameter="{Binding $parent[TopLevel]}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+  </StackPanel>
+</UserControl>

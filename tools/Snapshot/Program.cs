@@ -1201,8 +1201,8 @@ SaveLooks("client");
     var detail = vm.Clients.Detail!;
     Dispatcher.UIThread.RunJobs();
     var rows = window.GetVisualDescendants().OfType<Webignite.Desktop.Controls.FoldSection>().ToList();
-    Check("A client's page has its details and eight rows that fold, with To-do and Quotes open at first",
-        rows.Count == 8 && rows.Where(r => r.IsOpen).Select(r => r.Key).SequenceEqual(["todo", "documents"]) && rows.All(r => !string.IsNullOrEmpty(r.Summary)));
+    Check("A client's page has its details and nine rows that fold, with At a glance, To-do and Quotes open at first",
+        rows.Count == 9 && rows.Where(r => r.IsOpen).Select(r => r.Key).SequenceEqual(["glance", "todo", "documents"]) && rows.All(r => !string.IsNullOrEmpty(r.Summary)));
     var mailRow = rows.First(r => r.Key == "mail");
     var header = mailRow.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(b => b.Name == "PART_Header");
     header.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
@@ -1217,7 +1217,7 @@ SaveLooks("client");
     Dispatcher.UIThread.RunJobs();
     Check("The order and what's open are the same for the next client", vm.Clients.Detail!.Sections.Layout.Order[0] == "logins"
         && !vm.Clients.Detail.Sections.IsOpen("mail"));
-    vm.Clients.Detail.Sections.MoveTo("logins", 7);
+    vm.Clients.Detail.Sections.MoveTo("logins", 8);
     vm.Clients.OpenCommand.Execute(vm.Clients.Rows[0]);
     Dispatcher.UIThread.RunJobs();
 }
@@ -3272,7 +3272,7 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Dispatcher.UIThread.RunJobs();
 }
 Check("Tools pinned to the menu sit under the Computer and Tools tabs, as on the ribbon, beside Files and Notes",
-    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
+    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
     && vm[Page.Files].Group?.Key == "computer" && vm[Page.Notes].Group?.Key == "computer");
 vm.SelectedNav = vm.Sidebar.Items.OfType<ToolLink>().First(t => t.Kind == ToolKind.Calculator);
 var calculatorWindow = window.ShowTool(ToolKind.Calculator, services);
@@ -3285,6 +3285,32 @@ calc.Calculator.WorkOutCommand.Execute(null);
 calc.Calculator.Sum = "2400 - 10%";
 calc.Calculator.LineDescription = "Hosting, 12 months, returning client";
 SaveWindow(calculatorWindow, "tools-calculator");
+// The other small tools: the money calculators, the converter, the clock and the launcher.
+{
+    var sums = window.ShowTool(ToolKind.MoneySums, services);
+    sums.Tools.MoneySums.VatAmount = "1000";
+    Check("The money calculators add VAT as it is typed", sums.Tools.MoneySums.Lines is [_, _, { Main: true, Value: var withVat }] && withVat == Webignite.Core.Documents.Money.Show(1150));
+    SaveWindow(sums, "tools-money-sums");
+    sums.Close();
+    var converterWindow = window.ShowTool(ToolKind.Converter, services);
+    Check("The converter starts on sizes and asks nothing of the internet", converterWindow.Tools.Converter is { IsMoney: false, Answer.Length: > 0 });
+    SaveWindow(converterWindow, "tools-converter");
+    converterWindow.Close();
+    var clockWindow = window.ShowTool(ToolKind.Clock, services);
+    clockWindow.Tools.Clock.NewTime = "07:30";
+    clockWindow.Tools.Clock.NewLabel = "Stand-up";
+    clockWindow.Tools.Clock.AddAlarmCommand.Execute(null);
+    Check("An alarm set in the clock is listed", clockWindow.Tools.Clock.AlarmRows.Count == 1);
+    SaveWindow(clockWindow, "tools-clock");
+    clockWindow.Tools.Clock.AlarmRows[0].RemoveCommand.Execute(null);
+    clockWindow.Close();
+    var launcherWindow = window.ShowTool(ToolKind.Launcher, services);
+    launcherWindow.Tools.Launcher.NewSite = "fnb.co.za";
+    launcherWindow.Tools.Launcher.AddSiteCommand.Execute(null);
+    Check("A website goes on the launcher under its name", launcherWindow.Tools.Launcher.Items.Single() is { Name: "fnb.co.za", IsWebsite: true });
+    SaveWindow(launcherWindow, "tools-launcher");
+    launcherWindow.Close();
+}
 var qrWindow = window.ShowTool(ToolKind.Qr, services);
 qrWindow.Tools.Qr.QrInput = "kendalcoffee.co.uk/menu";
 SaveWindow(qrWindow, "tools-qr");

@@ -51,6 +51,7 @@ public sealed partial class MainMenuPart(AppServices services, MainViewModel mai
         lastKind = Menu;
         foreach (var name in new[] { nameof(Menu), nameof(IsDockMenu), nameof(HasTopTabs), nameof(HasNoTabs), nameof(IsSidebarMenu) })
             OnPropertyChanged(name);
+        main.DrawerPart.FollowMail();
         FillDock();
         main.DockBarPart.FillBar();
     }

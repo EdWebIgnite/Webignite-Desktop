@@ -17,14 +17,16 @@ public static class Sections
     /// <summary>
     /// A saved layout against the rows the page has now: rows added since go at the bottom, closed; rows that
     /// no longer exist are dropped. With nothing saved, the rows in their usual order with the usual ones open.
+    /// A row in <paramref name="newOnTop"/> that the saved layout doesn't have yet goes at the top, open.
     /// </summary>
-    public static SectionLayout Reconcile(SectionLayout? saved, IReadOnlyList<string> keys, IReadOnlyList<string> openAtFirst)
+    public static SectionLayout Reconcile(SectionLayout? saved, IReadOnlyList<string> keys, IReadOnlyList<string> openAtFirst, IReadOnlyList<string>? newOnTop = null)
     {
         if (saved is null)
             return new SectionLayout { Order = [.. keys], Open = [.. openAtFirst.Where(keys.Contains)] };
-        var order = saved.Order.Where(keys.Contains).Distinct().ToList();
+        var fresh = (newOnTop ?? []).Where(k => keys.Contains(k) && !saved.Order.Contains(k, StringComparer.Ordinal)).ToList();
+        var order = fresh.Concat(saved.Order.Where(keys.Contains)).Distinct().ToList();
         order.AddRange(keys.Where(k => !order.Contains(k, StringComparer.Ordinal)));
-        return new SectionLayout { Order = order, Open = [.. saved.Open.Where(keys.Contains).Distinct()] };
+        return new SectionLayout { Order = order, Open = [.. fresh.Concat(saved.Open.Where(keys.Contains)).Distinct()] };
     }
 
     public static SectionLayout Toggle(SectionLayout layout, string key) => layout with

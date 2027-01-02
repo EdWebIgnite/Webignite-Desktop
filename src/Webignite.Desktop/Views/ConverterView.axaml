@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:t="using:Webignite.Core.Tools"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.ConverterView"
+             x:DataType="vm:ConverterToolViewModel">
+  <StackPanel Spacing="12">
+    <ComboBox ItemsSource="{Binding Measures}" SelectedItem="{Binding Measure}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+    <StackPanel Spacing="4">
+      <TextBlock Classes="label" Text="From" />
+      <Grid ColumnDefinitions="2*,10,3*">
+        <TextBox Text="{Binding Amount}" ToolTip.Tip="An amount, or a sum such as 3 x 2.5" />
+        <ComboBox Grid.Column="2" ItemsSource="{Binding Choices}" SelectedItem="{Binding From}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+      </Grid>
+    </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Classes="label" Text="To" />
+      <Grid ColumnDefinitions="*,10,Auto">
+        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding To}" DisplayMemberBinding="{Binding Label}" HorizontalAlignment="Stretch" />
+        <Button Grid.Column="2" Classes="quiet" Command="{Binding SwapCommand}" VerticalAlignment="Stretch" ToolTip.Tip="Swap them round">
+          <c:Icon Data="{StaticResource Icon.Swap}" Size="15" />
+        </Button>
+      </Grid>
+    </StackPanel>
+    <Border Classes="card" Padding="14,10" IsVisible="{Binding Answer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <StackPanel Spacing="4">
+        <SelectableTextBlock Text="{Binding Answer}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="Copy the answer" Command="{Binding CopyCommand}" CommandParameter="{Binding $parent[TopLevel]}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Button Classes="link" Padding="0" HorizontalAlignment="Left" Content="Get the newest rates" Command="{Binding AskCommand}" IsVisible="{Binding IsMoney}" IsEnabled="{Binding !IsAsking}" />
+  </StackPanel>
+</UserControl>

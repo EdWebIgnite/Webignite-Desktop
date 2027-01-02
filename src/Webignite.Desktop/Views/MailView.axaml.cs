@@ -91,6 +91,16 @@ public partial class MailView : FullBleedView
             e.Handled = Menus.Show(sender as Control, attachment.Menu());
     }
 
+    // A chip squeezed to next to nothing by a narrow window isn't drawn, rather than as an empty pill.
+    private void ChipSized(object? sender, SizeChangedEventArgs e)
+    {
+        if (sender is not Control chip)
+            return;
+        var shows = e.NewSize.Width >= 44;
+        chip.Opacity = shows ? 1 : 0;
+        chip.IsHitTestVisible = shows;
+    }
+
     // A click on the sender's address copies it.
     private void CopySenderAddress(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -140,26 +150,8 @@ public partial class MailView : FullBleedView
     // Set by More options, so the menu that opens next is the whole one.
     private bool wholeMenu;
 
-    private void CategoryFlyoutOpening(object? sender, EventArgs e)
-    {
-        if (Mail is { } mail && sender is MenuFlyout flyout)
-            Fill(flyout.Items, mail.CategoryMenu());
-    }
-
-    private void SnoozeFlyoutOpening(object? sender, EventArgs e)
-    {
-        if (Mail is { } mail && sender is MenuFlyout flyout)
-            Fill(flyout.Items, mail.SnoozePart.SnoozeMenu());
-    }
-
-    private void MoveFlyoutOpening(object? sender, EventArgs e)
-    {
-        if (Mail is { } mail && sender is MenuFlyout flyout)
-            Fill(flyout.Items, mail.MoveMenu());
-    }
-
     /// <summary>Turns the view model's menu lines into menu items.</summary>
-    private static void Fill(ItemCollection target, IReadOnlyList<MailMenuItem> items) => Fill(target, null, items);
+    internal static void Fill(ItemCollection target, IReadOnlyList<MailMenuItem> items) => Fill(target, null, items);
 
     // The quick lines (Reply, Reply all, Forward) go in a row of big buttons along the top, as Windows 11 does.
     private static void Fill(ItemCollection target, Action? close, IReadOnlyList<MailMenuItem> items)

@@ -8,7 +8,7 @@ namespace Webignite.Desktop.ViewModels;
 // one-line summary each shows while closed.
 public partial class ClientDetailViewModel
 {
-    public static readonly IReadOnlyList<string> SectionKeys = ["todo", "documents", "mail", "people", "checklist", "projects", "logins", "files"];
+    public static readonly IReadOnlyList<string> SectionKeys = ["glance", "todo", "documents", "mail", "people", "checklist", "projects", "logins", "files"];
 
     private SectionsViewModel? sections;
 
@@ -17,7 +17,7 @@ public partial class ClientDetailViewModel
 
     private SectionsViewModel MakeSections()
     {
-        var made = new SectionsViewModel(services.Settings, "client", SectionKeys, ["todo", "documents"]);
+        var made = new SectionsViewModel(services.Settings, "client", SectionKeys, ["glance", "todo", "documents"], newOnTop: ["glance"]);
         // Each summary follows what it sums up.
         void Follow(INotifyCollectionChanged list, params string[] names) => list.CollectionChanged += (_, _) =>
         {

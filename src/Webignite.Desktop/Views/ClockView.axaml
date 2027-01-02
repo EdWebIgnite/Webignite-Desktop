@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:t="using:Webignite.Core.Tools"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.ClockView"
+             x:DataType="vm:ClockToolViewModel">
+  <StackPanel Spacing="12">
+    <Border Classes="segments" HorizontalAlignment="Left">
+      <WrapPanel>
+        <Button Classes="segment" Classes.on="{Binding IsAlarms}" Content="Alarms" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:ClockPart.Alarms}" />
+        <Button Classes="segment" Classes.on="{Binding IsCountdown}" Content="Countdown" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:ClockPart.Countdown}" />
+        <Button Classes="segment" Classes.on="{Binding IsStopwatch}" Content="Stopwatch" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:ClockPart.Stopwatch}" />
+        <Button Classes="segment" Classes.on="{Binding IsPlaces}" Content="World" Command="{Binding ShowPartCommand}" CommandParameter="{x:Static vm:ClockPart.Places}" ToolTip.Tip="The time in other countries" />
+      </WrapPanel>
+    </Border>
+
+    <Border Classes="card" Padding="12,8" IsVisible="{Binding IsRinging}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="primary" Content="Stop" Command="{Binding StopRingingCommand}" Margin="10,0,0,0" />
+        <TextBlock Text="{Binding Ringing}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <!-- Alarms -->
+    <StackPanel Spacing="10" IsVisible="{Binding IsAlarms}">
+      <ItemsControl ItemsSource="{Binding AlarmRows}" IsVisible="{Binding !NoAlarms}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:AlarmRow">
+            <DockPanel Margin="0,4">
+              <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+              <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding On}" OnContent="" OffContent="" MinWidth="0" Margin="8,0" VerticalAlignment="Center" ToolTip.Tip="On or off" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Time}" FontSize="{DynamicResource Text18}" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Grid ColumnDefinitions="90,8,*,8,Auto">
+        <TextBox Text="{Binding NewTime}" PlaceholderText="07:30">
+          <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddAlarmCommand}" /></TextBox.KeyBindings>
+        </TextBox>
+        <TextBox Grid.Column="2" Text="{Binding NewLabel}" PlaceholderText="What it's for">
+          <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddAlarmCommand}" /></TextBox.KeyBindings>
+        </TextBox>
+        <Button Grid.Column="4" Classes="primary" Content="Set" Command="{Binding AddAlarmCommand}" />
+      </Grid>
+      <StackPanel Spacing="4">
+        <TextBlock Classes="label" Text="Repeat on (none for once)" />
+        <Border Classes="segments" HorizontalAlignment="Left">
+          <ItemsControl ItemsSource="{Binding NewDays}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DayChoice">
+                <Button Classes="segment" Classes.on="{Binding On}" Content="{Binding Name}" Command="{Binding FlipCommand}" Padding="7,4" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+      <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Ignis has to be open for an alarm to sound. This window can be closed." TextWrapping="Wrap" />
+    </StackPanel>
+
+    <!-- Countdown -->
+    <StackPanel Spacing="10" IsVisible="{Binding IsCountdown}">
+      <TextBlock Classes="figure" Text="{Binding CountdownText}" FontSize="{DynamicResource Text44}" HorizontalAlignment="Center" IsVisible="{Binding CountdownSet}" />
+      <WrapPanel IsVisible="{Binding !CountdownSet}">
+        <WrapPanel.Styles><Style Selector="Button"><Setter Property="Margin" Value="0,0,6,6" /></Style></WrapPanel.Styles>
+        <Button Classes="quiet" Content="5 min" Command="{Binding StartMinutesCommand}" CommandParameter="5" />
+        <Button Classes="quiet" Content="10 min" Command="{Binding StartMinutesCommand}" CommandParameter="10" />
+        <Button Classes="quiet" Content="25 min" Command="{Binding StartMinutesCommand}" CommandParameter="25" />
+        <Button Classes="quiet" Content="45 min" Command="{Binding StartMinutesCommand}" CommandParameter="45" />
+        <Button Classes="quiet" Content="1 hour" Command="{Binding StartMinutesCommand}" CommandParameter="60" />
+      </WrapPanel>
+      <TextBox Text="{Binding CountdownLength}" PlaceholderText="Minutes, or 1:30 for a minute and a half" IsVisible="{Binding !CountdownSet}">
+        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding RunCountdownCommand}" /></TextBox.KeyBindings>
+      </TextBox>
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+        <Button Classes="primary" Content="{Binding CountdownButton}" Command="{Binding RunCountdownCommand}" />
+        <Button Classes="quiet" Content="Clear" Command="{Binding ClearCountdownCommand}" IsVisible="{Binding CountdownSet}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Stopwatch -->
+    <StackPanel Spacing="10" IsVisible="{Binding IsStopwatch}">
+      <TextBlock Classes="figure" Text="{Binding StopwatchText}" FontSize="{DynamicResource Text44}" HorizontalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+        <Button Classes="primary" Content="{Binding StopwatchButton}" Command="{Binding RunStopwatchCommand}" />
+        <Button Classes="quiet" Content="Lap" Command="{Binding LapCommand}" IsVisible="{Binding StopwatchRuns}" />
+        <Button Classes="quiet" Content="Reset" Command="{Binding ResetStopwatchCommand}" IsVisible="{Binding StopwatchStarted}" />
+      </StackPanel>
+      <ItemsControl ItemsSource="{Binding Laps}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LapRow">
+            <Grid ColumnDefinitions="*,Auto,16,Auto" Margin="0,3">
+              <TextBlock Classes="muted" Text="{Binding Name}" />
+              <TextBlock Grid.Column="1" Text="{Binding Time}" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Total}" ToolTip.Tip="Since the start" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <!-- The time in other countries -->
+    <StackPanel Spacing="10" IsVisible="{Binding IsPlaces}">
+      <ItemsControl ItemsSource="{Binding Places}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PlaceRow">
+            <DockPanel Margin="0,4">
+              <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Command="{Binding RemoveCommand}" VerticalAlignment="Center" Margin="10,0,0,0" />
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" FontSize="{DynamicResource Text20}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Away}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ComboBox ItemsSource="{Binding Zones}" SelectedItem="{Binding NewPlace}" DisplayMemberBinding="{Binding Label}" PlaceholderText="Add a place" HorizontalAlignment="Stretch" />
+    </StackPanel>
+
+    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+  </StackPanel>
+</UserControl>

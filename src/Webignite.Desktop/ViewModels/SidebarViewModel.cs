@@ -40,6 +40,11 @@ public sealed partial class SidebarViewModel : ObservableObject
             layout = tucked;
             settings.Sidebar = layout;
         }
+        if (this.tools.Length > 0 && Sidebar.TuckAdded(layout, [.. ToolCatalogue.AddedLater.Where(byKey.ContainsKey)]) is var later && later != layout)
+        {
+            layout = later;
+            settings.Sidebar = layout;
+        }
         foreach (var item in all)
         {
             switch (item)

@@ -12,11 +12,11 @@ public sealed partial class SectionsViewModel : ObservableObject
     private readonly AppSettings settings;
     private readonly string page;
 
-    public SectionsViewModel(AppSettings settings, string page, IReadOnlyList<string> keys, IReadOnlyList<string> openAtFirst)
+    public SectionsViewModel(AppSettings settings, string page, IReadOnlyList<string> keys, IReadOnlyList<string> openAtFirst, IReadOnlyList<string>? newOnTop = null)
     {
         this.settings = settings;
         this.page = page;
-        Layout = Sections.Reconcile(settings.SectionLayout(page), keys, openAtFirst);
+        Layout = Sections.Reconcile(settings.SectionLayout(page), keys, openAtFirst, newOnTop);
     }
 
     [ObservableProperty] public partial SectionLayout Layout { get; private set; }

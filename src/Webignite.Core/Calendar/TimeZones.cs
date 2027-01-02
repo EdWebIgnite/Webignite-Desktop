@@ -79,6 +79,18 @@ public static class TimeZones
         return TimeZoneInfo.ConvertTime(from.IsInvalidTime(wall) ? wall.AddHours(1) : wall, from, to);
     }
 
+    /// <summary>How another clock stands to the one here at the same moment: "Same time", "2 h behind, yesterday" or "5 h 30 min ahead".</summary>
+    public static string Apart(DateTime here, DateTime there)
+    {
+        var apart = TimeSpan.FromMinutes(Math.Round((there - here).TotalMinutes));
+        if (apart == TimeSpan.Zero)
+            return "Same time";
+        var size = apart.Duration();
+        var hours = (int)size.TotalHours;
+        var text = (hours > 0 ? $"{hours} h" : "") + (size.Minutes > 0 ? (hours > 0 ? " " : "") + $"{size.Minutes} min" : "") + (apart > TimeSpan.Zero ? " ahead" : " behind");
+        return text + (there.Date > here.Date ? ", tomorrow" : there.Date < here.Date ? ", yesterday" : "");
+    }
+
     /// <summary>
     /// A wall time on a day in one zone, as the clock reads in another, with the days it moves (+1 when it is already
     /// tomorrow there). Null when either zone isn't known.
