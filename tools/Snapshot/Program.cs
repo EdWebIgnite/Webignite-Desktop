@@ -22,6 +22,7 @@ using Webignite.Core.Accounts;
 var output = args.Length > 0 ? args[0] : "screenshots";
 Here.IsMac = args.Contains("mac");
 Directory.CreateDirectory(output);
+OwnPlaces.UseThrowaway("webignite-snapshot-pc-"); // nothing really on this PC is read or changed
 var data = Directory.CreateTempSubdirectory("webignite-snapshot-").FullName;
 var snapshotKey = RandomNumberGenerator.GetBytes(32);
 var store = new LocalStore(Path.Combine(data, "snapshot.db"), new Vault(snapshotKey));

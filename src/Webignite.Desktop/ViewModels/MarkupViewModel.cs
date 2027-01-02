@@ -354,8 +354,8 @@ public sealed partial class MarkupViewModel : ViewModelBase, IHoldsWork, IDispos
     {
         if (services.Settings.Screenshots.Folder is { Length: > 0 } chosen)
             return chosen;
-        var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        return Path.Combine(pictures.Length > 0 ? pictures : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Screenshots");
+        var pictures = OwnPlaces.Folder(Environment.SpecialFolder.MyPictures);
+        return Path.Combine(pictures.Length > 0 ? pictures : OwnPlaces.Folder(Environment.SpecialFolder.UserProfile), "Screenshots");
     }
 
     /// <summary>Saves the marked-up picture in the client's folder, or in Screenshots.</summary>

@@ -10,6 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- Keeps the tests away from what is really on the PC they run on. -->
+    <Compile Include="..\ThrowawayPc.cs" Link="ThrowawayPc.cs" />
     <!-- The made-up mail server the PC's mail is tested against. -->
     <Compile Include="..\Webignite.Tests\FakeImapServer.cs" Link="FakeImapServer.cs" />
     <Compile Include="..\Webignite.Tests\FakeSmtpServer.cs" Link="FakeSmtpServer.cs" />

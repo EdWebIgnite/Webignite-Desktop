@@ -14,7 +14,7 @@ public static class InstalledPrograms
 
     private static IEnumerable<FoundProgram> StartMenu() =>
         ((Environment.SpecialFolder[])[Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms])
-            .Select(Environment.GetFolderPath).Where(Directory.Exists)
+            .Select(Webignite.Data.OwnPlaces.Folder).Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", Everywhere))
             .Where(f => f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".appref-ms", StringComparison.OrdinalIgnoreCase))
             .Select(f => new FoundProgram(Launcher.NameOf(f, LaunchKind.Program), f));
@@ -22,7 +22,7 @@ public static class InstalledPrograms
     // An application on a Mac is a folder ending in .app; what is inside one isn't another program.
     private static IEnumerable<FoundProgram> Applications() =>
         ((string[])["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Applications")])
+            Path.Combine(Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.UserProfile), "Applications")])
             .Where(Directory.Exists).SelectMany(folder => Directory.EnumerateDirectories(folder, "*.app"))
             .Select(f => new FoundProgram(Launcher.NameOf(f, LaunchKind.Program), f));
 }

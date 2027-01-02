@@ -32,7 +32,7 @@ public sealed partial class SettingsAssistantFoldersViewModel(AppServices servic
     /// <summary>Adds a folder picked in Settings, unless it lets in too much or holds Ignis's own data.</summary>
     public void Add(string folder)
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var home = OwnPlaces.Folder(Environment.SpecialFolder.UserProfile);
         if (AssistantFiles.WhyNotFolder(folder, home, DataPaths.Home()) is { } problem)
         {
             Message = problem;

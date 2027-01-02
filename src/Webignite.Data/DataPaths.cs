@@ -14,7 +14,7 @@ public static class DataPaths
     public static string Home() =>
         Environment.GetEnvironmentVariable(EnvironmentVariable) is { Length: > 0 } custom
             ? custom
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Webignite");
+            : Path.Combine(OwnPlaces.Folder(Environment.SpecialFolder.LocalApplicationData), "Webignite");
 
     /// <summary>Where this run keeps its data: the demo's folder while demo data is switched on, else <see cref="Home"/>.</summary>
     public static string Root() => IsDemo() ? Path.Combine(Home(), DemoFolder) : Home();

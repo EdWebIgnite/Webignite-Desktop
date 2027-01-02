@@ -128,7 +128,7 @@ public sealed partial class SettingsSpellingViewModel : ViewModelBase
     {
         if (OperatingSystem.IsMacOS())
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Spelling");
+            var folder = Path.Combine(Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.UserProfile), "Library", "Spelling");
             Directory.CreateDirectory(folder);
             Files.FileOps.Open(folder);
             return;

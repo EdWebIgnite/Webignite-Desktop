@@ -202,8 +202,8 @@ public sealed class ComputerLowFixesTests : IDisposable
         Assert.True(File.GetAttributes(copy).HasFlag(FileAttributes.ReadOnly));
         Assert.Equal(new DateTime(2024, 3, 2, 8, 0, 0, DateTimeKind.Utc), Directory.GetLastWriteTimeUtc(Path.Combine(into, "photos")));
 
-        // A link to a file that is gone can't be read, so the move fails part way: nothing is left twice.
-        File.CreateSymbolicLink(Path.Combine(photos, "two.jpg"), Path.Combine(root, "gone.jpg"));
+        // A file another program holds can't be read, so the move fails part way: nothing is left twice.
+        using var held = new FileStream(Put("photos/two.jpg"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         var elsewhere = Directory.CreateDirectory(Path.Combine(root, "elsewhere")).FullName;
         var job = queue.Add([photos], elsewhere, move: true);
         await Finished(job);

@@ -19,7 +19,7 @@ internal static class TaskbarPin
     {
         try
         {
-            var pins = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            var pins = Path.Combine(OwnPlaces.Folder(Environment.SpecialFolder.ApplicationData),
                 "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
             if (Directory.Exists(pins))
             {

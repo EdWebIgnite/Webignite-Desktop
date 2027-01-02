@@ -20,6 +20,7 @@ using Webignite.Xero.Auth;
 // page gives its memory back when it is let go. Uses a throwaway database with a year's worth of made-up work.
 var limits = JsonSerializer.Deserialize<Limits>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "limits.json")),
     new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+OwnPlaces.UseThrowaway("webignite-measure-pc-"); // nothing really on this PC is read or changed
 var data = Directory.CreateTempSubdirectory("webignite-measure-").FullName;
 var key = RandomNumberGenerator.GetBytes(32);
 var store = new LocalStore(Path.Combine(data, "measure.db"), new Vault(key));

@@ -13,10 +13,7 @@ public static class ClientFolderPlaces
     {
         if (!string.IsNullOrWhiteSpace(settings.ClientRoot) && Directory.Exists(settings.ClientRoot))
             return settings.ClientRoot;
-        var projects = OperatingSystem.IsWindows() ? @"C:\Projects"
-            : OperatingSystem.IsMacOS() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Projects")
-            : null;
-        if (projects is null)
+        if (OwnPlaces.Projects() is not { } projects)
             return null;
         var clients = Path.Combine(projects, "Clients");
         return Directory.Exists(clients) ? clients : Directory.Exists(projects) ? projects : null;

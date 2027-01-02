@@ -13,7 +13,7 @@ public partial class SettingsViewModel
 
     public string ScreenshotFolder => services.Settings.Screenshots.Folder is { Length: > 0 } folder
         ? folder
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+        : Path.Combine(Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.MyPictures), "Screenshots");
 
     [ObservableProperty] public partial string RecordShortcut { get; private set; } = "";
     [ObservableProperty] public partial string ColourShortcut { get; private set; } = "";

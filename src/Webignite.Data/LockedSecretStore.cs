@@ -88,9 +88,10 @@ public sealed class LockedSecretStore(string path, Func<byte[], byte[]> protect,
 /// <summary>Where this computer keeps passwords and sign-ins.</summary>
 public static class SecretStores
 {
-    /// <summary>Credential Manager on Windows, a file locked by the Keychain on a Mac, memory only elsewhere (tests and screenshots).</summary>
+    /// <summary>Credential Manager on Windows, a file locked by the Keychain on a Mac, memory only elsewhere and in tests (<see cref="OwnPlaces"/>).</summary>
     public static ISecretStore ForThisComputer() =>
-        OperatingSystem.IsWindows() ? new WindowsSecretStore()
+        OwnPlaces.StandIn is not null ? new MemorySecretStore()
+        : OperatingSystem.IsWindows() ? new WindowsSecretStore()
         : OperatingSystem.IsMacOS() ? LockedSecretStore.OnThisMac()
         : new MemorySecretStore();
 }

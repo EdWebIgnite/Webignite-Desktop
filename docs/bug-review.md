@@ -1915,3 +1915,14 @@ Core, and the styles. The side menu was also clicked through in the real window.
 What is saved of the side menu and the dock and read back, an older PC's menu carried over, Overview first and Settings always there, taking pages off and putting them back, features and the
 assistant tools switched on and off, the running timer, chat, sync and search on the side menu, opening beside or in a new window from the dock, the dock floating over the page, and which
 things sit beside it.
+
+### Running the tests on a PC Ignis is used on
+
+Found on 2 January 2027, when the tests were run on the laptop for the first time. GitHub's computers have nothing of anybody's on them, so none of it showed there.
+
+- **X127 (fixed). The app's tests use what is really on the PC.** They saved a test password over the real backup password in Credential Manager, put 14 test backups in the real OneDrive folder, left a made-up
+  mailbox's password behind and wrote to the real log. Eight failed because they saw the real sign-ins, and one because it searched the real client folders.
+  `src/Webignite.Data/OwnPlaces.cs`, `tests/ThrowawayPc.cs`, `tests/Webignite.Desktop.Tests/ThrowawayPcTests.cs`
+- **X128 (fixed). Searching stops on a file with one odd character in it.** Looking inside files breaks off with an error when the words found sit next to the character U+FFFE, which .NET won't take accents off.
+  `src/Webignite.Core/Writing/PlainText.cs`
+- **X129 (fixed). Two tests only pass on some PCs.** One needs the PC to be on UK time, the other needs Windows' permission to make links.

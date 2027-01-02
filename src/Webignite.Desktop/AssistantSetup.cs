@@ -65,8 +65,8 @@ public static class AssistantSetup
 
     /// <summary>Every place Claude Desktop may keep its settings file on this PC (rules in ClaudeDesktopConfig.Paths).</summary>
     public static IReadOnlyList<string> ClaudeConfigPaths() => ClaudeDesktopConfig.Paths(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.ApplicationData),
+        Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.LocalApplicationData),
         (folder, pattern) => Directory.Exists(folder) ? Directory.GetDirectories(folder, pattern) : []);
 
     /// <summary>Whether Claude Desktop has the connector. A settings file that can't be read just now counts as one without it.</summary>

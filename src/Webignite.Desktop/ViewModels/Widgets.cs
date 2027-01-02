@@ -976,7 +976,7 @@ public sealed partial class FilesBody : WidgetBody
                 Refresh();
         };
         Folder = MyPages.StartFolder(widget.Target, Directory.Exists, FocusFolder(services, focus) ?? Webignite.Desktop.Files.FileOps.ClientRoot(services.Settings.Files),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            Webignite.Data.OwnPlaces.Folder(Environment.SpecialFolder.MyDocuments));
         services.FilesMoved += Follow;
         Watch();
         Refresh();
