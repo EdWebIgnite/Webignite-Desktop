@@ -23,6 +23,9 @@ public sealed record PdfStamp(int Page, double X, double Y, double Width, double
 
     public int PictureWidth { get; init; }
     public int PictureHeight { get; init; }
+
+    /// <summary>A black box: what is under it is taken out of the file when it is saved, not only covered.</summary>
+    public bool Black { get; init; }
 }
 
 /// <summary>Rules for the PDF tools: moving, turning and removing pages, page ranges, and placing on a turned page.</summary>
@@ -61,6 +64,21 @@ public static class PdfPlan
     /// </summary>
     public static IReadOnlyList<PdfStamp> Follow(IReadOnlyList<PdfStamp> stamps, IReadOnlyList<int> pages) =>
         [.. pages.SelectMany((was, now) => stamps.Where(s => s.Page == was).Select(s => s with { Page = now }))];
+
+    /// <summary>
+    /// The black boxes on pages turned by so many quarters turn with them, so they stay over what they hide. Words and
+    /// signatures keep their place on the page as shown.
+    /// </summary>
+    public static IReadOnlyList<PdfStamp> TurnBlack(IReadOnlyList<PdfStamp> stamps, IReadOnlyCollection<int> turned, int quarterTurns)
+    {
+        var turns = ((quarterTurns % 4) + 4) % 4;
+        return [.. stamps.Select(stamp =>
+        {
+            for (var i = 0; stamp.Black && turned.Contains(stamp.Page) && i < turns; i++)
+                stamp = stamp with { X = 1 - stamp.Y - stamp.Height, Y = stamp.X, Width = stamp.Height, Height = stamp.Width };
+            return stamp;
+        })];
+    }
 
     /// <summary>
     /// Page numbers as people write them, "1-3, 5, 8-", into pages from 0, in the order written. Null with why

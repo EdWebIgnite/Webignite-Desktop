@@ -12,11 +12,13 @@ public enum FillTool
     Text,
     Date,
     Signature,
+    Black,
 }
 
 /// <summary>
 /// One page shown large to fill in and sign: click to put text, today's date or the signature where it goes,
-/// drag them into place. The signature is drawn once and kept for next time.
+/// drag them into place. The signature is drawn once and kept for next time. Or drag black boxes over what nobody
+/// else should read.
 /// </summary>
 public sealed partial class PdfFillViewModel : ViewModelBase
 {
@@ -46,7 +48,7 @@ public sealed partial class PdfFillViewModel : ViewModelBase
     private readonly IReadOnlyList<(double X, double Y, double Width, double Height, string Text, byte[]? Png)> start;
 
     private IReadOnlyList<(double X, double Y, double Width, double Height, string Text, byte[]? Png)> Now() =>
-        [.. Stamps.Where(s => s.IsSignature || s.Text.Trim().Length > 0).Select(s => (s.X, s.Y, s.Width, s.Height, s.Text.TrimEnd(), s.Png))];
+        [.. Stamps.Where(s => !s.IsWords || s.Text.Trim().Length > 0).Select(s => (s.X, s.Y, s.Width, s.Height, s.Text.TrimEnd(), s.Png))];
 
     public bool HasChanges => !Now().SequenceEqual(start);
 
@@ -61,15 +63,17 @@ public sealed partial class PdfFillViewModel : ViewModelBase
     public ObservableCollection<PdfStampRow> Stamps { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsDate), nameof(IsSignature), nameof(Hint))]
+    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsDate), nameof(IsSignature), nameof(IsBlack), nameof(Hint))]
     public partial FillTool Tool { get; set; }
 
     public bool IsText => Tool == FillTool.Text;
     public bool IsDate => Tool == FillTool.Date;
     public bool IsSignature => Tool == FillTool.Signature;
+    public bool IsBlack => Tool == FillTool.Black;
 
     public string Hint => Tool switch
     {
+        FillTool.Black => "Drag a box over what nobody else should read. Saving takes out what is under it.",
         FillTool.Date => "Click where today's date goes.",
         FillTool.Signature when SignaturePng is null => "Draw your signature first. It's kept for next time.",
         FillTool.Signature => "Click where your signature goes, then drag it into place.",
@@ -116,6 +120,8 @@ public sealed partial class PdfFillViewModel : ViewModelBase
             FillTool.Signature when SignaturePng is { } png => Signature(png, x, y),
             _ => null,
         };
+        if (Tool == FillTool.Black)
+            return null;
         if (row is null)
         {
             Drawing = true;
@@ -123,6 +129,28 @@ public sealed partial class PdfFillViewModel : ViewModelBase
         }
         Stamps.Add(row);
         return row;
+    }
+
+    /// <summary>A black box begun at a corner; <see cref="Stretch"/> takes it to the other.</summary>
+    public PdfStampRow BlackFrom(double x, double y)
+    {
+        var row = new PdfStampRow(this) { X = x, Y = y, IsBlack = true };
+        Stamps.Add(row);
+        return row;
+    }
+
+    /// <summary>The black box between the corner it was begun at and this one.</summary>
+    public void Stretch(PdfStampRow row, (double X, double Y) from, double x, double y)
+    {
+        var box = PdfBlackout.Box(page, from.X, from.Y, x, y);
+        (row.X, row.Y, row.Width, row.Height) = (box.X, box.Y, box.Width, box.Height);
+    }
+
+    /// <summary>A box let go of: one too small to cover anything was a click, and goes again.</summary>
+    public void Drawn(PdfStampRow row)
+    {
+        if (row.BoxWidth < 4 || row.BoxHeight < 4)
+            Stamps.Remove(row);
     }
 
     // A signature a quarter of the page wide, centred on the click, its shape kept on the page as shown.
@@ -188,7 +216,10 @@ public sealed partial class PdfStampRow(PdfFillViewModel owner) : ViewModelBase
 
     public byte[]? Png { get; init; }
     public bool IsSignature => Png is not null;
-    public bool IsWords => Png is null;
+    /// <summary>A black box: what is under it is taken out of the file when it is saved.</summary>
+    public bool IsBlack { get; init; }
+
+    public bool IsWords => Png is null && !IsBlack;
 
     private Bitmap? shown;
 
@@ -204,6 +235,7 @@ public sealed partial class PdfStampRow(PdfFillViewModel owner) : ViewModelBase
         Width = stamp.Width,
         Height = stamp.Height,
         Text = stamp.Text ?? "",
+        IsBlack = stamp.Black,
         Png = stamp.Picture is null ? null : PngOf(stamp),
     };
 
@@ -214,6 +246,8 @@ public sealed partial class PdfStampRow(PdfFillViewModel owner) : ViewModelBase
 
     public PdfStamp? ToStamp(int page)
     {
+        if (IsBlack)
+            return new PdfStamp(page, X, Y, Width, Height) { Black = true };
         if (Png is { } png)
         {
             var (pixels, width, height) = Bgra(png);

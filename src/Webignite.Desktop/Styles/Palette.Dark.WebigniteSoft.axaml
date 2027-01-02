@@ -12,6 +12,7 @@
   <SolidColorBrush x:Key="Paper" Color="#E6E7EA" />
   <!-- Writing on paper (the mail editor): the paper stays light in every palette, so its ink does too. -->
   <SolidColorBrush x:Key="PaperText" Color="#23283A" />
+  <SolidColorBrush x:Key="PaperBlack" Color="#000000" />
   <SolidColorBrush x:Key="PaperLine" Color="#C9CED9" />
   <SolidColorBrush x:Key="PaperMuted" Color="#6B7286" />
   <SolidColorBrush x:Key="PaperShade" Color="#F4F5F8" />

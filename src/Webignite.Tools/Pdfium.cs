@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Webignite.Core.Tools;
 
 namespace Webignite.Tools;
 
@@ -25,21 +26,38 @@ internal static class Pdfium
     /// Opens a PDF from memory. PDFium reads the copy for as long as the document is open, so it lives with it.
     /// A file that isn't a PDF, is damaged or wants a password throws <see cref="InvalidDataException"/>.
     /// </summary>
-    public static Document Open(byte[] file)
+    public static Document Open(byte[] file) => TryOpen(file, null) ?? throw new InvalidDataException("The PDF is locked with a password.");
+
+    /// <summary>Opens a PDF with a password, or none. Null when it is locked and that isn't its password.</summary>
+    public static Document? TryOpen(byte[] file, string? password)
     {
         Start();
         var memory = Marshal.AllocHGlobal(Math.Max(1, file.Length));
         Marshal.Copy(file, 0, memory, file.Length);
-        var handle = FPDF_LoadMemDocument(memory, file.Length, null);
+        var handle = LoadWith(memory, file.Length, password);
         if (handle == IntPtr.Zero)
         {
             var error = FPDF_GetLastError();
             Marshal.FreeHGlobal(memory);
-            throw new InvalidDataException(error == 4
-                ? "The PDF is locked with a password."
-                : "It isn't a PDF that can be read. It may be damaged.");
+            return error == 4 ? null : throw new InvalidDataException("It isn't a PDF that can be read. It may be damaged.");
         }
         return new Document(handle, memory);
+    }
+
+    // A password goes in as UTF-8 with a zero at its end, which newer files want; PDFium tries the older letters itself.
+    private static IntPtr LoadWith(IntPtr memory, int size, string? password)
+    {
+        if (password is null)
+            return FPDF_LoadMemDocument(memory, size, IntPtr.Zero);
+        var words = Marshal.StringToCoTaskMemUTF8(password);
+        try
+        {
+            return FPDF_LoadMemDocument(memory, size, words);
+        }
+        finally
+        {
+            Marshal.ZeroFreeCoTaskMemUTF8(words);
+        }
     }
 
     /// <summary>An open PDF and the memory it reads from; both go when it's disposed.</summary>
@@ -215,6 +233,66 @@ internal static class Pdfium
     }
 
     /// <summary>
+    /// The letters of a page and the box each takes up, as shares of the page as shown, from the top left. None on a
+    /// scanned page.
+    /// </summary>
+    public static IReadOnlyList<PdfLetter> Letters(Document document, int index)
+    {
+        Flatten(document, index);
+        var page = FPDF_LoadPage(document.Handle, index);
+        if (page == IntPtr.Zero)
+            return [];
+        var textPage = FPDFText_LoadPage(page);
+        try
+        {
+            var letters = new List<PdfLetter>();
+            const int fine = 1_000_000; // the page as so many steps across and down, as PDFium answers in whole ones
+            for (var i = 0; textPage != IntPtr.Zero && i < FPDFText_CountChars(textPage); i++)
+            {
+                var letter = (char)FPDFText_GetUnicode(textPage, i);
+                if (!FPDFText_GetLooseCharBox(textPage, i, out var box) || box.Right <= box.Left || box.Top <= box.Bottom
+                    || !FPDF_PageToDevice(page, 0, 0, fine, fine, 0, box.Left, box.Top, out var x1, out var y1)
+                    || !FPDF_PageToDevice(page, 0, 0, fine, fine, 0, box.Right, box.Bottom, out var x2, out var y2))
+                {
+                    letters.Add(new PdfLetter(letter, 0, 0, 0, 0));
+                    continue;
+                }
+                letters.Add(new PdfLetter(letter, Math.Min(x1, x2) / (double)fine, Math.Min(y1, y2) / (double)fine,
+                    Math.Abs(x2 - x1) / (double)fine, Math.Abs(y2 - y1) / (double)fine));
+            }
+            return letters;
+        }
+        finally
+        {
+            if (textPage != IntPtr.Zero)
+                FPDFText_ClosePage(textPage);
+            FPDF_ClosePage(page);
+        }
+    }
+
+    /// <summary>
+    /// Drops what a page carries along but doesn't show. Many programs give every page of a PDF one shared list of
+    /// pictures and letters, so a page copied on its own would take another page's scan with it. PDFium goes through the
+    /// list when a page's content is written again, so a line of no length is put on to have it do so.
+    /// </summary>
+    public static void DropUnused(Document document, int index)
+    {
+        var page = FPDF_LoadPage(document.Handle, index);
+        if (page == IntPtr.Zero)
+            throw new IOException($"Page {index + 1} couldn't be read.");
+        try
+        {
+            FPDFPage_InsertObject(page, FPDFPageObj_CreateNewPath(0, 0));
+            if (!FPDFPage_GenerateContent(page))
+                throw new IOException($"Page {index + 1} couldn't be written.");
+        }
+        finally
+        {
+            FPDF_ClosePage(page);
+        }
+    }
+
+    /// <summary>
     /// A JPEG put on a page as it is, without decoding it again (so it stays small), filling the box of
     /// <paramref name="width"/> by <paramref name="height"/> points at the page's bottom left.
     /// </summary>
@@ -255,13 +333,15 @@ internal static class Pdfium
         return 1;
     };
 
-    public static byte[] Save(IntPtr document)
+    /// <param name="document">The PDF as it is open now.</param>
+    /// <param name="unlocked">Without the password it was opened with.</param>
+    public static byte[] Save(IntPtr document, bool unlocked = false)
     {
         saving = new MemoryStream();
         try
         {
             var write = new FileWrite { Version = 1, WriteBlock = Marshal.GetFunctionPointerForDelegate(Writer) };
-            if (!FPDF_SaveAsCopy(document, ref write, 0))
+            if (!FPDF_SaveAsCopy(document, ref write, unlocked ? RemoveSecurity : 0))
                 throw new IOException("The PDF couldn't be saved.");
             return saving.ToArray();
         }
@@ -272,6 +352,16 @@ internal static class Pdfium
     }
 
     private const int RenderAnnotations = 0x01;
+    private const uint RemoveSecurity = 3;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Box
+    {
+        public float Left;
+        public float Top;
+        public float Right;
+        public float Bottom;
+    }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate int WriteBlock(IntPtr self, IntPtr data, uint size);
@@ -309,7 +399,7 @@ internal static class Pdfium
     [DllImport(Library)] private static extern IntPtr FPDFBookmark_GetFirstChild(IntPtr document, IntPtr parent);
     [DllImport(Library)] private static extern uint FPDF_GetLastError();
     [DllImport(Library)] public static extern IntPtr FPDF_CreateNewDocument();
-    [DllImport(Library, CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)] private static extern IntPtr FPDF_LoadMemDocument(IntPtr data, int size, [MarshalAs(UnmanagedType.LPStr)] string? password);
+    [DllImport(Library)] private static extern IntPtr FPDF_LoadMemDocument(IntPtr data, int size, IntPtr password);
     [DllImport(Library)] public static extern void FPDF_CloseDocument(IntPtr document);
     [DllImport(Library)] public static extern int FPDF_GetPageCount(IntPtr document);
     [DllImport(Library)] public static extern int FPDF_GetPageSizeByIndex(IntPtr document, int index, out double width, out double height);
@@ -327,6 +417,10 @@ internal static class Pdfium
     [DllImport(Library)] private static extern void FPDFText_ClosePage(IntPtr textPage);
     [DllImport(Library)] private static extern int FPDFText_CountChars(IntPtr textPage);
     [DllImport(Library)] private static extern int FPDFText_GetText(IntPtr textPage, int start, int count, [Out] ushort[] result);
+    [DllImport(Library)] private static extern uint FPDFText_GetUnicode(IntPtr textPage, int index);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool FPDFText_GetLooseCharBox(IntPtr textPage, int index, out Box box);
+    [DllImport(Library)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool FPDF_PageToDevice(IntPtr page, int startX, int startY, int sizeX, int sizeY, int rotate, double pageX, double pageY, out int x, out int y);
+    [DllImport(Library)] private static extern IntPtr FPDFPageObj_CreateNewPath(float x, float y);
     [DllImport(Library)] public static extern IntPtr FPDFPage_New(IntPtr document, int index, double width, double height);
     [DllImport(Library)] public static extern int FPDFPage_GetRotation(IntPtr page);
     [DllImport(Library)] public static extern void FPDFPage_SetRotation(IntPtr page, int rotation);

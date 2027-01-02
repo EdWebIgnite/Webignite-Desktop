@@ -12,6 +12,8 @@
   <SolidColorBrush x:Key="Paper" Color="#FFFFFF" />
   <!-- Writing on paper (the mail editor): the paper stays white in every palette, so its ink does too. -->
   <SolidColorBrush x:Key="PaperText" Color="#1F2A26" />
+  <!-- What is blacked out on a PDF: black, as it is in the file. -->
+  <SolidColorBrush x:Key="PaperBlack" Color="#000000" />
   <SolidColorBrush x:Key="PaperLine" Color="#C8CDD0" />
   <SolidColorBrush x:Key="PaperMuted" Color="#7A8580" />
   <SolidColorBrush x:Key="PaperShade" Color="#F4F5F5" />
