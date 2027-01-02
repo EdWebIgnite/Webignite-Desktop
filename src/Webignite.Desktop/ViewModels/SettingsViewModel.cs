@@ -337,6 +337,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         xeroBoxes.Read(() => ClientId = services.Settings.Xero.ClientId ?? "");
         XeroSwitched();
         templateBoxes.Read(() => LoadTemplates(services.Settings.EmailTemplates));
+        ProjectMails.Refresh();
         LoadPrices();
         MailBrand.Refresh();
         People.Refresh();
@@ -697,6 +698,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         LoadTemplates(new EmailTemplates());
         TemplatesMessage = (UsesXero ? "Xero's standard wording" : "The standard wording") + " is back. Save to keep it.";
     }
+
+    /// <summary>The wording of the mails a project sends its client.</summary>
+    public ProjectMailsViewModel ProjectMails => field ??= new(services);
 
     // Claude and ChatGPT
 

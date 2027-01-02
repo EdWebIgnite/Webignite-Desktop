@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.ProjectClientView"
+             x:DataType="vm:ProjectClientPart">
+  <!-- The Client tab of a project: a card for each thing that goes back and forth with the client. Its looks are the
+       project page's own (#ProjectArea in ProjectsView), so it sits inside that. -->
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:NeedRow">
+      <Border Classes="updaterow needrow" Padding="0,10" Background="Transparent" DragDrop.AllowDrop="True">
+        <DockPanel>
+          <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Came}" VerticalAlignment="Top" Margin="0,-2,10,0" MinWidth="0" ToolTip.Tip="Tick it once it has come in" />
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="12,0,0,0">
+            <TextBlock Classes="muted" Text="{Binding By}" IsVisible="{Binding HasBy}" Classes.latetext="{Binding IsLate}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button Classes="quiet coltool" Click="AttachClicked" ToolTip.Tip="Attach what came in">
+              <c:Icon Data="{StaticResource Icon.Paperclip}" Size="14" />
+            </Button>
+            <Button Classes="quiet coltool" Command="{Binding ChaseCommand}" IsVisible="{Binding CanChase}" ToolTip.Tip="Write to them about this one">
+              <c:Icon Data="{StaticResource Icon.Mail}" Size="14" />
+            </Button>
+            <Button Classes="quiet coltool" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it off the list">
+              <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+            </Button>
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenCommand}" ToolTip.Tip="Open it, for its note, files and comments">
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+            </Button>
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Line}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextTrimming="CharacterEllipsis" />
+            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasFiles}">
+              <c:Icon Data="{StaticResource Icon.Paperclip}" Size="11" VerticalAlignment="Center" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Files}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid Margin="0,4,0,0">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" MaxWidth="900" />
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+  <StackPanel Spacing="20">
+    <!-- Needed from the client -->
+    <Border x:Name="NeedsCard" Classes="overviewcard" IsVisible="{Binding Needs.Shows}">
+      <StackPanel Spacing="10">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding Needs.MailListCommand}" IsVisible="{Binding Needs.HasOutstanding}" VerticalAlignment="Center"
+                  ToolTip.Tip="Opens a mail with what is outstanding, for you to check and send">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:Icon Data="{StaticResource Icon.Mail}" Size="14" VerticalAlignment="Center" />
+              <TextBlock Text="Mail the list" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="overviewhead" Text="Needed from the client" />
+            <WrapPanel ItemSpacing="10">
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Needs.CountText}" IsVisible="{Binding !Needs.NothingYet}" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Needs.MailedText}" IsVisible="{Binding Needs.MailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </WrapPanel>
+          </StackPanel>
+        </DockPanel>
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Needs.NothingYet}"
+                   Text="Documents, information or a yes the work waits for. Add what you need and who from, mail them the list, and tick each as it comes in." />
+        <ItemsControl ItemsSource="{Binding Needs.Outstanding}" />
+        <Grid ColumnDefinitions="*,8,180,8,150,8,Auto" c:FormKeys.Enter="{Binding Needs.AddCommand}">
+          <TextBox x:Name="NewNeed" Text="{Binding Needs.NewWhat}" PlaceholderText="What do you need?" />
+          <AutoCompleteBox Grid.Column="2" Text="{Binding Needs.NewWho}" ItemsSource="{Binding Needs.WhoChoices}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" PlaceholderText="From whom" />
+          <c:DateBox Grid.Column="4" SelectedDate="{Binding Needs.NewBy}" PlaceholderText="Needed by" />
+          <Button Grid.Column="6" Classes="quiet" Content="Add" Command="{Binding Needs.AddCommand}" />
+        </Grid>
+        <StackPanel IsVisible="{Binding Needs.HasCameIn}" Margin="0,6,0,0">
+          <TextBlock Classes="muted" FontWeight="SemiBold" Text="Came in" Margin="0,0,0,6" />
+          <ItemsControl ItemsSource="{Binding Needs.CameIn}" />
+          <Button Classes="link" HorizontalAlignment="Left" Content="{Binding Needs.MoreText}" Command="{Binding Needs.ShowAllCommand}" IsVisible="{Binding Needs.HasMore}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  </Grid>
+</UserControl>

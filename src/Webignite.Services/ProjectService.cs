@@ -341,6 +341,32 @@ public sealed class ProjectService(LocalStore store, Func<string> me, TimeProvid
         return (saved, []);
     }
 
+    /// <summary>
+    /// Something needed from the client, asked of someone today: a task under the heading for these, which is made with
+    /// the first one (<see cref="ClientNeeds"/>).
+    /// </summary>
+    public (ProjectTask? Saved, IReadOnlyList<string> Problems) AddNeed(string projectId, string what, string? who, DateOnly? neededBy, DateOnly today)
+    {
+        if (what.Trim().Length == 0)
+            return (null, ["Type what you need from the client."]);
+        var heading = Headings(projectId).FirstOrDefault(h => string.Equals(h.Name.Trim(), ClientNeeds.HeadingName, StringComparison.OrdinalIgnoreCase))
+            ?? AddHeading(projectId, ClientNeeds.HeadingName).Saved;
+        return AddTask(new ProjectTask
+        {
+            Id = ProjectRules.NewId(), ProjectId = projectId, HeadingId = heading?.Id, Title = what, ClientNeed = true, AssignedTo = me(),
+            WaitingFor = string.IsNullOrWhiteSpace(who) ? null : who.Trim(), WaitingSince = today, Due = neededBy,
+        });
+    }
+
+    /// <summary>The list of what is needed went to the client: when, and what was on it has been asked for.</summary>
+    public void NeedsMailed(string projectId, IReadOnlyList<string> taskIds, string? who, DateOnly today)
+    {
+        Change(projectId, p => p with { NeedsMailed = Now().At });
+        foreach (var id in taskIds)
+            if (GetTask(id) is { } task && ClientNeeds.Asked(task, today, who) != task)
+                ChangeTask(id, t => ClientNeeds.Asked(t, today, who));
+    }
+
     /// <summary>Changes a task as it's stored now. A task moved to another heading takes its subtasks along.</summary>
     /// <summary>
     /// A task was changed in a way worth offering Undo for (<see cref="TaskUndo.Worth"/>): how it was, and how it is

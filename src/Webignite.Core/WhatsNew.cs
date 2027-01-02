@@ -33,6 +33,11 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-back-button",
+        [
+            "A project has a Client tab with what you still need from the client: who you asked, by when, and a mail with the list. Tick each as it comes in. What is late also shows on My day.",
+        ],
+        []),
         new("2027-01-02-mail-buttons",
         [
             "Mail's buttons in the ribbon (Archive, Delete, Flag and the rest) sit right above the open mail, and move with it when you drag the line or change the window's size.",

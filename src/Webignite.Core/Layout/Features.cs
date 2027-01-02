@@ -10,6 +10,7 @@ public enum Feature
     Time,
     ProjectPeople,
     ProjectGlance,
+    ClientNeeds,
 }
 
 /// <summary>One feature as Settings lists it: the key it is stored under, its name, a line on what it is, and the assistants' tools that belong to it.</summary>
@@ -25,6 +26,7 @@ public static class FeatureCatalogue
     [
         new(Feature.ProjectGlance, "project-glance", "All projects at a glance", "Every running project in one table: status, next milestone, progress, due date and who's on it.", []),
         new(Feature.ProjectPeople, "project-people", "People on projects", "The client's people on each project, with their role and who gets updates.", []),
+        new(Feature.ClientNeeds, "client-needs", "Needed from the client", "What each project is waiting on from its client, and a mail with the list.", []),
         new(Feature.Time, "time", "Time", "Log hours with a timer or by hand, see them per client and project, and invoice them.", ["list_time", "log_time"]),
     ];
 

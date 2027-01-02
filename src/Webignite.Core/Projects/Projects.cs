@@ -161,6 +161,9 @@ public sealed record TemplateTask
     /// <summary>A milestone, shown with a diamond.</summary>
     public bool Milestone { get; init; }
 
+    /// <summary>Something needed from the client (<see cref="ClientNeeds"/>).</summary>
+    public bool ClientNeed { get; init; }
+
     /// <summary>Its values for the template's custom fields, by field id.</summary>
     public IReadOnlyDictionary<string, string> Values { get; init; } = new Dictionary<string, string>();
 
@@ -280,6 +283,9 @@ public sealed record Project : ITracked
     /// takes one only once, so Use a template goes once this is set.
     /// </summary>
     public string? Template { get; init; }
+
+    /// <summary>When the list of what is needed from the client was last mailed to them (<see cref="ClientNeeds"/>).</summary>
+    public DateTimeOffset? NeedsMailed { get; init; }
 
     /// <summary>Its picture in the sidebar and on Home: an icon's name from <see cref="ProjectLooks.Icons"/>.</summary>
     public string Icon { get; init; } = "";
@@ -416,6 +422,9 @@ public sealed record ProjectTask : ITracked
 
     /// <summary>A milestone, as Asana's: a moment that matters, shown with a diamond and on the Overview tab.</summary>
     public bool Milestone { get; init; }
+
+    /// <summary>Something the project needs from its client: done once it comes in (<see cref="ClientNeeds"/>).</summary>
+    public bool ClientNeed { get; init; }
 
     /// <summary>The tasks in its project it's waiting on, by id, as Asana's dependencies.</summary>
     public IReadOnlyList<string> BlockedBy { get; init; } = [];
@@ -1056,6 +1065,7 @@ public static class ProjectRules
                 Subtasks = [.. SubtasksOf(t).Select(s => s.Title)],
                 SubtaskDetails = [.. SubtasksOf(t).Select(s => new TemplateSubtask(s.Title, s.Notes, s.NotesHtml, Day(s.Start), Day(s.Due), s.Minutes))],
                 Milestone = t.Milestone,
+                ClientNeed = t.ClientNeed,
                 Values = t.Values.Where(v => known.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value),
                 WaitsOn = [.. t.BlockedBy.Where(place.ContainsKey).Select(id => place[id])],
             })],
@@ -1143,6 +1153,7 @@ public static class ProjectRules
                 Due = t.DueDay is { } d ? start.AddDays(d) : null,
                 Order = ++place,
                 Milestone = t.Milestone,
+                ClientNeed = t.ClientNeed,
                 Values = t.Values.Where(v => fieldIds.ContainsKey(v.Key)).ToDictionary(v => fieldIds[v.Key], v => Value(v.Key, v.Value)),
             };
             made.Add(tasks.Count);
@@ -1241,7 +1252,7 @@ public static class ProjectRules
         ("name", p => p.Name), ("shared", p => p.Shared), ("client", p => p.ClientId), ("status", p => p.Status),
         ("due", p => p.Due), ("notes", p => p.Notes), ("order", p => p.Order),
         ("noteshtml", p => p.NotesHtml), ("links", p => p.Links), ("updates", p => p.Updates), ("customfields", p => p.CustomFields), ("template", p => p.Template),
-        ("for", p => p.For), ("rate", p => p.HourlyRate),
+        ("for", p => p.For), ("rate", p => p.HourlyRate), ("needsmailed", p => p.NeedsMailed),
     ];
 
     private static readonly (string Name, Func<Heading, object?> Value)[] HeadingFields =
@@ -1257,7 +1268,7 @@ public static class ProjectRules
         ("assigned", t => t.AssignedTo), ("start", t => t.Start), ("due", t => (t.Due, t.DueTime, t.RemindBefore)), ("done", t => t.Done), ("order", t => t.Order),
         ("client", t => t.ClientId), ("document", t => t.DocumentId), ("mail", t => t.Mail), ("priority", t => t.Priority), ("tags", t => t.Tags),
         ("repeat", t => (t.Repeat, t.RepeatEvery, t.RepeatOn)),
-        ("attachments", t => t.Attachments), ("cover", t => t.CoverId), ("milestone", t => t.Milestone), ("blockedby", t => t.BlockedBy), ("values", t => t.Values),
+        ("attachments", t => t.Attachments), ("cover", t => t.CoverId), ("milestone", t => t.Milestone), ("clientneed", t => t.ClientNeed), ("blockedby", t => t.BlockedBy), ("values", t => t.Values),
         ("repeatof", t => t.RepeatOf), ("repeatfrom", t => t.RepeatFrom), ("backon", t => t.BackOn),
         ("urgent", t => t.Urgent), ("for", t => t.For), ("company", t => t.CompanyId), ("waiting", t => (t.WaitingFor, t.WaitingSince)),
         ("minutes", t => t.Minutes), ("clickup", t => (t.ClickUpId, t.ClickUpUrl)),

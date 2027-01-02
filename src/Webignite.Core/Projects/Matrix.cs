@@ -70,7 +70,10 @@ public static class Waiting
     public static int DaysWaiting(ProjectTask task, DateOnly today) =>
         task.WaitingSince is { } since ? Math.Max(0, today.DayNumber - since.DayNumber) : 0;
 
-    public static bool DueANudge(ProjectTask task, DateOnly today) => IsWaiting(task) && DaysWaiting(task, today) >= NudgeAfterDays;
+    public static bool DueANudge(ProjectTask task, DateOnly today) => IsWaiting(task) && (DaysWaiting(task, today) >= NudgeAfterDays || ClientNeeds.IsLate(task, today));
+
+    /// <summary>What was waited for came: something needed from the client is done, any other task stops waiting and stays open.</summary>
+    public static ProjectTask Came(ProjectTask task) => task.ClientNeed ? task with { Done = true } : task with { WaitingFor = null, WaitingSince = null };
 
     /// <summary>"Waiting on Hannah for 4 days", or "since today".</summary>
     public static string Line(ProjectTask task, DateOnly today) => DaysWaiting(task, today) switch

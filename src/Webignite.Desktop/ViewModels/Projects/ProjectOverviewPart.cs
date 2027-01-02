@@ -131,6 +131,7 @@ public sealed partial class ProjectOverviewPart(AppServices services, ProjectsVi
         OnPropertyChanged(nameof(NoMilestones));
         OnPropertyChanged(nameof(NoUpdates));
         page.PeoplePart.Load();
+        page.ClientPart.LoadLines();
     }
 
     [RelayCommand]

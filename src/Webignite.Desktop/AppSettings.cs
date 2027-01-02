@@ -596,6 +596,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("email-templates", value);
     }
 
+    /// <summary>The wording of the mails a project sends its client, the same for the whole workspace.</summary>
+    public Webignite.Core.Projects.ProjectMails ProjectMails
+    {
+        get => store.GetSetting<Webignite.Core.Projects.ProjectMails>(Webignite.Core.Projects.ProjectMails.SettingName) ?? new Webignite.Core.Projects.ProjectMails();
+        set => store.SetSetting(Webignite.Core.Projects.ProjectMails.SettingName, value);
+    }
+
     /// <summary>How the income projection works out what is expected and what came in.</summary>
     public IncomePlan IncomePlan
     {

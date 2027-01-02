@@ -176,7 +176,7 @@ public static class RecordMerge
         ["icon"] = ["Icon"], ["colour"] = ["Colour"], ["health"] = ["Health"], ["favourite"] = ["Favourite"], ["name"] = ["Name"],
         ["shared"] = ["Shared"], ["client"] = ["ClientId"], ["status"] = ["Status"], ["due"] = ["Due"], ["notes"] = ["Notes"],
         ["order"] = ["Order"], ["noteshtml"] = ["NotesHtml"], ["links"] = ["Links"], ["updates"] = ["Updates"], ["customfields"] = ["CustomFields"],
-        ["template"] = ["Template"], ["for"] = ["For"], ["rate"] = ["HourlyRate"],
+        ["template"] = ["Template"], ["for"] = ["For"], ["rate"] = ["HourlyRate"], ["needsmailed"] = ["NeedsMailed"],
     };
 
     private static readonly Dictionary<string, string[]> HeadingMap = new(StringComparer.Ordinal)
@@ -189,7 +189,7 @@ public static class RecordMerge
         ["project"] = ["ProjectId"], ["heading"] = ["HeadingId"], ["parent"] = ["ParentId"], ["title"] = ["Title"], ["notes"] = ["Notes"],
         ["noteshtml"] = ["NotesHtml"], ["assigned"] = ["AssignedTo"], ["start"] = ["Start"], ["due"] = ["Due", "DueTime", "RemindBefore"], ["done"] = ["Done"],
         ["order"] = ["Order"], ["client"] = ["ClientId"], ["document"] = ["DocumentId"], ["mail"] = ["Mail"], ["priority"] = ["Priority"],
-        ["tags"] = ["Tags"], ["repeat"] = ["Repeat", "RepeatEvery", "RepeatOn"], ["attachments"] = ["Attachments"], ["cover"] = ["CoverId"], ["milestone"] = ["Milestone"],
+        ["tags"] = ["Tags"], ["repeat"] = ["Repeat", "RepeatEvery", "RepeatOn"], ["attachments"] = ["Attachments"], ["cover"] = ["CoverId"], ["milestone"] = ["Milestone"], ["clientneed"] = ["ClientNeed"],
         ["blockedby"] = ["BlockedBy"], ["values"] = ["Values"], ["repeatof"] = ["RepeatOf"], ["repeatfrom"] = ["RepeatFrom"], ["backon"] = ["BackOn"],
         ["urgent"] = ["Urgent"], ["for"] = ["For"], ["company"] = ["CompanyId"], ["waiting"] = ["WaitingFor", "WaitingSince"],
         ["minutes"] = ["Minutes"], ["clickup"] = ["ClickUpId", "ClickUpUrl"],

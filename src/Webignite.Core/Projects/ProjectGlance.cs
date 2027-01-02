@@ -1,7 +1,7 @@
 namespace Webignite.Core.Projects;
 
 /// <summary>A column of All projects that the rows can be sorted by.</summary>
-public enum GlanceSort { Name, Client, Status, Milestone, Progress, Due, Updated, Overdue }
+public enum GlanceSort { Name, Client, Status, Milestone, Progress, Due, Updated, Overdue, Needed }
 
 /// <summary>How All projects groups its rows.</summary>
 public enum GlanceGroup { None, Status, Client }
@@ -42,6 +42,10 @@ public sealed record GlanceRow(
     public ProjectHealth Health => Project.Health;
     public DateOnly? Due => Project.Due;
     public int Overdue => Progress.Late;
+
+    /// <summary>What is still needed from the client, and how much of it is past the day it was needed by.</summary>
+    public int Needed { get; init; }
+    public int NeededLate { get; init; }
 }
 
 /// <summary>The rules for All projects: every running project in one table, sorted, filtered and grouped.</summary>
@@ -73,7 +77,11 @@ public static class ProjectGlance
             ProjectOverview.Progress(list, today),
             project.Updates.Count == 0 ? null : project.Updates.Max(u => u.At),
             team,
-            [.. project.People.Select(p => p.ContactId).OfType<string>().Distinct()]);
+            [.. project.People.Select(p => p.ContactId).OfType<string>().Distinct()])
+        {
+            Needed = list.Count(ClientNeeds.IsOutstanding),
+            NeededLate = list.Count(t => ClientNeeds.IsLate(t, today)),
+        };
     }
 
     /// <summary>The rows the filters let through.</summary>
@@ -110,6 +118,7 @@ public static class ProjectGlance
             // The most recent update first, the way it's read; descending puts the longest silent first.
             GlanceSort.Updated => By(list, r => r.LastUpdate is null, r => r.LastUpdate ?? DateTimeOffset.MinValue, !descending),
             GlanceSort.Overdue => By(list, _ => false, r => r.Overdue, !descending),
+            GlanceSort.Needed => By(list, _ => false, r => r.Needed, !descending),
             _ => By(list, _ => false, r => r.Project.Name.ToUpperInvariant(), descending),
         };
         return [.. ordered.ThenBy(r => r.Project.Name, StringComparer.OrdinalIgnoreCase)];

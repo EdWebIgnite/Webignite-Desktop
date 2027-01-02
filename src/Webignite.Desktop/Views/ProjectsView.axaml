@@ -615,8 +615,8 @@
           <c:EmptyState IsVisible="{Binding GlancePart.NoMatches}" Icon="{StaticResource Icon.Projects}" Title="Nothing matches"
                         Text="No running project fits these filters. Clear them to see every project." VerticalAlignment="Top" />
           <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding !GlancePart.NoProjects}">
-            <Border Classes="card" Padding="0" MinWidth="1080" IsVisible="{Binding !GlancePart.NoMatches}"
-                    c:Table.Columns="*>170,140,110,190,120,110,110,80,=140" c:Table.Key="project-glance">
+            <Border Classes="card" Padding="0" MinWidth="{Binding GlancePart.TableWidth}" IsVisible="{Binding !GlancePart.NoMatches}"
+                    c:Table.Columns="{Binding GlancePart.TableColumns}" c:Table.Key="project-glance">
               <StackPanel>
                 <Border Classes="tablehead">
                   <c:TableHead>
@@ -676,7 +676,15 @@
                           <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.OverdueHead.IsDown}" />
                         </StackPanel>
                       </Button>
-                    <TextBlock Grid.Column="8" Text="Who's on it" VerticalAlignment="Center" />
+                      <Button Grid.Column="8" Classes="sorthead" Command="{Binding GlancePart.NeededHead.SortCommand}" VerticalAlignment="Center" IsVisible="{Binding GlancePart.ShowsNeeded}"
+                              ToolTip.Tip="What is still needed from the client">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.NeededHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.NeededHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.NeededHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                    <TextBlock Grid.Column="9" Text="Who's on it" VerticalAlignment="Center" />
                   </c:TableHead>
                 </Border>
                 <ItemsControl ItemsSource="{Binding GlancePart.Groups}">
@@ -712,7 +720,9 @@
                                   <TextBlock Grid.Column="5" Text="{Binding Due}" Classes.muted="{Binding !HasDue}" Classes.problem="{Binding DueLate}" VerticalAlignment="Center" />
                                   <TextBlock Grid.Column="6" Text="{Binding Updated}" Classes.muted="{Binding !HasUpdate}" VerticalAlignment="Center" />
                                   <TextBlock Grid.Column="7" Text="{Binding OverdueText}" Classes.muted="{Binding !HasOverdue}" Classes.problem="{Binding HasOverdue}" VerticalAlignment="Center" />
-                                  <StackPanel Grid.Column="8" Orientation="Horizontal" VerticalAlignment="Center" ToolTip.Tip="{Binding WhoTip}" Background="Transparent">
+                                  <TextBlock Grid.Column="8" Text="{Binding NeededText}" Classes.muted="{Binding !HasNeeded}" Classes.problem="{Binding NeededLate}" VerticalAlignment="Center"
+                                             IsVisible="{Binding #Root.((vm:ProjectsViewModel)DataContext).GlancePart.ShowsNeeded}" />
+                                  <StackPanel Grid.Column="9" Orientation="Horizontal" VerticalAlignment="Center" ToolTip.Tip="{Binding WhoTip}" Background="Transparent">
                                     <ItemsControl ItemsSource="{Binding Faces}">
                                       <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="-6" /></ItemsPanelTemplate>
@@ -1221,6 +1231,8 @@
                         ToolTip.Tip="A month with each task on its due date" />
                 <Button Classes="tab" Classes.on="{Binding IsFiles}" Content="Files" Command="{Binding FilesViewCommand}"
                         ToolTip.Tip="Every file attached to the project's tasks" />
+                <Button Classes="tab" Classes.on="{Binding IsClient}" Content="Client" Command="{Binding ClientViewCommand}" IsVisible="{Binding ClientPart.Shows}"
+                        ToolTip.Tip="What goes back and forth with the client while the work runs" />
               </WrapPanel>
             </DockPanel>
           </c:TabRow>
@@ -1304,6 +1316,15 @@
           </DockPanel>
           <TextBlock Classes="problem" Text="{Binding Message}" TextWrapping="Wrap"
                      IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+          <!-- The Client tab: built when it shows, let go when it doesn't -->
+          <ContentControl Content="{Binding ClientPart.OnScreen}" IsVisible="{Binding IsClient}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:ProjectClientPart">
+                <v:ProjectClientView />
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
 
           <!-- The Overview tab, as Asana's: the description, roles, key resources and milestones on the left; how it's
                going, how far it has come and its details on the right. -->
@@ -1408,6 +1429,26 @@
                   </StackPanel>
                 </Border>
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding PeoplePart.UpdatesLine}" TextWrapping="Wrap" IsVisible="{Binding !PeoplePart.NoPeople}" />
+              </StackPanel>
+
+              <!-- Where things stand with the client, a line for each card on the Client tab. -->
+              <StackPanel Spacing="8" IsVisible="{Binding ClientPart.HasLines}">
+                <TextBlock Classes="overviewhead" Text="With the client" />
+                <ItemsControl ItemsSource="{Binding ClientPart.Lines}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ClientLine">
+                      <Button Classes="linktile" Command="{Binding #Root.((vm:ProjectsViewModel)DataContext).ClientViewCommand}" ToolTip.Tip="Open the Client tab">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding Text}" Classes.muted="{Binding !Late}" Classes.latetext="{Binding Late}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </StackPanel>
 
               <StackPanel Spacing="8">

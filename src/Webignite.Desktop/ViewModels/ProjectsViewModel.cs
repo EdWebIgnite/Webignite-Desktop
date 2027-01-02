@@ -21,6 +21,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
 
     /// <summary>The client's people on the open project, on its Overview.</summary>
     public ProjectPeoplePart PeoplePart { get; }
+
+    /// <summary>The Client tab: what is needed from the client.</summary>
+    public ProjectClientPart ClientPart { get; }
     public ProjectGlancePart GlancePart { get; }
     public ProjectTimelinePart TimelinePart { get; }
     public ProjectFieldsPart FieldsPart { get; }
@@ -48,6 +51,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
             CardLayouts.Changed += CardsChanged;
         OverviewPart = new(services, this);
         PeoplePart = new(services, this);
+        ClientPart = new(services, this);
         GlancePart = new(services, this);
         TimelinePart = new(this);
         FieldsPart = new(services, this);
@@ -682,7 +686,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     /// never more than one showing or none.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsList), nameof(IsBoard), nameof(IsFiles), nameof(IsOverview), nameof(IsTimeline), nameof(IsCalendar),
+    [NotifyPropertyChangedFor(nameof(IsList), nameof(IsBoard), nameof(IsFiles), nameof(IsOverview), nameof(IsClient), nameof(IsTimeline), nameof(IsCalendar),
         nameof(IsMessages), nameof(NoProjectFiles), nameof(ShowsTaskTools), nameof(ShowsSortGroup), nameof(IsMatrix), nameof(OrderNote))]
     public partial ProjectTab Tab { get; private set; }
 
@@ -703,7 +707,13 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     public bool IsOverview => Tab == ProjectTab.Overview;
 
     /// <summary>Add task, filter, sort and group belong to the tabs that show tasks.</summary>
-    public bool ShowsTaskTools => !IsOverview && !IsMessages;
+    public bool ShowsTaskTools => !IsOverview && !IsMessages && !IsClient;
+
+    /// <summary>The Client tab is showing.</summary>
+    public bool IsClient => Tab == ProjectTab.Client;
+
+    [RelayCommand]
+    private void ClientView() => ShowOnly(ProjectTab.Client);
 
     [RelayCommand]
     private void FilesView() => ShowOnly(ProjectTab.Files);
@@ -731,14 +741,17 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
     [RelayCommand]
     private void CalendarView() => ShowOnly(ProjectTab.Calendar);
 
-    private static ProjectTab TabOf(ProjectLayout layout) =>
-        layout.Overview ? ProjectTab.Overview : layout.Messages ? ProjectTab.Messages : layout.Timeline ? ProjectTab.Timeline : layout.Calendar ? ProjectTab.Calendar
+    private ProjectTab TabOf(ProjectLayout layout) =>
+        layout.Overview ? ProjectTab.Overview : layout.Client && ClientPart.Shows ? ProjectTab.Client : layout.Messages ? ProjectTab.Messages : layout.Timeline ? ProjectTab.Timeline : layout.Calendar ? ProjectTab.Calendar
         : layout.Files ? ProjectTab.Files : layout.Matrix ? ProjectTab.Matrix : layout.Board ? ProjectTab.Board : ProjectTab.List;
 
     // A view that lists things of its own reads them as it is shown. Which view it is stays with the open project
     // only: another project opens the way it was left, a new one as a list.
+    partial void OnIsOpenChanged(bool value) => ClientPart.Load();
+
     partial void OnTabChanged(ProjectTab value)
     {
+        ClientPart.Load();
         switch (value)
         {
             case ProjectTab.Files:
@@ -757,7 +770,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         {
             Board = value == ProjectTab.Board, Files = value == ProjectTab.Files, Overview = value == ProjectTab.Overview,
             Timeline = value == ProjectTab.Timeline, Calendar = value == ProjectTab.Calendar, Messages = value == ProjectTab.Messages,
-            Matrix = value == ProjectTab.Matrix,
+            Matrix = value == ProjectTab.Matrix, Client = value == ProjectTab.Client,
         };
         if (layout != Layout)
             SaveLayout(layout);
@@ -864,6 +877,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         MessagesPart.BringBack(projectId);
         OverviewPart.BringBack(projectId);
         PeoplePart.CancelAddCommand.Execute(null);
+        ClientPart.BringBack(projectId);
         FieldsPart.ClearNew();
         NewHeadingName = services.HalfTyped("heading:" + projectId);
     }
@@ -986,6 +1000,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IRefreshable, IHo
         OnPropertyChanged(nameof(CanReorder));
         OnPropertyChanged(nameof(OrderNote));
         OverviewPart.LoadOverview();
+        ClientPart.Load();
         TaskRow Plain(ProjectTask task) => new(task, null, ProjectRules.SubtaskCount(tasks.Where(t => t.ParentId == task.Id)), People, this)
         {
             IsOpen = task.Id == Detail?.Task.Id,
@@ -1938,7 +1953,7 @@ public sealed partial class AddTaskRow : ObservableObject
 }
 
 /// <summary>The views of an open project: the list, the board, its files, the overview, the timeline, the calendar and its messages.</summary>
-public enum ProjectTab { List, Board, Files, Overview, Timeline, Calendar, Messages, Matrix }
+public enum ProjectTab { List, Board, Files, Overview, Timeline, Calendar, Messages, Matrix, Client }
 
 /// <summary>Who a task is for and its company, as two coloured dots with names; made only for a row that has either.</summary>
 /// <summary>A label on a task as a chip: its name, its colour and the black or white writing that reads on it.</summary>
