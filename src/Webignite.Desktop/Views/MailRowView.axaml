@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:core="using:Webignite.Core.Mail"
+             x:Class="Webignite.Desktop.Views.MailRowView"
+             x:DataType="vm:MailRowViewModel">
+  <!-- A mail in a list: on the Mail page and in a mailbox elsewhere. -->
+  <Border Classes="mailcard" Classes.unread="{Binding IsUnread}">
+    <Grid ColumnDefinitions="14,*" Classes="mailrow" Classes.unread="{Binding IsUnread}" Background="Transparent">
+      <Border Grid.Column="0" Classes="unreaddot" IsVisible="{Binding IsUnread}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,6,0,0" />
+      <StackPanel Grid.Column="1">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Margin="8,0,0,0" Text="{Binding When}" />
+          <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Paperclip}" Size="13" Margin="6,0,0,0" Foreground="{DynamicResource Muted}"
+                  IsVisible="{Binding HasAttachments}" ToolTip.Tip="Has attachments" />
+          <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Flag}" Size="13" Margin="6,0,0,0" Foreground="{DynamicResource Important}"
+                  IsVisible="{Binding IsImportant}" ToolTip.Tip="Important" />
+          <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Dots}" IsVisible="{Binding HasDots}" Margin="6,0,0,0"
+                        VerticalAlignment="Center" ToolTip.Tip="{Binding DotsTip}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:MailCategory">
+                <c:CategoryDot Colour="{Binding Colour}" Size="8" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border DockPanel.Dock="Right" Classes="threadcount" IsVisible="{Binding IsConversation}" Margin="6,0,0,0"
+                  ToolTip.Tip="Mails in this conversation">
+            <TextBlock Text="{Binding Count}" FontSize="{DynamicResource Text11}" />
+          </Border>
+          <c:Monogram DockPanel.Dock="Left" Text="{Binding ClientName}" Size="18" Margin="0,0,6,0" IsVisible="{Binding HasClient}"
+                      ToolTip.Tip="{Binding ClientName}" VerticalAlignment="Center" />
+          <TextBlock Classes="who" Text="{Binding Who}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <DockPanel>
+          <Border DockPanel.Dock="Right" Classes="mailtag" Margin="6,0,0,0" IsVisible="{Binding ShowMailbox}">
+            <TextBlock FontSize="{DynamicResource Text11}" Text="{Binding MailboxTag}" Foreground="{DynamicResource InvoiceText}" />
+          </Border>
+          <TextBlock Classes="subject" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <TextBlock Classes="muted preview" FontSize="{DynamicResource Text11x5}" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

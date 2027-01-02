@@ -92,6 +92,8 @@ public partial class MailViewModel
                 AddToProject(mail, p);
                 return Task.CompletedTask;
             }))] };
+        if (FeedbackItems(mail) is { Count: > 0 } asked)
+            yield return new("This is feedback for") { Icon = "Like", Items = asked, Main = true };
         if (OpenReader(mail) is { CanOfferMeeting: true } reader)
             yield return new("Add to the diary…", () =>
             {
@@ -102,6 +104,20 @@ public partial class MailViewModel
         if (!string.IsNullOrWhiteSpace(mail.Subject) && CopyText is { } copy)
             yield return new("Copy the subject", () => copy(mail.Subject)) { Icon = "Copy" };
         yield return new("Save as a file…", () => SaveAsFile(mail)) { Icon = "Download" };
+    }
+
+    // The times a client was asked how it went that still wait for a reply, this sender's own first.
+    internal List<MailMenuItem> FeedbackItems(MailSummary mail)
+    {
+        if (!services.Settings.Features.Has(Webignite.Core.Layout.Feature.Feedback))
+            return [];
+        var client = mail.From is { } from ? ClientMail.For(services.Clients.List(), from.Address) : null;
+        return [.. Webignite.Core.Projects.ProjectFeedback.Waiting(services.Projects.Projects(), client?.Id).Take(12).Select(w =>
+            new MailMenuItem(w.Ask.AboutId is null ? w.Project.Name : $"{w.Ask.About}, {w.Project.Name}", () =>
+            {
+                FeedbackMail.Link(services, w.Project, w.Ask, mail);
+                return Task.CompletedTask;
+            }))];
     }
 
     internal MailReaderViewModel? OpenReaderOf(MailSummary mail) => OpenReader(mail);

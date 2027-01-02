@@ -97,6 +97,23 @@ public sealed record ProjectMails
         [Your Name]
         """);
 
+    /// <summary>How a milestone or phase went for them (<see cref="ProjectFeedback"/>).</summary>
+    public EmailTemplate Feedback { get; init; } = new(
+        "How did it go? [Phase]",
+        """
+        Hi [Contact First Name],
+
+        [Phase] is done, and I'd like to know how it went for you. Two short questions:
+
+        1. How would you rate it, from 1 (poor) to 5 (excellent)?
+        2. What could be better?
+
+        Just reply to this mail. A line or two is enough.
+
+        Thank you,
+        [Your Name]
+        """);
+
     /// <summary>The placeholders filled in. One nobody gave a value for is left as it is and named, as in quote and invoice mail.</summary>
     public static FilledEmail Fill(EmailTemplate template, IReadOnlyDictionary<string, string> values)
     {

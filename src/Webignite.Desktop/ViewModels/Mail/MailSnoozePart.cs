@@ -18,6 +18,8 @@ public sealed partial class MailSnoozePart(AppServices services, MailViewModel p
         var items = Snooze.Choices(DateTimeOffset.Now, TimeZoneInfo.Local)
             .Select(c => new MailMenuItem(c.Label, () => SnoozeUntil(c.When, mail)) { IsEnabled = mail.Count > 0 })
             .ToList();
+        if (page.InBox)
+            return items; // a day is picked on the Mail page
         items.Add(MailMenuItem.Separator);
         items.Add(new("Pick a date…", () =>
         {

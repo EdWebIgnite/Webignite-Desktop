@@ -152,8 +152,13 @@ public partial class ClientDetailViewModel : ViewModelBase
     /// <summary>Done once the client's mail is read here and asked for, for tests.</summary>
     public Task MailLoaded { get; private set; } = Task.CompletedTask;
 
-    /// <summary>This client's page was left: the mail servers aren't asked any further.</summary>
-    internal void Left() => stopAsking?.Invoke();
+    /// <summary>This client's page was left: the mail servers aren't asked any further, and their mailbox is let go.</summary>
+    internal void Left()
+    {
+        stopAsking?.Invoke();
+        left = true;
+        FitParts();
+    }
 
     [RelayCommand]
     private void WriteMail() => services.Go.WriteMail(Recipients.Parse(Email).People);
@@ -176,9 +181,6 @@ public partial class ClientDetailViewModel : ViewModelBase
     }
 
     [ObservableProperty] public partial bool DraftingStatement { get; set; }
-
-    [RelayCommand]
-    private void OpenMail(ClientMailRow row) => services.Go.Mail(row.Summary);
 
     public bool HasDocuments => Documents.Count > 0;
     public bool HasTasks => Tasks.Count > 0;
@@ -523,6 +525,8 @@ public partial class ClientDetailViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasMailboxes));
         OnPropertyChanged(nameof(CanWriteMail));
         OnPropertyChanged(nameof(MailEmptyText));
+        FitParts();
+        Mailbox?.Mail.Reload(); // their address may have changed
         AddTaskCommand.NotifyCanExecuteChanged();
     }
 }

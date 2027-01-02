@@ -18,7 +18,7 @@ public partial class MainWindow
     {
         services.ShowComposer = composer =>
         {
-            if (!services.Settings.ComposeInWindow)
+            if (!services.Settings.ComposeInWindow && !composer.Aside)
                 return false;
             if (composing.FirstOrDefault(w => w.Composer == composer) is { } open)
             {

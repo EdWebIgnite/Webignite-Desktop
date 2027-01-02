@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
@@ -933,20 +934,42 @@ public partial class ProjectsView : FullBleedView
         e.Handled = true;
     }
 
-    // The tasks the open one could wait on, filled as the menu opens.
-    private void DependencyFilling(object? sender, EventArgs e)
+    // The tasks the open one could wait on: listed as it opens, and found by typing.
+    private void DependencyOpened(object? sender, EventArgs e)
     {
-        if (sender is not MenuFlyout menu || Projects?.Detail is not { } detail)
+        if (Projects?.Detail is not { } detail || sender is not Flyout { Content: Panel list })
             return;
-        menu.Items.Clear();
-        foreach (var task in detail.DependencyChoices())
+        detail.DependencyWords = "";
+        detail.FindDependencies();
+        list.Children.OfType<TextBox>().FirstOrDefault()?.Focus();
+    }
+
+    private void DependencyPicked(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: DependencyChoice choice } button || Projects?.Detail is not { } detail)
+            return;
+        button.FindLogicalAncestorOfType<Popup>()?.Close();
+        detail.AddDependency(choice.Id);
+    }
+
+    // The marker on a timeline bar: the task in the other project it waits on or holds up; a menu when there are more.
+    private void ElsewhereClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Projects is not { } projects || sender is not Button { DataContext: TimelineBarRow bar } button)
+            return;
+        if (bar.Elsewhere.Count == 1)
         {
-            var item = new MenuItem { Header = task.ParentId is null ? task.Title : "    " + task.Title };
-            item.Click += (_, _) => detail.AddDependency(task.Id);
-            menu.Items.Add(item);
+            projects.OpenTaskById(bar.Elsewhere[0].TaskId);
+            return;
         }
-        if (menu.Items.Count == 0)
-            menu.Items.Add(new MenuItem { Header = "No other task to wait on", IsEnabled = false });
+        var items = new List<object>();
+        foreach (var link in bar.Elsewhere)
+        {
+            var item = new MenuItem { Header = link.Text };
+            item.Click += (_, _) => projects.OpenTaskById(link.TaskId);
+            items.Add(item);
+        }
+        new ContextMenu { ItemsSource = items }.Open(button);
     }
 
     // A custom field's cell in the list: a choice picks from its options; text, a number or a date is typed.

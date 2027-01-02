@@ -520,6 +520,9 @@ public partial class ComposeViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Started from a mailbox on another page: it opens in a window of its own whatever the setting says, so that page stays.</summary>
+    public bool Aside { get; init; }
+
     /// <summary>
     /// True when closing this editor would lose something: what was typed, or a quote, invoice, statement or chaser
     /// prepared for sending (its PDF and what happens in Xero once it goes), even before anything was typed.

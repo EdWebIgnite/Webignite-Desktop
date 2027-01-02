@@ -89,6 +89,12 @@ public sealed record Widget
     /// rather than only what belongs to the page's project or client. Off by default, so it follows the page.
     /// </summary>
     public bool Everything { get; init; }
+
+    /// <summary>
+    /// For a mailbox, whose mail it shows when that was picked on it (<see cref="Mail.MailScope.Key"/>); null for one
+    /// that was never changed, which goes by its kind and the page (<see cref="MyPages.MailOf"/>).
+    /// </summary>
+    public string? MailOf { get; init; }
 }
 
 /// <summary>
@@ -191,6 +197,25 @@ public static class MyPages
     public static MyPage SetEverything(MyPage page, string id, bool everything) => page with
     {
         Widgets = [.. page.Widgets.Select(w => w.Id == id ? w with { Everything = everything } : w)],
+    };
+
+    /// <summary>
+    /// Whose mail a mailbox shows: what was picked on it, else the client it was added for, else the page's project or
+    /// client, else every inbox. So one on a project's page starts on the mail filed under the project.
+    /// </summary>
+    public static Mail.MailScope MailOf(MyPage page, Widget widget) =>
+        Mail.MailScope.Parse(widget.MailOf)
+        ?? (widget.Kind == WidgetKind.ClientMail ? Mail.MailScope.Client(widget.Target ?? "") : null)
+        ?? (FocusOf(page, widget) switch
+        {
+            { ProjectId: { } project } => Mail.MailScope.Project(project),
+            { ClientId: { } client } => Mail.MailScope.Client(client),
+            _ => Mail.MailScope.Inbox,
+        });
+
+    public static MyPage SetMailOf(MyPage page, string id, Mail.MailScope scope) => page with
+    {
+        Widgets = [.. page.Widgets.Select(w => w.Id == id ? w with { MailOf = scope.Key } : w)],
     };
 
     /// <summary>A kind of widget the app no longer has: not offered, and left out of pages saved with one.</summary>

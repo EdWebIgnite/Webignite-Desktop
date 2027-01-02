@@ -244,6 +244,12 @@ public static class StudioDemo
             [
                 new ProjectPerson { Id = "s-pp-pieter", ContactId = "s-p-pieter", Role = "Decision maker", GetsUpdates = true },
                 new ProjectPerson { Id = "s-pp-finance", Role = "Finance" },
+            ],
+            Feedback =
+            [
+                new FeedbackAsk { Id = "s-fb-brief", About = "Brief and quote", AboutId = "s-fb-1", AskedOf = "Pieter van Wyk", Rating = 4,
+                    Asked = new DateTimeOffset(today.AddDays(-16).ToDateTime(new TimeOnly(9, 0))), Answered = new DateTimeOffset(today.AddDays(-15).ToDateTime(new TimeOnly(11, 0))) },
+                new FeedbackAsk { Id = "s-fb-design", About = "Home page design", AboutId = "s-fb-2", AskedOf = "Pieter van Wyk", Asked = new DateTimeOffset(today.AddDays(-2).ToDateTime(new TimeOnly(9, 0))) },
             ] },
         new() { Id = "s-proj-swartland", Name = "Swartland Cellars: shop and wine club", ClientId = "s-swartland", Colour = "#8E6CC4", Due = today.AddDays(12), Health = ProjectHealth.AtRisk,
             Notes = "Online shop, wine club sign-up and monthly boxes.",

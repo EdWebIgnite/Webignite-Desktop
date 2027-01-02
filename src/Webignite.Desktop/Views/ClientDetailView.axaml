@@ -5,6 +5,7 @@
              xmlns:sys="using:System"
              xmlns:app="using:Webignite.Desktop"
              xmlns:cc="using:Webignite.Core.Clients"
+             xmlns:v="using:Webignite.Desktop.Views"
              x:Class="Webignite.Desktop.Views.ClientDetailView"
              x:DataType="vm:ClientDetailViewModel"
              x:Name="Root"
@@ -361,32 +362,30 @@
                 </ItemsControl>
               </StackPanel>
             </c:FoldSection>
+            <!-- All their mail, read and answered here; built only while the section is open -->
             <c:FoldSection Key="mail" Title="Mail" Icon="{StaticResource Icon.Mail}" Summary="{Binding MailSummary}">
-              <StackPanel Spacing="10">
-                <Button Classes="quiet" Content="Write a mail" Command="{Binding WriteMailCommand}" IsVisible="{Binding CanWriteMail}"  HorizontalAlignment="Left" />
-                              <TextBlock Classes="muted" Text="{Binding MailEmptyText}" TextWrapping="Wrap" IsVisible="{Binding !HasMail}" />
-                              <ItemsControl ItemsSource="{Binding Mail}">
-                                <ItemsControl.ItemTemplate>
-                                  <DataTemplate x:DataType="vm:ClientMailRow">
-                                    <Button Classes="row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                            Command="{Binding #Root.((vm:ClientDetailViewModel)DataContext).OpenMailCommand}" CommandParameter="{Binding}">
-                                      <DockPanel Margin="8,0">
-                                        <c:Icon DockPanel.Dock="Right" Classes="chevron" Data="{StaticResource Icon.ChevronRight}" Margin="8,0,0,0" />
-                                        <TextBlock DockPanel.Dock="Right" Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding When}" Margin="8,0,0,0" />
-                                        <StackPanel Spacing="2">
-                                          <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" Classes.unread="{Binding IsUnread}">
-                                            <TextBlock.Styles>
-                                              <Style Selector="TextBlock.unread"><Setter Property="FontWeight" Value="SemiBold" /></Style>
-                                            </TextBlock.Styles>
-                                          </TextBlock>
-                                          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                      </DockPanel>
-                                    </Button>
-                                  </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                              </ItemsControl>
-              </StackPanel>
+              <ContentControl Content="{Binding Mailbox}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:MailboxViewModel">
+                    <v:MailboxView ListOnly="True" Classes="infold" Classes.reading="{Binding ShowBack}">
+                      <v:MailboxView.Styles>
+                        <Style Selector="v|MailboxView.infold"><Setter Property="MaxHeight" Value="460" /></Style>
+                        <Style Selector="v|MailboxView.infold.reading"><Setter Property="MaxHeight" Value="600" /></Style>
+                      </v:MailboxView.Styles>
+                    </v:MailboxView>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </c:FoldSection>
+            <!-- Everything with them by date; read only while the section is open -->
+            <c:FoldSection Key="timeline" Title="Timeline" Icon="{StaticResource Icon.Diary}" Summary="Mail, money, meetings and notes by date">
+              <ContentControl Content="{Binding Timeline}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:ClientTimelineViewModel">
+                    <v:ClientTimelineView />
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
             </c:FoldSection>
             <c:FoldSection Key="people" Title="People" Icon="{StaticResource Icon.Contacts}" Summary="{Binding PeopleSummary}" IsVisible="{Binding IsSaved}">
               <StackPanel Spacing="10">

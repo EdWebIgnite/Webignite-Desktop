@@ -684,7 +684,15 @@
                           <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.NeededHead.IsDown}" />
                         </StackPanel>
                       </Button>
-                    <TextBlock Grid.Column="9" Text="Who's on it" VerticalAlignment="Center" />
+                      <Button Grid.Column="9" Classes="sorthead" Command="{Binding GlancePart.FeedbackHead.SortCommand}" VerticalAlignment="Center" IsVisible="{Binding GlancePart.ShowsFeedback}"
+                              ToolTip.Tip="The client's latest rating, out of 5">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.FeedbackHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.FeedbackHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.FeedbackHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                    <TextBlock Grid.Column="10" Text="Who's on it" VerticalAlignment="Center" />
                   </c:TableHead>
                 </Border>
                 <ItemsControl ItemsSource="{Binding GlancePart.Groups}">
@@ -722,7 +730,9 @@
                                   <TextBlock Grid.Column="7" Text="{Binding OverdueText}" Classes.muted="{Binding !HasOverdue}" Classes.problem="{Binding HasOverdue}" VerticalAlignment="Center" />
                                   <TextBlock Grid.Column="8" Text="{Binding NeededText}" Classes.muted="{Binding !HasNeeded}" Classes.problem="{Binding NeededLate}" VerticalAlignment="Center"
                                              IsVisible="{Binding #Root.((vm:ProjectsViewModel)DataContext).GlancePart.ShowsNeeded}" />
-                                  <StackPanel Grid.Column="9" Orientation="Horizontal" VerticalAlignment="Center" ToolTip.Tip="{Binding WhoTip}" Background="Transparent">
+                                  <TextBlock Grid.Column="9" Text="{Binding FeedbackText}" Classes.muted="{Binding !HasRating}" VerticalAlignment="Center"
+                                             IsVisible="{Binding #Root.((vm:ProjectsViewModel)DataContext).GlancePart.ShowsFeedback}" />
+                                  <StackPanel Grid.Column="10" Orientation="Horizontal" VerticalAlignment="Center" ToolTip.Tip="{Binding WhoTip}" Background="Transparent">
                                     <ItemsControl ItemsSource="{Binding Faces}">
                                       <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="-6" /></ItemsPanelTemplate>
@@ -1889,6 +1899,13 @@
                                         </Panel>
                                       </Border>
                                       <TextBlock Text="{Binding Title}" IsVisible="{Binding NameBeside}" VerticalAlignment="Center" />
+                                      <!-- It waits on a task in another project, or holds one up: no arrow can reach it, so this opens it. -->
+                                      <Button Classes="quiet" Padding="6,2" VerticalAlignment="Center" IsVisible="{Binding HasElsewhere}" Click="ElsewhereClicked" ToolTip.Tip="In another project. Click to open it.">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                          <c:Icon Data="{StaticResource Icon.Link}" Size="11" VerticalAlignment="Center" />
+                                          <TextBlock Text="{Binding ElsewhereText}" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                      </Button>
                                     </StackPanel>
                                   </Panel>
                                 </DataTemplate>
@@ -2346,31 +2363,52 @@
               <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding Repeats}" SelectedItem="{Binding Repeat}" MinWidth="180" HorizontalAlignment="Left"
                         ToolTip.Tip="Ticking it off makes the next one" />
               <!-- Dependencies, as Asana's: the tasks it's waiting on, and the ones it holds up -->
-              <TextBlock Grid.Row="7" Classes="field" Text="Blocked by" VerticalAlignment="Top" Margin="0,7,0,0" ToolTip.Tip="Tasks in this project that have to be done first" />
+              <TextBlock Grid.Row="7" Classes="field" Text="Blocked by" VerticalAlignment="Top" Margin="0,7,0,0" ToolTip.Tip="Tasks that have to be done first" />
               <StackPanel Grid.Row="7" Grid.Column="1" Spacing="4">
                 <ItemsControl ItemsSource="{Binding WaitingOn}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:DependencyRow">
                       <Border Classes="projectchip" Margin="0,0,0,4" HorizontalAlignment="Left">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                           <c:Icon Data="{StaticResource Icon.Check}" Size="12" Foreground="{DynamicResource Ok}" IsVisible="{Binding Done}" VerticalAlignment="Center" />
                           <c:Icon Data="{StaticResource Icon.Blocked}" Size="12" Foreground="{DynamicResource Muted}" IsVisible="{Binding Open}" VerticalAlignment="Center" />
-                          <Button Classes="link" Padding="0" Content="{Binding Title}" Command="{Binding ShowCommand}" ToolTip.Tip="Open it" />
-                          <Button Classes="quiet coltool" Command="{Binding RemoveCommand}" ToolTip.Tip="Stop waiting on it" Padding="3">
+                          <Button Grid.Column="1" Classes="link" Padding="0" Command="{Binding ShowCommand}" ToolTip.Tip="{Binding Title}">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                          </Button>
+                          <Button Grid.Column="2" Classes="quiet coltool" Command="{Binding RemoveCommand}" ToolTip.Tip="Stop waiting on it" Padding="3">
                             <c:Icon Data="{StaticResource Icon.Close}" Size="10" />
                           </Button>
-                        </StackPanel>
+                        </Grid>
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button Classes="quiet" Padding="8,4" HorizontalAlignment="Left" ToolTip.Tip="Pick a task in this project that has to be done first">
+                <Button Classes="quiet" Padding="8,4" HorizontalAlignment="Left" ToolTip.Tip="Pick a task that has to be done first">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <c:Icon Data="{StaticResource Icon.Plus}" Size="12" VerticalAlignment="Center" />
                     <TextBlock Text="Add a task it waits on" FontSize="{DynamicResource Text12}" VerticalAlignment="Center" />
                   </StackPanel>
                   <Button.Flyout>
-                    <c:FreshMenu Placement="BottomEdgeAlignedLeft" Filling="DependencyFilling" />
+                    <Flyout Placement="BottomEdgeAlignedLeft" Opened="DependencyOpened">
+                      <DockPanel Width="380" MaxHeight="380">
+                        <TextBox x:Name="DependencyBox" DockPanel.Dock="Top" Text="{Binding DependencyWords}" PlaceholderText="Find a task or a project" Margin="0,0,0,6" />
+                        <TextBlock DockPanel.Dock="Top" Classes="muted" Text="No other task to wait on" IsVisible="{Binding NoDependencyChoices}" Margin="8,6" />
+                        <ScrollViewer>
+                          <ItemsControl ItemsSource="{Binding DependencyChoices}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:DependencyChoice">
+                                <Button Classes="quiet" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,5" Click="DependencyPicked">
+                                  <StackPanel>
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Project}" IsVisible="{Binding HasProject}" TextTrimming="CharacterEllipsis" />
+                                  </StackPanel>
+                                </Button>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
+                      </DockPanel>
+                    </Flyout>
                   </Button.Flyout>
                 </Button>
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding BlockingText}" IsVisible="{Binding HasBlocking}" TextWrapping="Wrap" />

@@ -458,7 +458,7 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
-    public void A_task_moved_to_another_project_stops_waiting_and_being_waited_on_there()
+    public void A_task_moved_to_another_project_keeps_what_it_waits_on_and_what_waits_on_it()
     {
         var site = NewProject();
         var seo = NewProject("SEO");
@@ -474,12 +474,18 @@ public sealed class ProjectTests : IDisposable
 
         projects.MoveTask(build.Id, seo.Id);
 
+        Assert.Equal([brief.Id], projects.GetTask(build.Id)!.BlockedBy);
+        Assert.Equal([brief.Id], projects.GetTask(pages.Id)!.BlockedBy);
+        Assert.Equal([build.Id, pages.Id], projects.GetTask(launch.Id)!.BlockedBy);
+        Assert.Equal(seo.Id, projects.GetTask(pages.Id)!.ProjectId);
+
+        // Into a shared project: your partner couldn't see the brief, so it stops waiting on that; the launch still waits on it.
+        var shared = projects.Add(new Project { Id = ProjectRules.NewId(), Name = "Shared", Shared = true }).Saved!;
+        projects.MoveTask(build.Id, shared.Id);
         Assert.Empty(projects.GetTask(build.Id)!.BlockedBy);
         Assert.Empty(projects.GetTask(pages.Id)!.BlockedBy);
-        Assert.Empty(projects.GetTask(launch.Id)!.BlockedBy);
-        Assert.Single(projects.GetTask(brief.Id)!.BlockedBy);
-        Assert.Equal(seo.Id, projects.GetTask(pages.Id)!.ProjectId);
-        Assert.Equal(3, projects.Activity(launch.Id).Count(a => a.Kind == ActivityKind.DependencyChanged)); // two added, then one change taking both off
+        Assert.Equal([build.Id, pages.Id], projects.GetTask(launch.Id)!.BlockedBy);
+        Assert.Contains("Share ", Assert.Single(projects.AddDependency(build.Id, brief.Id).Problems));
     }
 
     [Fact]

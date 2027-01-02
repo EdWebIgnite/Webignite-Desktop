@@ -548,6 +548,14 @@ public partial class MainViewModel : ViewModelBase
             }
             return true;
         };
+        go.ComposeAsideAction = (mail, source, answering) =>
+        {
+            if (!Mail.Compose(mail, source, answering, aside: true))
+                return false;
+            if (!Mail.ComposerOut)
+                Selected = mailModule;
+            return true;
+        };
         go.IsWritingAction = () => Mail.Composer is { HoldsWork: true };
         go.SendWritingAction = () =>
         {
@@ -689,6 +697,14 @@ public partial class MainViewModel : ViewModelBase
             var projects = PageOf<ProjectsViewModel>(Page.Projects);
             projects.OpenProject(id);
             projects.MessagesViewCommand.Execute(null);
+        };
+        go.OpenProjectClientAction = id =>
+        {
+            Selected = this[Page.Projects];
+            var projects = PageOf<ProjectsViewModel>(Page.Projects);
+            projects.OpenProject(id);
+            if (projects.ClientPart.Shows)
+                projects.ClientViewCommand.Execute(null);
         };
         go.MyTasksAction = () => Selected = this[Page.Home];
         go.EditToDoAction = id =>

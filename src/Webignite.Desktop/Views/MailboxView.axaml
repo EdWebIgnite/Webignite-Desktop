@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             xmlns:v="using:Webignite.Desktop.Views"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             x:Class="Webignite.Desktop.Views.MailboxView"
+             x:DataType="vm:MailboxViewModel">
+  <!-- A mailbox on a client's page or on My pages: the list, and the open mail beside it or in its place. -->
+  <UserControl.Styles>
+    <StyleInclude Source="/Styles/Mail.axaml" />
+    <!-- It stands on a card already, so the list has no ground of its own. -->
+    <Style Selector="ListBox.messages"><Setter Property="Background" Value="Transparent" /></Style>
+  </UserControl.Styles>
+  <Panel>
+    <Grid x:Name="Parts">
+      <DockPanel x:Name="ListPart" IsVisible="{Binding ShowList}">
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,6">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Classes="quiet" Padding="10,5" Margin="8,0,0,0" Command="{Binding WriteCommand}" IsVisible="{Binding CanWrite}"
+                    ToolTip.Tip="{Binding WriteTip}" AutomationProperties.Name="Write a mail">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Icon Data="{StaticResource Icon.Plus}" Size="13" VerticalAlignment="Center" />
+                <TextBlock Text="Write" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <!-- Whose mail: only on My pages, where it can be changed -->
+            <Button x:Name="ScopeButton" DockPanel.Dock="Left" Classes="quiet" Padding="10,5" Margin="0,0,8,0" MaxWidth="220" IsVisible="{Binding CanPick}"
+                    ToolTip.Tip="Whose mail shows here" AutomationProperties.Name="Whose mail shows here">
+              <DockPanel>
+                <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.ChevronDown}" Size="12" VerticalAlignment="Center" Margin="6,0,0,0" />
+                <TextBlock Text="{Binding PickText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </DockPanel>
+            </Button>
+            <TextBox Text="{Binding Search}" PlaceholderText="Search this mail" ToolTip.Tip="By sender, subject or words" />
+          </DockPanel>
+          <DockPanel>
+            <c:Spinner DockPanel.Dock="Right" IsVisible="{Binding IsAsking}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" ToolTip.Tip="Asking the mail server for older mail" />
+            <c:Spinner DockPanel.Dock="Right" IsVisible="{Binding Mail.IsBusy}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" ToolTip.Tip="Talking to the mail server" />
+            <ItemsControl ItemsSource="{Binding Sides}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilterChip">
+                  <Button Classes="filterchip" Classes.chosen="{Binding IsOn}" Content="{Binding Label}" Command="{Binding PickCommand}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DockPanel>
+          <!-- Several picked while the open mail has no place of its own: what can be done to them. -->
+          <ContentControl Content="{Binding OverList}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:MailViewModel">
+                <WrapPanel ItemSpacing="10">
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ManyText}" VerticalAlignment="Center" />
+                  <v:MailActionsView />
+                </WrapPanel>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+          <!-- Deleting mail that is in Trash already: nothing brings it back, so it asks. -->
+          <Border Classes="pending" IsVisible="{Binding Mail.AsksForGood}" Padding="10">
+            <StackPanel Spacing="8">
+              <TextBlock TextWrapping="Wrap" Text="{Binding Mail.ForGoodQuestion}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="quiet" Content="Delete for good" Command="{Binding Mail.DeleteForGoodCommand}" />
+                <Button Classes="link" Content="Keep it in Trash" Command="{Binding Mail.KeepInTrashCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBlock FontSize="{DynamicResource Text12}" Classes="muted" Classes.problem="{Binding Mail.StatusIsProblem}" Text="{Binding Mail.Status}" TextWrapping="Wrap"
+                     IsVisible="{Binding Mail.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <Button DockPanel.Dock="Bottom" Classes="link" Content="Load older mail" Command="{Binding AskOlderCommand}" HorizontalAlignment="Center" Margin="0,6,0,0"
+                IsVisible="{Binding CanAskOlder}" ToolTip.Tip="Asks the mail server for mail that isn't on this PC" />
+        <Panel>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12x5}" Margin="2,6" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" />
+          <!-- A ListBox builds only the rows on screen and reuses them while scrolling. -->
+          <ListBox x:Name="Rows" Classes="messages previews" ItemsSource="{Binding Mail.Messages}" Selection="{Binding Mail.Selection}" SelectionMode="Multiple"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsTextSearchEnabled="False" IsVisible="{Binding !IsEmpty}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:MailRowViewModel">
+                <v:MailRowView />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Panel>
+      </DockPanel>
+
+      <Border x:Name="OpenPart" IsVisible="{Binding ShowOpen}" BorderBrush="{DynamicResource Line}">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4" IsVisible="{Binding Mail.ShowActions}">
+            <Button DockPanel.Dock="Left" Classes="quiet" Padding="10,5" Margin="0,0,8,0" Command="{Binding BackCommand}" IsVisible="{Binding ShowBack}" ToolTip.Tip="Back to the list (Esc)">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="13" VerticalAlignment="Center" />
+                <TextBlock Text="Back" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <ContentControl Content="{Binding OverOpen}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:MailViewModel">
+                  <v:MailActionsView />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </DockPanel>
+          <Panel>
+            <TextBlock Classes="muted" Margin="18,14" Text="Pick a mail to read it." TextWrapping="Wrap" IsVisible="{Binding Mail.ShowNothing}" />
+            <TextBlock Classes="muted" Margin="18,14" Text="{Binding Mail.ManyText}" TextWrapping="Wrap" IsVisible="{Binding Mail.ShowMany}" />
+            <!-- Built only while a mail is open -->
+            <ContentControl Content="{Binding Mail.Reader}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:MailReaderViewModel">
+                  <v:MailReaderView />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </Panel>
+        </DockPanel>
+      </Border>
+    </Grid>
+    <!-- Mail held over a project's mailbox: letting go files it there -->
+    <Border IsVisible="{Binding IsDropTarget}" BorderBrush="{DynamicResource Primary}" BorderThickness="2" CornerRadius="8" IsHitTestVisible="False" />
+  </Panel>
+</UserControl>

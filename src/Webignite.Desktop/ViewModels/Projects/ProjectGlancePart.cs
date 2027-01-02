@@ -35,6 +35,7 @@ public sealed partial class ProjectGlancePart : ViewModelBase
         UpdatedHead = new(GlanceSort.Updated, "Last update", this);
         OverdueHead = new(GlanceSort.Overdue, "Overdue", this);
         NeededHead = new(GlanceSort.Needed, "Needed", this);
+        FeedbackHead = new(GlanceSort.Feedback, "Feedback", this);
         page.PropertyChanged += PageChanged;
     }
 
@@ -69,16 +70,20 @@ public sealed partial class ProjectGlancePart : ViewModelBase
     public GlanceHead OverdueHead { get; }
 
     public GlanceHead NeededHead { get; }
+    public GlanceHead FeedbackHead { get; }
 
-    private IEnumerable<GlanceHead> Heads => [NameHead, ClientHead, StatusHead, MilestoneHead, ProgressHead, DueHead, UpdatedHead, OverdueHead, NeededHead];
+    private IEnumerable<GlanceHead> Heads => [NameHead, ClientHead, StatusHead, MilestoneHead, ProgressHead, DueHead, UpdatedHead, OverdueHead, NeededHead, FeedbackHead];
 
     /// <summary>The column with what is still needed from the client, while that feature is on.</summary>
     public bool ShowsNeeded => services.Settings.Features.Has(Feature.ClientNeeds);
 
-    /// <summary>The table's columns; one whose feature is off has no width.</summary>
-    public string TableColumns => $"*>170,140,110,190,120,110,110,80,{(ShowsNeeded ? "90" : "=0")},=140";
+    /// <summary>The column with the client's latest rating, while that feature is on.</summary>
+    public bool ShowsFeedback => services.Settings.Features.Has(Feature.Feedback);
 
-    public double TableWidth => 1080 + (ShowsNeeded ? 90 : 0);
+    /// <summary>The table's columns; one whose feature is off has no width.</summary>
+    public string TableColumns => $"*>170,140,110,190,120,110,110,80,{(ShowsNeeded ? "90" : "=0")},{(ShowsFeedback ? "90" : "=0")},=140";
+
+    public double TableWidth => 1080 + (ShowsNeeded ? 90 : 0) + (ShowsFeedback ? 90 : 0);
 
     // The filters and grouping, as lists to pick from.
 
@@ -177,6 +182,7 @@ public sealed partial class ProjectGlancePart : ViewModelBase
         OnPropertyChanged(nameof(Shows));
         OnPropertyChanged(nameof(ShowsPick));
         OnPropertyChanged(nameof(ShowsNeeded));
+        OnPropertyChanged(nameof(ShowsFeedback));
         OnPropertyChanged(nameof(TableColumns));
         OnPropertyChanged(nameof(TableWidth));
         if (!Shows)
@@ -321,6 +327,9 @@ public sealed class GlanceItem(GlanceRow row, DateOnly today, IReadOnlyList<stri
     public bool HasNeeded => row.Needed > 0;
     public bool NeededLate => row.NeededLate > 0;
     public string NeededText => row.Needed == 0 ? "None" : row.NeededLate == 0 ? row.Needed.ToString(CultureInfo.CurrentCulture) : $"{row.Needed}, {row.NeededLate} late";
+
+    public bool HasRating => row.Rating is not null;
+    public string FeedbackText => row.Rating is { } rating ? ProjectFeedback.RatingText(rating) : row.FeedbackWaiting ? "Asked" : "None";
 
     /// <summary>The first few faces on it: your team first, then the client's people.</summary>
     public IReadOnlyList<string> Faces { get; } = [.. who.Take(ProjectGlancePart.Faces)];
