@@ -973,6 +973,38 @@
       </StackPanel>
     </Border>
 
+    <Border Classes="card" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding ProjectMails.Shows}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="Project mails" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="What a project's mails to its client say. Each opens as a draft for you to check and send. Changes are kept as you leave a box, and both PCs use the same wording." />
+        <ItemsControl ItemsSource="{Binding ProjectMails.Rows}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProjectMailRow">
+              <StackPanel Spacing="8">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="link" Content="Standard wording" Command="{Binding ResetCommand}" IsVisible="{Binding IsChanged}" />
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Title}" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel>
+                  <TextBlock Classes="label" Text="Subject" />
+                  <TextBox Text="{Binding Subject, UpdateSourceTrigger=LostFocus}" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Classes="label" Text="Message" />
+                  <TextBox Text="{Binding Body, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140" />
+                  <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding Placeholders}" />
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
     <!-- How quote and invoice mails look: the branded layout around the words. -->
     <Border Classes="card" IsVisible="{Binding ShowEmails}">
       <StackPanel Spacing="12">

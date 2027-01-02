@@ -32,6 +32,9 @@ public sealed record ProjectLayout
     /// <summary>The Matrix tab: four boxes by urgent and important.</summary>
     public bool Matrix { get; init; }
 
+    /// <summary>The Client tab: what is needed from the client.</summary>
+    public bool Client { get; init; }
+
     public TaskSort Sort { get; init; }
     public TaskGroup Group { get; init; }
 

@@ -213,6 +213,14 @@ public partial class SettingsViewModel
 
     public bool CanGoBack => trail.CanGoBack;
 
+    public string Spot => Current.Key;
+
+    public bool ShowSpot(string spot)
+    {
+        Open(spot);
+        return Current.Key == spot;
+    }
+
     public void GoBack()
     {
         if (!trail.TryBack(out var key))

@@ -263,6 +263,7 @@ public static class StudioDemo
         }
         H("s-proj-bramley", "To do", "Design", "Build", "Launch");
         H("s-proj-swartland", "To do", "In progress", "With the client", "Done");
+        H("s-proj-bramley", ClientNeeds.HeadingName, ProjectForms.HeadingName);
         return list;
     }
 
@@ -300,6 +301,18 @@ public static class StudioDemo
         T("s-proj-studio", null, "Send month-end statements", 6);
         T("s-proj-studio", null, "Add Fairfield Physio to the portfolio", 5, "partner");
         T("s-proj-studio", null, "Follow up the Karoo Rest quote", 0, priority: TaskPriority.High);
+        // What Bramley still has to send.
+        void Need(string title, int askedAgo, int? due, bool done = false)
+        {
+            T("s-proj-bramley", "s-h-09", title, due, done: done);
+            list[^1] = list[^1] with { ClientNeed = true, WaitingFor = "Pieter van Wyk", WaitingSince = today.AddDays(-askedAgo) };
+        }
+        Need("Logo files, the original artwork", 8, -1);
+        Need("Names and photos of the site managers", 5, 3);
+        Need("Words for the About page", 12, -4, done: true);
+        // And the survey running on the site.
+        T("s-proj-bramley", "s-h-10", "What visitors want from the new site", 9);
+        list[^1] = list[^1] with { IsForm = true, FormLink = "https://forms.example/bramley-visitors", FormFor = "visitors to the site", FormOpen = true, Start = today.AddDays(-6), FormResponses = 17 };
         return list;
     }
 

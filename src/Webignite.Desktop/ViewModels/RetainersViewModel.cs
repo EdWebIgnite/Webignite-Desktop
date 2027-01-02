@@ -9,7 +9,7 @@ using Webignite.Core;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The Retainers module: clients billed the same every month, with the invoice drafted for you.</summary>
-public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWork, IGoesBack
+public partial class RetainersViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork, IGoesBack
 {
     public bool HoldsWork => Editor is not null || sending || renewals?.HoldsWork == true;
 
@@ -69,6 +69,23 @@ public partial class RetainersViewModel : ViewModelBase, IRefreshable, IHoldsWor
     public bool CanGoBack => Editor is not null;
 
     public void GoBack() => Editor?.Leave();
+
+    public string Spot => Editor is { } open ? "retainers/" + open.Spot : IsRenewals ? "renewals" : "retainers";
+
+    public bool ShowSpot(string spot)
+    {
+        Editor?.Leave();
+        if (Editor is not null)
+            return false; // it has something to fix first
+        IsRenewals = spot == "renewals";
+        if (!spot.StartsWith("retainers/", StringComparison.Ordinal))
+            return true;
+        if (services.Store.GetRetainer(spot["retainers/".Length..]) is not { } retainer)
+            return false;
+        Edit(retainer);
+        return true;
+    }
+
     /// <summary>Before closing: saves the one being set up. Returns what is left to fix or save, or null.</summary>
     internal string? Keep()
     {
@@ -333,6 +350,7 @@ public partial class RetainerEditorViewModel : ViewModelBase
     private readonly AppServices services;
     private readonly Action<bool> close;
     private readonly Retainer? existing;
+    internal string Spot => existing?.Id ?? "new";
     private readonly HashSet<string> draftsMade;
     private readonly DocumentSettings documentSettings;
     private bool ready, changed;

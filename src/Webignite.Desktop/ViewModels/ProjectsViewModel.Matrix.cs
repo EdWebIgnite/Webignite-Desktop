@@ -174,7 +174,7 @@ public partial class ProjectsViewModel
     /// <summary>What was waited for came: the task stops waiting (Undo puts it back).</summary>
     internal void Received(ProjectTask task)
     {
-        Ours(() => services.Projects.ChangeTask(task.Id, t => t with { WaitingFor = null, WaitingSince = null }));
+        Ours(() => services.Projects.ChangeTask(task.Id, Waiting.Came));
         ShowTasks();
     }
 }

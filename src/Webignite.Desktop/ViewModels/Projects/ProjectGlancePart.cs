@@ -34,6 +34,7 @@ public sealed partial class ProjectGlancePart : ViewModelBase
         DueHead = new(GlanceSort.Due, "Due", this);
         UpdatedHead = new(GlanceSort.Updated, "Last update", this);
         OverdueHead = new(GlanceSort.Overdue, "Overdue", this);
+        NeededHead = new(GlanceSort.Needed, "Needed", this);
         page.PropertyChanged += PageChanged;
     }
 
@@ -67,7 +68,17 @@ public sealed partial class ProjectGlancePart : ViewModelBase
     public GlanceHead UpdatedHead { get; }
     public GlanceHead OverdueHead { get; }
 
-    private IEnumerable<GlanceHead> Heads => [NameHead, ClientHead, StatusHead, MilestoneHead, ProgressHead, DueHead, UpdatedHead, OverdueHead];
+    public GlanceHead NeededHead { get; }
+
+    private IEnumerable<GlanceHead> Heads => [NameHead, ClientHead, StatusHead, MilestoneHead, ProgressHead, DueHead, UpdatedHead, OverdueHead, NeededHead];
+
+    /// <summary>The column with what is still needed from the client, while that feature is on.</summary>
+    public bool ShowsNeeded => services.Settings.Features.Has(Feature.ClientNeeds);
+
+    /// <summary>The table's columns; one whose feature is off has no width.</summary>
+    public string TableColumns => $"*>170,140,110,190,120,110,110,80,{(ShowsNeeded ? "90" : "=0")},=140";
+
+    public double TableWidth => 1080 + (ShowsNeeded ? 90 : 0);
 
     // The filters and grouping, as lists to pick from.
 
@@ -165,6 +176,9 @@ public sealed partial class ProjectGlancePart : ViewModelBase
         OnPropertyChanged(nameof(IsOn));
         OnPropertyChanged(nameof(Shows));
         OnPropertyChanged(nameof(ShowsPick));
+        OnPropertyChanged(nameof(ShowsNeeded));
+        OnPropertyChanged(nameof(TableColumns));
+        OnPropertyChanged(nameof(TableWidth));
         if (!Shows)
         {
             Groups.Clear();
@@ -303,6 +317,10 @@ public sealed class GlanceItem(GlanceRow row, DateOnly today, IReadOnlyList<stri
     public int Overdue => row.Overdue;
     public bool HasOverdue => row.Overdue > 0;
     public string OverdueText => row.Overdue == 0 ? "None" : row.Overdue.ToString(CultureInfo.CurrentCulture);
+
+    public bool HasNeeded => row.Needed > 0;
+    public bool NeededLate => row.NeededLate > 0;
+    public string NeededText => row.Needed == 0 ? "None" : row.NeededLate == 0 ? row.Needed.ToString(CultureInfo.CurrentCulture) : $"{row.Needed}, {row.NeededLate} late";
 
     /// <summary>The first few faces on it: your team first, then the client's people.</summary>
     public IReadOnlyList<string> Faces { get; } = [.. who.Take(ProjectGlancePart.Faces)];

@@ -8,7 +8,7 @@ using Webignite.Xero.Auth;
 
 namespace Webignite.Desktop.ViewModels;
 
-public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork, IDisposable, IGoesBack
+public partial class SettingsViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork, IDisposable, IGoesBack
 {
     /// <summary>Settings stays once opened: it is small and may hold something half typed.</summary>
     public bool HoldsWork => true;
@@ -337,6 +337,7 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         xeroBoxes.Read(() => ClientId = services.Settings.Xero.ClientId ?? "");
         XeroSwitched();
         templateBoxes.Read(() => LoadTemplates(services.Settings.EmailTemplates));
+        ProjectMails.Refresh();
         LoadPrices();
         MailBrand.Refresh();
         People.Refresh();
@@ -697,6 +698,9 @@ public partial class SettingsViewModel : ViewModelBase, IRefreshable, IHoldsWork
         LoadTemplates(new EmailTemplates());
         TemplatesMessage = (UsesXero ? "Xero's standard wording" : "The standard wording") + " is back. Save to keep it.";
     }
+
+    /// <summary>The wording of the mails a project sends its client.</summary>
+    public ProjectMailsViewModel ProjectMails => field ??= new(services);
 
     // Claude and ChatGPT
 

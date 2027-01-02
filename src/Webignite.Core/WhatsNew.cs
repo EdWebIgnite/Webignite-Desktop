@@ -33,6 +33,13 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-back-button",
+        [
+            "The back arrow works like a browser's: each press goes one step further back through where you have been, whichever page, client, invoice, project or mail that was. Alt+Left and Alt+Right and the mouse's side buttons do the same, and Esc still closes what is open.",
+            "A project has a Client tab with what you still need from the client: who you asked, by when, and a mail with the list. Tick each as it comes in. What is late also shows on My day.",
+            "The Client tab also keeps the project's forms and surveys, such as Google Forms: who each is for, when it closes, a mail with the link, and a summary of the answers once you attach the results as a CSV or Excel file.",
+        ],
+        []),
         new("2027-01-02-mail-buttons",
         [
             "Mail's buttons in the ribbon (Archive, Delete, Flag and the rest) sit right above the open mail, and move with it when you drag the line or change the window's size.",

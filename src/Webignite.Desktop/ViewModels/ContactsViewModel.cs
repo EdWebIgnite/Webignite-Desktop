@@ -10,7 +10,7 @@ namespace Webignite.Desktop.ViewModels;
 /// The Contacts page: everyone, searchable and by group, and one person open for changing. Someone can be with a
 /// client; on the client's page they can be its contact person or the one who gets quotes and invoices.
 /// </summary>
-public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IDisposable
+public sealed partial class ContactsViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IDisposable
 {
     public const string AllGroups = "Everyone";
 
@@ -37,6 +37,17 @@ public sealed partial class ContactsViewModel : ViewModelBase, IRefreshable, IHo
     }
 
     public PanelsViewModel Panels { get; }
+
+    public string Spot => IsOpen ? open?.Id ?? "" : "";
+
+    public bool ShowSpot(string spot)
+    {
+        if (spot.Length == 0)
+            Close();
+        else
+            OpenPerson(spot);
+        return Spot == spot;
+    }
 
     public string? TabTitle => IsOpen ? (EditName.Length > 0 ? EditName : "New person") : null;
 

@@ -11,7 +11,7 @@ namespace Webignite.Desktop.ViewModels;
 /// placed, moved and sized as they like, and saved by name in the sidebar under My pages. With no page open it
 /// lists them. Widgets are only built while their page is open, and let go when it closes.
 /// </summary>
-public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IDisposable
+public sealed partial class MyPagesViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork, ITabTitle, IDisposable
 {
     private readonly AppServices services;
     private readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(700) };
@@ -56,6 +56,17 @@ public sealed partial class MyPagesViewModel : ViewModelBase, IRefreshable, IHol
     public ToolsViewModel Tools => tools ??= new ToolsViewModel(services);
 
     public string? TabTitle => page?.Name;
+
+    public string Spot => page?.Id ?? "";
+
+    public bool ShowSpot(string spot)
+    {
+        if (spot.Length == 0)
+            ShowList();
+        else
+            OpenPage(spot);
+        return Spot == spot;
+    }
 
     /// <summary>The id of the page on screen, or null for the list of pages. The sidebar marks the matching entry.</summary>
     public string? Showing => page?.Id;

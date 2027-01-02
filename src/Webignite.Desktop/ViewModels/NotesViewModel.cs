@@ -13,7 +13,7 @@ namespace Webignite.Desktop.ViewModels;
 /// middle, and the open note on the right, saved as it is typed. A note can be about a client, and then it
 /// shows on their page too.
 /// </summary>
-public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposable, IRefreshable, ITabTitle, IHasPanes
+public sealed partial class NotesViewModel : ViewModelBase, IHasSpot, IHoldsWork, IDisposable, IRefreshable, ITabTitle, IHasPanes
 {
     private readonly AppServices services;
     private IReadOnlyList<Note> all = [];
@@ -60,6 +60,17 @@ public sealed partial class NotesViewModel : ViewModelBase, IHoldsWork, IDisposa
     public bool CanRemoveNotebook => Place?.Kind == NotePlace.Notebook;
     public bool HasRows => Rows.Count > 0;
     public bool NoRows => Rows.Count == 0;
+    public string Spot => Open?.Id ?? "";
+
+    public bool ShowSpot(string spot)
+    {
+        // With nothing picked there is nothing to go back to but the page itself.
+        if (spot.Length == 0)
+            return false;
+        OpenNote(spot);
+        return Open?.Id == spot;
+    }
+
     public string? TabTitle => Open is { } open ? NoteRules.Name(open) : null;
 
     public string ListTitle => Searching ? "Found" : Place?.Title ?? "Notes";

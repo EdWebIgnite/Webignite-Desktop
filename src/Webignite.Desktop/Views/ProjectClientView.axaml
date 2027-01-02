@@ -1,0 +1,211 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Webignite.Desktop.ViewModels"
+             xmlns:c="using:Webignite.Desktop.Controls"
+             x:Class="Webignite.Desktop.Views.ProjectClientView"
+             x:DataType="vm:ProjectClientPart">
+  <!-- The Client tab of a project: a card for each thing that goes back and forth with the client. Its looks are the
+       project page's own (#ProjectArea in ProjectsView), so it sits inside that. -->
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:NeedRow">
+      <Border Classes="updaterow needrow" Padding="0,10" Background="Transparent" DragDrop.AllowDrop="True">
+        <DockPanel>
+          <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Came}" VerticalAlignment="Top" Margin="0,-2,10,0" MinWidth="0" ToolTip.Tip="Tick it once it has come in" />
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="12,0,0,0">
+            <TextBlock Classes="muted" Text="{Binding By}" IsVisible="{Binding HasBy}" Classes.latetext="{Binding IsLate}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button Classes="quiet coltool" Click="AttachClicked" ToolTip.Tip="Attach what came in">
+              <c:Icon Data="{StaticResource Icon.Paperclip}" Size="14" />
+            </Button>
+            <Button Classes="quiet coltool" Command="{Binding ChaseCommand}" IsVisible="{Binding CanChase}" ToolTip.Tip="Write to them about this one">
+              <c:Icon Data="{StaticResource Icon.Mail}" Size="14" />
+            </Button>
+            <Button Classes="quiet coltool" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it off the list">
+              <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+            </Button>
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenCommand}" ToolTip.Tip="Open it, for its note, files and comments">
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+            </Button>
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Line}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextTrimming="CharacterEllipsis" />
+            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasFiles}">
+              <c:Icon Data="{StaticResource Icon.Paperclip}" Size="11" VerticalAlignment="Center" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Files}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:FormRow">
+      <Border Classes="updaterow formrow" Padding="0,10" Background="Transparent" DragDrop.AllowDrop="True">
+        <StackPanel Spacing="8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="12,0,0,0">
+              <ComboBox ItemsSource="{x:Static vm:FormRow.Statuses}" SelectedIndex="{Binding StatusIndex}" Width="96" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip.Tip="Where it stands" />
+              <Button Classes="quiet coltool" Command="{Binding OpenLinkCommand}" IsVisible="{Binding HasLink}" ToolTip.Tip="Open the form in your browser">
+                <c:Icon Data="{StaticResource Icon.Link}" Size="14" />
+              </Button>
+              <Button Classes="quiet coltool" Command="{Binding MailCommand}" IsVisible="{Binding HasLink}" ToolTip.Tip="Opens a mail with the link and the closing date, for you to check and send">
+                <c:Icon Data="{StaticResource Icon.Mail}" Size="14" />
+              </Button>
+              <Button Classes="quiet coltool" Click="ResultsClicked" ToolTip.Tip="Attach the results, a CSV or Excel file">
+                <c:Icon Data="{StaticResource Icon.Paperclip}" Size="14" />
+              </Button>
+              <Button Classes="quiet coltool" Command="{Binding EditCommand}" ToolTip.Tip="Change it, or type the number of responses">
+                <c:Icon Data="{StaticResource Icon.Rename}" Size="14" />
+              </Button>
+              <Button Classes="quiet coltool" Command="{Binding RemoveCommand}" ToolTip.Tip="Take it off the list">
+                <c:Icon Data="{StaticResource Icon.Close}" Size="12" />
+              </Button>
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <Button Classes="link" Padding="0" HorizontalAlignment="Left" Command="{Binding OpenCommand}" ToolTip.Tip="Open it, for its note, files and comments">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+              </Button>
+              <TextBlock Classes="muted" Classes.latetext="{Binding IsPast}" FontSize="{DynamicResource Text12}" Text="{Binding Line}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding MailedText}" IsVisible="{Binding MailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Classes="link" Padding="0" HorizontalAlignment="Left" FontSize="{DynamicResource Text12}" Content="{Binding ResultsText}" Command="{Binding ToggleResultsCommand}" IsVisible="{Binding HasResults}" />
+            </StackPanel>
+          </DockPanel>
+          <StackPanel Spacing="14" IsVisible="{Binding ShowsResults}" Margin="0,2,0,6">
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding ResultsNote}" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Questions}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:FormQuestionRow">
+      <StackPanel Spacing="6">
+        <StackPanel Spacing="1">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding About}" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Answers}" IsVisible="{Binding Answers.Count}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FormAnswerRow">
+              <Panel MaxWidth="560" HorizontalAlignment="Stretch">
+                <c:ShareBar Fraction="{Binding Share}" Fill="{DynamicResource InvoiceSoft}" />
+                <DockPanel Margin="8,4">
+                  <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding Count}" Margin="12,0,0,0" />
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </DockPanel>
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Texts}" IsVisible="{Binding Texts.Count}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="updaterow" Padding="8,6">
+                <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="link" HorizontalAlignment="Left" Content="{Binding MoreText}" Command="{Binding ShowAllCommand}" IsVisible="{Binding HasMore}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid Margin="0,4,0,0">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" MaxWidth="900" />
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+  <StackPanel Spacing="20">
+    <!-- Needed from the client -->
+    <Border x:Name="NeedsCard" Classes="overviewcard" IsVisible="{Binding Needs.Shows}">
+      <StackPanel Spacing="10">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="quiet" Command="{Binding Needs.MailListCommand}" IsVisible="{Binding Needs.HasOutstanding}" VerticalAlignment="Center"
+                  ToolTip.Tip="Opens a mail with what is outstanding, for you to check and send">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:Icon Data="{StaticResource Icon.Mail}" Size="14" VerticalAlignment="Center" />
+              <TextBlock Text="Mail the list" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="overviewhead" Text="Needed from the client" />
+            <WrapPanel ItemSpacing="10">
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Needs.CountText}" IsVisible="{Binding !Needs.NothingYet}" />
+              <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Needs.MailedText}" IsVisible="{Binding Needs.MailedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </WrapPanel>
+          </StackPanel>
+        </DockPanel>
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Needs.NothingYet}"
+                   Text="Documents, information or a yes the work waits for. Add what you need and who from, mail them the list, and tick each as it comes in." />
+        <ItemsControl ItemsSource="{Binding Needs.Outstanding}" />
+        <Grid ColumnDefinitions="*,8,180,8,150,8,Auto" c:FormKeys.Enter="{Binding Needs.AddCommand}">
+          <TextBox x:Name="NewNeed" Text="{Binding Needs.NewWhat}" PlaceholderText="What do you need?" />
+          <AutoCompleteBox Grid.Column="2" Text="{Binding Needs.NewWho}" ItemsSource="{Binding Needs.WhoChoices}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" PlaceholderText="From whom" />
+          <c:DateBox Grid.Column="4" SelectedDate="{Binding Needs.NewBy}" PlaceholderText="Needed by" />
+          <Button Grid.Column="6" Classes="quiet" Content="Add" Command="{Binding Needs.AddCommand}" />
+        </Grid>
+        <StackPanel IsVisible="{Binding Needs.HasCameIn}" Margin="0,6,0,0">
+          <TextBlock Classes="muted" FontWeight="SemiBold" Text="Came in" Margin="0,0,0,6" />
+          <ItemsControl ItemsSource="{Binding Needs.CameIn}" />
+          <Button Classes="link" HorizontalAlignment="Left" Content="{Binding Needs.MoreText}" Command="{Binding Needs.ShowAllCommand}" IsVisible="{Binding Needs.HasMore}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Forms and surveys run in another tool -->
+    <Border x:Name="FormsCard" Classes="overviewcard" IsVisible="{Binding Forms.Shows}">
+      <StackPanel Spacing="10">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="quiet" Content="Add a form" Command="{Binding Forms.StartAddCommand}" IsVisible="{Binding !Forms.IsEditing}" VerticalAlignment="Center" />
+          <StackPanel Spacing="2">
+            <TextBlock Classes="overviewhead" Text="Forms and surveys" />
+            <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Forms.CountText}" IsVisible="{Binding !Forms.NothingYet}" />
+          </StackPanel>
+        </DockPanel>
+        <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Forms.NothingYet}"
+                   Text="Forms you run with Google Forms, Microsoft Forms or any other tool. Add the link, mail it, and attach the results as a CSV or Excel file for a summary." />
+        <StackPanel Spacing="8" IsVisible="{Binding Forms.IsEditing}" c:FormKeys.Enter="{Binding Forms.SaveCommand}" c:FormKeys.Escape="{Binding Forms.CancelCommand}">
+          <Grid ColumnDefinitions="*,8,*">
+            <StackPanel>
+              <TextBlock Classes="label" Text="Name" />
+              <TextBox x:Name="FormName" Text="{Binding Forms.Name}" PlaceholderText="Staff survey" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="label" Text="Link" />
+              <TextBox Text="{Binding Forms.Link}" PlaceholderText="The link people open to fill it in" />
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="*,8,150,8,150,8,120">
+            <StackPanel>
+              <TextBlock Classes="label" Text="Who it's for" />
+              <AutoCompleteBox Text="{Binding Forms.For}" ItemsSource="{Binding Forms.ForChoices}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" PlaceholderText="Staff, customers" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="label" Text="Opens on" />
+              <c:DateBox SelectedDate="{Binding Forms.Opens}" />
+            </StackPanel>
+            <StackPanel Grid.Column="4">
+              <TextBlock Classes="label" Text="Closes on" />
+              <c:DateBox SelectedDate="{Binding Forms.Closes}" />
+            </StackPanel>
+            <StackPanel Grid.Column="6" IsVisible="{Binding !Forms.IsNew}">
+              <TextBlock Classes="label" Text="Responses" />
+              <TextBox Text="{Binding Forms.Responses}" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Content="{Binding Forms.SaveText}" Command="{Binding Forms.SaveCommand}" />
+            <Button Classes="quiet" Content="Cancel" Command="{Binding Forms.CancelCommand}" />
+          </StackPanel>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Forms.Forms}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+  </Grid>
+</UserControl>

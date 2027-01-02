@@ -8,7 +8,7 @@ using Webignite.Core.Layout;
 namespace Webignite.Desktop.ViewModels;
 
 /// <summary>The Clients module: a searchable list, and one client's page when one is open.</summary>
-public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IGoesBack, IDisposable
+public partial class ClientsViewModel : ViewModelBase, IHasSpot, IRefreshable, IHoldsWork, ITabTitle, IHasPanes, IGoesBack, IDisposable
 {
     public string? TabTitle => Detail?.Title;
 
@@ -63,12 +63,45 @@ public partial class ClientsViewModel : ViewModelBase, IRefreshable, IHoldsWork,
             Detail?.BackCommand.Execute(null);
     }
 
+    public string Spot => Detail is not { } open ? "" : !open.IsSaved ? "new" : open.Editor is { } document ? $"{open.ClientId}/{document.Spot}" : open.ClientId;
+
+    public bool ShowSpot(string spot)
+    {
+        var parts = spot.Split('/');
+        if (spot.Length == 0)
+        {
+            Detail?.BackCommand.Execute(null);
+            return IsListing;
+        }
+        if (services.Clients.Get(parts[0]) is not { } client)
+            return false;
+        var document = parts.Length > 1 ? services.Documents.Get(parts[1]) : null;
+        if (parts.Length > 1 && document is null)
+            return false;
+        if (Detail?.ClientId != client.Id)
+            OpenClient(client);
+        if (Detail?.ClientId != client.Id)
+            return false; // the one open has something to fix first
+        if (document is not null)
+            Detail.ShowDocument(document);
+        else
+            Detail.Editor?.BackCommand.Execute(null);
+        return true;
+    }
+
     partial void OnDetailChanging(ClientDetailViewModel? oldValue, ClientDetailViewModel? newValue) => oldValue?.Left();
 
     partial void OnDetailChanged(ClientDetailViewModel? value)
     {
         foreach (var row in all)
             row.IsOpen = value is not null && row.Client.Id == value.ClientId;
+        // A quote opened on the client is a place of its own for the back arrow.
+        if (value is not null)
+            value.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ClientDetailViewModel.Editor))
+                    OnPropertyChanged(nameof(Spot));
+            };
         // Opening a client brings its pane back if it was hidden.
         if (value is not null && !Panels["detail"].IsShown)
             Panels["detail"].IsShown = true;

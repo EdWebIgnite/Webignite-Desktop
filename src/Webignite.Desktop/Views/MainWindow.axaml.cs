@@ -23,7 +23,7 @@ public partial class MainWindow : Window
         DragInRibbon();
         // Made before the window's template is applied, so it can put itself in the window's top layer.
         notes = new WindowNotificationManager(this) { Position = NotificationPosition.BottomRight, MaxItems = 3 };
-        // The mouse's back button, wherever it is pressed: back within the page, as the arrow and Esc go.
+        // The mouse's back and forward buttons, wherever they are pressed: as the back arrow goes.
         AddHandler(PointerPressedEvent, MouseBack, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
@@ -32,8 +32,13 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel main)
             return;
         PickSide(main, e.Source);
-        if (e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed && main.GoBack())
-            e.Handled = true;
+        // The page beside has no trail of its own: back there closes what is open on it.
+        e.Handled = e.GetCurrentPoint(this).Properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.XButton1Pressed => main.InBeside ? main.GoBack() : main.StepBack(),
+            PointerUpdateKind.XButton2Pressed => !main.InBeside && main.StepForward(),
+            _ => e.Handled,
+        };
     }
 
     private MainViewModel? wired; // the view model whose events this window listens to
@@ -396,7 +401,13 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        // Esc nobody else wanted: back within the page, e.g. from an invoice to the list, as the back arrow goes.
+        // Alt+Left and Alt+Right, as in a browser, where nothing on the page wanted them (Files has its own).
+        if (!Here.IsMac && !e.Handled && e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.Left or Key.Right && DataContext is MainViewModel { InBeside: false } places)
+        {
+            e.Handled = e.Key == Key.Left ? places.StepBack() : places.StepForward();
+            return;
+        }
+        // Esc nobody else wanted: closes what is open on the page, e.g. from an invoice to the list.
         if (e.Key == Key.Escape && !e.Handled && DataContext is MainViewModel page && page.GoBack())
         {
             e.Handled = true;
