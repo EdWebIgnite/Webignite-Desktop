@@ -23,6 +23,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     private CompareToolViewModel? compare;
     private DuplicatesToolViewModel? duplicates;
     private TidyToolViewModel? tidy;
+    private LettersToolViewModel? letters;
     private LogosToolViewModel? logos;
     private SocialToolViewModel? social;
     private DesignToolViewModel? design;
@@ -49,6 +50,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
     public CompareToolViewModel Compare => compare ??= new();
     public DuplicatesToolViewModel Duplicates => duplicates ??= new(services);
     public TidyToolViewModel Tidy => tidy ??= new(services);
+    public LettersToolViewModel Letters => letters ??= new(services);
     public LogosToolViewModel Logos => logos ??= new(services);
     public SocialToolViewModel Social => social ??= new(services);
 
@@ -78,6 +80,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
         ToolKind.Compare => Compare,
         ToolKind.Duplicates => Duplicates,
         ToolKind.Tidy => Tidy,
+        ToolKind.Letters => Letters,
         ToolKind.Logos => Logos,
         ToolKind.Social => Social,
         ToolKind.Images => Images,
@@ -99,6 +102,7 @@ public sealed class ToolsViewModel(AppServices services) : IDisposable
         compare?.Dispose();
         duplicates?.Dispose();
         tidy?.Dispose();
+        letters?.Dispose();
         logos?.Dispose();
         social?.Dispose();
         design?.Dispose();

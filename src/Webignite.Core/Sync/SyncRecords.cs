@@ -176,7 +176,7 @@ public static class RecordMerge
         ["icon"] = ["Icon"], ["colour"] = ["Colour"], ["health"] = ["Health"], ["favourite"] = ["Favourite"], ["name"] = ["Name"],
         ["shared"] = ["Shared"], ["client"] = ["ClientId"], ["status"] = ["Status"], ["due"] = ["Due"], ["notes"] = ["Notes"],
         ["order"] = ["Order"], ["noteshtml"] = ["NotesHtml"], ["links"] = ["Links"], ["updates"] = ["Updates"], ["customfields"] = ["CustomFields"],
-        ["template"] = ["Template"], ["for"] = ["For"], ["rate"] = ["HourlyRate"], ["needsmailed"] = ["NeedsMailed"], ["feedback"] = ["Feedback"],
+        ["template"] = ["Template"], ["for"] = ["For"], ["rate"] = ["HourlyRate"], ["needsmailed"] = ["NeedsMailed"], ["feedback"] = ["Feedback"], ["sessions"] = ["Sessions"],
     };
 
     private static readonly Dictionary<string, string[]> HeadingMap = new(StringComparer.Ordinal)
@@ -194,7 +194,7 @@ public static class RecordMerge
         ["blockedby"] = ["BlockedBy"], ["values"] = ["Values"], ["repeatof"] = ["RepeatOf"], ["repeatfrom"] = ["RepeatFrom"], ["backon"] = ["BackOn"],
         ["urgent"] = ["Urgent"], ["for"] = ["For"], ["company"] = ["CompanyId"], ["waiting"] = ["WaitingFor", "WaitingSince"],
         ["minutes"] = ["Minutes"], ["clickup"] = ["ClickUpId", "ClickUpUrl"],
-        ["check"] = ["CheckBy", "NagMinutes"], ["checked"] = ["Checked"], ["sentback"] = ["SentBack"],
+        ["check"] = ["CheckBy", "NagMinutes"], ["checked"] = ["Checked"], ["sentback"] = ["SentBack"], ["session"] = ["SessionId"],
     };
 
     private static readonly Dictionary<string, string[]> CommentMap = new(StringComparer.Ordinal) { ["text"] = ["Text", "Mentions"] };
@@ -220,7 +220,7 @@ public static class RecordMerge
 
     // Lists of rows with their own ids, merged row by row by their own stamps ("person:{id}"): the row as the side
     // that changed it last has it, or gone when that side took it out.
-    private static readonly (string Prefix, string Property)[] ProjectItems = [(Sets.Person, "People"), (Sets.Link, "Links"), (Sets.Update, "Updates"), (Sets.CustomField, "CustomFields"), (Sets.Feedback, "Feedback")];
+    private static readonly (string Prefix, string Property)[] ProjectItems = [(Sets.Person, "People"), (Sets.Link, "Links"), (Sets.Update, "Updates"), (Sets.CustomField, "CustomFields"), (Sets.Feedback, "Feedback"), (Sets.Session, "Sessions")];
 
     public static Project Merge(Project local, Project remote)
     {

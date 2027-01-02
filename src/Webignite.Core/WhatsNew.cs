@@ -33,6 +33,15 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-phases",
+        [
+            "A project's Timeline zooms out from weeks to months and quarters, for projects that run a year or more. Each heading is a phase with a bar of its own and how much is done, and folds up with a click. Milestones are diamonds.",
+            "Meetings on a project's Client tab, with notes and who was there. Mark a line of the notes as an action and the actions become tasks in one click, and the notes go out as a mail you check first. A meeting already in the calendar: right-click it, Link to a project.",
+            "Prepare a brief on such a meeting also shows what is still open from the earlier ones.",
+            "A new project template, Client programme (12 months), with phases, milestones and what waits on what. It opens on the Timeline.",
+            "Letters, under Computer: write on your own letterhead with the client's name and address filled in, see the pages as you type, and save as a PDF or mail it. Right-click a client, Write a letter.",
+        ],
+        [Planner]),
         new("2027-01-02-private-pdfs",
         [
             "In PDF tools, Black out hides names, ID, bank and card numbers or anything you draw a box over. What is under the black is taken out of the file when you save.",

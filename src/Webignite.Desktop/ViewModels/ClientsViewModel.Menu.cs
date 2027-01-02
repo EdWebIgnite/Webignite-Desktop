@@ -50,6 +50,9 @@ public partial class ClientsViewModel
     }
 
     [RelayCommand]
+    private void LetterFor(ClientRow row) => services.Go.Letter(row.Client.Id);
+
+    [RelayCommand]
     private void NotesFor(ClientRow row) => services.Go.ClientNotes(row.Client.Id, row.Client.Name);
 
     [RelayCommand]

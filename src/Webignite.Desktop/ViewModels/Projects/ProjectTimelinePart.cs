@@ -12,11 +12,63 @@ namespace Webignite.Desktop.ViewModels;
 public sealed partial class ProjectTimelinePart(ProjectsViewModel page) : ViewModelBase
 {
     /// <summary>How wide a day is on the timeline, in pixels; the view snaps drags to it.</summary>
-    public const double DayWidth = 36;
+    public double DayWidth => WidthOf(Zoom);
+
+    private static double WidthOf(TimelineZoom zoom) => zoom switch { TimelineZoom.Months => 7, TimelineZoom.Quarters => 2.5, _ => 36 };
+
+    /// <summary>Headings as phases, milestones as diamonds and the zoom: while the feature is on.</summary>
+    public bool HasPhases => page.HasTimelinePhases;
+
+    // A zoom kept from before is left alone while the feature is off, for when it's on again.
+    public TimelineZoom Zoom => HasPhases ? page.Layout.Zoom : TimelineZoom.Weeks;
+    public bool IsWeeks => Zoom == TimelineZoom.Weeks;
+    public bool IsMonths => Zoom == TimelineZoom.Months;
+    public bool IsQuarters => Zoom == TimelineZoom.Quarters;
+
+    /// <summary>The zoom changed: the days that should stay in the middle of the view, counted from the timeline's first.</summary>
+    internal event Action<double>? Zoomed;
+
+    /// <summary>How wide the view onto the timeline is, told by the view, so a zoom keeps its middle where it is.</summary>
+    internal double ViewWidth { get; set; }
+
+    [RelayCommand]
+    private void ZoomTo(TimelineZoom zoom)
+    {
+        if (zoom == Zoom)
+            return;
+        var middle = (TimelineScrollX + ViewWidth / 2) / DayWidth;
+        var was = timelineFrom;
+        page.SaveLayout(page.Layout with { Zoom = zoom });
+        page.ShowTasks();
+        // A zoom can start the timeline on another day.
+        Zoomed?.Invoke(middle + was.DayNumber - timelineFrom.DayNumber);
+    }
+
+    /// <summary>Puts today back in sight.</summary>
+    [RelayCommand]
+    private void ToToday() => Zoomed?.Invoke(TodayLeft / DayWidth);
+
+    public bool AnyPhases => HasPhases && TimelineLanes.Any(l => l.HasPhase);
+    public bool AllFolded => TimelineLanes.Where(l => l.HasPhase).All(l => l.IsFolded);
+    public string FoldAllText => AllFolded ? "Open all phases" : "Fold all phases";
+
+    [RelayCommand]
+    private void FoldAll() => KeepFolded(AllFolded ? [] : [.. TimelineLanes.Where(l => l.HasPhase).Select(l => l.Key)]);
+
+    internal void FoldPhase(TimelineLaneRow lane) => KeepFolded(lane.IsFolded
+        ? [.. page.Layout.FoldedPhases.Where(k => k != lane.Key)]
+        : [.. page.Layout.FoldedPhases, lane.Key]);
+
+    private void KeepFolded(IReadOnlyList<string> folded)
+    {
+        page.SaveLayout(page.Layout with { FoldedPhases = folded });
+        page.ShowTasks();
+    }
 
     // Timeline
 
     public ObservableCollection<TimelineDay> TimelineDays { get; } = [];
+    public ObservableCollection<TimelineHead> TimelineHeads { get; } = [];
     public ObservableCollection<TimelineLaneRow> TimelineLanes { get; } = [];
     public ObservableCollection<TaskRow> Unscheduled { get; } = [];
 
@@ -40,31 +92,42 @@ public sealed partial class ProjectTimelinePart(ProjectsViewModel page) : ViewMo
     public Avalonia.Thickness LaneTitlePlace => new(TimelineScrollX + 10, 8, 0, 2);
 
     /// <summary>The month of the first day in view, pinned at the top left.</summary>
-    public string VisibleMonth => TimelineDays.Count == 0 ? ""
-        : timelineFrom.AddDays((int)(TimelineScrollX / DayWidth)).ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+    public string VisibleMonth => TimelineDays.Count == 0 ? "" : TimelineHead.Say(timelineFrom.AddDays((int)(TimelineScrollX / DayWidth)), Zoom);
 
     internal void LoadTimeline(IReadOnlyList<ProjectTask> tasks, IReadOnlyList<Heading> headings, Func<ProjectTask, TaskRow> row,
-        IReadOnlyList<ProjectTask> linked)
+        IReadOnlyList<ProjectTask> linked, IReadOnlyList<ProjectTask> every)
     {
         TimelineDays.Clear();
+        TimelineHeads.Clear();
         TimelineLanes.Clear();
         Unscheduled.Clear();
         if (!page.IsTimeline)
             return;
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var (from, days) = ProjectTimeline.Range(tasks, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
+        var (zoom, width) = (Zoom, DayWidth);
+        var (from, days) = ProjectTimeline.Range(tasks, today, CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek, zoom);
         timelineFrom = from;
-        TimelineWidth = days * DayWidth;
-        TodayLeft = (today.DayNumber - from.DayNumber) * DayWidth + DayWidth / 2;
-        for (var i = 0; i < days; i++)
-            TimelineDays.Add(new TimelineDay(from.AddDays(i), i == 0, today));
+        TimelineWidth = days * width;
+        TodayLeft = (today.DayNumber - from.DayNumber) * width + width / 2;
+        foreach (var head in ProjectTimeline.Heads(from, days, zoom))
+            TimelineHeads.Add(new TimelineHead(head, zoom, width));
+        foreach (var column in ProjectTimeline.Columns(from, days, zoom))
+            TimelineDays.Add(new TimelineDay(column, zoom, width, today));
+        TimelineBarRow BarOf(TimelineBar bar) => new(row(bar.Task), bar, page, Elsewhere(bar.Task, linked), width, HasPhases);
         foreach (var lane in ProjectTimeline.Lanes(headings, tasks, from))
-            TimelineLanes.Add(new TimelineLaneRow(lane.Title, [.. lane.Bars.Select(b => new TimelineBarRow(row(b.Task), b, page, Elsewhere(b.Task, linked)))], page));
+        {
+            // Counted over every task under the heading, also the ones a filter keeps off the page.
+            var phase = HasPhases && lane.Key.Length > 0 ? ProjectTimeline.Phase(lane.Key, every, from) : null;
+            var folded = phase is not null && page.Layout.FoldedPhases.Contains(lane.Key);
+            TimelineLanes.Add(new TimelineLaneRow(lane.Key, lane.Title, folded ? [] : [.. lane.Bars.Select(BarOf)], phase, folded ? [.. phase!.Milestones.Select(BarOf)] : [], folded, width, page));
+        }
         foreach (var task in ProjectTimeline.Unscheduled(tasks))
             Unscheduled.Add(row(task));
         OnPropertyChanged(nameof(VisibleMonth));
         OnPropertyChanged(nameof(NoUnscheduled));
         OnPropertyChanged(nameof(NoTimelineBars));
+        foreach (var name in new[] { nameof(HasPhases), nameof(IsWeeks), nameof(IsMonths), nameof(IsQuarters), nameof(AnyPhases), nameof(FoldAllText) })
+            OnPropertyChanged(name);
     }
 
     // The tasks in other projects it waits on or holds up: no arrow can be drawn to those, so the bar has a marker.
@@ -97,9 +160,14 @@ public sealed partial class ProjectTimelinePart(ProjectsViewModel page) : ViewMo
     }
 
     /// <summary>A task with no date dropped on a day of the timeline: due that day.</summary>
-    public void Schedule(TaskRow row, TimelineDay day)
+    public void Schedule(TaskRow row, TimelineDay day) => Schedule(row, day.Day);
+
+    /// <summary>A task dropped this far across the timeline, whatever its columns stand for.</summary>
+    internal void Schedule(TaskRow row, double across) => Schedule(row, timelineFrom.AddDays((int)(across / DayWidth)));
+
+    private void Schedule(TaskRow row, DateOnly day)
     {
-        page.ChangeTask(row, t => ProjectTimeline.DueOn(t, day.Day));
+        page.ChangeTask(row, t => ProjectTimeline.DueOn(t, day));
         page.ShowTasks();
     }
 
@@ -188,28 +256,76 @@ public sealed partial class ProjectTimelinePart(ProjectsViewModel page) : ViewMo
 /// <summary>Which part of a timeline bar is dragged: the whole bar, or one of its ends.</summary>
 public enum BarEdge { Move, Start, End }
 
-/// <summary>A day across the top of the timeline: its number, and the month's name where a month starts.</summary>
-public sealed class TimelineDay(DateOnly day, bool first, DateOnly today)
+/// <summary>The band over the timeline's columns: a month, or a quarter when it's zoomed right out.</summary>
+public sealed class TimelineHead(TimelineColumn column, TimelineZoom zoom, double dayWidth)
 {
-    public DateOnly Day { get; } = day;
-    public string Number => Day.Day.ToString(CultureInfo.CurrentCulture);
-    public string Initial => CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(Day.DayOfWeek);
-    public string Month => first || Day.Day == 1 ? Day.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : "";
-    public bool HasMonth => Month.Length > 0;
-    public bool IsWeekend => Day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
-    public bool IsToday => Day == today;
-    public static double Width => ProjectTimelinePart.DayWidth;
+    public double Width { get; } = column.Days * dayWidth;
+
+    /// <summary>Its name, left off where there's no room for it.</summary>
+    public string Text => Width < 110 ? "" : Say(column.From, zoom);
+
+    /// <summary>"March 2027", or "Jan to Mar 2027".</summary>
+    public static string Say(DateOnly day, TimelineZoom zoom)
+    {
+        if (zoom != TimelineZoom.Quarters)
+            return day.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+        var first = new DateOnly(day.Year, (day.Month - 1) / 3 * 3 + 1, 1);
+        return $"{first.ToString("MMM", CultureInfo.CurrentCulture)} to {first.AddMonths(2).ToString("MMM yyyy", CultureInfo.CurrentCulture)}";
+    }
+}
+
+/// <summary>A column of the timeline: a day with its initial and number, a week by the day it starts on, or a month by name.</summary>
+public sealed class TimelineDay(TimelineColumn column, TimelineZoom zoom, double dayWidth, DateOnly today)
+{
+    /// <summary>The day it starts on.</summary>
+    public DateOnly Day => column.From;
+    public string Number => Width < 24 ? "" : zoom == TimelineZoom.Quarters ? Day.ToString("MMM", CultureInfo.CurrentCulture) : Day.Day.ToString(CultureInfo.CurrentCulture);
+    public string Initial => zoom == TimelineZoom.Weeks ? CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(Day.DayOfWeek) : "";
+    public bool HasInitial => zoom == TimelineZoom.Weeks;
+    public bool IsWeekend => zoom == TimelineZoom.Weeks && Day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+    public bool IsToday => Day <= today && today < Day.AddDays(column.Days);
+    public double Width { get; } = column.Days * dayWidth;
 }
 
 /// <summary>A task in another project that a bar's task waits on or holds up, in words.</summary>
 public sealed record TimelineLink(string TaskId, string Text);
 
-/// <summary>A heading on the timeline, with a row per dated task.</summary>
-public sealed record TimelineLaneRow(string Title, IReadOnlyList<TimelineBarRow> Bars, ProjectsViewModel Page);
-
-/// <summary>A task's bar on the timeline: placed by day, its name inside when there's room, beside it when not.</summary>
-public sealed class TimelineBarRow(TaskRow row, TimelineBar bar, ProjectsViewModel page, IReadOnlyList<TimelineLink> elsewhere)
+/// <summary>
+/// A heading on the timeline, with a row per dated task. As a phase it has a bar of its own from its earliest start to
+/// its latest due date, filled as far as it's done, and folds up to that bar with its milestones on it.
+/// </summary>
+public sealed partial class TimelineLaneRow(string key, string title, IReadOnlyList<TimelineBarRow> bars, TimelinePhase? phase, IReadOnlyList<TimelineBarRow> milestones,
+    bool folded, double dayWidth, ProjectsViewModel page)
 {
+    public string Key { get; } = key;
+    public string Title { get; } = title;
+    public IReadOnlyList<TimelineBarRow> Bars { get; } = bars;
+    public ProjectsViewModel Page { get; } = page;
+
+    public bool HasPhase => phase is not null;
+    public bool NoPhase => phase is null;
+    public string Count => phase?.Count ?? "";
+    public bool IsFolded { get; } = folded;
+    public bool IsOpenOut => !IsFolded;
+
+    /// <summary>The milestones on the phase's own bar while it's folded up.</summary>
+    public IReadOnlyList<TimelineBarRow> Milestones { get; } = milestones;
+
+    public Avalonia.Thickness Place => new((phase?.Start ?? 0) * dayWidth, 0, 0, 0);
+    public double Width => Math.Max((phase?.Length ?? 0) * dayWidth, 6);
+    public double DoneWidth => Width * (phase?.Share ?? 0);
+    public string FoldTip => IsFolded ? "Show its tasks" : "Fold up to one bar";
+
+    [RelayCommand]
+    private void Fold() => Page.TimelinePart.FoldPhase(this);
+}
+
+/// <summary>A task's bar on the timeline: placed by day, its name inside when there's room, beside it when not. A milestone is a diamond on its due date.</summary>
+public sealed class TimelineBarRow(TaskRow row, TimelineBar bar, ProjectsViewModel page, IReadOnlyList<TimelineLink> elsewhere, double dayWidth, bool diamonds)
+{
+    /// <summary>The diamond's size across.</summary>
+    public const double Diamond = 18;
+
     /// <summary>The tasks in other projects it waits on or holds up.</summary>
     public IReadOnlyList<TimelineLink> Elsewhere { get; } = elsewhere;
     public bool HasElsewhere => Elsewhere.Count > 0;
@@ -220,15 +336,31 @@ public sealed class TimelineBarRow(TaskRow row, TimelineBar bar, ProjectsViewMod
     public TaskRow Row { get; } = row;
     public TimelineBar Bar { get; } = bar;
     public ProjectsViewModel Page { get; } = page;
-    public double Left => Bar.Start * ProjectTimelinePart.DayWidth + 2;
-    public double Width => Bar.Length * ProjectTimelinePart.DayWidth - 4;
+
+    public bool IsMilestone => diamonds && Bar.Task.Milestone;
+    public bool IsBar => !IsMilestone;
+
+    // A hairline between bars that follow on each other, less of it where a day is only a few pixels.
+    private readonly double gap = Math.Min(2, dayWidth / 6);
+
+    public double Left => IsMilestone ? (Bar.Start + Bar.Length - 0.5) * dayWidth - Diamond / 2 : Bar.Start * dayWidth + gap;
+    public double Width => IsMilestone ? Diamond : Math.Max(Bar.Length * dayWidth - 2 * gap, 6);
+
+    /// <summary>The narrowest the bar can be dragged to: a day.</summary>
+    public double Least => Math.Max(dayWidth - 2 * gap, 6);
     public Avalonia.Thickness Place => new(Left, 0, 0, 0);
-    public bool NameInside => Bar.Length >= 4;
+
+    /// <summary>Whether it can be stretched at its ends: not a milestone, nor a bar too small to have room for them.</summary>
+    public bool HasEdges => IsBar && Width >= 24;
+    public bool NameInside => IsBar && Width >= 140;
     public bool NameBeside => !NameInside;
     public string Title => Row.Title;
-    public string Dates => Bar.Task.Start is { } start && start != Bar.Task.Due
+    public string Dates => !IsMilestone && Bar.Task.Start is { } start && start != Bar.Task.Due
         ? $"{start.ToString("d MMM", CultureInfo.CurrentCulture)} to {Bar.Task.Due!.Value.ToString("d MMM", CultureInfo.CurrentCulture)}"
         : Bar.Task.Due!.Value.ToString("d MMM", CultureInfo.CurrentCulture);
+
+    /// <summary>What a pointer on it says: its dates, and its name where the name isn't written out.</summary>
+    public string Tip => $"{Title}, {Dates}";
 }
 
 /// <summary>A day in the project's calendar: its number, its tasks (the first few) and a box to add one.</summary>

@@ -29,6 +29,7 @@ public enum ToolKind
     Clock,
     Converter,
     Tidy,
+    Letters,
 }
 
 /// <summary>

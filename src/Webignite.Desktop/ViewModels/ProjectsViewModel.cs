@@ -750,6 +750,12 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefres
     /// <summary>The Client tab is showing.</summary>
     public bool IsClient => Tab == ProjectTab.Client;
 
+    /// <summary>Meetings on projects is on, for the project's menu.</summary>
+    public bool HasMeetings => services.Settings.Features.Has(Webignite.Core.Layout.Feature.Sessions);
+
+    [RelayCommand]
+    private void AddMeeting() => ClientPart.Sessions.StartFromMenu();
+
     [RelayCommand]
     private void ClientView() => ShowOnly(ProjectTab.Client);
 
@@ -1048,7 +1054,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefres
             WaitingTip = TaskDependencies.WaitingOn(task, linked, ProjectName),
             FieldCells = FieldsPart.CellsFor(task),
         };
-        TimelinePart.LoadTimeline(shown, headings, Plain, linked);
+        TimelinePart.LoadTimeline(shown, headings, Plain, linked, tasks);
         TimelinePart.LoadCalendar(shown, Plain);
         Summary = SummaryOf(tasks);
         if (HasFilter)
@@ -1542,6 +1548,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefres
                     break;
                 case var description when description == ProjectOverviewPart.DescriptionTyped && open is not null:
                     OverviewPart.SaveDescription();
+                    break;
+                case var notes when notes == ProjectSessionsPart.NotesTyped && open is not null:
+                    ClientPart.Sessions.SaveNotes();
                     break;
                 case SectionRow { Heading: { } heading } section when section.Name.Trim().Length > 0:
                     Ours(() => services.Projects.ChangeHeading(heading.Id, h => h with { Name = section.Name }));

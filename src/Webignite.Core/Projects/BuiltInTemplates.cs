@@ -50,6 +50,19 @@ public static class BuiltInTemplates
         string[] headings, params TemplateTask[] tasks) =>
         new(new ProjectTemplate { Id = "builtin-" + id, Name = name, Headings = headings, Tasks = tasks }, category, description, icon, colour, board);
 
+    /// <summary>The template with tasks that wait on others, each pair named by the two tasks' titles.</summary>
+    private static BuiltInTemplate Waiting(BuiltInTemplate made, params (string Task, string On)[] waits)
+    {
+        var titles = made.Template.Tasks.Select(t => t.Title).ToList();
+        return made with
+        {
+            Template = made.Template with
+            {
+                Tasks = [.. made.Template.Tasks.Select(t => t with { WaitsOn = [.. waits.Where(w => w.Task == t.Title).Select(w => titles.IndexOf(w.On))] })],
+            },
+        };
+    }
+
     public static IReadOnlyList<BuiltInTemplate> All { get; } =
     [
         // Websites: boards, a column per stage, a card moving right as the work goes. The three share their last
@@ -170,6 +183,42 @@ public static class BuiltInTemplates
             T("Hand over logins and a short how-to", "Aftercare", 55),
             T("Check forms, speed and Search Console a week after launch", "Aftercare", 60),
             T("Offer a care plan (updates, backups, small changes)", "Aftercare", 67)),
+
+        // A long engagement, for the Timeline's phases: days run over a year, and each phase waits on the one before.
+        Waiting(Make("client-programme", "Client programme (12 months)", Sales,
+            "A year of work with one client in six phases: agree it, find out, plan, do it in three stages, hand over and look back. Milestones and who waits on what are in, and the Timeline shows it in quarters.",
+            "Timeline", "Aqua", board: false,
+            ["Set up", "Find out", "Plan", "Deliver", "Hand over", "Look back"],
+            T("Agree the scope, fees and dates", "Set up", 7, start: 0, priority: TaskPriority.High),
+            T("Agreement signed", "Set up", 10, milestone: true, priority: TaskPriority.High),
+            T("First meeting with everyone", "Set up", 14, notes: "Who decides, who to ask day to day, how often to meet, and how you'll know it worked."),
+            T("Set the dates for the regular meetings", "Set up", 17),
+            T("Gather what the client has already", "Find out", 35, start: 15),
+            T("Talk to the people involved", "Find out", 55, start: 28),
+            T("Survey", "Find out", 60, start: 42),
+            T("Write up what was found", "Find out", 72, start: 60),
+            T("Findings presented", "Find out", 75, milestone: true),
+            T("Agree the goals and how they're measured", "Plan", 90, start: 76),
+            T("Plan the year, stage by stage", "Plan", 104, start: 88),
+            T("Plan signed off", "Plan", 108, milestone: true, priority: TaskPriority.High),
+            T("Stage 1", "Deliver", 168, start: 109),
+            T("Stage 1 review with the client", "Deliver", 172, milestone: true),
+            T("Stage 2", "Deliver", 232, start: 173),
+            T("Stage 2 review with the client", "Deliver", 236, milestone: true),
+            T("Stage 3", "Deliver", 296, start: 237),
+            T("Stage 3 review with the client", "Deliver", 300, milestone: true),
+            T("Write the guides and hand over the files", "Hand over", 318, start: 301),
+            T("Train the people who carry on with it", "Hand over", 332, start: 315),
+            T("Handed over", "Hand over", 336, milestone: true),
+            T("Measure against the goals", "Look back", 350, start: 337),
+            T("Final report", "Look back", 358, start: 348),
+            T("Closing meeting, and what comes next", "Look back", 364, milestone: true)),
+            ("Agreement signed", "Agree the scope, fees and dates"), ("First meeting with everyone", "Agreement signed"),
+            ("Write up what was found", "Talk to the people involved"), ("Write up what was found", "Survey"), ("Findings presented", "Write up what was found"),
+            ("Agree the goals and how they're measured", "Findings presented"), ("Plan signed off", "Plan the year, stage by stage"),
+            ("Stage 1", "Plan signed off"), ("Stage 2", "Stage 1 review with the client"), ("Stage 3", "Stage 2 review with the client"),
+            ("Write the guides and hand over the files", "Stage 3 review with the client"), ("Handed over", "Train the people who carry on with it"),
+            ("Final report", "Measure against the goals"), ("Closing meeting, and what comes next", "Final report")),
 
         Make("morning-sweep", "Morning sweep", Assistant,
             "The start of every working day: the mail sorted, the diaries checked two weeks ahead, card spends matched to receipts, and what was asked turned into tasks.",

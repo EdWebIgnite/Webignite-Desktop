@@ -110,7 +110,11 @@ public partial class ProjectsView : FullBleedView
             Label = item => (item as TaskRow)?.Title ?? "",
         });
         DropZones.Add(new DropZone(TimelineColumns, (item, target) => item is TaskRow && target is TimelineDay,
-            (item, target) => Projects?.TimelinePart.Schedule((TaskRow)item, (TimelineDay)target)));
+            (item, target) => Projects?.TimelinePart.Schedule((TaskRow)item, (TimelineDay)target))
+        {
+            // Zoomed out, a column is a week or a month, so the day is where in it the task lands.
+            DropAt = (item, at) => Projects?.TimelinePart.Schedule((TaskRow)item, at.X),
+        });
 
         // The timeline's arrows are drawn once its bars are laid out: each time the bars are made again, when the
         // Timeline tab opens, and when this view is made again for a page already showing it (a tab switched back
@@ -118,8 +122,10 @@ public partial class ProjectsView : FullBleedView
         DataContextChanged += (_, _) =>
         {
             arrowsFor?.TimelinePart.TimelineLanes.CollectionChanged -= LanesChanged;
+            arrowsFor?.TimelinePart.Zoomed -= ShowMiddle;
             arrowsFor = Projects;
             arrowsFor?.TimelinePart.TimelineLanes.CollectionChanged += LanesChanged;
+            arrowsFor?.TimelinePart.Zoomed += ShowMiddle;
             RedrawArrows();
         };
         AttachedToVisualTree += (_, _) => RedrawArrows();
@@ -129,12 +135,17 @@ public partial class ProjectsView : FullBleedView
             if (Projects is { } projects)
                 projects.TimelinePart.TimelineScrollX = TimelineScroll.Offset.X;
         };
+        TimelineScroll.SizeChanged += (_, e) =>
+        {
+            if (Projects is { } projects)
+                projects.TimelinePart.ViewWidth = e.NewSize.Width;
+        };
         // The timeline opens with today near its left edge, a few days in.
         TimelineScroll.PropertyChanged += (_, e) =>
         {
             // Only when it's fresh: after a drag it stays where the person left it.
             if (e.Property == ScrollViewer.ExtentProperty && TimelineScroll.Offset.X == 0 && Projects is { IsTimeline: true } projects)
-                TimelineScroll.Offset = TimelineScroll.Offset.WithX(Math.Max(0, projects.TimelinePart.TodayLeft - 4 * ProjectTimelinePart.DayWidth));
+                TimelineScroll.Offset = TimelineScroll.Offset.WithX(Math.Max(0, projects.TimelinePart.TodayLeft - 144));
         };
 
         // Files dropped on the open task are attached to it.
@@ -841,7 +852,7 @@ public partial class ProjectsView : FullBleedView
     // without moving opens the task.
     private BarDrag? barDrag;
 
-    private sealed record BarDrag(Border Bar, StackPanel Holder, TimelineBarRow Row, BarEdge Edge, double StartX, double Width, Thickness Margin)
+    private sealed record BarDrag(Border Bar, StackPanel Holder, TimelineBarRow Row, BarEdge Edge, double StartX, double Width, Thickness Margin, double DayWidth)
     {
         public int Days { get; set; }
         public bool Moved { get; set; }
@@ -855,7 +866,7 @@ public partial class ProjectsView : FullBleedView
         if (bar?.DataContext is not TimelineBarRow row || bar.Parent is not StackPanel holder)
             return;
         var edge = (pressed.Tag as string) switch { "start" => BarEdge.Start, "end" => BarEdge.End, _ => BarEdge.Move };
-        barDrag = new BarDrag(bar, holder, row, edge, e.GetPosition(TimelineColumns).X, bar.Width, holder.Margin);
+        barDrag = new BarDrag(bar, holder, row, edge, e.GetPosition(TimelineColumns).X, bar.Width, holder.Margin, row.Page.TimelinePart.DayWidth);
         e.Pointer.Capture(pressed);
         e.Handled = true;
     }
@@ -867,9 +878,9 @@ public partial class ProjectsView : FullBleedView
         var dx = e.GetPosition(TimelineColumns).X - drag.StartX;
         if (Math.Abs(dx) > 3)
             drag.Moved = true;
-        var day = ProjectTimelinePart.DayWidth;
+        var day = drag.DayWidth;
         var days = (int)Math.Round(dx / day);
-        var least = day - 4;
+        var least = drag.Row.Least;
         switch (drag.Edge)
         {
             case BarEdge.Move:
@@ -1138,6 +1149,13 @@ public partial class ProjectsView : FullBleedView
     private bool arrowsPending;
 
     private void LanesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => RedrawArrows();
+
+    // After a zoom, or Today: the day that is to be in the middle of the view, once the columns are laid out.
+    private void ShowMiddle(double day) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (Projects is { IsTimeline: true } projects)
+            TimelineScroll.Offset = TimelineScroll.Offset.WithX(Math.Max(0, day * projects.TimelinePart.DayWidth - TimelineScroll.Viewport.Width / 2));
+    }, Avalonia.Threading.DispatcherPriority.Loaded);
 
     // One redraw once layout has caught up, however many asked for it meanwhile: making the bars again adds each
     // lane in turn, and each would otherwise draw every arrow again.

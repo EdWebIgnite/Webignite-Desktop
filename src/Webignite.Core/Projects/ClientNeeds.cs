@@ -114,6 +114,26 @@ public sealed record ProjectMails
         [Your Name]
         """);
 
+    /// <summary>The notes of a meeting, to the people who were there (<see cref="ProjectSessions"/>).</summary>
+    public EmailTemplate Meeting { get; init; } = new(
+        "Notes from [Meeting], [Date]",
+        """
+        Hi [Contact First Name],
+
+        Thank you for your time. Here are the notes from [Meeting] on [Date].
+
+        [Notes]
+
+        What happens next:
+
+        [Actions]
+
+        If I missed anything, just reply to this mail.
+
+        Kind regards,
+        [Your Name]
+        """);
+
     /// <summary>The placeholders filled in. One nobody gave a value for is left as it is and named, as in quote and invoice mail.</summary>
     public static FilledEmail Fill(EmailTemplate template, IReadOnlyDictionary<string, string> values)
     {

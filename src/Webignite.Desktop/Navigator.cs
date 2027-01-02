@@ -71,7 +71,7 @@ public sealed class Navigator
     internal Action<string>? SiteCheckAction { get; set; }
     internal Action<string>? OpenProjectAction { get; set; }
     internal Action<string>? OpenProjectMessagesAction { get; set; }
-    internal Action<string>? OpenProjectClientAction { get; set; }
+    internal Action<string, string?>? OpenProjectClientAction { get; set; }
     internal Action? MyTasksAction { get; set; }
     internal Action<string>? EditToDoAction { get; set; }
     internal Action? NewProjectAction { get; set; }
@@ -176,6 +176,11 @@ public sealed class Navigator
 
     /// <summary>Opens the folder tidy-up on a folder and looks through it.</summary>
     public void Tidy(string folder) => TidyAction?.Invoke(folder);
+
+    internal Action<string>? LetterAction { get; set; }
+
+    /// <summary>Opens Letters with a new one to this client.</summary>
+    public void Letter(string clientId) => LetterAction?.Invoke(clientId);
 
     internal Action? EditMenuAction { get; set; }
 
@@ -325,7 +330,7 @@ public sealed class Navigator
     public void ProjectMessages(string id) => OpenProjectMessagesAction?.Invoke(id);
 
     /// <summary>Opens a project's Client tab on the Projects page.</summary>
-    public void ProjectClient(string id) => OpenProjectClientAction?.Invoke(id);
+    public void ProjectClient(string id, string? sessionId = null) => OpenProjectClientAction?.Invoke(id, sessionId);
 
     /// <summary>Shows My tasks on the Projects page.</summary>
     public void MyTasks() => MyTasksAction?.Invoke();
