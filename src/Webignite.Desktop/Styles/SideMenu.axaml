@@ -5,6 +5,7 @@
   <!-- The side menu (Settings, Look and feel, Menu: Side menu): the list down the left, its buttons and headings. -->
   <Style Selector="Button.navsearch">
     <Setter Property="Background" Value="{DynamicResource NavHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Padding" Value="10,7" />
@@ -12,6 +13,7 @@
   </Style>
   <Style Selector="Button.navsearch:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource NavSelected}" />
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
   </Style>
   <Style Selector="ListBox.nav">
     <Setter Property="Background" Value="Transparent" />
@@ -58,6 +60,7 @@
   </Style>
   <Style Selector="Button.navtoggle.navback:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource NavMuted}" />
   </Style>
   <!-- In a group's list beside its icon, the page on screen. -->
   <Style Selector="Button.groupline.current">

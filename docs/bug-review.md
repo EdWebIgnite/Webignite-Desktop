@@ -1907,6 +1907,8 @@ Core, and the styles. The side menu was also clicked through in the real window.
 - **X124 (fixed). A list on the dock can be old:** a project made or renamed while the page stays the same isn't in Planner's list until you go to another page.
 - **X125 (fixed). Small ones.** Ctrl+click and middle click do nothing on Planner, nor in a group's list by its icon. The arrow keys open each page, and each tool, they pass. A heading stays
   when nothing under it is on the menu. In a low window Settings is out of sight with nothing to say the list goes on. The whole menu stays open over a page opened with a shortcut. Tips still say "sidebar".
+- **X126 (fixed). Words on the side menu that can't be read.** The Planner heading with its arrow, above Planner's list, and the Back arrow among the icons while there is nothing to go back to, are black on the dark menu. So is Back on the dock, when the dock is the only menu.
+  `src/Webignite.Desktop/Styles/SideMenu.axaml`, `src/Webignite.Desktop/Views/DockView.axaml`
 
 #### Checked and fine
 

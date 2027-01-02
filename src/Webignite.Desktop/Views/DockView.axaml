@@ -31,13 +31,15 @@
     <Style Selector="Button.dockitem.iconsonly TextBlock.dockname">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <!-- The page on screen is the lit one: the dock's own colours the other way round. -->
+    <!-- Back, greyed out while there is nowhere to go back to. -->
     <Style Selector="Button.dockitem.dockback:disabled">
       <Setter Property="Opacity" Value="0.4" />
     </Style>
     <Style Selector="Button.dockitem.dockback:disabled /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource DockText}" />
     </Style>
+    <!-- The page on screen is the lit one: the dock's own colours the other way round. -->
     <Style Selector="Button.dockitem.current">
       <Setter Property="Background" Value="{DynamicResource DockText}" />
       <Setter Property="Foreground" Value="{DynamicResource DockSolid}" />
