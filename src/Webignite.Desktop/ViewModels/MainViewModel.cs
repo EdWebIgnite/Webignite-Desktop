@@ -376,6 +376,7 @@ public partial class MainViewModel : ViewModelBase
             // The small tools live on their area's page; the ones pinned there show here too, under their heading.
             ToolCatalogue.Link(ToolKind.Compare),
             ToolCatalogue.Link(ToolKind.Duplicates),
+            ToolCatalogue.Link(ToolKind.Tidy),
             ToolCatalogue.Link(ToolKind.Calculator),
             ToolCatalogue.Link(ToolKind.MoneySums),
             ToolCatalogue.Link(ToolKind.Converter),

@@ -37,6 +37,7 @@ public static class WhatsNew
         [
             "In PDF tools, Black out hides names, ID, bank and card numbers or anything you draw a box over. What is under the black is taken out of the file when you save.",
             "PDF tools can lock a PDF with a password, and open one that has a password.",
+            "Folder tidy-up, under Computer, goes through the files lying loose in Downloads (or any folder) and shows where each belongs, by the client, project or invoice number in its name and by rules of your own. Nothing moves until you click, and it can be put back.",
             "My pages on the top bar opens a list with a page on each line, and New page always in view.",
         ],
         [Settings]),

@@ -100,6 +100,9 @@ public static class FolderOffers
             if (moves.Count > 1)
                 clients = services.Clients.List();
         }
+        var tidy = services.Settings.Tidy;
+        if (tidy.Rules.Count > 0)
+            services.Settings.Tidy = moves.Aggregate(tidy, (now, move) => FolderTidy.Moved(now, move.From, move.To));
         var recents = services.Settings.FileRecents;
         var now = recents.Select(p => FilePaths.Follow(p, moves)).ToList();
         if (!now.SequenceEqual(recents))
