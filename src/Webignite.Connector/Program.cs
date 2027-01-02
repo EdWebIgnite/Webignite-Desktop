@@ -67,8 +67,8 @@ await builder.Build().RunAsync();
 
 static string? Name(IServiceProvider services) => services.GetRequiredService<LocalStore>().GetSetting<TeamSettings>("team")?.Me?.Name;
 
-// The first time, a Mac asks the person whether the connector may use Ignis's key, and opening the data waits for the
-// answer. Claude gives up on a connector that says nothing meanwhile, so it answers without the name. What comes
+// A Mac may ask the person whether the connector may use Ignis's key (one from before January 2027, or a Keychain that
+// is locked), and opening the data waits for the answer. Claude gives up on a connector that says nothing meanwhile, so it answers without the name. What comes
 // after that needs the data (which tools are on, and the tools themselves) and waits for the yes.
 static string? NameIfSoon(IServiceProvider services)
 {

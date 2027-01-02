@@ -283,13 +283,14 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    public UpdateViewModel Updates { get; } = new();
+    public UpdateViewModel Updates { get; }
 
     public WorkInProgress Work => services.Work;
 
     public MainViewModel(AppServices services)
     {
         this.services = services;
+        Updates = new(() => new GitHubUpdates(() => services.Settings.EarlyMacVersions));
         WelcomePart = new(services, this);
         WhatsNewPart = new(services);
         // Meetings read from Google, or a change made there, show on the Calendar and Overview at once.

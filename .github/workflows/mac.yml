@@ -3,8 +3,8 @@ name: Mac
 # Ignis for the Mac (docs/mac.md), built and tried on both kinds GitHub has: Intel and Apple chip. GitHub is short of
 # Macs, Apple chip ones above all, so they are asked for only when a pull request is ready to go in: never for a draft,
 # and not when it only touches the phone app, the server or the documents. The app can be downloaded from the run.
-# Started by hand on main (Run workflow), it also puts the version out: installed copies find it on the release tagged
-# "mac" and offer a restart.
+# Started by hand on main (Run workflow), it also puts the version out on the release tagged "mac-early", for the Macs
+# that get versions first (Settings, Help and what's new). Everyone gets it from mac-release.yml.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
@@ -86,7 +86,7 @@ jobs:
           sleep 5
           if codesign --verify --deep -vv "$installed" 2> signed.txt; then echo "still signed after the update" >> update.txt; else cat signed.txt >> update.txt; fi
           echo "still at $(ls "$HOME/Applications")" >> update.txt
-          grep -q "running 1.0.1, installed: True" update.txt
+          grep -q "running 1.0.1, installed: True" update.txt && grep -q "1.0.1 opened what 1.0.0 locked" update.txt
       - name: Show how the update went
         if: always()
         run: tools/mac/note.sh "Mac update (${{ matrix.kind }})" update.txt
@@ -96,13 +96,13 @@ jobs:
           name: mac-check-${{ matrix.kind }}
           path: report
       # Then the app itself, also when something above failed, so one turn on a Mac shows all there is to fix. The check
-      # leaves a key in the Keychain under the app's own name; the Mac would ask before Ignis may use one another program made.
+      # leaves its key in the Keychain under the app's own name, and the app has to be tried without one.
       - name: Clear away what the check left
         if: ${{ !cancelled() }}
         run: |
           pkill -f IgnisMacCheck || true
-          security delete-generic-password -s "Webignite Desktop" -a Key > /dev/null || true
-          if security find-generic-password -s "Webignite Desktop" -a Key > /dev/null 2>&1; then echo "::error::The check's key is still in the Keychain."; exit 1; fi
+          for key in "Key" "Key 2"; do security delete-generic-password -s "Webignite Desktop" -a "$key" > /dev/null || true; done
+          if security find-generic-password -s "Webignite Desktop" > /dev/null 2>&1; then echo "::error::The check's key is still in the Keychain."; exit 1; fi
       - name: Put the Mac's words in
         if: ${{ !cancelled() }}
         run: dotnet run --project tools/MacWords -- src
@@ -141,11 +141,14 @@ jobs:
         with:
           name: ignis-mac-${{ matrix.kind }}
           path: releases/*Portable.zip
-      - name: Put it out
+      - name: Put it out for the Macs that get versions first
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Marked a pre-release, so it is never "latest", which is where people get the Windows installer.
-          gh release view mac > /dev/null 2>&1 || gh release create mac --prerelease --title "Ignis for the Mac" --notes "WebigniteDesktop-osx-arm64-Portable.zip is for an Apple chip (M1 and newer), WebigniteDesktop-osx-Portable.zip for Intel. How to open it the first time is in docs/mac.md." || gh release view mac > /dev/null
-          gh release upload mac releases/* --clobber
+          gh release view mac-early > /dev/null 2>&1 || gh release create mac-early --prerelease --title "Ignis for the Mac, to try" --notes "Versions being tried before they go to everyone. Get Ignis from the release called Ignis for the Mac instead." || gh release view mac-early > /dev/null
+          # The lists of versions go last, so a Mac never reads of a file that isn't there yet.
+          gh release upload mac-early releases/*.nupkg releases/*.zip --clobber
+          rm releases/*.nupkg releases/*.zip
+          gh release upload mac-early releases/* --clobber

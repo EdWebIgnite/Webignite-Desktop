@@ -7,7 +7,7 @@ The same app, built from the same code, for macOS 14 or newer. There are two bui
 1. From the release called "Ignis for the Mac", download `WebigniteDesktop-osx-Portable.zip` for an Intel Mac or `WebigniteDesktop-osx-arm64-Portable.zip` for an Apple chip (the Apple menu, About This Mac, says which) and open it. Safari may have unzipped it already.
 2. Drag Ignis into Applications, and open it from there. Updates need it to be in a folder you may change.
 3. The Mac says it can't check the app. Click Done, then open System Settings, Privacy & Security, scroll down and click Open Anyway next to Ignis. This is once.
-4. If it asks to use "Webignite Desktop" in your keychain, type the Mac's password and click Always Allow. It may ask again after an update, as each build has a new signature. Without a yes Ignis can't open its data; nothing is lost, start it again and allow it. It asks the same once more when Claude or ChatGPT first works with Ignis, as the connector is a program of its own.
+4. Nothing should ask for the keychain. A Mac that had Ignis before January 2027 may ask one last time to use "Webignite Desktop": type the Mac's password and click Always Allow. Without a yes Ignis can't open its data; nothing is lost, start it again and allow it.
 5. To have text snippets pasted straight into other programs, switch Ignis on in System Settings, Privacy & Security, Accessibility. Without it a snippet is copied and you press Cmd+V. An update can undo this: take Ignis off that list and add it again.
 
 Bring data over with a backup from the PC (Settings, Backups, Restore a backup), or sign in under Account and sync.
@@ -16,7 +16,7 @@ Bring data over with a backup from the PC (Settings, Backups, Restore a backup),
 
 | On Windows | On the Mac |
 | --- | --- |
-| Credential Manager and DPAPI | One key in the Keychain ("Webignite Desktop", "Key"). It locks the database key (`vault.key`) and `secrets.bin`, the file with the passwords and sign-ins (`LockedSecretStore`). One entry, so the Mac asks at most once. If that key is gone, Ignis offers to start empty, with the old data put aside, so a backup can be restored. |
+| Credential Manager and DPAPI | One key in the Keychain ("Webignite Desktop", "Key 2"), made and read by the Mac's own `security` program so the Mac doesn't ask (see The key in the Keychain). It locks the database key (`vault.key`) and `secrets.bin`, the file with the passwords and sign-ins (`LockedSecretStore`). If that key is gone, Ignis offers to start empty, with the old data put aside, so a backup can be restored. |
 | WebView2 in the browser and phone preview | WebKit, the Mac's own (`MacWebCore`, `MacWebEngine`). Pages lay out at the device's width and are told its name; there is no touch, and the screen's real density isn't copied. Pictures and PDFs of a page aren't offered. |
 | Recycle Bin, Explorer, notifications, the taskbar | The Bin, Finder, Notification Centre, the Dock (`Files/MacFiles.cs`, `MacNotifier.cs`, `MacDesk.cs`) |
 | Windows' spell checker | The Mac's own (`Core/Mac/MacSpelling.cs`). A language it lacks, such as Afrikaans, is added as two files in `~/Library/Spelling`: `af_ZA.aff` and `af_ZA.dic`, as LibreOffice uses. |
@@ -25,6 +25,16 @@ Bring data over with a backup from the PC (Settings, Backups, Restore a backup),
 | `C:\Projects` | `~/Projects/Clients`, else `~/Projects` |
 
 Not there: screenshots, screen recording, the ruler, picking a colour or text from the screen, page to PDF or picture, crawling sites that need JavaScript, a file's Properties box, and keeping a file's tags when it is moved outside Ignis.
+
+## The key in the Keychain
+
+The Mac ties an entry in the Keychain to the exact build of the program that made it, unless an Apple account stands behind the program. So an entry Ignis made itself was asked about again after every update, and by the connector. Signing every version with one certificate of our own doesn't help: tried on GitHub's Mac (macOS 26.7, January 2027), the next version was refused just as with the ad hoc signature, also when the entry was open to every program.
+
+So the Mac's own `/usr/bin/security` makes and reads the entry (`KeychainTool`, `MacKey`). It may always read what it made, whichever version of Ignis asks it to. The key goes to it through its input, never on its command line.
+
+What that costs: any program the person runs on that Mac can ask `security` for the key too, without a question. That is the same as on Windows, where DPAPI opens for any program of the signed-in person. Someone with the computer but not the password, or with a copy of the disk, still can't open it.
+
+A key from before ("Key") is read once more, which may be the last question, copied to "Key 2" and left where it was. Where `security` doesn't answer, Ignis goes on with its own entry as before.
 
 ## How it is built
 
@@ -47,10 +57,15 @@ A pull request that only touches the phone app, the server, the tests, the docum
 
 ## Updates
 
-Ignis updates itself as on Windows (Velopack). Each kind of Mac has its own channel (`osx`, `osx-arm64`), so it only finds its own. Tried on GitHub's Macs: a test app went from one version to the next and started again. After it the program's own signature holds, but the Mac's check of the whole app doesn't, as the update package drops the signatures of the .NET files beside it. The updated app still ran. If a Mac ever refuses it, download it again; the data is in another folder and stays.
+Ignis updates itself as on Windows (Velopack). Each kind of Mac has its own channel (`osx`, `osx-arm64`), so it only finds its own. A Mac looks at the release tagged `mac`; one with Get new versions first switched on (Settings, Help and what's new) looks at `mac-early`. Tried on GitHub's Macs: a test app went from one version to the next and started again. After it the program's own signature holds, but the Mac's check of the whole app doesn't, as the update package drops the signatures of the .NET files beside it. The updated app still ran. If a Mac ever refuses it, download it again; the data is in another folder and stays.
 
 ## Putting out a version
 
-In GitHub, Actions, Mac, Run workflow, on main. It builds the version, tries it, and puts it on the release tagged `mac`, where installed copies look. By hand, not at every merge, as each one may make the Mac ask about the Keychain again.
+By hand, never at a merge, and in two steps, so a version can be tried before others get it:
 
-An Apple account would take away steps 3 and 4, and the asking again after an update.
+1. In GitHub, Actions, Mac, Run workflow, on main. It builds the version, tries it, and puts it on the release tagged `mac-early`. Only Macs with Get new versions first switched on are offered it.
+2. When it is good, Actions, Mac, give to everyone, Run workflow. It copies the same files to the release tagged `mac`, where every other Mac looks. Nothing is built again and no Mac is asked for. Versions tried in between are skipped: everyone goes straight to the newest.
+
+An urgent fix goes the same way, just sooner. The download for a new person is on the release tagged `mac`, and needs no GitHub account.
+
+An Apple account would take away step 3 of Putting it on a Mac.

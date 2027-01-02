@@ -20,18 +20,23 @@ public interface IUpdateFeed
 }
 
 /// <summary>The versions on GitHub, through Velopack.</summary>
-public sealed class GitHubUpdates : IUpdateFeed
+/// <param name="early">Whether this Mac gets versions before they go to everyone; asked at every look.</param>
+public sealed class GitHubUpdates(Func<bool> early) : IUpdateFeed
 {
     public const string Repository = Webignite.Core.Accounts.InvitePackage.Releases;
 
     /// <summary>
-    /// The Mac's versions are kept apart, all on one release tagged "mac", as they come out less often than the ones
-    /// for Windows: each may make the Mac ask about the Keychain again (docs/mac.md).
+    /// The Mac's versions are kept apart from the ones for Windows, on two releases of their own: a new one goes to
+    /// "mac-early" first, for the Macs that ask for it in Settings, and to "mac", for everyone, when Eddie gives it
+    /// out (docs/mac.md).
     /// </summary>
-    public const string MacVersions = Repository + "/releases/download/mac";
+    public static string MacVersions(bool early) => $"{Repository}/releases/download/{(early ? "mac-early" : "mac")}";
 
-    private readonly UpdateManager manager = new(OperatingSystem.IsMacOS() ? new SimpleWebSource(MacVersions) : new GithubSource(Repository, null, false));
+    private UpdateManager manager = Manager(early());
     private VelopackAsset? downloaded;
+
+    private static UpdateManager Manager(bool early) =>
+        new(OperatingSystem.IsMacOS() ? new SimpleWebSource(MacVersions(early)) : new GithubSource(Repository, null, false));
 
     public bool IsInstalled => manager.IsInstalled;
 
@@ -39,6 +44,7 @@ public sealed class GitHubUpdates : IUpdateFeed
 
     public async Task<string?> GetNewestAsync(CancellationToken cancel)
     {
+        manager = Manager(early());
         if (await manager.CheckForUpdatesAsync().WaitAsync(cancel) is not { } update)
             return null;
         await manager.DownloadUpdatesAsync(update, null, cancel);

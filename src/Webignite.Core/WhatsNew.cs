@@ -33,6 +33,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-mac-key",
+        [
+            "On a Mac, Ignis no longer asks for your password to use its key in the keychain after an update. A Mac that already has Ignis may ask one last time.",
+            "On a Mac, Settings, Help and what's new has a switch to get new versions first, before they go to everyone.",
+        ],
+        []),
         new("2027-01-02-back-button",
         [
             "The back arrow works like a browser's: each press goes one step further back through where you have been, whichever page, client, invoice, project or mail that was. Alt+Left and Alt+Right and the mouse's side buttons do the same, and Esc still closes what is open.",

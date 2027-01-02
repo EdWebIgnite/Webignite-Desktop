@@ -2075,6 +2075,14 @@
         <v:WhatsNewNoteView DataContext="{Binding WhatsNewNote}" />
       </StackPanel>
     </Border>
+    <Border Classes="card" IsVisible="{Binding ShowMacVersions}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="h2" Text="New versions" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Ignis updates itself once a version is given to everyone. Turn this on only to try a version before that." />
+        <CheckBox Content="Get new versions first on this Mac" IsChecked="{Binding EarlyMacVersions}" />
+      </StackPanel>
+    </Border>
     <Border Classes="card" IsVisible="{Binding ShowHelp}">
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="If something goes wrong" />

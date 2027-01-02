@@ -303,6 +303,13 @@ public sealed class AppSettings(LocalStore store)
     /// <summary>The personal assistant tools were switched on or off; the menus follow at once.</summary>
     public event Action? PaToolsChanged;
 
+    /// <summary>On a Mac: take new versions first, before they are given to everyone (Settings, Help and what's new). This Mac only.</summary>
+    public bool EarlyMacVersions
+    {
+        get => store.GetSetting<bool?>("mac-early-versions") ?? false;
+        set => store.SetSetting("mac-early-versions", value);
+    }
+
     /// <summary>
     /// The features switched on and off for the whole workspace (Settings, Features). Shared, so a switch on one PC
     /// reaches the other with the next sync. Check one with <c>Features.Has(Feature.Time)</c>.

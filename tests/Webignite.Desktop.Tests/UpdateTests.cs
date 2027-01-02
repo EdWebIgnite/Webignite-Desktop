@@ -97,4 +97,15 @@ public class UpdateTests
         await updates.RestartCommand.ExecuteAsync(null);
         Assert.Equal((false, 0, null), (updates.IsReady, feed.Looks, feed.Installed));
     });
+
+    [Fact]
+    public Task A_mac_gets_versions_first_only_when_asked() => Ui.Run(() =>
+    {
+        using var app = new TestApp();
+        Assert.False(app.Services.Settings.EarlyMacVersions);
+        new SettingsViewModel(app.Services).EarlyMacVersions = true;
+        Assert.True(app.Services.Settings.EarlyMacVersions);
+        Assert.EndsWith("/releases/download/mac", GitHubUpdates.MacVersions(early: false), StringComparison.Ordinal);
+        Assert.EndsWith("/releases/download/mac-early", GitHubUpdates.MacVersions(early: true), StringComparison.Ordinal);
+    });
 }

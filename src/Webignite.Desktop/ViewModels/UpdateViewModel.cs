@@ -18,11 +18,6 @@ public partial class UpdateViewModel : ViewModelBase
     private IUpdateFeed? feed;
     private Task<Found>? looking;
 
-    public UpdateViewModel()
-        : this(() => new GitHubUpdates())
-    {
-    }
-
     public UpdateViewModel(Func<IUpdateFeed> connect) => this.connect = connect;
 
     [ObservableProperty]

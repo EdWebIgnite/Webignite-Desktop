@@ -47,6 +47,7 @@ public static partial class MacWords
         ("Show in Explorer", "Show in Finder"),
         ("Couldn't open Explorer", "Couldn't open Finder"),
         ("Recycle Bin", "Bin"),
+        ("Alt+Left and Alt+Right and the mouse's side buttons do the same", "The mouse's side buttons do the same"),
         ("a new PC", "a new computer"),
         ("this PC", "this Mac"),
         ("This PC", "This Mac"),

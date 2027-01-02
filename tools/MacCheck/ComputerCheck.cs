@@ -32,13 +32,17 @@ internal static class ComputerCheck
         }
 
         var key = RandomNumberGenerator.GetBytes(32);
+        var before = RandomNumberGenerator.GetBytes(32);
+        Try("the Keychain keeps an entry as Ignis made it up to January 2027, and a second isn't made", () =>
+            Keychain.Add("Webignite Desktop", MacLock.OldAccount, before) && !Keychain.Add("Webignite Desktop", MacLock.OldAccount, key)
+            && Keychain.Read("Webignite Desktop", MacLock.OldAccount)!.SequenceEqual(before));
         Try("a key locked through the Keychain opens again, and isn't on disk in the open", () =>
         {
             var locked = VaultKey.Protect(key);
             return locked.AsSpan().IndexOf(key) < 0 && VaultKey.Unprotect(locked).SequenceEqual(key);
         });
-        Try("the Keychain has the one entry, and a second isn't made", () =>
-            Keychain.Read("Webignite Desktop", "Key") is { Length: 32 } && !Keychain.Add("Webignite Desktop", "Key", key));
+        Try("the key from before was taken over by the Mac's own program, and a second isn't made", () =>
+            new KeychainTool().Read("Webignite Desktop", MacLock.Account)!.SequenceEqual(before) && !new KeychainTool().Add("Webignite Desktop", MacLock.Account, key));
         Try("a database is made, closed and opened again with its key", () =>
         {
             Environment.SetEnvironmentVariable(DataPaths.EnvironmentVariable, Path.Combine(folder, "data"));
