@@ -21,6 +21,7 @@ public sealed class ProjectMailsViewModel : ObservableObject
         all =
         [
             new(services, Feature.ClientNeeds, "Needed from the client", "[List]", m => m.Needs, (m, t) => m with { Needs = t }),
+            new(services, Feature.Forms, "Forms and surveys", "[Form]  [Link]  [By] (by the closing date)", m => m.Form, (m, t) => m with { Form = t }),
         ];
     }
 

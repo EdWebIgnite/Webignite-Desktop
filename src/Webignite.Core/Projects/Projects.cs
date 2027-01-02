@@ -164,6 +164,10 @@ public sealed record TemplateTask
     /// <summary>Something needed from the client (<see cref="ClientNeeds"/>).</summary>
     public bool ClientNeed { get; init; }
 
+    /// <summary>A form or survey to run (<see cref="ProjectForms"/>) and who it's for; its link belongs to the project it was made on.</summary>
+    public bool IsForm { get; init; }
+    public string FormFor { get; init; } = "";
+
     /// <summary>Its values for the template's custom fields, by field id.</summary>
     public IReadOnlyDictionary<string, string> Values { get; init; } = new Dictionary<string, string>();
 
@@ -425,6 +429,17 @@ public sealed record ProjectTask : ITracked
 
     /// <summary>Something the project needs from its client: done once it comes in (<see cref="ClientNeeds"/>).</summary>
     public bool ClientNeed { get; init; }
+
+    /// <summary>
+    /// A form or survey run in another tool (<see cref="ProjectForms"/>): its link, who it's for, whether it's open for
+    /// answers, how many came in, and when it was last mailed.
+    /// </summary>
+    public bool IsForm { get; init; }
+    public string FormLink { get; init; } = "";
+    public string FormFor { get; init; } = "";
+    public bool FormOpen { get; init; }
+    public int FormResponses { get; init; }
+    public DateTimeOffset? FormMailed { get; init; }
 
     /// <summary>The tasks in its project it's waiting on, by id, as Asana's dependencies.</summary>
     public IReadOnlyList<string> BlockedBy { get; init; } = [];
@@ -1066,6 +1081,8 @@ public static class ProjectRules
                 SubtaskDetails = [.. SubtasksOf(t).Select(s => new TemplateSubtask(s.Title, s.Notes, s.NotesHtml, Day(s.Start), Day(s.Due), s.Minutes))],
                 Milestone = t.Milestone,
                 ClientNeed = t.ClientNeed,
+                IsForm = t.IsForm,
+                FormFor = t.FormFor,
                 Values = t.Values.Where(v => known.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value),
                 WaitsOn = [.. t.BlockedBy.Where(place.ContainsKey).Select(id => place[id])],
             })],
@@ -1154,6 +1171,8 @@ public static class ProjectRules
                 Order = ++place,
                 Milestone = t.Milestone,
                 ClientNeed = t.ClientNeed,
+                IsForm = t.IsForm,
+                FormFor = t.FormFor,
                 Values = t.Values.Where(v => fieldIds.ContainsKey(v.Key)).ToDictionary(v => fieldIds[v.Key], v => Value(v.Key, v.Value)),
             };
             made.Add(tasks.Count);
@@ -1268,7 +1287,8 @@ public static class ProjectRules
         ("assigned", t => t.AssignedTo), ("start", t => t.Start), ("due", t => (t.Due, t.DueTime, t.RemindBefore)), ("done", t => t.Done), ("order", t => t.Order),
         ("client", t => t.ClientId), ("document", t => t.DocumentId), ("mail", t => t.Mail), ("priority", t => t.Priority), ("tags", t => t.Tags),
         ("repeat", t => (t.Repeat, t.RepeatEvery, t.RepeatOn)),
-        ("attachments", t => t.Attachments), ("cover", t => t.CoverId), ("milestone", t => t.Milestone), ("clientneed", t => t.ClientNeed), ("blockedby", t => t.BlockedBy), ("values", t => t.Values),
+        ("attachments", t => t.Attachments), ("cover", t => t.CoverId), ("milestone", t => t.Milestone), ("clientneed", t => t.ClientNeed), ("form", t => t.IsForm), ("formlink", t => t.FormLink),
+        ("formfor", t => t.FormFor), ("formopen", t => t.FormOpen), ("formresponses", t => t.FormResponses), ("formmailed", t => t.FormMailed), ("blockedby", t => t.BlockedBy), ("values", t => t.Values),
         ("repeatof", t => t.RepeatOf), ("repeatfrom", t => t.RepeatFrom), ("backon", t => t.BackOn),
         ("urgent", t => t.Urgent), ("for", t => t.For), ("company", t => t.CompanyId), ("waiting", t => (t.WaitingFor, t.WaitingSince)),
         ("minutes", t => t.Minutes), ("clickup", t => (t.ClickUpId, t.ClickUpUrl)),

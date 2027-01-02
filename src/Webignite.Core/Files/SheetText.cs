@@ -30,30 +30,46 @@ public static class SheetText
             if (text.Length > 0)
                 text.Append('\n');
             text.Append("Sheet: ").Append(name).Append('\n');
-            XDocument sheet;
-            using (var stream = entry.Open())
-                sheet = XDocument.Load(stream);
-            foreach (var row in sheet.Descendants(Main + "row"))
+            foreach (var cells in Rows(entry, shared, dates))
             {
-                var cells = new List<string>();
-                foreach (var cell in row.Elements(Main + "c"))
-                {
-                    // Cells left empty are missing from the file; their place is kept so columns line up.
-                    var at = Column((string?)cell.Attribute("r"));
-                    while (at is { } column && cells.Count < column)
-                        cells.Add("");
-                    cells.Add(Value(cell, shared, dates));
-                }
-                while (cells.Count > 0 && cells[^1].Length == 0)
-                    cells.RemoveAt(cells.Count - 1);
-                if (cells.Count == 0)
-                    continue;
                 text.Append(string.Join('\t', cells)).Append('\n');
                 if (text.Length >= most)
                     return text.ToString(0, most);
             }
         }
         return text.ToString().TrimEnd();
+    }
+
+    /// <summary>The rows of the first sheet that has any, each a list of cells; empty rows are left out.</summary>
+    public static IReadOnlyList<IReadOnlyList<string>> Rows(Stream xlsx)
+    {
+        using var zip = new ZipArchive(xlsx, ZipArchiveMode.Read);
+        var shared = SharedStrings(zip);
+        var dates = SheetDates.Read(zip);
+        return Sheets(zip).Select(s => zip.GetEntry(s.Path)).OfType<ZipArchiveEntry>().Select(e => Rows(e, shared, dates).ToList()).FirstOrDefault(r => r.Count > 0) ?? [];
+    }
+
+    private static IEnumerable<List<string>> Rows(ZipArchiveEntry entry, List<string> shared, SheetDates dates)
+    {
+        XDocument sheet;
+        using (var stream = entry.Open())
+            sheet = XDocument.Load(stream);
+        foreach (var row in sheet.Descendants(Main + "row"))
+        {
+            var cells = new List<string>();
+            foreach (var cell in row.Elements(Main + "c"))
+            {
+                // Cells left empty are missing from the file; their place is kept so columns line up.
+                var at = Column((string?)cell.Attribute("r"));
+                while (at is { } column && cells.Count < column)
+                    cells.Add("");
+                cells.Add(Value(cell, shared, dates));
+            }
+            while (cells.Count > 0 && cells[^1].Length == 0)
+                cells.RemoveAt(cells.Count - 1);
+            if (cells.Count > 0)
+                yield return cells;
+        }
     }
 
     private static string Value(XElement cell, List<string> shared, SheetDates dates)

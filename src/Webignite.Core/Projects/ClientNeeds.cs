@@ -82,6 +82,21 @@ public sealed record ProjectMails
         [Your Name]
         """);
 
+    /// <summary>A form or survey to fill in (<see cref="ProjectForms"/>).</summary>
+    public EmailTemplate Form { get; init; } = new(
+        "[Form], for [Project]",
+        """
+        Hi [Contact First Name],
+
+        Please fill in this form[By]. It helps us with [Project].
+
+        [Form]
+        [Link]
+
+        Thank you,
+        [Your Name]
+        """);
+
     /// <summary>The placeholders filled in. One nobody gave a value for is left as it is and named, as in quote and invoice mail.</summary>
     public static FilledEmail Fill(EmailTemplate template, IReadOnlyDictionary<string, string> values)
     {

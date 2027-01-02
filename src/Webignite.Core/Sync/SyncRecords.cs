@@ -190,6 +190,7 @@ public static class RecordMerge
         ["noteshtml"] = ["NotesHtml"], ["assigned"] = ["AssignedTo"], ["start"] = ["Start"], ["due"] = ["Due", "DueTime", "RemindBefore"], ["done"] = ["Done"],
         ["order"] = ["Order"], ["client"] = ["ClientId"], ["document"] = ["DocumentId"], ["mail"] = ["Mail"], ["priority"] = ["Priority"],
         ["tags"] = ["Tags"], ["repeat"] = ["Repeat", "RepeatEvery", "RepeatOn"], ["attachments"] = ["Attachments"], ["cover"] = ["CoverId"], ["milestone"] = ["Milestone"], ["clientneed"] = ["ClientNeed"],
+        ["form"] = ["IsForm"], ["formlink"] = ["FormLink"], ["formfor"] = ["FormFor"], ["formopen"] = ["FormOpen"], ["formresponses"] = ["FormResponses"], ["formmailed"] = ["FormMailed"],
         ["blockedby"] = ["BlockedBy"], ["values"] = ["Values"], ["repeatof"] = ["RepeatOf"], ["repeatfrom"] = ["RepeatFrom"], ["backon"] = ["BackOn"],
         ["urgent"] = ["Urgent"], ["for"] = ["For"], ["company"] = ["CompanyId"], ["waiting"] = ["WaitingFor", "WaitingSince"],
         ["minutes"] = ["Minutes"], ["clickup"] = ["ClickUpId", "ClickUpUrl"],

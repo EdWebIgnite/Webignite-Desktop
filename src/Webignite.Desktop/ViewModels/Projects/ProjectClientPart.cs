@@ -11,10 +11,12 @@ namespace Webignite.Desktop.ViewModels;
 public sealed partial class ProjectClientPart(AppServices services, ProjectsViewModel page) : ViewModelBase
 {
     public ProjectNeedsPart Needs { get; } = new(services, page);
+    public ProjectFormsPart Forms { get; } = new(services, page);
 
     /// <summary>The tab is there: one of its cards is switched on, and the project has a client or something kept here.</summary>
-    public bool Shows => Needs.Shows && page.open is { } project
-        && (project.ClientId is not null || project.People.Count > 0 || project.NeedsMailed is not null || services.Projects.AllTasks(project.Id).Any(t => t.ClientNeed));
+    public bool Shows => (Needs.Shows || Forms.Shows) && page.open is { } project
+        && (project.ClientId is not null || project.People.Count > 0 || project.NeedsMailed is not null
+            || services.Projects.AllTasks(project.Id).Any(t => (t.ClientNeed && Needs.Shows) || (t.IsForm && Forms.Shows)));
 
     /// <summary>This part while the tab is on screen, else null so nothing is built for it.</summary>
     [ObservableProperty] public partial ProjectClientPart? OnScreen { get; private set; }
@@ -32,12 +34,14 @@ public sealed partial class ProjectClientPart(AppServices services, ProjectsView
         if (OnScreen is null)
             return;
         Needs.Load();
+        Forms.Load();
     }
 
     /// <summary>What was half typed here for the project.</summary>
     internal void BringBack(string projectId)
     {
         Needs.BringBack(projectId);
+        Forms.BringBack(projectId);
         Load();
     }
 
@@ -47,11 +51,11 @@ public sealed partial class ProjectClientPart(AppServices services, ProjectsView
         if (page.open is { } project && Shows)
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
+            var tasks = services.Projects.AllTasks(project.Id);
             if (Needs.Shows)
-            {
-                var tasks = services.Projects.AllTasks(project.Id);
                 Lines.Add(new ClientLine("Needed from the client", ClientNeeds.Count(tasks, today), tasks.Any(t => ClientNeeds.IsLate(t, today))));
-            }
+            if (Forms.Shows)
+                Lines.Add(new ClientLine("Forms and surveys", ProjectForms.Count(tasks), tasks.Any(t => ProjectForms.IsPast(t, today))));
         }
         OnPropertyChanged(nameof(Shows));
         OnPropertyChanged(nameof(HasLines));

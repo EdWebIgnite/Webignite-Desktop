@@ -30,6 +30,32 @@ public partial class ProjectClientView : UserControl
                 e.Handled = true;
             }
         });
+        // And one dropped on a form is its results.
+        FormsCard.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            if (!e.DataTransfer.Contains(DataFormat.File))
+                return;
+            e.DragEffects = FormAt(e.Source) is null ? DragDropEffects.None : DragDropEffects.Copy;
+            e.Handled = true;
+        });
+        FormsCard.AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (FormAt(e.Source) is { } form && e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault() is { } file)
+            {
+                form.Attach(file).Forget("Attaching a form's results", tell: true);
+                e.Handled = true;
+            }
+        });
+    }
+
+    private static FormRow? FormAt(object? source) => (source as StyledElement)?.DataContext as FormRow;
+
+    private void ResultsClicked(object? sender, RoutedEventArgs e) => AttachResults(FormAt(sender)).Forget("Attaching a form's results", tell: true);
+
+    private async Task AttachResults(FormRow? form)
+    {
+        if (form is not null && await Picker.Files(this, $"Results of {form.Title}", many: false) is [var file, ..])
+            await form.Attach(file);
     }
 
     private static NeedRow? NeedAt(object? source) => (source as StyledElement)?.DataContext as NeedRow;

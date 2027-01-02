@@ -79,7 +79,7 @@ public sealed class ProjectClientPartTests
 
         page.OverviewViewCommand.Execute(null);
         Assert.Null(page.ClientPart.OnScreen);
-        Assert.Equal("2 outstanding, 1 late", Assert.Single(page.ClientPart.Lines).Text);
+        Assert.Equal("2 outstanding, 1 late", page.ClientPart.Lines[0].Text);
     });
 
     [Fact]
@@ -107,6 +107,60 @@ public sealed class ProjectClientPartTests
     });
 
     [Fact]
+    public Task A_form_is_added_mailed_and_closed_and_its_results_file_becomes_a_summary() => Ui.Run(async () =>
+    {
+        using var app = new TestApp();
+        var opened = CatchMail(app);
+        var (page, project) = Setup(app);
+        page.ClientViewCommand.Execute(null);
+        var forms = page.ClientPart.Forms;
+        Assert.True(forms.Shows && forms.NothingYet && !forms.IsEditing);
+
+        forms.StartAddCommand.Execute(null);
+        forms.Name = "Staff survey";
+        forms.Link = "not a link";
+        forms.SaveCommand.Execute(null);
+        Assert.StartsWith("That link isn't a web address", page.Message, StringComparison.Ordinal);
+        forms.Link = "forms.gle/abc";
+        forms.For = "staff";
+        forms.Closes = DateTime.Today.AddDays(4);
+        forms.SaveCommand.Execute(null);
+        var row = Assert.Single(forms.Forms);
+        Assert.Equal(("Staff survey", 0, false, "1 draft"), (row.Title, row.StatusIndex, forms.IsEditing, forms.CountText));
+
+        row.MailCommand.Execute(null);
+        var (mail, sent) = Assert.Single(opened);
+        Assert.Equal("Staff survey, for Strategy review", mail.Subject);
+        Assert.Contains("https://forms.gle/abc", mail.Body, StringComparison.Ordinal);
+        Assert.Contains("fill in this form by ", mail.Body, StringComparison.Ordinal);
+        Assert.Equal(FormStatus.Draft, ProjectForms.Status(app.Services.Projects.GetTask(row.Task.Id)!));
+        await sent!(mail.To);
+        Assert.Equal((1, "Mailed today"), (forms.Forms[0].StatusIndex, forms.Forms[0].MailedText));
+
+        var file = Path.Combine(Path.GetTempPath(), $"results-{Guid.NewGuid():N}.csv");
+        await File.WriteAllTextAsync(file, "Timestamp,Happy?,Why?\n1,Yes,Quick\n2,Yes,\n3,No,Slow\n", TestContext.Current.CancellationToken);
+        await forms.Forms[0].Attach(file);
+        File.Delete(file);
+        row = forms.Forms[0];
+        await row.Reading;
+        Assert.True(row.ShowsResults && row.HasResults);
+        Assert.Equal(3, row.Task.FormResponses);
+        Assert.Equal(["Happy?", "Why?"], row.Questions.Select(q => q.Title));
+        Assert.Equal(["2 (67%)", "1 (33%)"], row.Questions[0].Answers.Select(a => a.Count));
+
+        row.EditCommand.Execute(null);
+        Assert.Equal(("Staff survey", "3", "Save"), (forms.Name, forms.Responses, forms.SaveText));
+        forms.Responses = "20";
+        forms.SaveCommand.Execute(null);
+        forms.Forms[0].StatusIndex = 2;
+        Assert.Equal((20, true, "All closed"), (forms.Forms[0].Task.FormResponses, forms.Forms[0].Task.Done, forms.CountText));
+
+        page.OverviewViewCommand.Execute(null);
+        Assert.Contains(page.ClientPart.Lines, l => l is { Title: "Forms and surveys", Text: "All closed" });
+        Assert.Equal(ProjectForms.HeadingName, Assert.Single(app.Services.Projects.Headings(project.Id)).Name);
+    });
+
+    [Fact]
     public Task The_tab_is_there_for_a_client_and_gone_when_switched_off_with_the_list_kept() => Ui.Run(() =>
     {
         using var app = new TestApp();
@@ -116,7 +170,7 @@ public sealed class ProjectClientPartTests
         var (page, project) = Setup(app);
         page.ClientViewCommand.Execute(null);
         Need(page, "Logo files");
-        app.Services.Settings.Features = app.Services.Settings.Features.With(Feature.ClientNeeds, false);
+        app.Services.Settings.Features = app.Services.Settings.Features.With(Feature.ClientNeeds, false).With(Feature.Forms, false);
         var again = new ProjectsViewModel(app.Services);
         again.OpenProject(project.Id);
         // Left on the Client tab, it opens on the list instead.
