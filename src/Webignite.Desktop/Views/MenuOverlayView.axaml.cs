@@ -44,5 +44,13 @@ public partial class MenuOverlayView : UserControl
             main.MenuPart.FoldInMenuCommand.Execute(column);
     }
 
+    // The bell, when there are no tabs across the top to hold it: the kept notes, and nothing in them is new any more.
+    private void NotificationsOpened(object? sender, EventArgs e)
+    {
+        if (sender is Flyout { Content: null } flyout)
+            flyout.Content = new NotificationsList { DataContext = DataContext };
+        (DataContext as MainViewModel)?.NotificationsSeen();
+    }
+
     private void KeepMenuOpen(object? sender, PointerPressedEventArgs e) => e.Handled = true;
 }

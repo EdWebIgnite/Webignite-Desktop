@@ -8,7 +8,7 @@ namespace Webignite.Desktop.ViewModels;
 /// without touching the rest. What is open is a <see cref="PageHost"/>: each module has its main one, and
 /// pages that can be open more than once make more with <see cref="NewHost"/>.
 /// </summary>
-public sealed partial class Module : ObservableObject
+public sealed partial class Module : ObservableObject, ICounted
 {
     private readonly Func<ViewModelBase> build;
 
@@ -127,13 +127,22 @@ public sealed partial class Module : ObservableObject
 
     public bool HasBadge => Badge > 0;
 
+    // The group it's in, or Planner, counts it too.
+    partial void OnBadgeChanged(int value) => Sidebar?.Count();
+}
+
+/// <summary>Something on the menus with a count beside it: a page (unread mail), or what holds pages and adds theirs up.</summary>
+public interface ICounted : System.ComponentModel.INotifyPropertyChanged
+{
+    int Badge { get; }
+    bool HasBadge { get; }
 }
 
 /// <summary>
 /// A heading between groups of pages in the sidebar. Clicking it folds the group up to the heading or opens
 /// it out again. A heading with no words is only a little space, e.g. above Settings, and can't fold.
 /// </summary>
-public sealed partial class NavGroup(string key, string title) : ObservableObject
+public sealed partial class NavGroup(string key, string title) : ObservableObject, ICounted
 {
     /// <summary>What the folded state is saved under, so the title can change freely.</summary>
     public string Key { get; } = key;
@@ -151,8 +160,24 @@ public sealed partial class NavGroup(string key, string title) : ObservableObjec
 
     internal SidebarViewModel? Owner { get; set; }
 
+    /// <summary>The page with everything in it as tiles (Business, Computer, Tools); null for a group without one.</summary>
+    public Module? Everything { get; set; }
+    public bool HasEverything => Everything is not null;
+    public string EverythingText => "Everything in " + Name;
+
+    /// <summary>Opens that page.</summary>
+    public IRelayCommand? OpenEverythingCommand { get; set; }
+
+    /// <summary>What its pages count together, shown on its icon, on the dock, and on the heading while it is folded.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFolded))]
+    [NotifyPropertyChangedFor(nameof(HasBadge), nameof(ShowsBadge))]
+    public partial int Badge { get; set; }
+
+    public bool HasBadge => Badge > 0;
+    public bool ShowsBadge => HasBadge && IsFolded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFolded), nameof(ShowsBadge))]
     public partial bool IsOpen { get; set; } = true;
 
     public bool IsFolded => !IsOpen;
@@ -195,4 +220,17 @@ public sealed partial class NavGroup(string key, string title) : ObservableObjec
 }
 
 /// <summary>One line in a group's list beside the folded sidebar: what it's called, its icon, and what it opens.</summary>
-public sealed record GroupEntry(string Title, string Icon, object Target);
+public sealed partial class GroupEntry(string title, string icon, object target) : ObservableObject
+{
+    public string Title { get; } = title;
+    public string Icon { get; } = icon;
+    public object Target { get; } = target;
+
+    /// <summary>Its count, when it has one.</summary>
+    public ICounted? Counts => Target as ICounted;
+
+    /// <summary>It is what is on screen. Set as the list opens.</summary>
+    [ObservableProperty] public partial bool IsCurrent { get; set; }
+
+    public bool IsSameAs(GroupEntry other) => Title == other.Title && Icon == other.Icon && ReferenceEquals(Target, other.Target);
+}
