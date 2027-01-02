@@ -177,6 +177,11 @@ public sealed class Navigator
     /// <summary>Opens the folder tidy-up on a folder and looks through it.</summary>
     public void Tidy(string folder) => TidyAction?.Invoke(folder);
 
+    internal Action<string>? LetterAction { get; set; }
+
+    /// <summary>Opens Letters with a new one to this client.</summary>
+    public void Letter(string clientId) => LetterAction?.Invoke(clientId);
+
     internal Action? EditMenuAction { get; set; }
 
     /// <summary>Opens the menu to choose what is on it.</summary>

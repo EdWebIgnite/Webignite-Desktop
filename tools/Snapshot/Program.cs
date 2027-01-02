@@ -3272,7 +3272,7 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Dispatcher.UIThread.RunJobs();
 }
 Check("Tools pinned to the menu sit under the Computer and Tools tabs, as on the ribbon, beside Files and Notes",
-    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
+    vm.Sidebar.Items.OfType<ToolLink>().Select(t => t.Group?.Key).SequenceEqual(["computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "computer", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools", "tools"])
     && vm[Page.Files].Group?.Key == "computer" && vm[Page.Notes].Group?.Key == "computer");
 vm.SelectedNav = vm.Sidebar.Items.OfType<ToolLink>().First(t => t.Kind == ToolKind.Calculator);
 var calculatorWindow = window.ShowTool(ToolKind.Calculator, services);
@@ -3669,6 +3669,18 @@ snippetWindow.Close();
     SaveWindow(tidyWindow, "tools-tidy");
     tidyWindow.Close();
     services.Settings.Tidy = new Webignite.Core.Files.TidySettings();
+}
+{
+    var clientFor = services.Clients.List()[0];
+    services.Go.Letter(clientFor.Id);
+    var lettersWindow = window.ShowTool(ToolKind.Letters, services);
+    var letters = lettersWindow.Tools.Letters;
+    letters.Subject = "Our new prices";
+    Check("Write a letter on a client starts one with their name on it, and shows its page",
+        Until(() => letters.Pages.Count == 1) && letters.To.StartsWith(clientFor.Called, StringComparison.Ordinal));
+    SaveWindow(lettersWindow, "tools-letters");
+    letters.DeleteCommand.Execute(null);
+    lettersWindow.Close();
 }
 var screenTextWindow = window.ShowTool(ToolKind.ScreenText, services);
 Check("Text from the screen names its shortcut and shows nothing until something is read",

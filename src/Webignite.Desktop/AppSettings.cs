@@ -863,6 +863,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("document-designs", value);
     }
 
+    /// <summary>The letterheads and the person's own letters to start from. Shared with the other PC.</summary>
+    public Webignite.Core.Letters.LetterSettings Letters
+    {
+        get => store.GetSetting<Webignite.Core.Letters.LetterSettings>(Webignite.Core.Letters.LetterSettings.SettingName) ?? new Webignite.Core.Letters.LetterSettings();
+        set => store.SetSetting(Webignite.Core.Letters.LetterSettings.SettingName, value);
+    }
+
     /// <summary>Designs being worked on and not saved yet, by <see cref="DocumentDesigns.Key"/>: on this PC only, and nothing is drawn with them.</summary>
     public IReadOnlyDictionary<string, DocumentDesign> DesignDrafts
     {
