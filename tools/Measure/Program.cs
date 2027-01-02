@@ -237,8 +237,9 @@ static (WeakReference Page, WeakReference View, long OpenBytes) OpenAndLeave(Mai
     Draw(window);
     var open = GC.GetTotalMemory(forceFullCollection: true);
     var page = new WeakReference(module.Main.Page);
+    // The page's own view: Mail's buttons in the ribbon are the window's, one set that the next Mail uses again.
     var view = new WeakReference(Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window)
-        .OfType<Avalonia.Controls.UserControl>().FirstOrDefault(v => ReferenceEquals(v.DataContext, module.Main.Page)));
+        .OfType<Avalonia.Controls.UserControl>().FirstOrDefault(v => v is not MailActionsView && ReferenceEquals(v.DataContext, module.Main.Page)));
     vm.Selected = vm[Page.Overview];
     Draw(window);
     vm.ReleaseIdle(TimeSpan.Zero);
@@ -253,7 +254,7 @@ static (WeakReference Page, WeakReference View) OpenAnotherAndClose(MainViewMode
     Draw(window);
     var page = new WeakReference(host.Page);
     var view = new WeakReference(Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window)
-        .OfType<Avalonia.Controls.UserControl>().FirstOrDefault(v => ReferenceEquals(v.DataContext, host.Page)));
+        .OfType<Avalonia.Controls.UserControl>().FirstOrDefault(v => v is not MailActionsView && ReferenceEquals(v.DataContext, host.Page)));
     if (!vm.Close(host))
         throw new InvalidOperationException($"The second {key} wouldn't close.");
     Draw(window);
