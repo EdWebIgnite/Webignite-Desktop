@@ -27,13 +27,19 @@
       <Setter Property="Background" Value="{DynamicResource DockHover}" />
       <Setter Property="Foreground" Value="{DynamicResource DockText}" />
     </Style>
-    <!-- The page on screen is the lit one: the dock's own colours the other way round. -->
+    <!-- Too narrow for the names (DockView.axaml.cs, Fit). -->
+    <Style Selector="Button.dockitem.iconsonly TextBlock.dockname">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- Back, greyed out while there is nowhere to go back to. -->
     <Style Selector="Button.dockitem.dockback:disabled">
       <Setter Property="Opacity" Value="0.4" />
     </Style>
     <Style Selector="Button.dockitem.dockback:disabled /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource DockText}" />
     </Style>
+    <!-- The page on screen is the lit one: the dock's own colours the other way round. -->
     <Style Selector="Button.dockitem.current">
       <Setter Property="Background" Value="{DynamicResource DockText}" />
       <Setter Property="Foreground" Value="{DynamicResource DockSolid}" />
@@ -160,10 +166,31 @@
           </StackPanel>
         </Button>
       </DataTemplate>
+      <DataTemplate x:Key="Notifications" x:DataType="vm:BarItem">
+        <Button Classes="baritem" ToolTip.Tip="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).NotificationsTip}">
+          <Button.Flyout>
+            <Flyout Placement="Top" Opened="NotificationsOpened" />
+          </Button.Flyout>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:Icon Data="{StaticResource Icon.Bell}" Size="15" VerticalAlignment="Center" />
+            <Border Classes="barcount" VerticalAlignment="Center" IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).HasUnseenNotifications}">
+              <TextBlock Text="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).UnseenNotifications}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+            </Border>
+          </StackPanel>
+        </Button>
+      </DataTemplate>
+      <DataTemplate x:Key="Browser" x:DataType="vm:BarItem">
+        <Button Classes="baritem" Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenBrowserCommand}" ToolTip.Tip="Browser: open a website in a window of its own">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:Icon Data="{StaticResource Icon.Browser}" Size="15" VerticalAlignment="Center" />
+            <TextBlock Text="Browser" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </DataTemplate>
     </c:BarTemplates>
   </UserControl.Resources>
   <!-- Right-clicking anything here opens one menu, made as it is asked for (DockView.axaml.cs). -->
-  <Grid ColumnDefinitions="*,Auto,*" Margin="12,6,12,12" ContextRequested="Asked">
+  <Grid x:Name="Board" ColumnDefinitions="*,Auto,*" Margin="12,6,12,12" ContextRequested="Asked">
     <Border Grid.Column="0" Classes="glass left" Classes.floating="{Binding DockBarPart.DockFloats}" Margin="0,0,10,0" IsVisible="{Binding DockBarPart.HasBarLeft}">
       <ItemsControl ItemsSource="{Binding DockBarPart.BarLeft}" ItemTemplate="{StaticResource BarItemTemplate}" HorizontalAlignment="Left">
         <ItemsControl.ItemsPanel>
@@ -171,14 +198,14 @@
         </ItemsControl.ItemsPanel>
       </ItemsControl>
     </Border>
-    <Border Grid.Column="1" Classes="dock">
-      <StackPanel Orientation="Horizontal" Spacing="4">
+    <Border x:Name="DockCard" Grid.Column="1" Classes="dock">
+      <StackPanel x:Name="Strip" Orientation="Horizontal" Spacing="4">
         <!-- Back within the page on screen, when there are no tabs across the top to carry it. -->
         <Button Classes="dockitem dockback" Command="{Binding BackCommand}" IsEnabled="{Binding Current.CanGoBack}" IsVisible="{Binding !MenuPart.HasTopTabs}"
                 ToolTip.Tip="Back within this page (Esc)">
           <StackPanel Spacing="4">
             <c:Icon Data="{StaticResource Icon.Back}" Size="20" HorizontalAlignment="Center" />
-            <TextBlock Text="Back" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" />
+            <TextBlock Classes="dockname" Text="Back" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" />
           </StackPanel>
         </Button>
         <Border Width="1" Margin="4,10" Background="{DynamicResource DockLine}" IsVisible="{Binding !MenuPart.HasTopTabs}" />
@@ -193,10 +220,10 @@
                 <Panel>
                   <StackPanel Spacing="4">
                     <c:Icon Data="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Size="20" HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="dockname" Text="{Binding Title}" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                  <Border Classes="badge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,0,0" MinWidth="18" Padding="5,1" IsVisible="{Binding Module.HasBadge, FallbackValue=False}">
-                    <TextBlock Text="{Binding Module.Badge, FallbackValue=''}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+                  <Border Classes="badge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,0,0" MinWidth="18" Padding="5,1" IsVisible="{Binding Counts.HasBadge, FallbackValue=False}">
+                    <TextBlock Text="{Binding Counts.Badge, FallbackValue=''}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
                   </Border>
                 </Panel>
               </Button>
@@ -204,10 +231,35 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Border Width="1" Margin="4,10" Background="{DynamicResource DockLine}" />
-        <Button Classes="dockitem" Command="{Binding MenuPart.ToggleMenuCommand}" ToolTip.Tip="Every page, tool and project (Ctrl+M)">
+        <Button x:Name="More" Classes="dockitem" Command="{Binding MenuPart.ToggleMenuCommand}" ToolTip.Tip="Every page, tool and project (Ctrl+M)">
+          <Panel>
+            <StackPanel Spacing="4">
+              <c:Icon Data="{StaticResource Icon.Tiles}" Size="20" HorizontalAlignment="Center" />
+              <TextBlock Classes="dockname" Text="More" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" />
+            </StackPanel>
+            <!-- With no tabs across the top the bell is on the whole menu, so what is new under it is counted here. -->
+            <Border Classes="badge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,0,0" MinWidth="18" Padding="5,1">
+              <Border.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="MenuPart.HasNoTabs" />
+                  <Binding Path="HasUnseenNotifications" />
+                </MultiBinding>
+              </Border.IsVisible>
+              <TextBlock Text="{Binding UnseenNotifications}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+            </Border>
+          </Panel>
+        </Button>
+        <!-- An update that is ready, when there are no tabs across the top to say so. -->
+        <Button Classes="dockitem" Command="{Binding Updates.RestartCommand}" ToolTip.Tip="{Binding Updates.RestartText}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="MenuPart.HasNoTabs" />
+              <Binding Path="Updates.IsReady" />
+            </MultiBinding>
+          </Button.IsVisible>
           <StackPanel Spacing="4">
-            <c:Icon Data="{StaticResource Icon.Tiles}" Size="20" HorizontalAlignment="Center" />
-            <TextBlock Text="More" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" />
+            <c:Icon Data="{StaticResource Icon.Download}" Size="20" HorizontalAlignment="Center" />
+            <TextBlock Classes="dockname" Text="Update" FontSize="{DynamicResource Text11}" HorizontalAlignment="Center" />
           </StackPanel>
         </Button>
       </StackPanel>

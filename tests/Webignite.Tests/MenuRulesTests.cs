@@ -173,7 +173,7 @@ public sealed class MenuRulesTests
         var bare = DockBar.Shown([], []);
         Assert.Empty(bare.All);
 
-        var saved = DockBar.Shown(["Clock", "Gone", "Chat"], ["Chat", "Search", "Clock", "7"]);
+        var saved = DockBar.Shown(["Clock", "Gone", "Chat"], ["Chat", "Search", "Clock", "99"]);
         Assert.Equal([BarWidget.Clock, BarWidget.Chat], saved.Left);
         Assert.Equal([BarWidget.Search], saved.Right); // one saved on both sides stays where it comes first
 
@@ -188,7 +188,7 @@ public sealed class MenuRulesTests
     public void Things_beside_the_dock_are_added_moved_across_and_taken_off()
     {
         var bar = DockBar.Usual;
-        Assert.Equal([BarWidget.Search, BarWidget.QuickNote], DockBar.Available(bar));
+        Assert.Equal([BarWidget.Search, BarWidget.QuickNote, BarWidget.Notifications, BarWidget.Browser], DockBar.Available(bar));
 
         bar = DockBar.Add(bar, BarWidget.Search, BarSide.Right);
         Assert.Equal([BarWidget.Sync, BarWidget.Chat, BarWidget.Clock, BarWidget.Search], bar.Right);

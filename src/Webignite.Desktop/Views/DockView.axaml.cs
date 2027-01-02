@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Webignite.Desktop.ViewModels;
 
 namespace Webignite.Desktop.Views;
@@ -24,7 +25,18 @@ public partial class DockView : UserControl
         InitializeComponent();
         Looks.Attach(this, "Menu");
         clock.Tick += (_, _) => Main?.DockBarPart.TickClock();
-        // As in the sidebar: a page with Ctrl held, or with the middle button, opens in a tab of its own.
+        SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+                Fit();
+        };
+        // What is on it, or Back and the update beside them, changed: laid out anew once their buttons are made.
+        Strip.LayoutUpdated += (_, _) =>
+        {
+            if (!Buttons().SequenceEqual(fitted))
+                Fit();
+        };
+        // A page with Ctrl held opens in a tab of its own, and with the middle button in a window.
         AddHandler(PointerPressedEvent, NewTabPressed, RoutingStrategies.Tunnel);
         // Anything on the dock can be dragged along it to another place.
         Controls.DragReorder.Attach(DockItems, new Controls.DragRules
@@ -42,6 +54,40 @@ public partial class DockView : UserControl
     }
 
     private MainViewModel? Main => DataContext as MainViewModel;
+
+    /// <summary>A button narrower than this has its icon only; its name is in the tip.</summary>
+    private const double RoomForName = 58;
+
+    private List<Button> fitted = [];
+
+    private IEnumerable<Button> Buttons() => Strip.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("dockitem") && b.IsEffectivelyVisible);
+
+    // A dock with more on it than the window is wide for: its buttons share the room there is, names going first, so
+    // Back and More never fall off the ends. With room again they are as wide as the style has them.
+    private void Fit()
+    {
+        var buttons = Buttons().ToList();
+        fitted = buttons;
+        if (buttons.Count == 0 || Bounds.Width <= 0)
+            return;
+        buttons.ForEach(b => b.ClearValue(WidthProperty));
+        var gaps = Strip.Spacing * (buttons.Count + Strip.Children.OfType<Border>().Count(line => line.IsVisible));
+        var lines = Strip.Children.OfType<Border>().Where(line => line.IsVisible).Sum(line => line.Width + line.Margin.Left + line.Margin.Right);
+        var room = Bounds.Width - Board.Margin.Left - Board.Margin.Right - DockCard.Padding.Left - DockCard.Padding.Right - gaps - lines;
+        var each = Math.Floor(room / buttons.Count);
+        var tight = each < buttons[0].Width;
+        if (tight)
+            buttons.ForEach(b => b.Width = Math.Max(28, each));
+        buttons.ForEach(b => b.Classes.Set("iconsonly", tight && each < RoomForName));
+    }
+
+    // The bell beside the dock: the kept notes, made the first time the list opens, and nothing in it is new any more.
+    private void NotificationsOpened(object? sender, EventArgs e)
+    {
+        if (sender is Flyout { Content: null } flyout)
+            flyout.Content = new NotificationsList { DataContext = Main };
+        Main?.NotificationsSeen();
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -73,7 +119,11 @@ public partial class DockView : UserControl
                 items.Add(Item("Open in a new window", () => main.OpenInWindow(page)));
                 items.Add(new Separator());
             }
-            items.Add(Item("Take off the dock", () => main.MenuPart.TakeOffDockCommand.Execute(entry), entry.CanTakeOff));
+            // A row in one of the dock's lists may not be on the dock itself.
+            if (entry.CanTakeOff || main.MenuPart.IsOnDock(entry))
+                items.Add(Item("Take off the dock", () => main.MenuPart.TakeOffDockCommand.Execute(entry), entry.CanTakeOff));
+            else if (entry.PageKey is not null)
+                items.Add(Item("Put on the dock", () => main.MenuPart.AddToDockCommand.Execute(entry), main.MenuPart.CanGoOnDock(entry)));
         }
         if (clicked is BarItem bar)
         {
@@ -120,7 +170,7 @@ public partial class DockView : UserControl
         var rows = new ItemsControl { ItemTemplate = new FuncDataTemplate<MenuEntry>((entry, _) => Row(entry), supportsRecycling: false) };
         var title = new TextBlock { Text = group.Title, Margin = new Thickness(10, 4, 10, 8) };
         title.Classes.Add("grouptitle");
-        void Fill() => rows.ItemsSource = main.MenuPart.OnDock(key)?.Inside ?? [];
+        void Fill() => rows.ItemsSource = main.MenuPart.ListOf(key);
         Fill();
         rows.AddHandler(Button.ClickEvent, (_, e) =>
         {
@@ -165,7 +215,7 @@ public partial class DockView : UserControl
         }
         else
         {
-            // A project with no picture of its own: a dot, as the sidebar gives it.
+            // A project with no picture of its own: a dot, as the side menu gives it.
             mark = new Border { Child = new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 6 } };
             mark.Classes.Add("groupdot");
         }

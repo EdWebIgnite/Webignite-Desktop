@@ -3225,9 +3225,23 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Dispatcher.UIThread.RunJobs();
     Check("A Planner page brings up Planner's own list in the side menu", vm.Sidebar.IsPlanner && vm.Sidebar.PlannerItems.Count > 0);
     Save("menu-side-planner");
+    var sidePlan = vm.Sidebar.PlannerShown.OfType<NavHeading>().First(h => h.Title == "PLAN");
+    sidePlan.ToggleFoldCommand.Execute(null);
+    Check("Plan folds in Planner's list", sidePlan.IsFolded && !vm.Sidebar.PlannerShown.Contains(vm[Page.Calendar]));
+    sidePlan.ToggleFoldCommand.Execute(null);
     vm.Sidebar.BackCommand.Execute(null);
     Check("The arrow goes back to the main list and leaves the page on screen", !vm.Sidebar.IsPlanner && vm.Selected.Key == Page.Projects);
     Open(Page.Overview);
+    foreach (var key in new[] { "mail", "computer" })
+        vm.Sidebar.Items.OfType<NavGroup>().First(g => g.Key == key).ToggleFoldCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Save("menu-side-folded");
+    foreach (var group in vm.Sidebar.Items.OfType<NavGroup>().Where(g => g.IsFolded).ToList())
+        group.ToggleFoldCommand.Execute(null);
+    vm.MenuPart.ToggleMenuCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Save("menu-side-everything");
+    vm.MenuPart.CloseMenuCommand.Execute(null);
     vm.Sidebar.ToggleCommand.Execute(null);
     Dispatcher.UIThread.RunJobs();
     Check("The side menu folds to icons", vm.Sidebar.IsIcons && vm.Sidebar.IconPages.Count > 0);
@@ -3236,6 +3250,24 @@ Check("A new install opens with the dock as its menu", startsWithDock);
     Check("Then tucks away to a thin strip", vm.Sidebar.IsHidden);
     vm.Sidebar.ToggleCommand.Execute(null);
     Check("And comes back with its names", vm.Sidebar.IsFull);
+    // The dock alone, full, in the smallest window, and the whole menu over it with what the tabs would hold.
+    var sideLook = services.Settings.Appearance;
+    services.Settings.Appearance = sideLook with { Places = MenuPlaces.Dock, Dock = ["Overview", "Mail", "Contacts", "Home", "Billing", "Studio", "Files", "Notes", "Pdf", "Markup", "MyPages", "Settings"] };
+    window.Width = 680;
+    Dispatcher.UIThread.RunJobs();
+    Check("A full dock fits the smallest window", window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().Where(b => b.Classes.Contains("dockitem") && b.IsEffectivelyVisible)
+        .All(b => b.TranslatePoint(default, window) is { } at && at.X >= 0 && at.X + b.Bounds.Width <= 680));
+    Save("menu-dock-full-narrow");
+    window.Width = 1000;
+    Dispatcher.UIThread.RunJobs();
+    Save("menu-dock-full");
+    vm.MenuPart.ToggleMenuCommand.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Save("menu-dock-alone-everything");
+    vm.MenuPart.CloseMenuCommand.Execute(null);
+    window.Width = 1280;
+    services.Settings.Appearance = sideLook;
+    Dispatcher.UIThread.RunJobs();
     services.Settings.Appearance = services.Settings.Appearance with { Places = placesBefore };
     Dispatcher.UIThread.RunJobs();
 }
@@ -6151,9 +6183,9 @@ SaveLooks("projects");
         vm.MenuPart.PickFromMenuCommand.Execute(vm.MenuPart.Dock.Single(e => e.PageKey == "Home"));
         Dispatcher.UIThread.RunJobs();
         var myDayPage = (ProjectsViewModel)vm.Current.Page;
-        Check("Planner on the dock opens My day, and Planner's menu has My day, Inbox, Projects, Lists, Calendar, Briefs, Find a time, Renewals and, tucked at the end, Time",
+        Check("Planner on the dock opens My day, and Planner's menu has My day, Projects, Lists, Calendar, Briefs, Find a time, Renewals and, tucked at the end, Time (Inbox waits for someone to share with)",
             vm.Selected.Key == Page.Home && vm.Selected.InPlanner && myDayPage.IsMyDay && myDayPage.IsMyTasks
-            && vm.Sidebar.PlannerItems.OfType<Module>().Select(m => m.Title).SequenceEqual(["My day", "Inbox", "Projects", "Lists", "Calendar", "Briefs", "Find a time", "Renewals", "Time"])
+            && vm.Sidebar.PlannerItems.OfType<Module>().Select(m => m.Title).SequenceEqual(["My day", "Projects", "Lists", "Calendar", "Briefs", "Find a time", "Renewals", "Time"])
             && !vm.Sidebar.PlannerItems.OfType<ProjectLink>().Any(l => l.Kind == ProjectLinkKind.MyTasks));
         Check("My day says the day, then lists my tasks by when they're due, with nothing of the old Home left", myDayPage.MyHeading == "My day"
             && myDayPage.MyDayLine.EndsWith(DateTime.Today.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture) + ".", StringComparison.Ordinal)

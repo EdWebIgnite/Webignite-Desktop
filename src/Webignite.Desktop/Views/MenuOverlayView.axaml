@@ -65,6 +65,16 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="10,0,0,0" />
     </Style>
+    <Style Selector="Border.menucount">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="MinWidth" Value="18" />
+      <Setter Property="Padding" Value="5,1" />
+    </Style>
+    <Style Selector="Border.menucount > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
     <Style Selector="Button.menuentry.current">
       <Setter Property="Background" Value="{DynamicResource TableHead}" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -93,6 +103,71 @@
           <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap"
                      Text="Click one to take it off; click one under Available to put it back. Drag to change the order. What is off can still be found with search (Ctrl+K), and shortcuts still work." />
         </StackPanel>
+      </DockPanel>
+      <!-- With no tabs across the top: what sits beside them, and the version. -->
+      <DockPanel DockPanel.Dock="Top" Margin="10,0,10,14">
+        <DockPanel.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="MenuPart.HasNoTabs" />
+            <Binding Path="MenuPart.IsMenuBrowsing" />
+          </MultiBinding>
+        </DockPanel.IsVisible>
+        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Spacing="2" Margin="16,0,0,0">
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Updates.VersionText}" HorizontalAlignment="Right" />
+          <Button Classes="link" FontSize="{DynamicResource Text11}" Padding="0" HorizontalAlignment="Right"
+                  Content="Check for updates" Command="{Binding Updates.CheckNowCommand}">
+            <Button.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="Updates.CanUpdate" />
+                <Binding Path="!Updates.IsReady" />
+              </MultiBinding>
+            </Button.IsVisible>
+          </Button>
+          <TextBlock Classes="muted" FontSize="{DynamicResource Text11}" Text="{Binding Updates.CheckNote}" HorizontalAlignment="Right"
+                     IsVisible="{Binding Updates.CheckNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <WrapPanel ItemSpacing="6" LineSpacing="6" VerticalAlignment="Center">
+          <Button Classes="primary" Command="{Binding Updates.RestartCommand}" Content="{Binding Updates.RestartText}" IsVisible="{Binding Updates.IsReady}" />
+          <Button Classes="quiet" Command="{Binding MenuPart.FromMenuCommand}" CommandParameter="search" ToolTip.Tip="Search everything (Ctrl+K)">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Data="{StaticResource Icon.Search}" Size="15" VerticalAlignment="Center" />
+              <TextBlock Text="Search" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="Bell" Classes="quiet" ToolTip.Tip="{Binding NotificationsTip}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedLeft" Opened="NotificationsOpened" />
+            </Button.Flyout>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Data="{StaticResource Icon.Bell}" Size="15" VerticalAlignment="Center" />
+              <TextBlock Text="Notifications" VerticalAlignment="Center" />
+              <Border Classes="menucount" IsVisible="{Binding HasUnseenNotifications}" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UnseenNotifications}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+              </Border>
+            </StackPanel>
+          </Button>
+          <Button Classes="quiet" Command="{Binding MenuPart.FromMenuCommand}" CommandParameter="browser" ToolTip.Tip="Browser: open a website in a window of its own">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Data="{StaticResource Icon.Browser}" Size="15" VerticalAlignment="Center" />
+              <TextBlock Text="Browser" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="quiet" Command="{Binding MenuPart.FromMenuCommand}" CommandParameter="chat" ToolTip.Tip="{Binding ChatPartnerTip}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Data="{StaticResource Icon.Chat}" Size="15" VerticalAlignment="Center" />
+              <TextBlock Text="Chat" VerticalAlignment="Center" />
+              <Border Classes="menucount" IsVisible="{Binding HasChatUnread}" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ChatUnread}" FontSize="{DynamicResource Text10}" FontWeight="SemiBold" />
+              </Border>
+            </StackPanel>
+          </Button>
+          <Button Classes="quiet" Command="{Binding SyncNowCommand}" ToolTip.Tip="{Binding SyncTip}" IsEnabled="{Binding !IsSyncing}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Data="{StaticResource Icon.Reload}" Size="15" VerticalAlignment="Center" />
+              <TextBlock Text="Sync now" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </WrapPanel>
       </DockPanel>
       <!-- What has been taken off, always in view while editing, to put back with a click or a drag -->
       <Border DockPanel.Dock="Bottom" Classes="available" IsVisible="{Binding MenuPart.IsMenuEditing}">

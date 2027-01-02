@@ -13,8 +13,7 @@ public partial class MainWindow
 {
     private void WireSplit(MainViewModel main)
     {
-        foreach (var list in new[] { Nav, PlannerNav, NavIcons })
-            list.AddHandler(PointerPressedEvent, NavPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        WireSideMenu(main);
         main.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MainViewModel.Beside) or nameof(MainViewModel.BesideOnLeft))

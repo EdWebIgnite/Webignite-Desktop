@@ -1873,3 +1873,45 @@ signing in, notifications, reminders, widgets, sharing to Ignis, and the parts o
 Opening from a notification, a widget or another app, Back and the tabs, archiving, moving and undoing several mails at once, picking, filters, sorting and search, conversations, mails that
 don't go and drafts kept while Ignis is out of sight, snoozing, the lock and the recent apps picture, numbers and PDFs of invoices, invoices through Xero, signing out with work not sent yet,
 mailboxes coming from the PC, reminders after a restart or in another time zone, updates, swiping against scrolling, and moving between screens.
+
+### The side menu and the dock
+
+Read: the side menu in its three widths (names, icons, tucked away) and Planner's list in it, the dock, its pop-up lists and what sits beside it, the whole menu behind More, the rules in
+Core, and the styles. The side menu was also clicked through in the real window. Both were held against the tabs across the top, to see what those offer that these don't.
+
+#### Medium
+
+- **X110 (fixed). A group on the side menu doesn't fold.** Clicking MAIL, PLANNER or another heading did nothing, though it has an arrow and a hand for a pointer. Only its right-click
+  menu folded it. Lost when the side menu came back (`MainWindow.Side.cs`). Shown.
+- **X111 (fixed). In a window narrower than 900 the button that folds the side menu, and Ctrl+B, do nothing** on two presses out of three: the icons show because the window is narrow, and the
+  press only changed what was saved (`Sidebar.Toggle`). Shown.
+- **X112 (fixed). Back from Planner's list, then Planner again: the list doesn't come back,** and until then nothing on the menu is marked as the page you are on. Shown.
+- **X113 (fixed). A tool on the side menu (Calculator, say) opens on one click and not on the next.** Shown.
+- **X114 (fixed). Changing the dock throws away what isn't showing on it just then:** a page you took off the menu, or one of a feature that is switched off, is gone from the dock for good
+  once anything on it is moved, added or taken off (`MainMenuPart.DockNow`).
+- **X115 (fixed). A full dock is wider than a small window,** so its ends, Back and More with them, are cut off (`DockView`).
+- **X116 (fixed). With the dock alone there is no bell, no Browser, no "Update to ...: restart" and no version or Check for updates,** as all of those sit by the tabs across the top.
+
+#### Low
+
+- **X117 (fixed). What the tabs offer and the side menu doesn't:** the Browser, and every page (Ctrl+M) as something to click. With no tabs, a tool that isn't pinned could only be found with
+  search, as the pages with everything in Business, Computer and Tools open from the tabs alone. The dock by itself had the same gap.
+- **X118 (fixed). "Update to ...: restart" isn't there while the side menu is folded to icons.**
+- **X119 (fixed). Counts go missing.** Unread mail isn't seen once Mail is folded, nor on a group's icon or in its list; what is new in Inbox isn't on Planner; on the dock neither a group nor
+  Planner has a count.
+- **X120 (fixed). The side menu can't be put in order by dragging,** as the dock and the whole menu can. Lost with X110.
+- **X121 (fixed). Move up and Move down that seem to do nothing:** My pages had to pass each of Planner's hidden pages to get above Planner, and in Planner's own list a page could be moved to
+  where it still shows in the same place.
+- **X122 (fixed). WORK and PLAN in Planner's list look as if they fold, and don't.**
+- **X123 (fixed). Inbox is in Planner's list with nobody to share with.** The tabs leave it out until there is.
+- **X124 (fixed). A list on the dock can be old:** a project made or renamed while the page stays the same isn't in Planner's list until you go to another page.
+- **X125 (fixed). Small ones.** Ctrl+click and middle click do nothing on Planner, nor in a group's list by its icon. The arrow keys open each page, and each tool, they pass. A heading stays
+  when nothing under it is on the menu. In a low window Settings is out of sight with nothing to say the list goes on. The whole menu stays open over a page opened with a shortcut. Tips still say "sidebar".
+- **X126 (fixed). Words on the side menu that can't be read.** The Planner heading with its arrow, above Planner's list, and the Back arrow among the icons while there is nothing to go back to, are black on the dark menu. So is Back on the dock, when the dock is the only menu.
+  `src/Webignite.Desktop/Styles/SideMenu.axaml`, `src/Webignite.Desktop/Views/DockView.axaml`
+
+#### Checked and fine
+
+What is saved of the side menu and the dock and read back, an older PC's menu carried over, Overview first and Settings always there, taking pages off and putting them back, features and the
+assistant tools switched on and off, the running timer, chat, sync and search on the side menu, opening beside or in a new window from the dock, the dock floating over the page, and which
+things sit beside it.
