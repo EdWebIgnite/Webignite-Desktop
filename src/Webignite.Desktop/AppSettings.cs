@@ -446,6 +446,13 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("snippets", value);
     }
 
+    /// <summary>The folder tidy-up's rules and the folder it looks through.</summary>
+    public Webignite.Core.Files.TidySettings Tidy
+    {
+        get => store.GetSetting<Webignite.Core.Files.TidySettings>("folder-tidy") ?? new Webignite.Core.Files.TidySettings();
+        set => store.SetSetting("folder-tidy", value);
+    }
+
     /// <summary>The programs, folders and websites on the launcher.</summary>
     public Webignite.Core.Tools.LauncherSettings Launcher
     {

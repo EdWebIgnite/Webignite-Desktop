@@ -39,6 +39,14 @@ public static class WhatsNew
             "On a Mac, Settings, Help and what's new has a switch to get new versions first, before they go to everyone.",
         ],
         []),
+        new("2027-01-02-private-pdfs",
+        [
+            "In PDF tools, Black out hides names, ID, bank and card numbers or anything you draw a box over. What is under the black is taken out of the file when you save.",
+            "PDF tools can lock a PDF with a password, and open one that has a password.",
+            "Folder tidy-up, under Computer, goes through the files lying loose in Downloads (or any folder) and shows where each belongs, by the client, project or invoice number in its name and by rules of your own. Nothing moves until you click, and it can be put back.",
+            "My pages on the top bar opens a list with a page on each line, and New page always in view.",
+        ],
+        [Settings]),
         new("2027-01-02-feedback",
         [
             "When you tick off a milestone, or the last task under a heading, Ignis offers a mail that asks the client how it went. Right-click their reply and pick This is feedback for, then type the rating on the project's Client tab. All projects shows the latest rating.",

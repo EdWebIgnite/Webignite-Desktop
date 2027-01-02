@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -136,15 +138,61 @@ public partial class PdfView : FullBleedView
             pdf.Open([.. files.Select(f => f.TryGetLocalPath()).OfType<string>()]).Forget("Opening PDFs", tell: true);
     }
 
+    // The black out and password lists close once something in them is picked.
+    private void CloseFlyout(object? sender, RoutedEventArgs e) => (sender as Control)?.FindLogicalAncestorOfType<Popup>()?.Close();
+
+    private void UsePassword(object? sender, RoutedEventArgs e)
+    {
+        if (Pdf?.UsePassword() == true)
+            CloseFlyout(sender, e);
+    }
+
+    private void UnlockKey(object? sender, KeyEventArgs e)
+    {
+        if (Pdf?.Unlocking is not { } unlocking || e.Key is not (Key.Enter or Key.Escape))
+            return;
+        (e.Key == Key.Enter ? unlocking.OpenCommand : (System.Windows.Input.ICommand)unlocking.CancelCommand).Execute(null);
+        e.Handled = true;
+    }
+
     // Filling in: a click on the page puts down text, the date or the signature.
 
     private void PagePressed(object? sender, PointerPressedEventArgs e)
     {
         if (Pdf?.Filling is not { } filling || e.Source != FillPage && e.Source is not Image)
             return;
-        var at = e.GetPosition(FillPage);
-        var row = filling.PlaceAt(at.X / FillPage.Bounds.Width, at.Y / FillPage.Bounds.Height);
-        e.Handled = row is not null;
+        var (x, y) = OnPage(e);
+        if (filling.IsBlack)
+        {
+            black = (filling.BlackFrom(x, y), x, y);
+            e.Pointer.Capture(FillPage);
+            e.Handled = true;
+            return;
+        }
+        e.Handled = filling.PlaceAt(x, y) is not null;
+    }
+
+    // A black box is dragged from corner to corner.
+    private (PdfStampRow Row, double X, double Y)? black;
+
+    private (double X, double Y) OnPage(PointerEventArgs e) =>
+        (e.GetPosition(FillPage).X / FillPage.Bounds.Width, e.GetPosition(FillPage).Y / FillPage.Bounds.Height);
+
+    private void PageDragged(object? sender, PointerEventArgs e)
+    {
+        if (black is not { } drawing || Pdf?.Filling is not { } filling)
+            return;
+        var (x, y) = OnPage(e);
+        filling.Stretch(drawing.Row, (drawing.X, drawing.Y), x, y);
+    }
+
+    private void PageLetGo(object? sender, PointerReleasedEventArgs e)
+    {
+        if (black is not { } drawing)
+            return;
+        black = null;
+        e.Pointer.Capture(null);
+        Pdf?.Filling?.Drawn(drawing.Row);
     }
 
     private void StampTextShown(object? sender, VisualTreeAttachmentEventArgs e)

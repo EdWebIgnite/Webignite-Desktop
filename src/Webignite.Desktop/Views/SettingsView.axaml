@@ -973,7 +973,13 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="card" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding ProjectMails.Shows}">
+    <Border Classes="card" MaxWidth="760" HorizontalAlignment="Left">
+      <Border.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="ShowEmails" />
+          <Binding Path="ProjectMails.Shows" />
+        </MultiBinding>
+      </Border.IsVisible>
       <StackPanel Spacing="12">
         <TextBlock Classes="h2" Text="Project mails" />
         <TextBlock Classes="muted" TextWrapping="Wrap"

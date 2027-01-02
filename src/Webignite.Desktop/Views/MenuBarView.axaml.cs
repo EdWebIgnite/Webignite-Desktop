@@ -34,9 +34,7 @@ public partial class MenuBarView : UserControl
     // Made each time it opens, so it lists the pages as they are now; picking one closes it.
     private void MyPagesOpened(object? sender, EventArgs e)
     {
-        if (sender is not Flyout flyout || DataContext is not MainViewModel main || TopLevel.GetTopLevel(this) is not MainWindow window)
-            return;
-        var items = main.MyPagesItems().Select(i => new DrawerItem(i.Title, i.Icon, () => i.OpenCommand.Execute(null), flyout.Hide, i.PopOut)).ToList();
-        flyout.Content = window.DrawerCard(items);
+        if (sender is Flyout flyout && DataContext is MainViewModel main)
+            flyout.Content = new MyPagesMenuView { DataContext = main.MyPagesMenu(flyout.Hide) };
     }
 }
