@@ -14,6 +14,7 @@ public enum Feature
     Forms,
     Feedback,
     ProjectLinks,
+    TimelinePhases,
 }
 
 /// <summary>One feature as Settings lists it: the key it is stored under, its name, a line on what it is, and the assistants' tools that belong to it.</summary>
@@ -30,6 +31,7 @@ public static class FeatureCatalogue
         new(Feature.ProjectGlance, "project-glance", "All projects at a glance", "Every running project in one table: status, next milestone, progress, due date and who's on it.", []),
         new(Feature.ProjectPeople, "project-people", "People on projects", "The client's people on each project, with their role and who gets updates.", []),
         new(Feature.ProjectLinks, "project-links", "Waiting on other projects", "A task can wait on a task in another project, not only in its own.", []),
+        new(Feature.TimelinePhases, "timeline-phases", "Phases on the Timeline", "A project's headings as phases that fold up, milestones as diamonds, and a zoom from weeks to quarters for long projects.", []),
         new(Feature.ClientNeeds, "client-needs", "Needed from the client", "What each project is waiting on from its client, and a mail with the list.", []),
         new(Feature.Forms, "forms", "Forms and surveys", "Forms run for a project in another tool, such as Google Forms: who they're for, when they close, and a summary of the results.", []),
         new(Feature.Feedback, "feedback", "Feedback from the client", "Offers a mail that asks the client how it went when a milestone or phase is done, and keeps their replies and ratings with the project.", []),

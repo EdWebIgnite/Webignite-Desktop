@@ -5673,6 +5673,14 @@ SaveLooks("projects");
         var arrows = window.GetVisualDescendants().OfType<Avalonia.Controls.Canvas>().First(c => c.Name == "TimelineArrows");
         Check("The timeline draws an arrow from a task to the one waiting on it", arrows.Children.Count == 1);
         Save("projects-timeline");
+        // Zoomed out to quarters with the phases folded, and back.
+        projectsPage.TimelinePart.ZoomToCommand.Execute(Webignite.Core.Projects.TimelineZoom.Quarters);
+        projectsPage.TimelinePart.FoldAllCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Check("The timeline's phases fold to a bar each", projectsPage.TimelinePart.TimelineLanes.Where(l => l.HasPhase).All(l => l.IsFolded && l.Bars.Count == 0) && projectsPage.TimelinePart.AnyPhases);
+        Save("projects-timeline-quarters");
+        projectsPage.TimelinePart.FoldAllCommand.Execute(null);
+        projectsPage.TimelinePart.ZoomToCommand.Execute(Webignite.Core.Projects.TimelineZoom.Weeks);
         // Another page and back: the view is made again for bars already there, and still draws the arrow.
         Open(Page.Invoices);
         Dispatcher.UIThread.RunJobs();

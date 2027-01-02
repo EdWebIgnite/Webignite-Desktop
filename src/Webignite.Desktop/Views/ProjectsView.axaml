@@ -398,7 +398,7 @@
       <Setter Property="BorderThickness" Value="0,0,1,0" />
       <Setter Property="Opacity" Value="0.6" />
     </Style>
-    <Style Selector="#ProjectArea Border.todayline">
+    <Style Selector="#ProjectArea Border.timelinetoday">
       <Setter Property="Width" Value="2" />
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="Background" Value="{DynamicResource DropMark}" />
@@ -419,6 +419,56 @@
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Cursor" Value="SizeWestEast" />
       <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="#ProjectArea Border.timelinebar.milestone">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="#ProjectArea Path.diamond">
+      <Setter Property="Data" Value="M 9,0 L 18,9 L 9,18 L 0,9 Z" />
+      <Setter Property="Stroke" Value="{DynamicResource Surface}" />
+      <Setter Property="StrokeThickness" Value="1.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="#ProjectArea Button.diamondbutton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="#ProjectArea Button.diamondbutton.done">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="#ProjectArea Button.diamondbutton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- A phase's own bar: the project's colour, lighter, and a stronger part for what is done -->
+    <Style Selector="#ProjectArea Border.phasebar">
+      <Setter Property="Height" Value="12" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Opacity" Value="0.3" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="#ProjectArea Border.phasebar.filled">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="#ProjectArea Button.timelinephase">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="#ProjectArea Button.timelinephase:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="#ProjectArea Border.timelinebar.done">
       <Setter Property="Opacity" Value="0.5" />
@@ -1839,27 +1889,42 @@
 
           <!-- The Timeline tab, as Asana's: days across the top, a row per dated task under its heading, today marked;
                drag a bar to move it or its ends to stretch it, and drag a task with no date from Unscheduled onto a day. -->
-          <Grid ColumnDefinitions="*,16,230" IsVisible="{Binding IsTimeline}">
-            <Border Classes="timelineframe">
+          <Grid ColumnDefinitions="*,16,230" RowDefinitions="Auto,*" IsVisible="{Binding IsTimeline}">
+            <!-- How far it's zoomed out, folding every phase at once, and back to today -->
+            <WrapPanel Orientation="Horizontal" IsVisible="{Binding TimelinePart.HasPhases}" Margin="0,0,0,8">
+              <Button Classes="viewtab" Classes.on="{Binding TimelinePart.IsWeeks}" Content="Weeks" Command="{Binding TimelinePart.ZoomToCommand}" CommandParameter="{x:Static core:TimelineZoom.Weeks}" ToolTip.Tip="A column for each day" />
+              <Button Classes="viewtab" Classes.on="{Binding TimelinePart.IsMonths}" Content="Months" Command="{Binding TimelinePart.ZoomToCommand}" CommandParameter="{x:Static core:TimelineZoom.Months}" ToolTip.Tip="A column for each week" />
+              <Button Classes="viewtab" Classes.on="{Binding TimelinePart.IsQuarters}" Content="Quarters" Command="{Binding TimelinePart.ZoomToCommand}" CommandParameter="{x:Static core:TimelineZoom.Quarters}" ToolTip.Tip="A column for each month" />
+              <Button Classes="quiet listtool" Content="Today" Command="{Binding TimelinePart.ToTodayCommand}" Margin="0,0,8,0" />
+              <Button Classes="quiet listtool" Content="{Binding TimelinePart.FoldAllText}" Command="{Binding TimelinePart.FoldAllCommand}" IsVisible="{Binding TimelinePart.AnyPhases}" />
+            </WrapPanel>
+            <Border Grid.Row="1" Classes="timelineframe">
               <Panel>
               <ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                 <StackPanel Width="{Binding TimelinePart.TimelineWidth}">
-                  <!-- Month names and day numbers -->
+                  <!-- Month names and day numbers; quarters and months when zoomed out -->
+                  <ItemsControl ItemsSource="{Binding TimelinePart.TimelineHeads}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TimelineHead">
+                        <Panel Width="{Binding Width}" Height="20"><TextBlock Classes="timelinemonth" Text="{Binding Text}" /></Panel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                   <ItemsControl ItemsSource="{Binding TimelinePart.TimelineDays}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:TimelineDay">
-                        <StackPanel Width="{Binding Width}" ClipToBounds="False">
-                          <TextBlock Classes="timelinemonth" Text="{Binding Month}" Height="20" ClipToBounds="False" />
-                          <Border Classes="timelineday" Classes.weekend="{Binding IsWeekend}" Classes.today="{Binding IsToday}">
-                            <StackPanel>
-                              <TextBlock Text="{Binding Initial}" FontSize="{DynamicResource Text10}" HorizontalAlignment="Center" Classes="muted" />
-                              <TextBlock Text="{Binding Number}" FontSize="{DynamicResource Text12}" HorizontalAlignment="Center" />
-                            </StackPanel>
-                          </Border>
-                        </StackPanel>
+                        <Border Classes="timelineday" Classes.weekend="{Binding IsWeekend}" Classes.today="{Binding IsToday}" Width="{Binding Width}">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Initial}" FontSize="{DynamicResource Text10}" HorizontalAlignment="Center" Classes="muted" IsVisible="{Binding HasInitial}" />
+                            <TextBlock Text="{Binding Number}" FontSize="{DynamicResource Text12}" HorizontalAlignment="Center" />
+                          </StackPanel>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -1875,26 +1940,60 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Border Classes="todayline" Margin="{Binding TimelinePart.TodayPlace}" />
+                    <Border Classes="timelinetoday" Margin="{Binding TimelinePart.TodayPlace}" />
                     <ItemsControl ItemsSource="{Binding TimelinePart.TimelineLanes}" Margin="0,6,0,12">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:TimelineLaneRow">
                           <StackPanel>
-                            <TextBlock Classes="timelinelane" Text="{Binding Title}" Margin="{Binding #Root.((vm:ProjectsViewModel)DataContext).TimelinePart.LaneTitlePlace}" />
+                            <TextBlock Classes="timelinelane" Text="{Binding Title}" IsVisible="{Binding NoPhase}" Margin="{Binding #Root.((vm:ProjectsViewModel)DataContext).TimelinePart.LaneTitlePlace}" />
+                            <!-- A phase: its name folds it up; its bar runs from its first start to its last due date, filled as far as it's done -->
+                            <Button Classes="timelinephase" IsVisible="{Binding HasPhase}" Command="{Binding FoldCommand}" ToolTip.Tip="{Binding FoldTip}"
+                                    Margin="{Binding #Root.((vm:ProjectsViewModel)DataContext).TimelinePart.LaneTitlePlace}">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding IsFolded}" VerticalAlignment="Center" />
+                                <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding IsOpenOut}" VerticalAlignment="Center" />
+                                <TextBlock Classes="timelinelane" Text="{Binding Title}" VerticalAlignment="Center" />
+                                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Count}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                            <Panel Height="22" IsVisible="{Binding HasPhase}">
+                              <Border Classes="phasebar" Width="{Binding Width}" Margin="{Binding Place}"
+                                      Background="{Binding #Root.((vm:ProjectsViewModel)DataContext).EditColour, Converter={x:Static c:ProjectColours.Brush}}" />
+                              <Border Classes="phasebar filled" Width="{Binding DoneWidth}" Margin="{Binding Place}"
+                                      Background="{Binding #Root.((vm:ProjectsViewModel)DataContext).EditColour, Converter={x:Static c:ProjectColours.Brush}}" />
+                              <ItemsControl ItemsSource="{Binding Milestones}">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate><Panel /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:TimelineBarRow">
+                                    <Button Classes="diamondbutton" Classes.done="{Binding Row.Done}" Margin="{Binding Place}" Command="{Binding #Root.((vm:ProjectsViewModel)DataContext).OpenTaskCommand}" CommandParameter="{Binding Row}" ToolTip.Tip="{Binding Tip}">
+                                      <Path Classes="diamond" Fill="{Binding #Root.((vm:ProjectsViewModel)DataContext).EditColour, Converter={x:Static c:ProjectColours.Brush}}" />
+                                    </Button>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Panel>
                             <ItemsControl ItemsSource="{Binding Bars}">
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TimelineBarRow">
                                   <Panel Height="34">
                                     <StackPanel Orientation="Horizontal" Margin="{Binding Place}" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="8">
-                                      <Border Classes="timelinebar" Classes.done="{Binding Row.Done}" Width="{Binding Width}" Tag="move"
+                                      <!-- A milestone: a diamond on its due date, dragged the same way -->
+                                      <Border Classes="timelinebar milestone" Classes.done="{Binding Row.Done}" IsVisible="{Binding IsMilestone}" Width="{Binding Width}" Tag="move"
+                                              PointerPressed="BarPressed" PointerMoved="BarMoved" PointerReleased="BarReleased" PointerCaptureLost="BarLost"
+                                              ContextRequested="BarMenu" ToolTip.Tip="{Binding Tip}">
+                                        <Path Classes="diamond" Fill="{Binding #Root.((vm:ProjectsViewModel)DataContext).EditColour, Converter={x:Static c:ProjectColours.Brush}}" />
+                                      </Border>
+                                      <Border Classes="timelinebar" Classes.done="{Binding Row.Done}" IsVisible="{Binding IsBar}" Width="{Binding Width}" Tag="move"
                                               Background="{Binding #Root.((vm:ProjectsViewModel)DataContext).EditColour, Converter={x:Static c:ProjectColours.Brush}}"
                                               PointerPressed="BarPressed" PointerMoved="BarMoved" PointerReleased="BarReleased" PointerCaptureLost="BarLost"
-                                              ContextRequested="BarMenu" ToolTip.Tip="{Binding Dates}">
+                                              ContextRequested="BarMenu" ToolTip.Tip="{Binding Tip}">
                                         <Panel>
                                           <TextBlock Classes="barname" Text="{Binding Title}" IsVisible="{Binding NameInside}" Foreground="{Binding #Root.((vm:ProjectsViewModel)DataContext).EditColour, Converter={x:Static c:ProjectColours.Ink}}" />
-                                          <Border Classes="baredge" Tag="start" HorizontalAlignment="Left"
+                                          <Border Classes="baredge" Tag="start" HorizontalAlignment="Left" IsVisible="{Binding HasEdges}"
                                                   PointerPressed="BarPressed" PointerMoved="BarMoved" PointerReleased="BarReleased" PointerCaptureLost="BarLost" />
-                                          <Border Classes="baredge" Tag="end" HorizontalAlignment="Right"
+                                          <Border Classes="baredge" Tag="end" HorizontalAlignment="Right" IsVisible="{Binding HasEdges}"
                                                   PointerPressed="BarPressed" PointerMoved="BarMoved" PointerReleased="BarReleased" PointerCaptureLost="BarLost" />
                                         </Panel>
                                       </Border>
@@ -1928,7 +2027,7 @@
               </Border>
               </Panel>
             </Border>
-            <Border Grid.Column="2" Classes="overviewcard" VerticalAlignment="Top">
+            <Border Grid.Row="1" Grid.Column="2" Classes="overviewcard" VerticalAlignment="Top">
               <StackPanel Spacing="8">
                 <TextBlock Classes="overviewhead" Text="Unscheduled" />
                 <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="Tasks with no due date. Drag one onto a day." TextWrapping="Wrap" IsVisible="{Binding !TimelinePart.NoUnscheduled}" />

@@ -40,6 +40,12 @@ public sealed record ProjectLayout
 
     /// <summary>Headings folded up to their name, by id; the tasks under no heading as "".</summary>
     public IReadOnlyList<string> Folded { get; init; } = [];
+
+    /// <summary>How far the Timeline is zoomed out.</summary>
+    public TimelineZoom Zoom { get; init; }
+
+    /// <summary>The phases folded up on the Timeline, by heading id. Apart from the list's, as each is read in its own way.</summary>
+    public IReadOnlyList<string> FoldedPhases { get; init; } = [];
 }
 
 /// <summary>A group in the list: a heading, or a group made by the Group menu (a person, a priority, when it's due).</summary>

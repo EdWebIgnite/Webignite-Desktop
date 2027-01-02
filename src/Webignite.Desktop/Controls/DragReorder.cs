@@ -116,7 +116,12 @@ public sealed class DragReorder
             e.Pointer.Capture(null);
             e.Handled = true;
             if (zone is not null && target is not null)
-                zone.Drop(going.Item, target);
+            {
+                if (zone.DropAt is { } at)
+                    at(going.Item, e.GetPosition(zone.Host));
+                else
+                    zone.Drop(going.Item, target);
+            }
             else if (target is not null)
                 rules.Drop(going.Item, target, below);
             return;
@@ -405,6 +410,9 @@ public sealed record DragRules
 public sealed record DropZone(Control Host, Func<object, object, bool> Takes, Action<object, object> Drop)
 {
     public bool Whole { get; init; }
+
+    /// <summary>In place of Drop, for a host where it matters where on it something lands: the item, and the point on the host.</summary>
+    public Action<object, Point>? DropAt { get; init; }
 }
 
 /// <summary>

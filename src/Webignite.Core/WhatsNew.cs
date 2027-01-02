@@ -33,6 +33,12 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-phases",
+        [
+            "A project's Timeline zooms out from weeks to months and quarters, for projects that run a year or more. Each heading is a phase with a bar of its own and how much is done, and folds up with a click. Milestones are diamonds.",
+            "A new project template, Client programme (12 months), with phases, milestones and what waits on what. It opens on the Timeline.",
+        ],
+        [Planner]),
         new("2027-01-02-private-pdfs",
         [
             "In PDF tools, Black out hides names, ID, bank and card numbers or anything you draw a box over. What is under the black is taken out of the file when you save.",

@@ -1048,7 +1048,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IHasSpot, IRefres
             WaitingTip = TaskDependencies.WaitingOn(task, linked, ProjectName),
             FieldCells = FieldsPart.CellsFor(task),
         };
-        TimelinePart.LoadTimeline(shown, headings, Plain, linked);
+        TimelinePart.LoadTimeline(shown, headings, Plain, linked, tasks);
         TimelinePart.LoadCalendar(shown, Plain);
         Summary = SummaryOf(tasks);
         if (HasFilter)
