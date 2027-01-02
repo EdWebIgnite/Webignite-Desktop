@@ -106,6 +106,27 @@ public partial class MailReaderViewModel(MailSummary summary, MailAccount accoun
     /// <summary>The sender in Contacts, as a small chip that opens them; null when they aren't in Contacts.</summary>
     public SenderChip? PersonChip => Chips.Person;
 
+    /// <summary>There is a client or contact to show, so the arrow that folds them away shows too.</summary>
+    public bool HasChips => ClientChip is not null || PersonChip is not null;
+
+    /// <summary>The client and contact are folded away to the side, leaving only the arrow; the same for every mail.</summary>
+    public bool ChipsFolded => services.Settings.MailView.SenderFolded;
+
+    public bool ShowsChips => HasChips && !ChipsFolded;
+
+    /// <summary>"Show Karoo Coffee and Sam Botha" while folded, so what is hidden can still be seen by resting on the arrow.</summary>
+    public string ChipsTip => (ChipsFolded ? "Show " : "Fold away ")
+        + string.Join(" and ", new[] { ClientChip?.Label, PersonChip?.Label }.OfType<string>());
+
+    [RelayCommand]
+    private void ToggleChips()
+    {
+        services.Settings.MailView = services.Settings.MailView with { SenderFolded = !ChipsFolded };
+        OnPropertyChanged(nameof(ChipsFolded));
+        OnPropertyChanged(nameof(ShowsChips));
+        OnPropertyChanged(nameof(ChipsTip));
+    }
+
     /// <summary>What to remember about the sender, from their notes in Contacts ("Notes on Sam: Takes coffee black"); null when none.</summary>
     public string? NotesHint => notesHint ??= Webignite.Core.Clients.ContactRules.WithEmail(services.Contacts.List(), Summary.From?.Address) is { } person
         ? Webignite.Core.Clients.PeopleNotes.Hint(person) ?? "" : "";

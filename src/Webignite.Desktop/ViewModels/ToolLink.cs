@@ -24,6 +24,10 @@ public enum ToolKind
     Social,
     Domains,
     Design,
+    MoneySums,
+    Launcher,
+    Clock,
+    Converter,
 }
 
 /// <summary>

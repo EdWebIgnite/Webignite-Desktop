@@ -69,6 +69,10 @@ public static class ToolCatalogue
         new("Compare", "Compare", AppArea.Computer, Small, "See what differs between two files or two pieces of text.", ToolKind.Compare),
         new("Duplicate files", "Duplicates", AppArea.Computer, Small, "Find copies of the same file in a folder.", ToolKind.Duplicates),
         new("Calculator", "Calculator", AppArea.Computer, Small, "Quick sums without leaving Ignis.", ToolKind.Calculator),
+        new("Money calculators", "Percent", AppArea.Computer, Small, "VAT on or off, markup and margin, loan repayments and what to charge per hour.", ToolKind.MoneySums),
+        new("Converter", "Swap", AppArea.Computer, Small, "Currencies at today's rate, sizes, weights, distances and more.", ToolKind.Converter),
+        new("Alarms and clock", "Alarm", AppArea.Computer, Small, "Alarms, a countdown, a stopwatch and the time in other countries.", ToolKind.Clock),
+        new("Open programs", "Launch", AppArea.Computer, Small, "Your programs, folders and websites, a click each.", ToolKind.Launcher),
         new("Password generator", "Key", AppArea.Computer, Small, "Word or random passwords, made on this PC and never saved.", ToolKind.Passwords),
         new("Text snippets", "Snippets", AppArea.Computer, Small, "Bits of text you type often, ready to paste.", ToolKind.Snippets),
         new("Screen ruler", "Ruler", AppArea.Computer, Small, "Measure anything on screen in pixels.", ToolKind.Ruler),
@@ -166,6 +170,10 @@ public static class ToolCatalogue
         var entry = Of(kind);
         return new ToolLink(kind, entry.Title, entry.Icon);
     }
+
+    /// <summary>The menu keys of tools added since the menus became a shortlist: they stay off the menus of an install that is updated. Add a new tool here.</summary>
+    public static IReadOnlyList<string> AddedLater { get; } =
+        [.. ((ToolKind[])[ToolKind.MoneySums, ToolKind.Converter, ToolKind.Clock, ToolKind.Launcher]).Select(SidebarViewModel.KeyOf)];
 
     /// <summary>The menu keys of what starts off the sidebar: everything not marked to start there.</summary>
     public static IReadOnlyList<string> OffToStart { get; } = [.. All.Where(t => !t.Starts).Select(t => t.MenuKey)];

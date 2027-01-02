@@ -439,6 +439,27 @@ public sealed class AppSettings(LocalStore store)
         set => store.SetSetting("snippets", value);
     }
 
+    /// <summary>The programs, folders and websites on the launcher.</summary>
+    public Webignite.Core.Tools.LauncherSettings Launcher
+    {
+        get => store.GetSetting<Webignite.Core.Tools.LauncherSettings>("launcher") ?? new Webignite.Core.Tools.LauncherSettings();
+        set => store.SetSetting("launcher", value);
+    }
+
+    /// <summary>Alarms, a running countdown and the places whose time is shown.</summary>
+    public Webignite.Core.Tools.ClockSettings Clock
+    {
+        get => store.GetSetting<Webignite.Core.Tools.ClockSettings>("clock") ?? new Webignite.Core.Tools.ClockSettings();
+        set => store.SetSetting("clock", value);
+    }
+
+    /// <summary>The last exchange rates read, used until they are half a day old and without internet.</summary>
+    public Webignite.Core.Tools.ExchangeRates ExchangeRates
+    {
+        get => store.GetSetting<Webignite.Core.Tools.ExchangeRates>("exchange-rates") ?? new Webignite.Core.Tools.ExchangeRates();
+        set => store.SetSetting("exchange-rates", value);
+    }
+
     public Webignite.Core.Tools.ScreenshotSettings Screenshots
     {
         get => store.GetSetting<Webignite.Core.Tools.ScreenshotSettings>("screenshots") ?? new Webignite.Core.Tools.ScreenshotSettings();

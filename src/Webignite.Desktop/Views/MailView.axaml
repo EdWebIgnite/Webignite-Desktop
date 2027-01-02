@@ -35,11 +35,11 @@
       <Setter Property="CornerRadius" Value="4" />
     </Style>
     <!-- Palette hover and press, not Fluent's own grey, which doesn't match the dark looks. -->
-    <Style Selector="Button.folder:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tool:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.folder:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Surface2}" />
       <Setter Property="Foreground" Value="{DynamicResource Ink}" />
     </Style>
-    <Style Selector="Button.folder:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.tool:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="Button.folder:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.swatch:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource TableHead}" />
     </Style>
     <Style Selector="Button.folder.current">
@@ -262,18 +262,6 @@
       <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
     </Style>
     <!-- The icon buttons above the open message -->
-    <Style Selector="Button.tool">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Padding" Value="8,6" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Foreground" Value="{DynamicResource Text}" />
-    </Style>
-    <Style Selector="Rectangle.toolgap">
-      <Setter Property="Width" Value="1" />
-      <Setter Property="Height" Value="18" />
-      <Setter Property="Margin" Value="6,0" />
-      <Setter Property="Fill" Value="{DynamicResource Line}" />
-    </Style>
     <Style Selector="Button.swatch">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="3" />
@@ -784,42 +772,17 @@
 
       <!-- The open message, or what to do with several -->
       <DockPanel c:PanelGrid.Pane="reader" c:PanelGrid.DefaultWidth="560" Background="{DynamicResource Surface}">
-        <!-- What you can do to the picked mail. The same buttons work for one message or many. -->
-        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,8" IsVisible="{Binding ShowActions}">
-          <StackPanel Orientation="Horizontal" Spacing="2">
-            <Button Classes="tool" Command="{Binding ArchiveCommand}" ToolTip.Tip="Archive (E)">
-              <c:Icon Data="{StaticResource Icon.Archive}" Size="17" />
-            </Button>
-            <Button Classes="tool" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete (Delete key)">
-              <c:Icon Data="{StaticResource Icon.Trash}" Size="17" />
-            </Button>
-            <Rectangle Classes="toolgap" />
-            <Button Classes="tool" Command="{Binding ToggleImportantCommand}" ToolTip.Tip="Important on or off (I)">
-              <c:Icon Data="{StaticResource Icon.Flag}" Size="17" />
-            </Button>
-            <Button Classes="tool" Command="{Binding ToggleReadCommand}" ToolTip.Tip="Read or unread (U)">
-              <c:Icon Data="{StaticResource Icon.MailOpen}" Size="17" />
-            </Button>
-            <Button Classes="tool" ToolTip.Tip="Categories">
-              <c:Icon Data="{StaticResource Icon.Tag}" Size="17" />
-              <Button.Flyout>
-                <c:FreshMenu Placement="BottomEdgeAlignedLeft" Filling="CategoryFlyoutOpening" />
-              </Button.Flyout>
-            </Button>
-            <Button Classes="tool" ToolTip.Tip="Snooze until later">
-              <c:Icon Data="{StaticResource Icon.Snooze}" Size="17" />
-              <Button.Flyout>
-                <c:FreshMenu Placement="BottomEdgeAlignedLeft" Filling="SnoozeFlyoutOpening" />
-              </Button.Flyout>
-            </Button>
-            <Button Classes="tool" ToolTip.Tip="Move to a folder">
-              <c:Icon Data="{StaticResource Icon.FolderMove}" Size="17" />
-              <Button.Flyout>
-                <c:FreshMenu Placement="BottomEdgeAlignedLeft" Filling="MoveFlyoutOpening" />
-              </Button.Flyout>
-            </Button>
-          </StackPanel>
-        </Border>
+        <!-- What you can do to the picked mail. With the tabs across the top these are in the ribbon instead, so the mail
+             has the room (MailActionsView in MainWindow). -->
+        <ContentControl DockPanel.Dock="Top" Content="{Binding RowActions}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:MailViewModel">
+              <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,8">
+                <v:MailActionsView />
+              </Border>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
         <Grid>
           <c:EmptyState IsVisible="{Binding ShowNothing}" Icon="{StaticResource Icon.Mail}" Title="Pick a message to read it" Margin="36,30" VerticalAlignment="Top" />
           <StackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowMany}">
@@ -887,27 +850,31 @@
                   <Button Classes="quiet readbtn" Content="Forward" ToolTip.Tip="Forward (F)" Command="{Binding ForwardCommand}" IsVisible="{Binding IsNotDraft}" IsEnabled="{Binding CanWrite}" />
                   <Button Classes="primary readbtn" Content="Edit draft" Command="{Binding EditDraftCommand}" IsVisible="{Binding IsDraft}" IsEnabled="{Binding CanWrite}" />
                 </StackPanel>
+                <!-- Folds the two chips away to the side, for every mail; only this arrow is left. First, so it always has its place. -->
+                <Button x:Name="ChipsArrow" DockPanel.Dock="Right" Classes="quiet readicon" Command="{Binding ToggleChipsCommand}" ToolTip.Tip="{Binding ChipsTip}"
+                        IsVisible="{Binding HasChips}" VerticalAlignment="Center" Margin="4,0,0,0" Padding="4,4" BorderThickness="0" Background="Transparent">
+                  <Panel>
+                    <c:Icon Data="{StaticResource Icon.ChevronRight}" Size="12" IsVisible="{Binding !ChipsFolded}" />
+                    <c:Icon Data="{StaticResource Icon.ChevronLeft}" Size="12" IsVisible="{Binding ChipsFolded}" />
+                  </Panel>
+                </Button>
+                <!-- Who it is from comes before the chips: where there isn't room for all, the chips are cut short. -->
+                <TextBlock DockPanel.Dock="Left" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding From}" Text="{Binding FromName}" FontWeight="SemiBold" />
                 <!-- The sender's client and them in Contacts, as small chips that open them; built only when known. -->
-                <ContentControl DockPanel.Dock="Right" Content="{Binding PersonChip}" VerticalAlignment="Center" Margin="6,0,0,0">
-                  <ContentControl.ContentTemplate>
+                <DockPanel DockPanel.Dock="Right" IsVisible="{Binding ShowsChips}" VerticalAlignment="Center">
+                  <DockPanel.DataTemplates>
                     <DataTemplate x:DataType="vm:SenderChip">
-                      <Button Classes="link senderchip" Content="{Binding Label}" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tip}" />
+                      <Button Classes="link senderchip" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                      </Button>
                     </DataTemplate>
-                  </ContentControl.ContentTemplate>
-                </ContentControl>
-                <ContentControl DockPanel.Dock="Right" Content="{Binding ClientChip}" VerticalAlignment="Center" Margin="6,0,0,0">
-                  <ContentControl.ContentTemplate>
-                    <DataTemplate x:DataType="vm:SenderChip">
-                      <Button Classes="link senderchip" Content="{Binding Label}" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tip}" />
-                    </DataTemplate>
-                  </ContentControl.ContentTemplate>
-                </ContentControl>
-                <!-- The address copies with a click, so there's no Copy email address on the menu. -->
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Left" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding From}" Text="{Binding FromName}" FontWeight="SemiBold" />
-                  <Button Classes="copyaddress" Content="{Binding FromAddress}" IsVisible="{Binding FromAddress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Left"
-                          Click="CopySenderAddress" ToolTip.Tip="Click to copy the address" VerticalAlignment="Center" Margin="4,0,0,0" />
+                  </DockPanel.DataTemplates>
+                  <ContentControl DockPanel.Dock="Left" Content="{Binding ClientChip}" Margin="6,0,0,0" SizeChanged="ChipSized" />
+                  <ContentControl Content="{Binding PersonChip}" Margin="6,0,0,0" SizeChanged="ChipSized" />
                 </DockPanel>
+                <!-- The address copies with a click, so there's no Copy email address on the menu. -->
+                <Button Classes="copyaddress" Content="{Binding FromAddress}" IsVisible="{Binding FromAddress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" HorizontalAlignment="Left"
+                        Click="CopySenderAddress" ToolTip.Tip="Click to copy the address" VerticalAlignment="Center" Margin="4,0,0,0" />
               </DockPanel>
               <DockPanel>
                 <c:Icon DockPanel.Dock="Right" Data="{StaticResource Icon.Flag}" Size="15" Margin="8,2,0,0" VerticalAlignment="Top"

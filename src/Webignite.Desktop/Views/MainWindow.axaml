@@ -447,8 +447,9 @@
               <c:Icon Data="{StaticResource Icon.ChevronDown}" Size="12" IsVisible="{Binding DrawerPart.RibbonFolded}" />
             </Panel>
           </Button>
-          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding DrawerPart.ShowsRibbon}">
-            <ItemsControl x:Name="Ribbon" ItemsSource="{Binding DrawerPart.RibbonItems}" ClipToBounds="False">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding DrawerPart.ShowsStrip}">
+            <StackPanel Orientation="Horizontal">
+            <ItemsControl x:Name="Ribbon" ItemsSource="{Binding DrawerPart.RibbonItems}" ClipToBounds="False" IsVisible="{Binding DrawerPart.ShowsRibbon}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
@@ -464,6 +465,24 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- While Mail is on screen, what can be done to the picked mail: after a divider, or while the ribbon is
+                 folded on their own as small icons. -->
+            <Rectangle Width="1" Margin="8,4" Fill="{DynamicResource Line}">
+              <Rectangle.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="DrawerPart.ShowsRibbon" />
+                  <Binding Path="DrawerPart.RibbonMail" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                </MultiBinding>
+              </Rectangle.IsVisible>
+            </Rectangle>
+            <ContentControl x:Name="RibbonMail" Content="{Binding DrawerPart.RibbonMail}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:MailViewModel">
+                  <v:MailActionsView Big="{Binding $parent[Window].((vm:MainViewModel)DataContext).DrawerPart.ShowsRibbon}" />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            </StackPanel>
           </ScrollViewer>
         </DockPanel>
       </Border>

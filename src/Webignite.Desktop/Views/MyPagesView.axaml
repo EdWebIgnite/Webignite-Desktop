@@ -170,6 +170,57 @@
     <DataTemplate DataType="vm:ColoursBody">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled"><v:ColourView DataContext="{Binding Tools}" /></ScrollViewer>
     </DataTemplate>
+    <!-- The other small tools, each with its own screen -->
+    <DataTemplate DataType="vm:ToolBody">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ContentControl Content="{Binding Tool}">
+          <ContentControl.DataTemplates>
+            <DataTemplate DataType="vm:MoneySumsToolViewModel"><v:MoneySumsView /></DataTemplate>
+            <DataTemplate DataType="vm:LauncherToolViewModel"><v:LauncherView /></DataTemplate>
+            <DataTemplate DataType="vm:ClockToolViewModel"><v:ClockView /></DataTemplate>
+            <DataTemplate DataType="vm:ConverterToolViewModel"><v:ConverterView /></DataTemplate>
+          </ContentControl.DataTemplates>
+        </ContentControl>
+      </ScrollViewer>
+    </DataTemplate>
+
+    <!-- How far a project is -->
+    <DataTemplate DataType="vm:ProgressBody">
+      <Panel>
+        <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" TextWrapping="Wrap" IsVisible="{Binding IsMissing}"
+                   Text="This project was removed. Remove the widget, or add another." />
+        <DockPanel IsVisible="{Binding !IsMissing}">
+          <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="link" Padding="0" Content="Open project" Command="{Binding OpenCommand}" VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="figure" Text="{Binding Percent}" />
+                <TextBlock Classes="muted" FontSize="{DynamicResource Text12}" Text="{Binding Done}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DockPanel>
+            <ProgressBar Minimum="0" Maximum="1" Value="{Binding Share, Mode=OneWay}" Height="6" MinWidth="0" />
+          </StackPanel>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="2">
+              <StackPanel.Resources>
+                <DataTemplate x:Key="ProgressRow" x:DataType="vm:ProgressLine">
+                  <Button Classes="link" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0,3" Command="{Binding OpenCommand}" ToolTip.Tip="Open it">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Classes="muted" Classes.problem="{Binding IsLate}" FontSize="{DynamicResource Text12}" Text="{Binding When}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                      <TextBlock Text="{Binding Name}" Classes.muted="{Binding IsDone}" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </StackPanel.Resources>
+              <TextBlock Classes="label" Text="Milestones" Margin="0,4,0,2" IsVisible="{Binding HasMilestones}" />
+              <ItemsControl ItemsSource="{Binding Milestones}" ItemTemplate="{StaticResource ProgressRow}" />
+              <TextBlock Classes="label" Text="{Binding LateText}" Margin="0,8,0,2" IsVisible="{Binding HasLate}" />
+              <ItemsControl ItemsSource="{Binding Late}" ItemTemplate="{StaticResource ProgressRow}" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Panel>
+    </DataTemplate>
 
     <!-- The timer -->
     <DataTemplate DataType="vm:TimerBody">

@@ -372,6 +372,10 @@ public partial class MainViewModel : ViewModelBase
             ToolCatalogue.Link(ToolKind.Compare),
             ToolCatalogue.Link(ToolKind.Duplicates),
             ToolCatalogue.Link(ToolKind.Calculator),
+            ToolCatalogue.Link(ToolKind.MoneySums),
+            ToolCatalogue.Link(ToolKind.Converter),
+            ToolCatalogue.Link(ToolKind.Clock),
+            ToolCatalogue.Link(ToolKind.Launcher),
             ToolCatalogue.Link(ToolKind.Passwords),
             ToolCatalogue.Link(ToolKind.Snippets),
             ToolCatalogue.Link(ToolKind.Ruler),
@@ -492,6 +496,7 @@ public partial class MainViewModel : ViewModelBase
                 page.Refresh();
         };
         Jobs.Start();
+        services.AlarmClock.Start();
         if (AssistantSetup.CanRunPrograms && services.Settings.ChatGptTunnel.On)
             services.ChatGpt.KeepRunning();
         WelcomePart.Welcome();
@@ -1349,5 +1354,6 @@ public partial class MainViewModel : ViewModelBase
         }
         else if (value.Page is IRefreshable page)
             page.Refresh();
+        DrawerPart.FollowMail();
     }
 }

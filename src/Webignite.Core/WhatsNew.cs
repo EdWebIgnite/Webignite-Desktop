@@ -33,6 +33,18 @@ public static class WhatsNew
 
     public static IReadOnlyList<WhatsNewNote> Notes { get; } =
     [
+        new("2027-01-02-small-items",
+        [
+            "With the tabs across the top, Mail's buttons for the open mail (Archive, Delete, Flag and the rest) sit in the ribbon, so the mail starts higher up.",
+            "The client and contact beside a mail's sender fold away with the small arrow next to them.",
+            "Money calculators under Computer: VAT on or off, markup and margin, loan repayments, and what to charge per hour.",
+            "A converter under Computer: currencies at the day's rate, sizes, weights, temperatures and more.",
+            "Alarms and clock under Computer: alarms, a countdown, a stopwatch and the time in other countries.",
+            "Open programs under Computer: your own programs, folders and websites, a click each.",
+            "My pages has a Project progress widget, and widgets for the four new tools.",
+            "A client's page starts with At a glance: what they owe, when you were last in touch, the next meeting, and who is waiting on whom.",
+        ],
+        []),
         new("2026-12-31-business-third-pass",
         [
             "The PDF drawn for an invoice or quote in Xero says what Xero has now, also when it was changed there.",
