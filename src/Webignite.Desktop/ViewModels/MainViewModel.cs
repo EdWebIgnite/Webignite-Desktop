@@ -690,6 +690,14 @@ public partial class MainViewModel : ViewModelBase
             projects.OpenProject(id);
             projects.MessagesViewCommand.Execute(null);
         };
+        go.OpenProjectClientAction = id =>
+        {
+            Selected = this[Page.Projects];
+            var projects = PageOf<ProjectsViewModel>(Page.Projects);
+            projects.OpenProject(id);
+            if (projects.ClientPart.Shows)
+                projects.ClientViewCommand.Execute(null);
+        };
         go.MyTasksAction = () => Selected = this[Page.Home];
         go.EditToDoAction = id =>
         {

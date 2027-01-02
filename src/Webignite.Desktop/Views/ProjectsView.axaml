@@ -684,7 +684,15 @@
                           <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.NeededHead.IsDown}" />
                         </StackPanel>
                       </Button>
-                    <TextBlock Grid.Column="9" Text="Who's on it" VerticalAlignment="Center" />
+                      <Button Grid.Column="9" Classes="sorthead" Command="{Binding GlancePart.FeedbackHead.SortCommand}" VerticalAlignment="Center" IsVisible="{Binding GlancePart.ShowsFeedback}"
+                              ToolTip.Tip="The client's latest rating, out of 5">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <TextBlock Text="{Binding GlancePart.FeedbackHead.Title}" VerticalAlignment="Center" />
+                          <c:Icon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding GlancePart.FeedbackHead.IsUp}" />
+                          <c:Icon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding GlancePart.FeedbackHead.IsDown}" />
+                        </StackPanel>
+                      </Button>
+                    <TextBlock Grid.Column="10" Text="Who's on it" VerticalAlignment="Center" />
                   </c:TableHead>
                 </Border>
                 <ItemsControl ItemsSource="{Binding GlancePart.Groups}">
@@ -722,7 +730,9 @@
                                   <TextBlock Grid.Column="7" Text="{Binding OverdueText}" Classes.muted="{Binding !HasOverdue}" Classes.problem="{Binding HasOverdue}" VerticalAlignment="Center" />
                                   <TextBlock Grid.Column="8" Text="{Binding NeededText}" Classes.muted="{Binding !HasNeeded}" Classes.problem="{Binding NeededLate}" VerticalAlignment="Center"
                                              IsVisible="{Binding #Root.((vm:ProjectsViewModel)DataContext).GlancePart.ShowsNeeded}" />
-                                  <StackPanel Grid.Column="9" Orientation="Horizontal" VerticalAlignment="Center" ToolTip.Tip="{Binding WhoTip}" Background="Transparent">
+                                  <TextBlock Grid.Column="9" Text="{Binding FeedbackText}" Classes.muted="{Binding !HasRating}" VerticalAlignment="Center"
+                                             IsVisible="{Binding #Root.((vm:ProjectsViewModel)DataContext).GlancePart.ShowsFeedback}" />
+                                  <StackPanel Grid.Column="10" Orientation="Horizontal" VerticalAlignment="Center" ToolTip.Tip="{Binding WhoTip}" Background="Transparent">
                                     <ItemsControl ItemsSource="{Binding Faces}">
                                       <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="-6" /></ItemsPanelTemplate>

@@ -291,6 +291,9 @@ public sealed record Project : ITracked
     /// <summary>When the list of what is needed from the client was last mailed to them (<see cref="ClientNeeds"/>).</summary>
     public DateTimeOffset? NeedsMailed { get; init; }
 
+    /// <summary>Each time the client was asked how it went, with their reply and rating (<see cref="ProjectFeedback"/>); stamped one by one, as "feedback:{id}".</summary>
+    public IReadOnlyList<FeedbackAsk> Feedback { get; init; } = [];
+
     /// <summary>Its picture in the sidebar and on Home: an icon's name from <see cref="ProjectLooks.Icons"/>.</summary>
     public string Icon { get; init; } = "";
 
@@ -1271,7 +1274,7 @@ public static class ProjectRules
         ("name", p => p.Name), ("shared", p => p.Shared), ("client", p => p.ClientId), ("status", p => p.Status),
         ("due", p => p.Due), ("notes", p => p.Notes), ("order", p => p.Order),
         ("noteshtml", p => p.NotesHtml), ("links", p => p.Links), ("updates", p => p.Updates), ("customfields", p => p.CustomFields), ("template", p => p.Template),
-        ("for", p => p.For), ("rate", p => p.HourlyRate), ("needsmailed", p => p.NeedsMailed),
+        ("for", p => p.For), ("rate", p => p.HourlyRate), ("needsmailed", p => p.NeedsMailed), ("feedback", p => p.Feedback),
     ];
 
     private static readonly (string Name, Func<Heading, object?> Value)[] HeadingFields =
@@ -1311,6 +1314,7 @@ public static class ProjectRules
     [
         (Sets.Person, p => p.People.Select(x => (x.Id, (object)x))), (Sets.Link, p => p.Links.Select(x => (x.Id, (object)x))),
         (Sets.Update, p => p.Updates.Select(x => (x.Id, (object)x))), (Sets.CustomField, p => p.CustomFields.Select(x => (x.Id, (object)x))),
+        (Sets.Feedback, p => p.Feedback.Select(x => (x.Id, (object)x))),
     ];
 
     /// <summary>The project as saved: who made it, and who changed which field, now.</summary>
@@ -1556,6 +1560,9 @@ public static class Sets
     public const string File = "file";
     public const string Value = "value";
     public const string Waits = "waits";
+
+    /// <summary>A time the client was asked for feedback (<see cref="Project.Feedback"/>).</summary>
+    public const string Feedback = "feedback";
 
     public static string Key(string prefix, string id) => $"{prefix}:{id}";
 

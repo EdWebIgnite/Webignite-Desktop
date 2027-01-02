@@ -71,6 +71,7 @@ public sealed class Navigator
     internal Action<string>? SiteCheckAction { get; set; }
     internal Action<string>? OpenProjectAction { get; set; }
     internal Action<string>? OpenProjectMessagesAction { get; set; }
+    internal Action<string>? OpenProjectClientAction { get; set; }
     internal Action? MyTasksAction { get; set; }
     internal Action<string>? EditToDoAction { get; set; }
     internal Action? NewProjectAction { get; set; }
@@ -309,6 +310,9 @@ public sealed class Navigator
 
     /// <summary>Opens a project's Messages tab on the Projects page.</summary>
     public void ProjectMessages(string id) => OpenProjectMessagesAction?.Invoke(id);
+
+    /// <summary>Opens a project's Client tab on the Projects page.</summary>
+    public void ProjectClient(string id) => OpenProjectClientAction?.Invoke(id);
 
     /// <summary>Shows My tasks on the Projects page.</summary>
     public void MyTasks() => MyTasksAction?.Invoke();

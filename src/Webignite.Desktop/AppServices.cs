@@ -142,6 +142,7 @@ public sealed class AppServices : IDisposable
             OfferUndo(
                 Webignite.Core.Projects.TaskUndo.Describe(before, after, DateOnly.FromDateTime(DateTime.Today), id => Team().NameOf(id)),
                 () => service.UndoChange(before, after));
+            FeedbackMail.OfferAfter(this, before, after);
         };
         return service;
     }
