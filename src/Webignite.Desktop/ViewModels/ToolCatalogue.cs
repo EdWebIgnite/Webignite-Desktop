@@ -65,8 +65,8 @@ public static class ToolCatalogue
 
         new("Files", "Folder", AppArea.Computer, Kept, "Your folders and client files, with tags and quick look.", Page: Page.Files, Starts: true),
         new("Notes", "Notes", AppArea.Computer, Kept, "Notebooks, checklists and notes about clients and projects.", Page: Page.Notes, Starts: true),
-        new("Letters", "Letter", AppArea.Computer, Kept, "Write on your own letterhead, with the client's details filled in, and save it as a PDF.", ToolKind.Letters),
         new("PDF tools", "Quotes", AppArea.Computer, Kept, "Join, split, sign and shrink PDF files, black out words, or lock one with a password.", Page: Page.Pdf),
+        new("Letters", "Letter", AppArea.Computer, Kept, "Write on your own letterhead, with the client's details filled in, and save it as a PDF.", ToolKind.Letters),
         new("Compare", "Compare", AppArea.Computer, Small, "See what differs between two files or two pieces of text.", ToolKind.Compare),
         new("Duplicate files", "Duplicates", AppArea.Computer, Small, "Find copies of the same file in a folder.", ToolKind.Duplicates),
         new("Folder tidy-up", "FolderMove", AppArea.Computer, Small, "Files lying loose in Downloads, each with the folder it belongs in. You say yes first.", ToolKind.Tidy),

@@ -372,8 +372,8 @@ public partial class MainViewModel : ViewModelBase
             new Module(Page.Computer, "Computer", () => new AreaViewModel(services, AppArea.Computer), "Folder") { IsArea = true },
             new Module(Page.Files, "Files", () => new FilesViewModel(services, offerSecondPane: true), "Folder", fullBleed: true),
             new Module(Page.Notes, "Notes", () => new NotesViewModel(services), "Notes", fullBleed: true),
-            ToolCatalogue.Link(ToolKind.Letters),
             new Module(Page.Pdf, "PDF tools", () => new PdfViewModel(services), "Quotes", fullBleed: true),
+            ToolCatalogue.Link(ToolKind.Letters),
             // The small tools live on their area's page; the ones pinned there show here too, under their heading.
             ToolCatalogue.Link(ToolKind.Compare),
             ToolCatalogue.Link(ToolKind.Duplicates),
